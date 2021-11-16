@@ -28,7 +28,7 @@ namespace mindspore {
 namespace profiler {
 namespace ascend {
 
-std::map<std::string, aclprofAicoreMetrics> kAicMetrics{
+std::map<std::string, aclprofAicoreMetrics> aic_metrics{
   {"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
   {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
   {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
@@ -53,7 +53,8 @@ void AscendProfiler::InitProfiling(const std::string &profiling_path, uint32_t d
   device_id_ = device_id;
   (void)ProfilingManager::GetInstance().InitProfiling(profiling_path, device_id);
 
-  aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length()) if (aclRet != ACL_SUCCESS) {
+  aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length());
+  if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofInit function.";
   }
 }
@@ -89,11 +90,11 @@ aclprofAicoreMetrics AscendProfiler::GetAicMetrics() const {
     return ACL_AICORE_NONE;
   }
 
-  auto result = std::find_if(kAicMetrics.begin(), kAicMetrics.end(), [&options_json](const auto &metric) {
+  auto result = std::find_if(aic_metrics.begin(), aic_metrics.end(), [&options_json](const auto &metric) {
     return metric.first == options_json["aic_metrics"];
   });
 
-  if (result == kAicMetrics.end()) {
+  if (result == aic_metrics.end()) {
     return ACL_AICORE_NONE;
   }
 
