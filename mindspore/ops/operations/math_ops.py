@@ -5028,7 +5028,6 @@ class BesselK0(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselK0"""
-        pass
 
 
 class BesselK1(Primitive):
@@ -5060,7 +5059,6 @@ class BesselK1(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselK1"""
-        pass
 
 class BesselI0e(PrimitiveWithInfer):
     """

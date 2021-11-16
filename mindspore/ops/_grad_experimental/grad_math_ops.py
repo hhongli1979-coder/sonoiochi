@@ -16,7 +16,6 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
-import mindspore.numpy as mnp
 import numpy as np
 from .. import functional as F
 from .. import operations as P

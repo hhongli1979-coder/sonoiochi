@@ -1,8 +1,21 @@
-import te.lang.cce as tbe
-from te import tvm
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""BesseK0 op"""
 from tbe import dsl
+from te import tvm
 from te.platform.fusion_manager import fusion_manager
-from topi import generic
 
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
@@ -22,7 +35,7 @@ bessel_k0_op_info = TBERegOp("BesselK0") \
 
 @op_info_register(bessel_k0_op_info)
 def _bessel_k0_tbe():
-    """BesselI0 TBE register"""
+    """BesselK0 TBE register"""
     return
 
 A = [1.37446543561352307156E-16,
@@ -50,42 +63,42 @@ B = [
     1.56988388573005337491E-3, -3.14481013119645005427E-2,
     2.44030308206595545468E0]
 
-AA= [-4.41534164647933937950E-18, 3.33079451882223809783E-17,
-     -2.43127984654795469359E-16, 1.71539128555513303061E-15,
-     -1.16853328779934516808E-14, 7.67618549860493561688E-14,
-     -4.85644678311192946090E-13, 2.95505266312963983461E-12,
-     -1.72682629144155570723E-11, 9.67580903537323691224E-11,
-     -5.18979560163526290666E-10, 2.65982372468238665035E-9,
-     -1.30002500998624804212E-8,  6.04699502254191894932E-8,
-     -2.67079385394061173391E-7,  1.11738753912010371815E-6,
-     -4.41673835845875056359E-6,  1.64484480707288970893E-5,
-     -5.75419501008210370398E-5,  1.88502885095841655729E-4,
-     -5.76375574538582365885E-4,  1.63947561694133579842E-3,
-     -4.32430999505057594430E-3,  1.05464603945949983183E-2,
-     -2.37374148058994688156E-2,  4.93052842396707084878E-2,
-     -9.49010970480476444210E-2,  1.71620901522208775349E-1,
-     -3.04682672343198398683E-1,  6.76795274409476084995E-1
+AA = [-4.41534164647933937950E-18, 3.33079451882223809783E-17,
+      -2.43127984654795469359E-16, 1.71539128555513303061E-15,
+      -1.16853328779934516808E-14, 7.67618549860493561688E-14,
+      -4.85644678311192946090E-13, 2.95505266312963983461E-12,
+      -1.72682629144155570723E-11, 9.67580903537323691224E-11,
+      -5.18979560163526290666E-10, 2.65982372468238665035E-9,
+      -1.30002500998624804212E-8, 6.04699502254191894932E-8,
+      -2.67079385394061173391E-7, 1.11738753912010371815E-6,
+      -4.41673835845875056359E-6, 1.64484480707288970893E-5,
+      -5.75419501008210370398E-5, 1.88502885095841655729E-4,
+      -5.76375574538582365885E-4, 1.63947561694133579842E-3,
+      -4.32430999505057594430E-3, 1.05464603945949983183E-2,
+      -2.37374148058994688156E-2, 4.93052842396707084878E-2,
+      -9.49010970480476444210E-2, 1.71620901522208775349E-1,
+      -3.04682672343198398683E-1, 6.76795274409476084995E-1
      ]
-BB= [
-    -7.23318048787475395456E-18, -4.83050448594418207126E-18,
-    4.46562142029675999901E-17,  3.46122286769746109310E-17,
-    -2.82762398051658348494E-16, -3.42548561967721913462E-16,
-    1.77256013305652638360E-15,  3.81168066935262242075E-15,
-    -9.55484669882830764870E-15, -4.15056934728722208663E-14,
-    1.54008621752140982691E-14,  3.85277838274214270114E-13,
-    7.18012445138366623367E-13,  -1.79417853150680611778E-12,
-    -1.32158118404477131188E-11, -3.14991652796324136454E-11,
-    1.18891471078464383424E-11,  4.94060238822496958910E-10,
-    3.39623202570838634515E-9,   2.26666899049817806459E-8,
-    2.04891858946906374183E-7,   2.89137052083475648297E-6,
-    6.88975834691682398426E-5,   3.36911647825569408990E-3,
-    8.04490411014108831608E-1]
+BB = [
+     -7.23318048787475395456E-18, -4.83050448594418207126E-18,
+     4.46562142029675999901E-17, 3.46122286769746109310E-17,
+     -2.82762398051658348494E-16, -3.42548561967721913462E-16,
+     1.77256013305652638360E-15, 3.81168066935262242075E-15,
+     -9.55484669882830764870E-15, -4.15056934728722208663E-14,
+     1.54008621752140982691E-14, 3.85277838274214270114E-13,
+     7.18012445138366623367E-13, -1.79417853150680611778E-12,
+     -1.32158118404477131188E-11, -3.14991652796324136454E-11,
+     1.18891471078464383424E-11, 4.94060238822496958910E-10,
+     3.39623202570838634515E-9, 2.26666899049817806459E-8,
+     2.04891858946906374183E-7, 2.89137052083475648297E-6,
+     6.88975834691682398426E-5, 3.36911647825569408990E-3,
+     8.04490411014108831608E-1]
 
 MAXNUM = 4294967295.0
 two = 2.0
 
 def chebevl(x, N, coef, shape, dtype):
-
+    """chebevl"""
     broad_coef = dsl.broadcast(coef[0], shape, dtype)
     broad_zero = dsl.broadcast(0, shape, dtype)
     none_signal = None
@@ -97,7 +110,7 @@ def chebevl(x, N, coef, shape, dtype):
     return dsl.vmuls(dsl.vsub(broad_coef, none_signal), 0.5)
 
 def bessel_i0_compute(input_x):
-
+    """bessel_i0_compute"""
     dtype = input_x.dtype
     shape = input_x.shape
 
@@ -127,7 +140,7 @@ def bessel_i0_compute(input_x):
 
 @fusion_manager.register("bessel_k0")
 def bessel_k0_compute(input_x, output_y, kernel_name="bessel_k0"):
-
+    """bessel_k0_compute"""
     shape = input_x.shape
     dtype = input_x.dtype
 
@@ -137,20 +150,21 @@ def bessel_k0_compute(input_x, output_y, kernel_name="bessel_k0"):
         dtype = "float32"
         has_improve_precision = True
 
-    x_le_two = chebevl(dsl.vadds(dsl.vmul(input_x,input_x),-2.0), 10, A, shape, dtype)
-    x_le_two = dsl.vadd(dsl.vmul(bessel_i0_compute(input_x), dsl.vmuls(dsl.vlog(dsl.vmuls(input_x,0.5)),-1.0)), x_le_two)
+    x_le_two = chebevl(dsl.vadds(dsl.vmul(input_x, input_x), -2.0), 10, A, shape, dtype)
+    x_le_two = dsl.vadd(dsl.vmul(bessel_i0_compute(input_x),
+                dsl.vmuls(dsl.vlog(dsl.vmuls(input_x, 0.5)), -1.0)), x_le_two)
     x_le_two = dsl.vcmpsel(input_x, 0.0, 'le', MAXNUM, x_le_two)
-    x_gt_two = dsl.vmul(dsl.vmul(dsl.vexp(dsl.vmuls(input_x, -1.0)), 
-                chebevl(dsl.vadds(dsl.vmuls(dsl.vrec(input_x),8.0),-2.0), 25, B, shape,dtype)), (dsl.vrsqrt(input_x)))
+    x_gt_two = dsl.vmul(dsl.vmul(dsl.vexp(dsl.vmuls(input_x, -1.0)),
+                chebevl(dsl.vadds(dsl.vmuls(dsl.vrec(input_x), 8.0), -2.0), 25, B, shape, dtype)), (dsl.vrsqrt(input_x)))
 
-    res = dsl.vcmpsel(input_x , two, 'le', x_le_two, x_gt_two)
+    res = dsl.vcmpsel(input_x, two, 'le', x_le_two, x_gt_two)
     if has_improve_precision:
         res = dsl.cast_to(res, "float16")
 
     return res
 
 def bessel_k0(x, output, kernel_name="bessel_k0"):
-
+    """bessel_k0"""
     data_x = tvm.placeholder(x.get("shape"), dtype=x.get("dtype"), name="data_x")
 
     res = bessel_k0_compute(data_x, output, kernel_name)

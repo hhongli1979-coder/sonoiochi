@@ -29,10 +29,10 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameBesselK0 = "BesselK0";
 class MS_CORE_API BesselK0 : public PrimitiveC {
-public:
-BesselK0() : PrimitiveC(kNameBesselK0) { InitIOName({"x"}, {"y"}); }
-~BesselK0() = default;
-MS_DECLARE_PARENT(BesselK0, PrimitiveC);
+ public:
+  BesselK0() : PrimitiveC(kNameBesselK0) { InitIOName({"x"}, {"y"}); }
+  ~BesselK0() = default;
+  MS_DECLARE_PARENT(BesselK0, PrimitiveC);
 };
 
 AbstractBasePtr BesselK0Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
