@@ -47,3 +47,25 @@ __kernel void reshape_NHWC4(__read_only image2d_t src_data, __write_only image2d
     WRITE_IMAGE(dst_data, (int2)(X, Y), res);
   }
 }
+
+__kernel void reshape_height_weight_same(__read_only image2d_t src_data, __write_only image2d_t dst_data, int4 src_size,
+                                         int4 dst_size) {
+  int X = get_global_id(0);
+  int Y = get_global_id(1);
+  if (X >= dst_size.x || Y > dst_size.y) {
+    return;
+  }
+  DTYPE4 res = READ_IMAGE(src_data, smp_zero, (int2)(X, Y));
+  WRITE_IMAGE(dst_data, (int2)(X, Y), res);
+}
+
+__kernel void reshape_NGHWC4(__read_only image2d_t src_data, __write_only image2d_t dst_data, int8 src_size,
+                             int8 dst_size) {
+  int X = get_global_id(0);
+  int Y = get_global_id(1);
+  if (X >= dst_size.x || Y > dst_size.y) {
+    return;
+  }
+  DTYPE4 res = READ_IMAGE(src_data, smp_zero, (int2)(X, Y));
+  WRITE_IMAGE(dst_data, (int2)(X, Y), res);
+}

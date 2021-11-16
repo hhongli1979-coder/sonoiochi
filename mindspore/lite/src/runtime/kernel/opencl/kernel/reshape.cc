@@ -34,52 +34,140 @@ namespace mindspore::kernel {
 int ReshapeOpenCLKernel::CheckSpecs() {
   if ((in_tensors_.size() != INPUT_TENSOR_SIZE_1 && in_tensors_.size() != INPUT_TENSOR_SIZE_2) ||
       out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(ERROR) << "Reshape input output size unsupported.";
+    MS_LOG(WARNING) << "Reshape input output size unsupported.";
     return RET_ERROR;
   }
   if (in_tensors_[0]->data_type() != kNumberTypeFloat32 && in_tensors_[0]->data_type() != kNumberTypeFloat16 &&
       in_tensors_[0]->data_type() != kNumberTypeInt32) {
-    MS_LOG(ERROR) << "Unsupported data type " << in_tensors_[0]->data_type();
+    MS_LOG(WARNING) << "Unsupported data type " << in_tensors_[0]->data_type();
     return RET_ERROR;
   }
-  if (in_tensors_[0]->shape().size() > DIMENSION_4D) {
-    MS_LOG(ERROR) << "Reshape input size should in 0-4, actual: " << in_tensors_[0]->shape().size();
+  if (in_tensors_[0]->shape().size() > DIMENSION_5D) {
+    MS_LOG(WARNING) << "Reshape input size should in 0-5, actual: " << in_tensors_[0]->shape().size();
     return RET_ERROR;
   }
-  if (out_tensors_[0]->shape().size() > OUTPUT_TENSOR_SIZE_4) {
-    MS_LOG(ERROR) << "Reshape output size should in 0-4, actual: " << out_tensors_[0]->shape().size();
+  if (out_tensors_[0]->shape().size() > OUTPUT_TENSOR_SIZE_5) {
+    MS_LOG(WARNING) << "Reshape output size should in 0-5, actual: " << out_tensors_[0]->shape().size();
     return RET_ERROR;
   }
   return RET_OK;
 }
 
 int ReshapeOpenCLKernel::SetConstArgs() {
-  auto in = GpuTensorInfo(in_tensors_.front());
-  auto out = GpuTensorInfo(out_tensors_.front());
-  cl_int4 src_size = {cl_int(in.C), cl_int(in.W), cl_int(in.H), cl_int(in.N)};
-  cl_int4 dst_size = {cl_int(out.width), cl_int(out.height), cl_int(out.C), cl_int(out.C * out.W)};
+  if (reshape_NGHWC4_flag_) {
+    auto in_shape = in_tensors_.front()->shape();
+    cl_int8 src_size{cl_int(0)};
+    if (in_shape.size() < DIMENSION_5D) {
+      auto in = GpuTensorInfo(in_tensors_.front());
+      src_size = {cl_int(in.C), cl_int(in.W), cl_int(in.H), cl_int(in.N), cl_int(1)};
+    } else if (in_shape.size() == DIMENSION_5D) {
+      src_size = {cl_int(in_shape[4]), cl_int(in_shape[3]), cl_int(in_shape[2]), cl_int(in_shape[1]),
+                  cl_int(in_shape[0])};
+    } else {
+      MS_LOG(ERROR) << "Reshape input size should in 0-5, actual: " << in_shape.size();
+      return RET_ERROR;
+    }
 
-  int arg_idx = 2;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, src_size) != CL_SUCCESS) {
-    MS_LOG(ERROR) << "SetKernelArg failed.";
-    return RET_ERROR;
-  }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, dst_size) != CL_SUCCESS) {
-    MS_LOG(ERROR) << "SetKernelArg failed.";
-    return RET_ERROR;
+    auto out_shape = out_tensors_.front()->shape();
+    cl_int8 dst_size{cl_int(0)};
+    if (out_shape.size() < DIMENSION_5D) {
+      auto out = GpuTensorInfo(out_tensors_.front());
+      dst_size = {cl_int(out.C), cl_int(out.W), cl_int(out.H), cl_int(out.N), cl_int(1)};
+    } else if (out_shape.size() == DIMENSION_5D) {
+      dst_size = {cl_int(out_shape[4]), cl_int(out_shape[3]), cl_int(out_shape[2]), cl_int(out_shape[1]),
+                  cl_int(out_shape[0])};
+    } else {
+      MS_LOG(ERROR) << "Reshape output size should in 0-5, actual: " << out_shape.size();
+      return RET_ERROR;
+    }
+
+    int arg_idx = 2;
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, src_size) != CL_SUCCESS) {
+      MS_LOG(ERROR) << "SetKernelArg failed.";
+      return RET_ERROR;
+    }
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, dst_size) != CL_SUCCESS) {
+      MS_LOG(ERROR) << "SetKernelArg failed.";
+      return RET_ERROR;
+    }
+  } else {
+    auto in = GpuTensorInfo(in_tensors_.front());
+    auto out = GpuTensorInfo(out_tensors_.front());
+    cl_int4 src_size = {cl_int(in.C), cl_int(in.W), cl_int(in.H), cl_int(in.N)};
+    cl_int4 dst_size = {cl_int(out.width), cl_int(out.height), cl_int(out.C), cl_int(out.C * out.W)};
+
+    int arg_idx = 2;
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, src_size) != CL_SUCCESS) {
+      MS_LOG(ERROR) << "SetKernelArg failed.";
+      return RET_ERROR;
+    }
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, dst_size) != CL_SUCCESS) {
+      MS_LOG(ERROR) << "SetKernelArg failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
 
-void ReshapeOpenCLKernel::SetGlobalLocal() {
-  auto out = GpuTensorInfo(out_tensors_.front());
-  local_size_ = {};
-  global_size_ = {out.width, out.height};
-  OpenCLKernel::AlignGlobalLocal(global_size_, local_size_);
-}
+void ReshapeOpenCLKernel::SetGlobalLocal() { OpenCLKernel::AlignGlobalLocal(global_size_, local_size_); }
 
 int ReshapeOpenCLKernel::Prepare() {
-  const std::string kernel_name = "reshape_NHWC4";
+  auto in_shape = in_tensors_.front()->shape();
+  size_t in_weight;
+  size_t in_height;
+  size_t in_c;
+  if (in_shape.size() < DIMENSION_5D) {
+    auto in = GpuTensorInfo(in_tensors_.front());
+    in_height = in.N * in.H;
+    in_weight = in.W * in.C;
+    in_c = in.C;
+  } else if (in_shape.size() == DIMENSION_5D) {
+    in_height = in_shape[0] * in_shape[1] * in_shape[2];
+    in_weight = in_shape[3] * in_shape[4];
+    in_c = in_shape[4];
+  } else {
+    MS_LOG(ERROR) << "Reshape input size should in 0-5, actual: " << in_tensors_[0]->shape().size();
+    return RET_ERROR;
+  }
+
+  auto out_shape = out_tensors_.front()->shape();
+  size_t out_height;
+  size_t out_weight;
+  size_t out_c;
+  if (out_shape.size() < DIMENSION_5D || out_shape.size() < DIMENSION_5D) {
+    auto out = GpuTensorInfo(out_tensors_.front());
+    out_height = out.N * out.H;
+    out_weight = out.W * out.C;
+    out_c = out.C;
+  } else if (out_shape.size() == DIMENSION_5D) {
+    out_height = out_shape[0] * out_shape[1] * out_shape[2];
+    out_weight = out_shape[3] * out_shape[4];
+    out_c = out_shape[4];
+  } else {
+    MS_LOG(ERROR) << "Reshape output size should in 0-5, actual: " << out_tensors_[0]->shape().size();
+    return RET_ERROR;
+  }
+
+  std::string kernel_name = "reshape_NHWC4";
+  if (in_height == out_height && in_weight == out_weight &&
+      ((in_c % C4NUM == 0 && out_c % C4NUM == 0) || (in_c == out_c))) {
+    kernel_name = "reshape_height_weight_same";
+    local_size_ = {};
+    global_size_ = {out_weight, out_height};
+  } else if (in_shape.size() == DIMENSION_5D || out_shape.size() == DIMENSION_5D) {
+    reshape_NGHWC4_flag_ = true;
+    kernel_name = "reshape_NGHWC4";
+    local_size_ = {};
+    global_size_ = {out_weight, out_height};
+  } else if (in_shape.size() >= DIMENSION_5D || out_shape.size() >= DIMENSION_5D) {
+    MS_LOG(ERROR) << "don't support";
+    return RET_ERROR;
+  } else {
+    auto out = GpuTensorInfo(out_tensors_.front());
+    local_size_ = {};
+    global_size_ = {out.width, out.height};
+  }
+
   std::string source = reshape_source;
   const std::string program_name = "reshape";
   auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);

@@ -43,6 +43,7 @@ constexpr int OUTPUT_TENSOR_SIZE_1 = 1;
 constexpr int OUTPUT_TENSOR_SIZE_2 = 2;
 constexpr int OUTPUT_TENSOR_SIZE_3 = 3;
 constexpr int OUTPUT_TENSOR_SIZE_4 = 4;
+constexpr int OUTPUT_TENSOR_SIZE_5 = 5;
 
 struct OpenCLToFormatParameter {
   OpParameter op_parameter{};

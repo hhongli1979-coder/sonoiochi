@@ -181,7 +181,7 @@ int ReduceOpenCLKernel::CheckSpecs() {
     MS_LOG(WARNING) << "Unsupported reduce axes";
     return RET_PARAM_INVALID;
   }
-  if ((IsCReduce() || IsWCReduce() || IsWReduce()) && !reduce_param->keep_dims_) {
+  if ((IsWCReduce() || IsWReduce()) && !reduce_param->keep_dims_) {
     MS_LOG(WARNING) << "reduce axis (2,3) should keep dims";
     return RET_PARAM_INVALID;
   }

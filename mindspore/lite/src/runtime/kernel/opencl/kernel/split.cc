@@ -83,7 +83,7 @@ int SplitOpenCLKernel::CheckSpecs() {
     }
   }
 
-  if (!(param->num_split_ == 2 || param->split_dim_ == 0)) {
+  if (!(param->num_split_ == 2 || param->num_split_ == 3 || param->split_dim_ == 0)) {
     MS_LOG(WARNING) << "num_split_ only supported = 2 or split_dim_ = 0 yet";
     return RET_ERROR;
   }

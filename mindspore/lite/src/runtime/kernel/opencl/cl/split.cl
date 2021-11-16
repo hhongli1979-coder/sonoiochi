@@ -35,6 +35,29 @@ __kernel void split_out2_axis3(__read_only image2d_t input, __write_only image2d
   }
 }
 
+__kernel void split_out3_axis3(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape, int4 out_shape1, int4 out_shape2,
+                               int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  int boundary1 = UP_DIV(split_sizes_[0], C4NUM);
+  int boundary2 = UP_DIV(split_sizes_[0] + split_sizes_[1], C4NUM);
+  if (Z < boundary1) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (Z < boundary2) {
+    coordinate_x = IN * out_shape2.y + IH;
+    coordinate_y = Y * out_shape2.w + Z - boundary1;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape3.y + IH;
+    coordinate_y = Y * out_shape3.w + Z - boundary2;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
 __kernel void split_out2_axis2(__read_only image2d_t input, __write_only image2d_t output1,
                                __write_only image2d_t output2, __global int *split_sizes_, int4 in_shape,
                                int4 out_shape1, int4 out_shape2) {
@@ -51,6 +74,27 @@ __kernel void split_out2_axis2(__read_only image2d_t input, __write_only image2d
   }
 }
 
+__kernel void split_out3_axis2(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape, int4 out_shape1, int4 out_shape2,
+                               int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (Y < split_sizes_[0]) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (Y < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = IN * out_shape2.y + IH;
+    coordinate_y = (Y - split_sizes_[0]) * out_shape2.w + Z;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape3.y + IH;
+    coordinate_y = (Y - split_sizes_[0] - split_sizes_[1]) * out_shape3.w + Z;
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
 __kernel void split_out2_axis1(__read_only image2d_t input, __write_only image2d_t output1,
                                __write_only image2d_t output2, __global int *split_sizes_, int4 in_shape,
                                int4 out_shape1, int4 out_shape2) {
@@ -64,6 +108,27 @@ __kernel void split_out2_axis1(__read_only image2d_t input, __write_only image2d
     coordinate_x = IN * out_shape2.y + IH - split_sizes_[0];
     coordinate_y = Y * out_shape2.w + Z;
     WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+__kernel void split_out3_axis1(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape, int4 out_shape1, int4 out_shape2,
+                               int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (IH < split_sizes_[0]) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (IH < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = IN * out_shape2.y + IH - split_sizes_[0];
+    coordinate_y = Y * out_shape2.w + Z;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape3.y + IH - split_sizes_[0] - split_sizes_[0];
+    coordinate_y = Y * out_shape3.w + Z;
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
   }
 }
 

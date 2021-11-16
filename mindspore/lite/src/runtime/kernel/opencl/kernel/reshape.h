@@ -33,6 +33,9 @@ class ReshapeOpenCLKernel : public OpenCLKernel {
   int SetConstArgs() override;
   void SetGlobalLocal() override;
   int PreProcess() override;
+
+ private:
+  bool reshape_NGHWC4_flag_{false};
 };
 }  // namespace mindspore::kernel
 

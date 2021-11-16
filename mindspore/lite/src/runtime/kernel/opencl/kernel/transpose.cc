@@ -43,9 +43,7 @@ int TransposeOpenCLKernel::CheckSpecs() {
     MS_LOG(WARNING) << "Transpose don't support 5d tensor or higher.";
     return RET_ERROR;
   }
-  if (CheckParamLikeTensor("Transpose", "perm", in_tensors_.at(1), kNumberTypeInt32, {in_ndim}) != RET_OK) {
-    return RET_ERROR;
-  }
+
   return RET_OK;
 }
 
@@ -53,32 +51,37 @@ int TransposeOpenCLKernel::Prepare() {
   tensor_size_ = GpuTensorInfo(out_tensors_.front());
   auto *perm = reinterpret_cast<int32_t *>(in_tensors_.at(1)->data());
   int num_axes = in_tensors_.at(1)->shape().at(0);
+
+  perm_4d_[0] = 0;
+  perm_4d_[1] = 1;
+  perm_4d_[2] = 2;
+  perm_4d_[3] = 3;
   if (tensor_size_.NDim == DIMENSION_2D) {
-    perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
-    perm_4d_[1] = 1;
-    perm_4d_[2] = 2;
-    perm_4d_[3] = tensor_size_.AlignAxis(perm[1]);
-    if (num_axes != static_cast<int>(tensor_size_.NDim)) {
-      perm_4d_[0] = 0;
+    if (num_axes == 2) {
+      perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
       perm_4d_[1] = 1;
       perm_4d_[2] = 2;
-      perm_4d_[3] = 3;
+      perm_4d_[3] = tensor_size_.AlignAxis(perm[1]);
     }
   } else if (tensor_size_.NDim == DIMENSION_3D) {
-    perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
-    perm_4d_[1] = 1;
-    perm_4d_[2] = tensor_size_.AlignAxis(perm[1]);
-    perm_4d_[3] = tensor_size_.AlignAxis(perm[2]);
+    if (num_axes == 4) {
+      perm_4d_[0] = tensor_size_.AlignAxis(0);
+      perm_4d_[1] = 1;
+      perm_4d_[2] = tensor_size_.AlignAxis(2);
+      perm_4d_[3] = tensor_size_.AlignAxis(1);
+    } else if (num_axes == 3) {
+      perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
+      perm_4d_[1] = 1;
+      perm_4d_[2] = tensor_size_.AlignAxis(perm[1]);
+      perm_4d_[3] = tensor_size_.AlignAxis(perm[2]);
+    }
   } else if (tensor_size_.NDim == DIMENSION_4D) {
-    perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
-    perm_4d_[1] = tensor_size_.AlignAxis(perm[1]);
-    perm_4d_[2] = tensor_size_.AlignAxis(perm[2]);
-    perm_4d_[3] = tensor_size_.AlignAxis(perm[3]);
-  } else {
-    perm_4d_[0] = 0;
-    perm_4d_[1] = 1;
-    perm_4d_[2] = 2;
-    perm_4d_[3] = 3;
+    if (num_axes == 4) {
+      perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
+      perm_4d_[1] = tensor_size_.AlignAxis(perm[1]);
+      perm_4d_[2] = tensor_size_.AlignAxis(perm[2]);
+      perm_4d_[3] = tensor_size_.AlignAxis(perm[3]);
+    }
   }
   std::string kernel_name = "transpose";
 
