@@ -15,7 +15,7 @@
 """The parser for hwts log file."""
 import os
 import struct
-from mindspore.profiler.common.util import fwrite_format, get_file_join_name
+from mindspore.profiler.common.util import fwrite_format
 from mindspore import log as logger
 from mindspore.profiler.common.validator.validate_path import \
     validate_and_normalize_path
@@ -32,25 +32,27 @@ class HWTSLogParser:
 
     _source_file_target_old = 'hwts.log.data.45.dev.profiler_default_tag'
     _source_file_target = 'hwts.data'
+    _source_file_join = 'hwts.data.join'
     _dst_file_title = 'title:45 HWTS data'
     _dst_file_column_title = 'Type           cnt  Core_ID  Block_ID  Task_ID  Cycle_counter   Stream_ID'
 
     def __init__(self, input_path, output_filename):
         self._input_path = input_path
+        self._input_path = validate_and_normalize_path(self._input_path)
         self._output_filename = output_filename
         self._source_flie_name = self._get_source_file()
 
     def _get_source_file(self):
         """Get hwts log file name, which was created by ada service."""
 
-        file_name = get_file_join_name(self._input_path, self._source_file_target)
+        file_name = self._search_file(self._input_path, self._source_file_target)
         if not file_name:
-            file_name = get_file_join_name(self._input_path, self._source_file_target_old)
+            file_name = self._search_file(self._input_path, self._source_file_target_old)
             if not file_name:
                 data_path = os.path.join(self._input_path, "data")
-                file_name = get_file_join_name(data_path, self._source_file_target)
+                file_name = self._search_file(data_path, self._source_file_target)
                 if not file_name:
-                    file_name = get_file_join_name(data_path, self._source_file_target_old)
+                    file_name = self._search_file(data_path, self._source_file_target_old)
         if not file_name:
             msg = "Fail to find hwts log file, under profiling directory"
             raise RuntimeError(msg)
@@ -64,14 +66,23 @@ class HWTSLogParser:
         Returns:
             bool, whether succeed to analyse hwts log.
         """
+        result_data = ""
+        for source_file_name_norm in self._source_flie_name:
+            result_data = self._read_hwts_data(source_file_name_norm, result_data)
 
+        fwrite_format(self._output_filename, data_source=self._dst_file_title, is_start=True)
+        fwrite_format(self._output_filename, data_source=self._dst_file_column_title)
+        fwrite_format(self._output_filename, data_source=result_data)
+
+        return True
+
+    def _read_hwts_data(self, source_file_name_norm, result_data):
         content_format = ['QIIIIIIIIIIII', 'QIIQIIIIIIII', 'IIIIQIIIIIIII']
         log_type = ['Start of task', 'End of task', 'Start of block', 'End of block', 'Block PMU']
+        logger.info("the hwts file path is %s", source_file_name_norm)
 
-        result_data = ""
-
-        self._source_flie_name = validate_and_normalize_path(self._source_flie_name)
-        with open(self._source_flie_name, 'rb') as hwts_data:
+        idx = 0
+        with open(source_file_name_norm, 'rb') as hwts_data:
             while True:
                 # read 64 bit data
                 line = hwts_data.read(64)
@@ -115,9 +126,47 @@ class HWTSLogParser:
                     task_id = str(stream_id) + "_" + str(task_id)
                 result_data += ("%-14s %-4s %-8s %-9s %-8s %-15s %s\n" % (log_type[int(ms_type, 2)], cnt, core_id,
                                                                           blk_id, task_id, syscnt, stream_id))
+        return result_data
 
-        fwrite_format(self._output_filename, data_source=self._dst_file_title, is_start=True)
-        fwrite_format(self._output_filename, data_source=self._dst_file_column_title)
-        fwrite_format(self._output_filename, data_source=result_data)
-
-        return True
+    def _search_file(self, input_dir, _source_file_target):
+        """Search hwts file under specific input directory."""
+        # validate input_dir
+        if not os.path.isdir(input_dir):
+            return []
+        # get hwts files
+        files = os.listdir(input_dir)
+        # search hwts.data.join file.
+        hwts_files = list(filter(lambda file: file.startswith(self._source_file_join), files))
+        if hwts_files:
+            file_paths = [os.path.join(input_dir, file) for file in hwts_files]
+            logger.info("Profiling: hwts log record address: ", file_paths)
+            return file_paths
+        # search hwts slice.
+        hwts_files = list(
+            filter(
+                lambda file: file.startswith(_source_file_target) and not file.endswith('.done'),
+                files
+            )
+        )
+        # validate result
+        if len(hwts_files) > 1:
+            # the format of file name is like `aicore.data.$id.slice_$number`.
+            # use the $number as the sorted key
+            try:
+                hwts_files.sort(key=lambda path: int(path.rsplit('_', 1)[-1]))
+            except ValueError as err:
+                logger.warning("Unable to parse file names: %s. %s", hwts_files, err)
+                hwts_files = []
+        else:
+            hwts_files = list(
+                filter(
+                    lambda file: file.startswith(_source_file_target) and not file.endswith('.done'),
+                    files
+                )
+            )
+            if len(hwts_files) >= 1:
+                logger.warning("The hwts file structure is changed, please upgrade " \
+                    "mindspore and regenerate profiling data")
+        file_paths = [os.path.join(input_dir, file) for file in hwts_files]
+        logger.info("Profiling: hwts log record address: ", file_paths)
+        return file_paths
