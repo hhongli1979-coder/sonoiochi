@@ -86,3 +86,12 @@ def get_bprop_celu(self):
         return (dx,)
 
     return bprop
+
+@bprop_getters.register(P.FractionalMaxPool)
+def get_bprop_fractional_max_pool(self):
+    """Grad definition for `FractionalMaxPool` operation."""
+    fractional_max_pool_grad = G.FractionalMaxPoolGrad(self.overlapping)
+    def bprop(x, out, dout):
+        dx = fractional_max_pool_grad(x, out[0], dout[0], out[1], out[2])
+        return (dx,)
+    return bprop
