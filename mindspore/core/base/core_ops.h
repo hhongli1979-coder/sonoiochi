@@ -99,6 +99,8 @@ constexpr auto kSplitV = "SplitV";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 
 // NN
+constexpr auto kFractionalMaxPool = "FractionalMaxPool";
+constexpr auto kFractionalMaxPoolGrad = "FractionalMaxPoolGrad";
 constexpr auto kCTCLoss = "CTCLoss";
 constexpr auto kLayerNorm = "LayerNorm";
 constexpr auto kLayerNormGrad = "LayerNormGrad";
@@ -272,6 +274,8 @@ inline const PrimitivePtr kPrimReal = std::make_shared<Primitive>(kReal);
 inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shared<Primitive>("ExtractVolumePatches");
 
 // NN
+inline const PrimitivePtr kPrimFractionalMaxPool = std::make_shared<Primitive>("FractionalMaxPool");
+inline const PrimitivePtr kPrimFractionalMaxPoolGrad = std::make_shared<Primitive>("FractionalMaxPoolGrad");
 inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
 inline const PrimitivePtr kPrimAdam = std::make_shared<Primitive>("Adam");
 inline const PrimitivePtr kPrimAudioSpectrogram = std::make_shared<Primitive>("AudioSpectrogram");
