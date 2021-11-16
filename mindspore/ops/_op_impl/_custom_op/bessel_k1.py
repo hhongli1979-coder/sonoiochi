@@ -146,7 +146,8 @@ def bessel_k1_compute(input_x, output_y, kernel_name="bessel_k1"):
     x_le_two = dsl.vdiv(chebevl(dsl.vadds(dsl.vmul(input_x, input_x), -2.0), 11, A, shape, dtype), input_x)
     x_le_two = dsl.vadd(dsl.vmul(bessel_i1_compute(input_x), dsl.vlog(dsl.vmuls(input_x, 0.5))), x_le_two)
     x_le_two = dsl.vcmpsel(input_x, 0.0, 'le', MAXNUM, x_le_two)
-    x_gt_two = dsl.vmul(dsl.vmul(dsl.vexp(dsl.vmuls(input_x, -1.0)), chebevl(dsl.vadds(dsl.vmuls(dsl.vrec(input_x), 8.0), -2.0), 25, B, shape, dtype)), (dsl.vrsqrt(input_x)))
+    x_gt_two = dsl.vmul(dsl.vmul(dsl.vexp(dsl.vmuls(input_x, -1.0)), 
+            chebevl(dsl.vadds(dsl.vmuls(dsl.vrec(input_x), 8.0), -2.0), 25, B, shape, dtype)), (dsl.vrsqrt(input_x)))
 
     res = dsl.vcmpsel(input_x, two, 'le', x_le_two, x_gt_two)
     if has_improve_precision:
