@@ -135,8 +135,9 @@ class GraphCompiler {
                                           InputTensorInfo *const input_tensor_info, size_t input_index);
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
-  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
-                                      OpRunInfo *const run_info, GraphInfo *const graph_info);
+  void GetSingleOpRunInfoAndGraphInfo(const KernelGraphPtr &graph, const CNodePtr &kernel,
+                                      const std::vector<TensorPtr> &input_tensors, OpRunInfo *const run_info,
+                                      GraphInfo *const graph_info, bool use_graph_info_cache);
 
   // Calculate ref count of PyNative back propagation operators.
   void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;

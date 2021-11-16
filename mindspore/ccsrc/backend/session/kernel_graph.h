@@ -390,6 +390,10 @@ class KernelGraph : public FuncGraph {
   void set_is_executing_sink(bool is_executing_sink) { is_executing_sink_ = is_executing_sink; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
+  size_t op_index() { return op_index_; }
+  void ResetOpIndex() { op_index_ = 0; }
+  void InCreaseOpIndex() { ++op_index_; }
+  std::vector<std::string> &op_graph_info_cache() { return op_graph_info_cache_; }
 
   AnfWithOutIndex GetElementInTupleBackendFrontIndexMap(const AnfNodePtr &back_node) {
     auto iter = tuple_backend_front_anf_index_map_.find(back_node);
@@ -518,6 +522,10 @@ class KernelGraph : public FuncGraph {
   bool is_executing_sink_{false};
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+
+  // Cache graph info
+  size_t op_index_;
+  std::vector<std::string> op_graph_info_cache_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
