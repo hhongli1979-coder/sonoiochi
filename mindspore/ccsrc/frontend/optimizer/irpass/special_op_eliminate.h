@@ -330,8 +330,18 @@ class MicroStepAllGatherPass : public AnfVisitor {
     bool contain_recompute = prim->HasAttr(parallel::RECOMPUTE);
     bool recompute = contain_recompute && GetValue<bool>(attrs[parallel::RECOMPUTE]);
     parallel::Operator op = parallel::CreateAllGatherOp(group);
+    auto cast_ops = prim::GetPythonOps("cast", "mindspore.ops.operations");
+    MS_EXCEPTION_IF_NULL(cast_prim);
+    std::vector<AnfNodePtr> node_input_cast;
+    node_input_cast.push_back(NewValueNode(cast_ops));
+    node_input_cast.push_back(inputs[1]);
+    auto fp16_value_ptr = MakeValue(std::make_shared<Float>(16.0));
+    auto fp16_node = fp16_value_ptr->cast<AnfNodePtr>();
+    node_input_cast.push_back(fp16_node);
+    auto func_graph = inputs[1]->func_graph();
+    CNodePtr new_cast_node = func_graph->NewCNode(node_input_cast);
     std::vector<AnfNodePtr> node_input =
-      parallel::CreateInput(op, inputs[1], parallel::PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE);
+      parallel::CreateInput(op, new_cast_node->cast<AnfNodePtr>(), parallel::PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE);
     auto prim_anf_node = node_input[0]->cast<ValueNodePtr>();
     prim = GetValueNode<PrimitivePtr>(prim_anf_node);
     MS_EXCEPTION_IF_NULL(prim);
@@ -341,7 +351,6 @@ class MicroStepAllGatherPass : public AnfVisitor {
       attrs[parallel::RECOMPUTE] = MakeValue(recompute);
     }
     prim->SetAttrs(attrs);
-    auto func_graph = inputs[1]->func_graph();
     CNodePtr new_node = func_graph->NewCNode(node_input);
     return new_node;
   }
