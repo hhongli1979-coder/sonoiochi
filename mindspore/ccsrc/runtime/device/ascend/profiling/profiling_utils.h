@@ -51,7 +51,7 @@ struct ProfilingContent {
 struct GraphProfilingData {
   std::vector<uint32_t> task_ids_;
   std::vector<uint32_t> stream_ids_;
-  session::KernelGraph kernel_graph;
+  uint32_t graph_id_;
 };
 
 class ProfilingUtils {
