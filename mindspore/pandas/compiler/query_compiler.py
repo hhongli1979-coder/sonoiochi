@@ -22,7 +22,7 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def drop(cls, input_dataframe, index=None, columns=None):
+    def groupby_drop(cls, input_dataframe, index=None, columns=None):
         if index is not None:
             index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
         else:
