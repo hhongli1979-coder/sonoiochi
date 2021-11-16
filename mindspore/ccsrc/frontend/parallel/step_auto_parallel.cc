@@ -97,6 +97,13 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   }
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+  if (IsInsertVirtualDataset(all_nodes)) {
+    InsertVirtualDataset(root);
+    AnfNodePtr ret_after = root->get_return();
+    MS_EXCEPTION_IF_NULL(ret_after);
+    all_nodes = DeepScopedGraphSearch(ret_after);
+    std::reverse(all_nodes.begin(), all_nodes.end());
+  }
   if (IsInsertVirtualOutput(root)) {
     InsertVirtualOutput(root, all_nodes);
     AnfNodePtr ret_after = root->get_return();
