@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ARITHMETIC_CPU_KERNEL_H_
 
 #include <vector>
-
+#include "utils/complex.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "backend/kernel_compiler/cpu/nnacl/arithmetic.h"
@@ -64,6 +64,34 @@ class ArithmeticCPUKernel : public CPUKernel {
   std::vector<size_t> output_element_num_;
 };
 
+template <typename T>
+class ArithmeticComplexCPUKernel : public CPUKernel {
+ public:
+  ArithmeticComplexCPUKernel() = default;
+  ~ArithmeticComplexCPUKernel() override = default;
+
+  void InitKernel(const CNodePtr &kernel_node) override;
+
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) override;
+
+ private:
+  void InitComputeComplexFunc();
+  void Mul(const T *input1, const T *input2, T *out);
+
+  using TypeComputeFunc = std::function<void(ArithmeticComplexCPUKernel *, const T *in_x, const T *in_y, T *out)>;
+  TypeComputeFunc compute_func_{nullptr};
+  size_t output_size_{1};
+  ArithmeticParameter op_para_{};
+
+  std::vector<size_t> input_shape1_;
+  std::vector<size_t> input_shape2_;
+  std::vector<size_t> input_element_num1_;
+  std::vector<size_t> input_element_num2_;
+  std::vector<size_t> output_shape_;
+  std::vector<size_t> output_element_num_;
+};
+
 MS_REG_CPU_KERNEL_T(
   Sub, KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
   ArithmeticCPUKernel, int32_t);
@@ -88,6 +116,29 @@ MS_REG_CPU_KERNEL_T(
 MS_REG_CPU_KERNEL_T(
   Mul, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
   ArithmeticCPUKernel, double);
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  ArithmeticCPUKernel, float16);  
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+  ArithmeticCPUKernel, int8_t);
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+  ArithmeticCPUKernel, uint8_t);
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+  ArithmeticCPUKernel, int16_t);
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+  ArithmeticCPUKernel, uint16_t);
+using complex64 = std::complex<float>;
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  ArithmeticComplexCPUKernel, complex64);
+using complex128 = std::complex<double>;
+MS_REG_CPU_KERNEL_T(
+  Mul, KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+  ArithmeticComplexCPUKernel, complex128);
 MS_REG_CPU_KERNEL_T(
   Div, KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
   ArithmeticCPUKernel, int32_t);
