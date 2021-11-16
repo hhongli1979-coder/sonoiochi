@@ -43,6 +43,8 @@ class Scheduler {
             std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
             const std::vector<Tensor *> &output_tensors, bool is_train_session, int *is_infershape,
             bool *is_control_flow, std::map<std::string, TypeId> *executions,
+            std::unordered_map<Tensor *, kernel::LiteKernel *> *out_tensro_in_kernel,
+            std::unordered_map<Tensor *, std::vector<std::pair<kernel::LiteKernel *, size_t>>> *out_tensor_out_kernels,
             std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
       : context_(ctx),
         ms_context_(ms_ctx),
@@ -55,7 +57,10 @@ class Scheduler {
         is_infershape_(is_infershape),
         delegate_(delegate),
         delegate_device_type_(delegate_device_type),
-        execution_plan_(executions) {}
+        execution_plan_(executions),
+        out_tensor_in_kernel_(out_tensro_in_kernel),
+        out_tensor_out_kernels_(out_tensor_out_kernels) {}
+
   ~Scheduler() = default;
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
   void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
@@ -169,6 +174,12 @@ class Scheduler {
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
+
+  // graph output tensors' input kernel
+  std::unordered_map<Tensor *, kernel::LiteKernel *> *out_tensor_in_kernel_ = nullptr;
+  // graph output tensors' output kernels
+  // the second item in pair indicate which input of this kernel is graph output tensor.
+  std::unordered_map<Tensor *, std::vector<std::pair<kernel::LiteKernel *, size_t>>> *out_tensor_out_kernels_ = nullptr;
 };
 }  // namespace mindspore::lite
 

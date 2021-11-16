@@ -536,7 +536,8 @@ int LiteSession::CompileGraph(Model *model) {
 
   // scheduler kernels
   Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, &is_infershape_,
-                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+                      &is_control_flow_, execution_plan_, &out_tensor_in_kernel_, &out_tensor_out_kernels_, delegate_,
+                      delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
   ret = scheduler.Schedule(&kernels_);

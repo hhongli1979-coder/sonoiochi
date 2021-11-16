@@ -192,6 +192,11 @@ class LiteSession : public session::LiteSession {
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
+  // graph output tensors' input kernel
+  std::unordered_map<Tensor *, kernel::LiteKernel *> out_tensor_in_kernel_{};
+  // graph output tensors' output kernels
+  // the second item in pair indicate which input of this kernel is graph output tensor.
+  std::unordered_map<Tensor *, std::vector<std::pair<kernel::LiteKernel *, size_t>>> out_tensor_out_kernels_{};
 };
 }  // namespace lite
 }  // namespace mindspore
