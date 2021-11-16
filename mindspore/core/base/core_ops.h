@@ -940,6 +940,8 @@ MS_CORE_API inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 MS_CORE_API inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
+MS_CORE_API inline const PrimitivePtr kPrimParameterizedTruncatedNormal =
+  std::make_shared<Primitive>("ParameterizedTruncatedNormal");
 
 // RL Ops
 MS_CORE_API inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");
