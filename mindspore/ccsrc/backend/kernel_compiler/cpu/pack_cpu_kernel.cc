@@ -29,16 +29,16 @@ void PackCpuFwdKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
-  axis_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
+  axis_ = AnfAlgo::GetNodeAttr<size_t>(kernel_node, AXIS);
   if (axis_ < 0) {
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    axis_ += (SizeToInt(input_shape.size()) + 1);
+    axis_ += (input_shape.size() + 1);
   }
 
   dims_behind_axis_ = 1;
   // calculate elements while dim >= axis
   auto first_input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  for (size_t i = IntToSize(axis_); i < first_input_shape.size(); i++) {
+  for (size_t i = axis_; i < first_input_shape.size(); i++) {
     dims_behind_axis_ *= first_input_shape[i];
   }
 
@@ -50,7 +50,7 @@ void PackCpuFwdKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                  const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPackOutputsNum, kernel_name_);

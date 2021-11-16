@@ -37,7 +37,7 @@ class PackCpuFwdKernel : public CPUKernel {
  private:
   void PackTensor(T *output, size_t start, size_t end) const;
 
-  int axis_{0};
+  size_t axis_{0};
   size_t input_num_{1};
   size_t output_size_{0};
   size_t dims_behind_axis_{1};

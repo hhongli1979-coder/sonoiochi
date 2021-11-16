@@ -135,12 +135,12 @@ void CumSumCPUKernel::RightMove(const T *input, T *output, size_t dim0, size_t d
     size_t k1 = i / dim2 % dim0;
     size_t k2 = i % dim2;
     size_t offset = k1 * stride + k2;
-    for (int j = SizeToInt(dim1 - 1); j >= 0; --j) {
-      size_t read_index = j * stride2 + offset;
-      if (j == SizeToInt(dim1 - 1)) {
+    for (size_t j = dim1; j > 0; --j) {
+      size_t read_index = (j - 1) * stride2 + offset;
+      if (j == dim1) {
         output[read_index] = (T)0;
       } else {
-        size_t read_index2 = (j + 1) * stride2 + offset;
+        size_t read_index2 = j * stride2 + offset;
         output[read_index] = input[read_index2];
       }
     }
@@ -168,12 +168,12 @@ void CumSumCPUKernel::CumSumKernelReverse(const T *input, T *output, size_t dim0
     size_t k1 = i / dim2 % dim0;
     size_t k2 = i % dim2;
     size_t offset = k1 * stride + k2;
-    for (int j = SizeToInt(dim1 - 1); j >= 0; --j) {
-      size_t read_index = j * stride2 + offset;
-      if (j == SizeToInt(dim1 - 1)) {
+    for (size_t j = dim1; j > 0; --j) {
+      size_t read_index = (j - 1) * stride2 + offset;
+      if (j == dim1) {
         output[read_index] = input[read_index];
       } else {
-        size_t read_index2 = (j + 1) * stride2 + offset;
+        size_t read_index2 = j * stride2 + offset;
         output[read_index] = output[read_index2] + input[read_index];
       }
     }

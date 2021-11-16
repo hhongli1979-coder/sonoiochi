@@ -71,7 +71,7 @@ void LaunchUniformInt(unsigned int seed, const std::vector<AddressPtr> &inputs,
   }
 }
 
-void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &inputs,
+void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &,
                        const std::vector<AddressPtr> &outputs) {
   // Init output address.
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
