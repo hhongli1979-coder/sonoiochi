@@ -120,8 +120,6 @@ void LableBatchSizeSplit(const CNodePtr &node);
 void SetVirtualDatasetStrategy(const CNodePtr &node);
 bool IsInsertVirtualOutput(const FuncGraphPtr &root);
 
-void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes);
-
 // Create parallel operator for primitive node(has strategy)
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes);
 
