@@ -31,7 +31,7 @@ constexpr auto kNameMatrixDiagV3 = "MatrixDiagV3";
 
 class MS_CORE_API MatrixDiagV3 : public PrimitiveC {
  public:
-  MatrixDiagV3() : PrimitiveC(kNameMatrixDiagV3) { InitIOName({"x","k","num_rows","num_cols","padding_value"}, {"y"}); }
+  MatrixDiagV3() : PrimitiveC(kNameMatrixDiagV3) { InitIOName({"x","k","num_rows","num_cols","padding_value"}, {"y"});}
 
   ~MatrixDiagV3() = default;
 
@@ -42,7 +42,7 @@ class MS_CORE_API MatrixDiagV3 : public PrimitiveC {
 AbstractBasePtr MatrixDiagV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 
-using PrimMatrixDiagV3Ptr=std::shared_ptr<MatrixDiagV3>;
+using PrimMatrixDiagV3Ptr = std::shared_ptr<MatrixDiagV3>;
 }  // namespace ops
 }  // namespace mindspore
 

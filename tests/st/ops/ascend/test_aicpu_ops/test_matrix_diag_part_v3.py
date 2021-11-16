@@ -374,6 +374,10 @@ class MatrixGrad(nn.Cell):
     def construct(self, input_, output_grad):
         return self.grad(self.network)(input_, output_grad)
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_matrix_grad():
     x = Tensor(np.array(Tensor(np.array([[[1, 2, 3, 4],
                                           [5, 6, 7, 8],

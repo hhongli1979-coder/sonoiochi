@@ -42,7 +42,7 @@ class MS_CORE_API MatrixSetDiagV3 : public PrimitiveC {
 AbstractBasePtr MatrixSetDiagV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 
-using PrimMatrixSetDiagV3Ptr=std::shared_ptr<MatrixSetDiagV3>;
+using PrimMatrixSetDiagV3Ptr = std::shared_ptr<MatrixSetDiagV3>;
 }  // namespace ops
 }  // namespace mindspore
 

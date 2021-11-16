@@ -30,14 +30,15 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
+const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name=primitive->name();
+  auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
-  auto k_rank=SizeToLong(k_shape.size());
+  auto k_rank = SizeToLong(k_shape.size());
   CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {com_num3, 2}, prim_name);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -59,7 +60,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive, cons
   int k_val_size =
     std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
 
-  if(k_val_size==1||k_val[0]==k_val[1])
+  if(k_val_size == 1 || k_val[0] == k_val[1])
   {
     CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank-1, prim_name);
   }
@@ -74,10 +75,10 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive, cons
 
 TypePtr MatrixSetDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name=prim->name();
+  auto prim_name = prim->name();
 
-  auto x=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-  auto diagonal=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto diagonal = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
 
   (void)abstract::CheckDtypeSame(prim_name, x, diagonal);
@@ -103,7 +104,8 @@ AbstractBasePtr MatrixSetDiagV3Infer(const abstract::AnalysisEnginePtr &, const 
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input size",
+  SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
   for(const auto &item : input_args)
   {
     MS_EXCEPTION_IF_NULL(item);

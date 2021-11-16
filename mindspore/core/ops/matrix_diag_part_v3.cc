@@ -31,14 +31,15 @@ namespace mindspore {
 namespace ops {
 namespace {
 const int64_t MAX_LEN = 1000000;
-abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
+const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name=primitive->name();
+  auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  auto k_rank=SizeToLong(k_shape.size());
+  auto k_rank = SizeToLong(k_shape.size());
   CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {com_num3, 2}, prim_name);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -60,11 +61,11 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive, con
       std::vector<int64_t> out_shape;
       (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
 
-      int64_t mm=x_shape[rank-2];
-      int64_t nn=x_shape[rank-1];
-      int64_t max_diag_len=0;
+      int64_t mm = x_shape[rank-2];
+      int64_t nn = x_shape[rank-1];
+      int64_t max_diag_len = 0;
 
-      if(k_val_size==1||k_val[0]==k_val[1])
+      if(k_val_size == 1 || k_val[0] == k_val[1])
       {
         max_diag_len = std::min(mm + std::min(k_val[0], 0), nn + std::min(-k_val[0], 0));
         out_shape.push_back(max_diag_len);
@@ -87,11 +88,11 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive, con
 
 TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name=prim->name();
+  auto prim_name = prim->name();
 
   auto x=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
-  auto padding_value=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
+  auto padding_value = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
 
   (void)abstract::CheckDtypeSame(prim_name, x, padding_value);
   auto x_type = input_args[0]->BuildType();
@@ -116,7 +117,8 @@ AbstractBasePtr MatrixDiagPartV3Infer(const abstract::AnalysisEnginePtr &, const
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input size",
+  SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
   for(const auto &item : input_args)
   {
     MS_EXCEPTION_IF_NULL(item);

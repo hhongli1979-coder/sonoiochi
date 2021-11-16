@@ -31,9 +31,10 @@ namespace mindspore {
 namespace ops {
 namespace {
 const int64_t MAX_LEN = 1000000;
-abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
+const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name=primitive->name();
+  auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
 
@@ -41,9 +42,9 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto row_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
   auto col_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape];
-  auto k_rank=SizeToLong(k_shape.size());
-  auto row_rank=SizeToLong(row_shape.size());
-  auto col_rank=SizeToLong(col_shape.size());
+  auto k_rank = SizeToLong(k_shape.size());
+  auto row_rank = SizeToLong(row_shape.size());
+  auto col_rank = SizeToLong(col_shape.size());
   CheckAndConvertUtils::CheckInteger("row_rank", row_rank, kEqual, com_num3, prim_name);
   CheckAndConvertUtils::CheckInteger("col_rank", col_rank, kEqual, com_num3, prim_name);
   CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {com_num3, 2}, prim_name);
@@ -87,7 +88,7 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
 
       //calculate out_shape
       std::vector<int64_t> out_shape;
-      if(k_val_size==1||k_val[0]==k_val[1])
+      if(k_val_size == 1 || k_val[0] == k_val[1])
       {
         (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-1);
       }
@@ -109,13 +110,13 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive, const s
 
 TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name=prim->name();
+  auto prim_name = prim->name();
 
-  auto x=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 3);
-  auto padding_value=CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 4);
+  auto padding_value = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 4);
 
   (void)abstract::CheckDtypeSame(prim_name, x, padding_value);
   auto x_type = input_args[0]->BuildType();
@@ -148,7 +149,8 @@ AbstractBasePtr MatrixDiagV3Infer(const abstract::AnalysisEnginePtr &, const Pri
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 5;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input size",
+  SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
   for(const auto &item : input_args)
   {
     MS_EXCEPTION_IF_NULL(item);
