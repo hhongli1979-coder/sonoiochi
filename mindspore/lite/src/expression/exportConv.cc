@@ -18,25 +18,27 @@
 #include <memory>
 #include "tools/common/node_util.h"
 #include "src/expression/ops.h"
+#include "nnacl/conv_parameter.h"
 namespace mindspore {
 namespace lite {
 
 std::unique_ptr<mindspore::schema::CNodeT> ExportConv::CreateNode(Node *node, std::vector<uint32_t> inputIndex,
                                                                   std::vector<uint32_t> outputIndex) {
   ConvM *conv = static_cast<ConvM *>(node);
+  auto conv_param = reinterpret_cast<const ConvParameter *>(conv->OpParam());
   auto convNode = std::make_unique<schema::CNodeT>();
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_Conv2DFusion;
-  auto prim1 = new schema::Conv2DFusionT;
-  prim1->pad_mode = schema::PadMode_SAME;
-  prim1->format = schema::Format_NHWC;
-  prim1->stride = conv->stride_;
-  prim1->kernel_size = conv->kernel_size_;
-  prim1->dilation = conv->diletion_;
-  prim1->out_channel = conv->out_channel_;
-  prim1->in_channel = conv->in_channel_;
-  prim1->group = conv->group_;
-  convNode->primitive->value.value = prim1;
+  auto prim = new schema::Conv2DFusionT;
+  prim->pad_mode = schema::PadMode_SAME;
+  prim->format = schema::Format_NHWC;
+  prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
+  prim->kernel_size = {conv_param->kernel_h_,conv_param->kernel_w_};
+  prim->dilation = {conv_param->dilation_h_, conv_param->dilation_w_};
+  prim->out_channel = conv_param->output_channel_;
+  prim->in_channel = conv_param->input_channel_;
+  prim->group = conv_param->group_;
+  convNode->primitive->value.value = prim;
   convNode->name = conv->name();
   convNode->inputIndex = inputIndex;
   convNode->outputIndex = outputIndex;
@@ -46,6 +48,7 @@ std::unique_ptr<mindspore::schema::CNodeT> ExportConv::CreateNode(Node *node, st
 
 void ExportConv::MakeEntry(EXPR *expr) {
   ConvM *conv = static_cast<ConvM *>(expr->node_);
+  auto conv_param = reinterpret_cast<const ConvParameter *>(conv->OpParam());
   std::vector<uint32_t> input_idx;
   // create node input
   int input_id = common_->GetInput(expr->id(),0);
@@ -54,9 +57,9 @@ void ExportConv::MakeEntry(EXPR *expr) {
   // create weight tensor
   auto id = common_->meta_graph()->allTensors.size();
   input_idx.push_back(id);
-  std::vector<int32_t> dims = {conv->out_channel_, static_cast<int32_t>(conv->kernel_size_[0]),
-                               static_cast<int32_t>(conv->kernel_size_[1]), conv->in_channel_};
-  auto wtensor = CreateTensor(conv->name() + "weights", lite::NodeType_ValueNode, kNumberTypeFloat32, dims,
+  std::vector<int32_t> dims = {conv_param->output_channel_, static_cast<int32_t>(conv_param->kernel_h_),
+                               static_cast<int32_t>(conv_param->kernel_w_), conv_param->input_channel_};
+  auto wtensor = CreateTensor(conv->name() + "/weights", lite::NodeType_ValueNode, kNumberTypeFloat32, dims,
                               ConvertData(conv->weight().data_));
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id + 1)};
   // create node

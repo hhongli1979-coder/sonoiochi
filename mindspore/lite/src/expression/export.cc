@@ -17,6 +17,7 @@
 #include "src/expression/export.h"
 #include "src/expression/exportConv.h"
 #include "src/expression/exportInput.h"
+#include "src/expression/exportAct.h"
 #include "src/expression/topological.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"

@@ -18,21 +18,28 @@
 #include "src/expression/ops.h"
 #include "src/expression/params.h"
 #include "src/expression/cfg.h"
+#include "nnacl/conv_parameter.h"
 
 namespace mindspore {
 namespace lite {
 
 ConvM::ConvM(const ConvConfig &cfg) {
-  in_channel_ = cfg.in_channel_;
-  out_channel_ = cfg.out_channel_;
-  kernel_size_ = cfg.kernel_size_;
-  stride_ = cfg.stride_;
-  pad_mode_ = cfg.pad_mode_;
-  padding_ = cfg.padding_;
-  diletion_ = cfg.diletion_;
-  group_ = cfg.group_;
+  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_);
+  conv_param->input_channel_ = cfg.in_channel_;
+  conv_param->output_channel_ = cfg.out_channel_;
+  conv_param->kernel_h_ = cfg.kernel_size_[0];
+  conv_param->kernel_w_ = cfg.kernel_size_[1];
+  conv_param->stride_h_ = cfg.stride_[0];
+  conv_param->stride_w_ = cfg.stride_[1];
+  conv_param->pad_mode_ = cfg.pad_mode_;
+  conv_param->pad_u_ = cfg.padding_[0];
+  conv_param->pad_d_ = cfg.padding_[1];
+  conv_param->pad_l_ = cfg.padding_[2];
+  conv_param->pad_r_ = cfg.padding_[3];
+  conv_param->dilation_h_ = cfg.dilation_[0];
+  conv_param->dilation_w_ = cfg.dilation_[1];
+  conv_param->group_ = cfg.group_;
   weight_init_ = cfg.weight_init_;
-  params_ = {&weight_};
 }
 namespace NN {
 Node *Input(std::vector<int> dims) {
@@ -43,10 +50,11 @@ Node *Input(std::vector<int> dims) {
 
 Node *Conv(const ConvConfig &cfg) {
   auto c = new ConvM(cfg);
-  c->set_primitive(OP_CONV);
+  auto conv_param = reinterpret_cast<const ConvParameter *>(c->OpParam());
   // fill weight
-  size_t size = c->out_channel_ * c->in_channel_ * c->kernel_size_[0] * c->kernel_size_[1];
-  Params::Mode mode = Params::String2Enum(c->weight_init_);
+  size_t size =
+    conv_param->output_channel_ * conv_param->input_channel_ * conv_param->kernel_h_ * conv_param->kernel_w_;
+  Params::Mode mode = Params::String2Enum(c->weight_init());
   c->weight().Fill(size, mode);
   return c;
 }
@@ -75,11 +83,9 @@ Node *SoftmaxCrossEntropy() {
   return s;
 }
 // TODO
-Node *Adam(std::vector<Params *> params, float lr) {
-  return nullptr;
-}
+Node *Adam(std::vector<Params *> params, float lr) { return nullptr; }
 
 };  // namespace NN
 
-}  // namespace expression
+}  // namespace lite
 }  // namespace mindspore

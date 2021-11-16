@@ -24,6 +24,9 @@
 #include "inner/model_generated.h"
 #include "src/expression/params.h"
 #include "src/expression/expr.h"
+#include "nnacl/op_base.h"
+
+
 
 namespace mindspore {
 namespace lite {
@@ -67,13 +70,17 @@ class Node {
   virtual Params weight() {return *params_.at(0);}
   virtual Params bias() {return *params_.at(1);}
   mindspore::schema::MetaGraphT *MakeMs();
+  const OpParameter *OpParam() {return opParam_;}
+  void SetOpParam(OpParameter *opParam) {opParam_= opParam;}
  protected:
   std::vector<Params *> params_;
+  OpParameter *opParam_;
 
  private:
   std::string name_;
   int primitive_;
   Params param_;
+  
   std::vector<EXPR *> output_;
 };
 }  // namespace expression

@@ -19,22 +19,24 @@
 
 #include <vector>
 #include <string>
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
 
 class ConvConfig {
  public:
+  ConvConfig() {Reset();}
   void Reset();
   int in_channel_ = 3;
   int out_channel_ = 3;
-  std::vector<int64_t> kernel_size_ = {3, 3};
-  std::vector<int64_t> stride_ = {1, 1};
-  PadMode pad_mode =  Pad_same;
-  std::vector<int64_t> padding_ = {0, 0, 0, 0};
-  std::vector<int64_t> diletion_ = {1L, 1L};
-  int group_ = 1;
-  std::string weight_init_ = "normal";
+  std::vector<int64_t> kernel_size_;
+  std::vector<int64_t> stride_;
+  PadMode pad_mode_;
+  std::vector<int64_t> padding_;
+  std::vector<int64_t> dilation_;
+  int group_;
+  std::string weight_init_;
 };
 }  // namespace expression
 }  // namespace mindspore

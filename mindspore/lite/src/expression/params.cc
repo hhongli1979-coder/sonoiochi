@@ -43,8 +43,8 @@ Params::Mode Params::String2Enum(std::string mode) {
   return NOT_SUPPORTED;
 }
 
-void Params::Copy(std::vector<uint8_t data) {
-  float float_data = reinterpret_cast<float *>(data.data())
+void Params::Copy(std::vector<uint8_t> data) {
+  float *float_data = reinterpret_cast<float *>(data.data());
   data_ = std::vector<float>(float_data,float_data+data.size()/sizeof(float));
 }
 

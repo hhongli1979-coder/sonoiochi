@@ -32,19 +32,18 @@ class InputM : public Node {
 
 class ConvM : public Node {
  public:
-  ConvM(const ConvConfig &cfg);
-  int in_channel_;
-  int out_channel_;
-  std::vector<int64_t> kernel_size_;
-  std::vector<int64_t> stride_;
-  PadMode pad_mode_;
-  std::vector<int64_t> padding_;
-  std::vector<int64_t> diletion_;
-  int group_;
-  std::string weight_init_;
+  ConvM() {
+    Init();
+  }
+  explicit ConvM(const ConvConfig &cfg);
   Params weight() { return weight_; }
-
+  std::string weight_init() {return weight_init_;}
  private:
+  void Init() {
+  set_primitive(OP_CONV);
+  params_ = {&weight_};
+  }
+  std::string weight_init_;
   Params weight_;
 };
 
