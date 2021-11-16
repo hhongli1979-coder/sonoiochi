@@ -17,7 +17,6 @@
 #include "src/expression/import.h"
 #include "ops/populate/populate_register.h"
 #include "src/expression/cfg.h"
-#include "src/expression/node.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
@@ -37,7 +36,7 @@ OpParameter *Import::GetAttr(const schema::Primitive *prim) {
   return parameter;
 }
 
-Node *Import::CreateNode(const schema::CNode *cnode) {
+Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors) {
   Node *node;
   auto param = GetAttr(cnode->primitive());
   switch (cnode->primitive()->value_type()) {
@@ -62,15 +61,38 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   return node;
 }
 
-Node *Import::ImportMs(const schema::MetaGraph *metaGraph) {
+Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
+  Net *net = nullptr;
   Node *node;
+  std::unordered_map<int, EXPR *> outputs;
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
-    std::unordered_map<int, int> outputs;
     auto Cnode = metaGraph->nodes()->Get(i);
+    std::vector<const schema::Tensor *> value_tensors;
+    std::vector<EXPR *> param_tensors;
+    for (size_t j = 0; j < Cnode->inputIndex()->size(); j++) {
+      int tensor_id = Cnode->inputIndex()->Get(j);
+      const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
+      if (tensor->nodeType() == NodeType::NodeType_ValueNode) {
+        value_tensors.push_back(tensor);
+      } else {
+        auto iter = outputs.find(tensor_id);
+        if (iter == outputs.end()) {
+          MS_LOG(ERROR) << "could not find source for tensor " << tensor_id;
+          return nullptr;
+        } else {
+          param_tensors.push_back(iter->second);
+        }
+      }
+    }
     // create expression from node //
-    node = CreateNode(Cnode);
+    node = CreateNode(Cnode, value_tensors);
+    std::vector<EXPR *> e = (*node)(param_tensors);
+    for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
+      int tensor_id = Cnode->outputIndex()->Get(j);
+      outputs[tensor_id] = e.at(j);
+    }
   }
-  return node;
+  return net;
 }
 
 }  // namespace lite

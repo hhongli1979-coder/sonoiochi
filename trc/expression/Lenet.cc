@@ -5,19 +5,19 @@
 
 
 
-Lenet::Lenet(std::string name) : Node(name) {
+Lenet::Lenet(std::string name) : Net(name) {
   ConvConfig cfg;
   cfg.out_channel_ = 6;
-  conv_relu1_ = new ConvRelu(cfg, 0.f);
+  conv_relu1_ = new ConvRelu(cfg);
   cfg.kernel_size_ = {7, 7};
   cfg.in_channel_ = 6;
   cfg.out_channel_ = 12;
-  conv_relu2_ = new ConvRelu(cfg, 0.);
+  conv_relu2_ = new ConvRelu(cfg);
   cfg.kernel_size_ = {5, 5};
   cfg.in_channel_ = 12;
   cfg.out_channel_ = 6;
-  conv_relu3_ = new ConvRelu(cfg, 0.f);
-  conv_relu4_ = new ConvRelu(cfg, 0.f);
+  conv_relu3_ = new ConvRelu(cfg);
+  conv_relu4_ = new ConvRelu(cfg);
   fc1_ = NN::Dense(800, 500);
   fc2_ = NN::Dense(500, 800, true);
   fc1_->weight().Load("linear1_weight.bin");

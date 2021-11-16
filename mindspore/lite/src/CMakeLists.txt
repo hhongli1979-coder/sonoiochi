@@ -247,6 +247,7 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportInput.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/params.cc

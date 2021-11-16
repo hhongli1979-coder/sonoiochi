@@ -1,14 +1,14 @@
 #include "src/expression/ops.h"
+#include "src/expression/net.h"
 
 using namespace mindspore::lite;
 
 
-class ConvRelu : public Node {
+class ConvRelu : public Net {
  public:
-  ConvRelu(const ConvConfig &cfg, float th) {
+  ConvRelu(const ConvConfig &cfg) {
     conv_ = NN::Conv(cfg);
-    relu_ = NN::Relu(th);
-    set_primitive(OP_BLOCK);
+    relu_ = NN::Relu();
     REG(conv_);
     REG(relu_);
   }
@@ -24,7 +24,7 @@ class ConvRelu : public Node {
   Node *relu_;
 };
 
-class Lenet : public Node {
+class Lenet : public Net {
  public:
   Lenet(std::string name);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;

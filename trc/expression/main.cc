@@ -2,14 +2,14 @@
 #include "src/expression/export.h"
 
 
-std::vector<EXPR *> ForwardExpression(Node *net, std::vector<EXPR *> input) {
-  
+std::vector<EXPR *> ForwardExpression(Net *net, std::vector<EXPR *> input) {
+
   auto x = (*net)(input);
   return x;
 }
 
 
-std::unique_ptr<Node> CreateTrainNet(Node *net, std::vector<EXPR *> inputs) {
+std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
  auto loss_fn = NN::SoftmaxCrossEntropy();
  auto optimizer = NN::Adam(net->params(),0.2);
  auto netTrain = net->TrainNet(optimizer,loss_fn,inputs);

@@ -18,17 +18,17 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_IMPORT_H_
 
 #include "nnacl/op_base.h"
-#include "src/expression/node.h"
+#include "src/expression/net.h"
 
 namespace mindspore {
 namespace lite {
 class Import {
  private:
   OpParameter *GetAttr(const schema::Primitive *prim);
-  Node *CreateNode(const schema::CNode *cnode);
+  Node *CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors);
 
  public:
-  Node *ImportMs(const schema::MetaGraph *meta_graph);
+  Net *ImportMs(const schema::MetaGraph *meta_graph);
 };
 }  // namespace lite
 }  // namespace mindspore
