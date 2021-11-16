@@ -109,7 +109,9 @@ class DeviceContext {
   // Adjust kernel graph before run graph, used in Graph Mode.
   virtual void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {}
   // Adjust single op kernel graph before run graph, used in PyNative Mode.
-  virtual void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {}
+  virtual void PreprocessBeforeRunSingleOpGraph(const std::vector<CNodePtr> &nodes) const {}
+
+  virtual void AtomicClean(const CNodePtr &node, const kernel::KernelLaunchInfo &launch_info) const {}
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.
   virtual void UpdateDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }

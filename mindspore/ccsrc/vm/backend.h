@@ -32,6 +32,7 @@
 #include "backend/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/framework/graph_scheduler.h"
+#include "runtime/framework/lazy_task_manager.h"
 
 namespace mindspore {
 namespace compile {
@@ -115,10 +116,8 @@ class MindRTBackend : public Backend {
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
-
-  // Run Graph in the pyNative mode.
-  void RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
-                const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs);
+  // Run Single Op in the PyNative mode.
+  void RunOp(OpRunInfo *op_run_info, VectorRef *outputs);
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit();
 #endif
@@ -131,6 +130,10 @@ class MindRTBackend : public Backend {
 
   // Compile the kernel graph by the segment which is from the function graph partition.
   void CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target);
+
+  void PrepareActors(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                     const runtime::ActorSet *actor_set) const;
+  ActorInfo ConstructActors(OpRunInfo *op_run_info, const std::string &actor_info, DeviceContext *device_context);
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
@@ -148,6 +151,17 @@ class MindRTBackend : public Backend {
   // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
   // so the latest single op cache should be erased when cache list size exceeds threshold value.
   void EraseSingleOpCache(const ActorInfo &actor_info, const KernelGraphPtr &graph);
+
+  void RunActorImmediately(const ActorInfo &actor_info, const KernelGraphPtr &graph,
+                           const std::vector<session::KernelWithIndex> &output_nodes, const OpRunInfo &op_run_info,
+                           DeviceContext *device_context);
+  void RunActorLazy(const ActorInfo &actor_info, const KernelGraphPtr &graph,
+                    const std::vector<session::KernelWithIndex> &output_nodes, const OpRunInfo &op_run_info,
+                    DeviceContext *device_context);
+  void BatchBuildKernel(const std::vector<std::shared_ptr<runtime::LazyTask>> &build_tasks);
+  void ExecuteAllTaskInQueue();
+  void RunOpWithActor(const std::string &actor_info, bool single_op_cache_hit, OpRunInfo *op_run_info,
+                      VectorRef *outputs);
 
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.

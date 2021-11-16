@@ -89,6 +89,8 @@ class KernelRuntime {
   }
   static void GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
                             KernelLaunchInfo *kernel_launch_info);
+  static void GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
+                                     const std::shared_ptr<MemScheduler> &mem_schedule = nullptr);
 
   // for GPU and D to impl
   virtual void ReleaseDeviceRes() {}
@@ -164,8 +166,7 @@ class KernelRuntime {
   void LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &run_events,
                          const AnfNodePtr &node) const;
   void DebugStreamSync(const CNodePtr &kernel);
-  static void GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
-                                     const std::shared_ptr<MemScheduler> &mem_schedule = nullptr);
+
   void RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> &input_tensors, const session::KernelGraph &graph);
   void RunOpAssignOutputMemory(const AnfNodePtr &kernel,
                                const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node = {});

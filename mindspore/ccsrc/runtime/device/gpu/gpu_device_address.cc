@@ -23,6 +23,7 @@
 #include "runtime/device/gpu/gpu_device_manager.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "runtime/hardware/gpu/gpu_device_context.h"
+#include "runtime/framework/lazy_task_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -104,6 +105,7 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
 }
 
 bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr) const {
+  runtime::LazyTaskManager::GetInstance().ExecuteRemainingTasks();
   return SyncDeviceToHost(size, host_ptr);
 }
 

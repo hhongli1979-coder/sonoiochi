@@ -72,7 +72,7 @@ class AscendDeviceContext : public DeviceContext {
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
   // Adjust single op kernel graph before run graph, used in PyNative Mode.
-  void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const override;
+  void PreprocessBeforeRunSingleOpGraph(const vector<CNodePtr> &nodes) const override;
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.
   void UpdateDynamicShape(const CNodePtr &kernel) const override;
@@ -124,7 +124,9 @@ class AscendDeviceContext : public DeviceContext {
   bool IsLoopCountSink(const KernelGraphPtr &graph) const override;
 
   // set rt_context_ to this thread to control device
-  bool BindDeviceToCurrentThread() const;
+  void BindDeviceToCurrentThread() const;
+
+  void AtomicClean(const CNodePtr &node, const kernel::KernelLaunchInfo &launch_info) const override;
 
   // dump all graphs.
   void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs) const override;
@@ -135,6 +137,7 @@ class AscendDeviceContext : public DeviceContext {
   void AssignInputMemory(const NotNull<KernelGraphPtr> &graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void LoadModel(const NotNull<KernelGraphPtr> &root_graph) const;
   void UpdateExecOrder(const KernelGraphPtr &graph) const;
+  static bool IsGraphMode();
 
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
@@ -153,7 +156,11 @@ class AscendDeviceContext : public DeviceContext {
   mutable std::set<KernelGraphPtr> memo_;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
+
   void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;
+
+  void *compute_stream_;
+  void *communication_stream_;
 };
 }  // namespace ascend
 }  // namespace device

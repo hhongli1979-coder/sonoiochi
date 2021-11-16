@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <map>
 #include "debug/anf_ir_utils.h"
+#include "runtime/framework/lazy_task_manager.h"
 #include "runtime/device/gpu/gpu_device_address.h"
 #include "runtime/device/gpu/cuda_driver.h"
 #include "runtime/device/gpu/gpu_event.h"
@@ -63,6 +64,7 @@ static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static thread_local bool cur_thread_device_inited{false};
 
 bool GPUKernelRuntime::SyncStream() {
+  runtime::LazyTaskManager::GetInstance().ExecuteRemainingTasks();
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();

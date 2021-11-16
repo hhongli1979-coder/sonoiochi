@@ -20,12 +20,14 @@
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 #include "backend/session/pynative_task_manager.h"
+#include "runtime/framework/lazy_task_manager.h"
 
 namespace mindspore {
 namespace device {
 void KernelRuntimeManager::ClearRuntimeResource() {
   // Just remove PyNative tasks before runtime resource release.
   session::PynativeTaskManager::GetInstance().Reset();
+  runtime::LazyTaskManager::GetInstance().Reset();
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::ps_cache_instance.SyncEmbeddingTable();
@@ -122,6 +124,7 @@ KernelRuntime *KernelRuntimeManager::GetCurrentKernelRuntime() {
 
 void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id) {
   session::PynativeTaskManager::GetInstance().Reset();
+  runtime::LazyTaskManager::GetInstance().Reset();
   std::string runtime_key = GetDeviceKey(device_name, device_id);
   std::lock_guard<std::mutex> guard(lock_);
   auto runtime_iter = runtime_map_.find(runtime_key);
