@@ -460,6 +460,14 @@ HcclResult HcclAdapter::HcclGetRankId(const std::string &group, uint32_t *rank_i
 }
 
 HcclResult HcclAdapter::HcclGetRankSize(const std::string &group, uint32_t *rank_size) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (!task_sink && mode == kGraphMode) {
+    *rank_size = HcclCollectiveGroup::instance().GetRankSize(group);
+    return HCCL_SUCCESS;
+  }
   MS_EXCEPTION_IF_NULL(hccl_get_rank_size_);
   return hccl_get_rank_size_(group.c_str(), rank_size);
 }

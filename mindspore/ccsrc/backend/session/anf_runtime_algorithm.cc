@@ -2032,6 +2032,11 @@ bool AnfRuntimeAlgorithm::IsNodeDynamicShape(const AnfNodePtr &node) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
+
+  if (AnfAlgo::GetCNodeName(cnode) == "AllToAllv") {
+    return true;
+  }
+
   auto in_dynamic = IsNodeInputDynamicShape(cnode);
   auto out_dynamic = AnfUtils::IsNodeOutputDynamicShape(cnode);
   if (in_dynamic && !AnfAlgo::HasNodeAttr(kAttrInputIsDynamicShape, cnode)) {
