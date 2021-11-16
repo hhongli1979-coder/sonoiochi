@@ -1283,10 +1283,6 @@ test_case_math_ops = [
         'block': LaplaceNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
         'skip': ['backward']}),
-    ('LpNorm', {
-        'block': P.LpNorm(axis=[0, 1], p=2, keep_dims=False),
-        'desc_inputs': [Tensor([[[0, 1], [2, 3]], [[4, 5], [6, 7]]], mstype.float32)],
-        'desc_bprop': [Tensor([1, 2], mstype.float32)]}),
     ('Gamma', {
         'block': GammaNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
@@ -2653,6 +2649,11 @@ test_case_array_ops = [
         'block': P.ExtractVolumePatches(kernel_size=[1, 1, 2, 2, 2], strides=[1, 1, 1, 1, 1], padding="VALID"),
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
+    }),
+    ('Slice', {
+        'block': P.Slice(offsets=[0,0], size=[1, 2]),
+        'desc_inputs': [Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 1]]).astype(np.int32))],
     }),
 ]
 
