@@ -480,21 +480,29 @@ int TensorRTSubGraph::Execute() {
       for (auto &cache_tensor : iter->second) {
         // zxt DEBUG code start
         {
+            static int key = 8000000;
           auto data = static_cast<int *>(inputs_[i].MutableData());
-          data[0] = 0;
-          data[1] = 1;
-          data[2] = 2;
-          data[4] = 40000;
-          data[5] = 49998;
-          data[6] = 49999;
-          data[7] = 50000;
-          data[8] = 50001;
-          data[9] = 50002;
-          data[10] = 50003;
-          data[11] = 99998;
-          data[12] = 99999;
-          data[13] = 100000;
-          data[14] = 100001;
+          size_t elm = inputs_[i].ElementNum();
+          if (key + elm > 10000000) {
+              key = 8000000;
+          }
+          for (size_t i =0;i< elm;i++) {
+              data[i] = ++key;
+          }
+//          data[0] = 0;
+//          data[1] = 1;
+//          data[2] = 2;
+//          data[4] = 40000;
+//          data[5] = 49998;
+//          data[6] = 49999;
+//          data[7] = 50000;
+//          data[8] = 50001;
+//          data[9] = 50002;
+//          data[10] = 50003;
+//          data[11] = 99998;
+//          data[12] = 99999;
+//          data[13] = 100000;
+//          data[14] = 100001;
         }
         // zxt DEBUG code end
 

@@ -65,10 +65,10 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
 
   auto allTensors = cache_model_->all_tensors_;
   for (auto node : cache_model_->all_nodes_) {
-      if (node == nullptr) {
-          continue;
-      }
-      MS_LOG(INFO) << node->name_ << ",type " << node->node_type_;
+//      if (node == nullptr) {
+//          continue;
+//      }
+//      MS_LOG(INFO) << node->name_ << ",type " << node->node_type_;
       // only support embedding cache
     if (node == nullptr || node->node_type_ != schema::PrimitiveType_Gather) {
       continue;
@@ -86,7 +86,7 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
     }
 
     auto schema_tensor = allTensors[input_index];
-      MS_LOG(INFO) << node->name_ << " is cache kernel ? [" << schema_tensor->name()->str() << "]" << schema_tensor_wrapper->data() ;
+//      MS_LOG(INFO) << node->name_ << " is cache kernel ? [" << schema_tensor->name()->str() << "]" << schema_tensor_wrapper->data() ;
 
     if (schema_tensor != nullptr && schema_tensor_wrapper->data() != nullptr) {
       auto tensor = SchemaTensorToMSTensor(schema_tensor_wrapper, schema_tensor);
