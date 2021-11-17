@@ -286,6 +286,7 @@ class LiteModel : public Model {
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);
+LiteModel *LiteImportFromPath(const char *model_path);
 Model *ImportFromPath(const char *model_path);
 }  // namespace lite
 }  // namespace mindspore

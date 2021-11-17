@@ -24,7 +24,8 @@
 namespace mindspore {
 namespace cache {
 
-MSTensor *SchemaTensorToMSTensor(mindspore::schema::Tensor *schema_tensor) {
+MSTensor *SchemaTensorToMSTensor(lite::SchemaTensorWrapper *schema_tensor_wrapper,
+                                 mindspore::schema::Tensor *schema_tensor) {
   std::vector<int64_t> shape;
   for (size_t j = 0; j < schema_tensor->dims()->size(); j++) {
     shape.push_back(schema_tensor->dims()->data()[j]);
@@ -34,7 +35,7 @@ MSTensor *SchemaTensorToMSTensor(mindspore::schema::Tensor *schema_tensor) {
     tensor_name = schema_tensor->name()->str();
   }
   return MSTensor::CreateRefTensor(tensor_name, (DataType)schema_tensor->dataType(), shape,
-                                   schema_tensor->data()->data(), schema_tensor->data()->size());
+                                   schema_tensor_wrapper->data(), schema_tensor_wrapper->length());
 }
 
 Status HostCacheModel::LoadCache(const std::string &model_path) {
@@ -55,7 +56,7 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
   //    return kLiteGraphFileError;
   //  }
 
-  cache_model_ = lite::ImportFromPath(model_path.c_str());
+  cache_model_ = lite::LiteImportFromPath(model_path.c_str());
   if (cache_model_ == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return kLiteGraphFileError;
@@ -72,10 +73,16 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
       MS_LOG(ERROR) << "invalid kernel input,input_index " << input_index << ",allTensors.size() " << allTensors.size();
       return kLiteOutOfTensorRange;
     }
+    auto schema_tensor_wrapper = cache_model_->GetSchemaTensor(input_index);
+    if (schema_tensor_wrapper == nullptr) {
+      MS_LOG(ERROR) << "invalid kernel input,input_index " << input_index;
+      return kLiteOutOfTensorRange;
+    }
 
     auto schema_tensor = allTensors[input_index];
-    if (schema_tensor != nullptr && schema_tensor->data() != nullptr && schema_tensor->data()->data() != nullptr) {
-      auto tensor = SchemaTensorToMSTensor(schema_tensor);
+
+    if (schema_tensor != nullptr && schema_tensor_wrapper->data()) {
+      auto tensor = SchemaTensorToMSTensor(schema_tensor_wrapper, schema_tensor);
       if (tensor == nullptr) {
         return kLiteMemoryFailed;
       }

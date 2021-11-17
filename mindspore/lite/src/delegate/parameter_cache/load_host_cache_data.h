@@ -38,7 +38,7 @@ class HostCacheModel {
  private:
   //  std::map<mindspore::lite::Model::Node *, MSTensor> cache_node_;
   std::map<std::string, MSTensor> cache_tensor_;
-  mindspore::lite::Model *cache_model_{nullptr};
+  mindspore::lite::LiteModel *cache_model_{nullptr};
   char *model_buf_{nullptr};
   size_t model_size_;
 };
