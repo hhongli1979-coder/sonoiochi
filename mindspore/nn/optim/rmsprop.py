@@ -60,7 +60,7 @@ class RMSProp(Optimizer):
     The first equation calculates moving average of the squared gradient for
     each weight. Then dividing the gradient by :math:`\\sqrt{ms_{t+1} + \\epsilon}`.
 
-    if centered is True:
+    if centered:
 
     .. math::
         g_{t+1} = \\rho g_{t} + (1 - \\rho)\\nabla Q_{i}(w)

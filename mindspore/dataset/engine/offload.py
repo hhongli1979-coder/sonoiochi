@@ -32,14 +32,14 @@ def check_map_offload(dataset):
     dataset_tmp = dataset
     while dataset_tmp:
         if hasattr(dataset_tmp, 'offload'):
-            if dataset_tmp.offload is True:
+            if dataset_tmp.offload:
                 offload_ckeck = True
         if dataset_tmp.children:
             dataset_tmp = dataset_tmp.children[0]
             continue
         dataset_tmp = dataset_tmp.children
 
-    if offload_ckeck is True:
+    if offload_ckeck:
         if len(dataset.children) > 1:
             raise RuntimeError("Offload currently does not support concatenated datasets.")
 
@@ -53,7 +53,7 @@ def apply_offload_iterators(data, offload_model):
     if len(data) != 2:
         # A temporary solution to ensure there are two columns in dataset.
         raise RuntimeError("Offload can currently only use datasets with two columns.")
-    if isinstance(data[0], Tensor) is True:
+    if isinstance(data[0], Tensor):
         data[0] = offload_model(data[0])
     else:
         data[0] = Tensor(data[0], dtype=mstype.float32)
