@@ -50,12 +50,12 @@ def test_float16():
     output = net(inp_tensor)
 
     # check
-    print("\n=================DATA TYPE: float16=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: float16=================")
+    print("\ninput: \n")
     print(x_in)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
@@ -76,12 +76,12 @@ def test_float32():
     output = net(inp_tensor)
 
     # check
-    print("\n=================DATA TYPE: float32=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: float32=================")
+    print("\ninput: \n")
     print(x_in)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
 def test_float64():
@@ -100,12 +100,12 @@ def test_float64():
     output = net(inp_tensor)
 
     # check
-    print("\n=================DATA TYPE: float64=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: float64=================")
+    print("\ninput: \n")
     print(x_in)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
@@ -113,7 +113,7 @@ def test_float64():
 def test_int32():
     # generate input data
     np.random.seed(2341)
-    x_in = np.random.rand(5).astype(np.int32)
+    x_in = np.random.rand(0, 100, 5).astype(np.int32)
     tp = mstype.int32
     inp_tensor = Tensor(x_in, tp)
 
@@ -126,12 +126,12 @@ def test_int32():
     output = net(inp_tensor)
 
     # check
-    print("\n=================DATA TYPE: int32=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: int32=================")
+    print("\ninput: \n")
     print(x_in)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
@@ -140,7 +140,7 @@ def test_int32():
 def test_int64():
     # generate input data
     np.random.seed(2341)
-    x_in = np.random.rand(5).astype(np.int64)
+    x_in = np.random.randint(0, 100, 5).astype(np.int64)
     tp = mstype.int64
     inp_tensor = Tensor(x_in, tp)
 
@@ -153,12 +153,12 @@ def test_int64():
     output = net(inp_tensor)
 
     # check
-    print("\n=================DATA TYPE: int64=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: int64=================")
+    print("\ninput: \n")
     print(x_in)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
@@ -168,8 +168,8 @@ def test_complex64():
     # generate input data
     np.random.seed(2345)
     x_in = np.random.rand(10).astype(np.float32)
-    x_in_real = x_in[0 : 4]
-    x_in_img = x_in[5 : 9]
+    x_in_real = x_in[0 : 5]
+    x_in_img = x_in[5 : 10]
     x_inp = []
     for i in range(5):
         x_inp.append(complex(x_in_real[i], x_in_img[i]))
@@ -186,12 +186,12 @@ def test_complex64():
     output = net(inp_tensor)
     
     # check
-    print("\n=================DATA TYPE: complex64=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: complex64=================")
+    print("\ninput: \n")
     print(inp_tensor)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n") 
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
@@ -201,8 +201,8 @@ def test_complex128():
     # generate input data
     np.random.seed(2345)
     x_in = np.random.rand(10).astype(np.float64)
-    x_in_real = x_in[0 : 4]
-    x_in_img = x_in[5 : 9]
+    x_in_real = x_in[0 : 5]
+    x_in_img = x_in[5 : 10]
     x_inp = []
     for i in range(5):
         x_inp.append(complex(x_in_real[i], x_in_img[i]))
@@ -219,12 +219,12 @@ def test_complex128():
     output = net(inp_tensor)
     
     # check
-    print("\n=================DATA TYPE: complex128=================\n")
-    print("\n+++ input: \n")
+    print("\n=================DATA TYPE: complex128=================")
+    print("\ninput: \n")
     print(inp_tensor)
-    print("\n+++ expected: \n")
+    print("\nexpected: \n")
     print(expected)
-    print("\n+++ result: \n")
+    print("\nresult: \n")
     print(output.asnumpy())
 
     assert np.array_equal(output.asnumpy(), expected)
