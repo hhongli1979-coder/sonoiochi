@@ -301,8 +301,7 @@ Status NPUDelegate::Build(DelegateModel *model) {
           last_op = nullptr;
           end -= 1;
         }
-      }
-      if (npu_ops.size() > 0) {
+
         auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, kernel_iter_map);
         if (npu_graph_kernel == nullptr) {
           MS_LOG(ERROR) << "Create NPU Graph failed.";
