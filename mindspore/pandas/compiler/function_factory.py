@@ -27,3 +27,11 @@ class FunctionFactory:
     @classmethod
     def fill_na(cls, **kwargs):
         return cls.ff_.Fillna(**kwargs)
+
+    @classmethod
+    def sum(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
+        return cls.ff_.Sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+
+    @classmethod
+    def reduce_sum(cls, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
+        return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)

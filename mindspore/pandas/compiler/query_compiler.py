@@ -64,3 +64,14 @@ class QueryCompiler:
         else:
             frame = input_dataframe.backend_frame.map(map_func)
         return mpd.DataFrame(backend_frame=frame)
+
+
+    @classmethod
+    def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
+        if min_count > 0:
+            map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        else:
+            map_func = ff.sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        reduce_func = ff.reduce_sum(axis=axis, skipna=skipna, min_count=min_count)
+        frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
+        return mpd.Series(backend_frame=frame)

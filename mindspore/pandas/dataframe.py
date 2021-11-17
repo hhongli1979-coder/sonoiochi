@@ -144,3 +144,21 @@ class DataFrame(object):
             observed=observed,
             dropna=dropna,
         )
+
+
+    def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        if skipna is None:
+            skipna = True
+
+        if level is not None:
+            raise NotImplementedError("mindspore.DataFrame.sum() does not support multiindex yet")
+
+        if numeric_only is None:
+            numeric_only = True
+
+        output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+        return output_dataframe
