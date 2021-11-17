@@ -348,6 +348,7 @@ std::unique_ptr<session::LiteSession> NetTrain::CreateAndRunNetworkForTrain(cons
     }
   } else {
     MS_LOG(INFO) << "CreateTrainSession from model file" << filename.c_str();
+    std::cout << "CreateTrainSession from model file" << filename.c_str() << std::endl;
     session = std::unique_ptr<session::LiteSession>(
       session::TrainSession::CreateTrainSession(filename, &context, true, &train_cfg));
     if (session == nullptr) {
@@ -424,7 +425,7 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
   if (train_session) {
     session = CreateAndRunNetworkForTrain(filename, bb_filename, context, train_cfg, epochs);
     if (session == nullptr) {
-      MS_LOG(ERROR) << "CreateAndRunNetworkForInference failed.";
+      MS_LOG(ERROR) << "CreateAndRunNetworkForTrain failed.";
       return RET_ERROR;
     }
   } else {
@@ -439,7 +440,6 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     auto ret = session->Resize(session->GetInputs(), flags_->resize_dims_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Input tensor resize failed.";
-      std::cout << "Input tensor resize failed.";
       return ret;
     }
   }
@@ -453,7 +453,6 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
   auto status = LoadInput(&ms_inputs);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Load input data error";
-    std::cout << "Load input data error" << std::endl;
     return status;
   }
 
@@ -461,7 +460,6 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     status = MarkPerformance(session);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
-      std::cout << "Run MarkPerformance error: " << status << std::endl;
       return status;
     }
     SaveModels(session);  // save file if flags are on
@@ -472,7 +470,6 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     status = MarkAccuracy(session, check_accuracy);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
-      std::cout << "Run MarkAccuracy error: " << status << std::endl;
       return status;
     }
   }
