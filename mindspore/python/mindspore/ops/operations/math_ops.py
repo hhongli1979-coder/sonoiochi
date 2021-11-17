@@ -16,6 +16,7 @@
 """Operators for math."""
 
 import numpy as np
+import mindspore
 from ... import context
 from .. import signature as sig
 from ..._checkparam import Validator as validator
@@ -6060,3 +6061,37 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+class RaggedRange(Primitive):
+    """
+    Returns a `RaggedTensor` containing the specified sequences of numbers.
+
+    Inputs:
+        - **input_starts** (Tensor) - the tensor type should be: float16, float32, float64, int32, int64.
+        - **input_limits** (Tensor) - the tensor must have the same type as input_starts.
+        - **input_deltas** (Tensor) - the tensor must have the same type as input_starts.
+
+    Outputs:
+        - **output** (Tensor) - the output tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> raggedrange = ops.RaggedRange(Tsplits=mstype.int64)
+        >>> starts = Tensor(np.array([2, 5, 8]).astype(np.int32))
+        >>> limits = Tensor(np.array([3, 5, 12]).astype(np.int32))
+        >>> deltas = Tensor(np.array([1, 1, 1]).astype(np.int32))
+        >>> (rt_nested_splits, rt_dense_values) = raggedrange(starts, limits, deltas)
+        >>> print(rt_nested_splits)
+        >>> print(rt_dense_values)
+    """
+
+    @prim_attr_register
+    def __init__(self, Tsplits):
+        """Initialize RaggedRange."""
+        self.init_prim_io_names(inputs=['starts', 'limits', 'deltas'], outputs=['rt_nested_splits', 'rt_dense_values'])
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type("Tsplits", Tsplits, [mstype.Type], self.name)
+        valid_values = (mstype.int64, mstype.int32)
+        validator.check_type_name("Tsplits", Tsplits, valid_values, self.name)
