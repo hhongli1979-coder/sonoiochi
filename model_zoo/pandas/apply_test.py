@@ -1,56 +1,66 @@
 import pandas
 import time
 import numpy as np
+import unittest
 
 import mindspore.pandas as pd
 from mindspore.pandas.backend.eager import EagerFrame, Partition
 
-# Initialize a dataframe for testing
-pandas_df = pandas.DataFrame(np.random.randint(0, 100, (10, 10)))
-partition = Partition(pandas_df, (0, 0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
-output_frame = EagerFrame(np.array([[partition]]))
-backend_frame = output_frame.repartition((5, 5))
-df = pd.DataFrame(backend_frame=backend_frame)
 
-"""Test np.sqrt on axis 0"""
-sqrt_df = df.apply(np.sqrt, axis=0)
-assert pandas_df.apply(np.sqrt, axis=0).equals(sqrt_df.backend_frame.to_pandas()), "Assertion Failed: np.sqrt, axis=0"
+class TestApply(unittest.TestCase):
+    def setUp(self) -> None:
+        pandas_df = pandas.DataFrame([[1, 2, 3, 4],
+                                      [2, 4, 6, 8],
+                                      [3, 6, 9, 12],
+                                      [4, 8, 12, 16],
+                                      [5, 10, 15, 20],
+                                      [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
+        partition = Partition(pandas_df, (0, 0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
+        output_frame = EagerFrame(np.array([[partition]]))
+        backend_frame = output_frame.repartition((2, 2))
+        self.pandas_df = pandas_df
+        self.df = pd.DataFrame(backend_frame=backend_frame)
 
-"""Test np.sum on axis 0"""
-sum_df_0 = df.apply(np.sum, axis=0)
-assert pandas_df.apply(np.sum, axis=0).equals(sum_df_0), "Assertion Failed: np.sum, axis=0"
+    def tearDown(self) -> None:
+        return None
 
-"""Test np.sum on axis 1"""
-sum_df_1 = df.apply(np.sum, axis=1)
-assert pandas_df.apply(np.sum, axis=1).equals(sum_df_1), "Assertion Failed: np.sum, axis=1"
+    def test_numpy_universal(self):
+        """Test np.sqrt"""
+        new_df = self.df.apply(np.sqrt)
+        self.assertTrue(self.pandas_df.apply(np.sqrt).equals(new_df.backend_frame.to_pandas()))
 
-"""Speed Test"""
-print("Speed Test")
-num_rows, num_cols = 20000000, 20
-pandas_df = pandas.DataFrame(np.random.randint(0, 100, (10, 10)))
-partition = Partition(pandas_df, (0, 0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
-output_frame = EagerFrame(np.array([[partition]]))
-backend_frame = output_frame.repartition((5, 5))
-df = pd.DataFrame(backend_frame=backend_frame)
+    def test_numpy_reduce(self):
+        """Test reducing function of either axis"""
+        result = self.df.apply(np.sum, axis=0)
+        self.assertTrue(self.pandas_df.apply(np.sum, axis=0).equals(result))
 
-print(f"Test np.sqrt(axis=1) on dataframe of size ({num_rows}, {num_cols}")
-s1 = time.perf_counter()
-sqrt_df = df.apply(np.sqrt, axis=1)
-e1 = time.perf_counter()
-s2 = time.perf_counter()
-sqrt_df_pandas = pandas_df.apply(np.sqrt, axis=1)
-e2 = time.perf_counter()
-assert sqrt_df_pandas.equals(sqrt_df.backend_frame.to_pandas())
-print(f"ms pandas: {e1-s1}")
-print(f"original pandas: {e2-s2}")
+        result = self.df.apply(np.sum, axis=1)
+        self.assertTrue(self.pandas_df.apply(np.sum, axis=1).equals(result))
 
-print(f"Test np.sqrt(axis=0) on dataframe of size ({num_rows}, {num_cols})")
-s1 = time.perf_counter()
-sqrt_df = df.apply(np.sqrt, axis=0)
-e1 = time.perf_counter()
-s2 = time.perf_counter()
-sqrt_df_pandas = pandas_df.apply(np.sqrt, axis=0)
-e2 = time.perf_counter()
-assert sqrt_df_pandas.equals(sqrt_df.backend_frame.to_pandas())
-print(f"ms pandas: {e1-s1}")
-print(f"original pandas: {e2-s2}")
+    def test_lambda_listlike(self):
+        """Test lambda function with result in Series"""
+        result = self.df.apply(lambda x: [1, 2], axis=1)
+        self.assertTrue(self.pandas_df.apply(lambda x: [1, 2], axis=1).equals(result))
+
+    def test_result_type_expand(self):
+        """Test result_type='expand'"""
+        new_df = self.df.apply(lambda x: [1, 2], axis=1, result_type="expand")
+        self.assertTrue(self.pandas_df.apply(lambda x: [1, 2], axis=1, result_type="expand").
+                        equals(new_df.backend_frame.to_pandas()))
+
+    def test_lambda_series_with_index(self):
+        new_df = self.df.apply(lambda x: pandas.Series([1, 2], index=['foo', 'bar']), axis=1)
+        self.assertTrue(self.pandas_df.apply(lambda x: pandas.Series([1, 2], index=['foo', 'bar']), axis=1).
+                        equals(new_df.backend_frame.to_pandas()))
+
+    def test_string_function(self):
+        result = self.df.apply("sum", axis=0)
+        self.assertTrue(self.pandas_df.apply("sum", axis=0).equals(result))
+
+    def test_list_function(self):
+        new_df = self.df.apply(["cumsum", np.sqrt], axis=0)
+        self.assertTrue(self.pandas_df.apply(["cumsum", np.sqrt], axis=0).equals(new_df.backend_frame.to_pandas()))
+
+
+if __name__ == "__main__":
+    unittest.main()
