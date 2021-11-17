@@ -57,6 +57,7 @@ using mindspore::profiler::ascend::MemoryProfiling;
 #endif
 
 namespace mindspore {
+extern const char kMsVm[];
 namespace device {
 namespace ascend {
 using KernelGraph = mindspore::session::KernelGraph;
