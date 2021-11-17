@@ -182,7 +182,6 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
           MS_LOG(INFO) << "InitCacheKernel failed " << kernel->name();
           return ret;
         }
-        // do some thing
       }
 
       // If tensorrt_ops does not equal nullptr, this kernel can be supported by delegate
