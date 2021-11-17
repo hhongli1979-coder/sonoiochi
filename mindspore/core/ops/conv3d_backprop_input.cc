@@ -42,22 +42,21 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto x_size_type = input_args[kInputIndex2]->BuildType();
   (void)CheckAndConvertUtils::CheckInteger("w_shape size", w_shape.size(), kEqual, kInputDimension, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dout_shape size", dout_shape.size(), kEqual, kInputDimension, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("input_size_value size", x_size.size(), kEqual, kInputDimension,
-                                           prim_name);}
+  (void)CheckAndConvertUtils::CheckInteger("input_size_value size", x_size.size(), kEqual, kInputDimension,prim_name);
   (void)CheckAndConvertUtils::CheckTypeValid("x_size", x_size_type, x_val_type, prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's batch", w_shape[0], kEqual, dout_shape[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's channel", w_shape[1], kEqual, x_size[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("input_size's batch", x_size[0], kEqual, dout_shape[0], prim_name);
-  auto kernel_size = CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr(kKernelSize),
-                                                                  prim_name);
+  auto kernel_size = 
+    CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr(kKernelSize), prim_name);
   auto kernel_d = kernel_size[0];
   auto kernel_h = kernel_size[1];
   auto kernel_w = kernel_size[2];
-  auto stride = CheckAndConvertUtils::CheckAttrIntOrTupleInt("stride", primitive->GetAttr("strides"), prim_name);
+  auto strides = CheckAndConvertUtils::CheckAttrIntOrTupleInt("strides", primitive->GetAttr("strides"), prim_name);
   auto stride_d = stride[2];
   auto stride_h = stride[3];
   auto stride_w = stride[4];
-  auto dilations = CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilation", primitive->GetAttr("dilations"), prim_name);
+  auto dilations = CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilations", primitive->GetAttr("dilations"), prim_name);
   auto dilation_d = dilations[2];
   auto dilation_h = dilations[3];
   auto dilation_w = dilations[4];
@@ -127,9 +126,7 @@ AbstractBasePtr Conv3DBackpropInputInfer(const abstract::AnalysisEnginePtr &, co
   auto infer_type = Conv3DBackpropInputInferType(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-
 REGISTER_PRIMITIVE_EVAL_IMPL(Conv3DBackpropInput, prim::kPrimConv3DBackpropInput, Conv3DBackpropInputInfer, nullptr,
                              true);
-
 }  // namespace ops
 }  // namespace mindspore
