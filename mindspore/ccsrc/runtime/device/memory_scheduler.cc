@@ -99,6 +99,21 @@ void MemScheduler::ClearLowPriorityMem() {
   swap_host_ptr_.clear();
 }
 
+void MemScheduler::AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+                                        const std::vector<size_t> &align_size_list,
+                                        const std::vector<void *> &address_key_list) {
+  const auto &align_size_list_ptr = std::make_shared<const std::vector<size_t>>(align_size_list);
+  const auto &device_ptr = std::make_shared<std::vector<void *>>();
+  const auto &earilest_allocated_index = std::make_shared<size_t>(compute_index);
+  for (size_t i = 0; i < address_key_list.size(); i += 1) {
+    auto key = address_key_list[i];
+    MS_EXCEPTION_IF_NULL(key);
+    ContinuousMemInfo continuous_mem_info{is_input, i, compute_index, total_size, earilest_allocated_index,
+                                          align_size_list_ptr, device_ptr};
+    (void)continuous_mem_info_.emplace(key, std::move(continuous_mem_info));
+  }
+}
+
 bool MemScheduler::PreCompute(void *stream) {
   if (!has_compute_mem_events_) {
     return true;
@@ -121,7 +136,25 @@ bool MemScheduler::PreCompute(void *stream) {
         }
         continue;
       }
-      auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      void *device_ptr = nullptr;
+      if (event->is_contiuous_mem) {
+        const auto &continuous_mem_iter = continuous_mem_info_.find(event->key);
+        if (continuous_mem_iter == continuous_mem_info_.end()) {
+          MS_LOG(EXCEPTION) << "Can not find continuous memory info for continuous memory event, key: " << event->key
+                            << ", type: " << event->type;
+        }
+        const auto &continuous_mem_info = continuous_mem_iter->second;
+        if (continuous_mem_info.device_ptr->empty()) {
+          *continuous_mem_info.device_ptr =
+            mem_handler_->MallocContinuousMemFromMemPool(continuous_mem_info.total_size, *continuous_mem_info.align_size_list);
+          if (continuous_mem_info.device_ptr->empty()) {
+            return false;
+          }
+        }
+        device_ptr = continuous_mem_info.device_ptr->at(continuous_mem_info.index);
+      } else {
+        device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      }
       if (device_ptr == nullptr) {
         return false;
       }
@@ -145,7 +178,25 @@ bool MemScheduler::PreCompute(void *stream) {
         from_init = false;
       }
       MS_EXCEPTION_IF_NULL(host_ptr);
-      auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      void *device_ptr = nullptr;
+      if (event->is_contiuous_mem) {
+        const auto &continuous_mem_iter = continuous_mem_info_.find(event->key);
+        if (continuous_mem_iter == continuous_mem_info_.end()) {
+          MS_LOG(EXCEPTION) << "Can not find continuous memory info for continuous memory event, key: " << event->key
+                            << ", type: " << event->type;
+        }
+        const auto &continuous_mem_info = continuous_mem_iter->second;
+        if (continuous_mem_info.device_ptr->empty()) {
+          *continuous_mem_info.device_ptr =
+                  mem_handler_->MallocContinuousMemFromMemPool(continuous_mem_info.total_size, *continuous_mem_info.align_size_list);
+          if (continuous_mem_info.device_ptr->empty()) {
+            return false;
+          }
+        }
+        device_ptr = continuous_mem_info.device_ptr->at(continuous_mem_info.index);
+      } else {
+        device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      }
       if (device_ptr == nullptr) {
         return false;
       }
@@ -232,6 +283,7 @@ void MemScheduler::CountMemUsage() {
   min_mem_used_.resize(execution_kernels_num_, 0);
   std::vector<size_t> total_mem_used(execution_kernels_num_, 0);
   size_t high_priority_mem_size = 0;
+  std::map<size_t, std::pair<size_t, size_t>> continuous_mem_start_size;
   for (auto &item : mem_events_) {
     auto &mem_events = item.second;
     if (mem_events.empty()) {
@@ -239,14 +291,37 @@ void MemScheduler::CountMemUsage() {
     }
     auto first_event = mem_events[0];
     const bool is_high_priority = IsHighPriorityMem(item.first);
+    const auto &iter = continuous_mem_info_.find(item.first);
     if (is_high_priority) {
       high_priority_mem_size += first_event->mem_size;
+    } else if (iter != continuous_mem_info_.end() && iter->second.is_input) {
+      const auto &continuous_mem_info = iter->second;
+      auto record_iter = continuous_mem_start_size.find(continuous_mem_info.index);
+      if (record_iter == continuous_mem_start_size.end()) {
+        continuous_mem_start_size[continuous_mem_info.index] = std::make_pair(first_event->index, continuous_mem_info.total_size);
+      } else if (continuous_mem_info.index < record_iter->second.first) {
+        record_iter->second.first = first_event->index;
+      }
+      auto last_event = mem_events[mem_events.size() - 1];
+      const size_t single_size = continuous_mem_info.align_size_list->at(continuous_mem_info.index);
+      for (size_t start_index = continuous_mem_info.index + 1; start_index <= last_event->index; ++start_index) {
+        total_mem_used[start_index] += single_size;
+      }
     } else {
       auto last_event = mem_events[mem_events.size() - 1];
       for (size_t start_index = first_event->index; start_index <= last_event->index; ++start_index) {
         total_mem_used[start_index] += first_event->mem_size;
       }
     }
+    for (const auto &continuous_mem : continuous_mem_start_size) {
+      const auto earliest_allocated_index = continuous_mem.second.first;
+      const auto continuous_mem_compute_index = continuous_mem.first;
+      const auto total_mem_size = continuous_mem.second.second;
+      for (size_t start_index = earliest_allocated_index; start_index <= continuous_mem_compute_index; ++start_index) {
+        total_mem_used[start_index] += total_mem_size;
+      }
+    }
+
     // Calculate the minimum mem size for launching kernel.
     for (const auto &event : mem_events) {
       MS_EXCEPTION_IF_NULL(event);
@@ -299,8 +374,15 @@ void MemScheduler::GenEventSpan() {
         span = event->index - tensor_events[event_index - 1]->index;
       }
       if (span > 1) {
-        const size_t span_mul_size = (span - 1) * event->mem_size;
-        (void)event_span_.emplace(std::make_pair(span_mul_size, std::make_pair(event, span)));
+        const auto &iter = continuous_mem_info_.find(item.first);
+        size_t total_size = 0;
+        if (iter != continuous_mem_info_.end() && iter->second.index == event->index && iter->second.is_input) {
+          total_size = iter->second.total_size;
+        } else {
+          total_size = event->mem_size;
+        }
+        const size_t span_mul_size = (span - 1) * total_size;
+        (void)event_span_.emplace(std::make_pair(span_mul_size, std::make_tuple(event, span, total_size)));
       }
     }
   }
@@ -313,13 +395,14 @@ void MemScheduler::GenSwapEventSet() {
   swap_events_.clear();
   std::vector<size_t> cur_mem_used(min_mem_used_.begin(), min_mem_used_.end());
   for (const auto &iter : event_span_) {
-    auto span = iter.second.second;
-    auto &event = iter.second.first;
+    const auto span = std::get<1>(iter.second);
+    const auto &event = std::get<0>(iter.second);
+    const auto mem_size = std::get<2>(iter.second);
     auto start_index = ((execution_kernels_num_ + event->index - span) % execution_kernels_num_) + 1;
     bool revert = false;
     size_t cur_index = start_index;
     while (cur_index != event->index) {
-      cur_mem_used[cur_index] += event->mem_size;
+      cur_mem_used[cur_index] += mem_size;
       if (cur_mem_used[cur_index] > threshold) {
         revert = true;
       }
@@ -331,7 +414,7 @@ void MemScheduler::GenSwapEventSet() {
     if (revert) {
       cur_index = start_index;
       while (cur_index != event->index) {
-        cur_mem_used[cur_index] -= event->mem_size;
+        cur_mem_used[cur_index] -= mem_size;
         cur_index += 1;
         if (cur_index >= execution_kernels_num_) {
           cur_index = 0;
@@ -361,6 +444,27 @@ void MemScheduler::GenComputeMemEvents() {
     const bool is_high_priority = IsHighPriorityMem(item.first);
     const auto &second_event = mem_events[1];
     MS_EXCEPTION_IF_NULL(second_event);
+    const auto &continuous_mem_iter = continuous_mem_info_.find(item.first);
+    const bool is_continuous_mem_key = continuous_mem_iter != continuous_mem_info_.end();
+    std::shared_ptr<Event> last_allocate_event_before_continuous_mem = nullptr;
+    if (is_continuous_mem_key) {
+      last_allocate_event_before_continuous_mem = first_event;
+      const size_t continuous_mem_kernel_index = continuous_mem_iter->second.index;
+      for (size_t event_index = mem_events.size() - 1; event_index >= 0; event_index -= 1) {
+        const auto &event = mem_events[event_index];
+        MS_EXCEPTION_IF_NULL(event);
+        if (swap_events_.find(event) != swap_events_.end() && event_index <= continuous_mem_kernel_index) {
+          last_allocate_event_before_continuous_mem = event;
+          break;
+        }
+      }
+      if (last_allocate_event_before_continuous_mem->index == first_event->index) {
+        first_event->is_contiuous_mem = true;
+      }
+    }
+    // If high priority memory is not swapped out before the second event, it should be initialized or allocated at 0
+    // compute index to keep memory usage of all steps' same. Otherwise, it can be initialized or allocated util first
+    // Get event, which is second event.
     if (is_high_priority && swap_events_.find(second_event) != swap_events_.end()) {
       first_event->index = second_event->index;
     }
@@ -375,6 +479,8 @@ void MemScheduler::GenComputeMemEvents() {
     for (size_t i = 1; i < mem_events.size(); ++i) {
       auto &event = mem_events[i];
       MS_EXCEPTION_IF_NULL(event);
+      const auto &iter = continuous_mem_info_.find(item.first);
+      if (iter != continuous_mem_info_.end() && iter->second.index)
       if (need_swap_ && swap_events_.find(event) != swap_events_.end()) {
         auto swap_out_event = std::make_shared<Event>(kSwapOut, pre_index);
         swap_out_event->key = item.first;
@@ -383,6 +489,9 @@ void MemScheduler::GenComputeMemEvents() {
         auto swap_in_event = std::make_shared<Event>(kSwapIn, event->index);
         swap_in_event->key = item.first;
         swap_in_event->mem_size = first_event->mem_size;
+        if (last_allocate_event_before_continuous_mem == event) {
+          swap_in_event->is_contiuous_mem = true;
+        }
         (void)pre_compute_events_[event->index].emplace_back(swap_in_event);
       }
       if (event->index < pre_compute_events_.size()) {

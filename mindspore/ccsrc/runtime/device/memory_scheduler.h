@@ -33,6 +33,7 @@ class MemHandler {
   virtual void FreeHost(void *ptr) = 0;
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) = 0;
   virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) = 0;
+  virtual std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) = 0;
 };
 
 enum MemPriority { kMemPriorityLow, kMemPriorityHigh };
@@ -50,6 +51,17 @@ class MemScheduler {
     size_t index{0};
     size_t mem_size{0};
     const void *key{nullptr};
+    bool is_contiuous_mem{false};
+  };
+
+  struct ContinuousMemInfo {
+    bool is_input;
+    size_t index;
+    size_t compute_index;
+    size_t total_size;
+    std::shared_ptr<size_t> earliest_allocated_compute_index;
+    std::shared_ptr<const std::vector<size_t>> align_size_list;
+    std::shared_ptr<std::vector<void *>> device_ptr;
   };
 
  public:
@@ -82,6 +94,9 @@ class MemScheduler {
 
   void ClearLowPriorityMem();
 
+  void AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+                            const std::vector<size_t> &align_size_list, const std::vector<void *> &address_key_list);
+
   bool IsHighPriorityMem(const void *key);
 
   void SetMemPriority(const void *key, MemPriority priority);
@@ -109,6 +124,7 @@ class MemScheduler {
   std::map<const void *, void *> init_host_ptr_;
   std::map<const void *, void *> swap_host_ptr_;
   std::map<const void *, void *> high_priority_device_ptr_;
+  std::map<const void *, ContinuousMemInfo> continuous_mem_info_;
   size_t compute_index_{0};
   size_t execution_kernels_num_{0};
   bool need_record_event_{true};
@@ -116,7 +132,7 @@ class MemScheduler {
   bool has_compute_mem_events_{false};
   std::shared_ptr<MemHandler> mem_handler_{nullptr};
   bool need_swap_{false};
-  std::multimap<size_t, std::pair<std::shared_ptr<Event>, size_t>> event_span_;
+  std::multimap<size_t, std::tuple<std::shared_ptr<Event>, size_t, size_t>> event_span_;
   std::set<std::shared_ptr<Event>> swap_events_;
   std::vector<size_t> min_mem_used_;
   size_t mem_used_without_swap_{0};
