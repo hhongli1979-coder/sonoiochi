@@ -68,7 +68,8 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
     if (node == nullptr || node->node_type_ != schema::PrimitiveType_Gather) {
       continue;
     }
-    auto input_index = node->input_indices_[0];
+
+      auto input_index = node->input_indices_[0];
     if (input_index > allTensors.size() - 1) {
       MS_LOG(ERROR) << "invalid kernel input,input_index " << input_index << ",allTensors.size() " << allTensors.size();
       return kLiteOutOfTensorRange;
@@ -80,15 +81,16 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
     }
 
     auto schema_tensor = allTensors[input_index];
+      MS_LOG(INFO) << node->name_ << " is cache kernel ? [" << schema_tensor->Name() << "]" << schema_tensor_wrapper->data() ;
 
-    if (schema_tensor != nullptr && schema_tensor_wrapper->data()) {
+    if (schema_tensor != nullptr && schema_tensor_wrapper->data() != nullptr) {
       auto tensor = SchemaTensorToMSTensor(schema_tensor_wrapper, schema_tensor);
       if (tensor == nullptr) {
         return kLiteMemoryFailed;
       }
       cache_tensor_[tensor->Name()] = *tensor;
       //      cache_node_[node] = *tensor;
-      MS_LOG(INFO) << node->name_ << " is cache kernel [" << tensor->Name() << "]";
+      MS_LOG(INFO) << node->name_ << " is cache tensor [" << tensor->Name() << "]";
     }
   }
   return kSuccess;
