@@ -38,20 +38,26 @@ MSTensor *SchemaTensorToMSTensor(mindspore::schema::Tensor *schema_tensor) {
 }
 
 Status HostCacheModel::LoadCache(const std::string &model_path) {
-  if (model_buf_ != nullptr) {
-    free(model_buf_);
-    model_buf_ = nullptr;
-  }
-  model_buf_ = lite::ReadFile(model_path.c_str(), &model_size_);
-  if (model_buf_ == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed";
-    return kLiteGraphFileError;
-  }
-  cache_model_ = lite::ImportFromBuffer(model_buf_, model_size_, true);
+  //  if (model_buf_ != nullptr) {
+  //    free(model_buf_);
+  //    model_buf_ = nullptr;
+  //  }
+  //  model_buf_ = lite::ReadFile(model_path.c_str(), &model_size_);
+  //  if (model_buf_ == nullptr) {
+  //    MS_LOG(ERROR) << "Read model file failed";
+  //    return kLiteGraphFileError;
+  //  }
+  //  cache_model_ = lite::ImportFromBuffer(model_buf_, model_size_, true);
+  //  if (cache_model_ == nullptr) {
+  //    MS_LOG(ERROR) << "Import model failed";
+  //    free(model_buf_);
+  //    model_buf_ = nullptr;
+  //    return kLiteGraphFileError;
+  //  }
+
+  cache_model_ = lite::ImportFromPath(model_path.c_str());
   if (cache_model_ == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
-    free(model_buf_);
-    model_buf_ = nullptr;
     return kLiteGraphFileError;
   }
 
