@@ -148,7 +148,7 @@ class DynamicLossScaleManager(LossScaleManager):
 
     def get_loss_scale(self):
         """
-        Get the value of gradient amplification factor
+        Get the value of gradient amplification factor.
 
         Returns:
             bool, `loss_scale` value.
