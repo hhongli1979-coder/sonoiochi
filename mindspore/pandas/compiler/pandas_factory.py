@@ -8,11 +8,11 @@ class SumCount:
 
     def __call__(self, df):
         result = pandas.DataFrame(
-                {
-                    "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
-                    "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
-                 }
-                )
+            {
+                "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
+                "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
+            }
+        )
         result = result if self.axis else result.T
         return result
 
@@ -59,3 +59,38 @@ class Fillna:
 
     def __call__(self, df):
         return pandas.DataFrame(df.fillna(value=self.value))
+
+
+class Sum:
+    def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.numeric_only = numeric_only
+
+    def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
+
+
+class ReduceSum:
+    def __init__(self, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.numeric_only = numeric_only
+        self.min_count = min_count
+
+    def __call__(self, df):
+        sum_val = df["sum"] if self.axis else df.loc["sum"]
+        if not isinstance(sum_val, pandas.Series):
+            sum_val = sum_val.sum(axis=self.axis, skipna=self.skipna)
+        if self.min_count > 0:
+            count_val = df["count"] if self.axis else df.loc["count"]
+            if not isinstance(count_val, pandas.Series):
+                count_val = count_val.sum(axis=self.axis)
+            sum_val = sum_val.where(count_val >= self.min_count)
+        return sum_val
