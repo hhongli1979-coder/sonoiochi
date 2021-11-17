@@ -79,6 +79,7 @@ class LiteModel : public Model {
       MS_CHECK_TRUE_MSG(node != nullptr, false, "new node fail!");
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
       MS_CHECK_TRUE_MSG(c_node != nullptr, false, "get as cnode fail!");
+      node->node_type_ = GetPrimitiveType(c_node->primitive(), schema_version_);
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
       auto src_prim_type = src_prim->value_type();
