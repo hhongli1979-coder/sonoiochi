@@ -1221,7 +1221,6 @@ session::LiteSession *session::TrainSession::CreateTrainSession(const std::strin
     MS_LOG(ERROR) << "create model for train session failed " << filename;
     return nullptr;
   }
-
   ret = session->CompileTrainGraph(model);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Compiling Train Graph session failed";
