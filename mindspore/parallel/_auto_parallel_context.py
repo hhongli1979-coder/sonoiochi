@@ -48,6 +48,7 @@ class _AutoParallelContext:
     def __init__(self):
         self._context_handle = AutoParallelContext.get_instance()
         self._dataset_strategy_using_str = True
+        self._repeated_init_seed = True
 
     def __new__(cls):
         if cls._instance is None:
@@ -610,6 +611,23 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_enable_alltoall()
 
+    def set_repeated_init_seed(self, repeated_init_seed):
+        """
+        Set the value of enabling AllToAll. If False, AllGather and Split are used to circumvent AllToAll.
+        Default: False.
+
+        Args:
+            enable_a2a (bool): Enable/disable AllToAll.
+        """
+        if not isinstance(repeated_init_seed, bool):
+            raise TypeError("'repeated_init_seed' is an invalid type.")
+        self._repeated_init_seed = repeated_init_seed
+
+    def get_repeated_init_seed(self):
+        """Get the value of enabling AllToAll."""
+        self.check_context_handle()
+        return self._repeated_init_seed
+
     def set_communi_parallel_mode(self, communi_parallel_mode):
         """
         Set communication parallel mode.
@@ -741,7 +759,8 @@ _set_auto_parallel_context_func_map = {
     "optimizer_weight_shard_size": auto_parallel_context().set_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().set_sharding_propagation,
-    "enable_alltoall": auto_parallel_context().set_enable_alltoall}
+    "enable_alltoall": auto_parallel_context().set_enable_alltoall,
+    "repeated_init_seed": auto_parallel_context().set_repeated_init_seed}
 
 
 _get_auto_parallel_context_func_map = {
@@ -766,7 +785,8 @@ _get_auto_parallel_context_func_map = {
     "optimizer_weight_shard_size": auto_parallel_context().get_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().get_sharding_propagation,
-    "enable_alltoall": auto_parallel_context().get_enable_alltoall}
+    "enable_alltoall": auto_parallel_context().get_enable_alltoall,
+    "repeated_init_seed": auto_parallel_context().get_repeated_init_seed}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
@@ -775,7 +795,7 @@ _get_auto_parallel_context_func_map = {
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  grad_accumulation_step=int, all_reduce_fusion_config=list, group_ckpt_save_file=str,
                  communi_parallel_mode=str, optimizer_weight_shard_size=int, sharding_propagation=bool,
-                 optimizer_weight_shard_aggregated_save=bool, enable_alltoall=bool)
+                 optimizer_weight_shard_aggregated_save=bool, enable_alltoall=bool, repeated_init_seed=bool)
 
 def _set_auto_parallel_context(**kwargs):
     """

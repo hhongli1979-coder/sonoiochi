@@ -16,8 +16,10 @@
 import numbers
 import numpy as np
 
+from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context
 from mindspore import log as logger
 from mindspore.communication.management import get_rank, get_group_size
+
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 from .._c_expression import Tensor as Tensor_
@@ -104,6 +106,7 @@ class Tensor(Tensor_):
         >>> print(t4.dtype)
         Float32
     """
+    delta_seed = 0
 
     def __init__(self, input_data=None, dtype=None, shape=None, init=None):
         self.init_finished = False
@@ -1439,8 +1442,12 @@ class Tensor(Tensor_):
             def __enter__(self):
                 if self.need_set_seed:
                     self.seed = self.init.seed
-                    np.random.seed(slice_index)
-                    self.init.seed = slice_index
+                    delta_value = 0
+                    if not _get_auto_parallel_context("repeated_init_seed"):
+                        delta_value = (Tensor.delta_seed + 1) * _get_auto_parallel_context("pipeline_stages")
+                        Tensor.delta_seed += 1
+                    np.random.seed(slice_index + delta_value)
+                    self.init.seed = slice_index + delta_value
 
             def __exit__(self, ptype, value, trace):
                 if self.need_set_seed:
