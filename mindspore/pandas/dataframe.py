@@ -162,3 +162,64 @@ class DataFrame(object):
 
         output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
         return output_dataframe
+
+    def drop(self,
+             labels=None,
+             axis=0,
+             index=None,
+             columns=None,
+             level=None,
+             inplace=False,
+             errors="raise"):
+        if level is not None:
+            raise TypeError("You have to supply one of by and level")
+
+        if labels is not None:
+            if index is not None or columns is not None:
+                raise ValueError("Cannot specify both labels and index/columns")
+            axis = pandas.DataFrame()._get_axis_name(axis)
+            axes = {axis: labels}
+        elif index is not None or columns is not None:
+            axes, _ = pandas.DataFrame()._construct_axes_from_arguments(
+                (index, columns), {}
+            )
+        else:
+            raise ValueError(
+                "Need to specify at least one of 'labels', 'index', or 'columns'"
+            )
+
+        if "index" not in axes:
+            axes["index"] = None
+        if axes["index"] is not None:
+            if not isinstance(axes["index"], list):
+                axes["index"] = [axes["index"]]
+            if errors == "raise":
+                non_existant = [obj for obj in axes["index"] if obj not in self.index]
+                if len(non_existant):
+                    raise ValueError(
+                        "labels {} not contained in axis".format(non_existant)
+                    )
+                else:
+                    axes["index"] = [obj for obj in axes["index"] if obj in self.index]
+                    if not len(axes["index"]):
+                        axes["index"] = None
+
+        if "columns" not in axes:
+            axes["columns"] = None
+        if axes["columns"] is not None:
+            if not isinstance(axes["columns"], list):
+                axes["columns"] = [axes["columns"]]
+            if errors == "raise":
+                non_existant = [obj for obj in axes["columns"] if obj not in self.columns]
+                if len(non_existant):
+                    raise ValueError(
+                        "labels {} not contained in axis".format(non_existant)
+                    )
+            else:
+                axes["columns"] = [obj for obj in axes["columns"] if obj in self.columns]
+                if not len(axes["columns"]):
+                    axes["columns"] = None
+
+        masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
+        return masked_dataframe
+
