@@ -47,7 +47,7 @@ class Momentum(Optimizer):
     .. math::
             v_{t+1} = v_{t} \ast u + gradients
 
-    If use_nesterov is True:
+    If use_nesterov:
 
     .. math::
             p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
