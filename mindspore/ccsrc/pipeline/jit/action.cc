@@ -46,6 +46,7 @@
 #include "frontend/optimizer/py_pass_manager.h"
 #include "utils/ms_context.h"
 #include "vm/transform.h"
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
@@ -967,6 +968,7 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &res) {
 }
 
 bool PipelineSplitAction(const ResourcePtr &res) { return PipelineSplitPass(res); }
+
 bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
 
 bool SetMindIRGraphAction(const ResourcePtr &res) {
@@ -1013,7 +1015,9 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
                        });
   if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
     MS_LOG(EXCEPTION) << "The input arguments is not compatible with the function graph which has been exported before."
-                      << " Please check the args is same with export.\n"
+                      << "Please check the args is same with export.\n"
+                      << "The export input argument size : " << func_args.size() << "\n"
+                      << "The load input argument size : " << broaded_args.size() << "\n"
                       << "Export input args info:" << abstract::ArgsToString(func_args) << "\n"
                       << "The input args info:" << abstract::ArgsToString(broaded_args);
   }
@@ -1183,6 +1187,7 @@ std::vector<ActionItem> BackendPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
+
 std::vector<ActionItem> MindIRPipeline() {
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
@@ -1194,6 +1199,7 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 std::vector<ActionItem> ServerPipeline() {
   auto actions = CommonPipeline();
