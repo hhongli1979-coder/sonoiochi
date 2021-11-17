@@ -220,6 +220,11 @@ if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
+if(MSLITE_HNN_DELEGATE_PATH)
+    target_link_libraries(mindspore-lite heterneural_runtime)
+    target_link_libraries(mindspore-lite_static heterneural_runtime)
+endif()
+
 if(SUPPORT_TENSORRT)
     add_compile_definitions(GPU_TENSORRT)
     set(TENSORRT_PATH $ENV{TENSORRT_PATH})

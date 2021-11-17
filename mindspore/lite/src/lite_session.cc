@@ -43,6 +43,10 @@
 #if GPU_TENSORRT
 #include "src/delegate/tensorrt/tensorrt_delegate.h"
 #endif
+#ifdef ENABLE_HNN_DELEGATE
+#include "include/Heterneural3p0/HNNDelegate.h"
+#include "include/utils/HNNType.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -681,6 +685,7 @@ int LiteSession::Init(const Context *context) {
   if (context->delegate != nullptr) {
     delegate_ = context->delegate;
   }
+
 #if SUPPORT_NPU
   if (delegate_ == nullptr && context_->IsNpuEnabled()) {
     delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
@@ -691,6 +696,7 @@ int LiteSession::Init(const Context *context) {
     this->context_->delegate = delegate_;
   }
 #endif
+
 #if GPU_TENSORRT
   if (delegate_ == nullptr && context_->IsGpuEnabled()) {
     delegate_ = std::make_shared<TensorRTDelegate>();
