@@ -21,16 +21,17 @@ from .. import nn
 class LossScaleManager:
     """
     Loss scale manager abstract class.
-
-    Derive FixedLossScaleManager and DynamicLossScaleManager that override all LossScaleManager's method.
+    
+    class:`mindspore.LossScaleManager` is the base class, and the derived class needs to implement all
+    the methods of this class.
+    For example, class: ` mindspot.fixedlossscalemanager and class: ` mindspot.dynamicllossscalemanager.
     """
     def get_loss_scale(self):
-        """Get loss scale value."""
+        """Get the value of gradient amplification factor."""
 
     def update_loss_scale(self, overflow):
         """
-        Update loss scale value.
-
+        Overflow status is different, loss_scale may be updated differently.
         Args:
             overflow (bool): Whether it overflows.
         """
@@ -43,7 +44,7 @@ class FixedLossScaleManager(LossScaleManager):
     Loss scale with a fixed value, inherits from LossScaleManager.
 
     Args:
-        loss_scale (float): Loss scale. Note that if `drop_overflow_update` is set to False, the value of `loss_scale`
+        loss_scale (float): Gradient amplification factor. Note that if `drop_overflow_update` is set to False, the value of `loss_scale`
             in optimizer that you used need to be set to the same value as here. Default: 128.0.
         drop_overflow_update (bool): Whether to execute optimizer if there is an overflow. If True, the optimizer will
             not executed when overflow occurs. Default: True.
@@ -72,7 +73,7 @@ class FixedLossScaleManager(LossScaleManager):
 
     def get_loss_scale(self):
         """
-        Get loss scale value.
+        Get the value of gradient amplification factor.
 
         Returns:
             bool, `loss_scale` value.
@@ -147,7 +148,7 @@ class DynamicLossScaleManager(LossScaleManager):
 
     def get_loss_scale(self):
         """
-        Get loss scale value.
+        Get the value of gradient amplification factor
 
         Returns:
             bool, `loss_scale` value.
@@ -156,7 +157,7 @@ class DynamicLossScaleManager(LossScaleManager):
 
     def update_loss_scale(self, overflow):
         """
-        Update loss scale value.
+        Overflow status is different, loss_scale may be updated differently.
 
         Args:
             overflow (bool): Whether it overflows.
@@ -178,7 +179,7 @@ class DynamicLossScaleManager(LossScaleManager):
 
     def get_drop_overflow_update(self):
         """
-        Get the flag whether to drop optimizer update when there is an overflow.
+        This value indicates whether to abandon this round of parameter update in case of overflow.
 
         Returns:
             bool, always return True at `DynamicLossScaleManager`.
