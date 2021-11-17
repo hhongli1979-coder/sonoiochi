@@ -362,7 +362,7 @@ int TensorRTSubGraph::Prepare() {
 
     auto cache_ret = cache_mgr_->SetDeviceCacheAddr(cache_tensor.Name(), device_ptr, data_size);
     if (cache_ret != kSuccess) {
-      MS_LOG(ERROR) << "SetDeviceCacheAddr failed, cache tensor: " << in_tensor.Name();
+      MS_LOG(ERROR) << "SetDeviceCacheAddr failed, cache tensor: " << cache_tensor.Name();
       return RET_ERROR;
     }
   }
