@@ -358,7 +358,7 @@ int TensorRTSubGraph::Prepare() {
     runtime_->GetAllocator()->MarkMemValid(cache_tensor.Name().c_str(), true);
     int index = this->engine_->getBindingIndex(cache_tensor.Name().c_str());
     tensor_bindings_[index] = device_ptr;
-    MS_LOG(INFO) << "zxtdeug auto add cache constant tensor for2222: " << in_tensor.Name();
+    MS_LOG(INFO) << "zxtdeug auto add cache constant tensor for2222: " << cache_tensor.Name();
 
     auto cache_ret = cache_mgr_->SetDeviceCacheAddr(cache_tensor.Name(), device_ptr, data_size);
     if (cache_ret != kSuccess) {
