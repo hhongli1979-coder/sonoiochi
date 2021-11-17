@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,32 +13,32 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_RAGGED_RANGE_H_
-#define MINDSPORE_CORE_OPS_RAGGED_RANGE_H_
-#include <map>
-#include <vector>
-#include <string>
+
+#ifndef MINDSPORE_CORE_OPS_RAGGEDRANGE_H_
+#define MINDSPORE_CORE_OPS_RAGGEDRANGE_H_
+#include <functional>
+#include <algorithm>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include <string>
+#include <vector>
+#include <set>
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameRaggedRange = "RaggedRange";
-/// \brief RaggedRange operator prototype.
-class MS_CORE_API RaggedRange : public PrimitiveC {
+class RaggedRange : public PrimitiveC {
  public:
-  /// \brief Constructor
-  RaggedRange() : PrimitiveC(kNameRaggedRange) {}
-  /// \brief Destructor
+  RaggedRange() : PrimitiveC(kNameRaggedRange) { InitIOName({"starts", "limits", "deltas"},
+                  {"rt_nested_splits", "rt_dense_values"}); }
   ~RaggedRange() = default;
   MS_DECLARE_PARENT(RaggedRange, PrimitiveC);
   /// \brief Method to init the op.
-  void Init() const {}
+  void Init() {}
 };
-
+AbstractBasePtr RaggedRangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimRaggedRange = std::shared_ptr<RaggedRange>;
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_RAGGED_RANGE_H_
+#endif  // MINDSPORE_CORE_OPS_ABS_H_
