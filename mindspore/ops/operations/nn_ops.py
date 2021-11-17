@@ -8497,7 +8497,6 @@ class Conv3DBackpropInput(Primitive):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
-    
 
 def _deconv_output_length(input_length, kernel_size, stride_size, dilation_size):
     filter_size = kernel_size + (kernel_size - 1) * (dilation_size - 1)
