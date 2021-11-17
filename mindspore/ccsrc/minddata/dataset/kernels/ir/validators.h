@@ -110,6 +110,14 @@ Status ValidateVectorTransforms(const std::string &op_name,
 
 // Helper function to compare float value
 bool CmpFloat(const float a, const float b, float epsilon = 0.0000000001f);
+
+inline Status ValidateParamInJson(const bool cond, const std::string &param_name) {
+  if (!cond) {
+    std::string err_msg = "Failed to find param '" + param_name + "' in json file for deserialize.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  return Status::OK();
+}
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IR_VALIDATORS_H_
