@@ -352,7 +352,7 @@ int TensorRTSubGraph::Prepare() {
 
   // malloc for cache weight tensor
   for (auto cache_tensor : cache_const_inputs_) {
-    auto data_size = in_tensor.DataSize();
+    auto data_size = cache_tensor.DataSize();
     auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(cache_tensor, cache_tensor.DataSize());
     runtime_->GetAllocator()->SyncMemInHostAndDevice(cache_tensor, cache_tensor.Name().c_str(), true);
     runtime_->GetAllocator()->MarkMemValid(cache_tensor.Name().c_str(), true);
