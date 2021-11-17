@@ -724,15 +724,17 @@ bool TaskEmitAction(const ResourcePtr &res) {
   }
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
+    // Disable mindRT in the control flow scenario.
+    ResetMindRTEnable(res);
   }
-  // Disable mindRT in the control flow scenario.
-  ResetMindRTEnable(res);
+
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
   auto context_ptr = MsContext::GetInstance();
   std::string backend = MsContext::GetInstance()->backend_policy();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  /*
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   if (func_graph->ContainMultiTarget() || !task_sink) {
     bc_ptr->set_is_multi_graph_sink(false);
@@ -755,6 +757,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
       context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
     }
   }
+  */
   // The graph compiling of mindRT.
   if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
