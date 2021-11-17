@@ -40,15 +40,18 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto x_size = GetValue<std::vector<int64_t>>(input_args[kInputIndex2]->BuildValue());
   std::set<TypePtr> x_val_type = {kTuple};
   auto x_size_type = input_args[kInputIndex2]->BuildType();
-  (void)CheckAndConvertUtils::CheckInteger("w_shape size", w_shape.size(), kEqual, kInputDimension, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("dout_shape size", dout_shape.size(), kEqual, kInputDimension, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("x_size_value size", x_size.size(), kEqual, kInputDimension, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("w_shape size", SizeToLong(w_shape.size()), kEqual, kInputDimension,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dout_shape size", SizeToLong(dout_shape.size()), kEqual, kInputDimension,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_value size", SizeToLong(x_size.size()), kEqual, kInputDimension,
+                                           prim_name);
   (void)CheckAndConvertUtils::CheckTypeValid("x_size", x_size_type, x_val_type, prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's batch", w_shape[0], kEqual, dout_shape[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's channel", w_shape[1], kEqual, x_size[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("input_size's batch", x_size[0], kEqual, dout_shape[0], prim_name);
   auto kernel_size =
-    CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr(kKernelSize), prim_name);
+    CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr("kernel_size"), prim_name);
   auto kernel_d = kernel_size[0];
   auto kernel_h = kernel_size[1];
   auto kernel_w = kernel_size[2];
@@ -102,8 +105,8 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
 TypePtr Conv3DBackpropInputInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+  const int64_t kInputNum = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum,
                                            prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
