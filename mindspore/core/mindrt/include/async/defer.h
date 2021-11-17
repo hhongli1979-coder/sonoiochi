@@ -18,7 +18,8 @@
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_DEFER_H
 
 #include <functional>
-
+#include <memory>
+#include <utility>
 #include "async/async.h"
 #include "async/option.h"
 
@@ -42,7 +43,7 @@ class Deferred : public std::function<F> {
   template <typename R, typename T>
   friend Deferred<Future<R>()> Defer(const AID &aid, R (T::*method)());
 
-  Deferred(const std::function<F> &f) : std::function<F>(f) {}
+  explicit Deferred(const std::function<F> &f) : std::function<F>(f) {}
 };
 
 namespace internal {
@@ -52,7 +53,7 @@ class DeferredHelper {
  public:
   DeferredHelper(const AID &id, F &&function) : aid(id), f(std::forward<F>(function)) {}
 
-  DeferredHelper(F &&function) : f(std::forward<F>(function)) {}
+  explicit DeferredHelper(F &&function) : f(std::forward<F>(function)) {}
 
   ~DeferredHelper() {}
 
