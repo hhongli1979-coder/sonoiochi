@@ -39,8 +39,13 @@ class NPUDelegate : public Delegate {
  protected:
   NPUOp *GetOP(kernel::Kernel *kernel, const schema::Primitive *primitive);
 
-  kernel::Kernel *CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                 KernelIter end);
+  kernel::Kernel *CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model,
+                                 std::map<KernelIter, KernelIter> &kernel_iter_map);
+  KernelIter FindSubgraphKernels(int recursive_num, DelegateModel *model, KernelIter it,
+                                 std::map<KernelIter, KernelIter> &iters_map, std::vector<NPUOp *> &npu_ops,
+                                 std::vector<KernelIter> &linked_kernel_iters);
+  std::vector<KernelIter> FindLinkedBackKernelIters(DelegateModel *model, KernelIter it);
+  std::vector<KernelIter> FindLinkedFrontKernelIters(DelegateModel *model, KernelIter it);
 
   NPUManager *npu_manager_ = nullptr;
   NPUPassManager *pass_manager_ = nullptr;

@@ -34,7 +34,9 @@ KernelIter DelegateModel::Replace(KernelIter from, KernelIter end, kernel::Kerne
     return BeginKernelIterator();
   }
   kernels_->erase(from, end);
-  kernels_->insert(BeginKernelIterator() + insert_index, graph_kernel);
+  if (graph_kernel != nullptr) {
+    kernels_->insert(BeginKernelIterator() + insert_index, graph_kernel);
+  }
   return BeginKernelIterator() + insert_index + 1;
 }
 }  // namespace mindspore
