@@ -42,12 +42,12 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto x_size_type = input_args[kInputIndex2]->BuildType();
   (void)CheckAndConvertUtils::CheckInteger("w_shape size", w_shape.size(), kEqual, kInputDimension, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dout_shape size", dout_shape.size(), kEqual, kInputDimension, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("input_size_value size", x_size.size(), kEqual, kInputDimension,prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_size_value size", x_size.size(), kEqual, kInputDimension, prim_name);
   (void)CheckAndConvertUtils::CheckTypeValid("x_size", x_size_type, x_val_type, prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's batch", w_shape[0], kEqual, dout_shape[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("filter's channel", w_shape[1], kEqual, x_size[1], prim_name);
   (void)CheckAndConvertUtils::CheckValue("input_size's batch", x_size[0], kEqual, dout_shape[0], prim_name);
-  auto kernel_size = 
+  auto kernel_size =
     CheckAndConvertUtils::CheckAttrIntOrTupleInt("kernel_size", primitive->GetAttr(kKernelSize), prim_name);
   auto kernel_d = kernel_size[0];
   auto kernel_h = kernel_size[1];
@@ -56,7 +56,8 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto stride_d = stride[2];
   auto stride_h = stride[3];
   auto stride_w = stride[4];
-  auto dilations = CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilations", primitive->GetAttr("dilations"), prim_name);
+  auto dilations = 
+    CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilations", primitive->GetAttr("dilations"),prim_name);
   auto dilation_d = dilations[2];
   auto dilation_h = dilations[3];
   auto dilation_w = dilations[4];
@@ -95,7 +96,7 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
     attrs1.emplace(kPadList, MakeValue(pad_list));
     primitive->SetAttrs(attrs1);
   }
-  return std::make_shared<abstract::Shape>(x_size,x_size_min,x_size_max);
+  return std::make_shared<abstract::Shape>(x_size, x_size_min, x_size_max);
 }
 
 TypePtr Conv3DBackpropInputInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -110,7 +111,7 @@ TypePtr Conv3DBackpropInputInferType(const PrimitivePtr &prim, const std::vector
   auto w_type = input_args[kInputIndex0]->BuildType();
   auto dout_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  // weigth dout must have the same type 
+  // weight dout must have the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert({"w_type", w_type});
   (void)args.insert({"dout_type", dout_type});
@@ -120,7 +121,7 @@ TypePtr Conv3DBackpropInputInferType(const PrimitivePtr &prim, const std::vector
 }  // namespace
 
 AbstractBasePtr Conv3DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto infer_shape = Conv3DBackpropInputInferShape(primitive, input_args);
   auto infer_type = Conv3DBackpropInputInferType(primitive, input_args);
