@@ -53,9 +53,9 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto kernel_h = kernel_size[1];
   auto kernel_w = kernel_size[2];
   auto strides = CheckAndConvertUtils::CheckAttrIntOrTupleInt("strides", primitive->GetAttr("strides"), prim_name);
-  auto stride_d = stride[2];
-  auto stride_h = stride[3];
-  auto stride_w = stride[4];
+  auto stride_d = strides[2];
+  auto stride_h = strides[3];
+  auto stride_w = strides[4];
   auto dilations =
     CheckAndConvertUtils::CheckAttrIntOrTupleInt("dilations", primitive->GetAttr("dilations"), prim_name);
   auto dilation_d = dilations[2];
