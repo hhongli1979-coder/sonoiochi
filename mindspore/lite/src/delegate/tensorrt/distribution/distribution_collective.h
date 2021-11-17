@@ -41,6 +41,5 @@ class DistributionCollective {
 
   ~DistributionCollective() = default;
 };
-
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_DISTRIBUTION_DISTRIBUTION_COLLECTIVE_H_

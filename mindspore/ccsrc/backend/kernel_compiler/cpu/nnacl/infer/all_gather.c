@@ -18,7 +18,6 @@
 #include "nnacl/infer/infer_register.h"
 #include "nnacl/infer/common_infer.h"
 #include "nnacl/all_gather_parameter.h"
-#include "nnacl/communication_func.h"
 
 int AllGatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
@@ -34,7 +33,6 @@ int AllGatherInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   }
 
   AllGatherParameter *param = (AllGatherParameter *)parameter;
-//  param->rank_size_ = get_rank(param->group_);
   if (param->rank_size_ <= 0) {
     return NNACL_INFER_INVALID;
   }

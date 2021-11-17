@@ -19,6 +19,7 @@
 #include <vector>
 #include "src/tensorlist.h"
 #include "tools/optimizer/common/format_utils.h"
+#include "utils/ms_utils_secure.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {
@@ -105,13 +106,12 @@ int ConvertToLiteTensor(const std::vector<lite::DataInfo> &data_infos, std::vect
           MS_LOG(ERROR) << "tensor_data is nullptr.";
           return lite::RET_ERROR;
         }
-        // todo
-        memcpy(tensor_data, data_info.data_.data(), tensor_size);
-//        if (memcpy_s(tensor_data, tensor_size, data_info.data_.data(), tensor_size) != EOK) {
-//          free(tensor_data);
-//          MS_LOG(ERROR) << "memcpy data error.";
-//          return lite::RET_ERROR;
-//        }
+        if (common::huge_memcpy_s(static_cast<uint8_t *> tensor_data, tensor_size, data_info.data_.data(),
+                                  tensor_size) != EOK) {
+          free(tensor_data);
+          MS_LOG(ERROR) << "memcpy data error.";
+          return lite::RET_ERROR;
+        }
         tensor->set_data(tensor_data);
       }
     }
