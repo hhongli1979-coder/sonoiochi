@@ -81,7 +81,7 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
     }
 
     auto schema_tensor = allTensors[input_index];
-      MS_LOG(INFO) << node->name_ << " is cache kernel ? [" << schema_tensor->Name() << "]" << schema_tensor_wrapper->data() ;
+      MS_LOG(INFO) << node->name_ << " is cache kernel ? [" << schema_tensor->name()->str() << "]" << schema_tensor_wrapper->data() ;
 
     if (schema_tensor != nullptr && schema_tensor_wrapper->data() != nullptr) {
       auto tensor = SchemaTensorToMSTensor(schema_tensor_wrapper, schema_tensor);
