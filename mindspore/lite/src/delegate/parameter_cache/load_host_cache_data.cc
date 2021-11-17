@@ -61,7 +61,7 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
     MS_LOG(ERROR) << "Import model failed";
     return kLiteGraphFileError;
   }
-    MS_LOG(INFO) << all_nodes_.size() << " is cache kernel ? [";
+    MS_LOG(INFO) << cache_model_->all_nodes_.size() << " is cache kernel ? [";
 
   auto allTensors = cache_model_->all_tensors_;
   for (auto node : cache_model_->all_nodes_) {
