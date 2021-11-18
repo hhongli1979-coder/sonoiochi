@@ -39,14 +39,70 @@ ProfilingManager &ProfilingManager::GetInstance() {
   return inst;
 }
 
-ProfilingManager::ProfilingManager() : device_id_(0), prof_cb_({0}), hccl_enabled_bef_profiling_enabled_(false) {}
+ProfilingManager::ProfilingManager()
+    : device_id_(0), prof_cb_({0}), hccl_enabled_bef_profiling_enabled_(false), cur_state_(kProfilingInvalid) {}
 
 uint64_t ProfilingManager::GetJobId() const { return 0; }
 
-uint64_t GetProfilingModule() {
-  return PROF_MODEL_EXECUTE_MASK | PROF_RUNTIME_API_MASK | PROF_RUNTIME_TRACE_MASK | PROF_SCHEDULE_TIMELINE_MASK |
-         PROF_SCHEDULE_TRACE_MASK | PROF_TASK_TIME_MASK | PROF_SUBTASK_TIME_MASK | PROF_AICPU_TRACE_MASK |
-         PROF_AICORE_METRICS_MASK | PROF_AIVECTORCORE_METRICS_MASK | PROF_MODEL_LOAD_MASK;
+std::map<std::string, aclprofAicoreMetrics> aic_metrics{
+  {"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
+  {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
+  {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
+  {"MemoryLO", ACL_AICORE_L0B_AND_WIDTH},
+  {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
+};
+
+aclprofAicoreMetrics ProfilingManager::GetAicMetrics() const {
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  if (profiler_manager == nullptr) {
+    MS_LOG(ERROR) << "Profiler manager instance is nullptr.";
+    return ACL_AICORE_NONE;
+  }
+
+  string prof_options = profiler_manager->GetProfilingOptions();
+  nlohmann::json options_json;
+  try {
+    options_json = nlohmann::json::parse(prof_options);
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "Failed to parse profiling options.";
+    return ACL_AICORE_NONE;
+  }
+  auto result = std::find_if(aic_metrics.begin(), aic_metrics.end(), [&options_json](const auto &metric) {
+    return metric.first == options_json["aic_metrics"];
+  });
+
+  if (result == aic_metrics.end()) {
+    return ACL_AICORE_NONE;
+  }
+
+  return result->second;
+}
+
+uint64_t ProfilingManager::GetOptionsMask() const {
+  uint64_t mask = ACL_PROF_ACL_API | ACL_PROF_AICORE_METRICS;
+
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  if (profiler_manager == nullptr) {
+    MS_LOG(ERROR) << "Profiler manager instance is nullptr.";
+    return mask;
+  }
+  string prof_options = profiler_manager->GetProfilingOptions();
+  nlohmann::json options_json;
+  try {
+    options_json = nlohmann::json::parse(prof_options);
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "Failed to parse profiling options.";
+    return ACL_AICORE_NONE;
+  }
+  if (options_json["task_trace"] == "on") {
+    mask |= ACL_PROF_TASK_TIME;
+  }
+
+  if (options_json["aicpu"] == "on") {
+    mask |= ACL_PROF_AICPU;
+  }
+
+  return mask;
 }
 
 Status ProfilingManager::PluginInit() const {
@@ -77,86 +133,70 @@ void ProfilingManager::PluginUnInit() const {
   }
 }
 
-Status ProfilingManager::GetProfConf(const NotNull<MsprofGeOptions *> prof) {
-  string job_id = std::to_string(GetJobId());
-  if (memcpy_s(prof->jobId, sizeof(prof->jobId), job_id.c_str(), strlen(job_id.c_str())) != EOK) {
-    MS_LOG(ERROR) << "Copy job_id failed.";
-    return PROF_FAILED;
-  }
-
+std::string ProfilingManager::GetProfilingPath() const {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   if (profiler_manager == nullptr) {
     MS_LOG(ERROR) << "Profiler manager instance is nullptr.";
-    return PROF_FAILED;
+    return "";
   }
-  const string prof_options_str = profiler_manager->GetProfilingOptions();
-
-  const nlohmann::json options_all = nlohmann::json::parse(prof_options_str);
-  nlohmann::json options_for_cann;
-  options_for_cann["output"] = options_all["output"];
-  options_for_cann["fp_point"] = options_all["fp_point"];
-  options_for_cann["bp_point"] = options_all["bp_point"];
-  options_for_cann["training_trace"] = options_all["training_trace"];
-  options_for_cann["task_trace"] = options_all["task_trace"];
-  options_for_cann["aic_metrics"] = options_all["aic_metrics"];
-  options_for_cann["aicpu"] = options_all["aicpu"];
-
-  const string options_for_cann_str = options_for_cann.dump();
-  if (memcpy_s(prof->options, MSPROF_OPTIONS_DEF_LEN_MAX, options_for_cann_str.c_str(), options_for_cann_str.size()) !=
-      EOK) {
-    MS_LOG(ERROR) << "Copy profiling_options failed";
-    return PROF_FAILED;
+  string prof_options_str = profiler_manager->GetProfilingOptions();
+  nlohmann::json options_all;
+  try {
+    options_all = nlohmann::json::parse(prof_options_str);
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "Failed to parse profiling options when get profiling path.";
+    return "";
   }
-  return PROF_SUCCESS;
+
+  return options_all["output"].get<std::string>();
 }
 
 bool ProfilingManager::StartupProfiling(uint32_t device_id) {
   auto is_profiling = IsProfiling();
   if (!is_profiling) {
-    int32_t cb_ret = MsprofInit(0XFF, nullptr, 0);
-    if (cb_ret != UintToInt(PROF_SUCCESS)) {
-      MS_LOG(ERROR) << "Call msprofCtrlCallback failed, ret: " << cb_ret;
-      return false;
-    }
-    MS_LOG(INFO) << "No need profiling. please export PROFILING_MODE and in train mode.";
+    MS_LOG(INFO) << "No need to start profiling.";
     return true;
   }
 
-  if (hccl_enabled_bef_profiling_enabled_) {
-    MS_LOG(ERROR)
-      << "Please check the Profiler object initialized before mindspore.context.set_auto_parallel_context() "
-         "and mindspore.communication.management.init(). Profiler should be initialized before these code.";
-    return false;
+  if (cur_state_ != kProfilingInvalid) {
+    MS_LOG(INFO) << "Profiling has been started already, no need to start again.";
+    return true;
   }
 
   device_id_ = device_id;
 
-  struct MsprofGeOptions prof_conf = {0};
-  if (GetProfConf(NOT_NULL(&prof_conf)) != PROF_SUCCESS) {
-    MS_LOG(ERROR) << "Get prof conf failed.";
-    return false;
-  }
-
-  if (!ProfStartUp(NOT_NULL(&prof_conf))) {
+  if (!ProfStartUp()) {
     MS_LOG(ERROR) << "ProfMgrStartUp failed.";
     return false;
   }
   return true;
 }
 
-bool ProfilingManager::ProfStartUp(const NotNull<MsprofGeOptions *> prof_conf) const {
-  MS_LOG(INFO) << "Prof start up. ";
+bool ProfilingManager::ProfStartUp() {
+  MS_LOG(INFO) << "Start to profiling. ";
 
   bool ret = ProfRegisterCtrlCallback();
   if (ret == false) {
     return ret;
   }
 
-  // call profiling start up api
-  int32_t cb_ret = MsprofInit(static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS),
-                              static_cast<void *>(prof_conf.get()), sizeof(MsprofGeOptions));
-  if (cb_ret != UintToInt(PROF_SUCCESS)) {
-    MS_LOG(ERROR) << "Call msprofCtrlCallback failed, ret: " << cb_ret;
+  std::string profiling_path = GetProfilingPath();
+  aclError aclRet = aclprofInit(profiling_path.c_str(), profiling_path.length());
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to call aclprofInit function.";
+    return false;
+  }
+
+  uint32_t device_list[1] = {device_id_};
+  uint32_t device_num = 1;
+  acl_config_ = aclprofCreateConfig(device_list, device_num, GetAicMetrics(), nullptr, GetOptionsMask());
+  if (acl_config_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to call aclprofCreateConfig function.";
+    return false;
+  }
+  aclRet = aclprofStart(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to call aclprofStart function.";
     return false;
   }
 
@@ -189,21 +229,38 @@ rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /* len */) {
 }
 
 bool ProfilingManager::StopProfiling() const {
-  MS_LOG(INFO) << "StopProfiling";
   if (!IsProfiling()) {
-    MS_LOG(INFO) << "No need profiling. please export PROFILING_MODE and in train mode.";
+    MS_LOG(INFO) << "No need to stop profiling.";
     return true;
   }
 
-  // plugin unregister
-  PluginUnInit();
+  MS_LOG(INFO) << "Begin to stop profiling.";
 
-  // stop profiling
-  int32_t cb_ret = MsprofFinalize();
-  if (cb_ret != 0) {
-    MS_LOG(WARNING) << "Call MsprofFinalize failed, ret: " << cb_ret;
+  if (acl_config_ == nullptr) {
+    MS_LOG(ERROR)
+      << "Failed to stop profiling because of null acl config.Please make sure call Profiler.Start function "
+         "before call Profiler.Stop function.";
     return false;
   }
+
+  aclError aclRet = aclprofStop(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to call aclprofStop function.";
+    return false;
+  }
+
+  aclRet = aclprofDestroyConfig(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to call aclprofDestroyConfig function.";
+    return false;
+  }
+
+  aclRet = aclprofFinalize();
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to call aclprofDestroyConfig function.";
+    return false;
+  }
+
   return true;
 }
 
@@ -224,6 +281,54 @@ Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter
   return PROF_SUCCESS;
 }
 
+Status ProfilingManager::ProfHandleInit() {
+  MS_LOG(INFO) << "Begin to init profiling. Current profiling state is " << cur_state_;
+  cur_state_ = kProfilingInit;
+  auto cb_ret = ProfilingManager::GetInstance().PluginInit();
+  if (cb_ret != PROF_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to init profiling.";
+    return PROF_FAILED;
+  }
+
+  return PROF_SUCCESS;
+}
+
+Status ProfilingManager::ProfHandleStart() {
+  MS_LOG(INFO) << "Begin to start profiling. Current profiling state is " << cur_state_;
+  cur_state_ = kProfilingStart;
+  return PROF_SUCCESS;
+}
+
+Status ProfilingManager::ProfHandleStop() {
+  MS_LOG(INFO) << "Begin to stop profiling. Current profiling state is " << cur_state_;
+  cur_state_ = kProfilingStop;
+  return PROF_SUCCESS;
+}
+
+Status ProfilingManager::ProfHandleFinalize() {
+  MS_LOG(INFO) << "Begin to finalize profiling. Current profiling state is " << cur_state_;
+  cur_state_ = kProfilingFinalize;
+  ProfilingManager::GetInstance().PluginUnInit();
+
+  return PROF_SUCCESS;
+}
+
+Status ProfilingManager::ProfCommandHandle(ProfCommandHandleType type) {
+  // Only need process "Init"/“Start”/“Stop”/“Finalize”
+  if (type == kProfCommandhandleInit) {
+    return ProfHandleInit();
+  } else if (type == kProfCommandhandleStart) {
+    return ProfHandleStart();
+  } else if (type == kProfCommandhandleStop) {
+    return ProfHandleStop();
+  } else if (type == kProfCommandhandleFinalize) {
+    return ProfHandleFinalize();
+  }
+
+  MS_LOG(ERROR) << "Receive invalid profiling type " << type << ". Current profiling state is << " << cur_state_;
+  return PROF_FAILED;
+}
+
 Status ProfCtrlSwitchHandle(void *data) {
   if (data == nullptr) {
     MS_LOG(ERROR) << "Ctrl switch handl data is nullptr.";
@@ -235,18 +340,7 @@ Status ProfCtrlSwitchHandle(void *data) {
   return ProfCommandHandle(type);
 }
 
-Status ProfCommandHandle(ProfCommandHandleType type) {
-  MS_LOG(INFO) << "ProfCommandHandle start, type:" << type;
-  if (type == kProfCommandhandleInit) {
-    auto cb_ret = ProfilingManager::GetInstance().PluginInit();
-    if (cb_ret != PROF_SUCCESS) {
-      MS_LOG(ERROR) << "Profiling plugin int failed.";
-      return PROF_FAILED;
-    }
-  }
-
-  return PROF_SUCCESS;
-}
+Status ProfCommandHandle(ProfCommandHandleType type) { return ProfilingManager::GetInstance().ProfCommandHandle(type); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

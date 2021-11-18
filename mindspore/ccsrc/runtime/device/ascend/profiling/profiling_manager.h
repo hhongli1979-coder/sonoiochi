@@ -28,6 +28,7 @@
 #include "toolchain/slog.h"
 #include "runtime/base.h"
 #include "profiler/device/profiling.h"
+#include "acl/acl_prof.h"
 
 using std::map;
 using std::string;
@@ -50,6 +51,8 @@ enum ProfCommandHandleType {
   kProfCommandhandleModelUnsubscribe
 };
 
+enum ProfilingState { kProfilingInit, kProfilingStart, kProfilingStop, kProfilingFinalize, kProfilingInvalid };
+
 class ProfilingManager {
  public:
   static ProfilingManager &GetInstance();
@@ -57,7 +60,7 @@ class ProfilingManager {
   bool ProfRegisterCtrlCallback() const;
   bool StartupProfiling(uint32_t device_id);
   bool StopProfiling() const;
-
+  std::string GetProfilingPath() const;
   inline bool IsProfiling() const {
     auto profiler_manager = profiler::ProfilerManager::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_manager);
@@ -70,18 +73,26 @@ class ProfilingManager {
   void SetMsprofCtrlCallback(MsprofCtrlCallback func) { prof_cb_.msprofCtrlCallback = func; }
   void SetMsprofReporterCallback(MsprofReporterCallback func) { prof_cb_.msprofReporterCallback = func; }
   void SetMsprofSetDeviceCallback(MsprofSetDeviceCallback func) { prof_cb_.msprofSetDeviceCallback = func; }
-  Status GetProfConf(NotNull<MsprofGeOptions *> prof);
   void SetHcclEnabledBefProfilingEnabled() { hccl_enabled_bef_profiling_enabled_ = true; }
+  Status ProfCommandHandle(ProfCommandHandleType type);
+  Status ProfHandleInit();
+  Status ProfHandleStart();
+  Status ProfHandleStop();
+  Status ProfHandleFinalize();
+  uint64_t GetOptionsMask() const;
+  aclprofAicoreMetrics GetAicMetrics() const;
 
  protected:
   ProfilingManager();
   ~ProfilingManager() {}
 
  private:
-  bool ProfStartUp(NotNull<MsprofGeOptions *> prof_conf) const;
+  bool ProfStartUp();
   uint32_t device_id_;
   MsprofCallback prof_cb_;
   bool hccl_enabled_bef_profiling_enabled_;
+  aclprofConfig *acl_config_;
+  ProfilingState cur_state_;
 };
 
 Status ProfCommandHandle(ProfCommandHandleType type);
