@@ -27,10 +27,10 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameArgMin = "ArgMin";
+constexpr auto kNameArgMin = "Argmin";
 /// \brief Returns the indices of the minimum value of a tensor across the axis.
 /// Refer to Python API @ref mindspore.ops.Argmin for more details.
-class MS_CORE_API ArgMin : public PrimitiveC {
+class ArgMin : public PrimitiveC {
  public:
   /// \brief Constructor.
   ArgMin() : PrimitiveC(kNameArgMin) { InitIOName({"x"}, {"output"}); }
@@ -56,7 +56,7 @@ class MS_CORE_API ArgMin : public PrimitiveC {
 };
 AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
-using PrimArgMin = std::shared_ptr<ArgMin>;
+using PrimArgMinPtr = std::shared_ptr<ArgMin>;
 }  // namespace ops
 }  // namespace mindspore
 
