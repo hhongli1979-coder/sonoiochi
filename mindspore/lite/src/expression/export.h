@@ -93,7 +93,7 @@ class Export {
     return std::unique_ptr<mindspore::schema::CNodeT>();
   }
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
-                                                           const std::vector<int32_t> dims, std::vector<uint8_t> &&data={});
+                                                           const std::vector<int32_t> dims, std::vector<uint8_t> data={});
   std::unique_ptr<mindspore::lite::Tensor> ConvertTensor(const schema::TensorT &src_tensor);
  private:
   TGraph *graph_;

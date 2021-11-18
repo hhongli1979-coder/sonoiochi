@@ -43,11 +43,23 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
     case mindspore::schema::PrimitiveType_Conv2DFusion: {
       auto conv_node = new ConvM();
       conv_node->SetOpParam(param);
+      auto data = value_tensors.at(0)->data();
+      conv_node->weight().Copy(data->data(), data->size());
       node = conv_node;
     } break;
-    case mindspore::schema::PrimitiveType_Activation:
+    case mindspore::schema::PrimitiveType_Activation: {
+      auto act_node= new ActM();
+      act_node->SetOpParam(param);
+      node = act_node;
+    }
       break;
-    case mindspore::schema::PrimitiveType_MatMul:
+    case mindspore::schema::PrimitiveType_MatMul: {
+      auto dense_node = new DenseM();
+      dense_node->SetOpParam(param);
+      auto data = value_tensors.at(0)->data();
+      dense_node->weight().Copy(data->data(), data->size());
+      node = dense_node;
+    }
       break;
     case mindspore::schema::PrimitiveType_MaxPoolFusion:
       break;
@@ -65,6 +77,15 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   Net *net = nullptr;
   Node *node;
   std::unordered_map<int, EXPR *> outputs;
+  // save inputs
+  for (size_t i=0; i < metaGraph->inputIndex()->size(); i++) {
+    auto tensor_id = metaGraph->inputIndex()->Get(i);
+    const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
+    std::vector dims(tensor->dims()->data(), tensor->dims()->data()+ tensor->dims()->size());
+    Node *input = NN::Input(dims);
+    EXPR *e = input->create("input" + std::to_string(i));
+    outputs[tensor_id] = e;
+  }
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
     auto Cnode = metaGraph->nodes()->Get(i);
     std::vector<const schema::Tensor *> value_tensors;
@@ -91,6 +112,17 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       int tensor_id = Cnode->outputIndex()->Get(j);
       outputs[tensor_id] = e.at(j);
     }
+  }
+   std::vector<EXPR *>out;
+   for (size_t i=0; i < metaGraph->outputIndex()->size(); i++) {
+    auto tensor_id = metaGraph->inputIndex()->Get(i);
+    auto iter = outputs.find(tensor_id);
+    if (iter == outputs.end()) {
+          MS_LOG(ERROR) << "could not find source for tensor " << tensor_id;
+          return nullptr;
+        } else {
+          net->PushOutput(iter->second);
+        }
   }
   return net;
 }

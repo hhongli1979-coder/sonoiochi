@@ -20,6 +20,7 @@
 namespace mindspore {
 namespace lite {
 
+
 void Net::RenameOps(std::string name) {
   for (auto itr : ops_) itr->set_name(name + "/" + itr->name());
 }

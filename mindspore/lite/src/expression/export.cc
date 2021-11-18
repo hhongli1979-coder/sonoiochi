@@ -66,9 +66,6 @@ std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::Ten
   int32_t data_type = src_tensor.dataType;
   auto src_category = Category::CONST_TENSOR;
   std::vector<int> shape;
-  if (src_tensor.dims.empty()) {
-    MS_LOG(DEBUG) << "Dims of src_tensor is empty";
-  }
   for (size_t j = 0; j < src_tensor.dims.size(); j++) {
     shape.push_back(src_tensor.dims[j]);
   }
@@ -79,7 +76,7 @@ std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::Ten
 
 std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims,
-                                                                 std::vector<uint8_t> &&data) {
+                                                                 std::vector<uint8_t> data) {
   auto tensorT = std::make_unique<mindspore::schema::TensorT>();
   tensorT->nodeType = type;
   tensorT->dims = dims;

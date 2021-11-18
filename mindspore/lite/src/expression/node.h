@@ -55,7 +55,7 @@ class Node {
   std::vector<EXPR*> construct(const std::initializer_list<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
-  
+  virtual void RenameOps(std::string name) {};
   size_t Load(std::string file_name, size_t offset = 0);
   
   std::vector<Params *> params() {return params_;}
@@ -64,6 +64,7 @@ class Node {
   virtual Params bias() {return *params_.at(1);}
   const OpParameter *OpParam() {return opParam_;}
   void SetOpParam(OpParameter *opParam) {opParam_= opParam;}
+  void SetOpParam(void *opParam) {opParam_= reinterpret_cast<OpParameter *>(opParam);}
  protected:
   std::vector<Params *> params_;
   OpParameter *opParam_;

@@ -19,11 +19,18 @@
 #include "src/expression/params.h"
 #include "src/expression/cfg.h"
 #include "nnacl/conv_parameter.h"
+#include "src/common/log.h"
 
 namespace mindspore {
 namespace lite {
 
 ConvM::ConvM(const ConvConfig &cfg) {
+  void *op_param = malloc(sizeof(ConvParameter));
+  if (op_param == nullptr) {
+  MS_LOG(ERROR) << " cannot allocate ConvParameter";
+  return;
+  }
+  SetOpParam(op_param); 
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_);
   conv_param->input_channel_ = cfg.in_channel_;
   conv_param->output_channel_ = cfg.out_channel_;
@@ -40,11 +47,11 @@ ConvM::ConvM(const ConvConfig &cfg) {
   conv_param->dilation_w_ = cfg.dilation_[1];
   conv_param->group_ = cfg.group_;
   weight_init_ = cfg.weight_init_;
+  Init();
 }
 namespace NN {
-Node *Input(std::vector<int> dims) {
+Node *Input(const std::vector<int> dims) {
   auto i = new InputM(dims);
-  i->set_primitive(OP_INPUT);
   return i;
 }
 
@@ -59,27 +66,23 @@ Node *Conv(const ConvConfig &cfg) {
   return c;
 }
 
-Node *Relu(float th) {
+Node *Relu() {
   auto r = new ActM(schema::ActivationType_RELU);
-  r->set_primitive(OP_ACT);
   return r;
 }
 
 Node *Dense(int in, int out, bool has_bias) {
   auto l = new DenseM(in, out, has_bias);
-  l->set_primitive(OP_DENSE);
   return l;
 }
 
 Node *Add() {
   auto a = new Node();
-  a->set_primitive(OP_ADD);
   return a;
 }
 
 Node *SoftmaxCrossEntropy() {
   auto s = new SoftmaxCrossEntropyM();
-  s->set_primitive(OP_SOFTMAXCE);
   return s;
 }
 // TODO

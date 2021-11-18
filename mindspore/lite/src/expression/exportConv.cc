@@ -60,7 +60,7 @@ void ExportConv::MakeEntry(EXPR *expr) {
   std::vector<int32_t> dims = {conv_param->output_channel_, static_cast<int32_t>(conv_param->kernel_h_),
                                static_cast<int32_t>(conv_param->kernel_w_), conv_param->input_channel_};
   auto wtensor = CreateTensor(conv->name() + "/weights", lite::NodeType_ValueNode, kNumberTypeFloat32, dims,
-                              ConvertData(conv->weight().data_));
+                              conv->weight().data_);
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id + 1)};
   // create node
   auto cnode = CreateNode(expr->node_, input_idx, output_idx);

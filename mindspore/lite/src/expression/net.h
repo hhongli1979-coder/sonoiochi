@@ -25,34 +25,36 @@ namespace lite {
 
 #define REG(_name)                                                              \
   _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \
-  PushOp(_name);                                                        \
-  _name->RenameOps(_name->name());
+  PushOp(_name);                                                                \
+  _name->RenameOps(_name->name())
 
-class Net:public Node {
-    public:
-    Net()=default;
-    Net(std::string name) : Node(name) {
-        add_ = NN::Add();
-        add_->set_name(name + "/add_");
-        ops_.push_back(add_);
-    }
-    std::vector<EXPR*> operator()(const std::vector<EXPR *> &inputs) override {
-     auto x = construct(inputs);
-     output_ = x;
-     return x;
-  } 
-  void RenameOps(std::string name);
-  std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR*> inputs) { return nullptr;} 
-  void PrintDot() {EXPR::PrintDot(output_);}
-  void PushOp(Node *n) {ops_.push_back(n);} 
+class Net : public Node {
+ public:
+  Net() = default;
+  Net(std::string name) : Node(name) {
+    add_ = NN::Add();
+    add_->set_name(name + "/add_");
+    ops_.push_back(add_);
+  }
+  std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
+    auto x = construct(inputs);
+    output_ = x;
+    return x;
+  }
+  void RenameOps(std::string name) override;
+  std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) { return nullptr; }
+  void PrintDot() { EXPR::PrintDot(output_); }
+  void PushOp(Node *n) { ops_.push_back(n); }
+  void PushOutput(EXPR *e) {output_.push_back(e);}
   mindspore::schema::MetaGraphT *MakeMs();
-   Node *add_;  
-    private:
-    std::vector<Node *> ops_;   
-    std::vector<EXPR *> output_;
+  Node *add_;
+
+ private:
+  std::vector<Node *> ops_;
+  std::vector<EXPR *> output_;
 };
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore
 
-#endif //MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
