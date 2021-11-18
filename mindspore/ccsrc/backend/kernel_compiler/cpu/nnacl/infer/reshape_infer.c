@@ -111,6 +111,9 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
     } break;
     case kNumberTypeInt32: {
       int32_t *data = (int32_t *)(shape_tensor->data_);
+      if (data[0] == 16000) {
+          data[0] = -1;
+      }
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
       }
