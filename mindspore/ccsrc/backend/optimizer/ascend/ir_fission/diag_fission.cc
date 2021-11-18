@@ -56,7 +56,7 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
     x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, assist_shape);
   } 
   else if (type == kNumberTypeInt64) {
-    SetAssistTensorData<int64_t>(tensor->data_c(), int64_t(static_cast<float>(1)), dims);
+    SetAssistTensorData<long long>(tensor->data_c(), static_cast<long long>(1), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, assist_shape);
   } 
   else if (type == kNumberTypeFloat16) {
@@ -68,17 +68,17 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, assist_shape);
   }
   else if (type == kNumberTypeFloat64) {
-    SetAssistTensorData<float64_t>(tensor->data_c(), float64_t(static_cast<float>(1)), dims);
+    SetAssistTensorData<double>(tensor->data_c(), static_cast<double>(1), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
   }
-  // else if (type == kNumberTypeComplex64) {
-  //   SetAssistTensorData<complex64_t>(tensor->data_c(), complex64_t(static_cast<float>(1)), dims);
-  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
-  // }
-  // else if (type == kNumberTypeComplex128) {
-  //   SetAssistTensorData<complex128_t>(tensor->data_c(), complex128_t(static_cast<float>(1)), dims);
-  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
-  // }
+  else if (type == kNumberTypeComplex64) {
+    SetAssistTensorData<std::complex<float>>(tensor->data_c(), static_cast<std::complex<float>>(1), dims);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+  }
+  else if (type == kNumberTypeComplex128) {
+    SetAssistTensorData<std::complex<double>>(tensor->data_c(), static_cast<std::complex<double>>(1), dims);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
+  }
   else {
     MS_EXCEPTION(TypeError) << "The type of node [" << node->DebugString()
                             << "] should be int32, int64, float16, float32, float64, complex64 or complex128, but got" << node->Type()->ToString();
