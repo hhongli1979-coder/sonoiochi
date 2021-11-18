@@ -22,6 +22,8 @@
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/kernel.h"
+#include "runtime/mem.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "runtime/device/ascend/executor/tiling/op_tiling_adapter.h"
 #include "common/trans.h"
@@ -148,6 +150,7 @@ void AiCoreDynamicKernel::AllocateWorkspace() {
   workspace_addr_.clear();
   for (auto size : workspaces_size_) {
     auto device_address_ptr = std::make_shared<AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+    device_address_ptr->set_is_ptr_persisted(true);
     auto device_ptr = runtime_instance->MallocMem(MemType::kDynamicMem, size, device_address_ptr);
     if (device_ptr == nullptr) {
       MS_LOG(EXCEPTION) << "MallocMem from memory pool failed. Node info :" << cnode->fullname_with_scope();

@@ -30,7 +30,7 @@ def to_tensor(obj, dtype=None):
     return res
 
 
-def match_array(actual, expected, error=0):
+def match_array(actual, expected, error=0, err_msg=''):
     if isinstance(actual, int):
         actual = onp.asarray(actual)
 
@@ -38,6 +38,34 @@ def match_array(actual, expected, error=0):
         expected = onp.asarray(expected)
 
     if error > 0:
-        onp.testing.assert_almost_equal(actual, expected, decimal=error)
+        onp.testing.assert_almost_equal(actual, expected, decimal=error, err_msg=err_msg)
     else:
-        onp.testing.assert_equal(actual, expected)
+        onp.testing.assert_equal(actual, expected, err_msg=err_msg)
+
+
+def create_full_rank_matrix(shape, dtype):
+    if len(shape) < 2 and shape[-1] != shape[-2]:
+        raise ValueError(
+            'Full rank matrix must be a square matrix, but has shape: ', shape)
+
+    invertible = False
+    a = None
+    while not invertible:
+        a = onp.random.random(shape).astype(dtype)
+        try:
+            onp.linalg.inv(a)
+            invertible = True
+        except onp.linalg.LinAlgError:
+            pass
+
+    return a
+
+
+def create_sym_pos_matrix(shape, dtype):
+    if len(shape) != 2 and shape[0] != shape[1]:
+        raise ValueError(
+            'Symmetric positive definite matrix must be a square matrix, but has shape: ', shape)
+
+    n = shape[-1]
+    a = (onp.random.random(shape) + onp.eye(n)).astype(dtype)
+    return onp.dot(a, a.T)

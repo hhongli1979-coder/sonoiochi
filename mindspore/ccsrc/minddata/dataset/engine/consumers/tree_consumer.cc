@@ -54,19 +54,51 @@ Status TreeConsumer::Terminate() {
 }
 
 #ifndef ENABLE_SECURITY
-Status TreeConsumer::RegisterProfilingManager() {
+Status IteratorConsumer::RegisterProfilingManager() {
   profiling_manager_ = GlobalContext::profiling_manager();
   // Profiling infrastructures need to be initialized before Op launching
-  if (profiling_manager_->IsProfilingEnable()) {
+  if (profiling_manager_->IsProfilingEnable(tree_adapter_->tree_.get())) {
     // Setup profiling manager
     RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(this->tree_adapter_.get()));
+    // dataset_iterator node is used for graph mode
+    std::shared_ptr<Tracing> iterator_tracing = std::make_shared<DatasetIteratorTracing>();
+    RETURN_IF_NOT_OK(profiling_manager_->RegisterTracingNode(iterator_tracing));
+
+    RETURN_IF_NOT_OK(tree_adapter_->SetProfilingManagerPtr(profiling_manager_, iterator_tracing));
+    // Launch Monitor Thread
+    RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
+  }
+  return Status::OK();
+}
+
+Status ToDevice::RegisterProfilingManager() {
+  profiling_manager_ = GlobalContext::profiling_manager();
+  // Profiling infrastructures need to be initialized before Op launching
+  if (profiling_manager_->IsProfilingEnable(tree_adapter_->tree_.get())) {
+    // Setup profiling manager
+    RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(this->tree_adapter_.get()));
+    // device_queue node is used for graph mode
+
+    std::shared_ptr<Tracing> device_queue_tracing = std::make_shared<DeviceQueueTracing>();
+    RETURN_IF_NOT_OK(profiling_manager_->RegisterTracingNode(device_queue_tracing));
+
     RETURN_IF_NOT_OK(tree_adapter_->SetProfilingManagerPtr(profiling_manager_));
     // Launch Monitor Thread
     RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
   }
   return Status::OK();
 }
+
+Status TreeConsumer::RegisterProfilingManager() {
+  profiling_manager_ = GlobalContext::profiling_manager();
+  if (profiling_manager_->IsProfilingEnable(tree_adapter_->tree_.get())) {
+    return Status(StatusCode::kMDUnexpectedError, "Profiling is not supported for this consumer.");
+  }
+  return Status::OK();
+}
 #endif
+
+std::string TreeConsumer::GetOffload() { return (tree_adapter_->GetOffloadJson()).dump(); }
 
 // IteratorConsumer
 Status IteratorConsumer::Init(std::shared_ptr<DatasetNode> d) {
@@ -246,35 +278,29 @@ Status ToDevice::Terminate() {
 Status SaveToDisk::ValidateParams() {
   if (dataset_path_.empty()) {
     std::string err = "SaveToDisk failed, dataset_path must not be empty";
-    MS_LOG(ERROR) << err;
-    RETURN_STATUS_SYNTAX_ERROR(err);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err);
   }
   Path dir(dataset_path_);
   if (dir.IsDirectory()) {
     std::string err = "SaveToDisk failed, dataset_path must not be a directory";
-    MS_LOG(ERROR) << err;
-    RETURN_STATUS_SYNTAX_ERROR(err);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err);
   }
   std::string real_path;
   if (Path::RealPath(dir.ParentPath(), real_path).IsError()) {
     std::string err_msg = "SaveToDisk failed, can not get real dataset path: " + dir.ParentPath();
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (access(dir.ParentPath().c_str(), R_OK) == -1) {
     std::string err_msg = "SaveToDisk failed, no access to specified dataset path: " + dataset_path_;
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (num_files_ <= 0 || num_files_ > 1000) {
     std::string err = "SaveToDisk failed, num_files must between 1 and 1000, but got " + std::to_string(num_files_);
-    MS_LOG(ERROR) << err;
-    RETURN_STATUS_SYNTAX_ERROR(err);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err);
   }
   if (dataset_type_ != "mindrecord") {
     std::string err = "SaveToDisk failed, only \"mindrecord\" dataset format is supported, but got " + dataset_type_;
-    MS_LOG(ERROR) << err;
-    RETURN_STATUS_SYNTAX_ERROR(err);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err);
   }
   return Status::OK();
 }

@@ -195,6 +195,21 @@ def check_contrast(method):
     return new_method
 
 
+def check_db_to_amplitude(method):
+    """Wrapper method to check the parameters of db_to_amplitude."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [ref, power], _ = parse_user_args(method, *args, **kwargs)
+        type_check(ref, (float, int), "ref")
+        check_float32(ref, "ref")
+        type_check(power, (float, int), "power")
+        check_float32(power, "power")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_dc_shift(method):
     """Wrapper method to check the parameters of DCShift."""
 
@@ -538,6 +553,26 @@ def check_flanger(method):
 
         type_check(modulation, (Modulation,), "modulation")
         type_check(interpolation, (Interpolation,), "interpolation")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_sliding_window_cmn(method):
+    """Wrapper method to check the parameters of SlidingWidowCmn."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [cmn_window, min_cmn_window, center, norm_vars], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(cmn_window, (int,), "cmn_window")
+        check_non_negative_int32(cmn_window, "cmn_window")
+
+        type_check(min_cmn_window, (int,), "min_cmn_window")
+        check_non_negative_int32(min_cmn_window, "min_cmn_window")
+
+        type_check(center, (bool,), "center")
+        type_check(norm_vars, (bool,), "norm_vars")
         return method(self, *args, **kwargs)
 
     return new_method

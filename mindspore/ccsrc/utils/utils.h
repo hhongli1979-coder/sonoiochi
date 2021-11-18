@@ -95,6 +95,7 @@ constexpr auto kUnsortedSegmentProdOpName = "UnsortedSegmentProd";
 constexpr auto kUnsortedSegmentMinOpName = "UnsortedSegmentMin";
 constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kExpandDimsOpName = "ExpandDims";
+constexpr auto kDynamicReshapeOpName = "DynamicReshape";
 constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kTransposeOpName = "Transpose";
 constexpr auto kTransposeNODOpName = "TransposeNOD";
@@ -305,6 +306,12 @@ constexpr auto kDropoutOpName = "Dropout";
 constexpr auto kDropoutGradOpName = "DropoutGrad";
 constexpr auto kDropoutGenMaskOpName = "DropoutGenMask";
 constexpr auto kDropoutDoMaskOpName = "DropoutDoMask";
+constexpr auto kGammaOpName = "Gamma";
+constexpr auto kPoissonOpName = "Poisson";
+constexpr auto kStandardLaplaceOpName = "StandardLaplace";
+constexpr auto kStandardNormalOpName = "StandardNormal";
+constexpr auto kUniformIntOpName = "UniformInt";
+constexpr auto kUniformRealOpName = "UniformReal";
 constexpr auto kSubAndFilterOpName = "SubAndFilter";
 constexpr auto kPadAndShiftOpName = "PadAndShift";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
@@ -387,6 +394,7 @@ constexpr auto kAttrN = "n";
 constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active";
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
+constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrGroups = "groups";
 constexpr auto kAttrGroupBack = "group_back";
@@ -437,6 +445,8 @@ constexpr auto kAttrConcatDim = "concat_dim";
 constexpr auto kAttrSplitCount = "split_count";
 constexpr auto kAttrSendRankIds = "send_rank_ids";
 constexpr auto kAttrRecvRankIds = "recv_rank_ids";
+constexpr auto kAttrSendLens = "send_lens";
+constexpr auto kAttrRecvLens = "recv_lens";
 constexpr auto kAttrRankSize = "rank_size";
 constexpr auto kAttrPadDimSize = "pad_dim_size";
 constexpr auto kAttrPaddings = "paddings";
@@ -480,13 +490,16 @@ constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
 constexpr auto kAttrHiddenSize = "hidden_size";
 constexpr auto kAttrInputSize = "input_size";
 constexpr auto kAttrDstType = "dst_type";
+constexpr auto kAttrDump = "dump";
 constexpr auto kAttrSkipNopOpAddr = "skip_nop_op_addr";
 constexpr auto kAttrFuncType = "func_type";
+constexpr auto kAttrCustAicpu = "cust_aicpu";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
+const std::set<std::string> kCustomTypeAkg = {"ir_builder", "tvm_compute", "hybrid"};
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -494,6 +507,7 @@ constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
+constexpr auto kValueTrue = "true";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
@@ -673,6 +687,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kCombineMomentumOpName,
                                                kSparseApplyProximalAdagradOpName};
 
+const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
+                                                      kStandardNormalOpName, kUniformIntOpName, kUniformRealOpName};
 const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
 
 const std::set<std::string> kOpCacheBlackList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,

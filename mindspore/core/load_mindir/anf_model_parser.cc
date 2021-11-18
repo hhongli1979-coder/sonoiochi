@@ -32,6 +32,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_utils_secure.h"
 
 using std::string;
 
@@ -234,6 +235,8 @@ string GetTypeString(const std::string &ref_attr_name, size_t *pos) {
     return ref_attr_name.substr(*pos, string("type:").length() - 1);
   } else if ((*pos = ref_attr_name.find("tensor:")) != std::string::npos) {
     return ref_attr_name.substr(*pos, string("tensor:").length() - 1);
+  } else if (ref_attr_name == "none") {
+    return ref_attr_name;
   }
   return "";
 }
@@ -321,6 +324,7 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   anfnode_build_map_[parameter_proto.name()] = node;
   return true;
 }
+
 bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &tensor_proto,
                                                  const tensor::TensorPtr &tensor_info) {
   if (!tensor_proto.has_external_data()) {
@@ -343,7 +347,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       data = plain_data.get();
     } else {
       // Read file
-      std::basic_ifstream<Byte> fid(file, std::ios::in | std::ios::binary);
+      std::basic_ifstream<char> fid(file, std::ios::in | std::ios::binary);
       if (!fid) {
         MS_LOG(EXCEPTION) << "Open file '" << file << "' failed, please check the correct of the file.";
       }
@@ -351,24 +355,25 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       size_t file_size = static_cast<size_t>(fid.tellg());
       fid.clear();
       fid.seekg(0);
-      auto plain_data = std::make_unique<Byte[]>(file_size);
+      auto plain_data = std::make_unique<char[]>(file_size);
       constexpr Byte is_little_endian = 1;
       constexpr int byte_order_index = 0;
+      fid.read(plain_data.get(), file_size);
+      fid.close();
       // if byte order is not same return false
       if ((plain_data[byte_order_index] == is_little_endian) != little_endian()) {
         MS_LOG(ERROR) << "The byte order of export MindIr device and load MindIr device is not same!";
         return false;
       }
-      fid.read(plain_data.get(), file_size);
-      fid.close();
-      tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
-      data = plain_data.get();
+      data = reinterpret_cast<const unsigned char *>(plain_data.get());
+      tenor_data_.emplace(tensor_proto.external_data().location(),
+                          std::unique_ptr<Byte[]>(reinterpret_cast<Byte *>(plain_data.release())));
     }
   }
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
-  auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
-                      tensor_proto.external_data().length());
+  auto ret = common::huge_memcpy_s(tensor_data_buf, tensor_info->data().nbytes(),
+                                   data + tensor_proto.external_data().offset(), tensor_proto.external_data().length());
   if (ret != 0) {
     MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
     return false;
@@ -393,11 +398,36 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
     const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
     tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(tensor_proto);
     if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "Get tensor_info fail.";
       return false;
     }
-    auto tensor_abstract = tensor_info->ToAbstract();
-    node->set_abstract(tensor_abstract);
+    if (tensor_proto.has_ref_key() && top_graph_ != nullptr) {
+      auto ref_key = std::make_shared<RefKey>(tensor_proto.ref_key());
+      auto abs_ref_key = ref_key->ToAbstract();
+      auto abs_value = tensor_info->ToAbstract()->Broaden()->cast<abstract::AbstractTensorPtr>();
+      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
+      node->set_abstract(abs_ref);
+      auto parameters = top_graph_->parameters();
+      for (auto parameter : parameters) {
+        auto parameter_abs = parameter->abstract();
+        if (parameter_abs->isa<abstract::AbstractRef>()) {
+          auto parameter_abs_value = parameter_abs->cast<abstract::AbstractRefPtr>()->ref_key_value();
+          if (parameter_abs_value->name() == tensor_proto.ref_key()) {
+            node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+            break;
+          }
+        }
+      }
+    } else {
+      auto tensor_abstract = tensor_info->ToAbstract();
+      node->set_abstract(tensor_abstract);
+    }
   } else if (value_proto.has_denotation()) {
+    if (value_proto.denotation() == "UMonadType") {
+      node->set_abstract(kUMonad->ToAbstract());
+    } else if (value_proto.denotation() == "IOMonadType") {
+      node->set_abstract(kIOMonad->ToAbstract());
+    }
     MS_LOG(DEBUG) << "Not tensor. parameter type: " << value_proto.denotation();
   }
   anfnode_build_map_[value_proto.name()] = node;
@@ -494,26 +524,18 @@ ValuePtr MSANFModelParser::ParseAttrInScalarForm(const mind_ir::AttributeProto &
 void MSANFModelParser::ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
                                                    std::unordered_map<std::string, ValuePtr> *multi_value_map) {
   string name;
-  auto func = [&name, &multi_value_map, this](const mind_ir::AttributeProto &attr_proto, int i) -> void {
-    auto res = this->ParseAttrInScalarForm(attr_proto, i);
-    name = "value" + std::to_string(i + 1);
-    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+  auto func = [&name, &multi_value_map, this](const mind_ir::AttributeProto &attr_proto, int length) -> void {
+    for (int i = 0; i < length; ++i) {
+      auto res = this->ParseAttrInScalarForm(attr_proto, i);
+      name = "value" + std::to_string(i + 1);
+      multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+    }
   };
-  for (int i = 0; i < attr_proto.ints_size(); i++) {
-    func(attr_proto, i);
-  }
-  for (int i = 0; i < attr_proto.doubles_size(); i++) {
-    func(attr_proto, i);
-  }
-  for (int i = 0; i < attr_proto.floats_size(); i++) {
-    func(attr_proto, i);
-  }
-  for (int i = 0; i < attr_proto.strings_size(); i++) {
-    func(attr_proto, i);
-  }
-  for (int i = 0; i < attr_proto.tensors_size(); i++) {
-    func(attr_proto, i);
-  }
+  func(attr_proto, attr_proto.ints_size());
+  func(attr_proto, attr_proto.doubles_size());
+  func(attr_proto, attr_proto.floats_size());
+  func(attr_proto, attr_proto.strings_size());
+  func(attr_proto, attr_proto.tensors_size());
 }
 
 ValuePtr MSANFModelParser::ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto) {
@@ -621,12 +643,22 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
         }
         prim->AddAttr(attr_name, res);
         break;
+      } else if (ref_attr_name.find("Tuple[]") != std::string::npos) {
+        prim->AddAttr(attr_name, std::make_shared<ValueTuple>(std::vector<ValuePtr>()));
+        break;
+      } else if (ref_attr_name.find("List[]") != std::string::npos) {
+        prim->AddAttr(attr_name, std::make_shared<ValueList>(std::vector<ValuePtr>()));
+        break;
       }
       ObtainCNodeAttrInScalarForm(attr_proto, &multi_value_map);
       break;
     }
     case FORM_PARSE_TENSOR: {
       ObtainCNodeAttrInTensorForm(prim, attr_proto);
+      break;
+    }
+    case FORM_PARSE_NONE: {
+      prim->AddAttr(attr_name, kNone);
       break;
     }
     default:
@@ -692,7 +724,9 @@ bool MSANFModelParser::ObtainValueNodeInTupleTensorForm(const std::string &value
     }
     tensor_vec.push_back(tensor_info);
   }
-  auto new_value_node = NewValueNode(MakeValue(tensor_vec));
+  auto value = MakeValue(tensor_vec);
+  auto new_value_node = NewValueNode(value);
+  new_value_node->set_abstract(value->ToAbstract());
   anfnode_build_map_[value_node_name] = new_value_node;
   return true;
 }
@@ -848,9 +882,17 @@ std::unordered_map<std::string, abstract::AbstractBasePtr> MSANFModelParser::Get
     tensor::TensorPtr tensor_info =
       std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor.data_type()], shape_vec);
     MS_EXCEPTION_IF_NULL(tensor_info);
-    auto abstract = tensor_info->ToAbstract();
-    MS_EXCEPTION_IF_NULL(abstract);
-    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstract));
+    if (attr_tensor.has_ref_key()) {
+      auto ref_key = std::make_shared<RefKey>(attr_tensor.ref_key());
+      auto abs_ref_key = ref_key->ToAbstract();
+      auto abs_value = tensor_info->ToAbstract()->Broaden()->cast<abstract::AbstractTensorPtr>();
+      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
+      kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abs_ref));
+    } else {
+      auto abstract = tensor_info->ToAbstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstract));
+    }
   }
   return kv;
 }
@@ -918,8 +960,30 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
   return std::make_shared<ValueNode>(prim);
 }
 
+void MSANFModelParser::SetEmptyTensorProtoCNodeAbstract(CNodePtr cnode_ptr, const std::string &node_type) {
+  if (node_type == "UpdateState") {
+    cnode_ptr->set_abstract(kUMonad->ToAbstract());
+  } else if (node_type == "Depend") {
+    cnode_ptr->set_abstract(kBool->ToAbstract());
+  } else {
+    AbstractBasePtrList elem;
+    for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
+      auto abs = cnode_ptr->input(index)->abstract();
+      if (abs != nullptr) {
+        if (abs->GetValueTrack() == nullptr) {
+          abs->set_value(kAnyValue);
+        }
+        elem.push_back(abs);
+      }
+    }
+    if (!elem.empty()) {
+      cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+    }
+  }
+}
+
 // Set CNode abstract.
-void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr) {
+void MSANFModelParser::SetCNodeAbstract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr) {
   const std::string &node_type = node_proto.op_type();
   // Handle control flow operator.
   auto operatorPtr = cnode_ptr->input(0);
@@ -934,7 +998,7 @@ void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, C
 
   // If the operator is not a primitive, the abstract will been set to null.
   // Because there are not some operators in front end, the abstract of primitive should be reserved.
-  if (prim == nullptr) {
+  if (prim == nullptr && need_renormalize()) {
     cnode_ptr->set_abstract(nullptr);
     return;
   }
@@ -942,10 +1006,13 @@ void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, C
   std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
   string shape_ref_attr_name;
 
+  bool is_tuple_or_list = false;
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
     const mind_ir::AttributeProto &attr_proto = node_proto.attribute(i);
     if (attr_proto.ref_attr_name().find("shape:") != string::npos) {
       shape_ref_attr_name = attr_proto.ref_attr_name();
+      is_tuple_or_list =
+        shape_ref_attr_name.find("Tuple[") != string::npos || shape_ref_attr_name.find("List[") != string::npos;
       kv = GetAbstractForCNode(attr_proto);
       break;
     }
@@ -954,26 +1021,8 @@ void MSANFModelParser::SetCNodeAbastract(const mind_ir::NodeProto &node_proto, C
   // Because there is not context in unit test,
   // abstract->broaden() is replaced by abstract->set_value(kAnyValue).
   if (kv.size() == 0) {
-    if (node_type == "UpdateState") {
-      cnode_ptr->set_abstract(kUMonad->ToAbstract());
-    } else if (node_type == "Depend") {
-      cnode_ptr->set_abstract(kBool->ToAbstract());
-    } else {
-      AbstractBasePtrList elem;
-      for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
-        auto abs = cnode_ptr->input(index)->abstract();
-        if (abs != nullptr) {
-          if (abs->GetValueTrack() == nullptr) {
-            abs->set_value(kAnyValue);
-          }
-          elem.push_back(abs);
-        }
-      }
-      if (!elem.empty()) {
-        cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-      }
-    }
-  } else if (kv.size() == 1) {
+    SetEmptyTensorProtoCNodeAbstract(cnode_ptr, node_type);
+  } else if (kv.size() == 1 && !is_tuple_or_list) {
     std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
     if (iter->second != nullptr) {
       iter->second->set_value(kAnyValue);
@@ -1019,7 +1068,7 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
 
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
-  SetCNodeAbastract(node_proto, cnode_ptr);
+  SetCNodeAbstract(node_proto, cnode_ptr);
 
   const std::string &fullname_with_scope = node_proto.domain();
   string debug_info_name = ParseCNodeName(node_name);
@@ -1197,6 +1246,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto) {
     return nullptr;
   }
   MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! " << graphBuild.name();
+  top_graph_ = dstGraph;
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     const auto &graph_proto = model_proto.functions(i);
     FuncGraphPtr graph = GetValueNode<FuncGraphPtr>(anfnode_build_map_[graph_proto.name()]);

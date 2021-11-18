@@ -36,7 +36,6 @@
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "runtime/device/kernel_info.h"
-#include "vm/segment_runner.h"
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
 namespace mindspore::graphkernel {
@@ -220,7 +219,7 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(mng);
   for (const auto &n : todos) {
     auto node = n->cast<CNodePtr>();
-    if (node == nullptr || AnfAlgo::IsGraphKernel(node) || IsKeepBasicNode(node) || !AnfAlgo::IsRealKernel(node) ||
+    if (node == nullptr || AnfAlgo::IsGraphKernel(node) || IsKeepBasicNode(node) || !AnfUtils::IsRealKernel(node) ||
         !CanExpand(node)) {
       continue;
     }

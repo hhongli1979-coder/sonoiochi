@@ -117,9 +117,13 @@ void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::
 }
 #endif
 
-bool IsVMGraphTaskSink() {
+// Enable device_to_device copy.
+bool EnableDeviceCopy() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  if (common::GetEnv("ENABLE_DEVICE_COPY") != "1") {
+    return false;
+  }
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
     return false;
   }
@@ -212,12 +216,9 @@ bool NeedMemcpyInDevice(const device::DeviceAddressPtr &src_device_addr,
   if (src_device_addr.get() == nullptr) {
     return false;
   }
-  if (src_device_addr->DeviceType() == dst_device_addr->DeviceType() &&
-      src_device_addr->format() == dst_device_addr->format() &&
-      src_device_addr->type_id() == dst_device_addr->type_id()) {
-    return true;
-  }
-  return false;
+  return (src_device_addr->DeviceType() == dst_device_addr->DeviceType() &&
+          src_device_addr->format() == dst_device_addr->format() &&
+          src_device_addr->type_id() == dst_device_addr->type_id());
 }
 
 bool TensorNeedSync(const std::shared_ptr<KernelGraph> &kernel_graph, const AnfNodePtr &parameter,
@@ -234,12 +235,11 @@ bool TensorNeedSync(const std::shared_ptr<KernelGraph> &kernel_graph, const AnfN
   }
   auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   if (tensor_address != device_address) {
-    if (!kernel_graph->is_dynamic_shape() && IsVMGraphTaskSink() &&
-        NeedMemcpyInDevice(tensor_address, device_address)) {
-      auto status = device_address->SyncDeviceToDevice(trans::GetRuntimePaddingShape(parameter, 0),
-                                                       tensor_address->GetSize(), tensor_address->type_id(),
-                                                       tensor_address->GetPtr(), tensor_address->format());
-      if (status == false) {
+    if (!kernel_graph->is_dynamic_shape() && EnableDeviceCopy() && NeedMemcpyInDevice(tensor_address, device_address)) {
+      auto status = device_address->AsyncDeviceToDevice(trans::GetRuntimePaddingShape(parameter, 0),
+                                                        tensor_address->GetSize(), tensor_address->type_id(),
+                                                        tensor_address->GetPtr(), tensor_address->format());
+      if (!status) {
         MS_LOG(EXCEPTION) << "SyncDeviceToDevice failed.";
       }
       MS_EXCEPTION_IF_NULL(memcpy_nums);
@@ -622,6 +622,9 @@ void AscendSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_
     debugger_->PostExecute();
   }
 #endif
+#ifndef ENABLE_SECURITY
+  DumpSetup(kernel_graph);
+#endif
 }
 
 void AscendSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) { Execute(kernel_graph, true); }
@@ -935,7 +938,8 @@ void AscendSession::GetOpInputStubTensors(const CNodePtr &cnode, const std::map<
     tensor::TensorPtr tensor = nullptr;
     if (real_input->isa<ValueNode>()) {
       tensor = GetValueNodeOutputTensor(real_input, kernel_with_index.second);
-      input_tensor_info->input_tensors_mask.emplace_back(kParameterDataTensorMask);
+      input_tensor_info->input_tensors_mask.emplace_back(
+        GetValueNode(real_input)->isa<StringImm>() ? kValueNodeTensorMask : kParameterDataTensorMask);
     } else if (real_input->isa<Parameter>()) {
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
       auto parameter = real_input->cast<ParameterPtr>();
@@ -1308,6 +1312,8 @@ void AscendSession::RunOpMemoryAllocNew(const std::vector<tensor::TensorPtr> &in
 
 void AscendSession::RunOpGenKernelEvent(const KernelGraph *graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  auto kernels = graph->execution_order();
+  device::ascend::AscendStreamAssign::GetInstance().AssignStreamForNonTaskSink(kernels);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   runtime_instance->GenKernelEvents(*graph);
@@ -1344,11 +1350,6 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
   }
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-#ifndef ENABLE_SECURITY
-  if (is_task && is_task_sink) {
-    DumpSetup(kernel_graph);
-  }
-#endif
   bool ret_ok = runtime_instance->Run(*kernel_graph, is_task_sink);
 #ifndef ENABLE_SECURITY
   if (is_task && is_task_sink) {
@@ -1375,6 +1376,7 @@ void AscendSession::DumpSetup(const std::shared_ptr<KernelGraph> &kernel_graph) 
 void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  E2eDump::DumpRunIter(kernel_graph, rank_id_);
   E2eDump::DumpData(kernel_graph.get(), rank_id_);
   MS_LOG(DEBUG) << "Finish!";
 }
@@ -1825,12 +1827,12 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
         }
         const auto &address = AnfAlgo::GetMutableOutputAddr(node, output_index);
         tensor->set_device_address(address);
-        if (IsVMGraphTaskSink() && tensor->NeedSyncDeviceToHostImmediately()) {
+        if (EnableDeviceCopy() && tensor->NeedSyncDeviceToHostImmediately()) {
           auto dst_device_address = AssignExtraMemForGraphOutput(tensor, node, output_index);
           MS_EXCEPTION_IF_NULL(dst_device_address);
-          if (!dst_device_address->SyncDeviceToDevice(trans::GetRuntimePaddingShape(node, output_index),
-                                                      address->GetSize(), address->type_id(), address->GetPtr(),
-                                                      address->format())) {
+          if (!dst_device_address->AsyncDeviceToDevice(trans::GetRuntimePaddingShape(node, output_index),
+                                                       address->GetSize(), address->type_id(), address->GetPtr(),
+                                                       address->format())) {
             MS_LOG(EXCEPTION) << "SyncDeviceToDevice failed!";
           }
           tensor->set_sync_status(kNoNeedSync);

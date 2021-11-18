@@ -37,8 +37,6 @@ class MatmulDDSInfo : public OperatorInfo {
                 const PrimitiveAttrs &attrs)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<MatmulDDSCost>()) {}
   ~MatmulDDSInfo() override = default;
-  Status Init(const StrategyPtr &strategy) override;
-  Status InitForCostModel(const StrategyPtr &strategy) override;
 
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
@@ -52,6 +50,7 @@ class MatmulDDSInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferAsLossDivisor() override { return SUCCESS; }
   Status ComputeReplaceGraph(const CNodePtr &cnode);
+  Status CheckStrategys(const Strategys &stras);
 
  private:
   Dimensions input_strategy_;

@@ -236,7 +236,7 @@ class DebugServices {
     int zero_count = 0;
   };
 
-  TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
+  static TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
 
   void AddWatchpoint(
     unsigned int id, unsigned int watch_condition, float parameter,
@@ -259,6 +259,10 @@ class DebugServices {
     const unsigned int device_id_val, const unsigned int root_graph_id_val,
     const std::vector<parameter_t> &parameter_list);
 #endif
+
+  const void *PreparePrevTensor(uint32_t *prev_num_elements, const std::string &tensor_name);
+
+  void CheckHistoryErrorCode(int *error_code, bool history_not_found);
 
   void CheckWatchpointsForTensor(partitioned_names *chunk_names, partitioned_names *chunk_slots,
                                  partitioned_numbers *chunk_conditions, partitioned_id *const chunk_watchpoint_id,
@@ -292,6 +296,9 @@ class DebugServices {
                            std::vector<uint64_t> *chunk_tensor_byte_size, partitioned_id *chunk_device_id,
                            partitioned_id *chunk_root_graph_id, std::vector<unsigned int> *device_id,
                            std::vector<unsigned int> *root_graph_id);
+#ifdef OFFLINE_DBG_MODE
+  void SetTensorToNotInUse(const std::shared_ptr<TensorData> &tensor, const void *previous_tensor_ptr);
+#endif
 
   void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
                              const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
@@ -350,7 +357,7 @@ class DebugServices {
                                                                    std::vector<std::string> *const async_file_pool);
 
   const void *GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
-                            uint32_t *prev_num_elements);
+                            uint32_t *prev_num_elements, bool *history_not_found);
 
   void ReadTensorFromNpy(const std::string &tensor_name, const std::string &file_name, std::string *const tensor_type,
                          std::size_t *const size, std::vector<int64_t> *const shape,
@@ -380,6 +387,18 @@ class DebugServices {
                               uint32_t root_graph_id, const std::vector<std::string> &async_file_pool,
                               std::vector<std::shared_ptr<TensorData>> *const tensor_list);
 
+  void SetGraphsHistory();
+
+  std::vector<uint32_t> GetDumpRankIdList();
+
+  void CheckDumpGraphIdList(std::vector<uint32_t> rank_id_list);
+
+  void ReadGraphsHistory(uint32_t rank_id, uint32_t root_graph_id);
+
+  std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> GetAllWpNodes();
+
+  void ReadGraphRunIter(std::string file_path, std::tuple<uint32_t, uint32_t> rank_and_graph);
+
   std::string GetStrippedFilename(const std::string &file_name);
 
   std::string IterationString(unsigned int iteration);
@@ -394,9 +413,13 @@ class DebugServices {
   bool IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
 
   bool IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const;
+
+  bool CompareCurrentRootGraph(uint32_t id);
 #endif
 
   std::vector<std::shared_ptr<TensorData>> GetTensor() const;
+
+  std::shared_ptr<TensorData> GetTensor(const std::string &tensor_name) const;
 
   void AddAnalyzedTensorToCache(const bool recheck, const unsigned int id, const std::string &tensor_name);
 
@@ -409,6 +432,8 @@ class DebugServices {
 #endif
 
   bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
+
+  uint32_t GetPrevIteration(const std::shared_ptr<TensorData> &tensor);
 
   void ResetLoadedTensors();
 #ifdef ONLINE_DBG_MODE
@@ -458,6 +483,8 @@ class DebugServices {
   std::unordered_map<std::string, std::vector<std::string>> overflow_ops_;
   std::string net_name_;
   std::string dump_dir_;
+  // store history of graphs that have been run (rank_id, graph_id)
+  std::map<std::tuple<uint32_t, uint32_t>, std::vector<uint32_t>> graphs_run_history_;
   bool is_sync_mode_{false};
 
   std::shared_ptr<TensorLoader> tensor_loader_;

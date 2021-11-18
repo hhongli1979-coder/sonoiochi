@@ -34,6 +34,7 @@
 #include "runtime/device/ascend/tasksink/task_generator.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_build_client.h"
+#include "backend/kernel_compiler/aicpu/aicpu_kernel_load.h"
 #ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
@@ -286,6 +287,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   if (mem_manager_ != nullptr) {
     mem_manager_->FreeDeviceMemory();
   }
+  mindspore::kernel::AicpuOpKernelLoad::GetInstance().FreeDeviceMemory();
 
   auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, nullptr);
   if (rt_ret != RT_ERROR_NONE) {
@@ -301,6 +303,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
       !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
     HcclCollectiveGroup::instance().FinalizeCollective();
   }
+  initialized_ = false;
   MS_LOG(INFO) << "Ascend finalize end";
 }
 
@@ -407,7 +410,10 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
+  auto ascend_device_address_ptr =
+    std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
+  ascend_device_address_ptr->set_is_ptr_persisted(true);
+  return ascend_device_address_ptr;
 }
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -415,8 +421,10 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, node_index, kAscendDevice,
-                                               device_id);
+  auto ascend_device_address_ptr = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
+                                                                         node_index, kAscendDevice, device_id);
+  ascend_device_address_ptr->set_is_ptr_persisted(true);
+  return ascend_device_address_ptr;
 }
 
 bool AscendKernelRuntime::Load(const session::KernelGraph &graph, bool is_task_sink) {
@@ -430,6 +438,9 @@ bool AscendKernelRuntime::Load(const session::KernelGraph &graph, bool is_task_s
     return false;
   }
   if (!LoadTask(graph)) {
+    return false;
+  }
+  if (!mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo()) {
     return false;
   }
   return true;
@@ -773,12 +784,10 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
   }
   std::vector<size_t> last_stream_nodes;
   SetKernelModStream(kernels, &last_stream_nodes);
-  auto kernel_events =
-    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
+  auto kernel_events = std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
+                                 std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
   auto &kernel_pre_run_events = kernel_events.first;
   auto &kernel_post_run_events = kernel_events.second;
-  kernel_pre_run_events.resize(kernels.size());
-  kernel_post_run_events.resize(kernels.size());
   auto stream_num = stream_id_map_.size();
   std::vector<std::vector<bool>> kernel_hit(kernels.size(), std::vector<bool>(stream_num, false));
   for (size_t i = 0; i < kernels.size(); ++i) {
@@ -809,8 +818,8 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
           auto event = CreateDeviceEvent();
           event->set_wait_stream(wait_stream);
           event->set_record_stream(record_stream);
-          kernel_post_run_events[IntToSize(k)].emplace_back([event]() { event->RecordEvent(); });
-          kernel_pre_run_events[i].emplace_back([event]() { event->WaitEvent(); });
+          kernel_post_run_events[pre_cnode].emplace_back([event]() { event->RecordEvent(); });
+          kernel_pre_run_events[kernel].emplace_back([event]() { event->WaitEvent(); });
         }
       }
     }
@@ -818,17 +827,17 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
       auto pre_event = CreateDeviceEvent();
       pre_event->set_wait_stream(wait_stream);
       pre_event->set_record_stream(stream_);
-      kernel_pre_run_events[i].emplace_back([pre_event]() { pre_event->RecordEvent(); });
-      kernel_pre_run_events[i].emplace_back([pre_event]() { pre_event->WaitEvent(); });
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->RecordEvent(); });
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
     }
   }
   ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
 
-void AscendKernelRuntime::ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
-                                               std::vector<std::vector<std::function<void()>>> *kernel_run_events,
-                                               const std::vector<size_t> &last_stream_nodes) {
+void AscendKernelRuntime::ProcessBoundaryEvent(
+  const std::vector<CNodePtr> &kernels, std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
+  const std::vector<size_t> &last_stream_nodes) {
   for (auto &i : last_stream_nodes) {
     if (i >= kernels.size()) {
       MS_LOG(ERROR) << "Node index exceed kernel size.";
@@ -859,8 +868,8 @@ void AscendKernelRuntime::ProcessBoundaryEvent(const std::vector<CNodePtr> &kern
       auto record_stream = stream_id_map_[id];
       post_event->set_wait_stream(stream_);
       post_event->set_record_stream(record_stream);
-      (*kernel_run_events)[i].emplace_back([post_event]() { post_event->RecordEvent(); });
-      (*kernel_run_events)[i].emplace_back([post_event]() { post_event->WaitEvent(); });
+      (*kernel_run_events)[kernel].emplace_back([post_event]() { post_event->RecordEvent(); });
+      (*kernel_run_events)[kernel].emplace_back([post_event]() { post_event->WaitEvent(); });
     }
   }
 }

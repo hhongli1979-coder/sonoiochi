@@ -91,7 +91,7 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
     return nullptr;
   }
   if (data_len > 0 && data == nullptr) {
-    MS_LOG(ERROR) << "Mull data ptr of tensor.";
+    MS_LOG(ERROR) << "Null data ptr of tensor.";
     return nullptr;
   }
   auto impl = Impl::CreateTensorImpl(CharToString(name), type, shape, nullptr, data_len);
@@ -135,6 +135,11 @@ MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType
 
 MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType type,
                                     const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return nullptr;
+}
+
+MSTensor *MSTensor::CreateImageTensor(const std::vector<char> &image_file) noexcept {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return nullptr;
 }

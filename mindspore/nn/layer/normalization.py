@@ -393,9 +393,11 @@ class BatchNorm2d(_BatchNorm):
         The implementation of BatchNorm is different in graph mode and pynative mode, therefore that mode can not be
         changed after net was initialized.
         Note that the formula for updating the moving_mean and moving_var is
+
         .. math::
             \text{moving_mean}=\text{moving_mean∗momentum}+μ_β\text{∗(1−momentum)}\\
             \text{moving_var}=\text{moving_var∗momentum}+σ^2_β\text{∗(1−momentum)}
+
         where :math:`moving_mean, moving_var` are the updated mean and variance,
         :math:`μ_β, σ^2_β` are the observed value (mean and variance) of each batch of data.
 
@@ -1041,10 +1043,10 @@ class InstanceNorm2d(Cell):
         for key, _ in args_dict.items():
             val = args_dict[key]
             if not isinstance(val, (Tensor, numbers.Number, str, Initializer)):
-                raise TypeError(f"For '{self.cls_name}', the type of args_dict['{key}'] should be in "
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be in "
                                 f"[Tensor, numbers.Number, str, Initializer], but got type {type(val).__name__}.")
             if isinstance(val, Tensor) and val.dtype != mstype.float32:
-                raise TypeError(f"For '{self.cls_name}', the type of args_dict['{key}'] should be float32, "
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be float32, "
                                 f"but got {val.dtype}.")
 
 

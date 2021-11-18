@@ -24,10 +24,10 @@ endif()
 if(ENABLE_GITEE)
     if("${BUILD_LITE}" STREQUAL "on" OR PYTHON_VERSION MATCHES "3.9")
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.1.tar.gz")
-        set(MD5 "59fd2c5449f8a3a64dd699b1b3b52dac")
+        set(MD5 "2205d3169238ec1f184438a96de68513")
     elseif((PYTHON_VERSION MATCHES "3.7") OR (PYTHON_VERSION MATCHES "3.8"))
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.2.0.tar.gz")
-        set(MD5 "a60c420b4f0e4a4a7b570995367fc443")
+        set(MD5 "e8cb208ce2723481408b604b480183b6")
     else()
         message("Could not find 'Python 3.8' or 'Python 3.7' or 'Python 3.9'")
         return()
@@ -69,6 +69,7 @@ if(MSVC)
             -DBUILD_TIFF=OFF
             -DWITH_JASPER=OFF
             -DBUILD_JASPER=OFF
+            -DCV_TRACE=OFF    # cause memory usage increacing
             -DTIFF_INCLUDE_DIR=${tiff_INC}
             -DTIFF_LIBRARY=${tiff_LIB})
 elseif(WIN32)
@@ -96,6 +97,7 @@ elseif(WIN32)
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
+                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     elseif(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
@@ -122,6 +124,7 @@ elseif(WIN32)
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
+                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
@@ -149,6 +152,7 @@ else()
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
+                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     elseif(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
@@ -173,6 +177,7 @@ else()
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
+                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})

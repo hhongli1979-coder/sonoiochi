@@ -235,7 +235,7 @@ int Flags::InitExtendedIntegrationInfo(const lite::ConfigFileParser &config_file
     const char *delimiter = ";";
     auto relative_path = lite::SplitStringToVector(extended_info.plugin_path, *delimiter);
     if (relative_path.size() > kPluginPathMaxNum) {
-      MS_LOG(ERROR) << "extended plugin library's num is too big, which shouldn't be larger than 10.";
+      MS_LOG(ERROR) << "extended plugin library's num is too big, which shouldn't be larger than " << kPluginPathMaxNum;
       return RET_INPUT_PARAM_INVALID;
     }
     for (auto &i : relative_path) {
@@ -451,10 +451,6 @@ bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *pa
   parallel_split_config->parallel_devices_.push_back(device1_result);
   // parall_split_type will extend by other user's attr
   parallel_split_config->parallel_split_type_ = SplitByUserRatio;
-  // unsuitable rate
-  if (smaller_rate == 0) {
-    return false;
-  }
   return bigger_rate / smaller_rate <= kMaxSplitRatio;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -253,7 +253,7 @@ void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const Primitive
   // In this case, the configured strategy should be extracted to help setting cost
   StrategyPtr strategyPtr;
   if (StrategyFound(attrs)) {
-    strategyPtr = parallel::ExtractStrategy(attrs[STRATEGY]);
+    strategyPtr = parallel::ExtractStrategy(attrs[IN_STRATEGY]);
   } else {
     strategyPtr = (*stra_map)[strategy_key_name];
   }
@@ -665,6 +665,76 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   (*edge_count)++;
 }
 
+void ApplyApproximationForGraphs() {
+  // If 'approximation' is enabled, the edges need to be checked have effective costs.
+  auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
+  if (approximation) {
+    entire_costgraph->CheckApproximateCostGraphEdges();
+  }
+}
+
+static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode) {
+  auto &inputs = cnode->inputs();
+  ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  size_t edge_count = 0;
+  auto node_op_info = cnode->user_data<OperatorInfo>();
+
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto prev_cnode = inputs[i]->cast<CNodePtr>();
+    bool bool_result_prev_cnode = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+    if (bool_result_prev_cnode) {
+      continue;
+    }
+    ValueNodePtr prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+    PrimitivePtr prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+    size_t output_index = 0;
+
+    while ((IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
+           (prev_prim->name() == DEPEND)) {
+      if (IsAutoParallelCareNode(prev_cnode)) {
+        auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
+        CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
+                                &edge_count);
+        break;
+      } else if (prev_prim->name() == prim::kTupleGetItem) {
+        // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
+        // this 'tuple_getitem'
+        MS_LOG(INFO) << "Jumping the 'tuple_getitem' operator.";
+        output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
+        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
+        bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+        if (bool_result_tuple) {
+          break;
+        }
+        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+        if (!IsAutoParallelCareNode(prev_cnode)) {
+          MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
+        }
+        MS_LOG(INFO) << "Jumped the 'tuple_getitem' operator, "
+                     << "and creating an edge between the Operator before "
+                     << "'tuple_getitem' and the Operator after 'tuple_getitem'.";
+      } else if (prev_prim->name() == DEPEND) {
+        // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
+        // this 'depend'
+        MS_LOG(INFO) << "Jumping the 'depend' operator.";
+        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
+        bool bool_result_depend = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+        if (bool_result_depend) {
+          break;
+        }
+        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+        MS_LOG(INFO) << "Jumped the 'depend' operator, "
+                     << "and creating an edge between the Operator before "
+                     << "'depend' and the Operator after 'depend'.";
+      }
+    }
+  }
+  MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
+}
+
 void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
   // Step 2
   MS_LOG(INFO) << "Constructing edges for cost graph begins.";
@@ -673,76 +743,22 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     if ((cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
-    auto &inputs = cnode->inputs();
-    ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
     if (!IsAutoParallelCareNode(cnode)) {
       continue;
     }
-    PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-    size_t edge_count = 0;
-    auto node_op_info = cnode->user_data<OperatorInfo>();
-
-    for (size_t i = 1; i < inputs.size(); ++i) {
-      auto prev_cnode = inputs[i]->cast<CNodePtr>();
-      bool bool_result_prev_cnode = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-      if (bool_result_prev_cnode) {
-        continue;
-      }
-      ValueNodePtr prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-      PrimitivePtr prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-      size_t output_index = 0;
-
-      while ((IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
-             (prev_prim->name() == DEPEND)) {
-        if (IsAutoParallelCareNode(prev_cnode)) {
-          auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
-          CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
-                                  &edge_count);
-          break;
-        } else if (prev_prim->name() == prim::kTupleGetItem) {
-          // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
-          // this 'tuple_getitem'
-          MS_LOG(INFO) << "Jumping the 'tuple_getitem' operator.";
-          output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
-          prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-          bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-          if (bool_result_tuple) {
-            break;
-          }
-          prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-          prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-          if (!IsAutoParallelCareNode(prev_cnode)) {
-            MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
-          }
-          MS_LOG(INFO) << "Jumped the 'tuple_getitem' operator, "
-                       << "and creating an edge between the Operator before "
-                       << "'tuple_getitem' and the Operator after 'tuple_getitem'.";
-        } else if (prev_prim->name() == DEPEND) {
-          // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
-          // this 'depend'
-          MS_LOG(INFO) << "Jumping the 'depend' operator.";
-          prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-          bool bool_result_depend = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-          if (bool_result_depend) {
-            break;
-          }
-          prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-          prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-          MS_LOG(INFO) << "Jumped the 'depend' operator, "
-                       << "and creating an edge between the Operator before "
-                       << "'depend' and the Operator after 'depend'.";
-        }
-      }
-    }
-    MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
+    ConstructCNodeCostGraphEdges(cnode);
   }
+  ApplyApproximationForGraphs();
+
+  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
+}
+
+void ApplyApproximationForParaNode(OperatorInfoPtr target_op_info) {
   // If 'approximation' is enabled, the edges need to be checked have effective costs.
   auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
   if (approximation) {
-    entire_costgraph->CheckApproximateCostGraphEdges();
+    target_op_info->ExactStrategiesAndRelatedEdges();
   }
-
-  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
 }
 
 void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
@@ -842,11 +858,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       }
       std::shared_ptr<Edge> edge_ptr =
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
-      // If 'approximation' is enabled, the edges need to be checked have effective costs.
-      auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
-      if (approximation) {
-        target_op_info->ExactStrategiesAndRelatedEdges();
-      }
+      ApplyApproximationForParaNode(target_op_info);
 
       if (edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
@@ -913,7 +925,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
       reshape_info->set_next_operator_index(in_index);
     }
     bool is_prev_param = pre_node->isa<Parameter>();
-    if (reshape_info->GenetateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param,
+    if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param,
                                             is_next_reshape) != SUCCESS) {
       MS_LOG(EXCEPTION) << "reshape generate strategy_costs failed!";
     }
@@ -1090,8 +1102,8 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
 
-  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list(new std::vector<std::vector<size_t>>);
-  std::shared_ptr<std::vector<size_t>> index_list(new std::vector<size_t>);
+  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
+  std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
   graph = EliminateGraph(graph, eli_list, index_list);
 
   size_t num_device = g_device_manager->DeviceNum();

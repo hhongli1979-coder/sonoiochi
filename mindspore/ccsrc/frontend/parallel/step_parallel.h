@@ -35,6 +35,7 @@
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 
 using OperatorInfoPtr = std::shared_ptr<mindspore::parallel::OperatorInfo>;
+const char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
 
 namespace mindspore {
 namespace parallel {
@@ -72,6 +73,8 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
 bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs);
 
 bool AttrFound(const std::unordered_map<std::string, ValuePtr> &attrs, const std::string &target);
+
+AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name);
 
 void MarkForwardCNode(const FuncGraphPtr &root);
 

@@ -32,6 +32,7 @@
 #include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
 #include "debug/trace.h"
+#include "mindspore/core/ir/cell.h"
 
 namespace mindspore {
 namespace parse {
@@ -697,6 +698,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
 
 bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args,
                              std::vector<AnfNodePtr> *packed_arguments, std::vector<AnfNodePtr> *group_arguments) {
+  MS_LOG(DEBUG) << "Process ast args in call";
   MS_EXCEPTION_IF_NULL(packed_arguments);
   MS_EXCEPTION_IF_NULL(group_arguments);
   bool need_unpack = false;
@@ -723,6 +725,7 @@ bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
 
 bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object &node,
                                  std::vector<AnfNodePtr> *packed_arguments) {
+  MS_LOG(DEBUG) << "Process ast key words in call";
   bool need_unpack = false;
   py::list keywords = python_adapter::GetPyObjAttr(node, "keywords");
   if (!keywords.empty()) {
@@ -1194,6 +1197,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   {
     TraceGuard guard(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
     header_block = MakeFunctionBlock(*this);
+    auto func_graph = header_block->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
   }
   {
     TraceGuard guard(std::make_shared<TraceWhileBody>(block->func_graph()->debug_info()));
@@ -2077,11 +2083,27 @@ bool ParseFunctionAst::IsClassMember(const py::object &node) {
   return ret.cast<bool>();
 }
 
+void SetMixedPrecisionFlag(const py::object &obj, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!py::isinstance<Cell>(obj)) {
+    return;
+  }
+  auto cell = py::cast<CellPtr>(obj);
+  MS_EXCEPTION_IF_NULL(cell);
+  auto mixed_type = cell->GetMixedPrecisionType();
+  if (mixed_type != MixedPrecisionType::kNotSet) {
+    func_graph->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, mixed_type == MixedPrecisionType::kFP16);
+    func_graph->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, mixed_type == MixedPrecisionType::kFP32);
+  }
+}
+
 bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "FuncGraph is null";
     return false;
   }
+
+  SetMixedPrecisionFlag(obj, func_graph);
 
   if (!py::hasattr(obj, PYTHON_EXTERN_MINDSPORE_FLAG)) {
     MS_LOG(DEBUG) << "No flags";

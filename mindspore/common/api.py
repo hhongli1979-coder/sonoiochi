@@ -26,7 +26,8 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
-from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, PynativeExecutor_
+from .tensor import CSRTensor as MsCSRTensor
+from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
 from ..parallel._ps_context import _is_role_pserver
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
@@ -80,6 +81,8 @@ def _wrap_func(fn):
         def _convert_data(data):
             if isinstance(data, Tensor) and not isinstance(data, MsTensor):
                 return MsTensor(data)
+            if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
+                return MsCSRTensor(csr_tensor=data)
             if isinstance(data, tuple):
                 return tuple(_convert_data(x) for x in data)
             if isinstance(data, list):
@@ -104,6 +107,11 @@ def _exec_init_graph(obj, init_phase):
     if param_dict:
         inst_executor.run_init_graph(param_dict, init_phase)
 
+def _check_all_tensor(sequence):
+    for element in sequence:
+        if not isinstance(element, Tensor) and not (isinstance(element, tuple) and _check_all_tensor(element)):
+            return False
+    return True
 
 class _MindsporeFunctionExecutor:
     """
@@ -175,13 +183,19 @@ class _MindsporeFunctionExecutor:
             # To avoid unexpected phase matched, add create_time to generate_name.
             generate_name = generate_name + '.' + str(self._create_time)
 
-        key = generate_arguments_key(dic)
+        if hasattr(self.obj, "enable_tuple_broaden"):
+            self.enable_tuple_broaden = self.obj.enable_tuple_broaden
+        else:
+            self.enable_tuple_broaden = False
+        key = generate_arguments_key(dic, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
         if phase not in ms_compile_cache.keys():
             if self.obj is None:
-                is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
+                is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "",
+                                                          self.enable_tuple_broaden)
             else:
-                is_compile = self._graph_executor.compile(self.obj, args_list, phase, True, "")
+                is_compile = self._graph_executor.compile(self.obj, args_list, phase, True, "",
+                                                          self.enable_tuple_broaden)
             if not is_compile:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):
@@ -214,8 +228,9 @@ class _MindsporeFunctionExecutor:
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
+            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
+                new_inputs.append(i)
         output = self._graph_executor(tuple(new_inputs), phase)
-
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
             output = _pynative_executor.grad_ms_function(output, *new_inputs)
@@ -389,8 +404,8 @@ class _PynativeExecutor:
     def check_run(self, grad, obj, *args, **kwargs):
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
-    def grad(self, grad, obj, weights, *args, **kwargs):
-        self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
+    def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
+        self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
     def del_cell(self, cell_id=""):
         self._executor.clear_cell(cell_id)
@@ -421,12 +436,6 @@ class _PynativeExecutor:
 
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
-
-    def enter_construct(self, cell):
-        self._executor.enter_construct(cell)
-
-    def leave_construct(self, cell):
-        self._executor.leave_construct(cell)
 
     def parameter_broadcast(self, obj, phase, auto_parallel_mode):
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
@@ -526,7 +535,11 @@ class _CellGraphExecutor:
 
         args_names, args_list = _generate_pip_args(obj, *args)
         dic = dict(zip(args_names, args_list))
-        key = generate_arguments_key(dic)
+        if hasattr(obj, "enable_tuple_broaden"):
+            self.enable_tuple_broaden = obj.enable_tuple_broaden
+        else:
+            self.enable_tuple_broaden = False
+        key = generate_arguments_key(dic, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
@@ -546,7 +559,7 @@ class _CellGraphExecutor:
         enable_debug_runtime = context.get_context("enable_debug_runtime")
         enable_ge = context.get_context("enable_ge")
         use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-        result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name)
+        result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name, self.enable_tuple_broaden)
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")

@@ -65,6 +65,10 @@ STATUS TfliteModelParser::TfliteModelVerify() {
   const auto tflite_model_operator_codes_size = tflite_model_->operator_codes.size();
 
   for (auto &subgraph : tflite_model_->subgraphs) {
+    if (subgraph == nullptr) {
+      MS_LOG(ERROR) << "tflite contain nullptr subgraph.";
+      return RET_ERROR;
+    }
     auto all_singraph_tensor_size = subgraph->tensors.size();
     if (subgraph->inputs.empty() || subgraph->outputs.empty()) {
       MS_LOG(ERROR) << "tflite subgraph inputs or outputs is empty.";
@@ -139,16 +143,16 @@ api::FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters 
     return nullptr;
   }
 
-  std::set<FuncGraphPtr> all_func_graphs = {};
   auto func_graph = std::dynamic_pointer_cast<FuncGraph>(res_graph_);
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
-  GetAllFuncGraph(func_graph, &all_func_graphs);
-
-  if ((status = CommonAnfAdjust(all_func_graphs)) != RET_OK) {
+  if ((status = CommonAnfAdjust(func_graph)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(func_graph, &all_func_graphs);
   if ((status = Tflite2AnfAdjust(all_func_graphs)) != RET_OK) {
     MS_LOG(ERROR) << "Tflite2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);

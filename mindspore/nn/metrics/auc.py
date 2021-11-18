@@ -26,11 +26,11 @@ def auc(x, y, reorder=False):
                                    this is a list of such np.array, one for each class. The shape :math:`(N)`.
         y (Union[np.array, list]): From the ROC curve(tpr), np.array with true positive rates. If multiclass,
                                    this is a list of such np.array, one for each class. The shape :math:`(N)`.
-        reorder (boolean): If True, assume that the curve is ascending in the case of ties, as for an ROC curve.
-                           If the curve is non-ascending, the result will be wrong. Default: False.
+        reorder (boolean): If False, x must rise or fall monotonously. If True, x will be sorted in ascending order.
+                           Default: False.
 
     Returns:
-        area (float): Compute result.
+        float, the area under the ROC-curve.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -45,7 +45,7 @@ def auc(x, y, reorder=False):
         >>> metric.clear()
         >>> metric.update(y_pred, y)
         >>> fpr, tpr, thre = metric.eval()
-        >>> output = auc(fpr, tpr)
+        >>> output = nn.auc(fpr, tpr)
         >>> print(output)
         0.5357142857142857
     """

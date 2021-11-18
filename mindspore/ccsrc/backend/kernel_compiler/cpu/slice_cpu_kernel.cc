@@ -81,7 +81,7 @@ void SliceCPUKernel::InitSliceParam(const std::vector<size_t> &input_shape, cons
         slice_size = dim_len - begin_pos;
       }
       if (slice_size <= 0) {
-        MS_LOG(EXCEPTION) << "Slice requires the each dimension slice size must be greater than 0.";
+        MS_LOG(EXCEPTION) << "Slice requires the each dimension slice size must be greater than 0 or be equal to -1.";
       }
       slice_param_.shape_[i] = dim_len;
       slice_param_.size_[i] = slice_size;
@@ -136,7 +136,7 @@ bool SliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const
     std::vector<int64_t> begin{begin_ptr, begin_ptr + begin_shape[0]};
     std::vector<int64_t> size{size_ptr, size_ptr + size_shape[0]};
     for (size_t i = 0; i < begin.size(); ++i) {
-      if (input_shape[i] < IntToSize(begin[i] + size[i])) {
+      if (input_shape[i] < LongToSize(begin[i] + size[i])) {
         MS_LOG(EXCEPTION) << "Slice shape can not bigger than origin shape.";
       }
     }

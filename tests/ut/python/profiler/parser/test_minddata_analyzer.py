@@ -22,6 +22,7 @@ import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
+import mindspore._c_dataengine as cde
 from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
 
 # add file name to rank id mapping to avoid file writing crash
@@ -38,6 +39,9 @@ class TestMinddataProfilingAnalyzer:
         """
         Run once for the class
         """
+        # Get instance pointer for MindData profiling manager
+        self.md_profiler = cde.GlobalContext.profiling_manager()
+
         self._PIPELINE_FILE = "./pipeline_profiling"
         self._CPU_UTIL_FILE = "./minddata_cpu_utilization"
         self._DATASET_ITERATOR_FILE = "./dataset_iterator_profiling"
@@ -72,10 +76,15 @@ class TestMinddataProfilingAnalyzer:
         assert os.path.exists(summary_json_file) is False
         assert os.path.exists(summary_csv_file) is False
 
-        # Set the MindData Profiling environment variables
-        os.environ['PROFILING_MODE'] = 'true'
-        os.environ['MINDDATA_PROFILING_DIR'] = '.'
+        # Set the MindData Profiling related environment variables
         os.environ['RANK_ID'] = file_id
+        os.environ['DEVICE_ID'] = file_id
+
+        # Initialize MindData profiling manager
+        self.md_profiler.init()
+
+        # Start MindData Profiling
+        self.md_profiler.start()
 
     def teardown_method(self):
         """
@@ -100,10 +109,9 @@ class TestMinddataProfilingAnalyzer:
         os.remove(summary_json_file)
         os.remove(summary_csv_file)
 
-        # Disable MindData Profiling environment variables
-        del os.environ['PROFILING_MODE']
-        del os.environ['MINDDATA_PROFILING_DIR']
+        # Disable MindData Profiling related environment variables
         del os.environ['RANK_ID']
+        del os.environ['DEVICE_ID']
 
     def get_csv_result(self, file_pathname):
         """
@@ -207,6 +215,10 @@ class TestMinddataProfilingAnalyzer:
         # Confirm number of rows returned
         assert num_iter == 1000
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save(os.getcwd())
+
         # Confirm MindData Profiling files are created
         assert os.path.exists(pipeline_file) is True
         assert os.path.exists(cpu_util_file) is True
@@ -267,6 +279,10 @@ class TestMinddataProfilingAnalyzer:
         # Confirm number of rows returned
         assert num_iter == 125
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save(os.getcwd())
+
         # Confirm MindData Profiling files are created
         assert os.path.exists(pipeline_file) is True
         assert os.path.exists(cpu_util_file) is True
@@ -274,6 +290,11 @@ class TestMinddataProfilingAnalyzer:
 
         # Phase 2 - For the pipeline, call create_tuple_iterator with num_epochs=1
         # Note: This pipeline has 3 ops: Generator -> Map -> Batch
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         num_iter = 0
         # Note: If create_tuple_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=1):
@@ -281,6 +302,10 @@ class TestMinddataProfilingAnalyzer:
 
         # Confirm number of rows returned
         assert num_iter == 125
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save(os.getcwd())
 
         # Confirm MindData Profiling files are created
         # Note: There is an MD bug in which which the pipeline file is not recreated;

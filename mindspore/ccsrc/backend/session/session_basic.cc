@@ -75,7 +75,7 @@ bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodeP
       (AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad))) {
     return false;
   }
-  if (AnfAlgo::IsRealKernel(node) && !AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+  if (AnfUtils::IsRealKernel(node) && !AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     return true;
   }
   (*idx) += 1;
@@ -277,7 +277,7 @@ ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
     return nullptr;
   }
   auto new_value_node = graph->NewValueNode(value_node);
-  graph->FrontBackendlMapAdd(anf, new_value_node);
+  graph->FrontBackendMapAdd(anf, new_value_node);
   graph->AddValueNodeToGraph(new_value_node);
   return new_value_node;
 }
@@ -564,15 +564,19 @@ AnfNodePtr SessionBasic::CreateParameterFromTuple(const AnfNodePtr &node, Kernel
   auto parameters = AnfAlgo::GetAllOutput(new_parameter);
   std::vector<AnfNodePtr> pre_graph_out = {node};
   // If a cnode is a call, it's input0 is a cnode too, so it doesn't have primitive
-  if (!pre_graph_out.empty() && !AnfAlgo::IsRealKernel(node)) {
+  if (!pre_graph_out.empty() && !AnfUtils::IsRealKernel(node)) {
     pre_graph_out = AnfAlgo::GetAllOutput(node, {prim::kPrimTupleGetItem, prim::kPrimUpdateState});
   }
 
   for (size_t i = 0; i < parameters.size(); ++i) {
     const auto &parameter = parameters[i];
-    // In control flow, if the input of the cnode is a call node, it will be processed as a make_tuple input,
-    // which needs to be linked when processing the internal node.
-    graph->CacheInternalParameterToFrontNode(parameter, {node, i});
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == true) {
+      // In control flow, if the input of the cnode is a call node, it will be processed as a make_tuple input,
+      // which needs to be linked when processing the internal node.
+      graph->CacheInternalParameterToFrontNode(parameter, {node, i});
+    }
     auto valid_inputs = graph->MutableValidInputs();
     MS_EXCEPTION_IF_NULL(valid_inputs);
     auto graph_inputs = graph->MutableInputs();
@@ -683,7 +687,7 @@ void SessionBasic::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, 
     } else if (anf->isa<Parameter>()) {
       auto new_parameter = CreateNewParameterFromParameter(anf, graph);
       cnode_inputs->push_back(new_parameter);
-      graph->FrontBackendlMapAdd(anf, new_parameter);
+      graph->FrontBackendMapAdd(anf, new_parameter);
       continue;
     } else {
       // the input node is a cnode from other graph
@@ -1063,7 +1067,7 @@ ValueNodePtr SessionBasic::CreateValueNodeKernelGraph(const AnfNodePtr &anf, Ker
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
   AnfAlgo::SetGraphId(graph->graph_id(), new_value_node.get());
 
-  graph->FrontBackendlMapAdd(anf, new_value_node);
+  graph->FrontBackendMapAdd(anf, new_value_node);
 
   return new_value_node;
 }
@@ -1118,7 +1122,7 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
       new_cnode->set_fullname_with_scope(cnode->input(kFirstDataInputIndex)->fullname_with_scope());
     }
     // record map relations between anf from ME and new anf node used in backend
-    graph->FrontBackendlMapAdd(node, new_cnode);
+    graph->FrontBackendMapAdd(node, new_cnode);
   }
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
@@ -1388,6 +1392,13 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
       MS_LOG(EXCEPTION) << "Index should be 0 for Tensor ValueNode, but is " << output_index;
     }
     return value->cast<TensorPtr>();
+  } else if (value->isa<StringImm>()) {
+    auto value_string = GetValue<std::string>(value);
+    const ShapeVector shape = {1, SizeToLong(value_string.size())};
+    TensorPtr tensor = std::make_shared<Tensor>(kObjectTypeString, shape, value_string.data(), value_string.size());
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_sync_status(kNeedSyncHostToDevice);
+    return tensor;
   }
   return nullptr;
 }
@@ -1436,22 +1447,29 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
     tensor::TensorPtr tensor = nullptr;
     if (real_input->isa<ValueNode>()) {
       tensor = GetValueNodeOutputTensor(real_input, kernel_with_index.second);
+      const auto &value_ptr = GetValueNode(real_input);
+      MS_EXCEPTION_IF_NULL(value_ptr);
+      input_tensor_info->input_tensors_mask.emplace_back(value_ptr->isa<StringImm>() ? kValueNodeTensorMask
+                                                                                     : kParameterDataTensorMask);
     } else if (real_input->isa<Parameter>()) {
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
+      input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
+                                                                                : kParameterDataTensorMask);
     } else if (real_input->isa<CNode>()) {
       tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
       if (AnfAlgo::IsControlOpExecInBackend(real_input)) {
         CheckInputTensorShape(tensor, cnode, i - 1);
       }
       input_tensor_info->input_kernel.insert(kernel_with_index);
+      input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
+                                                                                : kParameterDataTensorMask);
     } else {
       MS_LOG(EXCEPTION) << "Invalid input node, node = " << real_input->DebugString();
     }
     MS_EXCEPTION_IF_NULL(tensor);
     MS_LOG(DEBUG) << "Get" << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
                   << real_input->fullname_with_scope() << "-" << kernel_with_index.second;
-    input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
-                                                                              : kParameterDataTensorMask);
+
     input_tensor_info->input_tensors.emplace_back(tensor);
   }
 }
@@ -1507,7 +1525,7 @@ bool SessionBasic::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph 
   }
   new_cnode->set_fullname_with_scope(fullname);
   new_cnode->set_scope(cnode->scope());
-  graph->FrontBackendlMapAdd(node, new_cnode);
+  graph->FrontBackendMapAdd(node, new_cnode);
   SetReturnNode(new_cnode, graph);
   return true;
 }
@@ -1530,7 +1548,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
       MS_EXCEPTION_IF_NULL(graph_inputs);
       auto new_parameter = CreateNewParameter(node, graph.get());
       graph_inputs->push_back(new_parameter);
-      graph->FrontBackendlMapAdd(node, new_parameter);
+      graph->FrontBackendMapAdd(node, new_parameter);
       continue;
     }
     // Create value node
@@ -1586,6 +1604,7 @@ void SessionBasic::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &para
       // for example "def f(x,y,z) {return x + y}", parameter z in unused
       auto new_parameter = CreateNewParameter(parameter, graph);
       graph_inputs->push_back(new_parameter);
+      graph->FrontBackendMapAdd(parameter, new_parameter);
       MS_LOG(INFO) << "Can't find parameter:" << parameter->DebugString();
       continue;
     }
@@ -1818,7 +1837,7 @@ void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
       MS_EXCEPTION_IF_NULL(node);
       auto item_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
       MS_EXCEPTION_IF_NULL(item_with_index.first);
-      if (!AnfAlgo::IsRealKernel(item_with_index.first)) {
+      if (!AnfUtils::IsRealKernel(item_with_index.first)) {
         MS_LOG(EXCEPTION) << "Unexpected node:" << item_with_index.first->DebugString();
       }
       summary[n->fullname_with_scope()] = item_with_index;
@@ -1921,7 +1940,7 @@ AnfNodePtr GetSupportedInternalNode(const AnfNodePtr &front_node) {
   if (!front_node->isa<CNode>()) {
     return nullptr;
   }
-  if (AnfAlgo::IsRealKernel(front_node)) {
+  if (AnfUtils::IsRealKernel(front_node)) {
     return front_node;
   }
   if (AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimTupleGetItem)) {
@@ -1944,6 +1963,19 @@ AnfNodePtr GetSupportedInternalNode(const AnfNodePtr &front_node) {
     }
   }
   return nullptr;
+}
+
+bool IsUnusedInternlOutput(const AnfNodePtr &user) {
+  if (!CNodeFirstInputIsPrimitive(user)) {
+    return true;
+  }
+  if (IsPrimitiveCNode(user, prim::kPrimSwitch) || IsPrimitiveCNode(user, prim::kPrimSwitchLayer)) {
+    return true;
+  }
+  if (!AnfUtils::IsRealKernel(user)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -1974,7 +2006,7 @@ std::string SessionBasic::AddPartialParametersMap(const AnfNodePtr &partial_node
     if (!node->isa<CNode>()) {
       continue;
     }
-    if (!AnfAlgo::IsRealKernel(node)) {
+    if (!AnfUtils::IsRealKernel(node)) {
       continue;
     }
     std::string cur_target = GetCNodeTarget(node);
@@ -2028,11 +2060,7 @@ void SessionBasic::HandleInternalOutput(const AnfNodePtr &input_front_node, cons
       if (AnfAlgo::CheckPrimitiveType(user, prim::kPrimUpdateState)) {
         continue;
       }
-      if (!CNodeFirstInputIsPrimitive(user)) {
-        internal_output = false;
-        break;
-      }
-      if (!AnfAlgo::IsRealKernel(user)) {
+      if (IsUnusedInternlOutput(user)) {
         internal_output = false;
         break;
       }
@@ -2551,8 +2579,8 @@ void SessionBasic::InitPsWorker(const KernelGraphPtr &kernel_graph) {
     if (!ps::ps_cache_instance.initialized_ps_cache()) {
       auto context_ptr = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context_ptr);
-      auto devcie_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(devcie_target, device_id_);
+      auto device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_target, device_id_);
       MS_EXCEPTION_IF_NULL(runtime_instance);
       auto context = runtime_instance->context();
       const auto &kernels = kernel_graph->execution_order();

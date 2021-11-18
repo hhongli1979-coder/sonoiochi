@@ -64,7 +64,7 @@ static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
 // it will be one item in map with key: C, and value: (B, i)
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
-void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool accu_flag) {
+void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool do_mirror, bool accu_flag) {
   if (new_node_input.empty()) {
     return;
   }
@@ -73,7 +73,8 @@ void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool acc
   MS_EXCEPTION_IF_NULL(prim);
 
   auto attrs = prim->attrs();
-  attrs[DO_MIRROR] = MakeValue<bool>(!accu_flag);
+  attrs[DO_MIRROR] = MakeValue<bool>(do_mirror);
+  attrs[ADD_ACCU] = MakeValue<bool>(accu_flag);
   prim->SetAttrs(attrs);
 }
 
@@ -120,39 +121,40 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, 
   return new_node_input;
 }
 
+AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name) {
+  for (auto &param : parameters) {
+    if (!ParameterIsCloned(param)) {
+      continue;
+    }
+
+    auto param_ptr = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    if (param_ptr->name().find(weight_name) != std::string::npos &&
+        param_ptr->name().find(ACCU_GRADS) != std::string::npos) {
+      MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
+      return param;
+    }
+  }
+  return nullptr;
+}
+
 std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operator &op, const AnfNodePtr &node,
                                           const std::string &instance_name, const std::string &weight_name) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(root->manager());
 
-  AnfNodePtr grad_accu = nullptr;
   std::string op_name = op.first;
   OperatorArgs arg_forward = op.second;
+  AnfNodePtr grad_accu = nullptr;
 
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
   if (grad_accumulation_step > 1 || split_stage_num > 1) {
     auto parameters = root->parameters();
-    bool find_grad_accu_node = false;
-    for (auto &param : parameters) {
-      if (!ParameterIsCloned(param)) {
-        continue;
-      }
-
-      auto param_ptr = param->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(param_ptr);
-      if (param_ptr->name().find(weight_name) != std::string::npos &&
-          param_ptr->name().find(ACCU_GRADS) != std::string::npos) {
-        find_grad_accu_node = true;
-        grad_accu = param;
-        MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
-        break;
-      }
-    }
-
-    if (!find_grad_accu_node) {
+    grad_accu = GetAccuGrad(parameters, weight_name);
+    if (!grad_accu) {
       if (op_name == MIRROR_MINI_STEP_OPERATOR) {
         op_name = MIRROR_OPERATOR;
         arg_forward.first.pop_back();
@@ -189,7 +191,9 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
   SetCommunicationOpGroupLabel(new_node_input);
   // gradient accumulation
   if (grad_accumulation_step > 1) {
-    SetMiniStepOpDoMirrorLabel(new_node_input, root->has_flag(ACCUMULATION));
+    bool add_accu = root->has_flag(ACCUMULATION);
+    // MiniStep need to do mirror at each micro step as we use the gradient accumulation sharding,
+    SetMiniStepOpDoMirrorLabel(new_node_input, !add_accu, !add_accu);
   }
   return new_node_input;
 }
@@ -484,7 +488,7 @@ void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const Opera
 }
 
 bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs) {
-  auto iter = attrs.find(STRATEGY);
+  auto iter = attrs.find(IN_STRATEGY);
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
 }
 
@@ -1122,22 +1126,12 @@ std::string MirrorOpName() {
   return mirror_op_name;
 }
 
-void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  size_t node_size = node->inputs().size();
+static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node,
+                              size_t node_size) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  for (auto input : node->inputs()) {
-    if (HasAbstractMonad(input)) {
-      node_size--;
-    }
-  }
-
-  if (!CheckInsertMirrorOps(mirror_ops, node, node_size)) {
-    return;
-  }
 
   for (size_t index = 1; index < node_size; ++index) {
     OperatorVector backward_op = mirror_ops[index - 1];
@@ -1223,6 +1217,22 @@ void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, cons
   }
 }
 
+void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t node_size = node->inputs().size();
+  for (auto input : node->inputs()) {
+    if (HasAbstractMonad(input)) {
+      node_size--;
+    }
+  }
+
+  if (!CheckInsertMirrorOps(mirror_ops, node, node_size)) {
+    return;
+  }
+
+  DoInsertMirrorOps(root, mirror_ops, node, node_size);
+}
+
 void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &distribute_operator, const CNodePtr &node,
                            const std::vector<std::pair<CNodePtr, LossNodeInfo>> &sens_loss_pairs) {
   MS_EXCEPTION_IF_NULL(distribute_operator);
@@ -1305,21 +1315,26 @@ OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAtt
 }
 
 StrategyPtr ExtractStrategy(const ValuePtr &stra) {
-  ValueTuplePtr var = stra->cast<ValueTuplePtr>();
+  if (stra == nullptr) {
+    return nullptr;
+  }
+
+  auto var = stra->cast<ValueTuplePtr>();
+  if (var == nullptr) {
+    return nullptr;
+  }
+
   StrategyPtr strategyPtr;
   int64_t stage_id = g_device_manager->stage_id();
 
   MS_LOG(INFO) << "Extract information: strategy " << stra->ToString();
-  if (var == nullptr) {
-    MS_LOG(EXCEPTION) << "Strategy value is nullptr";
-  }
   if (var->size() > 0) {
     std::vector<ValuePtr> elements = var->value();
     Strategys strategy;
     for (uint64_t index = 0; index < elements.size(); ++index) {
       Dimensions dim;
       if (elements[index]->isa<ValueSequeue>()) {
-        ValueTuplePtr value_tuple = elements[index]->cast<ValueTuplePtr>();
+        auto value_tuple = elements[index]->cast<ValueTuplePtr>();
         std::vector<ValuePtr> value_vector = value_tuple->value();
         (void)std::transform(value_vector.begin(), value_vector.end(), std::back_inserter(dim),
                              [](const ValuePtr &value) { return static_cast<int64_t>(GetValue<int64_t>(value)); });
@@ -1510,6 +1525,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
                               const AnfNodePtr &node, const std::string &op_name, bool is_shared_param) {
   MS_EXCEPTION_IF_NULL(res.first);
   MS_EXCEPTION_IF_NULL(node);
+  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   auto cnode = res.first->cast<CNodePtr>();
   auto graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1528,6 +1544,12 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     op = CreateAllGatherOp(group);
   }
   CNodePtr cast_node = InsertAllGatherAfterCast(cnode);
+  std::string opt_shard_mirror_group;
+  auto param_ptr = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param_ptr);
+  if (param_ptr->user_data<TensorLayout>()) {
+    opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
+  }
   if (!is_shared_param && cast_node) {
     allgather = ReplaceNode(op, cast_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
     MS_LOG(INFO) << "Parallel optimizer is applied before Cast for " << param_name;
@@ -1541,6 +1563,17 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   AddCommOpFusionType(allgather, node);
   // add gradients mean
   AddCommOpMeanFlag(allgather);
+  if (op_name == MICRO_STEP_ALL_GATHER) {
+    // When grad_accumulation_shard is enabled, the ReduceScatter is inserted at each micro step
+    // so no need to do backward for the micro_step_allgather
+    AddCommOpMirrorFlag(allgather, !grad_accumulation_shard);
+  } else if (op_name == MINI_STEP_ALL_GATHER) {
+    // We need to manually set the add_accu to be false if it's father node is MirrorMiniStep
+    bool add_accu = root->has_flag(ACCUMULATION);
+    bool is_with_mirror = opt_shard_mirror_group.size() > 1;
+    AddCommOpAddAccuFlag(allgather, !add_accu && !is_with_mirror);
+    AddCommOpMirrorFlag(allgather, grad_accumulation_shard || !add_accu);
+  }
 }
 
 static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &parameter,
@@ -1733,12 +1766,12 @@ void LableBatchSizeSplit(const CNodePtr &node) {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto data_users = manager->node_users()[node_user.first];
       auto node_first = data_users.front().first;
-      if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice)) {
-        data_users.clear();
-        data_users = node_user_map[node_first];
-      }
       for (auto &data_user : data_users) {
-        SetStridedSliceStrategy(data_user.first);
+        PrimitivePtr prim = GetCNodePrimitive(data_user.first);
+        MS_EXCEPTION_IF_NULL(prim);
+        if (prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+          SetStridedSliceStrategy(data_user.first);
+        }
       }
     }
   }
@@ -1760,7 +1793,7 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       (void)std::transform(dataset_strategy.begin(), dataset_strategy.end(), std::back_inserter(elements),
                            [](auto input_stra) { return MakeValue(input_stra); });
       ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
-      attrs_temp[STRATEGY] = strategy;
+      attrs_temp[IN_STRATEGY] = strategy;
       (void)prim->SetAttrs(attrs_temp);
       if (prim->HasAttr(REPEAT_DIM_DIRECT) && GetValue<std::string>(prim->GetAttr(REPEAT_DIM_DIRECT)) == RIGHT) {
         ParallelContext::GetInstance()->set_dataset_repeat_dim_right(true);
@@ -1798,7 +1831,7 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       elements.push_back(MakeValue(input_strategy));
     }
     ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
-    attrs_temp[STRATEGY] = strategy;
+    attrs_temp[IN_STRATEGY] = strategy;
     (void)prim->SetAttrs(attrs_temp);
   }
 }
@@ -1899,7 +1932,10 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
   }
 }
 
-void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
+static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info) {
+  StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
+  auto attrs = prim->attrs();
+
   // load strategy map from checkpoint
   StrategyMap stra_map;
   if (StrategyCheckpoint::GetInstance().LoadCheckPointOn() &&
@@ -1907,6 +1943,35 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     MS_LOG(EXCEPTION) << "Load strategy checkpoint failed";
   }
 
+  std::string strategy_key_name = "";
+  auto param_names = NodeParameterName(cnode, -1, 0);
+  if (!param_names.empty()) {
+    strategy_key_name = prim->name() + "_" + param_names[0].first;
+  }
+  bool load_strategy_from_ckpt =
+    StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
+  if ((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(IN_STRATEGY)) {
+    MS_LOG(INFO) << "ExtractInformation: the strategy of node " << cnode->ToString() << " prim " << prim->name()
+                 << " is empty, using batch parallel";
+    in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+  } else if (cnode->HasPrimalAttr(IN_STRATEGY)) {
+    in_strategy = ExtractStrategy(cnode->GetPrimalAttr(IN_STRATEGY));
+    out_strategy = ExtractStrategy(cnode->GetPrimalAttr(OUT_STRATEGY));
+  } else if (StrategyFound(attrs)) {
+    in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+    out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
+  } else {
+    in_strategy = stra_map[strategy_key_name];
+  }
+
+  MS_EXCEPTION_IF_NULL(in_strategy);
+  if (op_info->Init(in_strategy, out_strategy) == FAILED) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed"
+                      << " trace: " << trace::DumpSourceLines(cnode);
+  }
+}
+
+void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
@@ -1937,7 +2002,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       }
       input_value.emplace_back(nullptr);
     }
-    StrategyPtr strategyPtr = nullptr;
+
     (*operator_).set_input_value(input_value);
     (*operator_).set_outputs_dtype(cnode->Type());
     (*operator_).set_cnode(cnode);
@@ -1945,32 +2010,8 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       cnode->set_user_data<OperatorInfo>(operator_);
       continue;
     }
-    // load strategy checkpoint
-    // key of strategy map
-    std::string strategy_key_name = "";
-    auto param_names = NodeParameterName(cnode, -1, 0);
-    if (!param_names.empty()) {
-      strategy_key_name = prim->name() + "_" + param_names[0].first;
-    }
-    bool load_strategy_from_ckpt =
-      StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
-    if ((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(STRATEGY)) {
-      MS_LOG(INFO) << "ExtractInformation: the strategy of node " << node->ToString() << " prim " << prim->name()
-                   << " is empty, using batch parallel";
-      strategyPtr = GenerateBatchParallelStrategy(operator_, prim);
-    } else if (cnode->HasPrimalAttr(STRATEGY)) {
-      strategyPtr = ExtractStrategy(cnode->GetPrimalAttr(STRATEGY));
-    } else if (StrategyFound(attrs)) {
-      strategyPtr = ExtractStrategy(attrs[STRATEGY]);
-    } else {
-      strategyPtr = stra_map[strategy_key_name];
-    }
 
-    MS_EXCEPTION_IF_NULL(strategyPtr);
-    if (operator_->Init(strategyPtr) == FAILED) {
-      MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed"
-                        << " trace: " << trace::DumpSourceLines(cnode);
-    }
+    ExtractStrategyAndInit(cnode, prim, operator_);
     cnode->set_user_data<OperatorInfo>(operator_);
   }
 }
@@ -2247,7 +2288,7 @@ void ReshapeInit(const std::vector<AnfNodePtr> &all_nodes) {
       auto reshape_info_ptr = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info_ptr->SetOutputLayout(*prev_layout_ptr);
     }
-    if (operator_info->Init(nullptr) == FAILED) {
+    if (operator_info->Init(nullptr, nullptr) == FAILED) {
       MS_LOG(EXCEPTION) << "Failure:operator " << prim->ToString() << " init failed";
     }
   }
@@ -2716,7 +2757,8 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
         }
         std::vector<std::pair<int64_t, int64_t>> manual_shape;
         for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          manual_shape.emplace_back(std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
+          (void)manual_shape.emplace_back(
+            std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
         }
         manual_shape_map[param_name] = manual_shape;
       }
@@ -2929,15 +2971,15 @@ CommInfo GetCommInfo() {
     device_num = UintToInt(world_rank_size);
     MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
   }
-#if defined(ENABLE_GPU)
-  if (ParallelContext::GetInstance()->device_num_is_set() && backend == kGPUDevice) {
-    if (world_rank_size != device_num) {
-      MS_LOG(EXCEPTION) << "The device_num " << device_num
-                        << " set in the context is not consist with the word group size " << world_rank_size;
-    }
+#if ENABLE_D || ENABLE_GPU
+  if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
+      !ParallelContext::GetInstance()->hccl_test_available()) {
+    // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
+    MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
+                      << world_rank_size << " devices you have"
+                      << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
   }
 #endif
-
   uint32_t rank_id = 0;
   if (!ParallelContext::GetInstance()->global_rank_is_set()) {
     if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
@@ -3081,6 +3123,64 @@ bool IsInsertVirtualOutput(const FuncGraphPtr &root) {
           current_stage == split_stage_num - 1);
 }
 
+RankList FindCommonMirrorGroup(const FuncGraphPtr &root) {
+  auto parameters = root->parameters();
+  for (auto &parameter : parameters) {
+    auto param_ptr = parameter->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    if (IsFullySplitParameter(param_ptr)) {
+      MS_LOG(WARNING) << "The parameter :" << param_ptr->fullname_with_scope()
+                      << " is fully shard, thus cannot find common data parallel group for this rank";
+      return {};
+    }
+  }
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<int64_t> common_group_list;
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  bool is_first_group = true;
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimMirror)) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(node);
+    if (!prim->HasAttr(GROUP)) {
+      MS_LOG(EXCEPTION) << "The mirror operator dose not have group attr : " << node->DebugString();
+    }
+    std::string group_name = GetValue<std::string>(prim->GetAttr(GROUP));
+    std::vector<int64_t> group_list = g_device_manager->FindRankListByHashName(group_name);
+    if (is_first_group) {
+      common_group_list = group_list;
+      is_first_group = false;
+    } else {
+      std::vector<int64_t> new_comm_group_list;
+      std::set_intersection(common_group_list.begin(), common_group_list.end(), group_list.begin(), group_list.end(),
+                            std::back_inserter(new_comm_group_list));
+      common_group_list = new_comm_group_list;
+    }
+  }
+  MS_LOG(INFO) << "The common mirror group is:" << common_group_list;
+  return common_group_list;
+}
+
+static void HandleGroupInfo(const FuncGraphPtr &root) {
+  auto group_info = g_device_manager->group_info();
+  if (StrategyCheckpoint::GetInstance().group_info_save_on()) {
+    RankList comm_group = FindCommonMirrorGroup(root);
+    if (StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info, comm_group) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Save group info failed";
+    }
+  }
+}
+
+static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (pipeline_stages > 1) {
+    AddVirtualAssignAdd(root);
+    HandleReceiveParam(root, all_nodes);
+  }
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -3181,16 +3281,9 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
 
-  if (pipeline_stages > 1) {
-    AddVirtualAssignAdd(root);
-    HandleReceiveParam(root, all_nodes);
-  }
+  PipelinePostProcess(root, all_nodes);
 
-  auto group_info = g_device_manager->group_info();
-  if (StrategyCheckpoint::GetInstance().group_info_save_on() &&
-      StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Save group info failed";
-  }
+  HandleGroupInfo(root);
 
   // handle full split parammeters in grad accumulation, do not contain optimizer-sharding's parameter
   HandleFullySplitParameters(root);

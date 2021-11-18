@@ -17,6 +17,10 @@
 #include "src/cxx_api/model/model_impl.h"
 #include <memory>
 #include <algorithm>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/lite_session.h"
@@ -32,6 +36,11 @@
 #include "src/common/config_file.h"
 
 namespace mindspore {
+namespace {
+static const char *kExecutionPlan = "execution_plan";
+static constexpr size_t kMaxSectionNum = 100;
+static constexpr size_t kMaxConfigNumPerSection = 1000;
+}  // namespace
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -62,7 +71,8 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
     return kLiteNullptr;
   }
 
-  auto ret = lite::LiteSession::CreateSessionByBuf(static_cast<const char *>(model_data), data_size, session.get());
+  auto ret =
+    lite::LiteSession::CreateSessionByBuf(static_cast<const char *>(model_data), model_type, data_size, session.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     return kLiteError;
@@ -90,7 +100,7 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
     return kLiteNullptr;
   }
 
-  auto ret = lite::LiteSession::CreateSessionByPath(model_path, session.get());
+  auto ret = lite::LiteSession::CreateSessionByPath(model_path, model_type, session.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     return kLiteError;
@@ -195,19 +205,38 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
 bool ModelImpl::IsTrainModel() { return (graph_ && graph_->graph_data_ && graph_->graph_data_->IsTrainModel()); }
 
 Status ModelImpl::LoadConfig(const std::string &config_path) {
-  std::map<std::string, std::string> config_info;
-  int ret = lite::GetSectionInfoFromConfigFile(config_path, CONFIG_FILE_EXECUTION_PLAN, &config_info);
+  std::map<std::string, std::map<std::string, std::string>> all_config_info;
+  int ret = lite::GetAllSectionInfoFromConfigFile(config_path, &all_config_info);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "GetSectionInfoFromConfigFile failed.";
+    MS_LOG(ERROR) << "GetAllSectionInfoFromConfigFile fail!ret: " << ret;
     return kLiteFileError;
   }
-
+  config_info_ = all_config_info;
+  std::map<std::string, std::string> config_info = all_config_info[kExecutionPlan];
   if (config_info.empty()) {
-    MS_LOG(WARNING) << "No valid info in config file.";
+    MS_LOG(WARNING) << "No valid execution plan info in config file.";
     return kSuccess;
   }
 
   lite::ParserExecutionPlan(&config_info, &execution_plan_);
+  return kSuccess;
+}
+
+Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
+  auto iter = config_info_.find(section);
+  if (iter == config_info_.end()) {
+    if (config_info_.size() >= kMaxSectionNum) {
+      MS_LOG(ERROR) << "config too many sections!";
+      return kLiteError;
+    }
+    config_info_[section][config.first] = config.second;
+    return kSuccess;
+  }
+  if (iter->second.size() >= kMaxConfigNumPerSection) {
+    MS_LOG(ERROR) << "config too many items!";
+    return kLiteError;
+  }
+  iter->second[config.first] = config.second;
   return kSuccess;
 }
 
@@ -335,7 +364,7 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   }
   auto outputs = session_->GetOutputs();
   if (outputs.empty()) {
-    MS_LOG(ERROR) << "The outputs of model is null.";
+    MS_LOG(ERROR) << "The output tensor name of this model is null.";
     return empty;
   }
   if (names.size() != outputs.size()) {
@@ -511,6 +540,23 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
   return res;
 }
 
+#ifdef ENABLE_OPENGL_TEXTURE
+Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                                        std::map<std::string, GLuint> *outputGLTexture) {
+  MS_LOG(INFO) << "Bind GLTexture2D to Input MsTensors and Output MsTensors";
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return kLiteError;
+  }
+  auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
+    return kLiteError;
+  }
+  return kSuccess;
+}
+#endif
+
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Session is null.";
@@ -559,6 +605,29 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   return static_cast<StatusCode>(ret);
 }
 
+Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return kLiteNullptr;
+  }
+  if (new_weights.empty()) {
+    MS_LOG(ERROR) << "New weights are empty.";
+    return kLiteInputParamInvalid;
+  }
+  std::vector<tensor::MSTensor *> inner_weights;
+  inner_weights.resize(new_weights.size());
+  for (size_t i = 0; i < new_weights.size(); i++) {
+    auto weight = new_weights[i];
+    if (weight.impl_ == nullptr || weight.impl_->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "Input tensor " << weight.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+    inner_weights[i] = weight.impl_->lite_tensor();
+  }
+  auto ret = session_->UpdateWeights(inner_weights);
+  return static_cast<StatusCode>(ret);
+}
+
 session::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
@@ -567,6 +636,7 @@ session::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) 
   }
 
   session->InitExecutionConfig(&execution_plan_);
+  session->SetConfigInfo(&config_info_);
 
   auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {

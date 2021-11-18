@@ -206,13 +206,11 @@ class ActorBase {
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;
   std::mutex waiterLock;
-
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
 
   ActorThreadPool *pool_{nullptr};
 };
-
 using ActorReference = std::shared_ptr<ActorBase>;
 };  // namespace mindspore
 #endif

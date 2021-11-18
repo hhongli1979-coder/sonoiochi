@@ -236,6 +236,14 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
     }
 #if GPU_OPENCL
     if (kernel->desc().arch == kernel::kGPU) {
+#ifdef ENABLE_OPENGL_TEXTURE
+      if (this->GetEnableGLTexture() == true) {
+        if (kernel == dst_kernels.front() || kernel == dst_kernels.back() - 1) {
+          kernel->SetOpenGLTextureEnable(true);
+          MS_LOG(INFO) << "Set OpenGLSharingMem for subgraph success!" << std::endl;
+        }
+      }
+#endif
       auto ret = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel)->RunPass();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "OpenCLSubGraph RunPass failed.";
@@ -570,6 +578,11 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   parameter->quant_type_ = node->quant_type_;
   parameter->thread_num_ = context_->thread_num_;
 
+  if (node->output_indices_.empty()) {
+    MS_LOG(ERROR) << "The output size is invalid";
+    free(parameter);
+    return RET_ERROR;
+  }
   if (op_parameters_.find(node->output_indices_.at(0)) != op_parameters_.end()) {
     free(parameter);
     parameter = op_parameters_[node->output_indices_.at(0)];
@@ -593,7 +606,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
 
   if (ret == RET_OK) {
     for (auto &output : outputs) {
-      if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
+      if (static_cast<size_t>(output->ElementsNum()) >= GetMaxMallocSize() / sizeof(int64_t)) {
         MS_LOG(ERROR) << "The size of output tensor is too big";
         FreeOpParameters();
         return RET_ERROR;
@@ -609,6 +622,9 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
 void Scheduler::FreeOpParameters() {
   for (auto &param : op_parameters_) {
     if (param.second != nullptr) {
+      if (param.second->destroy_func_ != nullptr) {
+        param.second->destroy_func_(param.second);
+      }
       free(param.second);
       param.second = nullptr;
     }
@@ -647,15 +663,10 @@ int Scheduler::CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node)
   for (size_t i = 0; i < partial_node->input_indices_.size(); ++i) {
     auto &subgraph_input = src_tensors_->at(subgraph->input_indices_[i]);
     auto &partial_input = src_tensors_->at(partial_node->input_indices_[i]);
-    switch (partial_input->data_type()) {
-      case kObjectTypeTensorType: {
-        return RET_INFER_INVALID;
-      }
-      default: {
-        CopyCommonTensor(subgraph_input, partial_input);
-        break;
-      }
+    if (partial_input->data_type() == kObjectTypeTensorType) {
+      return RET_INFER_INVALID;
     }
+    CopyCommonTensor(subgraph_input, partial_input);
   }
 
   return RET_OK;
@@ -737,6 +748,7 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index) {
                    << ", type: " << GetPrimitiveTypeName(primitive, schema_version_) << ", set infer flag to false.";
       subgraph_infershape_ret = RET_INFER_INVALID;
     } else if (ret != RET_OK) {
+      FreeOpParameters();
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_
                     << ", type: " << GetPrimitiveTypeName(primitive, schema_version_);
       return RET_INFER_ERR;
@@ -1106,9 +1118,12 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     if (!(ret == RET_INFER_INVALID || ret == RET_OK)) {
       MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
     }
-  } else if (status == RET_NOT_SUPPORT) {
-    free(op_parameter);
   }
+#ifdef OP_INT8_CLIP
+  if (desc.data_type == kNumberTypeInt8) {
+    MS_LOG(ERROR) << unsupport_int8_log;
+  }
+#endif
   return nullptr;
 }
 
@@ -1305,6 +1320,10 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels() {
   auto ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, &kernels, &in_tensors, &out_tensors);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << kMainSubGraphIndex;
+    for (auto *kernel : kernels) {
+      delete kernel;
+      kernel = nullptr;
+    }
     return {};
   }
   return kernels;
@@ -1364,15 +1383,17 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
   ResetByExecutionPlan(src_node->name_, &prefer_data_type);
 
   auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
-  op_parameters_[src_node->output_indices_.at(0)] = nullptr;
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
                   << ", type: " << GetPrimitiveTypeName(src_node->primitive_, schema_version_);
     return nullptr;
   }
-
+  op_parameters_[src_node->output_indices_.at(0)] = nullptr;
   SetKernelTensorDataType(kernel);
   kernel->set_name(src_node->name_);
+  if (kernel->kernel() != nullptr) {
+    kernel->kernel()->SetConfig(config_info_);
+  }
   return kernel;
 }
 
@@ -1387,9 +1408,8 @@ bool Scheduler::IsControlFlowPattern(const lite::Model::Node &partial_node) {
     }
   }
 
-  return partial_node_output == nullptr ? false
-                                        : (IsCallNode(partial_node_output->primitive_, schema_version_) ||
-                                           IsSwitchNode(partial_node_output->primitive_, schema_version_));
+  return partial_node_output != nullptr && (IsCallNode(partial_node_output->primitive_, schema_version_) ||
+                                            IsSwitchNode(partial_node_output->primitive_, schema_version_));
 }
 
 int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type) {
@@ -1634,7 +1654,7 @@ void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
       }
     }
     for (auto tensor : kernel->out_tensors()) {
-      if (tensor->data_type() == kNumberTypeFloat16) {
+      if (tensor->data_type() == kNumberTypeFloat16 && kernel->type() != schema::PrimitiveType_Cast) {
         tensor->set_data_type(kNumberTypeFloat32);
       }
     }

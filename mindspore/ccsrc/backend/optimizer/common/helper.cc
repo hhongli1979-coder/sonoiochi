@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_utils.h"
+#include "utils/convert_utils.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
@@ -36,8 +37,25 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
+
+void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
+  for (auto &orig_node : orig_nodes) {
+    if (!orig_node->isa<CNode>()) {
+      continue;
+    }
+    auto orig_cnode = orig_node->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
+      AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
+      break;
+    }
+  }
+
+  node->AddFusedDebugInfoList(orig_nodes);
+}
+}  // namespace
 
 std::vector<int64_t> Convert2Int(const std::vector<size_t> &v) {
   std::vector<int64_t> result;
@@ -99,6 +117,23 @@ bool UnVisited(const BaseRef &n) {
     return false;
   }
   return false;
+}
+
+CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
+                  const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto node = fg->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(node);
+  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  return node;
+}
+
+CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto node = fg->NewCNode(cnode);
+  MS_EXCEPTION_IF_NULL(node);
+  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  return node;
 }
 
 CNodePtr CheckAnfNodeIfCNodeAndInputSize(const AnfNodePtr &node, size_t input_size) {
@@ -573,7 +608,15 @@ void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &i
       if (i >= input_names_vec.size()) {
         MS_LOG(EXCEPTION) << "index " << i << " is larger than input names size [" << input_names_vec.size() << "]";
       }
-      primitive->set_attr(input_names_vec[i], value_node->value());
+      auto value = value_node->value();
+      if (value->isa<tensor::Tensor>()) {
+        auto tensor = value->cast<tensor::TensorPtr>();
+        if (tensor->data().const_data() == nullptr) {
+          need_update = false;
+          break;
+        }
+      }
+      primitive->set_attr(input_names_vec[i], value);
       need_update = true;
     } else {
       new_inputs.push_back(inputs[i + 1]);
@@ -646,7 +689,7 @@ bool CNodeTypeEqual(const BaseRef &a, const BaseRef &b) {
 }
 
 namespace {
-ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
+ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp, PrimitiveVarMap *primitive_vars) {
   if (utils::isa<int>(sexp)) {
     return NewValueNode(utils::cast<int>(sexp));
   }
@@ -660,7 +703,16 @@ ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
     return NewValueNode(utils::cast<bool>(sexp));
   }
   if (utils::isa<ValuePtr>(sexp)) {
-    return NewValueNode(utils::cast<ValuePtr>(sexp));
+    auto value = utils::cast<ValuePtr>(sexp);
+    if (utils::isa<PrimitivePtr>(sexp)) {
+      auto prim = utils::cast<PrimitivePtr>(sexp);
+      if (primitive_vars->find(prim) != primitive_vars->end()) {
+        prim = std::make_shared<Primitive>(prim->name());
+        value = prim;
+      }
+      (*primitive_vars)[prim] = std::make_shared<Var>(prim);
+    }
+    return NewValueNode(value);
   }
   return nullptr;
 }
@@ -823,7 +875,7 @@ AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap
   if (utils::isa<AnfNodePtr>(sexp)) {
     return utils::cast<AnfNodePtr>(sexp);
   }
-  auto value_node = CreateValueNodeWithSexp(sexp);
+  auto value_node = CreateValueNodeWithSexp(sexp, primitive_vars);
   if (value_node == nullptr) {
     MS_LOG(EXCEPTION) << "sexp cannot converted. sexp: " + sexp.ToString();
   }

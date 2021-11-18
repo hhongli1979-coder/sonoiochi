@@ -62,6 +62,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   const auto kSlice = prim::kPrimSlice->name();
   const auto kSliceGrad = prim::kPrimSliceGrad->name();
   const auto kReshape = prim::kPrimReshape->name();
+  const auto kDynamicReshape = prim::kPrimDynamicReshape->name();
   // common dynamic shape depends
   static std::map<std::string, std::vector<int64_t>> dynamic_shape_depends = {{kUnsortedSegmentSum, {2}},
                                                                               {kUnsortedSegmentMin, {2}},
@@ -78,6 +79,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kStridedSliceGrad, {1, 2, 3, 4}},
                                                                               {kTile, {1}},
                                                                               {kReshape, {1}},
+                                                                              {kDynamicReshape, {1}},
                                                                               {kSlice, {1, 2}},
                                                                               {kSliceGrad, {2, 3}},
                                                                               {kDynamicBroadcastTo, {1}}};
@@ -98,7 +100,12 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto iter = dynamic_shape_depends.find(primitive->ToString());
   if (iter != dynamic_shape_depends.end()) {
-    return iter->second;
+    int64_t cnode_input_size = SizeToLong(cnode->inputs().size());
+    std::vector<int64_t> res;
+    auto ori = iter->second;
+    (void)std::copy_if(ori.begin(), ori.end(), std::back_inserter(res),
+                       [&](auto idx) { return idx < cnode_input_size - 1; });
+    return res;
   }
   return {};
 }
@@ -145,6 +152,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDynamicStitch, {InferImplDynamicStitch, nullptr, true}},
     {prim::kPrimPadAndShift, {InferImplPadAndShift, nullptr, true}},
     {prim::kPrimDynamicShape, {InferImplDynamicShape, nullptr, true}},
+    {prim::kPrimDynamicReshape, {InferImplReshape, nullptr, true}},
     {prim::kPrimMapUniform, {InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, {InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, {InferImplSequenceMask, nullptr, true}},
@@ -210,11 +218,16 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseTensorGetDenseShape, {InferImplSparseTensorGetDenseShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, {InferImplMakeRowTensor, nullptr, true}},
-
     {prim::kPrimRowTensorGetValues, {InferImplRowTensorGetValues, nullptr, true}},
     {prim::kPrimRowTensorGetIndices, {InferImplRowTensorGetIndices, nullptr, true}},
     {prim::kPrimRowTensorGetDenseShape, {InferImplRowTensorGetDenseShape, nullptr, true}},
     {prim::kPrimRowTensorAdd, {InferImplRowTensorAdd, nullptr, false}},
+    // CSRTensor
+    {prim::kPrimMakeCSRTensor, {InferImplMakeCSRTensor, nullptr, true}},
+    {prim::kPrimCSRTensorGetValues, {InferImplCSRTensorGetValues, nullptr, true}},
+    {prim::kPrimCSRTensorGetIndptr, {InferImplCSRTensorGetIndptr, nullptr, true}},
+    {prim::kPrimCSRTensorGetIndices, {InferImplCSRTensorGetIndices, nullptr, true}},
+    {prim::kPrimCSRTensorGetDenseShape, {InferImplCSRTensorGetDenseShape, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, {InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, nullptr, true}},

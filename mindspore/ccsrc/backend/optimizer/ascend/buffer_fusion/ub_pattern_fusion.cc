@@ -85,7 +85,10 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
     if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
       auto fracz_group = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrFracZGroup);
       fusion_op->set_attr(kAttrFracZGroup, MakeValue(fracz_group));
-      break;
+    }
+    if (AnfAlgo::HasNodeAttr(kAttrDump, cnode)) {
+      auto dump_flag = AnfAlgo::GetNodeAttr<string>(node, kAttrDump);
+      fusion_op->set_attr(kAttrDump, MakeValue(dump_flag));
     }
   }
   std::vector<AnfNodePtr> fusion_inputs_list = inputs_list;
@@ -96,6 +99,7 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
     MS_LOG(EXCEPTION) << "New FusionOp kernel failed!";
   }
   buffer_fusion_kernel->set_scope((anf_nodes.back())->scope());
+  buffer_fusion_kernel->AddFusedDebugInfoList(anf_nodes);
 
   return buffer_fusion_kernel;
 }
@@ -210,7 +214,7 @@ void GetFusionScopeComputeNodeList(session::KernelGraph *kernel_graph,
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (AnfAlgo::IsRealCNodeKernel(cnode) && AnfAlgo::HasNodeAttr(kOpAttrFusionId, cnode)) {
+    if (AnfUtils::IsRealCNodeKernel(cnode) && AnfAlgo::HasNodeAttr(kOpAttrFusionId, cnode)) {
       auto fusion_id = AnfAlgo::GetNodeAttr<int64_t>(cnode, kOpAttrFusionId);
       (*buffer_fusion_infos)[fusion_id].anf_nodes.push_back(cnode);
     }

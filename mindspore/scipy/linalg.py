@@ -15,8 +15,12 @@
 """Linear algebra submodule"""
 from .. import numpy as mnp
 from .. import ops
+from .ops import SolveTriangular
+from .ops import CholeskySolver
+from .ops import Cholesky
+from ..ops import operations as P
 
-__all__ = ['block_diag']
+__all__ = ['block_diag', 'solve_triangular', 'inv', 'cho_factor', 'cholesky', 'cho_solve']
 
 
 def block_diag(*arrs):
@@ -82,3 +86,235 @@ def block_diag(*arrs):
         accum = ops.Pad(((0, 0), (0, c)))(accum)
         accum = mnp.concatenate([accum, arr], axis=0)
     return accum
+
+
+def solve_triangular(A, b, trans=0, lower=False, unit_diagonal=False,
+                     overwrite_b=False, debug=None, check_finite=True):
+    """
+    Solve the equation `a x = b` for `x`, assuming a is a triangular matrix.
+
+    Args:
+        A (Tensor): A triangular matrix of shape :math:`(N, N)`.
+        b (Tensor): A tensor of shape :math:`(M,)` or :math:`(M, N)`.
+            Right-hand side matrix in :math:`A x = b`.
+        lower (bool, optional): Use only data contained in the lower triangle of `a`.
+            Default is to use upper triangle.
+        trans (0, 1, 2, 'N', 'T', 'C', optional):
+            Type of system to solve:
+
+            ========  =========
+            trans     system
+            ========  =========
+            0 or 'N'  a x  = b
+            1 or 'T'  a^T x = b
+            2 or 'C'  a^H x = b
+            ========  =========
+        unit_diagonal (bool, optional): If True, diagonal elements of :math:`A` are assumed to be 1 and
+            will not be referenced.
+        overwrite_b (bool, optional): Allow overwriting data in :math:`b` (may enhance performance)
+        check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+
+    Returns:
+        x (Tensor): A tensor of shape :math:`(M,)` or :math:`(M, N)`,
+            which is the solution to the system :math:`A x = b`.
+            Shape of :math:`x` matches :math:`b`.
+
+    Raises:
+        LinAlgError: If :math:`A` is singular
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        Solve the lower triangular system :math:`A x = b`, where:
+
+                 [3  0  0  0]       [4]
+            A =  [2  1  0  0]   b = [2]
+                 [1  0  1  0]       [4]
+                 [1  1  1  1]       [2]
+
+        >>> import numpy as onp
+        >>> from mindspore.common import Tensor
+        >>> import mindspore.numpy as mnp
+        >>> from mindspore.scipy.linalg import solve_triangular
+        >>> A = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
+        >>> b = Tensor(onp.array([4, 2, 4, 2], onp.float64))
+        >>> x = solve_triangular(A, b, lower=True, unit_diagonal=False, trans='N')
+        >>> x
+        Tensor(shape=[4], dtype=Float32, value= [ 1.33333337e+00, -6.66666746e-01,  2.66666651e+00, -1.33333313e+00])
+        >>> mnp.dot(A, x)  # Check the result
+        Tensor(shape=[4], dtype=Float32, value= [ 4.00000000e+00,  2.00000000e+00,  4.00000000e+00,  2.00000000e+00])
+    """
+    if isinstance(trans, int):
+        trans_table = ['N', 'T', 'C']
+        trans = trans_table[trans]
+    solve = SolveTriangular(lower, unit_diagonal, trans)
+    return solve(A, b)
+
+
+def inv(a, overwrite_a=False, check_finite=True):
+    """
+    Compute the inverse of a matrix.
+
+    Args:
+        a (Tensor): Tensor
+            Square matrix to be inverted.
+        overwrite_a (bool, optional): Discard data in `a` (may improve performance).
+            Default is False.
+        check_finite (bool, optional): Whether to check that the input matrix contains
+            only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+
+    Returns:
+        ainv (Tensor): Inverse of the matrix `a`.
+
+    Raises:
+        LinAlgError: If `a` is singular.
+        ValueError: If `a` is not square, or not 2D.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore.common import Tensor
+        >>> import mindspore.numpy as mnp
+        >>> from mindspore.scipy.linalg import inv
+        >>> a = Tensor(onp.array([[1., 2.], [3., 4.]]))
+        >>> inv(a)
+        [[-2. ,  1. ],
+         [ 1.5, -0.5]]
+        >>> mnp.dot(a, inv(a))
+        [[ 1.,  0.],
+         [ 0.,  1.]]
+    """
+    matrix_inverse = P.MatrixInverse(adjoint=False)
+    return matrix_inverse(a)
+
+
+def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
+    """
+    Compute the Cholesky decomposition of a matrix, to use in cho_solve
+
+    Returns a matrix containing the Cholesky decomposition,
+    ``A = L L*`` or ``A = U* U`` of a Hermitian positive-definite matrix `a`.
+    The return value can be directly used as the first parameter to cho_solve.
+
+    .. warning::
+        The returned matrix also contains random data in the entries not
+        used by the Cholesky decomposition. If you need to zero these
+        entries, use the function `cholesky` instead.
+
+    Args:
+        a (Tensor): square Matrix of (M, M) to be decomposed
+        lower (bool, optional): Whether to compute the upper or lower triangular Cholesky factorization
+            (Default: upper-triangular)
+        overwrite_a(bool, optional): Whether to overwrite data in a (may improve performance)
+        check_finite(bool, optional): Whether to check that the input matrix contains only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+
+    Returns:
+        c (Tensor): Matrix whose upper or lower triangle contains the Cholesky factor of `a`.
+         Other parts of the matrix contain random data.
+        lower (bool, optional): Flag indicating whether the factor is in the lower or upper triangle
+
+    Raises:
+        LinAlgError: Raised if decomposition fails.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore.common import Tensor
+        >>> from mindspore.scipy.linalg import cho_factor
+        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
+        >>> c, low = cho_factor(A)
+        >>> c
+        [[ 2.9999998   0.99999994  0.3333333   1.6666665 ]
+         [ 0.          2.4494896   1.9051585  -0.27216542]
+         [ 0.          0.          2.2933078   0.8559527 ]
+         [ 0.          0.          0.          1.5541859 ]]
+    """
+    cholesky_net = Cholesky(lower=lower, clean=False)
+    c = cholesky_net(a)
+    return c, lower
+
+
+def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
+    """
+    Compute the Cholesky decomposition of a matrix.
+
+    Returns the Cholesky decomposition, :math:`A = L L^*` or
+    :math:`A = U^* U` of a Hermitian positive-definite matrix A.
+
+    Args:
+        a (Tensor): square Matrix of (M, M) to be decomposed
+        lower (bool, optional): Whether to compute the upper- or lower-triangular Cholesky
+            factorization.  Default is upper-triangular.
+        overwrite_a (bool, optional): Whether to overwrite data in `a` (may improve performance).
+        check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+
+    Returns:
+        c (Tensor): Upper- or lower-triangular Cholesky factor of `a`.
+
+    Raises:
+        LinAlgError: if decomposition fails.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore.common import Tensor
+        >>> from mindspore.scipy.linalg import cholesky
+        >>> a = Tensor(onp.array([[1, -2],[2, 5]]).astype(onp.float32))
+        >>> L = cholesky(a, lower=True)
+        >>> L
+        [[1., 0.],
+         [2., 1.]]
+    """
+    cholesky_net = Cholesky(lower=lower, clean=True)
+    c = cholesky_net(a)
+    return c
+
+
+def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
+    """Solve the linear equations Ax = b, given the Cholesky factorization of A.
+
+    Args:
+        c_and_lower ((Tensor, bool)): Cholesky factorization of a, as given by cho_factor
+        b (Tensor): Right-hand side
+        overwrite_b (bool, optional): Whether to overwrite data in b (may improve performance)
+        check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+
+    Returns:
+        x (Tensor):
+            The solution to the system A x = b
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore.common import Tensor
+        >>> from mindspore.scipy.linalg import cho_factor, cho_solve
+        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
+        >>> b = Tensor(onp.array([1, 1, 1, 1]).astype(onp.float32))
+        >>> c, low = cho_factor(A)
+        >>> x = cho_solve((c, low), b)
+        >>> x
+        [-0.01749271,  0.11953353,  0.01166181,  0.1574344 ]
+    """
+    (c, lower) = c_and_lower
+    cholesky_solver_net = CholeskySolver(lower=lower)
+    x = cholesky_solver_net(c, b)
+    return x

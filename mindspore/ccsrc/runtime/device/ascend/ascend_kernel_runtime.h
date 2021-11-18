@@ -46,7 +46,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void GenKernelEvents(const session::KernelGraph &graph) override;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
-                            std::vector<std::vector<std::function<void()>>> *kernel_run_events,
+                            std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
   bool GenDynamicKernel(const session::KernelGraph &graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
@@ -73,7 +73,6 @@ class AscendKernelRuntime : public KernelRuntime {
   void *GetModelStream(uint32_t graph_id) const override;
   // add for MindRT
   void ReleaseDeviceRes() override;
-  void SetCurrentContext();
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -90,6 +89,7 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool HcclInit();
   static bool NeedDestroyHccl();
   static bool DestroyHccl();
+  void SetCurrentContext();
 
   void ClearGraphModelMap();
   bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;

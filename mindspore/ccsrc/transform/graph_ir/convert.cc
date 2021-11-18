@@ -1792,7 +1792,8 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   // Add attr pad mode to Conv2D
-  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name()) {
+  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
+      name == kNameConv2DBackpropInputV2) {
     ConvertConv2D(node);
     return true;
   }
@@ -1871,10 +1872,15 @@ void DfGraphConvertor::SaveParamFormat(const CNodePtr node) {
     auto prim = GetValueNode<PrimitivePtr>(op);
     for (auto attr : prim->attrs()) {
       if (attr.first == "format") {
+        std::string format;
         if (attr.second->isa<Int64Imm>()) {
-          CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
+          bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
+          if (converted) {
+            format = attr.second->ToString();
+          } else {
+            CheckAndConvertUtils::GetFormatStringVal(prim, &format);
+          }
         }
-        std::string format = attr.second->ToString();
         if (format != "NCDHW" && format != "NHWC") {
           break;
         }

@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 """Model and parameters serialization."""
+
 import copy
 import json
 import math
@@ -28,7 +30,7 @@ from threading import Thread, Lock
 import numpy as np
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
-from mindspore.train.node_strategy_pb2 import ParallelStrategyMap, ParallelLayouts
+from mindspore.train.node_strategy_pb2 import ParallelStrategyMap, ParallelLayouts, ParallelGroupMap
 from mindspore.train.print_pb2 import Print
 
 import mindspore
@@ -50,13 +52,13 @@ from mindspore.parallel._tensor import _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
-tensor_to_ms_type = {"Int8": mstype.int8, "Uint8": mstype.uint8, "Int16": mstype.int16, "Uint16": mstype.uint16,
-                     "Int32": mstype.int32, "Uint32": mstype.uint32, "Int64": mstype.int64, "Uint64": mstype.uint64,
+tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
+                     "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
                      "Bool": mstype.bool_}
 
-tensor_to_np_type = {"Int8": np.int8, "Uint8": np.uint8, "Int16": np.int16, "Uint16": np.uint16,
-                     "Int32": np.int32, "Uint32": np.uint32, "Int64": np.int64, "Uint64": np.uint64,
+tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
+                     "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
                      "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_}
 
 _ckpt_mutex = Lock()
@@ -840,7 +842,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
         os.makedirs(data_path, exist_ok=True)
         os.chmod(data_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         # Reserves 4096 bytes as spare information such as check data
-        offset = 4096
+        offset = 64
         data_file_name = os.path.join(data_path, "veriables.data")
         if os.path.exists(data_file_name):
             os.chmod(data_file_name, stat.S_IWUSR)
@@ -849,7 +851,8 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
             for name, param in net_dict.items():
                 for param_proto in model.graph.parameter:
                     if name == param_proto.name[param_proto.name.find(":") + 1:]:
-                        param_proto.external_data.location = data_file_name
+                        data_file = os.path.join(file_prefix + "_variables", "veriables.data")
+                        param_proto.external_data.location = data_file
                         raw_data = param.data.asnumpy().tobytes()
                         data_length = len(raw_data)
                         param_proto.external_data.length = data_length
@@ -1159,12 +1162,50 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
     return merged_tensor
 
 
+def ckpt_restore_group_info(group_info_file_name):
+    """
+    Build rank list, the checkpoint of ranks in the rank list has the same contents with the local rank
+    that saves the group_info_file_name
+    Args:
+        group_info_file_name (str): Name of group information file.
+
+    Returns:
+        List, the rank list.
+
+    Raises:
+        ValueError: group information file is incorrect.
+        TypeError: group_info_file_name is not str.
+
+    Examples:
+        >>> restore_list = ckpt_restore_group_info("./group_info.ckpt")
+    """
+    if not isinstance(group_info_file_name, str):
+        raise TypeError(f"The group_info_file_name should be str, but got {type(group_info_file_name)}.")
+
+    if not os.path.isfile(group_info_file_name):
+        raise ValueError(f"No such group info file: {group_info_file_name}.")
+
+    if os.path.getsize(group_info_file_name) == 0:
+        raise ValueError("The group info file should not be empty.")
+
+    parallel_group_map = ParallelGroupMap()
+
+    with open(group_info_file_name, 'rb') as f:
+        pb_content = f.read()
+    parallel_group_map.ParseFromString(pb_content)
+
+    restore_list = parallel_group_map.ckpt_restore_rank_list
+    if not restore_list:
+        raise ValueError("The group info file has no restore rank list.")
+
+    restore_rank_list = [rank for rank in restore_list.dim]
+    return restore_rank_list
+
 def build_searched_strategy(strategy_filename):
     """
     Build strategy of every parameter in network. Used in the case of distributed inference.
-    For details of merge_sliced_parameter, please check:
-    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
-    /en/master/save_load_model_hybrid_parallel.html>`_.
+    For details of it, please check:
+    `<https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1210,12 +1251,11 @@ def build_searched_strategy(strategy_filename):
 def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
     Merge parameter slices into one parameter. Used in the case of distributed inference.
-    For details of merge_sliced_parameter, please check:
-    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
-    /en/master/save_load_model_hybrid_parallel.html>`_.
+    For details of it, please check:
+    `<https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`.
 
     Args:
-        sliced_parameters (list[Parameter]): Parameter slices in order of rank_id.
+        sliced_parameters (list[Parameter]): Parameter slices in order of rank id.
         strategy (Optional[dict]): Parameter slice strategy, whose key is parameter name and
             value is slice strategy of this parameter. If strategy is None, just merge
             parameter slices in 0 axis order. Default: None.
@@ -1299,8 +1339,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
     For details of distributed inference, please check:
-    `Enabling Graph-Accounting Convergence <https://www.mindspore.cn/docs/programming_guide
-    /en/master/distributed_inference.html>`_.
+    `<https://www.mindspore.cn/docs/programming_guide/en/master/distributed_inference.html>`.
 
     Args:
         network (Cell): Network for distributed predication.

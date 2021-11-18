@@ -98,7 +98,12 @@ def absolute(x, dtype=None):
         [1. 2. 3. 4. 5.]
     """
     original_dtype = x.dtype
-    if not _check_is_float(original_dtype) and dtype is None:
+    allowed_types = None
+    if _get_device() == "Ascend":
+        allowed_types = (mstype.float16, mstype.float32)
+    else:
+        allowed_types = (mstype.int32, mstype.float16, mstype.float32, mstype.float64)
+    if original_dtype not in allowed_types and dtype is None:
         x = x.astype(mstype.float32)
         return _apply_tensor_op(F.absolute, x, dtype=dtype).astype(original_dtype)
     return _apply_tensor_op(F.absolute, x, dtype=dtype)
@@ -3953,7 +3958,7 @@ def gradient(f, *varargs, axis=None, edge_order=1):
     The returned gradient hence has the same shape as the input array.
 
     Note:
-        Currently we only support `edge_order`=1 and uniform spacing of `varargs`.
+        Currently we only support `edge_order` =1 and uniform spacing of `varargs`.
 
     Args:
         f (Union[tuple, list, Tensor]): An N-dimensional array containing samples of
