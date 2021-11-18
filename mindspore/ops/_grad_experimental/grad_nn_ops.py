@@ -60,6 +60,18 @@ def get_bprop_softshrink(self):
     return bprop
 
 
+@bprop_getters.register(P.MultiMarginLoss)
+def get_bprop_multi_margin_loss(self):
+    """Grad definition for `MultiMarginLoss` operation."""
+    input_grad = G.MultiMarginLossGrad(p=self.p, margin=self.margin, reduction=self.reduction)
+
+    def bprop(x, target, weight, out, dout):
+        dx = input_grad(dout, x, target, weight)
+        return dx, zeros_like(target), zeros_like(weight)
+
+    return bprop
+
+
 @bprop_getters.register(P.HShrink)
 def get_bprop_hshrink(self):
     """Grad definition for `HShrinkGrad` operation."""
