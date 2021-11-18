@@ -44,11 +44,25 @@ class QueryCompiler:
         input_dataframe: DataFrameGroupBy type
         """
         map_func = ff.gb_count()
-        reduce_func = ff.gb_sum()
+        reduce_func = ff.gb_reduce_sum()
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
             frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def groupby_sum(cls, input_dataframe, masked_dataframe, axis, by, **kwargs):
+        """
+        input_dataframe: DataFrameGroupBy type
+        """
+        map_func = ff.gb_sum()
+        reduce_func = ff.gb_reduce_sum()
+        if masked_dataframe is not None:
+            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
+        else:
+            frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def fillna(cls, **kwargs):

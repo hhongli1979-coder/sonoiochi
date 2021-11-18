@@ -21,6 +21,10 @@ class FunctionFactory:
         return cls.ff_.GroupbyCount(axis=0)
 
     @classmethod
+    def gb_reduce_sum(cls, **kwargs):
+        return cls.ff_.GroupbyReduceSum(axis=0)
+
+    @classmethod
     def gb_sum(cls, **kwargs):
         return cls.ff_.GroupbySum(axis=0)
 
