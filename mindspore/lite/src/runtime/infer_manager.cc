@@ -149,7 +149,8 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     for (auto shape : in_shape) {
       MS_LOG(INFO) << shape << " ";
     }
-    if (inputs.size() == 2 && in_shape[0] == 64000 && in_shape[1] == 39) {
+    if ((inputs[i]->tensor_name() == "a" || inputs[i]->tensor_name() == "b") && inputs.size() == 2 &&
+        in_shape[0] == 64000 && in_shape[1] == 39) {
       inputs[i]->set_shape({200, 39});
     }
   }
