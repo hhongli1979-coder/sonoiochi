@@ -542,6 +542,7 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   } else {
     // alloc memory, including static memory and dynamic memory
     MemoryAlloc(graph.get());
+    ReleaseInternalStaticMemory(graph.get());
     if (!device::KernelRuntime::UseMemScheduler()) {
       AnfAlgo::CacheAddrForGraph(graph);
     }
@@ -1283,8 +1284,8 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
 }
 
 void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
-  MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << kernel_graph->graph_id();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << kernel_graph->graph_id();
   InitMemReuseExecOrder(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -1292,6 +1293,24 @@ void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
   device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
   MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << kernel_graph->graph_id()
                << ", Memory Statistics:" << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
+  MS_LOG(INFO) << "The dynamic memory pool total size is "
+               << device::ascend::AscendMemoryPool::GetInstance().total_mem_statistics() << ", total used size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_statistics() << ", used peak size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_peak_statistics()
+               << ", after allocate memory for graph" << kernel_graph->graph_id();
+}
+
+void AscendSession::ReleaseInternalStaticMemory(KernelGraph *kernel_graph) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Status record: start ReleaseInternalStaticMemory. graph id: " << kernel_graph->graph_id();
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->ReleaseInternalStaticMemory(*kernel_graph);
+  MS_LOG(INFO) << "The dynamic memory pool total size is "
+               << device::ascend::AscendMemoryPool::GetInstance().total_mem_statistics() << ", total used size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_statistics() << ", used peak size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_peak_statistics()
+               << ", after release internal static memory for graph" << kernel_graph->graph_id();
 }
 
 void AscendSession::RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors,

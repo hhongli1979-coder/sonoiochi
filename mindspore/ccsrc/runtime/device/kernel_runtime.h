@@ -124,6 +124,8 @@ class KernelRuntime {
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
   void AssignDynamicMemory(const session::KernelGraph &graph);
 
+  void ReleaseInternalStaticMemory(const session::KernelGraph &graph);
+
  protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                TypeId type_id) const = 0;
@@ -200,6 +202,8 @@ class KernelRuntime {
                                std::map<AnfNodePtr, std::vector<std::function<void()>>>>>
     graph_kernel_events_map_;
   MemSchedulerManager mem_scheduler_manager_;
+  void ReleaseInternalInputMemory(const session::KernelGraph &graph);
+  void ReleaseInternalOutputMemory(const session::KernelGraph &graph);
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
 }  // namespace device

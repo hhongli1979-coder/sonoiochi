@@ -26,7 +26,7 @@ namespace ascend {
 // The minimum unit size (256MB) of memory block used for dynamic extend.
 static const size_t ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE = 256 << 20;
 // The minimum unit size (8MB) of memory block used for dynamic extend in graph mode.
-static const size_t ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH = 8 << 20;
+static const size_t ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH = 512 << 20;
 
 size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size) {
   auto device_free_mem_size = free_mem_size();
