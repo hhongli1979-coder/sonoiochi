@@ -71,14 +71,14 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
     SetAssistTensorData<float64_t>(tensor->data_c(), float64_t(static_cast<float>(1)), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
   }
-  else if (type == kNumberTypeComplex64) {
-    SetAssistTensorData<complex64_t>(tensor->data_c(), complex64_t(static_cast<float>(1)), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
-  }
-  else if (type == kNumberTypeComplex128) {
-    SetAssistTensorData<complex128_t>(tensor->data_c(), complex128_t(static_cast<float>(1)), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
-  }
+  // else if (type == kNumberTypeComplex64) {
+  //   SetAssistTensorData<complex64_t>(tensor->data_c(), complex64_t(static_cast<float>(1)), dims);
+  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+  // }
+  // else if (type == kNumberTypeComplex128) {
+  //   SetAssistTensorData<complex128_t>(tensor->data_c(), complex128_t(static_cast<float>(1)), dims);
+  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
+  // }
   else {
     MS_EXCEPTION(TypeError) << "The type of node [" << node->DebugString()
                             << "] should be int32, int64, float16, float32, float64, complex64 or complex128, but got" << node->Type()->ToString();
