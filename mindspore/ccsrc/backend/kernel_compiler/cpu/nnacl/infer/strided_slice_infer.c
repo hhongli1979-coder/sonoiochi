@@ -92,6 +92,9 @@ int HandleAxesInputNotExist(const TensorC *const *inputs, struct StridedSliceTra
     if (end_data[i] == 48000) {
       end_data[i] = 150;
     }
+      if (end_data[i] == 64000) {
+          end_data[i] = 200;
+      }
 
     ShapePush(transfer_buffer->begins_, &transfer_buffer->begins_size_, begin_data[i]);
     ShapePush(transfer_buffer->ends_, &transfer_buffer->ends_size_, end_data[i]);

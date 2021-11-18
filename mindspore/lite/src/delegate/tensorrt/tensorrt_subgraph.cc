@@ -478,8 +478,11 @@ int TensorRTSubGraph::Execute() {
     auto iter = model_input_to_cache_tensors_.find(trt_in_tensor_name_[i]);
     if (iter != model_input_to_cache_tensors_.end()) {
       for (auto &cache_tensor : iter->second) {
+#if 0
         // zxt DEBUG code start
         {
+            auto start = GetTimeUs();
+
             static int key = 8000000;
           auto data = static_cast<int *>(inputs_[i].MutableData());
           size_t elm = inputs_[i].ElementNum();
@@ -504,6 +507,7 @@ int TensorRTSubGraph::Execute() {
 //          data[13] = 100000;
 //          data[14] = 100001;
         }
+#endif
         // zxt DEBUG code end
 
         auto ret = cache_mgr_->CacheKernelExecute(cache_tensor.Name(), inputs_[i],

@@ -278,7 +278,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       // a tensor is as both input and output, would be treated as an input.
       if (!dst_tensor->IsGraphInput()) {
         dst_tensor->set_category(Category::GRAPH_OUTPUT);
-        dst_tensor->set_shape({200, 39});
+//        dst_tensor->set_shape({200, 39});
       }
     }
     this->tensors_.emplace_back(dst_tensor);

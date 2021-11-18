@@ -309,6 +309,23 @@ int BenchmarkUnifiedApi::MarkPerformance() {
     auto inputs = ms_model_.GetInputs();
     for (auto tensor : inputs) {
       tensor.MutableData();  // prepare data
+
+
+      {
+         if (tensor.DataType() == DataType::kNumberTypeInt32) {
+             static int key = 8000000;
+             auto data = static_cast<int *>(tensor.MutableData());
+             size_t elm = tensor.ElementNum();
+             if (key + elm > 10000000) {
+                 key = 8000000;
+             }
+             for (size_t j =0;j< elm;j++) {
+                 data[j] = ++key;
+             }
+        }
+
+
+      }
     }
     auto start = GetTimeUs();
     auto status = ms_model_.Predict(ms_inputs_for_api_, &outputs, ms_before_call_back_, ms_after_call_back_);
