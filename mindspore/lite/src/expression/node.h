@@ -30,13 +30,14 @@
 namespace mindspore {
 namespace lite {
 
-enum OPS { OP_INPUT, OP_CONV, OP_ACT, OP_DENSE, OP_ADD, OP_SOFTMAXCE };
+enum OPS { OP_INPUT, OP_CONV, OP_ACT, OP_DENSE, OP_ADD, OP_SOFTMAXCE,
+          OP_MAXPOOL, OP_TRANSPOSE, OP_BIASADD, OP_RESHAPE };
 
 
 
 class Node {
  public:
-  Node(std::string name): name_(name) {}
+  Node(const std::string name): name_(name) {}
   Node(){};
   EXPR *create(std::string name) {
     auto v = new EXPR;

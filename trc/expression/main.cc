@@ -1,5 +1,6 @@
 #include "Lenet.h"
 #include "src/expression/export.h"
+#include "src/expression/import.h"
 
 
 std::vector<EXPR *> ForwardExpression(Net *net, std::vector<EXPR *> input) {
@@ -16,10 +17,25 @@ std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
  return netTrain;
 }
 
+std::unique_ptr<Net> CreateNet(std::string file_name) {
+  Import import;
+  auto net = import.ImportMs(file_name);
+  return std::unique_ptr<Net>(net);
+}
+
+
 
 int main(int argc, char *argv[]) {
-  
-  auto inputM = std::unique_ptr<Node>(NN::Input({1, 32, 32, 3}));
+  std::unique_ptr<Net> net;
+  if (argc > 1) {
+    net = CreateNet(argv[1]);
+  }
+  if (net == nullptr) {
+    std::cout << "Did not create network" << std::endl;
+  } else {
+  net->PrintDot();
+  }
+  /* auto inputM = std::unique_ptr<Node>(NN::Input({1, 32, 32, 3}));
   auto labelM = std::unique_ptr<Node>(NN::Input({10}));
   EXPR *input = inputM->create("input");
   auto net =  std::make_unique<Lenet>("Lenet");
@@ -31,6 +47,6 @@ int main(int argc, char *argv[]) {
   std::vector<EXPR *> inputs = {input,label};
   auto netTrain = CreateTrainNet(net.get(),inputs);
   if (netTrain != nullptr)
-    netTrain->PrintDot();
+    netTrain->PrintDot(); */
   return 0;
 }

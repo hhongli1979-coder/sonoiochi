@@ -26,9 +26,9 @@ class Import {
  private:
   OpParameter *GetAttr(const schema::Primitive *prim);
   Node *CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors);
-
  public:
   Net *ImportMs(const schema::MetaGraph *meta_graph);
+  Net *ImportMs(std::string file_name);
 };
 }  // namespace lite
 }  // namespace mindspore

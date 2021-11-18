@@ -25,22 +25,24 @@ namespace mindspore {
 namespace lite {
 class InputM : public Node {
  public:
-  InputM(const std::vector<int> dims) : dims_(dims) {set_primitive(OP_INPUT);}
-  std::vector<int> dims() {return dims_;}
+  InputM(const std::vector<int> dims) : dims_(dims) { set_primitive(OP_INPUT); }
+  std::vector<int> dims() { return dims_; }
+
  private:
   std::vector<int> dims_;
 };
 
 class ConvM : public Node {
  public:
-  ConvM() {Init();}
+  ConvM() { Init(); }
   explicit ConvM(const ConvConfig &cfg);
   Params weight() { return weight_; }
-  std::string weight_init() {return weight_init_;}
+  std::string weight_init() { return weight_init_; }
+
  private:
   void Init() {
     set_primitive(OP_CONV);
-    params_= {&weight_};
+    params_ = {&weight_};
   }
   std::string weight_init_;
   Params weight_;
@@ -48,22 +50,24 @@ class ConvM : public Node {
 
 class ActM : public Node {
  public:
-  ActM() {Init();}
-  ActM(schema::ActivationType type) : type_(type) {Init();}
+  ActM() { Init(); }
+  ActM(schema::ActivationType type) : type_(type) { Init(); }
   schema::ActivationType type_;
-  private:
-  void Init() {set_primitive(OP_ACT);}
+
+ private:
+  void Init() { set_primitive(OP_ACT); }
 };
 class DenseM : public Node {
  public:
-  DenseM() {Init();}
-  DenseM(int in, int out, bool has_bias) :in_(in), out_(out) {Init();}
+  DenseM() { Init(); }
+  DenseM(int in, int out, bool has_bias) : in_(in), out_(out) { Init(); }
   Params weight() override { return weight_; }
+
  private:
   void Init() {
     set_primitive(OP_DENSE);
     params_.push_back(&weight_);
-   }
+  }
   Params weight_;
   int in_;
   int out_;
@@ -71,10 +75,28 @@ class DenseM : public Node {
 
 class SoftmaxCrossEntropyM : public Node {
  public:
-  SoftmaxCrossEntropyM() {set_primitive(OP_SOFTMAXCE);}
+  SoftmaxCrossEntropyM() { set_primitive(OP_SOFTMAXCE); }
 };
 
+class MaxPoolM : public Node {
+ public:
+  MaxPoolM() { set_primitive(OP_MAXPOOL); }
+};
 
+class TransposeM : public Node {
+ public:
+  TransposeM() { set_primitive(OP_TRANSPOSE); }
+};
+
+class BiasAddM : public Node {
+ public:
+  BiasAddM() { set_primitive(OP_BIASADD); }
+};
+
+class ReshapeM : public Node {
+ public:
+  ReshapeM() { set_primitive(OP_RESHAPE); }
+};
 
 namespace NN {
 Node *Conv(const ConvConfig &cfg);
@@ -86,6 +108,6 @@ Node *SoftmaxCrossEntropy();
 Node *Adam(std::vector<Params *> params, float lr);
 };  // namespace NN
 
-}  // namespace expression
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_

@@ -37,7 +37,7 @@ OpParameter *Import::GetAttr(const schema::Primitive *prim) {
 }
 
 Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors) {
-  Node *node;
+  Node *node = nullptr;
   auto param = GetAttr(cnode->primitive());
   switch (cnode->primitive()->value_type()) {
     case mindspore::schema::PrimitiveType_Conv2DFusion: {
@@ -48,40 +48,83 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
       node = conv_node;
     } break;
     case mindspore::schema::PrimitiveType_Activation: {
-      auto act_node= new ActM();
-      act_node->SetOpParam(param);
-      node = act_node;
-    }
-      break;
+      auto opNode = new ActM();
+      opNode->SetOpParam(param);
+      node = opNode;
+    } break;
     case mindspore::schema::PrimitiveType_MatMul: {
-      auto dense_node = new DenseM();
-      dense_node->SetOpParam(param);
+      auto OpNode = new DenseM();
+      OpNode->SetOpParam(param);
       auto data = value_tensors.at(0)->data();
-      dense_node->weight().Copy(data->data(), data->size());
-      node = dense_node;
+      OpNode->weight().Copy(data->data(), data->size());
+      node = OpNode;
+    } break;
+    case mindspore::schema::PrimitiveType_MaxPoolFusion: {
+      auto OpNode = new MaxPoolM();
+      OpNode->SetOpParam(param);
+      node = OpNode;
+    } break;
+    case mindspore::schema::PrimitiveType_Transpose: {
+      auto OpNode = new TransposeM();
+      OpNode->SetOpParam(param);
+      node = OpNode;
+    } break;
+    case mindspore::schema::PrimitiveType_BiasAdd: {
+      auto OpNode = new BiasAddM();
+      OpNode->SetOpParam(param);
+      node = OpNode;
+    } break;
+    case mindspore::schema::PrimitiveType_Reshape: {
+      auto OpNode = new ReshapeM();
+      OpNode->SetOpParam(param);
+      node=OpNode;
     }
-      break;
-    case mindspore::schema::PrimitiveType_MaxPoolFusion:
-      break;
-    case mindspore::schema::PrimitiveType_Transpose:
-      break;
-    case mindspore::schema::PrimitiveType_BiasAdd:
-      break;
+    break;
     default:
+      MS_LOG(ERROR) << "primitive " << EnumNamePrimitiveType(cnode->primitive()->value_type()) << " not supported";
       break;
   }
+  node->set_name(cnode->name()->str());
   return node;
 }
 
+Net *Import::ImportMs(std::string file_name) {
+  std::ifstream infile;
+  infile.open(file_name, std::ios::binary | std::ios::in);
+  if (!infile.good()) {
+    MS_LOG(ERROR) << "cannot read " << file_name << std::endl;
+    return nullptr;
+  }
+  infile.seekg(0, std::ios::end);
+  int length = infile.tellg();
+  infile.seekg(0, std::ios::beg);
+  char *data = new char[length];
+  infile.read(data, length);
+  infile.close();
+  flatbuffers::Verifier verifier = flatbuffers::Verifier(reinterpret_cast<const uint8_t *>(data), length);
+  bool res = schema::VerifyMetaGraphBuffer(verifier);
+  if (res != true) {
+    MS_LOG(ERROR) << "fault file: " << file_name << "(" << length << ")\n";
+    return nullptr;
+  } else {
+    MS_LOG(INFO) << "verify pass file: " << file_name << "(" << length << ")\n";
+  }
+  auto metaGraph = std::unique_ptr<const schema::MetaGraph>(schema::GetMetaGraph(data));
+  return ImportMs(metaGraph.release());
+}
+
 Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
-  Net *net = nullptr;
+  std::string NetName = "Network";
+  if (metaGraph->name() != nullptr)
+    NetName = metaGraph->name()->str();
+  Net *net = new Net(NetName);
   Node *node;
   std::unordered_map<int, EXPR *> outputs;
   // save inputs
-  for (size_t i=0; i < metaGraph->inputIndex()->size(); i++) {
+  for (size_t i = 0; i < metaGraph->inputIndex()->size(); i++) {
     auto tensor_id = metaGraph->inputIndex()->Get(i);
     const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
-    std::vector dims(tensor->dims()->data(), tensor->dims()->data()+ tensor->dims()->size());
+    std::vector dims(tensor->dims()->data(), tensor->dims()->data() + tensor->dims()->size());
     Node *input = NN::Input(dims);
     EXPR *e = input->create("input" + std::to_string(i));
     outputs[tensor_id] = e;
@@ -107,22 +150,24 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     }
     // create expression from node //
     node = CreateNode(Cnode, value_tensors);
-    std::vector<EXPR *> e = (*node)(param_tensors);
-    for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
-      int tensor_id = Cnode->outputIndex()->Get(j);
-      outputs[tensor_id] = e.at(j);
+    if (node != nullptr) {
+      std::vector<EXPR *> e = (*node)(param_tensors);
+      for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
+        int tensor_id = Cnode->outputIndex()->Get(j);
+        outputs[tensor_id] = e.at(j);
+      }
     }
   }
-   std::vector<EXPR *>out;
-   for (size_t i=0; i < metaGraph->outputIndex()->size(); i++) {
-    auto tensor_id = metaGraph->inputIndex()->Get(i);
+  std::vector<EXPR *> out;
+  for (size_t i = 0; i < metaGraph->outputIndex()->size(); i++) {
+    auto tensor_id = metaGraph->outputIndex()->Get(i);
     auto iter = outputs.find(tensor_id);
     if (iter == outputs.end()) {
-          MS_LOG(ERROR) << "could not find source for tensor " << tensor_id;
-          return nullptr;
-        } else {
-          net->PushOutput(iter->second);
-        }
+      MS_LOG(ERROR) << "could not find source for tensor " << tensor_id;
+      return nullptr;
+    } else {
+      net->PushOutput(iter->second);
+    }
   }
   return net;
 }
