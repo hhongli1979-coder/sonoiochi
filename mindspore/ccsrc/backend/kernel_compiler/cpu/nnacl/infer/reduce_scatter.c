@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <stdio.h>
 #include "nnacl/errorcode.h"
 #include "nnacl/infer/infer_register.h"
 #include "nnacl/infer/common_infer.h"
@@ -53,6 +53,12 @@ int ReduceScatterInferShape(const TensorC *const *inputs, size_t inputs_size, Te
     out_shape_size++;
   }
   SetShapeArray(out_tensor, out_shape, out_shape_size);
+    printf("reduce scatter: ");
+
+    for (size_t i = 0;i<out_shape_size;i++) {
+        printf("%d ",out_shape[i]);
+    }
+    printf(" \n");
   return NNACL_OK;
 }
 
