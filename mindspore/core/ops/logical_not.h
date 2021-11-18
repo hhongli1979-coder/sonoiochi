@@ -36,4 +36,5 @@ class MS_CORE_API LogicalNot : public PrimitiveC {
 };
 }  // namespace ops
 }  // namespace mindspore
+
 #endif  // MINDSPORE_CORE_OPS_LOGICAL_NOT_H_
