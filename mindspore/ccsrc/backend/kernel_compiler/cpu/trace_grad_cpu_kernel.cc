@@ -1,0 +1,48 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <algorithm>
+#include "backend/kernel_compiler/cpu/trace_grad_cpu_kernel.h"
+#include "runtime/device/cpu/cpu_device_address.h"
+
+namespace mindspore {
+namespace kernel {
+
+template <typename T>
+void TraceGradCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  CHECK_KERNEL_INPUTS_NUM(input_num, kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(output_num, kOutputNum, kernel_name_);
+  input_shape_b_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+}
+
+template <typename T>
+bool TraceGradCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                   const std::vector<kernel::AddressPtr> &,
+                                   const std::vector<kernel::AddressPtr> &outputs) {
+  auto grad = reinterpret_cast<T *>(inputs[0]->addr);
+  auto shape = reinterpret_cast<int64_t *>(inputs[1]->addr);
+  auto y = reinterpret_cast<T *>(outputs[0]->addr);
+  (void)memset_s(y, outputs[0]->size, 0, outputs[0]->size);
+  size_t min_size = std::min(shape[0], shape[1]);
+  for (size_t i = 0; i < min_size; ++i) {
+    *(y + i * shape[1] + i) = *grad;
+  }
+  return true;
+}
+}  // namespace kernel
+}  // namespace mindspore
