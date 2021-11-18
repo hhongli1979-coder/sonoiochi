@@ -33,6 +33,14 @@ class AbsGrad(PrimitiveWithInfer):
     def __init__(self):
         """Initialize AbsGrad"""
 
+class ExpGrad(Primitive):
+    """Computes gradients for exp operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ExpGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
+
 
 class ACosGrad(PrimitiveWithInfer):
     """

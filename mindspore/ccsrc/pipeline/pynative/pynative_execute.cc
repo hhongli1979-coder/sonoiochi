@@ -1518,8 +1518,7 @@ AnfNodePtr GradExecutor::CreateMakeTupleNode(const py::object &obj, const std::s
   return cnode;
 }
 
-AnfNodePtr GradExecutor::CreateTupleGetItemNode(const std::string &obj_id) {
-  // obj_id is obtained by calling the 'GetId()'
+AnfNodePtr GradExecutor::CreateTupleGetItemNode(const py::object &obj, const std::string &obj_id) {
   auto graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(graph_info);
   if (graph_info->node_map.find(obj_id) == graph_info->node_map.end()) {

@@ -233,6 +233,16 @@ void Cosh(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
 }
 
 template <typename T>
+void Exp(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(exp(static_cast<double>(in[i])));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
 void Asinh(ArithmeticSelfCPUKernel *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -330,29 +340,18 @@ void ArithmeticSelfCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
   auto *output = reinterpret_cast<T *>(outputs[0]->addr);
   const size_t lens = outputs[0]->size / sizeof(T);
   static const std::unordered_map<std::string, std::function<void(ArithmeticSelfCPUKernel *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
-                          {prim::kPrimSign->name(), Sign<T>},
-                          {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimAcosh->name(), Acosh<T>},
-                          {prim::kPrimFloor->name(), Floor<T>},
-                          {prim::kPrimSin->name(), Sin<T>},
-                          {prim::kPrimGeLU->name(), Gelu<T>},
-                          {prim::kPrimCos->name(), Cos<T>},
-                          {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimAsin->name(), Asin<T>},
-                          {prim::kPrimACos->name(), ACos<T>},
-                          {prim::kPrimAtan->name(), Atan<T>},
-                          {prim::kPrimSinh->name(), Sinh<T>},
-                          {prim::kPrimCosh->name(), Cosh<T>},
-                          {prim::kPrimAsinh->name(), Asinh<T>},
-                          {prim::kPrimZerosLike->name(), ZerosLike<T>},
-                          {prim::kPrimOnesLike->name(), OnesLike<T>},
-                          {prim::kPrimReciprocal->name(), Reciprocal<T>},
-                          {prim::kPrimRint->name(), Rint<T>},
-                          {prim::kPrimRound->name(), Round<T>},
-                          {prim::kPrimAbs->name(), Abs<T>},
-                          {prim::kPrimSqrt->name(), Sqrt<T>}};
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},     {prim::kPrimSign->name(), Sign<T>},
+                          {prim::kPrimNeg->name(), Neg<T>},           {prim::kPrimAtanh->name(), Atanh<T>},
+                          {prim::kPrimAcosh->name(), Acosh<T>},       {prim::kPrimFloor->name(), Floor<T>},
+                          {prim::kPrimSin->name(), Sin<T>},           {prim::kPrimGeLU->name(), Gelu<T>},
+                          {prim::kPrimCos->name(), Cos<T>},           {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimAsin->name(), Asin<T>},         {prim::kPrimACos->name(), ACos<T>},
+                          {prim::kPrimAtan->name(), Atan<T>},         {prim::kPrimSinh->name(), Sinh<T>},
+                          {prim::kPrimCosh->name(), Cosh<T>},         {prim::kPrimExp->name(), Exp<T>},
+                          {prim::kPrimAsinh->name(), Asinh<T>},       {prim::kPrimZerosLike->name(), ZerosLike<T>},
+                          {prim::kPrimOnesLike->name(), OnesLike<T>}, {prim::kPrimReciprocal->name(), Reciprocal<T>},
+                          {prim::kPrimRint->name(), Rint<T>},         {prim::kPrimRound->name(), Round<T>},
+                          {prim::kPrimAbs->name(), Abs<T>},           {prim::kPrimSqrt->name(), Sqrt<T>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {

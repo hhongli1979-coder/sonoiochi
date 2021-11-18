@@ -2129,7 +2129,7 @@ class Pow(_MathBinaryOp):
         return None
 
 
-class Exp(PrimitiveWithInfer):
+class Exp(Primitive):
     r"""
     Returns exponential of a tensor element-wise.
 
