@@ -26,6 +26,7 @@
 #include "runtime/device/ascend/kernel_build_ascend.h"
 #include "runtime/hardware/ascend/ascend_graph_optimization.h"
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
+#include "runtime/device/ascend/ascend_bucket.h"
 
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -575,8 +576,11 @@ void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
 }
 
 std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
-  MS_LOG(ERROR) << "!!! Ascend with MindRT not support function CreateBucket. !!! ";
-  return DeviceContext::CreateBucket(bucket_id, bucket_size);
+  auto bucket = std::make_shared<AscendBucket>(bucket_id, bucket_size);
+  MS_EXCEPTION_IF_NULL(bucket);
+
+  bucket->Init({compute_stream_}, {communication_stream_});
+  return bucket;
 }
 
 bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
