@@ -142,7 +142,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
   }
     MS_LOG(INFO) << " in shape " << inputs.size();
 
-  for (size_t i = 0;i>inputs.size();i++) {
+  for (size_t i = 0;i<inputs.size();i++) {
       auto in_shape = inputs.at(i)->shape();
 
       MS_LOG(INFO) << inputs.at(i)->tensor_name() <<  " in shape: ";
