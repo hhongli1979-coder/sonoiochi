@@ -3,6 +3,7 @@ import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
 
+
 class QueryCompiler:
     @classmethod
     def read_csv(cls, filepath):
@@ -24,14 +25,17 @@ class QueryCompiler:
     @classmethod
     def groupby_drop(cls, input_dataframe, index=None, columns=None):
         if index is not None:
-            index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
+            index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(
+                input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
         else:
             index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
         if columns is not None:
-            columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns[~input_dataframe._columns.isin(columns)].unique()))
+            columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(
+                input_dataframe._columns[~input_dataframe._columns.isin(columns)].unique()))
         else:
             columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
-        frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices, columns_index=columns_numeric_indices)
+        frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices,
+                                                    columns_index=columns_numeric_indices)
         return frame
 
     @classmethod
@@ -75,3 +79,24 @@ class QueryCompiler:
         reduce_func = ff.reduce_sum(axis=axis, skipna=skipna, min_count=min_count)
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
         return mpd.Series(backend_frame=frame)
+
+    @classmethod
+    def drop(cls, input_dataframe, index=None, columns=None):
+        if index is not None:
+            index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(
+                input_dataframe.index[~input_dataframe.index.isin(index)].unique()
+            ))
+        else:
+            index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(input_dataframe.index))
+        if columns is not None:
+            columns_numeric_indices = np.sort(input_dataframe.columns.get_indexer_for(
+                input_dataframe.columns[~input_dataframe.columns.isin(columns)].unique()
+            ))
+        else:
+            columns_numeric_indices = np.sort(input_dataframe.columns.get_indexer_for(
+                input_dataframe.columns
+            ))
+        frame = input_dataframe.backend_frame.mask(rows_index=index_numeric_indices,
+                                                   columns_index=columns_numeric_indices)
+        return mpd.DataFrame(frame)
+
