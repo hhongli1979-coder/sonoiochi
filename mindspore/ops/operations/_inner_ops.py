@@ -1429,3 +1429,37 @@ class DynamicBroadcastTo(Primitive):
     def __init__(self):
         """Initialize DynamicBroadcastTo"""
         self.init_prim_io_names(inputs=['x', 'shape'], outputs=['y'])
+
+
+class DynamicReshape(Primitive):
+    """
+    Reshapes the input tensor with the same values based on a given shape tuple.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_shape** (tuple[int]) - The input tuple is constructed by multiple
+          integers, i.e., :math:`(y_1, y_2, ..., y_S)`. Only constant value is allowed.
+
+    Outputs:
+        Tensor, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
+
+    Raises:
+        ValueError: Given a shape tuple, if it has several -1; or if the product
+            of its elements is less than or equal to 0 or cannot be divided by the product
+            of the input tensor shape; or if it does not match the input's array size.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> reshape = ops.Reshape()
+        >>> output = reshape(input_x, (3, 2))
+        >>> print(output)
+        [[-0.1  0.3]
+         [ 3.6  0.4]
+         [ 0.5 -3.2]]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize DynamicReshape"""

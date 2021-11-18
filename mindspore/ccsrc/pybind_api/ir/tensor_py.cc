@@ -266,8 +266,9 @@ static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_
 static py::buffer_info GetPyBufferInfo(const Tensor &tensor) {
   std::vector<ssize_t> shape(tensor.shape().begin(), tensor.shape().end());
   std::vector<ssize_t> strides = GetStrides(shape, tensor.data().itemsize());
+  auto tensor_real_dim = static_cast<int>(shape.size());
   return py::buffer_info{
-    tensor.data_c(), tensor.data().itemsize(), GetPyTypeFormat(tensor.data_type()), tensor.DataDim(), shape, strides};
+    tensor.data_c(), tensor.data().itemsize(), GetPyTypeFormat(tensor.data_type()), tensor_real_dim, shape, strides};
 }
 
 py::tuple TensorPy::GetPyTupleShape(const Tensor &tensor) {

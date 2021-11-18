@@ -2034,13 +2034,10 @@ class Tile(PrimitiveWithInfer):
                              f"the dimension of 'input_x', but got length of 'multiples': {len(multiples_v)} "
                              f"and dimension of 'input_x': {len(x_shp)}.")
         for i, a in enumerate(multiples_w):
+            if x_shp[i] == -1:
+                continue
             x_shp[i] *= a
-        value = None
-        if x['value'] is not None:
-            value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
-        return {'shape': x_shp,
-                'dtype': x['dtype'],
-                'value': value}
+        return x_shp, multiples_w
 
 
 class UnsortedSegmentSum(PrimitiveWithInfer):
