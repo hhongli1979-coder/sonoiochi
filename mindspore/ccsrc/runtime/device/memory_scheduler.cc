@@ -64,9 +64,8 @@ void *MemScheduler::GetOrMalloc(const void *key, size_t mem_size, MemPriority pr
     if (mem_priority_.find(key) == mem_priority_.end()) {
       mem_priority_[key] = priority;
       Record(key, kMalloc, mem_size);
-    } else {
-      Record(key, kGet, mem_size);
     }
+    Record(key, kGet, mem_size);
     return nullptr;
   }
   if (!has_compute_mem_events_) {
@@ -82,6 +81,24 @@ void *MemScheduler::GetOrMalloc(const void *key, size_t mem_size, MemPriority pr
   }
 }
 
+void MemScheduler::ClearLowPriorityMem() {
+  for (const auto &event_device_ptr : mem_result_) {
+    const auto device_ptr = event_device_ptr.second;
+    if (device_ptr != nullptr) {
+      mem_handler_->FreeDevice(device_ptr);
+    }
+  }
+  mem_result_.clear();
+  high_priority_device_ptr_.clear();
+  for (const auto &event_host_ptr : swap_host_ptr_) {
+    const auto host_ptr = event_host_ptr.second;
+    if (host_ptr != nullptr) {
+      mem_handler_->FreeHost(host_ptr);
+    }
+  }
+  swap_host_ptr_.clear();
+}
+
 bool MemScheduler::PreCompute(void *stream) {
   if (!has_compute_mem_events_) {
     return true;
@@ -95,42 +112,48 @@ bool MemScheduler::PreCompute(void *stream) {
   for (auto &event : events) {
     MS_EXCEPTION_IF_NULL(event);
     MS_LOG(DEBUG) << "Pre compute " << compute_index_ << ": " << event->key << " v " << event->type;
+    const bool is_high_priority = IsHighPriorityMem(event->key);
     if (event->type == kInit || event->type == kMalloc) {
-      auto priority = mem_priority_[event->key];
       auto iter = high_priority_device_ptr_.find(event->key);
-      if (priority != kMemPriorityLow && iter != high_priority_device_ptr_.end()) {
-        MS_EXCEPTION_IF_NULL(iter->second);
-        mem_result_[event->key] = iter->second;
+      if (is_high_priority && iter != high_priority_device_ptr_.end()) {
+        if (iter->second != nullptr){
+          mem_result_[event->key] = iter->second;
+        }
         continue;
       }
       auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
       if (device_ptr == nullptr) {
         return false;
       }
-      if (priority != kMemPriorityLow) {
-        high_priority_device_ptr_[event->key] = device_ptr;
-      }
-
       if (event->type == kInit) {
         auto host_ptr = init_host_ptr_[event->key];
         MS_EXCEPTION_IF_NULL(host_ptr);
         mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
       }
       mem_result_[event->key] = device_ptr;
+      if (is_high_priority) {
+        high_priority_device_ptr_[event->key] = device_ptr;
+      }
     } else if (event->type == kSwapIn) {
+      if (mem_result_.find(event->key) != mem_result_.end()) {
+        continue;
+      }
       bool from_init = true;
       auto host_ptr = init_host_ptr_[event->key];
       if (host_ptr == nullptr) {
         host_ptr = swap_host_ptr_[event->key];
         from_init = false;
       }
+      MS_EXCEPTION_IF_NULL(host_ptr);
       auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
       if (device_ptr == nullptr) {
         return false;
       }
-      MS_EXCEPTION_IF_NULL(host_ptr);
       mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
       mem_result_[event->key] = device_ptr;
+      if (is_high_priority) {
+        high_priority_device_ptr_[event->key] = device_ptr;
+      }
       if (!from_init) {
         mem_handler_->FreeHost(host_ptr);
         (void)swap_host_ptr_.erase(event->key);
@@ -174,7 +197,10 @@ bool MemScheduler::PostCompute(void *stream) {
       MS_EXCEPTION_IF_NULL(host_ptr);
       mem_handler_->SwapOut(device_ptr, host_ptr, event->mem_size, stream);
       mem_handler_->FreeDevice(device_ptr);
-      (void)mem_result_.erase(device_ptr);
+      (void)mem_result_.erase(event->key);
+      if (IsHighPriorityMem(event->key)) {
+        high_priority_device_ptr_[event->key] = nullptr;
+      }
     }
   }
   ++compute_index_;
@@ -185,11 +211,12 @@ void MemScheduler::OptMemUsage() {
   if (optimized_) {
     return;
   }
+  AdjustFirstEventIndex();
   CountMemUsage();
   CheckMemSize();
   if (need_swap_) {
     GenEventSpan();
-    GenNoSwapEventSet();
+    GenSwapEventSet();
   }
   GenComputeMemEvents();
   has_compute_mem_events_ = true;
@@ -199,42 +226,38 @@ void MemScheduler::CountMemUsage() {
   if (!min_mem_used_.empty()) {
     return;
   }
-  if (mem_events_.empty() || compute_index_ == 0) {
+  if (mem_events_.empty() || execution_kernels_num_ == 0) {
     return;
   }
-  min_mem_used_.resize(compute_index_, 0);
-  std::vector<size_t> total_mem_used(compute_index_, 0);
+  min_mem_used_.resize(execution_kernels_num_, 0);
+  std::vector<size_t> total_mem_used(execution_kernels_num_, 0);
+  size_t high_priority_mem_size = 0;
   for (auto &item : mem_events_) {
     auto &mem_events = item.second;
     if (mem_events.empty()) {
       continue;
     }
     auto first_event = mem_events[0];
-    size_t cur_index = 0;
-    if (first_event != nullptr && first_event->type == kInit && mem_events.size() > 1) {
-      first_event = mem_events[1];
-      cur_index = 1;
-    }
-    auto last_event = mem_events[mem_events.size() - 1];
-    for (size_t start_index = first_event->index; start_index <= last_event->index; ++start_index) {
-      if (start_index < compute_index_) {
+    const bool is_high_priority = IsHighPriorityMem(item.first);
+    if (is_high_priority) {
+      high_priority_mem_size += first_event->mem_size;
+    } else {
+      auto last_event = mem_events[mem_events.size() - 1];
+      for (size_t start_index = first_event->index; start_index <= last_event->index; ++start_index) {
         total_mem_used[start_index] += first_event->mem_size;
-      } else {
-        MS_LOG(ERROR) << "Error mem event index " << start_index;
       }
     }
-    for (; cur_index < mem_events.size(); ++cur_index) {
-      auto &event = mem_events[cur_index];
+    // Calculate the minimum mem size for launching kernel.
+    for (const auto &event : mem_events) {
       MS_EXCEPTION_IF_NULL(event);
-      if (event->index < compute_index_) {
-        min_mem_used_[event->index] += first_event->mem_size;
-      } else {
-        MS_LOG(ERROR) << "Error mem event index " << event->index;
+      if (event->type != kGet) {
+        continue;
       }
+      min_mem_used_[event->index] += first_event->mem_size;
     }
   }
   min_mem_needed_ = *(std::max_element(min_mem_used_.begin(), min_mem_used_.end()));
-  mem_used_without_swap_ = *(std::max_element(total_mem_used.begin(), total_mem_used.end()));
+  mem_used_without_swap_ = (*(std::max_element(total_mem_used.begin(), total_mem_used.end())) + high_priority_mem_size);
 }
 
 void MemScheduler::CheckMemSize() {
@@ -244,7 +267,8 @@ void MemScheduler::CheckMemSize() {
     MS_LOG(EXCEPTION) << "Out of memory, as available mem size is " << available_mem_size
                       << " while graph needs at least " << min_mem_needed_;
   }
-  if (mem_used_without_swap_ > available_mem_size) {
+  const auto threshold = available_mem_size * mem_used_factor_;
+  if (mem_used_without_swap_ > threshold) {
     need_swap_ = true;
   }
   MS_LOG(INFO) << "Available mem size: " << available_mem_size << ", graph needs mem size: " << mem_used_without_swap_
@@ -257,51 +281,63 @@ void MemScheduler::GenEventSpan() {
   }
   for (auto &item : mem_events_) {
     auto &tensor_events = item.second;
-    if (tensor_events.empty()) {
+    if (tensor_events.size() < 2) {
       continue;
     }
-    auto first_event = tensor_events[0];
-    size_t cur_index = 0;
-    if (first_event != nullptr && first_event->type == kInit && tensor_events.size() > 1) {
-      first_event = tensor_events[1];
-      cur_index = 1;
-    }
-    size_t last_index = first_event->index;
-    for (; cur_index < tensor_events.size(); ++cur_index) {
-      auto &event = tensor_events[cur_index];
+    const bool is_high_priority = IsHighPriorityMem(tensor_events[0]->key);
+    for (size_t event_index = 1; event_index < tensor_events.size(); ++event_index) {
+      auto &event = tensor_events[event_index];
       MS_EXCEPTION_IF_NULL(event);
-      auto span = event->index - last_index;
-      if (span > 1) {
-        (void)event_span_.emplace(std::pair<size_t, std::shared_ptr<Event>>(span, event));
+      if (event->type != kGet) {
+        MS_LOG(EXCEPTION) << "Events should be Get except first event";
       }
-      last_index = event->index;
+      size_t span = 0;
+      if (event_index == 1 && is_high_priority) {
+        const auto &last_event = tensor_events[tensor_events.size() - 1];
+        span = event->index + execution_kernels_num_ - last_event->index;
+      } else {
+        span = event->index - tensor_events[event_index - 1]->index;
+      }
+      if (span > 1) {
+        const size_t span_mul_size = (span - 1) * event->mem_size;
+        (void)event_span_.emplace(std::make_pair(span_mul_size, std::make_pair(event, span)));
+      }
     }
   }
 }
 
-void MemScheduler::GenNoSwapEventSet() {
+void MemScheduler::GenSwapEventSet() {
   MS_EXCEPTION_IF_NULL(mem_handler_);
   auto available_mem_size = mem_handler_->GetAvailableMemSize();
   auto threshold = available_mem_size * mem_used_factor_;
-  no_swap_events_.clear();
+  swap_events_.clear();
   std::vector<size_t> cur_mem_used(min_mem_used_.begin(), min_mem_used_.end());
-  for (auto iter = event_span_.begin(); iter != event_span_.end(); ++iter) {
-    auto span = iter->first;
-    auto &event = iter->second;
-    auto start_index = event->index - span + 1;
+  for (const auto &iter : event_span_) {
+    auto span = iter.second.second;
+    auto &event = iter.second.first;
+    auto start_index = ((execution_kernels_num_ + event->index - span) % execution_kernels_num_) + 1;
     bool revert = false;
-    for (size_t i = start_index; i < event->index; ++i) {
-      cur_mem_used[i] += event->mem_size;
-      if (cur_mem_used[i] > threshold) {
+    size_t cur_index = start_index;
+    while (cur_index != event->index) {
+      cur_mem_used[cur_index] += event->mem_size;
+      if (cur_mem_used[cur_index] > threshold) {
         revert = true;
+      }
+      cur_index += 1;
+      if (cur_index >= execution_kernels_num_) {
+        cur_index = 0;
       }
     }
     if (revert) {
-      for (size_t i = start_index; i < event->index; ++i) {
-        cur_mem_used[i] -= event->mem_size;
+      cur_index = start_index;
+      while (cur_index != event->index) {
+        cur_mem_used[cur_index] -= event->mem_size;
+        cur_index += 1;
+        if (cur_index >= execution_kernels_num_) {
+          cur_index = 0;
+        }
       }
-    } else {
-      (void)no_swap_events_.emplace(event);
+      swap_events_.emplace(event);
     }
   }
 }
@@ -309,8 +345,8 @@ void MemScheduler::GenNoSwapEventSet() {
 void MemScheduler::GenComputeMemEvents() {
   pre_compute_events_.clear();
   post_compute_events_.clear();
-  pre_compute_events_.resize(compute_index_);
-  post_compute_events_.resize(compute_index_);
+  pre_compute_events_.resize(execution_kernels_num_);
+  post_compute_events_.resize(execution_kernels_num_);
   for (auto &item : mem_events_) {
     auto &mem_events = item.second;
     if (mem_events.empty()) {
@@ -318,32 +354,28 @@ void MemScheduler::GenComputeMemEvents() {
     }
     auto first_event = mem_events[0];
     MS_EXCEPTION_IF_NULL(first_event);
-    if (first_event->type == kInit) {
-      if (mem_events.size() > 1) {
-        auto &second_event = mem_events[1];
-        MS_EXCEPTION_IF_NULL(second_event);
-        first_event->index = second_event->index;
-      } else {
-        continue;
-      }
+    // No need to generate events for memory that has only one event, which means it is never used by any kernels
+    if (mem_events.size() <= 1) {
+      continue;
     }
-    if ((first_event->type == kInit || first_event->type == kMalloc) &&
-        first_event->index < pre_compute_events_.size()) {
+    const bool is_high_priority = IsHighPriorityMem(item.first);
+    const auto &second_event = mem_events[1];
+    MS_EXCEPTION_IF_NULL(second_event);
+    if (is_high_priority && swap_events_.find(second_event) != swap_events_.end()) {
+      first_event->index = second_event->index;
+    }
+    if ((first_event->type == kInit || first_event->type == kMalloc) && first_event->index < execution_kernels_num_) {
       pre_compute_events_[first_event->index].emplace_back(first_event);
     } else {
       MS_LOG_EXCEPTION << "First event should be init or malloc!";
     }
-    MemPriority priority = kMemPriorityLow;
-    auto iter = mem_priority_.find(first_event->key);
-    if (iter != mem_priority_.end()) {
-      priority = iter->second;
-    }
-    size_t pre_index = first_event->index;
+
+    auto &last_event = mem_events[mem_events.size() - 1];
+    size_t pre_index = is_high_priority ? last_event->index : first_event->index;
     for (size_t i = 1; i < mem_events.size(); ++i) {
       auto &event = mem_events[i];
       MS_EXCEPTION_IF_NULL(event);
-      if (need_swap_ && event->index - pre_index > 1 && priority == kMemPriorityLow &&
-          no_swap_events_.find(event) == no_swap_events_.end()) {
+      if (need_swap_ && swap_events_.find(event) != swap_events_.end()) {
         auto swap_out_event = std::make_shared<Event>(kSwapOut, pre_index);
         swap_out_event->key = item.first;
         swap_out_event->mem_size = first_event->mem_size;
@@ -358,16 +390,37 @@ void MemScheduler::GenComputeMemEvents() {
       }
       pre_index = event->index;
     }
-    if (priority != kMemPriorityLow) {
-      continue;
+    if (!is_high_priority) {
+      GenFreeEvent(last_event);
     }
-    auto &last_event = mem_events[mem_events.size() - 1];
-    MS_EXCEPTION_IF_NULL(last_event);
-    auto free_event = std::make_shared<Event>(kFree, last_event->index);
-    free_event->key = item.first;
-    if (last_event->index < post_compute_events_.size()) {
-      (void)post_compute_events_[last_event->index].emplace_back(free_event);
+  }
+}
+
+void MemScheduler::AdjustFirstEventIndex() {
+  for (const auto &item : mem_events_) {
+    const auto &mem_events = item.second;
+    auto &first_event = mem_events[0];
+    MS_EXCEPTION_IF_NULL(first_event);
+    const bool is_high_priority = IsHighPriorityMem(first_event->key);
+    if (first_event->type == kMalloc && is_high_priority) {
+      first_event->index = 0;
+    } else if (first_event->type == kInit && !is_high_priority) {
+      if (mem_events.size() <= 1) {
+        continue;
+      }
+      const auto &second_event = mem_events[1];
+      MS_EXCEPTION_IF_NULL(second_event);
+      first_event->index = second_event->index;
     }
+  }
+}
+
+void MemScheduler::GenFreeEvent(const std::shared_ptr<Event> &last_event) {
+  MS_EXCEPTION_IF_NULL(last_event);
+  auto free_event = std::make_shared<Event>(kFree, last_event->index);
+  free_event->key = last_event->key;
+  if (last_event->index < post_compute_events_.size()) {
+    (void)post_compute_events_[last_event->index].emplace_back(free_event);
   }
 }
 }  // namespace device
