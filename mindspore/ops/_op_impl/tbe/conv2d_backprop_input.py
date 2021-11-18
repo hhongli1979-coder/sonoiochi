@@ -19,7 +19,7 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 conv2d_backprop_input_op_info = TBERegOp("Conv2DBackpropInput") \
     .fusion_type("CONVOLUTION") \
     .async_flag(False) \
-    .binfile_name("conv2d_backprop_input.so") \
+    .binfile_name("conv2d_backprop_input_d.so") \
     .compute_cost(10) \
     .kernel_name("conv2d_backprop_input_d") \
     .partial_flag(True) \
