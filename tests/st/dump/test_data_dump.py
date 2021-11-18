@@ -445,15 +445,15 @@ def check_data_dump(dump_file_path):
     expect = np.array([[8, 10, 12], [14, 16, 18]], np.float32)
     assert np.array_equal(output, expect)
 
-def run_gpu_e2e_dump(saved_data):
+def run_saved_data_dump_test(scenario, saved_data):
     """Run gpu e2e dump"""
     if sys.platform != 'linux':
         return
     pwd = os.getcwd()
     with tempfile.TemporaryDirectory(dir=pwd) as tmp_dir:
-        dump_path = os.path.join(tmp_dir, 'gpu_e2e_dump')
-        dump_config_path = os.path.join(tmp_dir, 'gpu_e2e_dump.json')
-        generate_statistic_dump_json(dump_path, dump_config_path, 'test_gpu_e2e_dump', saved_data)
+        dump_path = os.path.join(tmp_dir, 'test_saved_data')
+        dump_config_path = os.path.join(tmp_dir, 'test_saved_data.json')
+        generate_statistic_dump_json(dump_path, dump_config_path, scenario, saved_data)
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
         dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
         if os.path.isdir(dump_path):
@@ -488,7 +488,7 @@ def test_gpu_e2e_statistic_dump():
     Expectation: Statistics are stored in statistic.csv files
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('statistic')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'statistic')
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -501,7 +501,7 @@ def test_gpu_e2e_tensor_dump():
     Expectation: Tensor data are stored in npy files
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('tensor')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'tensor')
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -514,4 +514,4 @@ def test_gpu_e2e_full_dump():
     Expectation: Tensor are stored in npy files and their statistics stored in statistic.csv
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('full')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'full')

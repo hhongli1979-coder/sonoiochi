@@ -80,11 +80,9 @@ void CsvWriter::WriteToCsv(const T &val, bool end_line) {
 
 CsvWriter::~CsvWriter() { CloseFile(); }
 
-TensorStatDump::TensorStatDump(const std::string &original_kernel_name, const std::string &op_type,
-                               const std::string &op_name, uint32_t task_id, uint32_t stream_id, uint64_t timestamp,
-                               bool input, size_t slot)
-    : original_kernel_name_{original_kernel_name},
-      op_type_{op_type},
+TensorStatDump::TensorStatDump(const std::string &op_type, const std::string &op_name, const std::string &task_id,
+                               const std::string &stream_id, const std::string &timestamp, bool input, size_t slot)
+    : op_type_{op_type},
       op_name_{op_name},
       task_id_{task_id},
       stream_id_{stream_id},
@@ -97,12 +95,43 @@ TensorStatDump::TensorStatDump(const std::string &original_kernel_name, const st
   }
 }
 
-void TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const Debugger *debugger) {
+TensorStatDump::TensorStatDump(const std::string &op_type, const std::string &op_name, const std::string &task_id,
+                               const std::string &stream_id, const std::string &timestamp, const std::string &io,
+                               size_t slot)
+    : op_type_{op_type},
+      op_name_{op_name},
+      task_id_{task_id},
+      stream_id_{stream_id},
+      timestamp_{timestamp},
+      io_{io},
+      slot_{slot} {
+  if (io_ != kInput && io_ != kOutput) {
+    MS_LOG(EXCEPTION) << "Cannot instantiate TensorStatDump, io needs to be either " << kInput << " or " << kOutput;
+  }
+}
+
+// Dumps tensor statistics to dump_path/statistic.csv, returns true on success, false otherwise.
+bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const std::string &original_kernel_name,
+                                           const Debugger *debugger) {
+  std::string tensor_loader_name = original_kernel_name + ":" + std::to_string(slot_);
+  std::shared_ptr<TensorData> data = debugger->GetTensor(tensor_loader_name);
+  if (data == nullptr) {
+    MS_LOG(WARNING) << "Failed to find tensor in tensor loader, skipping current statistics";
+    return false;
+  }
+  return DumpTensorStatsToFile(dump_path, data);
+}
+
+bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, std::shared_ptr<TensorData> data) {
+  if (data == nullptr) {
+    MS_LOG(WARNING) << "Tensor data is empty, skipping current statistics";
+    return false;
+  }
   std::string filename = dump_path + "/" + kCsvFileName;
   auto file_path = Common::CreatePrefixPath(filename);
   if (!file_path.has_value()) {
     MS_LOG(WARNING) << "CreatePrefixPath failed.";
-    return;
+    return false;
   }
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
@@ -116,16 +145,10 @@ void TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const D
   }
   if (!retry) {
     MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
-    return;
+    return false;
   }
-  // get tensor statistics using debugger
-  std::string tensor_loader_name = original_kernel_name_ + ":" + std::to_string(slot_);
-  std::shared_ptr<TensorData> data = debugger->GetTensor(tensor_loader_name);
-  if (data == nullptr) {
-    MS_LOG(WARNING) << "Failed to find tensor in tensor loader, skipping current statistics";
-    return;
-  }
-  const DebugServices::TensorStat &stat = debugger->GetTensorStatistics(data);
+  // get tensor statistics
+  const DebugServices::TensorStat &stat = DebugServices::GetTensorStatistics(data);
   // write tensor statistics to csv file
   std::ostringstream shape;
   shape << "\"(";
@@ -153,5 +176,6 @@ void TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const D
   csv.WriteToCsv(stat.neg_inf_count);
   csv.WriteToCsv(stat.pos_inf_count);
   csv.WriteToCsv(stat.zero_count, true);
+  return true;
 }
 }  // namespace mindspore
