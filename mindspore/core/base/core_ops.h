@@ -110,6 +110,8 @@ constexpr auto kDropoutGrad = "DropoutGrad";
 constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
+constexpr auto kGridSampler2D = "GridSampler2D";
+constexpr auto kGridSampler2DGrad = "GridSampler2DGrad";
 
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
@@ -426,6 +428,8 @@ inline const PrimitivePtr kPrimApplyAdagradDA = std::make_shared<Primitive>("App
 inline const PrimitivePtr kPrimSparseApplyRMSProp = std::make_shared<Primitive>("SparseApplyRMSProp");
 inline const PrimitivePtr kPrimApplyKerasMomentum = std::make_shared<Primitive>("ApplyKerasMomentum");
 inline const PrimitivePtr kPrimLARSUpdate = std::make_shared<Primitive>("LARSUpdate");
+inline const PrimitivePtr kPrimGridSampler2D = std::make_shared<Primitive>(kGridSampler2D);
+inline const PrimitivePtr kPrimGridSampler2DGrad = std::make_shared<Primitive>(kGridSampler2DGrad);
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
