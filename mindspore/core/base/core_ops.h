@@ -162,6 +162,7 @@ constexpr auto kCSRMul = "CSRMul";
 
 // Meta Function Graph
 constexpr auto kJ = "J";
+constexpr auto kVmap = "Vmap";
 
 // Others
 constexpr auto kMakeTuple = "MakeTuple";
@@ -830,6 +831,7 @@ MS_CORE_API inline const PrimitivePtr kPrimPyInterpret = std::make_shared<Primit
 // Other primitive not used by backend but used in core;
 MS_CORE_API inline const PrimitivePtr kPrimStateSetItem = std::make_shared<Primitive>("state_setitem");
 MS_CORE_API inline const PrimitivePtr kPrimJ = std::make_shared<Primitive>(kJ, kSideEffectPropagate);
+MS_CORE_API inline const PrimitivePtr kPrimVmap = std::make_shared<Primitive>(kVmap, kSideEffectPropagate);
 MS_CORE_API inline const PrimitivePtr kPrimShard = std::make_shared<Primitive>("Shard", kSideEffectPropagate);
 
 // Used to build graph which have keyword arguments
