@@ -24,12 +24,16 @@ namespace mindspore {
 namespace opt {
 class SoftmaxGradExtFusion : public PatternProcessPass {
  public:
-  explicit SoftmaxGradExtFusion(const std::string &name = "softmax_grad_ext_fusion", bool multigraph = true)
+  explicit SoftmaxGradExtFusion(const std::string &name = "softmax_grad_ext_fusion_v0", bool multigraph = true)
       : PatternProcessPass(name, multigraph) {
     input0_ = std::make_shared<Var>();
     input1_ = std::make_shared<Var>();
     input2_ = std::make_shared<Var>();
     sum_var_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimReduceSum->name()));
+    mul_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimMul->name()));
+    mul1_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimMul->name()));
+    mul_grad_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimMul->name()));
+    sub_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimSub->name()));
   }
   ~SoftmaxGradExtFusion() override = default;
   const BaseRef DefinePattern() const override;
@@ -40,6 +44,18 @@ class SoftmaxGradExtFusion : public PatternProcessPass {
   VarPtr input1_;
   VarPtr input2_;
   VarPtr sum_var_;
+  VarPtr mul_;
+  VarPtr mul1_;
+  VarPtr mul_grad_;
+  VarPtr sub_;
+};
+
+class SoftmaxGradExtFusionV1 : public SoftmaxGradExtFusion {
+ public:
+  explicit SoftmaxGradExtFusionV1(bool multigraph = true)
+    : SoftmaxGradExtFusion("softmax_grad_ext_fusion_v1", multigraph) {}
+  ~SoftmaxGradExtFusionV1() override = default;
+  const BaseRef DefinePattern() const override;
 };
 
 class SoftmaxGradExtFusionV2 : public SoftmaxGradExtFusion {
@@ -55,6 +71,13 @@ class SoftmaxGradExtFusionV3 : public SoftmaxGradExtFusion {
   explicit SoftmaxGradExtFusionV3(bool multigraph = true)
       : SoftmaxGradExtFusion("softmax_grad_ext_fusion_v3", multigraph) {}
   ~SoftmaxGradExtFusionV3() override = default;
+  const BaseRef DefinePattern() const override;
+};
+class SoftmaxGradExtFusionV4 : public SoftmaxGradExtFusion {
+ public:
+  explicit SoftmaxGradExtFusionV4(bool multigraph = true)
+    : SoftmaxGradExtFusion("softmax_grad_ext_fusion_v4", multigraph) {}
+  ~SoftmaxGradExtFusionV4() override = default;
   const BaseRef DefinePattern() const override;
 };
 }  // namespace opt
