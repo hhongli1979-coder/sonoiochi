@@ -222,4 +222,3 @@ class DataFrame(object):
 
         masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
         return masked_dataframe
-
