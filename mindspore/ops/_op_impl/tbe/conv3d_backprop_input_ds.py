@@ -21,7 +21,7 @@ conv3d_backprop_input_ds_op_info = TBERegOp("Conv3DBackpropInput") \
     .async_flag(False) \
     .binfile_name("conv3d_backprop_input.so") \
     .compute_cost(10) \
-    .kernel_name("conv3d_backprop_input_d") \
+    .kernel_name("conv3d_backprop_input") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("input_size", "required", "listInt", "all") \
