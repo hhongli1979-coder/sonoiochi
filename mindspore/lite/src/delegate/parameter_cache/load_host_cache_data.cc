@@ -56,11 +56,11 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
   //    return kLiteGraphFileError;
   //  }
     auto tensor_name = "network.embedding_table";
-    std::vector<int64_t> shape{5000000000,16};
-    auto data = malloc(5000000000*16*4);
+    std::vector<int64_t> shape{1600000000,16};
+    auto data = malloc(1600000000*16*4);
 
     auto tensor = MSTensor::CreateRefTensor(tensor_name, DataType::kNumberTypeInt32, shape,
-                                            data, 5000000000*16*4);
+                                            data, 1600000000*16*4);
     cache_tensor_[tensor->Name()] = *tensor;
 
     return kSuccess;
