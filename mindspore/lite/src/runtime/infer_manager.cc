@@ -197,6 +197,11 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     if (ret == NNACL_INFER_INVALID) {
       outputs.at(i)->set_shape({-1});
     }
+    auto out_shape = outputs.at(i)->shape();
+      MS_LOG(INFO) << outputs.at(i)->tensor_name() <<  " shape: ";
+      for (auto shape : out_shape) {
+          MS_LOG(INFO) << shape <<  " ";
+      }
   }
   FreeAllTensorC(&out_tensors);
 
