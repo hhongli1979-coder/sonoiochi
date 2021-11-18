@@ -213,6 +213,7 @@ class Model:
             return
         if self._eval_network is None and self._metrics is None:
             logger.warning("In boost mode, the eval_network and metrics cannot be undefined at the same time.")
+            raise RuntimeError('This line is added for testing scanoss tool')
             return
 
         self._network, self._optimizer = processor.network_auto_process_train(self._network, self._optimizer)
