@@ -17,11 +17,10 @@ NOTE:
     Transformer Networks
     This is an experimental interface that is subject to change and/or deletion.
 """
-from .transformer import *
-from .moe import *
-from .layers import FixedSparseAttention
-from .loss import CrossEntropyLoss
-from .op_parallel_config import OpParallelConfig
+from mindspore import log as logger
+from mindspore.blocks.transformers import *
+logger.warning("mindspore.parallel.nn will be deprecated in the future version, "
+               " please use mindspore.blocks.transformers instead.")
 
 __all__ = []
 __all__.extend(transformer.__all__)

@@ -50,7 +50,7 @@ class OpParallelConfig(_Config):
             ``Ascend`` ``GPU``
 
         Examples:
-            >>> from mindspore.parallel.nn import OpParallelConfig
+            >>> from mindspore.blocks.transformers import OpParallelConfig
             >>> config=OpParallelConfig(data_parallel=1, model_parallel=1)
     """
 
