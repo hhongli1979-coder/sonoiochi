@@ -552,27 +552,21 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const vector<CNodePtr
 }
 
 void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  bool is_pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  std::vector<int64_t> dynamic_shape_depends = abstract::GetDependsFormMap(kernel);
-  if ((is_pynative_infer || is_pynative_mode) && dynamic_shape_depends.empty()) {
-    return;
-  }
-
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-
-  kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-  MS_EXCEPTION_IF_NULL(ascend_kernel);
-  ascend_kernel->InitDynamicKernel(kernel);
-  device::DynamicKernelPtr dynamic_kernel = ascend_kernel->DynamicKernel();
-  MS_EXCEPTION_IF_NULL(dynamic_kernel);
-
-  dynamic_kernel->InferShape();
-  dynamic_kernel->UpdateArgs();
+//  MS_EXCEPTION_IF_NULL(kernel);
+//  auto ms_context = MsContext::GetInstance();
+//  MS_EXCEPTION_IF_NULL(ms_context);
+//
+//  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+//  MS_EXCEPTION_IF_NULL(kernel_mod);
+//
+//  kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+//  MS_EXCEPTION_IF_NULL(ascend_kernel);
+//  ascend_kernel->InitDynamicKernel(kernel);
+//  device::DynamicKernelPtr dynamic_kernel = ascend_kernel->DynamicKernel();
+//  MS_EXCEPTION_IF_NULL(dynamic_kernel);
+//
+//  dynamic_kernel->InferShape();
+//  dynamic_kernel->UpdateArgs();
 }
 
 std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
@@ -597,6 +591,19 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
 
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  if (is_dynamic_shape) {
+    kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+    MS_EXCEPTION_IF_NULL(ascend_kernel);
+    ascend_kernel->InitDynamicKernel(kernel);
+    auto dynamic_kernel = ascend_kernel->DynamicKernel();
+    MS_EXCEPTION_IF_NULL(dynamic_kernel);
+    dynamic_kernel->InferShape();
+    dynamic_kernel->UpdateArgs();
+    dynamic_kernel->Execute();
+    dynamic_kernel->PostExecute();
+    return true;
+  }
 
   std::vector<AddressPtr> real_inputs;
   if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
@@ -637,6 +644,7 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   if (is_dynamic_shape) {
     kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(ascend_kernel);
+    ascend_kernel->InitDynamicKernel(kernel);
     auto dynamic_kernel = ascend_kernel->DynamicKernel();
     MS_EXCEPTION_IF_NULL(dynamic_kernel);
     dynamic_kernel->PostExecute();

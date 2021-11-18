@@ -48,6 +48,7 @@ class AscendKernelMod : public KernelMod {
   void InitDynamicKernel(const CNodePtr &cnode_ptr) {
     if (dynamic_kernel_ == nullptr) {
       dynamic_kernel_ = GenDynamicKernel(cnode_ptr, stream_);
+      dynamic_kernel_->Initialize();
     }
   }
   device::DynamicKernelPtr DynamicKernel() const { return dynamic_kernel_; }
