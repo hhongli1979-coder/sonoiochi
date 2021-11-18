@@ -55,7 +55,7 @@ Status HostCacheModel::LoadCache(const std::string &model_path) {
   //    model_buf_ = nullptr;
   //    return kLiteGraphFileError;
   //  }
-    auto tensor_name = "network.embedding_table"
+    auto tensor_name = "network.embedding_table";
     std::vector<int64_t> shape{5000000000,16};
     auto data = malloc(5000000000*16*4);
 
