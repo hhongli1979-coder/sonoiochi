@@ -94,6 +94,7 @@ class CheckpointConfig:
                                       is not required. Default: None.
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
                         mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
+        exception_save (bool): Whether to save the checkpoint when an exception occurs. Default: False.
 
     Raises:
         ValueError: If input parameter is not the correct type.
@@ -144,7 +145,8 @@ class CheckpointConfig:
                  saved_network=None,
                  append_info=None,
                  enc_key=None,
-                 enc_mode='AES-GCM'):
+                 enc_mode='AES-GCM',
+                 exception_save=False):
 
         if save_checkpoint_steps is not None:
             save_checkpoint_steps = Validator.check_non_negative_int(save_checkpoint_steps)
@@ -163,6 +165,10 @@ class CheckpointConfig:
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
             raise ValueError("The input arguments 'save_checkpoint_steps', 'save_checkpoint_seconds', "
                              "'keep_checkpoint_max' and 'keep_checkpoint_per_n_minutes' can't be all None or 0.")
+
+        if not isinstance(exception_save, bool):
+            raise TypeError(f"The argument 'exception_save' should be bool, but got {str(type(exception_save))}.")
+        self.exception_save = exception_save
 
         self._save_checkpoint_steps = save_checkpoint_steps
         self._save_checkpoint_seconds = save_checkpoint_seconds
@@ -306,6 +312,7 @@ class ModelCheckpoint(Callback):
         self._last_time = time.time()
         self._last_time_for_keep = time.time()
         self._last_triggered_step = 0
+        self.prefix = prefix
 
         if not isinstance(prefix, str) or prefix.find('/') >= 0:
             raise ValueError("The argument 'prefix' for checkpoint file name is invalid, 'prefix' must be "
