@@ -42,7 +42,11 @@ AbstractBasePtr EqualInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("y", input_args[1]->BuildType());
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, op_name);
+  auto valid_type = common_valid_types;
+  (void)valid_type.insert(kBool);
+  (void)valid_type.insert(kComplex64);
+  (void)valid_type.insert(kComplex128);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_type, op_name);
   auto out_shape = BroadCastInferShape(op_name, input_args);
   return abstract::MakeAbstract(out_shape, kBool);
 }
