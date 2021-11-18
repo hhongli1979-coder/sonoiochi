@@ -87,6 +87,29 @@ def _fc(in_channel, out_channel, use_se=False):
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=weight, bias_init=0)
 
 
+class DataNormTranspose(nn.Cell):
+    """Normalize an tensor image with mean and standard deviation.
+
+    Given mean: (R, G, B) and std: (R, G, B),
+    will normalize each channel of the torch.*Tensor, i.e.
+    channel = (channel - mean) / std
+
+    Args:
+        mean (sequence): Sequence of means for R, G, B channels respectively.
+        std (sequence): Sequence of standard deviations for R, G, B channels
+            respectively.
+    """
+    def __init__(self):
+        super(DataNormTranspose, self).__init__()
+        self.mean = Tensor(np.array([0.485 * 255, 0.456 * 255, 0.406 * 255]).reshape((1, 1, 1, 3)), mstype.float32)
+        self.std = Tensor(np.array([0.229 * 255, 0.224 * 255, 0.225 * 255]).reshape((1, 1, 1, 3)), mstype.float32)
+
+    def construct(self, x):
+        x = (x - self.mean) / self.std
+        x = F.transpose(x, (0, 3, 1, 2))
+        return x
+
+
 class ResidualBlock(nn.Cell):
     """
     ResNet V1 residual block definition.
@@ -230,6 +253,7 @@ class ResNet(nn.Cell):
         if self.use_se:
             self.se_block = True
 
+        self.data_trans = DataNormTranspose()
         if self.use_se:
             self.conv1_0 = _conv3x3(3, 32, stride=2, use_se=self.use_se)
             self.bn1_0 = _bn(32)
@@ -306,6 +330,7 @@ class ResNet(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        x = self.data_trans(x)
         if self.use_se:
             x = self.conv1_0(x)
             x = self.bn1_0(x)
