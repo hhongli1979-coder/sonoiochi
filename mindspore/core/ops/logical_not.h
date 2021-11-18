@@ -23,12 +23,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameLogicalNot = "LogicalNot";
-<<<<<<< HEAD
-/// \brief Computes the "logical NOT" of a tensor element-wise.
-/// Refer to Python API @ref mindspore.ops.LogicalNot for more details.
-=======
 /// \brief LogicalNot activation function. Refer to Python API @ref mindspore.ops.logical_not for more details.
->>>>>>> [feat] [assistant] [I48OBC] add new LogicalNot
 class MS_CORE_API LogicalNot : public PrimitiveC {
  public:
   /// \brief Constructor.
@@ -36,11 +31,7 @@ class MS_CORE_API LogicalNot : public PrimitiveC {
   /// \brief Destructor.
   ~LogicalNot() = default;
   MS_DECLARE_PARENT(LogicalNot, PrimitiveC);
-<<<<<<< HEAD
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.LogicalNot for the inputs.
-=======
   /// \brief Init.
->>>>>>> [feat] [assistant] [I48OBC] add new LogicalNot
   void Init() {}
 };
 }  // namespace ops

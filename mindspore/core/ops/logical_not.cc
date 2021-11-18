@@ -14,6 +14,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace ops {
@@ -34,7 +35,7 @@ TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<Abstract
   auto x_dtype = input_args[0]->BuildType();
   const std::set<TypePtr> valid_types = {kBool};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
-  return x_dtype;
+  return std::make_shared<TensorType>(kBool);
 }
 
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
