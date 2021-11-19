@@ -1,7 +1,9 @@
 import pandas
+import inspect
 import numpy as np
 from pandas._libs.lib import no_default
 from mindspore.pandas.backend.base_frame import BaseFrame
+from mindspore.pandas.backend.eager import EagerFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 
@@ -78,13 +80,31 @@ class DataFrame(object):
                 "invalid value for result_type, must be one of {None, 'reduce', 'broadcast', 'expand'}"
             )
 
-        func = self._validate_and_get_func(func)
-        result = self.backend_frame.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
-
-        if isinstance(result, pandas.Series):
+        # TODO: See if we can get the arguments dictionary work
+        if isinstance(func, str) and hasattr(self, func):
+            df_method = getattr(self, func)
+            params = inspect.signature(df_method).parameters
+            if "axis" in params.keys():
+                result = df_method(axis=axis, **kwargs)
+            else:
+                result = df_method(**kwargs)
             return result
+        else:
+            validated_func = self._validate_and_get_func(func)
+            wrapped_func = self._wrap_apply_func(
+                func=validated_func,
+                axis=axis,
+                raw=raw,
+                result_type=result_type,
+                args=args,
+                **kwargs
+            )
+            result = self.backend_frame.apply_on_axis(wrapped_func, axis=axis)
 
-        return DataFrame(result)
+            if isinstance(result, pandas.Series):
+                return result
+
+            return DataFrame(result)
 
     # print result for debugging
     def show(self):
@@ -94,23 +114,12 @@ class DataFrame(object):
         return pandas.DataFrame._get_axis_number(axis)
 
     def _validate_and_get_func(self, func):
-        """Returns a callable function or a list of callable function"""
+        """Validate func type and get function reference if a string is given"""
         if isinstance(func, str):
-            # Try get function by name from self
-            f = getattr(self, func, None)
-            if f is not None:
-                return f
-
-            # Try get function by name from numpy
-            f = getattr(np, func, None)
-            if f is not None:
-                return f
-
-            # Unknown function name
-            raise AttributeError(f"{func} is not a valid function for {type(self)} object")
+            return self._validate_string_func(func)
 
         elif isinstance(func, list):
-            return [self._validate_and_get_func(fn) for fn in func]
+            return self._validate_list_func(func)
 
         elif isinstance(func, dict):
             raise NotImplementedError(f"dict type is not supported")
@@ -120,6 +129,28 @@ class DataFrame(object):
 
         else:
             raise TypeError(f"function type {type(func)} not supported")
+
+    def _validate_string_func(self, func):
+        # Try get function by name from pandas.DataFrame
+        f = getattr(pandas.DataFrame, func, None)
+        if f is not None:
+            return f
+
+        # Try get function by name from numpy
+        f = getattr(np, func, None)
+        if f is not None:
+            return f
+
+        # Unknown function name
+        raise AttributeError(f"{func} is not a valid function for {type(self)} object")
+
+    def _validate_list_func(self, func):
+        for i, fn in enumerate(func):
+            if isinstance(fn, str):
+                func[i] = self._validate_string_func(fn)
+            elif not callable(fn):
+                raise TypeError(f"function type {type(fn)} not supported, should be a str or callable object")
+        return func
 
     def to_numpy(self):
         return self.backend_frame.to_numpy()
@@ -253,3 +284,8 @@ class DataFrame(object):
 
         masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
         return masked_dataframe
+
+    def _wrap_apply_func(self, func, axis, raw, result_type, args, **kwargs):
+        def wrapper(df):
+            return df.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
+        return wrapper

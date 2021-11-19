@@ -55,7 +55,7 @@ class TestApply(unittest.TestCase):
 
     def test_string_function(self):
         result = self.df.apply("sum", axis=0)
-        self.assertTrue(self.pandas_df.apply("sum", axis=0).equals(result))
+        self.assertTrue(self.pandas_df.apply("sum", axis=0).to_frame().equals(result.backend_frame.to_pandas()))
 
     def test_list_function(self):
         new_df = self.df.apply(["cumsum", np.sqrt], axis=0)
