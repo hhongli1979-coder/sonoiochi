@@ -88,20 +88,20 @@ class EagerFrame(BaseFrame):
     def to_pandas(self):
         return ops.to_pandas(self.partitions)
 
-    def apply(self, func, axis, raw, result_type, *args, **kwargs):
+    def apply(self, func, axis, raw, result_type, args, **kwargs):
         """Support callable function
 
         Args:
-            func: the function to apply on the dataframe
-            axis: the axis to apply the func along
-            args: other arguments that are passed to func
+            func: [callable], the function to apply on the dataframe
+            axis: int {0, 1}, the axis to apply the func along
+            args: tuple, other arguments that are passed to func
             kwargs: other arguments that are passed to func
 
         Return:
             An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
         """
 
-        func = self._wrap_apply_func(func, axis=axis, *args, **kwargs)
+        func = self._wrap_apply_func(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
         axis_partitions = ops.axis_partition(self.partitions, axis=axis)
         output_partitions = ops.map(axis_partitions, func)
         if isinstance(output_partitions[0][0].data, pandas.Series):
@@ -110,9 +110,9 @@ class EagerFrame(BaseFrame):
         result = EagerFrame(output_partitions)
         return result
 
-    def _wrap_apply_func(self, func, axis, *args, **kwargs):
+    def _wrap_apply_func(self, func, axis, raw, result_type, args, **kwargs):
         def wrapper(df):
-            return df.apply(func, axis=axis, *args, **kwargs)
+            return df.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
         return wrapper
 
     def to_numpy(self):

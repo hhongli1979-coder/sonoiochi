@@ -1,4 +1,5 @@
 import pandas
+import numpy as np
 from pandas._libs.lib import no_default
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
@@ -58,7 +59,6 @@ class DataFrame(object):
         )
         return output_dataframe
 
-
     def __repr__(self):
         #print partitions for debugging
         for row_parts in self.backend_frame.partitions:
@@ -73,10 +73,13 @@ class DataFrame(object):
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
         axis = self._get_axis_number(axis)
-        if callable(func):
-            result = self.backend_frame.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
-        else:
-            raise NotImplementedError("DataFrame.apply() only supports callable function for now")
+        if result_type not in [None, "reduce", "broadcast", "expand"]:
+            raise ValueError(
+                "invalid value for result_type, must be one of {None, 'reduce', 'broadcast', 'expand'}"
+            )
+
+        func = self._validate_and_get_func(func)
+        result = self.backend_frame.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
 
         if isinstance(result, pandas.Series):
             return result
@@ -89,6 +92,34 @@ class DataFrame(object):
 
     def _get_axis_number(self, axis):
         return pandas.DataFrame._get_axis_number(axis)
+
+    def _validate_and_get_func(self, func):
+        """Returns a callable function or a list of callable function"""
+        if isinstance(func, str):
+            # Try get function by name from self
+            f = getattr(self, func, None)
+            if f is not None:
+                return f
+
+            # Try get function by name from numpy
+            f = getattr(np, func, None)
+            if f is not None:
+                return f
+
+            # Unknown function name
+            raise AttributeError(f"{func} is not a valid function for {type(self)} object")
+
+        elif isinstance(func, list):
+            return [self._validate_and_get_func(fn) for fn in func]
+
+        elif isinstance(func, dict):
+            raise NotImplementedError(f"dict type is not supported")
+
+        elif callable(func):
+            return func
+
+        else:
+            raise TypeError(f"function type {type(func)} not supported")
 
     def to_numpy(self):
         return self.backend_frame.to_numpy()
