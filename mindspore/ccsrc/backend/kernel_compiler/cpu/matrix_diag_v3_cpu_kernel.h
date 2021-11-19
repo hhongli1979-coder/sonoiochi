@@ -128,7 +128,7 @@ MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat16)
                         .AddOutputAttr(kNumberTypeFloat16),
-                    MatrixDiagV3CPUKernel, std::float16_t);
+                    MatrixDiagV3CPUKernel, float16);
 MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
@@ -137,7 +137,7 @@ MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat32)
                         .AddOutputAttr(kNumberTypeFloat32),
-                    MatrixDiagV3CPUKernel, std::float_t);
+                    MatrixDiagV3CPUKernel, float);
 MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
@@ -146,25 +146,8 @@ MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat64)
                         .AddOutputAttr(kNumberTypeFloat64),
-                    MatrixDiagV3CPUKernel, std::double_t);
-MS_REG_CPU_KERNEL_T(MatrixDiagV3,
-                    KernelAttr()
-                        .AddInputAttr(kNumberTypeComplex64)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeComplex64)
-                        .AddOutputAttr(kNumberTypeComplex64),
-                    MatrixDiagV3CPUKernel, std::complex<std::float_t>);
-MS_REG_CPU_KERNEL_T(MatrixDiagV3,
-                    KernelAttr()
-                        .AddInputAttr(kNumberTypeComplex128)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeComplex128)
-                        .AddOutputAttr(kNumberTypeComplex128),
-                    MatrixDiagV3CPUKernel, std::complex<std::double_t>);
+                    MatrixDiagV3CPUKernel, double);
+
 }  // namespace kernel
 }  // namespace mindspore
 

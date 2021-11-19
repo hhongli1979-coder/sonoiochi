@@ -88,11 +88,9 @@ const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::Addr
 	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeUInt16, uint16_t, inputs, outputs)
 	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeUInt32, uint32_t, inputs, outputs)
 	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeUInt64, uint64_t, inputs, outputs)
-	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat16, std::float16_t, inputs, outputs)
-	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat32, std::float_t, inputs, outputs)
-	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat64, std::double_t, inputs, outputs)
-	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeComplex64, std::complex<std::float_t>, inputs, outputs)
-	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeComplex128, std::complex<std::double_t>, inputs, outputs)
+	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat16, float16, inputs, outputs)
+	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat32, float, inputs, outputs)
+	MATRIXDIAGV3_COMPUTE_CASE(kNumberTypeFloat64, double, inputs, outputs)
 
 	default:
 	    MS_LOG(EXCEPTION) <<"MatrixDiagV3 kernel data type not support.";
