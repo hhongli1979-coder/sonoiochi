@@ -2276,7 +2276,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         return y_dtype
 
 
-class Log(PrimitiveWithInfer):
+class Log(Primitive):
     """
     Returns the natural logarithm of a tensor element-wise.
 

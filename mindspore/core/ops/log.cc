@@ -63,6 +63,6 @@ AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
                          const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameLog, Log);
+REGISTER_PRIMITIVE_EVAL_IMPL(Log, prim::kPrimLog, LogInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
