@@ -69,10 +69,8 @@ file(GLOB CXX_API_SRCS
 file(GLOB C_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/c_api/*.cc
         )
-set(API_SRC ${CXX_API_SRCS} ${C_API_SRCS})
-if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
-    set(API_SRC ${API_SRC} ${CORE_DIR}/utils/status.cc)
-endif()
+add_library(cxx_api_mid OBJECT ${CXX_API_SRCS})
+add_dependencies(cxx_api_mid fbs_src)
 
 file(GLOB CXX_API_TRAIN_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
@@ -89,7 +87,8 @@ if(SUPPORT_NPU)
 endif()
 
 set(LITE_SRC
-        ${API_SRC}
+        ${C_API_SRCS}
+        ${CORE_DIR}/utils/status.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/context_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/config_file.cc
@@ -338,8 +337,8 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
-target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
-target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid cxx_api_mid)
+target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid cxx_api_mid)
 
 if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)

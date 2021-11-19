@@ -24,27 +24,6 @@
 
 using mindspore::converter::kFmkTypeTf;
 namespace mindspore {
-namespace converter {
-class AddNodeParser : public NodeParser {
- public:
-  ops::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
-                         const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
-                         std::vector<std::string> *inputs, int *output_size) override {
-    auto prim = std::make_unique<ops::AddN>();
-    if (prim == nullptr) {
-      MS_LOG(ERROR) << "make a shared_ptr failed.";
-      return nullptr;
-    }
-    *output_size = 1;
-    for (int i = 0; i < tf_op.input_size(); ++i) {
-      inputs->push_back(tf_op.input(i));
-    }
-    return prim.release();
-  }
-};
-REG_NODE_PARSER(kFmkTypeTf, Add, std::make_shared<AddNodeParser>());
-}  // namespace converter
-
 class NodeParserRegistryTest : public CommonTest {
  public:
   NodeParserRegistryTest() = default;

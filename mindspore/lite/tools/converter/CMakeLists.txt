@@ -79,11 +79,7 @@ if(MSLITE_ENABLE_ACL)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
-set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
-if(MSLITE_ENABLE_ACL)
-    list(APPEND API_SRC ${SRC_DIR}/cxx_api/kernel.cc)
-endif()
-set(LITE_SRC ${API_SRC}
+set(LITE_SRC
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/common/utils.cc
@@ -95,6 +91,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/common/log.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
+        ${SRC_DIR}/common/config_file.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
         ${SRC_DIR}/runtime/runtime_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
@@ -209,6 +206,8 @@ endif()
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid
+        mslite_converter_plugin_mid
+        cxx_api_mid
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
@@ -224,7 +223,6 @@ target_link_libraries(converter_lite PRIVATE
         ${SECUREC_LIBRARY}
         mindspore::json
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-        mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
         preprocess_mid
