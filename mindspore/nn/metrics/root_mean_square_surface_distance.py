@@ -106,7 +106,7 @@ class RootMeanSquareDistance(Metric):
             ValueError: If y_pred and y have different shapes.
         """
         if len(inputs) != 3:
-            raise ValueError('MeanSurfaceDistance need 3 inputs (y_pred, y, label), but got {}.'.format(len(inputs)))
+            raise ValueError('For 'MeanSurfaceDistance', need 3 inputs (y_pred, y, label), but got {}.'.format(len(inputs)))
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
         label_idx = inputs[2]
