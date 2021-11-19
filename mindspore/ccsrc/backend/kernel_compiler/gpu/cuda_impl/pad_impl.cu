@@ -300,6 +300,9 @@ template void CalPadGradNHWC<half>(const size_t size, const half* dy, const int 
                                    const int old_width, const int channels, const int padded_height,
                                    const int padded_width, const int pad_top, const int pad_left, half* dx,
                                    cudaStream_t cuda_stream);
+template void CalPadGeneral<double>(const double *input, double *output, const size_t *input_shape, const size_t *strides,
+                                   const int *paddings, const int input_size, const size_t input_rank,
+                                   cudaStream_t cuda_stream);
 template void CalPadGeneral<float>(const float *input, float *output, const size_t *input_shape, const size_t *strides,
                                    const int *paddings, const int input_size, const size_t input_rank,
                                    cudaStream_t cuda_stream);
