@@ -38,7 +38,6 @@ private:
     std::pair<int, int> ComputeDiagLenAndContentOffset(
     int diag_index, int max_diag_len, int num_rows, int num_cols,
     bool left_align_superdiagonal, bool left_align_subdiagonal);
-    template <typename T>
     bool DoLaunch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
     std::vector<size_t> diagonal_shape;
@@ -128,7 +127,7 @@ MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat16)
                         .AddOutputAttr(kNumberTypeFloat16),
-                    MatrixDiagV3CPUKernel, Eigen::half);
+                    MatrixDiagV3CPUKernel, float16_t);
 MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
