@@ -287,7 +287,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         dst_tensor->set_shape({1600000000,16});
         auto data = malloc((size_t)1600000000*16*4);
         dst_tensor->set_data(data);
-        dst_tensor->own_data();
+        dst_tensor->set_own_data(true);
     }
     this->tensors_.emplace_back(dst_tensor);
   }
