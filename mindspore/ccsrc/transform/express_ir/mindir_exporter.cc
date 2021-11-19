@@ -424,8 +424,8 @@ bool IrExportBuilder::SetTensorProtoForRef(const TypePtr &type, const AbstractBa
   }
   auto ref_key_value = abs_ref->ref_key_value();
   if (ref_key_value == nullptr) {
-    MS_LOG(ERROR) << "The ref_key_value of abstract ref " << abs->ToString() << " is nullptr";
-    return false;
+    MS_LOG(INFO) << "The ref_key_value of abstract ref " << abs->ToString() << " is nullptr";
+    return true;
   }
   tensor_proto->set_ref_key(ref_key_value->name());
   return true;
@@ -849,9 +849,6 @@ bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
   } else if (value->isa<FP64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_DOUBLE);
     attr_proto->set_d(GetValue<double>(value));
-  } else if (value->isa<tensor::Tensor>()) {
-    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSOR);
-    return SetTensorToAttributeProto(value, attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported scalar type: " << value->type_name();
     return false;
@@ -926,6 +923,9 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
+  } else if (value->isa<tensor::Tensor>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSOR);
+    return SetTensorToAttributeProto(value, attr_proto);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
     return false;

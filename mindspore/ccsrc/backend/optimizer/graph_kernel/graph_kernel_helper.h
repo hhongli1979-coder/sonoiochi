@@ -38,7 +38,7 @@ constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 constexpr auto kGraphKernelModule = "mindspore._extends.graph_kernel";
 constexpr auto kGraphKernelEstimateOps = "estimate_ops";
-constexpr auto kGraphKernelGetNodeCalAmount = "estimate_calulation_amount";
+constexpr auto kGraphKernelGetNodeCalAmount = "estimate_calculation_amount";
 constexpr auto kGraphKernelSplitFunc = "split_with_json";
 constexpr auto kGetGraphKernelOpExpander = "get_op_expander";
 constexpr auto kJsonKeyMultiGraph = "multi_graph";
@@ -112,7 +112,7 @@ ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t d
   MS_EXCEPTION_IF_NULL(data_ptr);
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), &value, data_length);
   if (ret_code != 0) {
-    MS_LOG(EXCEPTION) << "Failed to copy data into scalar tensor.";
+    MS_LOG(EXCEPTION) << "Failed to copy data into scalar tensor, memcpy_s errorno: " << ret_code;
   }
 
   // Create value node.

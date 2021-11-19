@@ -373,7 +373,8 @@ class DistributedGradReducer(Cell):
         else:
             if not isinstance(degree, int) or degree <= 0:
                 raise ValueError("For 'DistributedGradReducer', "
-                                 "parameter 'degree' in DistributedGradReducer should large than 0 and be int")
+                                 "parameter 'degree' in DistributedGradReducer "
+                                 "should large than 0 and be int, degree={}.".format(degree))
             self.degree = degree
         self.degree = Tensor(1.0 / self.degree, mstype.float32)
         self.mean = mean

@@ -57,6 +57,8 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_worker_connector_size", &ConfigManager::set_worker_connector_size)
                     .def("set_enable_shared_mem", &ConfigManager::set_enable_shared_mem)
                     .def("get_enable_shared_mem", &ConfigManager::enable_shared_mem)
+                    .def("set_auto_offload", &ConfigManager::set_auto_offload)
+                    .def("get_auto_offload", &ConfigManager::get_auto_offload)
                     .def("load", [](ConfigManager &c, std::string s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -102,6 +104,14 @@ PYBIND_REGISTER(DataType, 0, ([](const py::module *m) {
                     .def(py::self == py::self)
                     .def("__str__", &DataType::ToString)
                     .def("__deepcopy__", [](py::object &t, py::dict memo) { return t; });
+                }));
+
+PYBIND_REGISTER(AutoAugmentPolicy, 0, ([](const py::module *m) {
+                  (void)py::enum_<AutoAugmentPolicy>(*m, "AutoAugmentPolicy", py::arithmetic())
+                    .value("DE_AUTO_AUGMENT_POLICY_IMAGENET", AutoAugmentPolicy::kImageNet)
+                    .value("DE_AUTO_AUGMENT_POLICY_CIFAR10", AutoAugmentPolicy::kCifar10)
+                    .value("DE_AUTO_AUGMENT_POLICY_SVHN", AutoAugmentPolicy::kSVHN)
+                    .export_values();
                 }));
 
 PYBIND_REGISTER(BorderType, 0, ([](const py::module *m) {
