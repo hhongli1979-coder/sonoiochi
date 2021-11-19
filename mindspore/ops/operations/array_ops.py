@@ -1306,8 +1306,10 @@ class MatrixDiagV3(Primitive):
         sig.make_sig('padding_value', dtype=sig.sig_dtype.T)
     )
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagV3"""
+        validator.check_value_type("align", align, [str], self.name)
+        validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
         self.init_prim_io_names(inputs=['x', 'k','num_rows','num_cols','padding_value'], outputs=['y'])
 
 
