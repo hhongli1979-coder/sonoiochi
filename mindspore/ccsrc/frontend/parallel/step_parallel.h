@@ -74,8 +74,6 @@ bool StrategyFound(const std::unordered_map<std::string, ValuePtr> &attrs);
 
 bool AttrFound(const std::unordered_map<std::string, ValuePtr> &attrs, const std::string &target);
 
-AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name);
-
 void MarkForwardCNode(const FuncGraphPtr &root);
 
 bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
@@ -119,6 +117,8 @@ void LableBatchSizeSplit(const CNodePtr &node);
 
 void SetVirtualDatasetStrategy(const CNodePtr &node);
 bool IsInsertVirtualOutput(const FuncGraphPtr &root);
+
+void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes);
 
 // Create parallel operator for primitive node(has strategy)
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes);

@@ -23,11 +23,6 @@
 
 namespace mindspore {
 namespace pipeline {
-constexpr char VIRTUAL_DATA_SET[] = "_VirtualDataset";
-bool IsInsertVirtualDataset(const std::vector<AnfNodePtr> &all_nodes);
-CNodePtr CreateTupleGetItem(const AnfNodePtr &node, size_t index, const FuncGraphPtr &func_graph);
-CNodePtr CreateVirtualDataset(const FuncGraphPtr &func_graph);
-void InsertVirtualDataset(const FuncGraphPtr &root);
 bool PipelineSplit(const ResourcePtr &res);
 std::string GetWorldGroup();
 }  // namespace pipeline
