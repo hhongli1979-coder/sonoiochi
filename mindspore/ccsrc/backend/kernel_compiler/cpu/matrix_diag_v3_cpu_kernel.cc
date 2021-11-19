@@ -29,7 +29,6 @@ constexpr size_t kMatrixDiagV3InputsNum = 5;
 constexpr size_t kMatrixDiagV3OutputsNum = 1;
 bool left_align_superdiagonal = true;
 bool left_align_subdiagonal = true;
-const char *MATRIX_DIAG_V3 = "MatrixDiagV3";
 
 #define MATRIXDIAGV3_COMPUTE_CASE(DTYPE, TYPE, inputs, outputs) \
   case (DTYPE): {                                               \
