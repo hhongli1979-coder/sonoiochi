@@ -281,6 +281,14 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
 //        dst_tensor->set_shape({200, 39});
       }
     }
+
+    // zxt
+    if (dst_tensor->tensor_name() == "network.embedding_table") {
+        dst_tensor->set_shape({1600000000,16});
+        auto data = malloc((size_t)1600000000*16*4);
+        dst_tensor->set_data(data);
+        dst_tensor->own_data();
+    }
     this->tensors_.emplace_back(dst_tensor);
   }
   return RET_OK;
