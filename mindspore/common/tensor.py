@@ -359,12 +359,10 @@ class Tensor(Tensor_):
 
     @property
     def virtual_flag(self):
-        """Used to mark whether the tensor is virtual. If the tensor is virtual, return True."""
         return self._virtual_flag
 
     @virtual_flag.setter
     def virtual_flag(self, value):
-        """The setter of virtual_flag."""
         if not isinstance(value, bool):
             raise TypeError("virtual_flag must be bool.")
         self._virtual_flag = value
