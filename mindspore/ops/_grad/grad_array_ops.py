@@ -955,7 +955,7 @@ def get_bprop_unsorted_segment_sum(self):
     """Generate bprop for UnsortedSegmentSum"""
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
+        return  [0], zeros_like(segment_ids), \
                zeros_like(num_segments)
 
     return bprop
