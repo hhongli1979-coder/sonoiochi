@@ -114,7 +114,8 @@ std::pair<int, int> MatrixDiagV3CPUKernel<T>::ComputeDiagLenAndContentOffset(
 }
 
 template <typename T>
-bool MatrixDiagV3CPUKernel<T>::DoLaunch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+bool MatrixDiagV3CPUKernel<T>::DoLaunch(const std::vector<kernel::AddressPtr> &inputs,
+const std::vector<kernel::AddressPtr> &outputs) {
   int32_t lower_diag_index = 0;
   int32_t upper_diag_index = 0;
   int32_t num_rows = -1;
@@ -197,7 +198,7 @@ bool MatrixDiagV3CPUKernel<T>::DoLaunch(const std::vector<AddressPtr> &inputs, c
   left_align_subdiagonal = align == "LEFT_LEFT" || align == "RIGHT_LEFT";
 
   auto *diagonal_data = reinterpret_cast<T *>(inputs[0]->addr);
-  uint64_t diagonal_num_element = inputs[0]->size / sizeof(T);
+
   auto *output_data = reinterpret_cast<T *>(outputs[0]->addr);
   int64_t diag_elements_in_batch = num_diags * max_diag_len;
   int64_t diag_batch_base_index = 0 * diag_elements_in_batch;
