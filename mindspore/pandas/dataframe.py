@@ -127,8 +127,8 @@ class DataFrame(object):
 
         if level is None and by is None:
             raise TypeError("You have to supply one of 'by' and 'level'")
-        #TODO: use _get_axis_number(axis)
-        axis = 0
+
+        axis = self._get_axis_number(axis)
 
         # error: Argument "squeeze" to "DataFrameGroupBy" has incompatible type
         # "Union[bool, NoDefault]"; expected "bool"
@@ -222,4 +222,3 @@ class DataFrame(object):
 
         masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
         return masked_dataframe
-

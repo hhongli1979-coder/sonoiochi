@@ -1,6 +1,7 @@
 from collections import OrderedDict
 import numpy as np
 import pandas
+import math
 
 from .partition import Partition
 
@@ -23,17 +24,18 @@ def reduce(partitions, reduce_func, axis=0):
 
 def repartition(partitions, output_shape):
     input_shape = partitions.shape
+
+    def slice_task(df, i, j, part_row_size, part_col_size, p, q):
+        df_data = df.iloc[i : i + part_row_size, j : j + part_col_size].copy()
+        return Partition(df_data, (p, q), len(df_data), len(df_data.columns))
+
     if input_shape == (1,1):
         df = partitions[0,0].get()
-        part_row_size = max(1, round(len(df) / output_shape[0]))
-        part_col_size = max(1, round(len(df.columns) / output_shape[1]))
+        part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
+        part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
         output_partitions = np.array(
             [
-                [Partition(
-                    df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
-                    (p, q),
-                    part_row_size,
-                    part_col_size)
+                [slice_task(df, i, j, part_row_size, part_col_size, p, q)
                     for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
                 ]
                 for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0]))
@@ -140,11 +142,6 @@ def get_dict_of_partition_index(partitions, partition_sizes, indices):
         if count_for_each_partition[i] > count_for_each_partition[i - 1]
     ]
 
-    ### special handling for the current partition method, may be deprecated
-    ### remove the longer indexes of partitions
-    last_partition_ids_with_indices = list(partition_ids_with_indices[-1])
-    last_partition_ids_with_indices[-1] = last_partition_ids_with_indices[-1][:bins[-1]]
-    partition_ids_with_indices[-1] = tuple(last_partition_ids_with_indices)
     return OrderedDict(partition_ids_with_indices)
 
 def mask(partitions, rows_index, columns_index):

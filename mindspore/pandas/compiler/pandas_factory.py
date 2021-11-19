@@ -45,12 +45,20 @@ class GroupbyCount:
         return pandas.DataFrame(df.groupby(by).count())
 
 
-class GroupbySum:
+class GroupbyReduceSum:
     def __init__(self, **kwargs):
         self.axis = kwargs["axis"]
 
     def __call__(self, df):
         return pandas.DataFrame(df.groupby(df.index).sum())
+
+
+class GroupbySum:
+    def __init__(self, **kwargs):
+        self.axis = kwargs["axis"]
+
+    def __call__(self, df, by):
+        return pandas.DataFrame(df.groupby(by).sum())
 
 
 class Fillna:
