@@ -22,7 +22,7 @@ matrix_diag_part_v3_op_info = AiCPURegOp("MatrixDiagPartV3") \
     .input(1, "k", "required") \
     .input(2, "padding_value", "required") \
     .output(0, "y", "dynamic") \
-    .attr("align", "string") \
+    .attr("align", "str") \
     .dtype_format(DataType.I8_Default, DataType.I32_Default,
                   DataType.I8_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.I32_Default,

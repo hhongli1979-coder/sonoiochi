@@ -22,7 +22,7 @@ matrix_set_diag_v3_op_info = AiCPURegOp("MatrixSetDiagV3") \
     .input(1, "diagonal", "dynamic") \
     .input(2, "k", "required") \
     .output(0, "y", "dynamic") \
-    .attr("align", "string") \
+    .attr("align", "str") \
     .dtype_format(DataType.I8_Default, DataType.I8_Default,
                   DataType.I32_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.U8_Default,
