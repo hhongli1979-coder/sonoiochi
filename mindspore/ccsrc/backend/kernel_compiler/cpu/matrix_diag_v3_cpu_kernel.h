@@ -127,7 +127,7 @@ MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeFloat16)
                         .AddOutputAttr(kNumberTypeFloat16),
-                    MatrixDiagV3CPUKernel, float16_t);
+                    MatrixDiagV3CPUKernel, std::float16_t);
 MS_REG_CPU_KERNEL_T(MatrixDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
