@@ -43,6 +43,7 @@ private:
     std::vector<size_t> x_shape;
     std::vector<size_t> output_shape;
     TypeId input_dtype;
+    std::string align;
 };
 
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,

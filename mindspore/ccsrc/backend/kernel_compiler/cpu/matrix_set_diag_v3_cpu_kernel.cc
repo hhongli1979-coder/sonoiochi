@@ -42,7 +42,7 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   k_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
   output_shape= AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
 
-  auto align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
+  align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
   if(!(align == "" || align == "RIGHT_LEFT" || align == "RIGHT_RIGHT" ||
 		align == "LEFT_LEFT" || align == "LEFT_RIGHT")){
     MS_LOG(EXCEPTION) <<"Attr 'align' of 'MatrixSetDiagV3' is not in: 'LEFT_RIGHT', "
@@ -124,7 +124,6 @@ const std::vector<kernel::AddressPtr> &outputs) {
                       <<k_lower<<" is larger than "<<k_upper;
   }
 
-  auto align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
   if (align == "") align = "RIGHT_LEFT";
 
   auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
