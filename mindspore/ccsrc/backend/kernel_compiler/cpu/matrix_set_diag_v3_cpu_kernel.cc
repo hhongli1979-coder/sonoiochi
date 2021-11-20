@@ -50,7 +50,7 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   }
 
   auto diagonal_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  auto input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   auto output_data_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
 
   if(diagonal_data_type != input_dtype){
