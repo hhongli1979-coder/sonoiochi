@@ -67,7 +67,7 @@ bool MatrixSetDiagV3CPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &
 const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMatrixSetDiagV3InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatrixSetDiagV3OutputsNum, kernel_name_);
-
+  bool ret;
   switch (input_dtype) {
     case kNumberTypeInt8:
       ret = DoLaunch<int8_t>(inputs, outputs);
