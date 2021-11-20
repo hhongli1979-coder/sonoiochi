@@ -85,7 +85,7 @@ const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::Addr
       MS_LOG(EXCEPTION) <<"MatrixSetDiagV3 kernel data type not support.";
       return false;
   }
-  return DoLaunch<T>(inputs, outputs);
+  return MatrixSetDiagV3CPUKernel<T>::DoLaunch(inputs, outputs);
 }
 
 
