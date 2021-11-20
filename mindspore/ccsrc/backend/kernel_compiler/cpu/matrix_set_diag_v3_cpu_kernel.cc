@@ -209,7 +209,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
         }
       }
     };
-    CpuKernelUtils::ParallelFor(sharder_matrix_set_diag_v3, input_numelements);
+    CPUKernelUtils::ParallelFor(sharder_matrix_set_diag_v3, input_numelements);
   }
   return true;
 }
