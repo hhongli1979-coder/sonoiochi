@@ -50,7 +50,7 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   }
 
   auto diagonal_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  auto input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   auto output_data_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
 
   if(diagonal_data_type != input_dtype){
@@ -67,47 +67,25 @@ bool MatrixSetDiagV3CPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &
 const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMatrixSetDiagV3InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatrixSetDiagV3OutputsNum, kernel_name_);
-  bool ret;
+
   switch (input_dtype) {
     case kNumberTypeInt8:
-      ret = DoLaunch<int8_t>(inputs, outputs);
-      break;
     case kNumberTypeInt16:
-      ret = DoLaunch<int16_t>(inputs, outputs);
-      break;
     case kNumberTypeInt32:
-      ret = DoLaunch<int32_t>(inputs, outputs);
-      break;
     case kNumberTypeInt64:
-      ret = DoLaunch<int64_t>(inputs, outputs);
-      break;
     case kNumberTypeUInt8:
-      ret = DoLaunch<uint8_t>(inputs, outputs);
-      break;
     case kNumberTypeUInt16:
-      ret = DoLaunch<uint16_t>(inputs, outputs);
-      break;
     case kNumberTypeUInt32:
-      ret = DoLaunch<uint32_t>(inputs, outputs);
-      break;
     case kNumberTypeUInt64:
-      ret = DoLaunch<uint64_t>(inputs, outputs);
-      break;
     case kNumberTypeFloat64:
-      ret = DoLaunch<double>(inputs, outputs);
-      break;
     case kNumberTypeFloat32:
-      ret = DoLaunch<float>(inputs, outputs);
-      break;
     case kNumberTypeFloat16:
-      ret = DoLaunch<float16>(inputs, outputs);
       break;
     default:
       MS_LOG(EXCEPTION) <<"MatrixSetDiagV3 kernel data type not support.";
-      ret = false;
-      break;
+      return false;
   }
-  return ret;
+  return DoLaunch<T>(inputs, outputs);
 }
 
 
