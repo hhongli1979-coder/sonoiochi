@@ -343,6 +343,7 @@ void AscendDeviceContext::UpdateExecOrder(const KernelGraphPtr &graph) const {
   std::vector<CNodePtr> new_orders;
   auto nodes = graph->execution_order();
   for (const auto &node : nodes) {
+    int a;
     if (node_atomics_.find(node) != node_atomics_.end()) {
       auto atomics = node_atomics_[node];
       (void)std::copy(atomics.begin(), atomics.end(), std::back_inserter(new_orders));
