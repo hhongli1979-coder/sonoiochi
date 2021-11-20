@@ -5027,6 +5027,10 @@ class SpaceToDepth(Primitive):
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE)
         self.block_size = block_size
+        self.add_prim_attr("data_format", data_format)
+
+        
+        
 
 
 class DepthToSpace(PrimitiveWithInfer):
