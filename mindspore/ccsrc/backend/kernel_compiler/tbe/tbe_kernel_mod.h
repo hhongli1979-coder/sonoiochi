@@ -29,6 +29,8 @@ namespace kernel {
 class TbeKernelMod : public AscendKernelMod {
  public:
   explicit TbeKernelMod(KernelPackPtr kernel_pack) : kernel_pack_(std::move(kernel_pack)) {}
+  TbeKernelMod(KernelPackPtr kernel_pack, const AnfNodePtr &anf_node_ptr)
+      : AscendKernelMod(anf_node_ptr), kernel_pack_(std::move(kernel_pack)) {}
   ~TbeKernelMod() override = default;
 
   void SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }

@@ -86,7 +86,7 @@ static KernelGraphPtr CreateKernelGraph() {
   auto kernelptr_first = g->NewCNode(inputs);
   kernelptr_first->set_abstract(y_tensor->ToAbstract());
   auto tbe_kernel_pack_first = std::make_shared<kernel::KernelPack>();
-  auto kernel_mod_first = std::make_shared<kernel::TbeKernelMod>(tbe_kernel_pack_first);
+  auto kernel_mod_first = std::make_shared<kernel::TbeKernelMod>(tbe_kernel_pack_first, kernelptr_first);
   auto kernel_info_first = std::make_shared<device::KernelInfo>();
   kernel_info_first->set_kernel_mod(kernel_mod_first);
   kernelptr_first->set_kernel_info(kernel_info_first);
@@ -116,7 +116,7 @@ static KernelGraphPtr CreateKernelGraph() {
   auto kernelptr_floor = g->NewCNode(inputs);
   kernelptr_floor->set_abstract(y_tensor->ToAbstract());
   auto tbe_kernel_pack_floor = std::make_shared<kernel::KernelPack>();
-  auto kernel_mod_floor = std::make_shared<kernel::TbeKernelMod>(tbe_kernel_pack_floor);
+  auto kernel_mod_floor = std::make_shared<kernel::TbeKernelMod>(tbe_kernel_pack_floor, kernelptr_floor);
   auto kernel_info_floor = std::make_shared<device::KernelInfo>();
   kernel_info_floor->set_kernel_mod(kernel_mod_floor);
   kernelptr_floor->set_kernel_info(kernel_info_floor);

@@ -25,6 +25,7 @@ namespace kernel {
 class AicpuOpKernelMod : public AscendKernelMod {
  public:
   AicpuOpKernelMod();
+  explicit AicpuOpKernelMod(const AnfNodePtr &anf_node_ptr);
   ~AicpuOpKernelMod() override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
@@ -65,7 +66,6 @@ class AicpuOpKernelMod : public AscendKernelMod {
   std::string ext_info_;
   std::vector<int64_t> inputList_;
   std::vector<int64_t> outputList_;
-  AnfNodePtr anf_node_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
