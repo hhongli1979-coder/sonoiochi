@@ -171,7 +171,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
       }
     }
   } else {
-    auto sharder_matrix_set_diag_v3 = [&](size_t start, size_t end) {
+    auto sharder_matrix_set_diag_v3 = [&](int64_t start, int64_t end) {
       if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
         for (int64_t elem = start; elem < end; ++elem) {
           int64_t t = elem % (input_rows * input_columns);
