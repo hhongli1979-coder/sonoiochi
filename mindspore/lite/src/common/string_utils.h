@@ -47,6 +47,8 @@ int WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<
 int GetStringCount(const void *data);
 int GetStringCount(Tensor *tensor);
 uint64_t StringHash64(const char *s, size_t len);
+bool ConvertStrToInt(const std::string &str, int *value);
+std::vector<std::string> SplitString(const std::string &raw_str, const char &delimiter);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_COMMON_STRING_UTIL_H_

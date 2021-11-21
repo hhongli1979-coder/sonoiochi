@@ -282,5 +282,36 @@ uint64_t StringHash64(const char *s, size_t len) {
   return HashLen16(HashLen16(v.first, w.first, mul) + ShiftMix(y) * k0 + z, HashLen16(v.second, w.second, mul) + x,
                    mul);
 }
+
+bool ConvertStrToInt(const std::string &str, int *value) {
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "Value is nullptr";
+    return false;
+  }
+  char *ptr = nullptr;
+  constexpr int kBase = 10;
+  *value = strtol(str.c_str(), &ptr, kBase);
+  return ptr == (str.c_str() + str.size());
+}
+
+std::vector<std::string> SplitString(const std::string &raw_str, const char &delimiter) {
+  if (raw_str.empty()) {
+    MS_LOG(ERROR) << "Input string is empty.";
+    return {};
+  }
+  std::vector<std::string> res;
+  std::string::size_type last_pos = 0;
+  auto cur_pos = raw_str.find(delimiter);
+  while (cur_pos != std::string::npos) {
+    res.push_back(raw_str.substr(last_pos, cur_pos - last_pos));
+    cur_pos++;
+    last_pos = cur_pos;
+    cur_pos = raw_str.find(delimiter, cur_pos);
+  }
+  if (last_pos < raw_str.size()) {
+    res.push_back(raw_str.substr(last_pos, raw_str.size() - last_pos + 1));
+  }
+  return res;
+}
 }  // namespace lite
 }  // namespace mindspore
