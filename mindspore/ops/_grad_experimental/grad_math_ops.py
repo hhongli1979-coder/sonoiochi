@@ -159,3 +159,42 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+
+@bprop_getters.register(P.TridiagonalMatMul)
+def get_bprop_tridiagonal_matmul(self):
+    """Grad definition for 'TridiagonalMatMul' operation"""
+
+    def _leftshift(x):
+        """Shifts next-to-last dimension to the left, adding zero on the right."""
+        pad_op = P.Pad(((0, 1), (0, 0)))
+        return pad_op(x[..., 1:, :])
+
+    def _rightshift(x):
+        """Shifts next-to-last dimension to the right, adding zero on the left."""
+        pad_op = P.Pad(((1, 0), (0, 0)))
+        return pad_op(x[..., :-1, :])
+
+    reduce_sum = P.ReduceSum()
+    expand_dims = P.ExpandDims()
+    reshape = P.Reshape()
+
+    def bprop(superdiag, maindiag, subdiag, rhs, out, grad):
+
+        superdiag_transpose = reshape(superdiag, (3, 1))
+        maindiag_transpose = reshape(maindiag, (3, 1))
+        subdiag_transpose = reshape(subdiag, (3, 1))
+
+        superdiag_grad = reduce_sum(_leftshift(rhs) * grad, -1)
+        maindiag_grad = reduce_sum(rhs * grad, -1)
+        subdiag_grad = reduce_sum(_rightshift(rhs) * grad, -1)
+        rhs_grad = _rightshift(superdiag_transpose * grad) + maindiag_transpose * grad + \
+        _leftshift(subdiag_transpose * grad)
+
+        superdiag_grad = expand_dims(superdiag_grad, -2)
+        maindiag_grad = expand_dims(maindiag_grad, -2)
+        subdiag_grad = expand_dims(subdiag_grad, -2)
+
+        return superdiag_grad, maindiag_grad, subdiag_grad, rhs_grad
+
+    return bprop
