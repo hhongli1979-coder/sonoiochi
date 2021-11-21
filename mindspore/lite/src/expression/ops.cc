@@ -49,6 +49,11 @@ ConvM::ConvM(const ConvConfig &cfg) {
   weight_init_ = cfg.weight_init_;
   Init();
 }
+
+void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {
+  auto data = value_tensors.at(0)->data();
+  weight_.Copy(data->data(), data->size());
+}
 namespace NN {
 Node *Input(const std::vector<int> dims) {
   auto i = new InputM(dims);

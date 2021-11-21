@@ -38,6 +38,7 @@ std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
     expr->Travers([&](EXPR *e, EXPR *itr) {
       graph_->addEdge(itr->id(), e->id());
       common_->vertex_[itr->id()] = itr;
+      return true;
     });
   }
   return graph_->topologicalSort();

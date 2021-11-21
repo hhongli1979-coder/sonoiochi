@@ -38,7 +38,7 @@ class ConvM : public Node {
   explicit ConvM(const ConvConfig &cfg);
   Params weight() { return weight_; }
   std::string weight_init() { return weight_init_; }
-
+  void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
  private:
   void Init() {
     set_primitive(OP_CONV);
@@ -96,6 +96,7 @@ class BiasAddM : public Node {
 class ReshapeM : public Node {
  public:
   ReshapeM() { set_primitive(OP_RESHAPE); }
+  Params shape;
 };
 
 namespace NN {

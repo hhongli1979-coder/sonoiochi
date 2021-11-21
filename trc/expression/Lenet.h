@@ -1,5 +1,6 @@
 #include "src/expression/ops.h"
 #include "src/expression/net.h"
+#include "src/expression/import.h"
 
 using namespace mindspore::lite;
 
@@ -54,4 +55,26 @@ class LenetWithLoss: public Lenet {
   }
   private:
   Node *loss_;
+};
+
+
+class NetWithLoss: public Net {
+  public:
+    NetWithLoss(std::string file_name): Net("NetWithLoss") {
+      Import import;
+      net_ = import.ImportMs(file_name);
+      loss_ = NN::SoftmaxCrossEntropy();
+      REG(loss_);
+      // REG(net_);
+    }
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
+    EXPR *input = inputs[0];
+    EXPR *label = inputs[1];
+    auto x = (*net_)({input});
+    x = (*loss_)({x[0], label});
+    return x;
+}
+private:
+   Node *loss_;
+   Net *net_;
 };

@@ -43,8 +43,7 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
     case mindspore::schema::PrimitiveType_Conv2DFusion: {
       auto conv_node = new ConvM();
       conv_node->SetOpParam(param);
-      auto data = value_tensors.at(0)->data();
-      conv_node->weight().Copy(data->data(), data->size());
+      conv_node->LoadTensors(value_tensors);
       node = conv_node;
     } break;
     case mindspore::schema::PrimitiveType_Activation: {
@@ -77,9 +76,8 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
     case mindspore::schema::PrimitiveType_Reshape: {
       auto OpNode = new ReshapeM();
       OpNode->SetOpParam(param);
-      node=OpNode;
-    }
-    break;
+      node = OpNode;
+    } break;
     default:
       MS_LOG(ERROR) << "primitive " << EnumNamePrimitiveType(cnode->primitive()->value_type()) << " not supported";
       break;
@@ -93,12 +91,13 @@ Net *Import::ImportMs(std::string file_name) {
   infile.open(file_name, std::ios::binary | std::ios::in);
   if (!infile.good()) {
     MS_LOG(ERROR) << "cannot read " << file_name << std::endl;
-    return nullptr;
+    return nullptr;;
   }
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
   infile.seekg(0, std::ios::beg);
-  char *data = new char[length];
+  auto data_ptr = std::make_unique<char[]>(length);
+  char *data = data_ptr.get();
   infile.read(data, length);
   infile.close();
   flatbuffers::Verifier verifier = flatbuffers::Verifier(reinterpret_cast<const uint8_t *>(data), length);
@@ -109,7 +108,7 @@ Net *Import::ImportMs(std::string file_name) {
   } else {
     MS_LOG(INFO) << "verify pass file: " << file_name << "(" << length << ")\n";
   }
-  auto metaGraph = std::unique_ptr<const schema::MetaGraph>(schema::GetMetaGraph(data));
+  auto metaGraph = std::unique_ptr<const schema::MetaGraph>(schema::GetMetaGraph(data_ptr.release()));
   return ImportMs(metaGraph.release());
 }
 
@@ -117,7 +116,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   std::string NetName = "Network";
   if (metaGraph->name() != nullptr)
     NetName = metaGraph->name()->str();
-  Net *net = new Net(NetName);
+  auto net = std::make_unique<Net>(NetName);
   Node *node;
   std::unordered_map<int, EXPR *> outputs;
   // save inputs
@@ -128,6 +127,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     Node *input = NN::Input(dims);
     EXPR *e = input->create("input" + std::to_string(i));
     outputs[tensor_id] = e;
+    net->PushInput(e);
   }
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
     auto Cnode = metaGraph->nodes()->Get(i);
@@ -169,7 +169,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       net->PushOutput(iter->second);
     }
   }
-  return net;
+  return net.release();
 }
 
 }  // namespace lite

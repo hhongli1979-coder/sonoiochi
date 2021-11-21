@@ -30,5 +30,21 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   return exp.MakeMs(output_);
 }
 
+std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
+    if (!output_.empty()) {
+    if (input_.size() != inputs.size()) {
+      MS_LOG(ERROR) << "input size mismatch, should be " << input_.size() << " got " << inputs.size();
+      return {};
+    }
+     for (std::size_t i= 0; i < input_.size(); i++) {
+       *input_[i] = *inputs[i];
+     }
+    } else {
+    MS_LOG(ERROR) << "no network construction function";
+    }
+    return output_;
+  }
+
+
 }  // namespace lite
 }  // namespace mindspore

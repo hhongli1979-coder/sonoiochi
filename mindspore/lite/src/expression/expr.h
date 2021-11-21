@@ -32,13 +32,12 @@ class EXPR {
     id_idx_++;
   }
   static void PrintDot(std::vector<EXPR *> vec);
-  void Travers(std::function<void(EXPR *e, EXPR *itr)> cb);
+  void Travers(std::function<bool(EXPR *e, EXPR *itr)> cb);
   int id() { return id_; }
   std::string name();
   Node *node_;
   std::vector<EXPR *> params_;
   static int ItemCount() { return id_idx_; }
-
  private:
   static int id_idx_;
   int id_;

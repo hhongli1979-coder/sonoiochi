@@ -25,12 +25,13 @@ int EXPR::id_idx_ = 0;
 
 std::string EXPR::name() { return node_->name(); }
 
-void EXPR::Travers(std::function<void(EXPR *e, EXPR *itr)> cb) {
+void EXPR::Travers(std::function<bool(EXPR *e, EXPR *itr)> cb) {
   if (!visited) {
     visited = true;
     for (auto &itr : params_) {
-      cb(this, itr);
+      if (cb(this, itr)) {
       itr->Travers(cb);
+      }
     }
   }
 }
@@ -40,6 +41,7 @@ void EXPR::Clear() {
   for (auto &itr : params_) itr->Clear();
 }
 
+
 void EXPR::PrintDot(std::vector<EXPR *> vec) {
   // std::unordered_map<std::string> lables;
   std::cout << "digraph \"expr\" { " << std::endl;
@@ -47,6 +49,7 @@ void EXPR::PrintDot(std::vector<EXPR *> vec) {
     e->Travers([](EXPR *e, EXPR *itr) {
       std::cout << "\"" << itr->node_->name() << "\"->"
                 << "\"" << e->node_->name() << "\"" << std::endl;
+    return true;
     });
   }
   std::cout << "}" << std::endl;
