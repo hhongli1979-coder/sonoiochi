@@ -50,16 +50,19 @@ MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeInt8)
                         .AddInputAttr(kNumberTypeInt8)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeInt8),
                     MatrixSetDiagV3CPUKernel, int8_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeInt16)
                         .AddInputAttr(kNumberTypeInt16)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeInt16),
                     MatrixSetDiagV3CPUKernel, int16_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
+                        .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeInt32)
                         .AddInputAttr(kNumberTypeInt32)
                         .AddOutputAttr(kNumberTypeInt32),
@@ -68,49 +71,57 @@ MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeInt64)
                         .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeInt64),
                     MatrixSetDiagV3CPUKernel, int64_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeUInt8)
                         .AddInputAttr(kNumberTypeUInt8)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeUInt8),
                     MatrixSetDiagV3CPUKernel, uint8_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeUInt16)
                         .AddInputAttr(kNumberTypeUInt16)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeUInt16),
                     MatrixSetDiagV3CPUKernel, uint16_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeUInt32)
                         .AddInputAttr(kNumberTypeUInt32)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeUInt32),
                     MatrixSetDiagV3CPUKernel, uint32_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeUInt64)
                         .AddInputAttr(kNumberTypeUInt64)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeUInt64),
                     MatrixSetDiagV3CPUKernel, uint64_t);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat16)
                         .AddInputAttr(kNumberTypeFloat16)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeFloat16),
                     MatrixSetDiagV3CPUKernel, float16);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeFloat32)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeFloat32),
                     MatrixSetDiagV3CPUKernel, float);
 MS_REG_CPU_KERNEL_T(MatrixSetDiagV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
                         .AddInputAttr(kNumberTypeFloat64)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeFloat64),
                     MatrixSetDiagV3CPUKernel, double);
 
 }  // namespace kernel
