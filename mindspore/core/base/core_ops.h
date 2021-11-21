@@ -69,6 +69,7 @@ constexpr auto kLpNorm = "LpNorm";
 constexpr auto kSquare = "Square";
 constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
+constexpr auto kIgamma = "Igamma";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -579,7 +580,11 @@ inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite"
 inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
 inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
 inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
+<<<<<<< HEAD
 inline const PrimitivePtr kPrimXdivy = std::make_shared<Primitive>("Xdivy");
+=======
+inline const PrimitivePtr kPrimIgamma = std::make_shared<Primitive>("Igamma");
+>>>>>>> f5f03195a1 (Files)
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
