@@ -34,7 +34,7 @@
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/preprocess/preprocess_param.h"
 #include "tools/converter/quantizer/calibrator.h"
-#include "tools/converter/quantizer/diverg_info.h"
+#include "tools/converter/quantizer/data_distribution.h"
 
 namespace mindspore::lite::quant {
 enum OperationType {
@@ -71,7 +71,7 @@ class FullQuantQuantizer : public Quantizer {
 
   int QuantNode();
 
-  int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DivergInfo> &info,
+  int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                          const PrimitivePtr &primitive, bool is_input, size_t index) const;
 
   int DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight, const PrimitivePtr &primitive,
@@ -81,7 +81,7 @@ class FullQuantQuantizer : public Quantizer {
 
   int CollectDataDistribution(
     const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
-    std::unordered_map<std::string, std::map<int, std::unique_ptr<DivergInfo>>> *diverg_info_map,
+    std::unordered_map<std::string, std::map<int, std::unique_ptr<DataDistribution>>> *diverg_info_map,
     CollectType collect_type);
 
   static int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);

@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DIVERG_INFO_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DIVERG_INFO_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H
 #include <vector>
 #include <utility>
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/quantize_util.h"
 namespace mindspore::lite::quant {
-class DivergInfo {
+class DataDistribution {
  public:
-  DivergInfo() = default;
-  DivergInfo(CNodePtr cnode, int bins, size_t bits, int quant_max, int quant_min,
-             ActivationQuantizedMethod activation_quant_method) {
+  DataDistribution() = default;
+  DataDistribution(CNodePtr cnode, int bins, size_t bits, int quant_max, int quant_min,
+                   ActivationQuantizedMethod activation_quant_method) {
     this->activation_quant_method = activation_quant_method;
     this->cnode = std::move(cnode);
     this->bin_num = bins;
@@ -81,4 +81,4 @@ class DivergInfo {
   float scale_tmp = 0;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DIVERG_INFO_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H

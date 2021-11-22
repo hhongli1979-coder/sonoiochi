@@ -153,7 +153,7 @@ FullQuantQuantizer::~FullQuantQuantizer() {
   delete int8_model_;
 }
 
-int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DivergInfo> &info,
+int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                                            const PrimitivePtr &primitive, bool is_input, size_t index) const {
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
@@ -210,13 +210,9 @@ int FullQuantQuantizer::DoWeightQuant(const std::string &op_name, const AnfNodeP
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
   }
-  auto bit_num_t = bit_num;
-  auto quant_max_t = quant_max;
-  auto quant_min_t = quant_min;
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto status =
-    FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_ALL, quant_max_t, quant_min_t,
-                                bit_num_t, weight_quant_type, kNumberTypeInt8, input_index - 1);
+  auto status = FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_ALL, quant_max,
+                                            quant_min, bit_num, weight_quant_type, kNumberTypeInt8, input_index - 1);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -332,6 +328,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
   if (type_id == kNumberTypeInt8) {
     return RET_CONTINUE;
   }
+  // Only data the data type is fp32 can be quant.
   if (type_id != kNumberTypeFloat32) {
     ret = SetInOutQuantParam(input_node, nullptr, primitive, true, input_index - 1);
     if (ret != RET_OK) {
@@ -348,15 +345,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
         return ret;
       }
     } else {
-      if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
-        if (input_index == FIRST_INPUT + 1) {
-          ret = DoWeightQuant(op_name, input_node, primitive, false, input_index);
-        } else {
-          ret = DoWeightQuant(op_name, input_node, primitive, true, input_index);
-        }
-      } else {
-        ret = DoWeightQuant(op_name, input_node, primitive, true, input_index);
-      }
+      ret = DoWeightQuant(op_name, input_node, primitive, true, input_index);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Do bias quant failed.";
         return ret;
@@ -523,9 +512,6 @@ int FullQuantQuantizer::UpdateDivergeInterval() {
   return RET_OK;
 }
 
-/**
- *  Mark quantifiable nodes
- **/
 int FullQuantQuantizer::PreProcess() {
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
@@ -534,6 +520,7 @@ int FullQuantQuantizer::PreProcess() {
       MS_LOG(ERROR) << " cnode is null";
       return RET_NULL_PTR;
     }
+    //  Mark quantifiable nodes
     if (mindspore::lite::quant::QuantStrategy::CanOpFullQuantized(anode)) {
       auto ret = calibrator_->AddQuantizedOp(cnode);
       if (ret != RET_OK) {
@@ -571,7 +558,7 @@ int FullQuantQuantizer::CheckFp32TensorVec(const std::string &node_name,
 
 int FullQuantQuantizer::CollectDataDistribution(
   const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
-  std::unordered_map<std::string, std::map<int, std::unique_ptr<DivergInfo>>> *diverg_info_map,
+  std::unordered_map<std::string, std::map<int, std::unique_ptr<DataDistribution>>> *diverg_info_map,
   CollectType collect_type) {
   if (diverg_info_map->find(node_name) == diverg_info_map->end()) {
     return true;

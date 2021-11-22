@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "tools/converter/quantizer/diverg_info.h"
+#include "tools/converter/quantizer/data_distribution.h"
 #include <algorithm>
 #include <vector>
 #include <utility>
 namespace mindspore::lite::quant {
-int DivergInfo::RecordMaxMinValue(const std::vector<float> &data) {
+int DataDistribution::RecordMaxMinValue(const std::vector<float> &data) {
   for (float val : data) {
     max = std::max(val, max);
     min = std::min(val, min);
@@ -27,7 +27,7 @@ int DivergInfo::RecordMaxMinValue(const std::vector<float> &data) {
   return RET_OK;
 }
 
-int DivergInfo::RecordMaxMinValueArray(const std::vector<float> &data) {
+int DataDistribution::RecordMaxMinValueArray(const std::vector<float> &data) {
   if (data.empty()) {
     return RET_ERROR;
   }
@@ -42,13 +42,13 @@ int DivergInfo::RecordMaxMinValueArray(const std::vector<float> &data) {
   return RET_OK;
 }
 
-void DivergInfo::UpdateInterval() {
+void DataDistribution::UpdateInterval() {
   auto max_value = std::max(fabs(this->max), fabs(this->min));
   MS_ASSERT(bin_num != 0);
   this->interval = max_value / static_cast<float>(bin_num);
 }
 
-int DivergInfo::UpdateHistogram(const std::vector<float> &data) {
+int DataDistribution::UpdateHistogram(const std::vector<float> &data) {
   for (auto value : data) {
     if (value == 0) {
       continue;
@@ -63,7 +63,7 @@ int DivergInfo::UpdateHistogram(const std::vector<float> &data) {
   return RET_OK;
 }
 
-void DivergInfo::DumpHistogram() {
+void DataDistribution::DumpHistogram() {
   MS_LOG(INFO) << "Print node " << cnode->fullname_with_scope() << " histogram";
   for (float item : this->histogram) {
     std::cout << item << " ";
@@ -71,8 +71,8 @@ void DivergInfo::DumpHistogram() {
   std::cout << std::endl;
 }
 
-void DivergInfo::HandleBinForKL(int quant_bint_nums, int bin_index, std::vector<float> *quantized_histogram,
-                                std::vector<float> *expanded_histogram) {
+void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::vector<float> *quantized_histogram,
+                                      std::vector<float> *expanded_histogram) {
   MS_ASSERT(quantized_histogram != nullptr && expanded_histogram != nullptr);
   MS_ASSERT(quant_bint_nums != 0);
   const float bin_interval = static_cast<float>(bin_index) / static_cast<float>(quant_bint_nums);
@@ -137,7 +137,7 @@ void DivergInfo::HandleBinForKL(int quant_bint_nums, int bin_index, std::vector<
   }
 }
 
-int DivergInfo::ComputeThreshold() {
+int DataDistribution::ComputeThreshold() {
   if (activation_quant_method == MAX_MIN) {
     this->best_T = std::max(fabs(this->max), fabs(this->min));
     MS_LOG(DEBUG) << "using MAX_MIN, T: " << this->best_T;
@@ -195,7 +195,7 @@ int DivergInfo::ComputeThreshold() {
   return RET_OK;
 }
 
-std::pair<CNodePtr, float> DivergInfo::GetScale() {
+std::pair<CNodePtr, float> DataDistribution::GetScale() {
   float max_value = this->best_T;
   float min_value = -max_value;
 
@@ -211,7 +211,7 @@ std::pair<CNodePtr, float> DivergInfo::GetScale() {
   return std::make_pair(this->cnode, scale);
 }
 
-std::pair<CNodePtr, int32_t> DivergInfo::GetZeropoint() {
+std::pair<CNodePtr, int32_t> DataDistribution::GetZeropoint() {
   int zero_point = 0;
   if (quant_min == 0 && quant_max == UINT8_MAX) {
     zero_point = INT8_MAX + 1;
