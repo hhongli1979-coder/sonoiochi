@@ -1751,9 +1751,7 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.float32)), Tensor(np.array([1, 2, 3]).astype(np.float32)),
                         Tensor(np.array([1, 2, 3]).astype(np.float32)),
                         Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))],
-        'desc_bprop': [Tensor(np.array([1, 2, 3]).astype(np.float32)), Tensor(np.array([1, 2, 3]).astype(np.float32)),
-                       Tensor(np.array([1, 2, 3]).astype(np.float32)),
-                       Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))]}),
+        'desc_bprop': [Tensor(np.array([[2, 2, 2], [6, 6, 6], [6, 6, 6]]).astype(np.float32))]}),
 ]
 
 test_case_nn_ops = [
