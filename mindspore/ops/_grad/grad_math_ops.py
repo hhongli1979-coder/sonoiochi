@@ -406,12 +406,12 @@ def get_bprop_mod(self):
 def get_bprop_square(self):
     """Grad definition for `Square` operation."""
     mul_func = P.Mul()
-    fill_func = P.Fill()
+    cast_func = P.Cast()
     dtype = P.DType()
 
     def bprop(x, out, dout):
         temp = mul_func(dout, x)
-        dx = mul_func(fill_func(dtype(temp), shape_op(x), 2.0), temp)
+        dx = mul_func(cast_func(F.scalar_to_tensor(2), dtype(temp)), temp)
         return (dx,)
 
     return bprop
