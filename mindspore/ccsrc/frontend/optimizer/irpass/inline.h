@@ -147,6 +147,7 @@ class InlinerBase : public AnfVisitor {
       if (IsUniqueUse(nullptr, fg, nullptr)) {
         return InlineMove(node, fg, args, inputs);
       } else {
+        MS_LOG(INFO) << "Run InlineClone in inline pass, subgraph number may increase.";
         return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
       }
     }
@@ -158,18 +159,10 @@ class InlinerBase : public AnfVisitor {
       if (ret_node != nullptr) {
         return ret_node;
       }
-    } else {
-      // We don't expand the middle multiple used after block, except the last one.
-      if (GraphHasBranch(fg)) {
-        return nullptr;
-      }
-      // Check if parameters' changed for the first met branch calling.
-      if (fg->has_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK)) {
-        auto param_simplified_caller = SimplifyAfterParameter(fg, node, args);
-        if (param_simplified_caller != nullptr) {
-          return param_simplified_caller;
-        }
-      }
+    } else if (GraphHasBranch(fg)) {
+      // When subgraph has branch, do not perform inline.
+      // Switch with dead node has been simplified before inline.
+      return nullptr;
     }
     // Or, just make a clone for not single used fg.
     MS_LOG(INFO) << "Run InlineClone in inline pass, subgraph number may increase.";
@@ -190,15 +183,6 @@ class InlinerBase : public AnfVisitor {
                                 const std::vector<AnfNodePtr> &inputs) {
     if (use_move_) {
       return InlineMove(node, fg, args, inputs);
-    }
-
-    // The other branch calling the last after block.
-    if (fg->has_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK)) {
-      // Check if parameters' changed.
-      auto param_simplified_caller = SimplifyAfterParameter(fg, node, args);
-      if (param_simplified_caller != nullptr) {
-        return param_simplified_caller;
-      }
     }
     return nullptr;
   }
@@ -281,31 +265,6 @@ class InlinerBase : public AnfVisitor {
                    [&args](size_t i) { return args[i]; });
     return node->func_graph()->NewCNode(node_inputs);
   }
-
-  bool CheckSwitchBranchAbstract(const AbstractBasePtr &branch_abstract) {
-    if (branch_abstract != nullptr && branch_abstract->isa<abstract::AbstractError>()) {
-      auto branch_abstract_value = branch_abstract->GetValueTrack();
-      MS_EXCEPTION_IF_NULL(branch_abstract_value);
-      auto branch_abstract_value_string_imm = branch_abstract_value->cast<StringImmPtr>();
-      if (branch_abstract_value_string_imm != nullptr) {
-        auto branch_abstract_value_string_imm_value = branch_abstract_value_string_imm->value();
-        return branch_abstract_value_string_imm_value == kDeadNodeName ||
-               branch_abstract_value_string_imm_value == kPolyNodeName;
-      }
-    }
-    return false;
-  }
-
-  bool CheckSwitchInputs(const std::vector<AnfNodePtr> &sw_inputs) {
-    auto true_branch_abstract = sw_inputs[kSwitchTrueKernelGraphIndex]->abstract();
-    auto false_branch_abstract = sw_inputs[kSwitchFalseKernelGraphIndex]->abstract();
-    // When branch has dead node or poly node, do not perform inline.
-    if (CheckSwitchBranchAbstract(true_branch_abstract) || CheckSwitchBranchAbstract(false_branch_abstract)) {
-      return true;
-    }
-    return !sw_inputs[1]->isa<ValueNode>() || IsValueNode<tensor::Tensor>(sw_inputs[1]);
-  }
-
   // This is a try-best algorithm to find a graph which may generate branch call.
   // It does not handle high-order function call. For high-orderer call branch, it still may be inlined.
   bool GraphHasBranch(FuncGraphPtr fg) {
@@ -320,10 +279,8 @@ class InlinerBase : public AnfVisitor {
         if (sw_inputs.size() != 4) {
           MS_LOG(EXCEPTION) << "switch inputs should be 4";
         }
-        if (CheckSwitchInputs(sw_inputs)) {
-          has_branch = true;
-          break;
-        }
+        has_branch = true;
+        break;
       } else if (IsCNodeGraph(item)) {
         auto cinputs = item->cast<CNodePtr>()->inputs();
         if (cinputs.size() < 1) {
