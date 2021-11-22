@@ -515,14 +515,9 @@ int FullQuantQuantizer::QuantNode() {
 }
 
 int FullQuantQuantizer::UpdateDivergeInterval() {
-  auto ret = this->calibrator_->UpdateDivergInterval(this->calibrator_->GetInputDivergInfo());
+  auto ret = this->calibrator_->UpdateDivergInterval();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Update input diverge interval failed.";
-    return ret;
-  }
-  ret = this->calibrator_->UpdateDivergInterval(this->calibrator_->GetOutputDivergInfo());
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Update output diverge interval failed.";
     return ret;
   }
   return RET_OK;
@@ -534,12 +529,12 @@ int FullQuantQuantizer::UpdateDivergeInterval() {
 int FullQuantQuantizer::PreProcess() {
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    AnfNodePtr anf = cnode->cast<AnfNodePtr>();
-    if (anf == nullptr) {
+    auto anode = cnode->cast<AnfNodePtr>();
+    if (anode == nullptr) {
       MS_LOG(ERROR) << " cnode is null";
       return RET_NULL_PTR;
     }
-    if (mindspore::lite::quant::QuantStrategy::CanOpFullQuantized(anf)) {
+    if (mindspore::lite::quant::QuantStrategy::CanOpFullQuantized(anode)) {
       auto ret = calibrator_->AddQuantizedOp(cnode);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Add Quantized Op failed.";
@@ -602,25 +597,13 @@ int FullQuantQuantizer::DoInference() {
       if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
         return true;
       }
-      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, beforeOutputs) != RET_OK) {
-        return true;
-      }
-      bool is_init = beforeInputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
-      if (is_init) {
-        for (size_t i = 1; i < beforeInputs.size(); i++) {
-          if (beforeInputs.at(i)->data_type() != kNumberTypeFloat32 || beforeInputs.at(i)->IsConst()) {
-            continue;
-          }
-          auto input_diverg = std::make_unique<DivergInfo>();
-          MS_CHECK_TRUE_MSG(input_diverg != nullptr, false, "input_diverg is nullptr.");
-          *input_diverg = *((*diverg_info_map)[callParam.node_name][0]);
-          (*diverg_info_map)[callParam.node_name].push_back(std::move(input_diverg));
-        }
-      }
-      for (size_t i = 0; i < (*diverg_info_map)[callParam.node_name].size(); i++) {
+      for (size_t i = 0; i < beforeInputs.size(); i++) {
         auto tensor = beforeInputs[i];
+        if (tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
+          continue;
+        }
         MS_CHECK_TRUE_MSG(tensor != nullptr, false, "tensor is nullptr.");
-        const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
+        const auto *tensor_data = static_cast<const float *>(tensor->data());
         MS_CHECK_TRUE_MSG(tensor_data != nullptr, false, "tensor_data is nullptr.");
         size_t elem_count = tensor->ElementsNum();
         MS_CHECK_GT(elem_count, 0, false);
@@ -641,25 +624,18 @@ int FullQuantQuantizer::DoInference() {
       if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, afterOutputs) != RET_OK) {
         return true;
       }
-      bool is_init = afterOutputs.size() > 1 && (*diverg_info_map)[callParam.node_name].size() == 1;
-      if (is_init) {
-        for (size_t i = 1; i < afterOutputs.size(); i++) {
-          auto output_diverg = std::make_unique<DivergInfo>();
-          CHECK_NULL_RETURN(output_diverg);
-          *output_diverg = *((*diverg_info_map)[callParam.node_name][0]);
-          (*diverg_info_map)[callParam.node_name].push_back(std::move(output_diverg));
+      for (size_t i = 0; i < afterOutputs.size(); i++) {
+        auto tensor = afterOutputs[i];
+        if (tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
+          continue;
         }
-      }
-      size_t output_i = 0;
-      for (const auto &tensor : afterOutputs) {
-        const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
+        const auto *tensor_data = static_cast<const float *>(tensor->data());
         CHECK_NULL_RETURN(tensor_data);
         size_t elem_count = tensor->ElementsNum();
         MS_CHECK_GT(elem_count, 0, false);
         vector<float> data(tensor_data, tensor_data + elem_count);
-        auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][output_i]);
+        auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][i]);
         MS_CHECK_TRUE_MSG(ret == RET_OK, false, "Record MaxMinValue failed!");
-        output_i++;
       }
       return true;
     };
@@ -872,7 +848,7 @@ int FullQuantQuantizer::CollectDataFrequency() {
         if (tensor->data_type() != kNumberTypeFloat32 || tensor->IsConst()) {
           continue;
         }
-        const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
+        const auto *tensor_data = static_cast<const float *>(tensor->data());
         MS_ASSERT(tensor_data != nullptr);
         size_t elem_count = tensor->ElementsNum();
         MS_CHECK_GT(elem_count, 0, false);
@@ -898,7 +874,7 @@ int FullQuantQuantizer::CollectDataFrequency() {
       int output_i = 0;
       // all outputs are same dtype.
       for (const auto &tensor : after_outputs) {
-        const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
+        const auto *tensor_data = static_cast<const float *>(tensor->data());
         MS_ASSERT(tensor_data != nullptr);
         size_t elem_count = tensor->ElementsNum();
         MS_CHECK_GT(elem_count, 0, false);
@@ -944,7 +920,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   // anf -- fb
   flags.commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
   MS_LOG(INFO) << "start create session";
-  auto sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum(), false);
+  auto sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
   fp32_session_ = sm.session;
   fp32_model_ = sm.model;
   if (fp32_session_ == nullptr || fp32_model_ == nullptr) {
@@ -995,7 +971,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     // init in8 session
     MS_LOG(INFO) << "create quant session";
     flags.commonQuantParam.quant_type = schema::QuantType_QUANT_ALL;
-    int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum(), false);
+    int8_sm = CreateSessionByFuncGraph(func_graph, flags, calibrator_->GetThreadNum());
     int8_session_ = int8_sm.session;
     int8_model_ = int8_sm.model;
     if (int8_session_ == nullptr || int8_model_ == nullptr) {
@@ -1074,8 +1050,7 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
         size_t elem_count = tensor->ElementsNum();
         MS_CHECK_GT(elem_count, 0, false);
         std::vector<float> fp32_op_input(elem_count);
-        auto ret =
-          memcpy_s(fp32_op_input.data(), fp32_op_input.size() * sizeof(float), tensor->MutableData(), tensor->Size());
+        auto ret = memcpy_s(fp32_op_input.data(), fp32_op_input.size() * sizeof(float), tensor->data(), tensor->Size());
         if (ret != EOK) {
           MS_LOG(ERROR) << "memcpy error: " << ret;
           return false;
@@ -1122,8 +1097,7 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
           return false;
         }
 
-        auto ret =
-          memcpy_s(tensor->MutableData(), tensor->Size(), quant_datas.data(), quant_datas.size() * sizeof(int8_t));
+        auto ret = memcpy_s(tensor->data(), tensor->Size(), quant_datas.data(), quant_datas.size() * sizeof(int8_t));
         if (ret != EOK) {
           MS_LOG(ERROR) << "memcpy error: " << ret;
           return false;
@@ -1158,7 +1132,7 @@ KernelCallBack FullQuantQuantizer::GetInt8AfterCallBack() {
         MS_LOG(ERROR) << "unexpected tensor type: " << tensor->data_type();
         return false;
       }
-      const int8_t *tensor_data = static_cast<int8_t *>(tensor->MutableData());
+      const int8_t *tensor_data = static_cast<int8_t *>(tensor->data());
       size_t elem_count = tensor->ElementsNum();
       MS_CHECK_GT(elem_count, 0, false);
       auto shapes = tensor->shape();
@@ -1226,7 +1200,7 @@ KernelCallBack FullQuantQuantizer::GetFloatAfterCallBack() {
       }
       auto tensor = afterOutputs[0];
       MS_ASSERT(tensor != nullptr);
-      const auto *tensor_data = static_cast<const float *>(tensor->MutableData());
+      const auto *tensor_data = static_cast<const float *>(tensor->data());
       size_t elem_count = tensor->ElementsNum();
       MS_CHECK_GT(elem_count, 0, false);
       auto shapes = tensor->shape();
