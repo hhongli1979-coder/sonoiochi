@@ -178,12 +178,13 @@ def get_bprop_tridiagonal_matmul(self):
     reduce_sum = P.ReduceSum()
     expand_dims = P.ExpandDims()
     reshape = P.Reshape()
+    size = P.Size()
 
     def bprop(superdiag, maindiag, subdiag, rhs, out, grad):
 
-        superdiag_transpose = reshape(superdiag, (3, 1))
-        maindiag_transpose = reshape(maindiag, (3, 1))
-        subdiag_transpose = reshape(subdiag, (3, 1))
+        superdiag_transpose = reshape(superdiag, (size(superdiag), 1))
+        maindiag_transpose = reshape(maindiag, (size(maindiag), 1))
+        subdiag_transpose = reshape(subdiag, (size(subdiag), 1))
 
         superdiag_grad = reduce_sum(_leftshift(rhs) * grad, -1)
         maindiag_grad = reduce_sum(rhs * grad, -1)
