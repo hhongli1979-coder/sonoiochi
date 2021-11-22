@@ -23,7 +23,7 @@ import inspect
 import types
 from dataclasses import is_dataclass
 from textwrap import dedent
-
+import numpy
 import asttokens
 
 from mindspore import Tensor
@@ -32,6 +32,7 @@ from mindspore import nn
 from mindspore import ops
 from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.dtype import pytype_to_dtype
+import mindspore.numpy as mnp
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import parse_object_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 
@@ -523,6 +524,11 @@ def eval_script(exp_str, params):
         raise e
     if obj is None:
         raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
+    # If obj is numpy object, replace with numpy object in mindspore.
+    if isinstance(obj, numpy.ndarray):
+        return mnp.asarray(obj.tolist())
+    if isinstance(obj, numpy.dtype):
+        return pytype_to_dtype(obj)
     if isinstance(obj, set):
         obj = tuple(obj)
     return obj
