@@ -252,7 +252,7 @@ class _LayerNorm(Cell):
             strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
         Examples:
             >>> import mindspore
-            >>> net = mindspore.parallel.nn.transformer.LayerNorm(normalized_shape=(1024, 10))
+            >>> net = mindspore.blocks.transformers.transformer.LayerNorm(normalized_shape=(1024, 10))
             >>> net.shard(((10, 2, 1),))
         """
         if self.is_self_defined:
@@ -462,7 +462,7 @@ class FixedSparseAttention(nn.Cell):
     Examples:
         >>> import numpy as np
         >>> from mindspore import dtype as mstype
-        >>> from mindspore.parallel.nn import FixedSparseAttention
+        >>> from mindspore.blocks.transformers import FixedSparseAttention
         >>> from mindspore import Tensor
         >>> model = FixedSparseAttention(batch_size=2,
         ...                              num_heads=8,

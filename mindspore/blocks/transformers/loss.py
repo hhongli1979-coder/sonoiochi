@@ -22,7 +22,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
 from mindspore.nn.loss.loss import _check_is_tensor
-from mindspore.parallel.nn.layers import _check_input_dtype, _check_input_shape
+from mindspore.blocks.transformers.layers import _check_input_dtype, _check_input_shape
 from .op_parallel_config import default_dpmp_config, OpParallelConfig
 
 __all__ = ["CrossEntropyLoss"]
@@ -51,7 +51,7 @@ class CrossEntropyLoss(Cell):
     Examples:
         >>> import numpy as np
         >>> from mindspore import dtype as mstype
-        >>> from mindspore.parallel.nn import CrossEntropyLoss
+        >>> from mindspore.blocks.transformers import CrossEntropyLoss
         >>> from mindspore import Tensor
         >>> loss = CrossEntropyLoss()
         >>> logits = Tensor(np.array([[3, 5, 6, 9, 12, 33, 42, 12, 32, 72]]), mstype.float32)
