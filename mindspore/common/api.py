@@ -191,11 +191,11 @@ class _MindsporeFunctionExecutor:
         phase = generate_name + '.' + str(key)
         if phase not in ms_compile_cache.keys():
             if self.obj is None:
-                is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "",
+                is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "", {},
                                                           self.enable_tuple_broaden)
             else:
                 is_compile = self._graph_executor.compile(self.obj, args_list, phase, True, "",
-                                                          self.enable_tuple_broaden)
+                                                          self.obj.parameters_dict(), self.enable_tuple_broaden)
             if not is_compile:
                 raise RuntimeError("Executor compile failed.")
             if context.get_context("enable_ge"):
@@ -559,7 +559,8 @@ class _CellGraphExecutor:
         enable_debug_runtime = context.get_context("enable_debug_runtime")
         enable_ge = context.get_context("enable_ge")
         use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-        result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name, self.enable_tuple_broaden)
+        result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name, obj.parameters_dict(),
+                                              self.enable_tuple_broaden)
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
