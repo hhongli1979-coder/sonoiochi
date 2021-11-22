@@ -29,9 +29,9 @@ using mindspore::schema::PrimitiveType_ScatterNd;
 
 namespace mindspore::kernel {
 namespace {
-constexpr int kScatterShapeIndex = 0;
-constexpr int kScatterIndicesIndex = 1;
-constexpr int kScatterUpdateIndex = 2;
+constexpr int kScatterShapeIndex = 2;
+constexpr int kScatterIndicesIndex = 0;
+constexpr int kScatterUpdateIndex = 1;
 }  // namespace
 int ScatterNDCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_3D);

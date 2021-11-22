@@ -24,11 +24,11 @@ int ScatterNdInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     return check_ret;
   }
 
-  const TensorC *shape = inputs[0];
+  const TensorC *shape = inputs[2];
   if (shape->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
-  const TensorC *update = inputs[2];
+  const TensorC *update = inputs[1];
   TensorC *output = outputs[0];
 
   SetDataTypeFormat(output, update);
