@@ -53,8 +53,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   std::cout << "here infer type";
   MS_EXCEPTION_IF_NULL(primitive);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt64, kInt32,
-                                        kInt16, kInt8, kUInt8, kUInt16, kUInt32, kUInt64};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt64, kInt32,
+                                        kInt16, kInt8, kUInt8, kUInt16, kUInt32};
   if (input_args.size() == 0) {
     TypePtr weights_empty_type = kFloat32;
     return weights_empty_type;
