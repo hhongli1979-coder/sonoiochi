@@ -12,3 +12,6 @@ pycocotools >= 2.0.2        # for st test
 tables >= 3.6.1             # for st test
 easydict >= 1.9             # for st test
 psutil >= 5.7.0
+
+
+and whatever you are trying to put in
