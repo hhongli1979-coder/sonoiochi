@@ -224,11 +224,11 @@ void CPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) 
   }
 }
 
-KernelGraphPtr CPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+KernelGraphPtr CPUSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const OpGraphCacheKey &key,
                                        const std::vector<tensor::TensorPtr> &input_tensors,
                                        const std::vector<int64_t> &tensors_mask) {
   // Check if the graph cache exists.
-  auto it = run_op_graphs_.find(graph_info);
+  auto it = run_op_graphs_.find(key);
   if (it != run_op_graphs_.end()) {
     return it->second;
   }
@@ -241,7 +241,7 @@ KernelGraphPtr CPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const Graph
   BuildKernel(kernel_graph.get());
   auto enable_op_graph_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_op_graph_cache) {
-    run_op_graphs_[graph_info] = kernel_graph;
+    run_op_graphs_[key] = kernel_graph;
   }
   return kernel_graph;
 }
@@ -273,18 +273,20 @@ void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, Kern
   }
 }
 
-void CPUSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+void CPUSession::RunOpImplOrigin(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                  std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                                  const std::vector<int64_t> &tensors_mask) {
-  RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+  RunOpImpl(op_run_info, input_tensors, outputs, tensors_mask);
 }
 
-void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                           std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                           const std::vector<int64_t> &tensors_mask) {
+void CPUSession::RunOpImpl(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                           VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &kernel_graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  size_t hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, *input_tensors, tensors_mask);
+  OpGraphCacheKey key{hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                      op_run_info->primitive};
+  const auto &kernel_graph = BuildOpImpl(op_run_info, key, *input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, input_tensors);
   // Remove reorder after PS feature finish adapting push/pull in auto_monad.
   auto execution_order = kernel_graph->execution_order();

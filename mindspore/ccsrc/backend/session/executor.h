@@ -115,8 +115,7 @@ class RunOpTask : public Task {
   RunOpTask() { type_ = kRunOp; }
   ~RunOpTask() override = default;
   void Run() override;
-  OpRunInfo *op_run_info_{nullptr};
-  GraphInfo graph_info_;
+  OpRunInfoPtr op_run_info_{nullptr};
   std::vector<tensor::TensorPtr> *input_tensors_{nullptr};
   VectorRef outputs_;
   std::vector<int64_t> tensors_mask_;
@@ -162,9 +161,8 @@ class Executor {
                 VectorRef *outputs);
   void RunGraphAsync(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
-  void RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-             std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-             const std::vector<int64_t> &tensors_mask);
+  void RunOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+             VectorRef *outputs, const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
   bool CreateCommGroup(const std::string &group_name, const std::vector<uint32_t> &ranks);

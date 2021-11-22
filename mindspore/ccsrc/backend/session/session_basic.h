@@ -37,7 +37,6 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "runtime/hardware/device_context.h"
-#include "backend/session/pynative_task_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -57,6 +56,19 @@ using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
 struct OpRunInfo {
+  OpRunInfo() = default;
+  ~OpRunInfo() = default;
+  OpRunInfo(std::string op_name, PrimitivePtr prim, AbstractBasePtr abs, bool dynamic_shape, bool auto_mixed_precision,
+            std::string next_op_name, size_t next_input_index, size_t input_hash_value)
+      : op_name(std::move(op_name)),
+        primitive(std::move(prim)),
+        abstract(std::move(abs)),
+        is_dynamic_shape(dynamic_shape),
+        is_auto_mixed_precision(auto_mixed_precision),
+        next_op_name(std::move(next_op_name)),
+        next_input_index(next_input_index),
+        input_hash(input_hash_value) {}
+
   std::string op_name;
   PrimitivePtr primitive;
   AbstractBasePtr abstract;
@@ -69,7 +81,9 @@ struct OpRunInfo {
 #else
   size_t next_input_index = 0;
 #endif
+  size_t input_hash = 0;
 };
+using OpRunInfoPtr = std::shared_ptr<OpRunInfo>;
 
 struct InputTensorInfo {
   std::vector<tensor::TensorPtr> input_tensors;
@@ -90,6 +104,55 @@ struct GraphOutputInfo {
 
 class Executor;
 
+struct OpGraphCacheKey {
+  size_t hash_value;
+  abstract::BaseShapeWeakPtr out_shape;
+  uint64_t prim_id;
+  PrimitiveWeakPtr prim;
+};
+
+struct OpGraphCacheKeyHasher {
+  size_t operator()(const OpGraphCacheKey &key) const {
+    return hash_combine(key.hash_value, std::hash<size_t>{}(key.prim.lock()->attrs().size()));
+  }
+};
+
+struct OpGraphCacheKeyEqual {
+  bool operator()(const OpGraphCacheKey &lk, const OpGraphCacheKey &rk) const {
+    if (lk.prim_id != rk.prim_id) {
+      return false;
+    }
+    auto l_prim = lk.prim.lock();
+    auto r_prim = rk.prim.lock();
+    if (l_prim == nullptr || r_prim == nullptr) {
+      return true;
+    }
+    const auto &l_attrs = l_prim->attrs();
+    const auto &r_attrs = r_prim->attrs();
+    auto all_equal =
+      std::all_of(l_attrs.begin(), l_attrs.end(), [&r_attrs](const std::pair<std::string, ValuePtr> &item) {
+        auto it = r_attrs.find(item.first);
+        if (it == r_attrs.end()) {
+          return false;
+        }
+        if (item.second == it->second) {
+          return true;
+        }
+        return *item.second == *it->second;
+      });
+    if (!all_equal) {
+      return false;
+    }
+    auto l_shape = lk.out_shape.lock();
+    auto r_shape = rk.out_shape.lock();
+    if (l_shape == nullptr || r_shape == nullptr) {
+      return true;
+    }
+    return l_shape->ToString() == r_shape->ToString();
+  }
+};
+using OpGraphCache = std::unordered_map<OpGraphCacheKey, KernelGraphPtr, OpGraphCacheKeyHasher, OpGraphCacheKeyEqual>;
+
 class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
  public:
   SessionBasic() : context_(nullptr), summary_callback_(nullptr), device_id_(0) {
@@ -108,7 +171,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void BuildGraph(GraphId graphId);
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  void RunOp(OpRunInfo *, const GraphInfo &, std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
+  void RunOp(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
              const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
 
@@ -149,7 +212,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   KernelGraphPtr GetGraph(GraphId graph_id) const;
   void ClearGraph();
   // create a single run op graph
-  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfo &op_run_info,
+  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfoPtr &op_run_info,
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int64_t> &tensors_mask, bool is_ascend = false);
   void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
@@ -230,15 +293,14 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                 const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {}
   virtual void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {}
   void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  virtual KernelGraphPtr BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  virtual KernelGraphPtr BuildOpImpl(const OpRunInfoPtr &op_run_info, const OpGraphCacheKey &key,
                                      const std::vector<tensor::TensorPtr> &input_tensors,
                                      const std::vector<int64_t> &tensors_mask) {
     return nullptr;
   }
-  virtual void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                         std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                         const std::vector<int64_t> &tensors_mask) {}
-  virtual void RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+  virtual void RunOpImpl(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                         VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {}
+  virtual void RunOpImplOrigin(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                                const std::vector<int64_t> &tensors_mask) {}
   void RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
@@ -267,7 +329,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
-  void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
+
+  void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, const OpRunInfoPtr &op_run_info) const;
 #ifndef ENABLE_SECURITY
   void Summary(KernelGraph *graph);
 #endif
@@ -275,8 +338,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
   // Generate graph info for a single op graph
-  GraphInfo GetSingleOpGraphInfo(const CNodePtr &kernel, const std::vector<tensor::TensorPtr> &input_tensors);
-  void GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info);
+  void GetSingleOpRunInfo(const CNodePtr &cnode, const OpRunInfoPtr &run_info);
   tensor::TensorPtr GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index);
   tensor::TensorPtr GetParameterOutputTensor(const AnfNodePtr &node,
                                              const std::map<AnfNodePtr, size_t> &parameter_index,
@@ -318,7 +380,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   std::map<uint32_t, std::vector<std::shared_ptr<device::Bucket>>> bucket_map_;
   std::map<uint32_t, uint32_t> free_bucket_id_map_;
   std::unordered_map<GraphId, std::shared_ptr<KernelGraph>> graphs_;
-  std::unordered_map<GraphInfo, std::shared_ptr<KernelGraph>> run_op_graphs_;
+  OpGraphCache run_op_graphs_;
   std::unordered_map<FuncGraph *, KernelGraphPtr> front_backend_graph_map_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> partial_parameters_map_;
   std::unordered_map<AnfNodePtr, std::string> partial_target_map_;
@@ -340,5 +402,8 @@ using NamedSummaryOutputs = std::map<std::string, std::pair<AnfNodePtr, int>>;
 void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
                        const std::vector<CNodePtr> &execution_order);
 uint32_t GetRankId();
+size_t PynativeHashkey(const session::OpRunInfoPtr &OpRunInfo, const AbstractBasePtr &abstract,
+                       const std::vector<tensor::TensorPtr> &input_tensors,
+                       const std::vector<int64_t> &input_tensors_mask);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_SESSION_BASIC_H

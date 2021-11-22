@@ -35,6 +35,7 @@ namespace mindspore {
 namespace abstract {
 class BaseShape;
 using BaseShapePtr = std::shared_ptr<BaseShape>;
+using BaseShapeWeakPtr = std::weak_ptr<BaseShape>;
 using BaseShapePtrList = std::vector<BaseShapePtr>;
 
 /// \brief BaseShape defines the basic virtual class of NoShape and Shape classes.

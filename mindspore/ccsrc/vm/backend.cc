@@ -179,7 +179,7 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
   PushInputTensor(args[position], input_tensor);
 }
 
-void UpdateOutputAbstract(const KernelGraphPtr &kernel_graph, OpRunInfo *op_run_info) {
+void UpdateOutputAbstract(const KernelGraphPtr &kernel_graph, const OpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &kernels = kernel_graph->execution_order();
@@ -490,8 +490,7 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
   }
 }
 
-const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                                             const std::vector<int64_t> *tensors_mask,
+const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfoPtr &op_run_info, const std::vector<int64_t> *tensors_mask,
                                              std::vector<tensor::TensorPtr> *input_tensors) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   // Get the device context.
@@ -501,10 +500,13 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   device_context->Initialize();
 
   bool single_op_cache_hit = true;
-  auto graph_id = graph_compiler_->CompileGraph(op_run_info, graph_info, tensors_mask, input_tensors,
-                                                &single_op_cache_hit, device_context);
+  size_t hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, *input_tensors, *tensors_mask);
+  session::OpGraphCacheKey key{hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                               op_run_info->primitive};
+  auto graph_id =
+    graph_compiler_->CompileGraph(op_run_info, key, tensors_mask, input_tensors, &single_op_cache_hit, device_context);
   // The actor set name: graph_id + single operator name.
-  std::string actor_info = std::to_string(graph_id) + "_" + op_run_info.op_name;
+  std::string actor_info = std::to_string(graph_id) + "_" + op_run_info->op_name;
   if (single_op_cache_hit) {
     auto iter = actor_to_graph_compiler_info_.find(actor_info);
     if (iter == actor_to_graph_compiler_info_.end()) {
@@ -514,7 +516,8 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   }
 
   graph_info_to_device_context_.clear();
-  graph_info_to_device_context_[graph_info] = device_context;
+
+  graph_info_to_device_context_[key] = device_context;
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -806,16 +809,14 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       VectorRef op_outputs;
 
       if (!AnfAlgo::IsControlOpExecInBackend(kernel)) {
-        OpRunInfo op_run_info;
-        GraphInfo graph_info;
+        OpRunInfoPtr op_run_info = std::make_shared<session::OpRunInfo>();
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
-        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
-                                                        &graph_info);
+        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, op_run_info);
 
-        const ActorInfo &actor_info = CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask,
-                                                   &input_tensor_info.input_tensors);
-        RunGraph(actor_info, &op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
+        const ActorInfo &actor_info =
+          CompileGraph(op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
+        RunGraph(actor_info, op_run_info, &input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors,
                  &op_outputs);
       } else {
         RunControlOperator(graph_compiler_, graph, kernel, op_output_map, parameter_index, inputs[graph_index],
@@ -1092,7 +1093,7 @@ void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const Kernel
   actor_to_graph_compiler_info_.erase(actor_info);
 }
 
-void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, const session::OpRunInfoPtr &op_run_info,
                              const std::vector<int64_t> *tensors_mask,
                              const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(input_tensors);

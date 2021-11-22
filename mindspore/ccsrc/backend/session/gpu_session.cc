@@ -645,12 +645,12 @@ void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const
   }
 }
 
-KernelGraphPtr GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+KernelGraphPtr GPUSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const OpGraphCacheKey &key,
                                        const std::vector<tensor::TensorPtr> &input_tensors,
                                        const std::vector<int64_t> &tensors_mask) {
   // Check if the graph cache exists.
-  auto it = run_op_graphs_.find(graph_info);
-  if (it != run_op_graphs_.end() && kOpCacheBlackList.find(op_run_info.op_name) == kOpCacheBlackList.end()) {
+  auto it = run_op_graphs_.find(key);
+  if (it != run_op_graphs_.end() && kOpCacheBlackList.find(op_run_info->op_name) == kOpCacheBlackList.end()) {
     return it->second;
   }
 
@@ -665,23 +665,25 @@ KernelGraphPtr GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const Graph
   BuildKernel(kernel_graph);
   auto enable_op_graph_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_op_graph_cache) {
-    run_op_graphs_[graph_info] = kernel_graph;
+    run_op_graphs_[key] = kernel_graph;
   }
   return kernel_graph;
 }
 
-void GPUSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+void GPUSession::RunOpImplOrigin(const OpGraphCacheKey &key, const OpRunInfoPtr &op_run_info,
                                  std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                                  const std::vector<int64_t> &tensors_mask) {
-  RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
+  RunOpImpl(op_run_info, input_tensors, outputs, tensors_mask);
 }
 
-void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
-                           std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                           const std::vector<int64_t> &tensors_mask) {
+void GPUSession::RunOpImpl(const OpRunInfoPtr &op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                           VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &kernel_graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  size_t hash_value = PynativeHashkey(op_run_info, op_run_info->abstract, *input_tensors, tensors_mask);
+  OpGraphCacheKey key{hash_value, op_run_info->abstract->BuildShape(), op_run_info->primitive->id(),
+                      op_run_info->primitive};
+  const auto &kernel_graph = BuildOpImpl(op_run_info, key, *input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, input_tensors);
   // wait for allreduce
   for (auto &tensor : *input_tensors) {
@@ -690,8 +692,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
       tensor->WaitDevice();
     }
   }
-  // run op
-  MS_EXCEPTION_IF_NULL(kernel_graph);
+  // Run op
   RunOpRemoveNopNode(kernel_graph);
   RunOpAllocateMemory(*input_tensors, kernel_graph.get());
   RunOpGenKernelEvent(kernel_graph.get());
@@ -707,7 +708,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   }
   RunOpClearMemory(kernel_graph.get());
   if (kOpCacheBlackList.find(op_run_info->op_name) != kOpCacheBlackList.end()) {
-    run_op_graphs_.erase(graph_info);
+    run_op_graphs_.erase(key);
   }
 }
 

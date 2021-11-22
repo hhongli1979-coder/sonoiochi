@@ -24,38 +24,41 @@
 
 namespace mindspore::pynative {
 struct AbsCacheKey {
-  std::string prim_name_;
   size_t prim_hash_value_;
-  std::unordered_map<std::string, ValuePtr> prim_attrs_;
+  uint64_t prim_id_;
+  PrimitiveWeakPtr prim_;
 };
 
 struct AbsCacheKeyHasher {
-  size_t operator()(const AbsCacheKey &key) const { return key.prim_hash_value_; }
+  size_t operator()(const AbsCacheKey &key) const {
+    return hash_combine(key.prim_hash_value_, std::hash<size_t>{}(key.prim_.lock()->attrs().size()));
+  }
 };
 
 struct AbsCacheKeyEqual {
   bool operator()(const AbsCacheKey &lk, const AbsCacheKey &rk) const {
-    if (lk.prim_attrs_.size() != rk.prim_attrs_.size()) {
-      return false;
+    if (lk.prim_id_ == rk.prim_id_) {
+      return true;
     }
-    if (lk.prim_name_ != rk.prim_name_) {
-      return false;
+    auto l_prim = lk.prim_.lock();
+    auto r_prim = rk.prim_.lock();
+    if (l_prim == nullptr || r_prim == nullptr) {
+      return true;
     }
-
-    auto all = std::all_of(lk.prim_attrs_.begin(), lk.prim_attrs_.end(),
-                           [&rk](const std::pair<std::string, ValuePtr> &item) -> bool {
-                             auto iter = rk.prim_attrs_.find(item.first);
-                             if (iter == rk.prim_attrs_.end()) {
-                               return false;
-                             }
-                             if (item.second == iter->second) {
-                               return true;
-                             }
-                             MS_EXCEPTION_IF_NULL(item.second);
-                             MS_EXCEPTION_IF_NULL(iter->second);
-                             return *item.second == *iter->second;
-                           });
-    return all;
+    const auto &l_attrs = l_prim->attrs();
+    const auto &r_attrs = r_prim->attrs();
+    auto all_equal =
+      std::all_of(l_attrs.begin(), l_attrs.end(), [&r_attrs](const std::pair<std::string, ValuePtr> &item) {
+        auto it = r_attrs.find(item.first);
+        if (it == r_attrs.end()) {
+          return false;
+        }
+        if (item.second == it->second) {
+          return true;
+        }
+        return *item.second == *it->second;
+      });
+    return all_equal;
   }
 };
 

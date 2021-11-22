@@ -35,7 +35,7 @@
 
 namespace mindspore {
 namespace compile {
-using OpRunInfo = session::OpRunInfo;
+using OpRunInfoPtr = session::OpRunInfoPtr;
 using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
@@ -109,15 +109,14 @@ class MindRTBackend : public Backend {
   const ActorInfo &CompileGraphs(const FuncGraphPtr &root_graph);
 
   // Compile single op kernel graph in the pyNative mode.
-  const ActorInfo &CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                                const std::vector<int64_t> *tensors_mask,
+  const ActorInfo &CompileGraph(const OpRunInfoPtr &op_run_info, const std::vector<int64_t> *tensors_mask,
                                 std::vector<tensor::TensorPtr> *input_tensors);
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
   // Run Graph in the pyNative mode.
-  void RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info, const std::vector<int64_t> *tensors_mask,
+  void RunGraph(const ActorInfo &actor_info, const OpRunInfoPtr &op_run_info, const std::vector<int64_t> *tensors_mask,
                 const std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs);
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit();
@@ -160,7 +159,9 @@ class MindRTBackend : public Backend {
   std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
   // Funcgraph will be cut into multiple kernel graphs, and the map is used to save the correspondence.
   std::map<FuncGraphPtr, std::vector<GraphId>> func_graph_to_kernel_graph_ids_;
-  std::map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
+  std::unordered_map<session::OpGraphCacheKey, DeviceContext *, session::OpGraphCacheKeyHasher,
+                     session::OpGraphCacheKeyEqual>
+    graph_info_to_device_context_;
   std::vector<AnfNodePtr> control_nodes_;
 
   std::unordered_map<ActorInfo, std::unique_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;

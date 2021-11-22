@@ -55,13 +55,14 @@ struct OpExecInfo {
   size_t next_input_index = 0;
   std::string op_name;
   std::string op_info;
-  std::string next_op_name = "";
+  std::string next_op_name;
   PrimitivePyPtr py_primitive;
   AbstractBasePtr abstract;
   py::list op_inputs;
 #ifdef ENABLE_GE
   py::dict op_attrs;
 #endif
+  size_t input_args_hash_value = 0;
   std::vector<int64_t> inputs_mask;
   bool lazy_build = false;
 };
