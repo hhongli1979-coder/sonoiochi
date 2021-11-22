@@ -36,12 +36,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   CheckAndConvertUtils::CheckInteger("n", n_shape.size(), kEqual, 0, primitive->name());
   CheckAndConvertUtils::CheckInteger("input shape", input_shape.size(), kGreaterEqual, 1, primitive->name());
   
-
   const std::set<TypePtr> valid_types = {kInt32};
   CheckAndConvertUtils::CheckTensorTypeValid("n", input_args[1]->BuildType(), valid_types, primitive->name());
-  // CheckAndConvertUtils::CheckInteger("n value", n_value, kGreaterEqual, 0, primitive->name());
-  // CheckAndConvertUtils::CheckInteger("n value", n_value, kLessThan, input_shape.back(), primitive->name());
-
+  
   std::vector<int64_t> out_shape;
   int len = input_shape.size();
   for(int i = 0; i < len - 1; i++){
