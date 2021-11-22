@@ -233,6 +233,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, nullptr, true}},
     {prim::kPrimFusedPushWeight, {nullptr, nullptr, true}},
     {prim::kPrimFusedPullWeight, {nullptr, nullptr, true}},
+    // RL Ops
+    {prim::kPrimTensorArrayStack, {InferImplTensorArrayStack, nullptr, true}},
   };
   return prim_eval_implement_map;
 }
