@@ -116,6 +116,19 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.Expm1)
+def get_bprop_expm1(self):
+    """Grad definition for `Expm1` operation."""
+    reciprocal = P.Reciprocal()
+
+    def bprop(x, out, dout):
+        g = reciprocal(x)
+        dx = g * dout
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Erfinv)
 def get_bprop_erfinv(self):
     """Grad definition for `Erfinv` operation."""

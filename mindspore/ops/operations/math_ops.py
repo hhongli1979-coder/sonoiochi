@@ -16,6 +16,7 @@
 """Operators for math."""
 
 import numpy as np
+from numpy.lib.function_base import select
 from ... import context
 from .. import signature as sig
 from ..._checkparam import Validator as validator
@@ -2179,7 +2180,7 @@ class Exp(PrimitiveWithInfer):
         return None
 
 
-class Expm1(PrimitiveWithInfer):
+class Expm1(Primitive):
     r"""
     Returns exponential then minus 1 of a tensor element-wise.
 
