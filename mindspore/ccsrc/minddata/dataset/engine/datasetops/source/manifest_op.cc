@@ -13,10 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 
 #include <algorithm>
 #include <fstream>
+#include <set>
 #include <nlohmann/json.hpp>
 
 #include "utils/file_utils.h"
@@ -246,6 +248,7 @@ Status ManifestOp::CountDatasetInfo() {
 }
 
 Status ManifestOp::CountTotalRows(int64_t *count) {
+  RETURN_UNEXPECTED_IF_NULL(count);
   *count = 0;
   RETURN_IF_NOT_OK(PrepareData());
   *count = static_cast<int64_t>(image_labelname_.size());
@@ -266,6 +269,7 @@ Status ManifestOp::ComputeColMap() {
 
 // Get number of classes
 Status ManifestOp::GetNumClasses(int64_t *num_classes) {
+  RETURN_UNEXPECTED_IF_NULL(num_classes);
   if (num_classes_ > 0) {
     *num_classes = num_classes_;
     return Status::OK();
@@ -279,6 +283,7 @@ Status ManifestOp::GetNumClasses(int64_t *num_classes) {
 }
 
 Status ManifestOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
+  RETURN_UNEXPECTED_IF_NULL(output_class_indexing);
   if ((*output_class_indexing).empty()) {
     RETURN_IF_NOT_OK(PrepareData());
     RETURN_IF_NOT_OK(CountDatasetInfo());

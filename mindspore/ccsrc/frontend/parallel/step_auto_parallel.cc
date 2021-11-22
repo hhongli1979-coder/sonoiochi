@@ -55,7 +55,7 @@
 namespace mindspore {
 namespace parallel {
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
@@ -647,7 +647,7 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   if (ParallelContext::GetInstance()->sharding_propagation() && (prev_prim->name() == CAST) &&
       (configured_stra_ops_.find(node_op_info) != configured_stra_ops_.end())) {
     const auto next_op_stra = configured_stra_ops_[node_op_info];
-    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithZeroComm(next_op_stra);
+    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
     if (cast_stra == nullptr) {
       MS_LOG(EXCEPTION) << "No available strategy for: " << prev_op_info->name();
     }
@@ -665,7 +665,7 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   (*edge_count)++;
 }
 
-void CheckAndApplyApproximation() {
+void ApplyApproximationForGraphs() {
   // If 'approximation' is enabled, the edges need to be checked have effective costs.
   auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
   if (approximation) {
@@ -748,9 +748,17 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     }
     ConstructCNodeCostGraphEdges(cnode);
   }
-  CheckAndApplyApproximation();
+  ApplyApproximationForGraphs();
 
   MS_LOG(INFO) << "Constructing edges for cost graph ends.";
+}
+
+void ApplyApproximationForParaNode(OperatorInfoPtr target_op_info) {
+  // If 'approximation' is enabled, the edges need to be checked have effective costs.
+  auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
+  if (approximation) {
+    target_op_info->ExactStrategiesAndRelatedEdges();
+  }
 }
 
 void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
@@ -850,11 +858,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       }
       std::shared_ptr<Edge> edge_ptr =
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
-      // If 'approximation' is enabled, the edges need to be checked have effective costs.
-      auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
-      if (approximation) {
-        target_op_info->ExactStrategiesAndRelatedEdges();
-      }
+      ApplyApproximationForParaNode(target_op_info);
 
       if (edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
@@ -1098,8 +1102,8 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
 
-  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list(new std::vector<std::vector<size_t>>);
-  std::shared_ptr<std::vector<size_t>> index_list(new std::vector<size_t>);
+  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
+  std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
   graph = EliminateGraph(graph, eli_list, index_list);
 
   size_t num_device = g_device_manager->DeviceNum();

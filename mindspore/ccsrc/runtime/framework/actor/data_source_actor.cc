@@ -21,7 +21,6 @@
 #include "runtime/framework/actor/recorder_actor.h"
 #include "runtime/framework/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
-#include "common/trans.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -235,8 +234,8 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
   for (size_t i = 0; i < host_tensors.size(); ++i) {
     auto &host_tensor = host_tensors[i];
     auto &device_tensor = device_tensors[i];
-    MS_EXCEPTION_IF_NULL(host_tensor);
     MS_EXCEPTION_IF_NULL(device_tensor);
+    MS_EXCEPTION_IF_NULL(host_tensor);
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(host_tensor->device_address());
     // Sync data from host_tensor_device_address to device_tensor.
     if (tensor_device_address != nullptr) {

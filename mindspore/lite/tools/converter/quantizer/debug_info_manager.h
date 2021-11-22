@@ -21,6 +21,7 @@
 #include <vector>
 #include <cstdio>
 #include <map>
+#include "tools/converter/quantizer/quantize_util.h"
 #include "nnacl/op_base.h"
 #include "tools/common/statistic_utils.h"
 #include "src/tensor.h"
@@ -45,7 +46,7 @@ struct PrimaryKey {
 };
 
 struct TensorData {
-  void *data;
+  void *data = nullptr;
   TypeId data_type;
   size_t size;
   size_t elements_num;
@@ -70,28 +71,37 @@ struct QuantDebugInfo {
   TensorData tensor_data;
 };
 
+struct QuantParamExtend {
+  std::string node_name;
+  std::string node_type;
+  std::string tensor_name;
+  int64_t element_num;
+  std::vector<int> dims;
+  Vector<lite::LiteQuantParam> quant_params;
+};
+
 class DebugInfoManager {
  public:
+  int CompareOriginWithQuant(const quant::SessionModel &origin, const quant::SessionModel &quant,
+                             const std::map<std::string, OpParameter *> &op_parameters,
+                             const std::string &debug_info_save_path,
+                             const preprocess::DataPreProcessParam &data_preprocess);
+
+ private:
   int AddOriginInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
                     int tensor_index, mindspore::lite::Tensor *origin_tensor);
 
   int AddComparedInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
                       int tensor_index, mindspore::lite::Tensor *compared_tensor);
 
-  int CompareOriginWithDequant(const quant::SessionModel &origin, const quant::SessionModel &dequant,
-                               const preprocess::DataPreProcessParam &data_preprocess,
-                               const std::string &debug_info_save_path,
-                               const std::map<std::string, OpParameter *> &op_parameters);
-
- private:
-  void PrintInfo();
+  void PrintAllDebugInfo();
 
   int SaveInfo(const std::string &file_path);
 
   int SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor);
 
-  int SetDequantStaticInfo(OpParameter *op_parameter, int tensor_index, QuantDebugInfo *quant_debug_info,
-                           const mindspore::lite::Tensor &tensor);
+  int SetQuantStaticInfo(OpParameter *op_parameter, int tensor_index, QuantDebugInfo *quant_debug_info,
+                         const mindspore::lite::Tensor &tensor);
 
   std::string ParseDataTypeFlagToString(DataTypeFlag data_type_flag);
 
@@ -107,27 +117,47 @@ class DebugInfoManager {
 
   std::map<std::string, mindspore::schema::Tensor *> ParseOutputTensorFromModel(const Model &model);
 
-  int GetDataFromTensorMap(const std::map<std::string, mindspore::schema::Tensor *> &maps,
-                           const std::string &tensor_name, mindspore::lite::Tensor *dst_tensor);
+  int GetDataFromTensorMap(const mindspore::schema::Tensor &schema_tensor, mindspore::lite::Tensor *dst_tensor);
 
   KernelCallBack GetBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
                                    const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
 
+  KernelCallBack GetOriginBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                         const std::map<std::string, OpParameter *> &op_parameters);
+
+  KernelCallBack GetQuantBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                        const std::map<std::string, OpParameter *> &op_parameters);
+
   KernelCallBack GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
+
+  int GetConstTensor(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                     mindspore::tensor::MSTensor *tensor, mindspore::lite::Tensor *new_tensor);
 
   void FreeBuffer();
 
+  void PrintQuantParam();
+
+  int SaveQuantParam(const std::string &file_path);
   template <typename T>
-  void GetStatByTensor(const std::vector<T> &tensor_data, QuantDebugInfo *infos) {
+  void GetStatByTensor(const T *tensor_data, size_t element_num, QuantDebugInfo *infos) {
     MS_ASSERT(infos != nullptr);
-    infos->min = mindposre::lite::Quantile(tensor_data, 0.0f);
-    infos->quartile1 = mindposre::lite::Quantile(tensor_data, 0.25f);
-    infos->median = mindposre::lite::Quantile(tensor_data, 0.5f);
-    infos->quartile3 = mindposre::lite::Quantile(tensor_data, 0.75f);
-    infos->max = mindposre::lite::Quantile(tensor_data, 1.0f);
-    infos->mean = mindposre::lite::GetMeanValue(tensor_data);
-    infos->var = mindposre::lite::GetVarValue(tensor_data);
-    infos->sparsity = mindposre::lite::GetSparsity(tensor_data);
+    std::vector<T> bak_data(tensor_data, tensor_data + element_num);
+    auto size = bak_data.size();
+    auto const Q1 = static_cast<int>(0.25 * size);
+    auto const Q2 = static_cast<int>(0.50 * size);
+    auto const Q3 = static_cast<int>(0.75 * size);
+    infos->min = mindspore::lite::GetMinValue(bak_data);
+    std::nth_element(bak_data.begin() + 1, bak_data.begin() + Q1, bak_data.end());
+    infos->quartile1 = bak_data.at(Q1);
+    std::nth_element(bak_data.begin() + Q1 + 1, bak_data.begin() + Q2, bak_data.end());
+    infos->median = bak_data.at(Q2);
+    std::nth_element(bak_data.begin() + Q2 + 1, bak_data.begin() + Q3, bak_data.end());
+    infos->quartile3 = bak_data.at(Q3);
+    infos->max = mindspore::lite::GetMaxValue(bak_data);
+    auto mean_var = mindspore::lite::GetMeanVar(bak_data);
+    infos->mean = mean_var.first;
+    infos->var = mean_var.second;
+    infos->sparsity = mindspore::lite::GetSparsity(bak_data);
   }
 
  private:
@@ -135,6 +165,9 @@ class DebugInfoManager {
   std::map<PrimaryKey, QuantDebugInfo> origin_info_;
   // Use vector to preserve ordert, There may be more nodes, such as QuantCast, bias etc.
   std::vector<QuantDebugInfo> compared_info_;
+  std::vector<QuantParamExtend> quant_params_;
+  // Mark whether to save quantization parameters. only save 1 round.
+  bool save_flag_ = true;
 };
 }  // namespace mindspore::lite
 

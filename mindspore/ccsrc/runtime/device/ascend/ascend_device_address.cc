@@ -563,6 +563,11 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
   if (trans_flag) {
     std::string path = filepath + '.' + host_fmt;
     MS_LOG(INFO) << "E2E Dump path is " << path;
+    if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin ||
+        host_type == kNumberTypeComplex64) {
+      MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+      return false;
+    }
     mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
     MS_EXCEPTION_IF_NULL(out_tensor);
     size_t host_size = out_tensor->data().nbytes();
@@ -589,8 +594,8 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 
 #ifdef ENABLE_DEBUGGER
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &,
-                                        const ShapeVector &host_shape, TypeId host_type, size_t slot,
-                                        bool keep_prev) const {
+                                        const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
+                                        uint32_t root_graph_id) const {
   bool ret = false;
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
@@ -605,6 +610,10 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   tensor_data->SetExecutionOrder(execution_order);
   tensor_data->SetSlot(slot);
 
+  if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin || host_type == kNumberTypeComplex64) {
+    MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+    return false;
+  }
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   MS_EXCEPTION_IF_NULL(out_tensor);
   size_t host_size = out_tensor->data().nbytes();
@@ -619,6 +628,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   tensor_data->SetByteSize(LongToSize(out_tensor->data().nbytes()));
   tensor_data->SetType((unsigned int)host_type);
   tensor_data->SetShape(out_tensor->shape());
+  tensor_data->SetRootGraphId(root_graph_id);
   ret = debugger->LoadNewTensor(tensor_data, keep_prev);
   return ret;
 }

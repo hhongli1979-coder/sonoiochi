@@ -68,9 +68,10 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
     check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, check_usps_dataset, check_div2k_dataset, \
     check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
-    check_photo_tour_dataset, check_ag_news_dataset, check_dbpedia_dataset
+    check_photo_tour_dataset, check_ag_news_dataset, check_dbpedia_dataset, check_lj_speech_dataset, \
+    check_yes_no_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
-    get_prefetch_size
+    get_prefetch_size, get_auto_offload
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
@@ -81,6 +82,8 @@ try:
 except ModuleNotFoundError:
     context = None
 
+if platform.system().lower() == "darwin":
+    multiprocessing.set_start_method("fork")
 
 class Shuffle(str, Enum):
     GLOBAL: str = "global"
@@ -95,7 +98,7 @@ ShuffleToShuffleMode = {Shuffle.FILES: cde.ShuffleMode.FILES,
 
 def get_offloadable_ops(operations):
     """
-    Check if operations are supported by offload hardware accelarator.
+    Check if operations are supported by offload hardware accelerator.
 
     Args:
         operations: list of operations.
@@ -114,6 +117,72 @@ def get_offloadable_ops(operations):
             is_offloadable[name] = False
 
     return is_offloadable
+
+
+def check_offload_map(operations, output_columns):
+    """
+    Check if operations are supported by offload hardware accelerator. If not, see if list of operations can be split
+    into two: not offload supported and offload supported
+
+    Args:
+        operations: list of operations.
+        output_columns: list of names assigned to the columns outputted by the last operation.
+
+    Returns:
+        bool, indicates whether to use offload hardware accelarator.
+        bool, indicates whether list of map operations can be split.
+        list, first group of non-offload supported operations.
+        list, second group of offload supported operations.
+    """
+    offloadable_ops = get_offloadable_ops(operations)
+    offload = True
+    can_split = False
+    offload_ops = []
+    non_offload_ops = []
+    invalid_ops = []
+    for op in offloadable_ops:
+        if offloadable_ops[op] is not True:
+            offload = False
+            invalid_ops.append(op)
+    if not offload:
+        logger.warning(("In map(), offload is set to True, but offload is not supported for the following "
+                        "operation(s): {}").format(*invalid_ops))
+
+        if output_columns:
+            # Cannot split (currently), unsure which side of operations would alter the output columns
+            logger.warning("Since output_columns is specified, the list of operations cannot be split. "
+                           "Unsure which operation(s) alter the columns. Setting offload to False.")
+
+        else:
+            # See if the map operator can be split and then offloaded
+            size = len(offloadable_ops)
+            idx = size
+            split_idx = size
+            op_names = list(offloadable_ops.keys())
+            for op_name in reversed(op_names):
+                if not offloadable_ops[op_name]:
+                    # From reverse order, this op cannot be offloaded, therefore split here.
+                    split_idx = idx
+                    break
+                idx = idx - 1
+
+            if split_idx == size:
+                # The last op in the list cannot be offloaded, therefore nothing can be offloaded.
+                # Nothing to split.
+                logger.warning(("The last operation, {}, is not supported by offload, setting offload"
+                                " to False").format(op_names[split_idx - 1]))
+
+            elif split_idx != 0:
+                # There are at least 1 offloadable ops at the end of the list.
+                # Split map() after the last non-offloadable op and only offload the second list of operations.
+                can_split = True
+                non_offload_ops = operations[:split_idx]
+                offload_ops = operations[split_idx:]
+                logger.warning(("The list of operations in map() can be split into two: {}, {}\n"
+                                "The second list of operations will be run with offload=True"
+                                ).format(op_names[:split_idx], op_names[split_idx:]))
+
+    return offload, can_split, non_offload_ops, offload_ops
 
 
 def shuffle_to_shuffle_mode(shuffle):
@@ -675,7 +744,7 @@ class Dataset:
     @check_map
     def map(self, operations, input_columns=None, output_columns=None, column_order=None,
             num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None,
-            max_rowsize=16, offload=False):
+            max_rowsize=16, offload=None):
         """
         Apply each operation in operations to this dataset.
 
@@ -717,7 +786,7 @@ class Dataset:
             callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
             max_rowsize (int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
                data between processes.  This is only used if python_multiprocessing is set to True (Default=16).
-            offload (bool, optional): Flag to indicate whether offload is used (Default=False).
+            offload (bool, optional): Flag to indicate whether offload is used (Default=None).
 
 
         Returns:
@@ -809,9 +878,28 @@ class Dataset:
             ...                       output_columns=["mod2", "mod3", "mod5", "mod7"],
             ...                       column_order=["mod7", "mod3", "col2"])
         """
+        can_split = False
+        non_offload_ops = []
+        offload_ops = []
+        if offload is not None:
+            offload_flag = offload
+        else:
+            offload_flag = get_auto_offload()
+
+        if offload_flag:
+            offload_flag, can_split, non_offload_ops, offload_ops = check_offload_map(operations, output_columns)
+
+            if can_split:
+                non_offload_map_ds = MapDataset(self, non_offload_ops, input_columns, output_columns, column_order,
+                                                num_parallel_workers, python_multiprocessing, cache, callbacks,
+                                                max_rowsize, offload=False)
+
+                return MapDataset(non_offload_map_ds, offload_ops, input_columns, output_columns, column_order,
+                                  num_parallel_workers, python_multiprocessing, cache, callbacks, max_rowsize,
+                                  offload=True)
 
         return MapDataset(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
-                          python_multiprocessing, cache, callbacks, max_rowsize, offload)
+                          python_multiprocessing, cache, callbacks, max_rowsize, offload_flag)
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -2586,8 +2674,8 @@ def _watch_dog(eot, pids):
                     return
                 # Sometimes subprocess may be zombie, so in 30s we can wait and do some useful tasks(waitpid).
                 wait_pid()
-            ## multiprocessing.queue may hang in .get() forever when put() process was killed.
-            ## We have to exit main process otherwise main process will hang.
+            # multiprocessing.queue may hang in .get() forever when put() process was killed.
+            # We have to exit main process otherwise main process will hang.
             logger.critical("The subprocess of dataset may exit unexpected or be killed, "
                             "main process will exit.")
             os.kill(os.getpid(), signal.SIGTERM)
@@ -2828,19 +2916,6 @@ class MapDataset(Dataset):
         self.callbacks = to_list(callbacks)
         self.max_rowsize = max_rowsize
         self.offload = offload
-
-        if self.offload is True:
-            offloadable_ops = get_offloadable_ops(operations)
-            cannot_offload = False
-            invalid_ops = []
-            for op in offloadable_ops:
-                if offloadable_ops[op] is not True:
-                    cannot_offload = True
-                    invalid_ops.append(op)
-            if cannot_offload is True:
-                logger.warning(("In map(), offload is set to True, but offload is not supported for the following "
-                                "operation(s): {} \nSetting offload to False").format(*invalid_ops))
-                self.offload = False
 
     def parse(self, children=None):
         operations = []
@@ -4384,7 +4459,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
     when training in parallel mode.
     """
     threshold_ratio = 0.8
-    if platform.system() != "Windows":
+    if platform.system().lower() not in {"windows", "darwin"}:
         shm_estimate_usage = _get_device_num() * num_worker * num_queues * \
             (queue_size + 2) * max_rowsize * 1024 * 1024
         try:
@@ -4432,6 +4507,8 @@ class SamplerFn:
         self.need_join = False
         self.ppid = os.getpid()
         self.pids = []
+        self.check_interval = 300  # the interval of check queue's size
+
         # Event for end of epoch
         if multi_process is True:
             try:
@@ -4501,6 +4578,17 @@ class SamplerFn:
                 return
             # Fetch result and put index
             try:
+                # To avoid get timeout from queue, check the res_queue size.
+                start_time = int(time.time())
+                wait_count = 1
+                while self.workers[i % self.num_worker].res_queue.empty():
+                    time.sleep(0.1)
+                    cost_time = int(time.time()) - start_time
+                    if cost_time / self.check_interval >= wait_count:
+                        wait_count += 1
+                        logger.warning("It has been waiting for " + str(cost_time) + "s because the multi "
+                                       "thread/process of the generator generates data had been hung by gil lock.")
+
                 result = self.workers[i % self.num_worker].get()
                 if isinstance(result, ExceptionHandler):
                     result.reraise()
@@ -4853,34 +4941,7 @@ class GeneratorDataset(MappableDataset):
                 raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
             try:
                 if new_op.num_parallel_workers > 1:
-                    # if use num_parallel_workers is to large when python_multiprocessing=True which would cause OOM error
-                    # get the num_shards
-                    valid_num_shards = 1
-                    if isinstance(self.sampler, samplers.DistributedSampler):
-                        valid_num_shards = self.sampler.num_shards
-                    elif self.num_shards is not None:
-                        valid_num_shards = self.num_shards
-
-                    # get process memory usage
-                    process = psutil.Process(os.getpid())
-                    process_memory = process.memory_info().rss
-                    sys_memory = psutil.virtual_memory().total
-
-                    total_memory_maybe_used = process_memory * (new_op.num_parallel_workers + 1) * valid_num_shards
-                    if total_memory_maybe_used / sys_memory > 0.85:
-                        valid_num_worker = math.floor(sys_memory * 0.85 / valid_num_shards / process_memory - 1)
-                        valid_num_worker = 1 if valid_num_worker <= 0 else valid_num_worker
-                        if total_memory_maybe_used / sys_memory > 1.0:
-                            info = "GeneratorDataset num_parallel_workers: " + str(new_op.num_parallel_workers) + \
-                                   " is too large which maybe cause a lot of memory occupation (>100%) during multi " \
-                                   "process running. Therefore, it is recommended to reduce num_parallel_workers to " \
-                                   + str(valid_num_worker) + " or smaller."
-                            raise RuntimeError(info)
-                        info = "GeneratorDataset num_parallel_workers: " + str(new_op.num_parallel_workers) + \
-                               " is too large which maybe cause a lot of memory occupation (>85%) during multi " \
-                               "process running. Therefore, it is recommended to reduce num_parallel_workers to " \
-                               + str(valid_num_worker) + " or smaller."
-                        logger.warning(info)
+                    self.__validate_memory_usage()
 
                     sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
                                           self.max_rowsize)
@@ -4922,6 +4983,40 @@ class GeneratorDataset(MappableDataset):
             schema = self.schema.cpp_schema
         return cde.GeneratorNode(self.prepared_source, schema, self.source_len, self.sampler,
                                  self.num_parallel_workers)
+
+    def __validate_memory_usage(self):
+        """
+        Check memory usage when mulit-processing mode, when 85% prompt warning and 100% raise error.
+        """
+        if self.python_multiprocessing:
+            # if use num_parallel_workers is to large when python_multiprocessing=True which would cause
+            # OOM error get the num_shards
+            valid_num_shards = 1
+            if isinstance(self.sampler, samplers.DistributedSampler):
+                valid_num_shards = self.sampler.num_shards
+            elif self.num_shards is not None:
+                valid_num_shards = self.num_shards
+
+            # get process memory usage
+            process = psutil.Process(os.getpid())
+            process_memory = process.memory_info().rss
+            sys_memory = psutil.virtual_memory().total
+
+            total_memory_maybe_used = process_memory * (self.num_parallel_workers + 1) * valid_num_shards
+            if total_memory_maybe_used / sys_memory > 0.85:
+                valid_num_worker = math.floor(sys_memory * 0.85 / valid_num_shards / process_memory - 1)
+                valid_num_worker = 1 if valid_num_worker <= 0 else valid_num_worker
+                if total_memory_maybe_used / sys_memory > 1.0:
+                    info = "GeneratorDataset num_parallel_workers: " + str(self.num_parallel_workers) + \
+                           " is too large which maybe cause a lot of memory occupation (>100%) during" \
+                           " multi process running. Therefore, it is recommended to" \
+                           " reduce num_parallel_workers to " + str(valid_num_worker) + " or smaller."
+                    raise RuntimeError(info)
+                info = "GeneratorDataset num_parallel_workers: " + str(self.num_parallel_workers) + \
+                       " is too large which maybe cause a lot of memory occupation (>85%) during multi " \
+                       "process running. Therefore, it is recommended to reduce num_parallel_workers to " \
+                       + str(valid_num_worker) + " or smaller."
+                logger.warning(info)
 
 
 class TFRecordDataset(SourceDataset):
@@ -6843,6 +6938,142 @@ class Flowers102Dataset(GeneratorDataset):
         return class_dict
 
 
+class LJSpeechDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing LJSpeech dataset.
+
+    The generated dataset has four columns :py:obj:`[waveform, sample_rate, transcription, normalized_transcript]`.
+    The tensor of column :py:obj:`waveform` is a tensor of the float32 type.
+    The tensor of column :py:obj:`sample_rate` is a scalar of the int32 type.
+    The tensor of column :py:obj:`transcription` is a scalar of the string type.
+    The tensor of column :py:obj:`normalized_transcript` is a scalar of the string type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        num_samples (int, optional): The number of audios to be included in the dataset
+            (default=None, all audios).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> lj_speech_dataset_dir = "/path/to/lj_speech_dataset_directory"
+        >>>
+        >>> # 1) Get all samples from LJSPEECH dataset in sequence
+        >>> dataset = ds.LJSpeechDataset(dataset_dir=lj_speech_dataset_dir, shuffle=False)
+        >>>
+        >>> # 2) Randomly select 350 samples from LJSPEECH dataset
+        >>> dataset = ds.LJSpeechDataset(dataset_dir=lj_speech_dataset_dir, num_samples=350, shuffle=True)
+        >>>
+        >>> # 3) Get samples from LJSPEECH dataset for shard 0 in a 2-way distributed training
+        >>> dataset = ds.LJSpeechDataset(dataset_dir=lj_speech_dataset_dir, num_shards=2, shard_id=0)
+        >>>
+        >>> # In LJSPEECH dataset, each dictionary has keys "waveform", "sample_rate", "transcription"
+        >>> # and "normalized_transcript"
+
+    About LJSPEECH dataset:
+
+    This is a public domain speech dataset consisting of 13,100 short audio clips of a single speaker
+    reading passages from 7 non-fiction books. A transcription is provided for each clip.
+    Clips vary in length from 1 to 10 seconds and have a total length of approximately 24 hours.
+
+    The texts were published between 1884 and 1964, and are in the public domain.
+    The audio was recorded in 2016-17 by the LibriVox project and is also in the public domain.
+
+    Here is the original LJSPEECH dataset structure.
+    You can unzip the dataset files into the following directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── LJSpeech-1.1
+            ├── README
+            ├── metadata.csv
+            └── wavs
+                ├── LJ001-0001.wav
+                ├── LJ001-0002.wav
+                ├── LJ001-0003.wav
+                ├── LJ001-0004.wav
+                ├── LJ001-0005.wav
+                ├── LJ001-0006.wav
+                ├── LJ001-0007.wav
+                ├── LJ001-0008.wav
+                ...
+                ├── LJ050-0277.wav
+                └── LJ050-0278.wav
+
+    Citation:
+
+    .. code-block::
+
+        @misc{lj_speech17,
+        author       = {Keith Ito and Linda Johnson},
+        title        = {The LJ Speech Dataset},
+        howpublished = {url{https://keithito.com/LJ-Speech-Dataset}},
+        year         = 2017
+        }
+    """
+
+    @check_lj_speech_dataset
+    def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+
+    def parse(self, children=None):
+        return cde.LJSpeechNode(self.dataset_dir, self.sampler)
+
+
 class TextFileDataset(SourceDataset):
     """
     A source dataset that reads and parses datasets stored on disk in text format.
@@ -8154,3 +8385,116 @@ class DIV2KDataset(MappableDataset):
 
     def parse(self, children=None):
         return cde.DIV2KNode(self.dataset_dir, self.usage, self.downgrade, self.scale, self.decode, self.sampler)
+
+
+class YesNoDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the YesNo dataset.
+
+    The generated dataset has three columns :py:obj:`[waveform, sample_rate, labels]`.
+    The tensor of column :py:obj:`waveform` is a vector of the float32 type.
+    The tensor of column :py:obj:`sample_rate` is a scalar of the int32 type.
+    The tensor of column :py:obj:`labels` is a scalar of the int32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument can only
+            be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> yes_no_dataset_dir = "/path/to/yes_no_dataset_directory"
+        >>>
+        >>> # Read 3 samples from YesNo dataset
+        >>> dataset = ds.YesNoDataset(dataset_dir=yes_no_dataset_dir, num_samples=3)
+        >>>
+        >>> # Note: In YesNo dataset, each dictionary has keys "waveform", "sample_rate", "label"
+
+    About YesNo dataset:
+
+    Yesno is an audio dataset consisting of 60 recordings of one individual saying yes or no in Hebrew; each
+    recording is eight words long. It was created for the Kaldi audio project by an author who wishes to
+    remain anonymous.
+
+    Here is the original YesNo dataset structure.
+    You can unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── yes_no_dataset_dir
+             ├── 1_1_0_0_1_1_0_0.wav
+             ├── 1_0_0_0_1_1_0_0.wav
+             ├── 1_1_0_0_1_1_0_0.wav
+             └──....
+
+    Citation:
+
+    .. code-block::
+
+        @NetworkResource{Kaldi_audio_project,
+        author    = {anonymous},
+        url       = "http://wwww.openslr.org/1/"
+        }
+    """
+
+    @check_yes_no_dataset
+    def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+
+    def parse(self, children=None):
+        return cde.YesNoNode(self.dataset_dir, self.sampler)

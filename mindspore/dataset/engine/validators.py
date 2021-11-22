@@ -421,6 +421,32 @@ def check_celebadataset(method):
     return new_method
 
 
+def check_lj_speech_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(LJSpeechDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_save(method):
     """A wrapper that wraps a parameter checker around the saved operator."""
 
@@ -782,7 +808,8 @@ def check_map(method):
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
         type_check(max_rowsize, (int,), "max_rowsize")
-        type_check(offload, (bool,), "offload")
+        if offload is not None:
+            type_check(offload, (bool,), "offload")
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):
@@ -1771,6 +1798,32 @@ def check_dbpedia_dataset(method):
             check_valid_str(usage, ["train", "test", "all"], "usage")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_yes_no_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(YesNoDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
         check_sampler_shuffle_shard_options(param_dict)
 

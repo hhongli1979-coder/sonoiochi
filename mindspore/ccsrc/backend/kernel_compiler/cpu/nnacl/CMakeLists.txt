@@ -30,11 +30,26 @@ endif()
 file(GLOB KERNEL_SRC
     ${NNACL_DIR}/*.c
     ${NNACL_DIR}/fp32/*.c
-    ${NNACL_DIR}/int8/*.c
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
 )
+
+if((NOT DEFINED MSLITE_ENABLE_INT8) OR MSLITE_ENABLE_INT8)
+    file(GLOB KERNEL_SRC_INT8
+            ${NNACL_DIR}/int8/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INT8}
+            )
+else()
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${NNACL_DIR}/int8/pack_int8.c
+            ${NNACL_DIR}/int8/quantize.c
+            )
+endif()
 
 if(MSLITE_ENABLE_SPARSE_COMPUTE)
     file(GLOB KERNEL_SRC_SPARSE
@@ -121,7 +136,9 @@ if(ENABLE_CPU)
     target_compile_options(nnacl_mid PRIVATE -fPIC)
     add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
     if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-        target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+        if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
+            target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+        endif()
         if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
             target_link_options(nnacl PRIVATE -s)
         endif()

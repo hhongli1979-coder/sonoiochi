@@ -54,7 +54,9 @@ class Cell(Cell_):
         currently. The bprop method must contain the self parameter.
 
     Args:
-        auto_prefix (bool): Recursively generate namespaces. Default: True.
+        auto_prefix (bool): Recursively generate namespaces. It will affect the name of the parameter in the network.
+                            If set to True, the network parameter name will be prefixed, otherwise it will not.
+                            Default: True.
         flags (dict): Network configuration information, currently it is used for the binding of network and dataset.
                       Users can also customize network attributes by this parameter. Default: None.
 
@@ -65,13 +67,23 @@ class Cell(Cell_):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> class MyCell(nn.Cell):
-        ...    def __init__(self):
-        ...        super(MyCell, self).__init__()
-        ...        self.relu = ops.ReLU()
+        ...     def __init__(self, forward_net):
+        ...         super(MyCell, self).__init__(auto_prefix=False)
+        ...         self.net = forward_net
+        ...         self.relu = ops.ReLU()
         ...
-        ...    def construct(self, x):
-        ...        return self.relu(x)
+        ...     def construct(self, x):
+        ...         y = self.net(x)
+        ...         return self.relu(y)
+        >>>
+        >>> inner_net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
+        >>> my_net = MyCell(inner_net)
+        >>> print(my_net.trainable_params())
+        ... # If the 'auto_prefix' set to True or not set when call the '__init__' method of the parent class,
+        ... # the parameter's name will be 'net.weight'.
+        [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
+
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
                    '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
                    '_parameter_layout_dict', '_params_list', '_tensor_list', '_phase',
@@ -251,11 +263,12 @@ class Cell(Cell_):
     @pipeline_stage.setter
     def pipeline_stage(self, value):
         if isinstance(value, bool):
-            raise TypeError("'pipeline_stage' must be a int type, but got bool.")
+            raise TypeError("'pipeline_stage' must be an int type, but got bool.")
         if not isinstance(value, int):
-            raise TypeError("'pipeline_stage' must be a int type.")
+            raise TypeError("'pipeline_stage' must be an int type, but got {}".format(value))
+
         if value < 0:
-            raise TypeError("'pipeline_stage' can not be less than 0.")
+            raise TypeError("'pipeline_stage' can not be less than 0 but got {}".format(value))
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -701,7 +714,8 @@ class Cell(Cell_):
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 params[key].set_data(new_tensor, True)
         else:
-            raise TypeError("Parameters need OrderedDict type, but got {}.".format(type(params)))
+            raise TypeError("For 'load_parameter_slice', the argument 'params' should be OrderedDict type, "
+                            "but got {}.".format(type(params)))
 
     def _load_inputs(self, *inputs):
         """
@@ -832,15 +846,17 @@ class Cell(Cell_):
             TypeError: If the type of parameter is not Parameter.
         """
         if not param_name:
-            raise KeyError("The name of parameter should not be null.")
+            raise KeyError("For 'insert_param_to_cell', the argument 'param_name' should not be None.")
         if check_name_contain_dot and '.' in param_name:
-            raise KeyError("The name of parameter should not contain \".\"")
+            raise KeyError("For 'insert_param_to_cell', the argument 'param_name' should not contain \".\"")
         if '_params' not in self.__dict__:
             raise AttributeError("You need call init() first.")
         if hasattr(self, param_name) and param_name not in self._params:
-            raise KeyError("Duplicated parameter name '{}'.".format(param_name))
+            raise KeyError("For 'insert_param_to_cell', the {} parameter already exists in the network. Cannot "
+                           "insert another parameter with the same name.".format(param_name))
         if not isinstance(param, Parameter) and param is not None:
-            raise TypeError("The type of parameter should be 'Parameter' if not None.")
+            raise TypeError(f"For 'insert_param_to_cell', the argument 'param' should be 'Parameter' if not None, "
+                            f"but got {type(param)}.")
         if isinstance(param, Parameter) and param.name == PARAMETER_NAME_DEFAULT:
             param.name = param_name
         self._params[param_name] = param
@@ -863,9 +879,9 @@ class Cell(Cell_):
                 param.set_cast_dtype(mstype.float32)
             elif mixed_type == MixedPrecisionType.FP16:
                 param.set_cast_dtype(mstype.float16)
-            elif hasattr(param, "set_cast_dtype"):
-                # retest dtype
-                param.set_cast_dtype()
+        elif hasattr(param, "set_cast_dtype"):
+            # retest dtype
+            param.set_cast_dtype()
         return param
 
     def insert_child_to_cell(self, child_name, child_cell):
@@ -881,11 +897,14 @@ class Cell(Cell_):
             TypeError: Child Cell's type is incorrect.
         """
         if not child_name or '.' in child_name:
-            raise KeyError("Child cell name is incorrect.")
+            raise KeyError("For 'insert_child_to_cell', the argument 'child_name' should not be None and "
+                           "should not contain \".\"")
         if hasattr(self, child_name) and child_name not in self._cells:
-            raise KeyError("Duplicate child name '{}'.".format(child_name))
+            raise KeyError("For 'insert_child_to_cell', the {} child cell already exists in the network. Cannot "
+                           "insert another child cell with the same name.".format(child_name))
         if not isinstance(child_cell, Cell) and child_cell is not None:
-            raise TypeError("Child cell type is incorrect.")
+            raise TypeError(f"For 'insert_child_to_cell', the argument 'child_cell' should be 'Cell' if not None, "
+                            f"but got type {type(child_cell)}.")
         self._cells[child_name] = child_cell
 
     def construct(self, *inputs, **kwargs):
@@ -1305,7 +1324,8 @@ class Cell(Cell_):
             >>> net.to_float(mstype.float16)
         """
         if dst_type not in (mstype.float16, mstype.float32):
-            raise ValueError("The dst_type should inside float32 or float16.")
+            raise ValueError("For 'to_float', the argument 'dst_type' should be float32 or float16, "
+                             "but got {}.".format(dst_type))
         if dst_type == mstype.float16:
             self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
         else:
@@ -1335,7 +1355,8 @@ class Cell(Cell_):
             ValueError: If boost_type is not in the algorithm library.
         """
         if boost_type not in ("less_bn",):
-            raise ValueError("The boost_type is not in the algorithm library.")
+            raise ValueError("For 'set_boost', the argument 'boost_type' should be 'less_bn', "
+                             "but got {}.".format(boost_type))
         flags = {"less_bn": boost_type == "less_bn"}
         self.add_flags_recursive(**flags)
         return self
@@ -1379,12 +1400,10 @@ class Cell(Cell_):
 
     def set_broadcast_flag(self, mode=True):
         """
-        Set the cell to data_parallel mode.
-
-        The cell can be accessed as an attribute using the given name.
+        Set parameter broadcast mode for this cell.
 
         Args:
-            mode (bool): Specifies whether the model is data_parallel. Default: True.
+            mode (bool): Specifies whether the mode is parameter broadcast. Default: True.
         """
         self.add_flags_recursive(broadcast_flag=mode)
         return self
@@ -1457,7 +1476,7 @@ class Cell(Cell_):
 
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
-        Set `comm_fusion` for all the parameters in the Net. Please refer to the description of
+        Set `comm_fusion` for all the parameters in this cell. Please refer to the description of
         `mindspore.common.parameter.comm_fusion`.
 
         Note:
@@ -1504,7 +1523,8 @@ class Cell(Cell_):
         Set the cell recomputed.
         """
         if context._get_mode() == context.PYNATIVE_MODE:
-            raise TypeError("Recompute is not supported in pynative mode currently.")
+            raise TypeError("Recompute is not supported in pynative mode currently, you can use "
+                            "'context.set_context(mode=context.GRAPH_MODE)' to set graph mode.")
         Validator.check_bool(mode)
         Validator.check_bool(output_recompute)
         if not self._has_config_recompute:
@@ -1640,7 +1660,17 @@ class GraphCell(Cell):
     diagram, and can only use data that shape and type are the same as the input when exporting the MindIR.
 
     Args:
-        graph (object): A compiled graph loaded from MindIR.
+        graph (FuncGraph): A compiled graph loaded from MindIR.
+        params_init (dict): Parameters need to be inited in the graph.
+            The key is the parameter name whose type is str, and the value is a Tensor or Parameter.
+            If the parameter exists in the graph according to the name, update it's value.
+            If the parameter does not exist, ignore it. Default: None.
+    Raises:
+        TypeError: If the `graph` is not a FuncGraph.
+        TypeError: If the `params_init` is not a dict.
+        TypeError: If the key of the `params_init` is not a str.
+        TypeError: If the value of the `params_init` is neither a Tensor nor a Parameter.
+        ValueError: If the initial value's dtype and shape are not consistent with the parameter would be inited.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1661,11 +1691,26 @@ class GraphCell(Cell):
            [6. 9. 6.]
            [4. 6. 4.]]]]
     """
-    def __init__(self, graph):
+    def __init__(self, graph, params_init=None):
         super(GraphCell, self).__init__(auto_prefix=True)
         if not isinstance(graph, FuncGraph):
-            raise TypeError(f"graph must be a FuncGraph loaded from MindIR, but got {type(graph)}.")
+            raise TypeError(f"For 'GraphCell', the argument 'graph' must be a FuncGraph loaded from MindIR, "
+                            f"but got type {type(graph)}.")
         self.graph = graph
+
+        params_init = {} if params_init is None else params_init
+        if not isinstance(params_init, dict):
+            raise TypeError(f"The 'params_init' must be a dict, but got {type(params_init)}.")
+        for name, value in params_init.items():
+            if not isinstance(name, str) or not isinstance(value, Tensor):
+                raise TypeError("The key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
+                                f"but got the key type: {type(name)}, and the value type: {type(value)}")
+
+        params_dict = self.graph.update_hyper_params(params_init)
+        for name, value in params_dict.items():
+            param = Parameter(value)
+            param.param_info = value.param_info
+            self._params[name] = param
 
     def construct(self, *inputs):
         return self.graph(*inputs)

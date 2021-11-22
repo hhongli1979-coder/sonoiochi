@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/control/switch.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/tensorlist.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;

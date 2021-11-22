@@ -64,7 +64,7 @@
 #endif
 #endif
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -259,6 +259,16 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   fout.close();
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
+
+void RecordInitStatus() {
+  static bool printed = false;
+  if (!printed) {
+    MS_LOG(INFO) << "Status record: system init.";
+    printed = true;
+  }
+}
+
+void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
 }  // namespace
 
 void CheckArgsValid(const py::tuple &args) {
@@ -647,12 +657,6 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
   MS_LOG(INFO) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
   info_[phase]->func_graph = func_graph;
 
-#ifndef ENABLE_SECURITY
-#ifdef ENABLE_D
-  profiler::ascend::DumpProfileParallelStrategy(func_graph);
-#endif
-#endif
-
   if ((func_graph != nullptr) && func_graph->has_flag(parallel::AUTO_PARALLEL) &&
       ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph!";
@@ -697,7 +701,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   const std::string &server_mode = ps::PSContext::instance()->server_mode();
   if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
       ps::PSContext::instance()->is_server()) {
@@ -909,6 +913,30 @@ void CheckInterpretNodeLineInfos() {
   InterpretNodeRecorder::GetInstance().Clear();
 }
 
+#ifdef ENABLE_DUMP_IR
+void RDRRecordGraph(const size_t action_index, const size_t action_size, const std::string &filename,
+                    const FuncGraphPtr graph) {
+  if (mindspore::RecorderManager::Instance().RdrEnable()) {
+    MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
+    if (graph != nullptr) {
+      auto graph_clone = BasicClone(graph);
+      if (graph_clone != nullptr) {
+        DumpGraphParams dump_params = {false, static_cast<int>(kTopStack)};
+        if (action_index == action_size) {
+          dump_params.dump_mode = static_cast<int>(kWholeStack);
+        }
+        (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, filename, graph_clone, dump_params, ".ir");
+      } else {
+        MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
+      }
+    } else {
+      MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
+    }
+    MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
+  }
+}
+#endif
+
 void Pipeline::Run(const std::string &phase) {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
@@ -923,15 +951,21 @@ void Pipeline::Run(const std::string &phase) {
 #endif
       bool result = true;
       WITH(MsProfile::GetProfile()->Step(action.first))[&result, &action, this]() {
-        MS_LOG(DEBUG) << "Action " << action.first << " start ...";
+        MS_LOG(INFO) << "Status record: start " << action.first << " action.";
         result = action.second(resource_);
-        MS_LOG(DEBUG) << "Action " << action.first << " end.";
+        MS_LOG(INFO) << "Status record: end " << action.first << " action.";
       };
       if (action.first == "task_emit") {
         SetLoopCount(resource_);
       } else if (action.first == "validate") {
         CheckInterpretNodeLineInfos();
         CacheValidateFuncGraph(phase, resource_);
+#ifndef ENABLE_SECURITY
+#ifdef ENABLE_D
+        FuncGraphPtr graph = resource_->func_graph();
+        profiler::ascend::DumpProfileParallelStrategy(graph);
+#endif
+#endif
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -939,25 +973,8 @@ void Pipeline::Run(const std::string &phase) {
 
       FuncGraphPtr graph = resource_->func_graph();
 #ifdef ENABLE_DUMP_IR
-      if (mindspore::RecorderManager::Instance().RdrEnable()) {
-        MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
-        std::string name = GetBaseNameForIR(SizeToLong(i), action.first);
-        if (graph != nullptr) {
-          auto graph_clone = BasicClone(graph);
-          if (graph_clone != nullptr) {
-            DumpGraphParams dump_params = {false, static_cast<int>(kTopStack)};
-            if (i == actions_.size()) {
-              dump_params.dump_mode = static_cast<int>(kWholeStack);
-            }
-            (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph_clone, dump_params, ".ir");
-          } else {
-            MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
-          }
-        } else {
-          MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
-        }
-        MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
-      }
+      std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
+      RDRRecordGraph(i, actions_.size(), filename, graph);
 
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
         user_graph = graph;
@@ -1128,9 +1145,11 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   MS_LOG(INFO) << "VM loop size " << vm_loop << ", loopsink size " << vm_loop;
   py::object ret;
   MS_LOG(DEBUG) << "Eval run" << backend;
+  auto output = execute_info->func_graph->output()->abstract();
+  MS_EXCEPTION_IF_NULL(output);
   for (int64_t i = 0; i < vm_loop; i++) {
     BaseRef value = (*run)(execute_info->arg_list);
-    ret = BaseRefToPyData(value);
+    ret = BaseRefToPyData(value, output);
   }
   MS_LOG(DEBUG) << "Run end";
   return ret;
@@ -1218,7 +1237,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
   if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
@@ -1287,7 +1306,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   auto runner = convert_fn(segment, "");
   ConfigManager::GetInstance().set_iter_num(size);
   // PS cache does not support loop sink.
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
     ConfigManager::GetInstance().set_iter_num(1);
@@ -1354,13 +1373,6 @@ void InitHccl() {
     (void)context::OpenTsd(ms_context);
   }
 #endif
-#if (defined ENABLE_D)
-#ifndef ENABLE_SECURITY
-  if (!ProfilingManager::GetInstance().IsProfiling()) {
-    ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
-  }
-#endif
-#endif
 }
 
 void FinalizeHccl() {
@@ -1421,37 +1433,10 @@ void ReleaseGeTsd() {
   }
 }
 
-#ifndef ENABLE_SECURITY
-void StartUpProfiling() {
-#ifdef ENABLE_D
-  if (!ProfilingManager::GetInstance().IsProfiling()) {
-    return;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-
-  MS_LOG(INFO) << "Startup profiling";
-  // Start up profiling before OpenTsd
-  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (ms_context->backend_policy() == "ms" &&
-      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    runtime_instance->PreInit();
-  }
-#endif
-}
-#endif
-
 void InitPipeline() {
   // set python env flag
+  RecordInitStatus();
   mindspore::parse::python_adapter::set_python_env_flag(true);
-#ifndef ENABLE_SECURITY
-  // Startup profiling before open tsd
-  StartUpProfiling();
-#endif
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1470,7 +1455,8 @@ void FinalizeBackend() {
 
 void ClearResAtexit() {
   MS_LOG(DEBUG) << "Pipeline clear all resource";
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+  RecordExitStatus();
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
@@ -1485,6 +1471,7 @@ void ClearResAtexit() {
   }
 #endif
 #ifdef ENABLE_DUMP_IR
+  mindspore::RDR::Snapshot();
   mindspore::RDR::ResetRecorder();
 #endif
   session::ExecutorManager::Instance().Clear();

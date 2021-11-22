@@ -34,6 +34,7 @@
 #include "runtime/device/ascend/tasksink/task_generator.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_build_client.h"
+#include "backend/kernel_compiler/aicpu/aicpu_kernel_load.h"
 #ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
@@ -243,7 +244,7 @@ void AsyncDataDumpUninit() {
 void AscendKernelRuntime::ReportProfilingData() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (ProfilingManager::GetInstance().IsProfiling() &&
+  if (ProfilingManager::GetInstance().IsProfilingStart() &&
       context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     // Save Profiling Framework data
     OpNameTaskStreamReporter reporter(device_id_, "nonsink", stream_id_task_id_op_name_map_);
@@ -286,6 +287,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   if (mem_manager_ != nullptr) {
     mem_manager_->FreeDeviceMemory();
   }
+  mindspore::kernel::AicpuOpKernelLoad::GetInstance().FreeDeviceMemory();
 
   auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, nullptr);
   if (rt_ret != RT_ERROR_NONE) {
@@ -293,9 +295,6 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   }
 
   (void)ResetDevice(device_id);
-#ifndef ENABLE_SECURITY
-  (void)ProfilingManager::GetInstance().StopProfiling();
-#endif
   current_graph_ = nullptr;
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
       !context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
@@ -310,14 +309,6 @@ void AscendKernelRuntime::PreInit() {
   const auto error_manager_ret = ErrorManager::GetInstance().Init();
   if (error_manager_ret != 0) {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
-  }
-  auto ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
-  if (!ret) {
-    const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-    }
-    MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
   }
 }
 #endif
@@ -436,6 +427,9 @@ bool AscendKernelRuntime::Load(const session::KernelGraph &graph, bool is_task_s
     return false;
   }
   if (!LoadTask(graph)) {
+    return false;
+  }
+  if (!mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo()) {
     return false;
   }
   return true;
@@ -562,10 +556,18 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   }
 
 #ifndef ENABLE_SECURITY
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
     auto stream_ids = ModelRunner::Instance().GetStreamIdList(model_iter->first);
-    ProfilingUtils::ReportProfilingData(task_ids, stream_ids, graph);
+    // Report data directly if profiling is start
+    if (ProfilingUtils::ValidComputeGraph(graph)) {
+      if (ProfilingManager::GetInstance().IsProfilingStart()) {
+        ProfilingUtils::ReportProfilingData(task_ids, stream_ids, graph.graph_id());
+      } else {
+        // Cache data and save when profiling is start
+        ProfilingUtils::SetReportProfilingData(task_ids, stream_ids, graph.graph_id());
+      }
+    }
   }
   LaunchDataDump(graph.graph_id());
 #endif
@@ -779,12 +781,10 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
   }
   std::vector<size_t> last_stream_nodes;
   SetKernelModStream(kernels, &last_stream_nodes);
-  auto kernel_events =
-    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
+  auto kernel_events = std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
+                                 std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
   auto &kernel_pre_run_events = kernel_events.first;
   auto &kernel_post_run_events = kernel_events.second;
-  kernel_pre_run_events.resize(kernels.size());
-  kernel_post_run_events.resize(kernels.size());
   auto stream_num = stream_id_map_.size();
   std::vector<std::vector<bool>> kernel_hit(kernels.size(), std::vector<bool>(stream_num, false));
   for (size_t i = 0; i < kernels.size(); ++i) {
@@ -815,8 +815,8 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
           auto event = CreateDeviceEvent();
           event->set_wait_stream(wait_stream);
           event->set_record_stream(record_stream);
-          kernel_post_run_events[IntToSize(k)].emplace_back([event]() { event->RecordEvent(); });
-          kernel_pre_run_events[i].emplace_back([event]() { event->WaitEvent(); });
+          kernel_post_run_events[pre_cnode].emplace_back([event]() { event->RecordEvent(); });
+          kernel_pre_run_events[kernel].emplace_back([event]() { event->WaitEvent(); });
         }
       }
     }
@@ -824,17 +824,17 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
       auto pre_event = CreateDeviceEvent();
       pre_event->set_wait_stream(wait_stream);
       pre_event->set_record_stream(stream_);
-      kernel_pre_run_events[i].emplace_back([pre_event]() { pre_event->RecordEvent(); });
-      kernel_pre_run_events[i].emplace_back([pre_event]() { pre_event->WaitEvent(); });
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->RecordEvent(); });
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
     }
   }
   ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
 
-void AscendKernelRuntime::ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
-                                               std::vector<std::vector<std::function<void()>>> *kernel_run_events,
-                                               const std::vector<size_t> &last_stream_nodes) {
+void AscendKernelRuntime::ProcessBoundaryEvent(
+  const std::vector<CNodePtr> &kernels, std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
+  const std::vector<size_t> &last_stream_nodes) {
   for (auto &i : last_stream_nodes) {
     if (i >= kernels.size()) {
       MS_LOG(ERROR) << "Node index exceed kernel size.";
@@ -865,8 +865,8 @@ void AscendKernelRuntime::ProcessBoundaryEvent(const std::vector<CNodePtr> &kern
       auto record_stream = stream_id_map_[id];
       post_event->set_wait_stream(stream_);
       post_event->set_record_stream(record_stream);
-      (*kernel_run_events)[i].emplace_back([post_event]() { post_event->RecordEvent(); });
-      (*kernel_run_events)[i].emplace_back([post_event]() { post_event->WaitEvent(); });
+      (*kernel_run_events)[kernel].emplace_back([post_event]() { post_event->RecordEvent(); });
+      (*kernel_run_events)[kernel].emplace_back([post_event]() { post_event->WaitEvent(); });
     }
   }
 }

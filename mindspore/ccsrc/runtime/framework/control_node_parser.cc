@@ -24,7 +24,10 @@ namespace {
 // Get all the real parameters corresponding to node.
 void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIndex> *real_parameters,
                               std::set<KernelWithIndex> *invalid_call_nodes) {
-  const auto &node_with_index = AnfAlgo::VisitKernelWithReturnType(node.first, node.second);
+  auto node_with_index = node;
+  if (!node.first->isa<ValueNode>()) {
+    node_with_index = AnfAlgo::VisitKernelWithReturnType(node.first, node.second);
+  }
   if (node_with_index.first->isa<ValueNode>() || node_with_index.first->isa<Parameter>()) {
     // If node is a valuenode or parameter, the real parameter is itself.
     real_parameters->emplace(node_with_index);
@@ -43,10 +46,12 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     // If node is a maketuple node, the real parameters are its total inputs.
     const auto &make_tuple_cnode = node_with_index.first->cast<CNodePtr>();
     const auto &make_tuple_inputs = make_tuple_cnode->inputs();
-    if (make_tuple_inputs.size() <= node_with_index.second) {
+    if (make_tuple_inputs.size() - kMakeTupleInputStartPos <= node_with_index.second) {
       MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second
                         << "for tuple node:" << node_with_index.first->DebugString();
     }
+    FetchRealParameterByNode({make_tuple_inputs[node_with_index.second + kMakeTupleInputStartPos], 0}, real_parameters,
+                             invalid_call_nodes);
   } else if (AnfAlgo::CheckPrimitiveType(node.first, prim::kPrimSwitch)) {
     // If node is a switch node, the real parameters are its both true and false branches.
     const auto cnode = node_with_index.first->cast<CNodePtr>();
@@ -156,27 +161,105 @@ std::vector<KernelWithIndex> FetchAllOutputWithIndex(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<KernelWithIndex> result;
 
-  const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0);
-  if (AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimMakeTuple)) {
-    const auto &cnode = node_with_index.first->cast<CNodePtr>();
-    const auto &inputs = cnode->inputs();
-
-    for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
-      const auto &tmp_list = FetchAllOutputWithIndex(inputs[i]);
-      result.insert(result.end(), tmp_list.begin(), tmp_list.end());
-    }
-  } else if (AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimSwitch) ||
-             AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimSwitchLayer)) {
-  } else if (AnfAlgo::IsCallNode(node)) {
-    size_t output_num = AnfAlgo::GetOutputTensorNum(node);
-    for (size_t i = 0; i < output_num; ++i) {
+  if (node->isa<ValueNode>() && IsValueNode<ValueTuple>(node)) {
+    const auto &value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    const auto &value_tuple = value->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(value_tuple);
+    const auto tuple_value = value_tuple->value();
+    for (size_t i = 0; i < tuple_value.size(); ++i) {
       result.emplace_back(node, i);
     }
-  } else {
-    result.emplace_back(node_with_index);
+    return result;
+  }
+
+  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  for (size_t i = 0; i < output_num; ++i) {
+    const auto node_with_index = AnfAlgo::VisitKernelWithReturnType(node, i);
+    if (AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimMakeTuple)) {
+      const auto &cnode = node_with_index.first->cast<CNodePtr>();
+      const auto &inputs = cnode->inputs();
+      const auto &tmp_list = FetchAllOutputWithIndex(inputs[i + kMakeTupleInputStartPos]);
+      result.insert(result.end(), tmp_list.begin(), tmp_list.end());
+    } else if (AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimSwitch) ||
+               AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimSwitchLayer)) {
+    } else if (AnfAlgo::IsCallNode(node_with_index.first)) {
+      result.emplace_back(node_with_index.first, i);
+    } else {
+      result.emplace_back(node_with_index);
+    }
   }
 
   return result;
+}
+
+// Create a device tensor for the front node.
+// Get the output format and select kernel build info from the backend node corresponding to the front node to
+// create the device address.
+void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index, const AnfNodePtr &backend_node,
+                                    const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(backend_node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  const auto &front_node = front_node_with_index.first;
+  MS_EXCEPTION_IF_NULL(front_node);
+
+  const auto &node_value = front_node->cast<ValueNodePtr>()->value();
+  if ((!node_value->isa<tensor::Tensor>()) && (!node_value->isa<ValueTuple>()) && (!node_value->isa<BoolImm>())) {
+    return;
+  }
+
+  size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(backend_node, 0);
+  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(backend_node, 0);
+  if (output_type_id == kTypeUnknown) {
+    output_type_id = AnfAlgo::GetOutputInferDataType(backend_node, 0);
+  }
+
+  if (front_node->kernel_info() == nullptr) {
+    front_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  }
+
+  // Get the select kernel build info.
+  auto kernel_info = static_cast<device::KernelInfo *>(backend_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(build_info);
+  AnfAlgo::SetSelectKernelBuildInfo(build_info, front_node.get());
+
+  // Create device tensor.
+  std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
+  device::DeviceAddressPtr address =
+    device_context->CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
+  MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(front_node) << " addr:" << address;
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node.get());
+}
+
+// Create a device tensor for front node.
+// When the condition input of the switch and switchlayer or the output of a subgraph is a parameter or value node,
+// there is no corresponding backend node for this parameter, so a device tensor needs to be created for it.
+void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  const auto &node = front_node_with_index.first;
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  TypeId type_id = AnfAlgo::GetOutputInferDataType(node, 0);
+  if (node->kernel_info() == nullptr) {
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    std::shared_ptr<KernelBuildInfoBuilder> builder = std::make_shared<KernelBuildInfoBuilder>();
+    builder->SetOutputsFormat({kOpFormat_DEFAULT});
+    builder->SetOutputsDeviceType({type_id});
+    kernel_info->set_select_kernel_build_info(builder->Build());
+    node->set_kernel_info(kernel_info);
+  }
+  size_t size = AnfAlgo::GetOutputTensorMemSize(node, 0);
+
+  // Create device tensor.
+  device::DeviceAddressPtr address = device_context->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id);
+  MS_EXCEPTION_IF_NULL(address);
+  MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(node) << " addr:" << address;
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node.get());
 }
 }  // namespace
 
@@ -188,7 +271,8 @@ bool HasAbstractRef(const AnfNodePtr &node) {
   return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 
-KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
+KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, KernelGraph *const graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   const auto &front_node = graph->GetFrontAnfByBackendAnf(backend_node);
   if (front_node != nullptr) {
     return {front_node, 0};
@@ -209,7 +293,7 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
                       << " device context num:" << device_contexts.size();
   }
 
-  if (control_nodes.size() <= 1) {
+  if (control_nodes.size() <= 1 || device_contexts.empty()) {
     return;
   }
 
@@ -231,15 +315,15 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   ParseFrontToBackendParameter(graphs, device_contexts);
 
+  FetchFrontToBackendKernel(graphs, device_contexts);
+
   FetchHostParameterToWeight();
 
   FetchCallInputKernelGraph(graphs, device_contexts);
 
-  FetchFrontValueNode();
-
-  FetchFrontToBackendKernel(graphs, device_contexts);
-
   ParseDeviceContext(control_nodes, graphs, device_contexts, func_graph_to_kernel_graphs);
+
+  FetchFrontValueNode(device_contexts[0]);
 
   FetchControlNodeParameter(control_nodes);
 
@@ -250,19 +334,33 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
 bool ControlNodeParser::IsControlFlowDataArrow(const KernelGraphPtr &graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
+  // Has no control flow node.
   if (!IsInited()) {
     return false;
   }
 
-  // If the graph has a call input, all of its inputs in the graph should be Linked to its stack actor.
-  if (IsCallInputKernelGraph(graph)) {
+  if (graph->is_executing_sink()) {
     return true;
   }
 
-  // Parameter input should be Linked to its entrance actor.
+  MS_EXCEPTION_IF_NULL(node);
+  if ((!node->isa<Parameter>()) || (AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
+    return false;
+  }
+
+  // If the graph has a call input, all of its inputs in the graph should be linked to its stack actor.
+  if (IsCallInputKernelGraph(graph.get())) {
+    return true;
+  }
+
+  // Parameter input should be linked to its entrance actor.
   const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
-  return front_node != nullptr && front_node->isa<Parameter>() &&
-         (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>()));
+  return (front_node != nullptr && front_node->isa<Parameter>());
+}
+
+bool ControlNodeParser::IsRootGraphParameter(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  return find(root_graph_parameters_.begin(), root_graph_parameters_.end(), node) != root_graph_parameters_.end();
 }
 
 void ControlNodeParser::ParseDeviceContext(const std::vector<AnfNodePtr> &control_nodes,
@@ -274,7 +372,9 @@ void ControlNodeParser::ParseDeviceContext(const std::vector<AnfNodePtr> &contro
   }
 
   ParseDeviceContextForFuncGraph(control_nodes, kernel_graphs, device_contexts, func_graph_to_kernel_graphs);
-  ParseDeviceContextForControlNode(device_contexts[0]);
+  ParseDeviceContextForReturnNode(device_contexts[0]);
+  ParseDeviceContextForCallNode(control_nodes);
+  ParseDeviceContextForPartialNode(control_nodes);
 }
 
 void ControlNodeParser::ParseDeviceContextForFuncGraph(const std::vector<AnfNodePtr> &control_nodes,
@@ -291,7 +391,7 @@ void ControlNodeParser::ParseDeviceContextForFuncGraph(const std::vector<AnfNode
   for (const auto &func_graph_to_kernel_graph : func_graph_to_kernel_graphs) {
     const auto &func_graph = func_graph_to_kernel_graph.first;
     const auto &front_parameters = func_graph->parameters();
-    std::vector<const DeviceContext *> parameter_device_contexts(front_parameters.size(), nullptr);
+    std::vector<const DeviceContext *> parameter_device_contexts(front_parameters.size(), default_context);
     std::unordered_map<AnfNodePtr, DeviceContext *> front_parameter_to_device_context;
 
     for (const auto &kernel_graph : func_graph_to_kernel_graph.second) {
@@ -325,7 +425,101 @@ void ControlNodeParser::ParseDeviceContextForFuncGraph(const std::vector<AnfNode
   }
 }
 
-void ControlNodeParser::ParseDeviceContextForControlNode(const DeviceContext *default_context) {
+void ControlNodeParser::ParseDeviceContextForPartialNode(const std::vector<AnfNodePtr> &control_nodes) {
+  for (const auto &control_node : control_nodes) {
+    if (!AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
+      continue;
+    }
+
+    MS_EXCEPTION_IF_NULL(control_node);
+    const auto &cnode = control_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &inputs = cnode->inputs();
+    if (inputs.size() <= kPartialFuncGraphPos) {
+      MS_LOG(EXCEPTION) << "Invalid input size for partial node:" << cnode->DebugString();
+    }
+
+    // Fetch the funcgraph in partial node.
+    const auto &func_graph_node = inputs[kPartialFuncGraphPos];
+    MS_EXCEPTION_IF_NULL(func_graph_node);
+    if ((!func_graph_node->isa<ValueNode>()) || (!IsValueNode<FuncGraph>(func_graph_node))) {
+      MS_LOG(EXCEPTION) << "Invalid funcgraph node:" << func_graph_node->DebugString()
+                        << " for partial node:" << cnode->DebugString();
+    }
+    const auto &func_graph = GetValueNode<FuncGraphPtr>(func_graph_node);
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Fetch the device contexts for the formal parameters in the funcgraph of partial node.
+    auto iter = func_graph_to_device_contexts_.find(func_graph);
+    if (iter == func_graph_to_device_contexts_.end()) {
+      MS_LOG(EXCEPTION) << "Failed to get device contexts for funcgraph:" << func_graph->ToString();
+    }
+
+    // Get the device contexts for the real parameters.
+    std::vector<const DeviceContext *> device_contexts;
+    // In partial node, the first input is always a partial, maybe a funcgraph or a partial node, so we need
+    // to insert an empty device context for it.
+    device_contexts.emplace_back(nullptr);
+    for (size_t i = 0; i < inputs.size() - kPartialInputStartPos; ++i) {
+      if (i >= iter->second.size()) {
+        MS_LOG(EXCEPTION) << "Invalid device context index:" << i << " for funcgraph:" << func_graph->ToString()
+                          << " device context size:" << iter->second.size()
+                          << " for partial node:" << cnode->DebugString();
+      }
+      MS_EXCEPTION_IF_NULL(iter->second[i]);
+      device_contexts.emplace_back(iter->second[i]);
+    }
+    control_node_to_device_contexts_[control_node] = device_contexts;
+  }
+}
+
+void ControlNodeParser::ParseDeviceContextForCallNode(const std::vector<AnfNodePtr> &control_nodes) {
+  for (const auto &control_node : control_nodes) {
+    MS_EXCEPTION_IF_NULL(control_node);
+    if (!AnfAlgo::IsCallNode(control_node)) {
+      continue;
+    }
+
+    // Fetch the device contexts of the funcgraph the node called.
+    const auto &func_graphs = AnfAlgo::GetFuncGraphbyCallNode(control_node);
+    if (func_graphs.empty()) {
+      MS_LOG(EXCEPTION) << "Failed to get funcgraph by call node:" << control_node->DebugString();
+    }
+    const auto &func_graph = *(func_graphs.begin());
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto iter = func_graph_to_device_contexts_.find(func_graph);
+    if (iter == func_graph_to_device_contexts_.end()) {
+      MS_LOG(EXCEPTION) << "Failed to get device contexts for funcgraph:" << func_graph->ToString();
+    }
+
+    std::vector<const DeviceContext *> device_contexts;
+    // In call node, the first input is always a partial, maybe a funcgraph or a partial node, so we need
+    // to insert an empty device context for it.
+    device_contexts.emplace_back(nullptr);
+    const auto &cnode = control_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &inputs = cnode->inputs();
+    if (inputs.size() - kCallInputStartPos > iter->second.size()) {
+      MS_LOG(EXCEPTION) << "Invalid input size:" << inputs.size() << " context size:" << iter->second.size()
+                        << "for funcgraph" << func_graph->ToString() << " for call node:" << cnode->DebugString();
+    }
+
+    // Fetch the device contexts for the real parameters on the call node.
+    for (size_t i = iter->second.size() - inputs.size() + kCallInputStartPos; i < iter->second.size(); ++i) {
+      if (i >= iter->second.size()) {
+        MS_LOG(EXCEPTION) << "Invalid device context index:" << i << " for funcgraph:" << func_graph->ToString()
+                          << " device context size:" << iter->second.size()
+                          << " for partial node:" << cnode->DebugString();
+      }
+      MS_EXCEPTION_IF_NULL(iter->second[i]);
+      device_contexts.emplace_back(iter->second[i]);
+    }
+    control_node_to_device_contexts_[control_node] = device_contexts;
+  }
+}
+
+void ControlNodeParser::ParseDeviceContextForReturnNode(const DeviceContext *default_context) {
+  MS_EXCEPTION_IF_NULL(default_context);
   // Collect the call realationship between funcgraphs.
   FuncGraphCallRelation func_graph_call_relation;
   for (const auto &call_node_to_func_graphs : call_node_to_func_graphs_) {
@@ -362,9 +556,11 @@ void ControlNodeParser::ParseDeviceContextForControlNode(const DeviceContext *de
         if (func_graph_iter == func_graph_to_device_contexts_.end()) {
           MS_LOG(EXCEPTION) << "Cannot find device context for funcgraph:" << func_graph->ToString();
         }
+        MS_EXCEPTION_IF_NULL(func_graph_iter->second[iter - func_graph->parameters().begin()]);
         return_device_contexts.emplace_back(func_graph_iter->second[iter - func_graph->parameters().begin()]);
       } else if (output_node.first->isa<ValueNode>()) {
         // If the output is parameter, used the default context type.
+        MS_EXCEPTION_IF_NULL(default_context);
         return_device_contexts.emplace_back(default_context);
       } else if (AnfAlgo::IsCallNode(output_node.first)) {
         // If the output is call node, get the device context type by the output of funcgraph.
@@ -385,8 +581,10 @@ void ControlNodeParser::ParseDeviceContextForControlNode(const DeviceContext *de
         // will be thrown.
         if (call_device_contexts.empty() || call_device_contexts.size() <= output_node.second) {
           MS_LOG(EXCEPTION) << "Cannot find device context for call node:" << output_node.first->DebugString()
-                            << " device contexts size:" << call_device_contexts.size();
+                            << " device contexts size:" << call_device_contexts.size()
+                            << " index:" << output_node.second;
         }
+        MS_EXCEPTION_IF_NULL(call_device_contexts[output_node.second]);
         return_device_contexts.emplace_back(call_device_contexts[output_node.second]);
       } else if (output_node.first->isa<CNode>()) {
         // If the output is a cnode, get the device context type by the kernel.
@@ -394,6 +592,7 @@ void ControlNodeParser::ParseDeviceContextForControlNode(const DeviceContext *de
         if (iter == front_to_backend_kernels_.end()) {
           MS_LOG(EXCEPTION) << "Cannot find backend kernel for cnode:" << output_node.first->DebugString();
         }
+        MS_EXCEPTION_IF_NULL(iter->second.second);
         return_device_contexts.emplace_back(iter->second.second);
       } else {
         MS_LOG(EXCEPTION) << "Invalid node for return:" << output_node.first->DebugString();
@@ -421,7 +620,7 @@ int ControlNodeParser::FetchBranchIDByCallNode(const AnfNodePtr &call_node) {
   return call_node_to_branch_id_[call_node];
 }
 
-FuncGraphPtr ControlNodeParser::FetchKernelGraphByFrontNode(const AnfNodePtr &kernel) {
+KernelGraphPtr ControlNodeParser::FetchKernelGraphByFrontNode(const AnfNodePtr &kernel) {
   const auto &iter = front_node_to_kernel_graph_.find(kernel);
   if (iter == front_node_to_kernel_graph_.end()) {
     return nullptr;
@@ -429,7 +628,7 @@ FuncGraphPtr ControlNodeParser::FetchKernelGraphByFrontNode(const AnfNodePtr &ke
   return iter->second;
 }
 
-bool ControlNodeParser::IsCallInputKernelGraph(const KernelGraphPtr &graph) {
+bool ControlNodeParser::IsCallInputKernelGraph(KernelGraph *const graph) {
   if (call_input_kernel_graphs_.find(graph) == call_input_kernel_graphs_.end()) {
     return false;
   }
@@ -444,7 +643,20 @@ KernelWithIndex ControlNodeParser::FetchBackendNodeByFrontNode(const KernelWithI
   return {};
 }
 
-void ControlNodeParser::FetchFrontValueNode() {
+FuncGraphPtr ControlNodeParser::FetchFuncGraphByKernelGraph(const KernelGraph *const graph) {
+  for (const auto &func_graph_to_kernel_graphs : func_graph_to_kernel_graphs_) {
+    const auto &kernel_graphs = func_graph_to_kernel_graphs.second;
+    if (std::any_of(kernel_graphs.begin(), kernel_graphs.end(),
+                    [graph](const auto &kernel_graph) { return kernel_graph.get() == graph; })) {
+      return func_graph_to_kernel_graphs.first;
+    }
+  }
+  return nullptr;
+}
+
+void ControlNodeParser::FetchFrontValueNode(DeviceContext *default_context) {
+  MS_EXCEPTION_IF_NULL(default_context);
+
   for (const auto &formal_to_real_parameter : formal_to_real_parameters_) {
     for (const auto &real_parameter_with_index : formal_to_real_parameter.second) {
       const auto &real_parameter = real_parameter_with_index.first;
@@ -452,10 +664,28 @@ void ControlNodeParser::FetchFrontValueNode() {
         continue;
       }
 
-      const auto &iter = front_to_backend_parameters_.find({real_parameter, 0});
+      const auto &iter = front_to_backend_parameters_.find(real_parameter_with_index);
       if (iter != front_to_backend_parameters_.end() && (!iter->second.empty())) {
-        front_value_nodes_.emplace(real_parameter, iter->second.begin()->second);
+        front_value_nodes_.emplace(real_parameter_with_index, iter->second.begin()->second);
+        CreateDeviceTensorForValueNode(real_parameter_with_index, iter->second.begin()->first,
+                                       iter->second.begin()->second);
+      } else {
+        front_value_nodes_.emplace(real_parameter_with_index, default_context);
+        CreateDeviceTensorForFrontNode(real_parameter_with_index, default_context);
       }
+    }
+  }
+
+  // If the output of funcgraph is a value node, it will eventually be sent to the kernel as a real parameter.
+  // These the value nodes also need to create a device address.
+  for (const auto &front_to_backend_parameters : front_to_backend_parameters_) {
+    const auto &front_node = front_to_backend_parameters.first.first;
+    MS_EXCEPTION_IF_NULL(front_node);
+    if (front_node->isa<ValueNode>() && (!front_to_backend_parameters.second.empty())) {
+      const auto &backend_parameter = front_to_backend_parameters.second.begin()->first;
+      const auto &device_context = front_to_backend_parameters.second.begin()->second;
+      CreateDeviceTensorForValueNode(front_to_backend_parameters.first, backend_parameter, device_context);
+      front_value_nodes_.emplace(front_to_backend_parameters.first, device_context);
     }
   }
 }
@@ -474,10 +704,13 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       for (const auto func_graph : func_graphs) {
         const auto &parameters = func_graph->parameters();
         for (size_t i = inputs.size() - 1, j = parameters.size() - 1; i >= kCallInputStartPos && j >= 0; --i, --j) {
-          std::set<KernelWithIndex> real_parameters;
-          std::set<KernelWithIndex> invalid_call_nodes;
           MS_EXCEPTION_IF_NULL(inputs[i]);
           MS_EXCEPTION_IF_NULL(parameters[j]);
+          if (HasAbstractMonad(inputs[i])) {
+            continue;
+          }
+          std::set<KernelWithIndex> real_parameters;
+          std::set<KernelWithIndex> invalid_call_nodes;
           FetchRealParameterByNode({inputs[i], 0}, &real_parameters, &invalid_call_nodes);
           if (real_parameters.empty()) {
             MS_LOG(EXCEPTION) << "Failed to find real parameter for formal parameter:" << inputs[i]->DebugString();
@@ -501,10 +734,14 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
                           << " formal parameter size:" << parameters.size();
       }
       for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
-        std::set<KernelWithIndex> real_parameters;
-        std::set<KernelWithIndex> invalid_call_nodes;
         MS_EXCEPTION_IF_NULL(inputs[i]);
         MS_EXCEPTION_IF_NULL(parameters[i - kPartialInputStartPos]);
+        if (HasAbstractMonad(inputs[i])) {
+          continue;
+        }
+
+        std::set<KernelWithIndex> real_parameters;
+        std::set<KernelWithIndex> invalid_call_nodes;
         FetchRealParameterByNode({inputs[i], 0}, &real_parameters, &invalid_call_nodes);
         if (real_parameters.empty()) {
           MS_LOG(EXCEPTION) << "Failed to find real parameter for formal parameter:" << inputs[i]->DebugString();
@@ -561,11 +798,10 @@ void ControlNodeParser::ParseAllRealParameterByFormalParameter(const AnfNodePtr 
   const auto &real_parameters = src_iter->second;
   for (const auto &real_parameter : real_parameters) {
     MS_EXCEPTION_IF_NULL(real_parameter.first);
+    total_real_parameters->emplace(real_parameter);
     if (real_parameter.first->isa<Parameter>()) {
       ParseAllRealParameterByFormalParameter(real_parameter.first, formal_to_real_parameters, total_real_parameters,
                                              invalid_real_parameter);
-    } else {
-      total_real_parameters->emplace(real_parameter);
     }
   }
 }
@@ -616,7 +852,7 @@ void ControlNodeParser::FetchCallInputKernelGraph(const std::vector<KernelGraphP
     for (const auto &input : inputs) {
       const auto &internal_parameter_with_index = graph->GetFrontNodeByInternalParameter(input);
       if (internal_parameter_with_index.first != nullptr && AnfAlgo::IsCallNode(internal_parameter_with_index.first)) {
-        call_input_kernel_graphs_[graph] = device_context;
+        call_input_kernel_graphs_[graph.get()] = device_context;
       }
     }
   }
@@ -644,6 +880,9 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
     const auto &graph = graphs[i];
     auto device_context = device_contexts[i];
     for (const auto &parameter : graph->input_nodes()) {
+      if (HasAbstractMonad(parameter)) {
+        continue;
+      }
       const auto &front_node = graph->GetFrontAnfByBackendAnf(parameter);
       const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(parameter);
       if (front_node == nullptr && front_node_with_index.first == nullptr) {
@@ -657,11 +896,11 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
         FetchRealParameterByNode(front_node_with_index, &real_parameters, &invalid_call_nodes);
         for (const auto real_parameter : real_parameters) {
           if (real_parameter.first->isa<Parameter>() || real_parameter.first->isa<ValueNode>()) {
-            front_to_backend_parameters_[real_parameter.first].emplace(parameter, device_context);
+            front_to_backend_parameters_[real_parameter].emplace(parameter, device_context);
           }
         }
       } else {
-        front_to_backend_parameters_[front_node].emplace(parameter, device_context);
+        front_to_backend_parameters_[{front_node, 0}].emplace(parameter, device_context);
       }
     }
   }
@@ -671,12 +910,13 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
   for (const auto &front_to_backend_parameters : front_to_backend_parameters_) {
     const auto &front_parameter = front_to_backend_parameters.first;
     const auto &backend_parameters = front_to_backend_parameters.second;
-    const auto &iter = formal_to_real_parameters_.find(front_parameter);
+    const auto &iter = formal_to_real_parameters_.find(front_parameter.first);
     if (iter != formal_to_real_parameters_.end()) {
       for (const auto &real_parameter_with_index : iter->second) {
         const auto &real_parameter = real_parameter_with_index.first;
         if (real_parameter->isa<Parameter>()) {
-          front_to_backend_parameters_[real_parameter].insert(backend_parameters.begin(), backend_parameters.end());
+          front_to_backend_parameters_[real_parameter_with_index].insert(backend_parameters.begin(),
+                                                                         backend_parameters.end());
         }
       }
     }

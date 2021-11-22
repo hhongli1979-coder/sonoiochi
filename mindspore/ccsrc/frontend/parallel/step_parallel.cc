@@ -121,39 +121,40 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, 
   return new_node_input;
 }
 
+AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name) {
+  for (auto &param : parameters) {
+    if (!ParameterIsCloned(param)) {
+      continue;
+    }
+
+    auto param_ptr = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    if (param_ptr->name().find(weight_name) != std::string::npos &&
+        param_ptr->name().find(ACCU_GRADS) != std::string::npos) {
+      MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
+      return param;
+    }
+  }
+  return nullptr;
+}
+
 std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operator &op, const AnfNodePtr &node,
                                           const std::string &instance_name, const std::string &weight_name) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(root->manager());
 
-  AnfNodePtr grad_accu = nullptr;
   std::string op_name = op.first;
   OperatorArgs arg_forward = op.second;
+  AnfNodePtr grad_accu = nullptr;
 
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
   if (grad_accumulation_step > 1 || split_stage_num > 1) {
     auto parameters = root->parameters();
-    bool find_grad_accu_node = false;
-    for (auto &param : parameters) {
-      if (!ParameterIsCloned(param)) {
-        continue;
-      }
-
-      auto param_ptr = param->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(param_ptr);
-      if (param_ptr->name().find(weight_name) != std::string::npos &&
-          param_ptr->name().find(ACCU_GRADS) != std::string::npos) {
-        find_grad_accu_node = true;
-        grad_accu = param;
-        MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
-        break;
-      }
-    }
-
-    if (!find_grad_accu_node) {
+    grad_accu = GetAccuGrad(parameters, weight_name);
+    if (!grad_accu) {
       if (op_name == MIRROR_MINI_STEP_OPERATOR) {
         op_name = MIRROR_OPERATOR;
         arg_forward.first.pop_back();
@@ -2756,7 +2757,8 @@ void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
         }
         std::vector<std::pair<int64_t, int64_t>> manual_shape;
         for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          manual_shape.emplace_back(std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
+          (void)manual_shape.emplace_back(
+            std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
         }
         manual_shape_map[param_name] = manual_shape;
       }
@@ -2974,7 +2976,7 @@ CommInfo GetCommInfo() {
       !ParallelContext::GetInstance()->hccl_test_available()) {
     // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
     MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
-                      << world_rank_size << " devices you have "
+                      << world_rank_size << " devices you have"
                       << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
   }
 #endif
@@ -3121,11 +3123,37 @@ bool IsInsertVirtualOutput(const FuncGraphPtr &root) {
           current_stage == split_stage_num - 1);
 }
 
-static void HandleGroupInfo() {
+static void HandleGroupInfo(const FuncGraphPtr &root) {
   auto group_info = g_device_manager->group_info();
-  if (StrategyCheckpoint::GetInstance().group_info_save_on() &&
-      StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Save group info failed";
+  auto group_info_save_path = common::GetEnv("GROUP_INFO_FILE");
+  if (!group_info_save_path.empty()) {
+    ParallelContext::GetInstance()->set_group_ckpt_save_file(group_info_save_path);
+  }
+
+  if (StrategyCheckpoint::GetInstance().group_info_save_on()) {
+    RankList comm_group = FindCommonMirrorGroup(root);
+    if (StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info, comm_group) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Save group info failed";
+    }
+  }
+}
+
+static void HandleDataParallel() {
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode == DATA_PARALLEL) {
+    auto group_info_save_path = common::GetEnv("GROUP_INFO_FILE");
+    if (!group_info_save_path.empty()) {
+      std::vector<std::pair<std::string, std::vector<uint32_t>>> group_info;
+      int64_t device_num = GetCommInfo().device_num;
+      RankList comm_group;
+      for (size_t i = 0; i < size_t(device_num); ++i) {
+        comm_group.push_back(i);
+      }
+      ParallelContext::GetInstance()->set_group_ckpt_save_file(group_info_save_path);
+      if (StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info, comm_group) != SUCCESS) {
+        MS_LOG(EXCEPTION) << "Save group info failed";
+      }
+    }
   }
 }
 
@@ -3138,7 +3166,7 @@ static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfN
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
   }
@@ -3147,6 +3175,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  HandleDataParallel();
   pipeline::ResourceBasePtr res = optimizer->resource();
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphManagerPtr manager = res->manager();
@@ -3239,7 +3268,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   PipelinePostProcess(root, all_nodes);
 
-  HandleGroupInfo();
+  HandleGroupInfo(root);
 
   // handle full split parammeters in grad accumulation, do not contain optimizer-sharding's parameter
   HandleFullySplitParameters(root);

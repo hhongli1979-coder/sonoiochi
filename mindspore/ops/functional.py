@@ -195,6 +195,31 @@ def grad(fn, grad_position=0, sens_param=False):
 
     Returns:
         Function, returns the gradient function for the input function or cell.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.context as context
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.functional import grad
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y, z):
+        ...         return x*y*z
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
+        >>> z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
+        >>> net = Net()
+        >>> output = grad(net, grad_position=(1, 2))(x, y, z)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  6.00000000e+00],
+         [ 1.50000000e+01, -4.00000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[-2.00000000e+00,  6.00000000e+00],
+         [-3.00000000e+00,  8.00000000e+00]]))
     """
     grad_position = _convert_grad_position_type(grad_position)
     if sens_param:
@@ -393,6 +418,12 @@ make_sparse_tensor = Primitive('MakeSparseTensor')
 sparse_tensor_get_values = Primitive('SparseTensorGetValues')
 sparse_tensor_get_indices = Primitive('SparseTensorGetIndices')
 sparse_tensor_get_dense_shape = Primitive('SparseTensorGetDenseShape')
+
+make_csr_tensor = Primitive('MakeCSRTensor')
+csr_tensor_get_values = Primitive('CSRTensorGetValues')
+csr_tensor_get_indices = Primitive('CSRTensorGetIndices')
+csr_tensor_get_indptr = Primitive('CSRTensorGetIndptr')
+csr_tensor_get_shape = Primitive('CSRTensorGetDenseShape')
 
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)

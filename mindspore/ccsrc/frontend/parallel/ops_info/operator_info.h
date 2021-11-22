@@ -150,6 +150,7 @@ class OperatorInfo {
   TensorLayout GetOutputLayoutFromSWCByStrategy(StrategyPtr stra, size_t output_index);
   StrategyPtr GetStrategyFromSWCByInputLayout(TensorLayout input_layout, size_t input_index);
   StrategyPtr GetStrategyFromSWCByOutputLayout(TensorLayout output_layout, size_t output_index);
+  bool IsReshape();
 
   void set_swc_index(int64_t, int64_t);
   int64_t swc_index() { return swc_index_; }
@@ -209,7 +210,7 @@ class OperatorInfo {
   virtual Status InferMirrorOps();
   virtual Status InferTensorInfo();
   virtual void InferReplaceOps() {}
-  virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy) { return SUCCESS; }
+  virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy);
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();

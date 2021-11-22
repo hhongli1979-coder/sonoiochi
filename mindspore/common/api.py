@@ -26,7 +26,8 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
-from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, PynativeExecutor_
+from .tensor import CSRTensor as MsCSRTensor
+from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
 from ..parallel._ps_context import _is_role_pserver
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
@@ -80,6 +81,8 @@ def _wrap_func(fn):
         def _convert_data(data):
             if isinstance(data, Tensor) and not isinstance(data, MsTensor):
                 return MsTensor(data)
+            if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
+                return MsCSRTensor(csr_tensor=data)
             if isinstance(data, tuple):
                 return tuple(_convert_data(x) for x in data)
             if isinstance(data, list):
@@ -514,6 +517,13 @@ class _CellGraphExecutor:
         else:
             _set_dataset_mode_config('normal')
 
+    @staticmethod
+    def _use_vm_mode():
+        enable_ge = context.get_context("enable_ge")
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        exe_mode = context.get_context("mode") == context.PYNATIVE_MODE
+        return not enable_ge or (enable_debug_runtime and exe_mode)
+
     def compile(self, obj, *args, phase='predict', do_convert=True, auto_parallel_mode=False):
         """
         Compiles graph.
@@ -540,7 +550,7 @@ class _CellGraphExecutor:
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
-        if phase in obj.compile_cache:
+        if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
@@ -553,9 +563,8 @@ class _CellGraphExecutor:
             args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
             _, args_list = _generate_pip_args(obj, *args_full)
 
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
         enable_ge = context.get_context("enable_ge")
-        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
+        use_vm = self._use_vm_mode()
         result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name, self.enable_tuple_broaden)
         obj.compile_cache.add(phase)
         if not result:
