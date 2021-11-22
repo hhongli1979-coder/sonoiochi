@@ -71,6 +71,7 @@ class ModelProcess {
   STATUS GetOutputs(std::vector<mindspore::MSTensor> *outputs);
   STATUS ConstructTensor(std::vector<mindspore::MSTensor> *outputs);
   STATUS SetBatchSize(const std::vector<mindspore::MSTensor> &inputs);
+  STATUS SetImageSize(const std::vector<mindspore::MSTensor> &inputs);
   STATUS InitInputsBuffer();
   STATUS InitOutputsBuffer();
   STATUS ResetOutputSize();
@@ -78,6 +79,7 @@ class ModelProcess {
   std::string VectorToString(const std::vector<int64_t> &);
   bool IsDynamicShape();
   bool IsDynamicBatchSize();
+  bool IsDynamicImageSize();
   void DestroyInputsDataset();
   void DestroyInputsDataMem();
   void DestroyInputsBuffer();
