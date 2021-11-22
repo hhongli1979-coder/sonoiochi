@@ -24,11 +24,13 @@ namespace mindspore {
 namespace lite {
 class Import {
  private:
+  char *buffer_ = nullptr;
   OpParameter *GetAttr(const schema::Primitive *prim);
   Node *CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors);
  public:
   Net *ImportMs(const schema::MetaGraph *meta_graph);
   Net *ImportMs(std::string file_name);
+  ~Import() {delete [] buffer_; buffer_= nullptr;}
 };
 }  // namespace lite
 }  // namespace mindspore

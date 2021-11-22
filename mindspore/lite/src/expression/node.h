@@ -45,6 +45,7 @@ enum OPS {
 class Node {
  public:
   Node(const std::string name) : name_(name) {}
+  virtual ~Node();
   Node(){};
   EXPR *create(std::string name) {
     auto v = new EXPR;
@@ -74,7 +75,7 @@ class Node {
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
  protected:
   std::vector<Params *> params_;
-  OpParameter *opParam_;
+  OpParameter *opParam_ = nullptr;
 
  private:
   std::string name_;

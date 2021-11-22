@@ -32,6 +32,8 @@ class EXPR {
     id_idx_++;
   }
   static void PrintDot(std::vector<EXPR *> vec);
+  void Replace(EXPR *&old, EXPR *&n);
+  static void Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n);
   void Travers(std::function<bool(EXPR *e, EXPR *itr)> cb);
   int id() { return id_; }
   std::string name();

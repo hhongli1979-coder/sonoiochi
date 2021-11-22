@@ -65,7 +65,7 @@ class NetWithLoss: public Net {
       net_ = import.ImportMs(file_name);
       loss_ = NN::SoftmaxCrossEntropy();
       REG(loss_);
-      // REG(net_);
+      REG(net_);
     }
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
     EXPR *input = inputs[0];

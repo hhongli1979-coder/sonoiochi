@@ -2,21 +2,17 @@
 #include "src/expression/export.h"
 #include "src/expression/import.h"
 
-
 std::vector<EXPR *> ForwardExpression(Net *net, std::vector<EXPR *> input) {
-
   auto x = (*net)(input);
   return x;
 }
 
-
 std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
- auto loss_fn = NN::SoftmaxCrossEntropy();
- auto optimizer = NN::Adam(net->params(),0.2);
- auto netTrain = net->TrainNet(optimizer,loss_fn,inputs);
- return netTrain;
+  auto loss_fn = NN::SoftmaxCrossEntropy();
+  auto optimizer = NN::Adam(net->params(), 0.2);
+  auto netTrain = net->TrainNet(optimizer, loss_fn, inputs);
+  return netTrain;
 }
-
 
 int main(int argc, char *argv[]) {
   /*
@@ -35,18 +31,18 @@ int main(int argc, char *argv[]) {
   EXPR *label = labelM->create("label");
   EXPR *input = inputM->create("input");
   if (argc == 1) {
-  auto net =  std::make_unique<Lenet>("Lenet");
-  auto x = ForwardExpression(net.get(),{input});
-  net->PrintDot();
-  auto ms_graph = net->MakeMs();
-  std::vector<EXPR *> inputs = {input,label};
-  auto netTrain = CreateTrainNet(net.get(),inputs);
-  if (netTrain != nullptr)
-    netTrain->PrintDot(); 
+    auto net = std::make_unique<Lenet>("Lenet");
+    auto x = ForwardExpression(net.get(), {input});
+    net->PrintDot();
+    auto ms_graph = net->MakeMs();
+    std::vector<EXPR *> inputs = {input, label};
+    auto netTrain = CreateTrainNet(net.get(), inputs);
+    if (netTrain != nullptr) netTrain->PrintDot();
   } else {
     auto netloss = new NetWithLoss(argv[1]);
-    auto x = (*netloss)({input,label});
+    auto x = (*netloss)({input, label});
     netloss->PrintDot();
+    delete netloss;
   }
   return 0;
 }

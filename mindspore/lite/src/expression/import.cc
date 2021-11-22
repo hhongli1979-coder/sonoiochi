@@ -108,11 +108,18 @@ Net *Import::ImportMs(std::string file_name) {
   } else {
     MS_LOG(INFO) << "verify pass file: " << file_name << "(" << length << ")\n";
   }
-  auto metaGraph = std::unique_ptr<const schema::MetaGraph>(schema::GetMetaGraph(data_ptr.release()));
-  return ImportMs(metaGraph.release());
+  buffer_= data_ptr.get();
+  auto metaGraph = schema::GetMetaGraph(data_ptr.release());
+  return ImportMs(metaGraph);
 }
 
 Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
+  
+  auto metaScope = std::unique_ptr<const schema::MetaGraph>(metaGraph);
+  if (metaGraph == nullptr) {
+    MS_LOG(ERROR) << "null input";
+    return nullptr;
+  }
   std::string NetName = "Network";
   if (metaGraph->name() != nullptr)
     NetName = metaGraph->name()->str();
@@ -151,6 +158,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     // create expression from node //
     node = CreateNode(Cnode, value_tensors);
     if (node != nullptr) {
+      net->PushOp(node);
       std::vector<EXPR *> e = (*node)(param_tensors);
       for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
         int tensor_id = Cnode->outputIndex()->Get(j);

@@ -36,6 +36,30 @@ void EXPR::Travers(std::function<bool(EXPR *e, EXPR *itr)> cb) {
   }
 }
 
+void EXPR::Replace(EXPR *&old, EXPR *&n) {
+  if (!visited) {
+  visited = true;
+  for (auto &itr: params_) 
+   if (itr == old) {
+     delete itr;
+     itr = n;
+   }
+  for (auto &itr: params_) itr->Replace(old,n);
+}
+}
+
+void EXPR::Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n) {
+  
+  for (auto e: vec) {
+  for (std::size_t i=0; i< old.size(); i++) {
+    e->Replace(old.at(i), n.at(i));
+  }
+  }
+  for (auto e: vec) e->Clear();
+}
+
+
+
 void EXPR::Clear() {
   visited = false;
   for (auto &itr : params_) itr->Clear();

@@ -44,6 +44,9 @@ size_t Node::Load(std::string file_name, size_t offset) {
   return of;
 }
 
+Node::~Node() {
+  free(opParam_);
+}
 
 
 }  // namespace lite

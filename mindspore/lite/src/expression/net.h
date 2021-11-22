@@ -50,7 +50,7 @@ class Net : public Node {
   void PushInput(EXPR *e) {input_.push_back(e);}
   mindspore::schema::MetaGraphT *MakeMs();
   Node *add_;
-
+  virtual ~Net();
  private:
   std::vector<Node *> ops_;
   std::vector<EXPR *> output_;

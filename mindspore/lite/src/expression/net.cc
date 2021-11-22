@@ -36,14 +36,19 @@ std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
       MS_LOG(ERROR) << "input size mismatch, should be " << input_.size() << " got " << inputs.size();
       return {};
     }
-     for (std::size_t i= 0; i < input_.size(); i++) {
-       *input_[i] = *inputs[i];
-     }
+     EXPR::Replace(output_,input_,inputs);
     } else {
     MS_LOG(ERROR) << "no network construction function";
     }
     return output_;
   }
+
+Net::~Net() {
+  for (auto &itr: ops_) {
+    delete itr;
+    itr = nullptr;
+  }
+}
 
 
 }  // namespace lite
