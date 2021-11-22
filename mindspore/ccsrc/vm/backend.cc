@@ -801,6 +801,8 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
 
+    bool graph_already_run = !graph->op_graph_info_cache().empty();
+    graph->ResetOpIndex();
     for (const auto &kernel : graph->execution_order()) {
       InputTensorInfo input_tensor_info;
       VectorRef op_outputs;
@@ -810,8 +812,8 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
         GraphInfo graph_info;
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
-        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors, &op_run_info,
-                                                        &graph_info);
+        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(graph, kernel, input_tensor_info.input_tensors, &op_run_info,
+                                                        &graph_info, graph_already_run);
 
         const ActorInfo &actor_info = CompileGraph(op_run_info, graph_info, &input_tensor_info.input_tensors_mask,
                                                    &input_tensor_info.input_tensors);

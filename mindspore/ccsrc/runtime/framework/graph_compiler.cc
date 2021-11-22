@@ -560,12 +560,21 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
                                            input_index);
 }
 
-void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
-                                                   OpRunInfo *const run_info, GraphInfo *const graph_info) {
+void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const KernelGraphPtr &graph, const CNodePtr &kernel,
+                                                   const std::vector<TensorPtr> &input_tensors,
+                                                   OpRunInfo *const run_info, GraphInfo *const graph_info,
+                                                   bool use_graph_info_cache) {
+  MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(graph_info);
   session_->GetSingleOpRunInfo(kernel, run_info);
-  *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
+  if (use_graph_info_cache) {
+    *graph_info = graph->op_graph_info_cache().at(graph->op_index());
+    graph->InCreaseOpIndex();
+  } else {
+    *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
+    graph->op_graph_info_cache().emplace_back(*graph_info);
+  }
 }
 
 void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {
