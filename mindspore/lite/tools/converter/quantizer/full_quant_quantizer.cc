@@ -569,12 +569,44 @@ int FullQuantQuantizer::CheckFp32TensorVec(const std::string &node_name,
   return RET_OK;
 }
 
-/**
- * 1. create input tensor
- * 2. insert callback to session
- * 3. run session
- **/
-int FullQuantQuantizer::DoInference() {
+int FullQuantQuantizer::CollectDataDistribution(
+  const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
+  std::unordered_map<std::string, std::map<int, std::unique_ptr<DivergInfo>>> *diverg_info_map,
+  CollectType collect_type) {
+  if (diverg_info_map->find(node_name) == diverg_info_map->end()) {
+    return true;
+  }
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto tensor = tensors[i];
+    if (tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
+      continue;
+    }
+    const auto *tensor_data = static_cast<const float *>(tensor->data());
+    if (tensor_data == nullptr) {
+      MS_LOG(ERROR) << tensor->tensor_name() << " tensor_data is nullptr.";
+      return RET_ERROR;
+    }
+    size_t elem_count = tensor->ElementsNum();
+    MS_CHECK_GT(elem_count, 0, RET_ERROR);
+    vector<float> data(tensor_data, tensor_data + elem_count);
+    if (collect_type == MIN_MAX) {
+      auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[node_name][i]);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << tensor->tensor_name() << " record max min value failed.";
+        return RET_ERROR;
+      }
+    } else if (collect_type == KL_BIN) {
+      auto ret = this->calibrator_->UpdateDataFrequency(data, (*diverg_info_map)[node_name][i]);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << tensor->tensor_name() << " update data frequency failed.";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int FullQuantQuantizer::DoInference(CollectType collect_type) {
   // get input tensor
   vector<mindspore::tensor::MSTensor *> inputs = fp32_session_->GetInputs();
   if (inputs.size() != calibrator_->GetInputNum()) {
@@ -594,22 +626,10 @@ int FullQuantQuantizer::DoInference() {
                                         const std::vector<mindspore::tensor::MSTensor *> &beforeOutputs,
                                         const CallBackParam &callParam) -> bool {
       auto diverg_info_map = calibrator_->GetInputDivergInfo();
-      if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
-        return true;
-      }
-      for (size_t i = 0; i < beforeInputs.size(); i++) {
-        auto tensor = beforeInputs[i];
-        if (tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
-          continue;
-        }
-        MS_CHECK_TRUE_MSG(tensor != nullptr, false, "tensor is nullptr.");
-        const auto *tensor_data = static_cast<const float *>(tensor->data());
-        MS_CHECK_TRUE_MSG(tensor_data != nullptr, false, "tensor_data is nullptr.");
-        size_t elem_count = tensor->ElementsNum();
-        MS_CHECK_GT(elem_count, 0, false);
-        vector<float> data(tensor_data, tensor_data + elem_count);
-        auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][i]);
-        MS_CHECK_TRUE_MSG(ret == RET_OK, false, "Record MaxMinValue failed!");
+      auto ret = CollectDataDistribution(callParam.node_name, beforeInputs, diverg_info_map, collect_type);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "CollectDataDistribution failed.";
+        return false;
       }
       return true;
     };
@@ -618,24 +638,10 @@ int FullQuantQuantizer::DoInference() {
                                        const std::vector<mindspore::tensor::MSTensor *> &afterOutputs,
                                        const CallBackParam &callParam) -> bool {
       auto diverg_info_map = calibrator_->GetOutputDivergInfo();
-      if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
-        return true;
-      }
-      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, afterOutputs) != RET_OK) {
-        return true;
-      }
-      for (size_t i = 0; i < afterOutputs.size(); i++) {
-        auto tensor = afterOutputs[i];
-        if (tensor->IsConst() || tensor->data_type() != kNumberTypeFloat32) {
-          continue;
-        }
-        const auto *tensor_data = static_cast<const float *>(tensor->data());
-        CHECK_NULL_RETURN(tensor_data);
-        size_t elem_count = tensor->ElementsNum();
-        MS_CHECK_GT(elem_count, 0, false);
-        vector<float> data(tensor_data, tensor_data + elem_count);
-        auto ret = this->calibrator_->RecordMaxMinValue(data, (*diverg_info_map)[callParam.node_name][i]);
-        MS_CHECK_TRUE_MSG(ret == RET_OK, false, "Record MaxMinValue failed!");
+      auto ret = CollectDataDistribution(callParam.node_name, afterOutputs, diverg_info_map, collect_type);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "CollectDataDistribution failed.";
+        return false;
       }
       return true;
     };
@@ -815,89 +821,6 @@ int FullQuantQuantizer::BiasCorrection(const FuncGraphPtr &func_graph, const CNo
   return RET_OK;
 }
 
-int FullQuantQuantizer::CollectDataFrequency() {
-  // get input tensor
-  vector<mindspore::tensor::MSTensor *> inputs = fp32_session_->GetInputs();
-  if (inputs.size() != calibrator_->GetInputNum()) {
-    MS_LOG(ERROR) << "model's input tensor cnt: " << inputs.size() << " != " << calibrator_->GetInputNum();
-    return RET_ERROR;
-  }
-
-  for (size_t i = 0; i < calibrator_->GetBatchNum(); i++) {
-    // set multi-input data
-    for (size_t input_index = 0; input_index < inputs.size(); input_index++) {
-      int status = calibrator_->GenerateInputData(inputs[input_index]->tensor_name(), i, inputs[input_index]);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "generate input data from images failed!";
-        return RET_ERROR;
-      }
-    }
-
-    KernelCallBack before_callback = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                                         const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                                         const CallBackParam &callParam) {
-      auto diverg_info_map = calibrator_->GetInputDivergInfo();
-      if (diverg_info_map->find(callParam.node_name) == diverg_info_map->end()) {
-        return true;
-      }
-      if (FullQuantQuantizer::CheckFp32TensorVec(callParam.node_name, before_inputs) != RET_OK) {
-        return true;
-      }
-      int input_i = 0;
-      for (auto tensor : before_inputs) {
-        if (tensor->data_type() != kNumberTypeFloat32 || tensor->IsConst()) {
-          continue;
-        }
-        const auto *tensor_data = static_cast<const float *>(tensor->data());
-        MS_ASSERT(tensor_data != nullptr);
-        size_t elem_count = tensor->ElementsNum();
-        MS_CHECK_GT(elem_count, 0, false);
-        vector<float> data(tensor_data, tensor_data + elem_count);
-        auto ret = this->calibrator_->UpdateDataFrequency(data, (*diverg_info_map)[callParam.node_name][input_i++]);
-        if (ret != RET_OK) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    KernelCallBack after_callBack = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
-                                        const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                                        const CallBackParam &call_param) {
-      auto diverg_info_map = calibrator_->GetOutputDivergInfo();
-      if (diverg_info_map->find(call_param.node_name) == diverg_info_map->end()) {
-        return true;
-      }
-      if (FullQuantQuantizer::CheckFp32TensorVec(call_param.node_name, after_outputs) != RET_OK) {
-        return true;
-      }
-      int output_i = 0;
-      // all outputs are same dtype.
-      for (const auto &tensor : after_outputs) {
-        const auto *tensor_data = static_cast<const float *>(tensor->data());
-        MS_ASSERT(tensor_data != nullptr);
-        size_t elem_count = tensor->ElementsNum();
-        MS_CHECK_GT(elem_count, 0, false);
-        vector<float> data(tensor_data, tensor_data + elem_count);
-        auto ret = this->calibrator_->UpdateDataFrequency(data, (*diverg_info_map)[call_param.node_name][output_i++]);
-        if (ret != RET_OK) {
-          return false;
-        }
-      }
-      return true;
-    };
-    fp32_session_->BindThread(true);
-    auto status = fp32_session_->RunGraph(before_callback, after_callBack);
-    fp32_session_->BindThread(false);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "run model failed!";
-      return RET_ERROR;
-    }
-  }
-
-  return RET_OK;
-}
-
 int FullQuantQuantizer::ComputeThreshold() { return this->calibrator_->ComputeThreshold(); }
 
 int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
@@ -928,7 +851,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return RET_ERROR;
   }
   MS_LOG(INFO) << "start to update divergence's max value";
-  status = DoInference();
+  status = DoInference(MIN_MAX);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do inference failed.";
     return status;
@@ -940,7 +863,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return status;
   }
   MS_LOG(INFO) << "start to collect data's distribution";
-  status = CollectDataFrequency();
+  status = DoInference(KL_BIN);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Collect data frequency failed.";
     return status;

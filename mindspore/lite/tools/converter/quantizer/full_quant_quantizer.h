@@ -41,6 +41,10 @@ enum OperationType {
   STORE,
   FETCH,
 };
+enum CollectType {
+  MIN_MAX,
+  KL_BIN,
+};
 class FullQuantQuantizer : public Quantizer {
  public:
   FullQuantQuantizer(FuncGraphPtr graph, int bit_num, TypeId target_type = kNumberTypeInt8);
@@ -57,11 +61,9 @@ class FullQuantQuantizer : public Quantizer {
   static int CheckFp32TensorVec(const std::string &node_name,
                                 const std::vector<mindspore::tensor::MSTensor *> &tensor_vec);
 
-  int DoInference();
+  int DoInference(CollectType collect_type);
 
   int UpdateDivergeInterval();
-
-  int CollectDataFrequency();
 
   int ComputeThreshold();
 
@@ -76,6 +78,11 @@ class FullQuantQuantizer : public Quantizer {
                     bool per_channel, int input_index) const;
 
   int DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+
+  int CollectDataDistribution(
+    const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
+    std::unordered_map<std::string, std::map<int, std::unique_ptr<DivergInfo>>> *diverg_info_map,
+    CollectType collect_type);
 
   static int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
   int Int8Inference();

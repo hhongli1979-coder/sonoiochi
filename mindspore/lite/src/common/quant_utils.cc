@@ -110,8 +110,8 @@ int GetBucketIndex(const std::vector<int> &dims, int preferred_dim, int data_ind
   return (data_index / stride) % bucket_count;
 }
 
-int GetAllChannelMinMmax(const float *raw_datas, int elem_count, const std::vector<int> &dims, int preferred_dim,
-                         std::map<int, MinMax> *per_channel_min_max) {
+int GetAllChannelMinMax(const float *raw_datas, int elem_count, const std::vector<int> &dims, int preferred_dim,
+                        std::map<int, MinMax> *per_channel_min_max) {
   // the key is bucket_index
   std::map<int, std::vector<float>> sorted_data;
   for (int i = 0; i < elem_count; ++i) {
@@ -182,10 +182,11 @@ int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vec
     average_dequants[bucket_index] = total_dequants[bucket_index] / bucket_volume;
   }
 
+  constexpr int pow_exponent = 2;
   for (size_t data_index = 0; data_index < elem_count; data_index++) {
     auto bucket_index = GetBucketIndex(dims, preferred_dim, data_index);
-    var_raws[bucket_index] += std::pow(raw_datas[data_index] - average_raws[bucket_index], 2);
-    var_dequants[bucket_index] += std::pow(dequant_datas[data_index] - average_dequants[bucket_index], 2);
+    var_raws[bucket_index] += std::pow(raw_datas[data_index] - average_raws[bucket_index], pow_exponent);
+    var_dequants[bucket_index] += std::pow(dequant_datas[data_index] - average_dequants[bucket_index], pow_exponent);
   }
   for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
     var_raws[bucket_index] = std::sqrt(var_raws[bucket_index] / bucket_volume);
