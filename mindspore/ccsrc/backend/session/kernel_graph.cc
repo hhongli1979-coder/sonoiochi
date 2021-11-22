@@ -1137,6 +1137,7 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
 
 void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
                                                     const AnfWithOutIndex &front_node_with_index) {
+  return;
   if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
@@ -1234,6 +1235,7 @@ AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_nod
 }
 
 bool KernelGraph::IsInternalOutput(const AnfNodePtr &node) const {
+  return false;
   auto front_nodes_iter = internal_outputs_to_front_map_.find(node);
   if (front_nodes_iter == internal_outputs_to_front_map_.end()) {
     return false;
@@ -1242,6 +1244,7 @@ bool KernelGraph::IsInternalOutput(const AnfNodePtr &node) const {
 }
 
 bool KernelGraph::IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const {
+  return false;
   auto front_nodes_iter = internal_outputs_to_front_map_.find(node);
   if (front_nodes_iter == internal_outputs_to_front_map_.end()) {
     return false;

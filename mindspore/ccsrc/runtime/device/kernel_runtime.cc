@@ -108,6 +108,117 @@ void KernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   UpdateRefNodeOutputMem(graph);
 }
 
+void KernelRuntime::ReleaseInternalStaticMemory(const session::KernelGraph &graph) {
+  ReleaseInternalInputMemory(graph);
+  ReleaseInternalOutputMemory(graph);
+}
+
+void KernelRuntime::ReleaseInternalInputMemory(const session::KernelGraph &graph) {
+  auto graph_inputs = GetGraphInputs(graph);
+  auto graph_valid_input = graph.valid_inputs();
+  graph_inputs.insert(graph_inputs.end(), graph.child_graph_result().begin(), graph.child_graph_result().end());
+  std::vector<AnfNodePtr> need_alloc_nodes;
+  auto add_need_alloc_nodes = [&need_alloc_nodes, graph, this](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<Parameter>()) {
+      return;
+    }
+
+    auto input_param = node->cast<ParameterPtr>();
+    if (input_param != nullptr && !input_param->IsUsedByRealKernelInGraph(graph.graph_id())) {
+      return;
+    }
+    need_alloc_nodes.push_back(node);
+  };
+
+  for (size_t i = 0; i < graph_inputs.size(); ++i) {
+    auto input_node = graph_inputs[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (i < graph_valid_input.size() && !graph_valid_input[i]) {
+      continue;
+    }
+    if (AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      auto outs = AnfAlgo::GetAllOutput(input_node);
+      for (auto &out : outs) {
+        MS_EXCEPTION_IF_NULL(out);
+        add_need_alloc_nodes(out);
+      }
+    }
+    add_need_alloc_nodes(input_node);
+  }
+
+  size_t release_size = 0;
+  for (auto &item : need_alloc_nodes) {
+    MS_EXCEPTION_IF_NULL(item);
+    auto input_param = item->cast<ParameterPtr>();
+    if (AnfAlgo::IsParameterWeight(input_param)) {
+      continue;
+    }
+    auto output_size = AnfAlgo::GetOutputTensorNum(item);
+    for (size_t index = 0; index < output_size; index++) {
+      TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
+      // if graph output is a weight and doesn't link to any cnode, it's data type will be unknown
+      if (output_type_id == kTypeUnknown) {
+        MS_LOG(WARNING) << "It is not suggested to use a lonely weight parameter as the output of graph";
+        continue;
+      }
+
+      auto device_addr = AnfAlgo::GetOutputAddr(item, index);
+      if (device_addr->from_mem_pool()) {
+        device::ascend::AscendMemoryPool::GetInstance().FreeTensorMem(device_addr->ptr_);
+        device_addr->from_mem_pool_ = false;
+        release_size += device_addr->size();
+      } else {
+        MS_LOG(INFO) << "The output device address is not from pool, node:" << item->fullname_with_scope()
+                     << " ptr:" << device_addr->ptr();
+      }
+    }
+  }
+  MS_LOG(INFO) << "Release internal input memory size is " << release_size << " for graph " << graph.graph_id();
+
+  MS_LOG(INFO) << "The dynamic memory pool total size is "
+               << device::ascend::AscendMemoryPool::GetInstance().total_mem_statistics() << ", total used size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_statistics() << ", used peak size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_peak_statistics()
+               << ", after release input memory for graph" << graph.graph_id();
+}
+
+void KernelRuntime::ReleaseInternalOutputMemory(const session::KernelGraph &graph) {
+  auto nodes = AnfAlgo::GetAllOutput(graph.output(), {prim::kPrimTupleGetItem});
+  std::vector<session::KernelWithIndex> non_communication_op;
+
+  for (const auto &node : nodes) {
+    auto kernel_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
+    MS_EXCEPTION_IF_NULL(kernel_with_index.first);
+    if (!kernel_with_index.first->isa<CNode>() || !AnfUtils::IsRealKernel(kernel_with_index.first)) {
+      continue;
+    }
+    if (!AnfAlgo::IsCommunicationOp(kernel_with_index.first)) {
+      non_communication_op.emplace_back(kernel_with_index);
+    }
+  }
+
+  size_t release_size = 0;
+  for (const auto &item_with_index : non_communication_op) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    auto device_addr = AnfAlgo::GetOutputAddr(item_with_index.first, item_with_index.second);
+    if (device_addr->from_mem_pool()) {
+      device::ascend::AscendMemoryPool::GetInstance().FreeTensorMem(device_addr->ptr_);
+      device_addr->from_mem_pool_ = false;
+      release_size += device_addr->size();
+    } else {
+      MS_LOG(INFO) << "The output device address is not from pool, node:"
+                   << item_with_index.first->fullname_with_scope() << " ptr:" << device_addr->ptr();
+    }
+  }
+  MS_LOG(INFO) << "Release internal output memory size is " << release_size << " for graph " << graph.graph_id();
+  MS_LOG(INFO) << "The dynamic memory pool total size is "
+               << device::ascend::AscendMemoryPool::GetInstance().total_mem_statistics() << ", total used size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_statistics() << ", used peak size is "
+               << device::ascend::AscendMemoryPool::GetInstance().used_mem_peak_statistics()
+               << ", after release output memory for graph" << graph.graph_id();
+}
+
 void KernelRuntime::GetCommunicationInputInfo(const AnfNodePtr &node, size_t *total_size,
                                               DeviceAddressPtrList *address_list,
                                               std::vector<size_t> *align_size_list) const {

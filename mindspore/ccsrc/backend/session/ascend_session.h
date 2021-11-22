@@ -178,6 +178,7 @@ class AscendSession : public SessionBasic {
   // Number of operators whose precision changes after select kernel
   mutable size_t raise_precision_count_{0};
   mutable size_t reduce_precision_count_{0};
+  void ReleaseInternalStaticMemory(KernelGraph *kernel_graph) const;
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
 }  // namespace session

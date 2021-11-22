@@ -1966,6 +1966,7 @@ AnfNodePtr GetSupportedInternalNode(const AnfNodePtr &front_node) {
 }
 
 bool IsUnusedInternlOutput(const AnfNodePtr &user) {
+  return true;
   if (!CNodeFirstInputIsPrimitive(user)) {
     return true;
   }
