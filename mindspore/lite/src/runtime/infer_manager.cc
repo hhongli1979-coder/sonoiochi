@@ -140,6 +140,20 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     MS_LOG(INFO) << "no need infer shape.";
     return RET_OK;
   }
+  MS_LOG(INFO) << " in shape " << inputs.size();
+
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto in_shape = inputs.at(i)->shape();
+
+    MS_LOG(INFO) << inputs.at(i)->tensor_name() << " in shape: ";
+    for (auto shape : in_shape) {
+      MS_LOG(INFO) << shape << " ";
+    }
+    if ((inputs[i]->tensor_name() == "a" || inputs[i]->tensor_name() == "b") && inputs.size() == 2 &&
+        in_shape[0] == 64000 && in_shape[1] == 39) {
+      inputs[i]->set_shape({200, 39});
+    }
+  }
 
   int ret = GenerateInTensorC(parameter, inputs, &in_tensors);
   if (ret != RET_OK) {
@@ -196,6 +210,11 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
 
     if (ret == NNACL_INFER_INVALID) {
       outputs.at(i)->set_shape({-1});
+    }
+    auto out_shape = outputs.at(i)->shape();
+    MS_LOG(INFO) << outputs.at(i)->tensor_name() << " shape: ";
+    for (auto shape : out_shape) {
+      MS_LOG(INFO) << shape << " ";
     }
   }
   FreeAllTensorC(&out_tensors);

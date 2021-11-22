@@ -24,7 +24,7 @@ extern "C" {
 #define DEFAULT_GROUP_NAME_LEN 101
 #define DEFAULT_GROUP_SIZE 2
 
-static inline int get_rank(char *group) { return DEFAULT_GROUP_SIZE; }
+static inline int get_rank(char *group) { return -1; }
 
 #ifdef __cplusplus
 }

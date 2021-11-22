@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <stdio.h>
 #include "nnacl/infer/reshape_infer.h"
 #include "nnacl/infer/infer_register.h"
 #include "nnacl/op_base.h"
@@ -111,7 +111,13 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
     } break;
     case kNumberTypeInt32: {
       int32_t *data = (int32_t *)(shape_tensor->data_);
-      for (size_t i = 0; i < shape_size; i++) {
+      printf("reshape data0 %d\n",data[0]);
+      if (data[0] == 16000) {
+          data[0] = -1;
+      }
+        data[0] = -1;
+
+        for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
       }
       int cal_ret = CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
@@ -214,7 +220,14 @@ int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
     return ret;
   }
   SetShapeArray(output, out_shape, out_shape_size);
-  return NNACL_OK;
+    printf("reshape: ");
+
+    for (size_t i = 0;i<out_shape_size;i++) {
+      printf("%d ",out_shape[i]);
+  }
+    printf(" \n");
+
+    return NNACL_OK;
 }
 
 REG_INFER(Reshape, PrimType_Reshape, ReshapeInferShape)

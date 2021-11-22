@@ -223,7 +223,6 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
         cur_op->AddInnerInTensors(ITensorHelper{trt_tensor, in_tensor.format()});
         continue;
       }
-
       ITensorHelper trt_tensor = FindTensorRTInputs(cur_op, in_tensor);
       if (trt_tensor.trt_tensor_ == nullptr) {
         // weight tensor
@@ -352,12 +351,20 @@ int TensorRTSubGraph::Prepare() {
   }
 
   // malloc for cache weight tensor
-  for (auto cache_tensor : cache_inputs_) {
+  for (auto cache_tensor : cache_const_inputs_) {
+    auto data_size = cache_tensor.DataSize();
     auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(cache_tensor, cache_tensor.DataSize());
     runtime_->GetAllocator()->SyncMemInHostAndDevice(cache_tensor, cache_tensor.Name().c_str(), true);
     runtime_->GetAllocator()->MarkMemValid(cache_tensor.Name().c_str(), true);
     int index = this->engine_->getBindingIndex(cache_tensor.Name().c_str());
     tensor_bindings_[index] = device_ptr;
+    MS_LOG(INFO) << "zxtdeug auto add cache constant tensor for2222: " << cache_tensor.Name();
+
+    auto cache_ret = cache_mgr_->SetDeviceCacheAddr(cache_tensor.Name(), device_ptr, data_size);
+    if (cache_ret != kSuccess) {
+      MS_LOG(ERROR) << "SetDeviceCacheAddr failed, cache tensor: " << cache_tensor.Name();
+      return RET_ERROR;
+    }
   }
 
   if (!this->trt_context_->allInputDimensionsSpecified()) {
@@ -462,11 +469,60 @@ int TensorRTSubGraph::Execute() {
     return RET_ERROR;
   }
   for (size_t i = 0; i < inputs_.size(); i++) {
+    MS_LOG(INFO) << inputs_[i].Name() << " zxt trt input tensor: " << trt_in_tensor_name_[i];
     if (runtime_->GetAllocator()->GetMemIsValid(trt_in_tensor_name_[i])) {
       MS_LOG(INFO) << "no need memcpy to cuda for input tensor: " << trt_in_tensor_name_[i];
       continue;
     }
-    ret = runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
+    // todo add cache tensor inputs
+    auto iter = model_input_to_cache_tensors_.find(trt_in_tensor_name_[i]);
+    if (iter != model_input_to_cache_tensors_.end()) {
+      for (auto &cache_tensor : iter->second) {
+#if 0
+        // zxt DEBUG code start
+        {
+            auto start = GetTimeUs();
+
+            static int key = 8000000;
+          auto data = static_cast<int *>(inputs_[i].MutableData());
+          size_t elm = inputs_[i].ElementNum();
+          if (key + elm > 10000000) {
+              key = 8000000;
+          }
+          for (size_t i =0;i< elm;i++) {
+              data[i] = ++key;
+          }
+//          data[0] = 0;
+//          data[1] = 1;
+//          data[2] = 2;
+//          data[4] = 40000;
+//          data[5] = 49998;
+//          data[6] = 49999;
+//          data[7] = 50000;
+//          data[8] = 50001;
+//          data[9] = 50002;
+//          data[10] = 50003;
+//          data[11] = 99998;
+//          data[12] = 99999;
+//          data[13] = 100000;
+//          data[14] = 100001;
+        }
+#endif
+        // zxt DEBUG code end
+
+        auto ret = cache_mgr_->CacheKernelExecute(cache_tensor.Name(), inputs_[i],
+                                                  runtime_->GetAllocator()->GetDevicePtr(trt_in_tensor_name_[i]));
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "handle cache failed " << trt_in_tensor_name_[i];
+          return RET_ERROR;
+        }
+        runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], true);
+        MS_LOG(INFO) << cache_tensor.Name() << " CacheKernelExecute succ " << trt_in_tensor_name_[i];
+      }
+      continue;
+    }
+
+    int ret = runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "sync mem from host to device failed for " << trt_in_tensor_name_[i];
       return ret;
@@ -525,9 +581,11 @@ ITensorHelper TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, const min
   }
   return ITensorHelper{};
 }
-bool TensorRTSubGraph::IsCached(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) { return false; }
+bool TensorRTSubGraph::IsCached(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) {
+  return cache_mgr_ != nullptr && cache_mgr_->IsCacheTensor(in_tensor);
+}
 
-void TensorRTSubGraph::FindCacheTensorInfo(TensorRTOp *cur_op) {
+void TensorRTSubGraph::FindCacheTensorInfo(TensorRTOp *cur_op, mindspore::MSTensor device_cache_tensor) {
   auto iter = network_cache_tensor_info_.find(cur_op->GetOpName());
   if (iter != network_cache_tensor_info_.end()) {
     return;
@@ -542,6 +600,7 @@ void TensorRTSubGraph::FindCacheTensorInfo(TensorRTOp *cur_op) {
     for (auto in_tensor : front_op->inputs()) {
       if (IsSubGraphInputTensor(this->inputs(), in_tensor)) {
         iter->second.network_input_tensor_.push_back(in_tensor);
+        model_input_to_cache_tensors_[in_tensor.Name()].push_back(device_cache_tensor);
         MS_LOG(DEBUG) << cur_op->GetOpName() << "'s network input tensor name is " << in_tensor.Name()
                       << ", can cache: " << iter->second.front_op_can_cache_;
       }
@@ -556,9 +615,9 @@ void TensorRTSubGraph::FindCacheTensorInfo(TensorRTOp *cur_op) {
 bool TensorRTSubGraph::CanOpCache(TensorRTOp *cur_op) { return true; }
 
 int TensorRTSubGraph::HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) {
-  FindCacheTensorInfo(cur_op);
+  FindCacheTensorInfo(cur_op, in_tensor);
   // cache kernel weight tensor
-  cache_inputs_.push_back(in_tensor);
+  cache_const_inputs_.push_back(in_tensor);
   MS_LOG(INFO) << "auto add cache constant tensor for: " << in_tensor.Name();
   auto cuda_dtype = ConvertDataType(in_tensor.DataType());
   nvinfer1::Dims input_dims = ConvertCudaDims(in_tensor.Shape());
@@ -581,6 +640,7 @@ int TensorRTSubGraph::HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MST
   }
   ITensorHelper trt_tensor{cache_input, Format::NHWC};
   cur_op->AddInnerInTensors(trt_tensor);
+  MS_LOG(INFO) << "zxtdeug auto add cache constant tensor for111: " << in_tensor.Name();
   return RET_OK;
 }
 }  // namespace mindspore::lite

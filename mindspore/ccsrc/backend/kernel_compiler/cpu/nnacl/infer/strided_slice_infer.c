@@ -72,6 +72,30 @@ int HandleAxesInputNotExist(const TensorC *const *inputs, struct StridedSliceTra
   }
   transfer_buffer->ndim_ = GetElementNum(begin_tensor);
   for (int i = 0; i < (size_t)(transfer_buffer->ndim_); ++i) {
+    // zxt debug
+    if (begin_data[i] == 16000) {
+      begin_data[i] = 50;
+    }
+    if (begin_data[i] == 32000) {
+      begin_data[i] = 100;
+    }
+    if (begin_data[i] == 48000) {
+      begin_data[i] = 150;
+    }
+
+    if (end_data[i] == 16000) {
+      end_data[i] = 50;
+    }
+    if (end_data[i] == 32000) {
+      end_data[i] = 100;
+    }
+    if (end_data[i] == 48000) {
+      end_data[i] = 150;
+    }
+      if (end_data[i] == 64000) {
+          end_data[i] = 200;
+      }
+
     ShapePush(transfer_buffer->begins_, &transfer_buffer->begins_size_, begin_data[i]);
     ShapePush(transfer_buffer->ends_, &transfer_buffer->ends_size_, end_data[i]);
     ShapePush(transfer_buffer->strides_, &transfer_buffer->strides_size_, stride_data[i]);

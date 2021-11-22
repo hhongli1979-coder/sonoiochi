@@ -27,7 +27,7 @@ tensor::MSTensor *tensor::MSTensor::CreateTensor(const std::string &name, TypeId
     return nullptr;
   }
 
-  int shape_size = 1;
+  int64_t shape_size = 1;
   if (shape.empty()) {
     shape_size = 0;
   } else {
