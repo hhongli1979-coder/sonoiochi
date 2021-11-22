@@ -47,7 +47,7 @@ std::unique_ptr<mindspore::schema::CNodeT> ExportConv::CreateNode(Node *node, st
 
 
 void ExportConv::MakeEntry(EXPR *expr) {
-  ConvM *conv = static_cast<ConvM *>(expr->node_);
+  ConvM *conv = static_cast<ConvM *>(expr->node());
   auto conv_param = reinterpret_cast<const ConvParameter *>(conv->OpParam());
   std::vector<uint32_t> input_idx;
   // create node input
@@ -63,7 +63,7 @@ void ExportConv::MakeEntry(EXPR *expr) {
                               conv->weight().data_);
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id + 1)};
   // create node
-  auto cnode = CreateNode(expr->node_, input_idx, output_idx);
+  auto cnode = CreateNode(expr->node(), input_idx, output_idx);
   auto ims_tensor = ConvertTensor(*common_->meta_graph()->allTensors.at(tensor_id));
   auto wms_tensor = ConvertTensor(*wtensor);
   std::vector<mindspore::lite::Tensor *> inputs = {ims_tensor.get(),wms_tensor.get()};

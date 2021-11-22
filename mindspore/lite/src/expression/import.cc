@@ -115,7 +115,6 @@ Net *Import::ImportMs(std::string file_name) {
 
 Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   
-  auto metaScope = std::unique_ptr<const schema::MetaGraph>(metaGraph);
   if (metaGraph == nullptr) {
     MS_LOG(ERROR) << "null input";
     return nullptr;

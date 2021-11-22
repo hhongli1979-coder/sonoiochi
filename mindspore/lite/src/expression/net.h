@@ -31,11 +31,7 @@ namespace lite {
 class Net : public Node {
  public:
   Net() = default;
-  Net(std::string name) : Node(name) {
-    add_ = NN::Add();
-    add_->set_name(name + "/add_");
-    ops_.push_back(add_);
-  }  
+  Net(std::string name) : Node(name) {}  
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
     auto x = construct(inputs);
@@ -49,12 +45,19 @@ class Net : public Node {
   void PushOutput(EXPR *e) {output_.push_back(e);}
   void PushInput(EXPR *e) {input_.push_back(e);}
   mindspore::schema::MetaGraphT *MakeMs();
-  Node *add_;
+  std::vector<EXPR *> add(std::vector<EXPR *> input) {
+    auto _add = NN::Add();
+    _add->set_name(name() +"/add-" + std::to_string(idx));
+    idx++;
+    ops_.push_back(_add);
+    return (*_add)(input);
+  }
   virtual ~Net();
  private:
   std::vector<Node *> ops_;
   std::vector<EXPR *> output_;
   std::vector<EXPR *> input_;
+  int idx = 0;
 };
 
 }  // namespace lite

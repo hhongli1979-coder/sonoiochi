@@ -103,7 +103,7 @@ mindspore::schema::MetaGraphT *Export::MakeMs(std::vector<EXPR *> outs) {
     for (auto i : graph_->GetOutputs(idx)) {
       common_->UpdateInput(i, idx);
     }
-    switch (e->node_->primitive()) {
+    switch (e->node()->primitive()) {
       case OP_INPUT: {
         ExportInput exin(this);
         exin.MakeEntry(e);

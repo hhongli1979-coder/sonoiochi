@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 
 void ExportInput::MakeEntry(EXPR *expr) {
-  InputM *input = static_cast<InputM *>(expr->node_);
+  InputM *input = static_cast<InputM *>(expr->node());
   auto id = common_->meta_graph()->allTensors.size();
   auto in_tensor = CreateTensor(expr->name() + std::to_string(id + 1), mindspore::lite::NodeType_CNode,
                                 kNumberTypeFloat32, input->dims());

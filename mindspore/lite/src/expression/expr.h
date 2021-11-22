@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_EXPR_H_
 
 #include <vector>
+#include <memory>
 #include <functional>
 
 namespace mindspore {
@@ -32,16 +33,18 @@ class EXPR {
     id_idx_++;
   }
   static void PrintDot(std::vector<EXPR *> vec);
-  void Replace(EXPR *&old, EXPR *&n);
   static void Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n);
   void Travers(std::function<bool(EXPR *e, EXPR *itr)> cb);
   int id() { return id_; }
   std::string name();
-  Node *node_;
   std::vector<EXPR *> params_;
   static int ItemCount() { return id_idx_; }
+  void set_node(Node *node) {node_ = std::unique_ptr<Node>(node);}
+  Node *node() {return node_.get();}
  private:
+  void Replace(EXPR *&old, EXPR *&n, std::vector<EXPR *> &to_delete);
   static int id_idx_;
+  std::unique_ptr<Node> node_;
   int id_;
   bool visited = false;
   void Clear();

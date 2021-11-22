@@ -49,7 +49,7 @@ void ExportAct::MakeEntry(EXPR *expr) {
   auto id = common_->meta_graph()->allTensors.size();
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id)};
   // create node
-  auto cnode = CreateNode(expr->node_, input_idx, output_idx);
+  auto cnode = CreateNode(expr->node(), input_idx, output_idx);
   auto ims_tensor = ConvertTensor(*common_->meta_graph()->allTensors.at(tensor_id));
   std::vector<mindspore::lite::Tensor *> inputs = {ims_tensor.get()};
   auto out_ms_tensor =std::make_unique<mindspore::lite::Tensor>();

@@ -49,7 +49,7 @@ class Node {
   Node(){};
   EXPR *create(std::string name) {
     auto v = new EXPR;
-    v->node_ = this;
+    v->set_node(this);
     name_ = name;
     return v;
   }

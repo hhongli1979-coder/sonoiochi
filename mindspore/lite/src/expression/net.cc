@@ -43,12 +43,7 @@ std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
     return output_;
   }
 
-Net::~Net() {
-  for (auto &itr: ops_) {
-    delete itr;
-    itr = nullptr;
-  }
-}
+Net::~Net() {}
 
 
 }  // namespace lite

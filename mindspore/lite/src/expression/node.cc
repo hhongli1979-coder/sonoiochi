@@ -26,7 +26,7 @@ namespace lite {
 std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   auto v = new EXPR;
   v->params_ = inputs;
-  v->node_ = this;
+  v->set_node(this);
   return {v};
 }
 
