@@ -164,14 +164,14 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
     return RET_ERROR;
   }
   if (type_id == kNumberTypeFloat32 && info != nullptr) {
-    auto scale = info->GetScale().second;
+    auto scale = info->GetScale();
     if (scale == 0) {
       MS_LOG(WARNING) << "The input or output values are very close to 0, so set the scale to 1.";
       quant_param.scale = 1;
     } else {
       quant_param.scale = scale;
     }
-    quant_param.zeroPoint = info->GetZeropoint().second;
+    quant_param.zeroPoint = info->GetZeroPoint();
     quant_param.max = info->GetMax();
     quant_param.min = info->GetMin();
     quant_param.numBits = bit_num;

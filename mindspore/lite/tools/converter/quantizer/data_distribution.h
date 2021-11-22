@@ -53,9 +53,9 @@ class DataDistribution {
 
   int ComputeThreshold();
 
-  std::pair<CNodePtr, float> GetScale();
+  float GetScale();
 
-  std::pair<CNodePtr, int32_t> GetZeropoint();
+  int32_t GetZeroPoint();
 
   float GetMax() { return this->max; }
 
@@ -78,7 +78,7 @@ class DataDistribution {
   std::vector<float> min_datas;
   std::vector<float> max_datas;
   std::pair<float, float> percent_result{0.0, 0.0};
-  float scale_tmp = 0;
+  float scale = 0;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H

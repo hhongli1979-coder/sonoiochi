@@ -195,7 +195,7 @@ int DataDistribution::ComputeThreshold() {
   return RET_OK;
 }
 
-std::pair<CNodePtr, float> DataDistribution::GetScale() {
+float DataDistribution::GetScale() {
   float max_value = this->best_T;
   float min_value = -max_value;
 
@@ -204,14 +204,14 @@ std::pair<CNodePtr, float> DataDistribution::GetScale() {
     max_value = percent_result.second;
   }
 
-  MS_CHECK_TRUE_MSG(quant_max - quant_min != 0, {}, "quant_max - quant_min == 0");
-  float scale = (max_value - min_value) / (quant_max - quant_min);
-  this->scale_tmp = scale;
-  MS_ASSERT(fabs(scale) <= 0.0f);
-  return std::make_pair(this->cnode, scale);
+  MS_CHECK_TRUE_MSG(quant_max - quant_min > 0, 0, "quant_max - quant_min <= 0");
+  this->scale = (max_value - min_value) / (quant_max - quant_min);
+  MS_ASSERT(fabs(this->scale) <= 0.0f);
+  return this->scale;
 }
 
-std::pair<CNodePtr, int32_t> DataDistribution::GetZeropoint() {
+// Support for asymmetry in the future
+int32_t DataDistribution::GetZeroPoint() {
   int zero_point = 0;
   if (quant_min == 0 && quant_max == UINT8_MAX) {
     zero_point = INT8_MAX + 1;
@@ -221,9 +221,9 @@ std::pair<CNodePtr, int32_t> DataDistribution::GetZeropoint() {
     MS_LOG(WARNING) << "unexpected quant range, quant_min: " << quant_min << " quant_max: " << quant_max;
   }
   if (this->activation_quant_method == REMOVAL_OUTLIER) {
-    MS_CHECK_TRUE_MSG(fabs(scale_tmp) <= 0.0f, {}, "fabs(scale_tmp) > 0.0f");
-    zero_point = std::round(quant_max - percent_result.second / scale_tmp);
+    MS_CHECK_TRUE_MSG(fabs(scale) <= 0.0f, 1, "fabs(scale) > 0.0f");
+    zero_point = std::round(quant_max - percent_result.second / scale);
   }
-  return std::make_pair(this->cnode, zero_point);
+  return zero_point;
 }
 }  // namespace mindspore::lite::quant

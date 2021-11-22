@@ -58,8 +58,7 @@ class FullQuantQuantizer : public Quantizer {
 
   int PreProcess();
 
-  static int CheckFp32TensorVec(const std::string &node_name,
-                                const std::vector<mindspore::tensor::MSTensor *> &tensor_vec);
+  int CheckFp32TensorVec(const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensor_vec);
 
   int DoInference(CollectType collect_type);
 
@@ -84,7 +83,7 @@ class FullQuantQuantizer : public Quantizer {
     std::unordered_map<std::string, std::map<int, std::unique_ptr<DataDistribution>>> *diverg_info_map,
     CollectType collect_type);
 
-  static int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
+  int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
   int Int8Inference();
   int BiasCorrection(const FuncGraphPtr &func_graph);
   int BiasCorrection(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
