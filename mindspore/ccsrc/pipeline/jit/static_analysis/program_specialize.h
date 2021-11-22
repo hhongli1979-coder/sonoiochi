@@ -126,7 +126,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   // replicated node.
   AnfNodePtr BuildReplacedNode(const AnfNodeConfigPtr &conf);
   // Build a specialized node from given argvals;
-  AnfNodePtr BuildSpecializedNode(const AnfNodePtr &node, const AbstractBasePtr &abs,
+  AnfNodePtr BuildSpecializedNode(const AnfNodePtr &func, const AbstractBasePtr &abs,
                                   const AbstractBasePtrList &argvals);
   AnfNodePtr BuildSpecializedNodeInner(const AnfNodePtr &node, const AbstractBasePtr &abs,
                                        const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
