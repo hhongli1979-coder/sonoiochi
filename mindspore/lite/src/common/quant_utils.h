@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_COMMON_QUANT_UTILS_H_
 #define MINDSPORE_LITE_SRC_COMMON_QUANT_UTILS_H_
 
-#include <float.h>
+#include <cfloat>
 #include <cmath>
 #include <climits>
 #include <limits>
@@ -66,14 +66,14 @@ int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, dou
                           bool narrow_range, int quant_min, int quant_max);
 
 int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
-                          bool narrow_range);
+                          bool symmetric, bool narrow_range = false);
 
 template <typename T>
-T QuantizeData(float origin_data, const schema::QuantParamT *quantParam, int quant_max, int quant_min) {
-  MS_ASSERT(quantParam != nullptr);
-  MS_ASSERT(quantParam->inited);
-  const auto scale = quantParam->scale;
-  const int zero_point = quantParam->zeroPoint;
+T QuantizeData(float origin_data, const schema::QuantParamT *quant_param, int quant_max, int quant_min) {
+  MS_ASSERT(quant_param != nullptr);
+  MS_ASSERT(quant_param->inited);
+  const auto scale = quant_param->scale;
+  const int zero_point = quant_param->zeroPoint;
   if (scale <= SCALE_THREASHOLD) {
     return 0;
   }

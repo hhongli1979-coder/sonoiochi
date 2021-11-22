@@ -20,8 +20,18 @@
 
 namespace mindspore {
 namespace lite {
+// `symmetric` == true -> q range is [-127 , 127];
+//  abs_max = max(abs(r_min),abs(r_max)); r_min = -abs_max and r_max = abs_max.
+//  `symmetric` == false q range is [-128 , 127]. r_min or r_max keep the original value.
+// `narrow_range` is used to adjust q_min, and symmetric is always true.
 int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
-                          bool narrow_range) {
+                          bool symmetric, bool narrow_range) {
+  if (symmetric) {
+    auto abs_max = std::max(std::abs(real_min), std::abs(real_max));
+    real_min = -abs_max;
+    real_max = abs_max;
+    narrow_range = true;
+  }
   int quant_max = QuantMax(num_bits);
   int quant_min = QuantMin(num_bits, false, narrow_range);
   return CalQuantizationParams(quant_param, real_min, real_max, num_bits, narrow_range, quant_min, quant_max);
