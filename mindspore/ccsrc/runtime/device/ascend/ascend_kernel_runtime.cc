@@ -353,6 +353,7 @@ bool AscendKernelRuntime::Init() {
     }
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+    MS_LOG(ERROR) << "error message: " << error_message;
     if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
       MS_LOG(EXCEPTION) << "Ascend error occurred, error message: " << error_message
                         << "\nFirst error scene API: " << e.what();
