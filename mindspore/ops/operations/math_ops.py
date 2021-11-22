@@ -324,7 +324,55 @@ class AssignAdd(Primitive):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['ref'])
         self.add_prim_attr('side_effect_mem', True)
 
+class Bucketize(Primitive):
+    """
+    Bucketizes 'input' based on 'boundaries'.
 
+    Inputs:
+        - **input** (Tensor) - Must be one of the following types: int32, int64, float32, float64.
+        - **boundaries** (list_float) - A sorted list of floats gives the boundary of the buckets.
+
+    Outputs:
+        A new tensor with the same size as input and type int32.
+
+    Raises:
+        TypeError: If `boundaries` is not a list.
+        TypeError: If dtype of `input` is not one of following types: int32, int64, float32, float64
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[3, 6, 9], [3, 6, 9]]).astype(np.int32))
+        >>> boundaries = Tensor([1, 3, 5, 7, 9]).astype(np.float32))
+        >>> output = op.bucketize(input, boundaries)
+        >>> print(output)
+        [[2, 3, 5],
+         [2, 3, 5]]
+    """
+
+    @prim_attr_register
+    def __init__(self, boundaries):
+        """Initialize Bucketize"""      
+        validator.check_value_type("boundaries", boundaries, [list], self.name)
+        print("self.name ", self.name)
+        for index, one_boundaries in enumerate(boundaries):
+            validator.check_value_type('boundaries[%d]' % index, one_boundaries, [float], self.name)
+        # boundaries_values = boundaries['value']
+        # validator.check_tensor_dtype_valid("boundaries", boundaries['dtype'], [mstype.float], self.name)
+        # boundaries_shape = boundaries['shape']
+        # if len(boundaries_shape) != 1:
+        #     raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
+        #                         f"but got '{self.name}' shape: {boundaries_shape}.")
+        # if not isinstance(boundaries_values, tuple):
+        #     raise TypeError(f"For boundaries must be a tuple or Tensor, "
+        #                     f"but got '{self.name}': {boundaries_values}.")
+
+        # if tuple(filter(lambda x: not isinstance(x, float), boundaries_values)):
+        #     raise TypeError(f"For '{self.name}', the elements of boundaries must be float, "
+        #                     f"but got {self.name}: {boundaries_values}.")
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        
 class AssignSub(PrimitiveWithInfer):
     """
     Updates a `Parameter` by subtracting a value from it.
