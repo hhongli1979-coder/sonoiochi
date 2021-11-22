@@ -54,11 +54,22 @@ const AnfNodePtr InsertPlaceholderForDynamicRNN::Process(const FuncGraphPtr &fun
   for (size_t in_idx = 0; in_idx < input_num; in_idx++) {
     auto input_node = AnfAlgo::GetInputNode(cnode, in_idx);
     if (in_idx == kInsertIdx) {
-      auto value = std::make_shared<None>();
+      // Create Input Tensor
+      auto init_h_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, in_idx);
+      std::vector<int64_t> init_h_long_shape;
+      std::transform(init_h_shape.begin(), init_h_shape.end(), std::back_inserter(init_h_long_shape), SizeToLong);
+      if (init_h_long_shape.size() != 3) {
+        MS_LOG(EXCEPTION) << "Invalid init_h shape:" << init_h_long_shape;
+      }
+      auto batch_size = init_h_long_shape[1];
+      auto hidden_size = init_h_long_shape[2];
+      auto seq_length = std::vector<int64_t>(batch_size, hidden_size);
+      auto value = std::make_shared<tensor::Tensor>(seq_length);
       auto value_node = NewValueNode(value);
       MS_EXCEPTION_IF_NULL(value_node);
-      value_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+      value_node->set_abstract(value->ToAbstract());
       auto new_node = kernel_graph->NewValueNode(value_node);
+      kernel_graph->AddValueNodeToGraph(new_node);
       new_inputs.push_back(new_node);
     }
     new_inputs.push_back(input_node);

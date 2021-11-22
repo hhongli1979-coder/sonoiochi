@@ -183,7 +183,7 @@ bool TbeAdapter::GetSpecDataInput(const FusionScopeInfo &fusion_scope_info,
 bool TbeAdapter::IsPlaceHolderInput(const AnfNodePtr &node, const OpIOInfoPtr &input_ptr) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input_ptr);
-  static std::set<std::string> node_set = {kDynamicRNNOpName, kDynamicGRUV2OpName};
+  static std::set<std::string> node_set = {kDynamicGRUV2OpName};
   auto cnode_name = AnfAlgo::GetCNodeName(node);
   if (node_set.find(cnode_name) == node_set.end()) {
     return false;
