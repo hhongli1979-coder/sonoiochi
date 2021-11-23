@@ -9238,10 +9238,10 @@ class NthElement(Primitive):
 
     Inputs:
         - **input** (Tensor) - A Tensor. Must be one of the following types: float32, float64, int32, uint8, int16, 
-        int8, int64, bfloat16, uint16, half, uint32, uint64. 1-D or higher with last dimension at least n+1.
-        The data type should be float16 or float32.
+          int8, int64, bfloat16, uint16, half, uint32, uint64. 1-D or higher with last dimension at least n+1.
+          The data type should be float16 or float32.
         - **n** (Tensor) - A Tensor of type int32. 0-D. Position of sorted vector to select along the last 
-        dimension (along each row for matrices). Valid range of n is [0, input.shape[:-1])
+          dimension (along each row for matrices). Valid range of n is [0, input.shape[:-1])
 
 
     Outputs:
@@ -9253,7 +9253,7 @@ class NthElement(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> input = tf.random.normal([3,2,5], 1, 1, dtype=dtypes.float32)

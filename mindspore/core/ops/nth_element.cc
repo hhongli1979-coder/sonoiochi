@@ -51,7 +51,7 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
   std::cout << "here infer type";
   MS_EXCEPTION_IF_NULL(primitive);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt64, kInt32,
-                                        kInt16, kInt8, kUInt8, kUInt16, kUInt32};
+                                        kInt16, kInt8, kUInt8, kUInt16, kFloat64};
   if (input_args.size() == 0) {
     TypePtr weights_empty_type = kFloat32;
     return weights_empty_type;
