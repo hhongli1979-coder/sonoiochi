@@ -16,6 +16,7 @@
 """Operators for math."""
 
 import numpy as np
+from numpy.lib.function_base import select
 from ... import context
 from .. import signature as sig
 from ..._checkparam import Validator as validator
@@ -262,7 +263,7 @@ class TensorAdd(_MathBinaryOp):
         return None
 
 
-class AssignAdd(PrimitiveWithInfer):
+class AssignAdd(Primitive):
     """
     Updates a `Parameter` by adding a value to it.
 
@@ -314,23 +315,15 @@ class AssignAdd(PrimitiveWithInfer):
         [101]
     """
     __mindspore_signature__ = (
-        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('ref', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignAdd"""
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['ref'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, variable, value):
-        return value
-
-    def infer_dtype(self, variable, value):
-        args = {"variable": variable, "value": value}
-        validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
-        return value
 
 
 class AssignSub(PrimitiveWithInfer):
@@ -2080,7 +2073,7 @@ class Pow(_MathBinaryOp):
         return None
 
 
-class Exp(PrimitiveWithInfer):
+class Exp(Primitive):
     r"""
     Returns exponential of a tensor element-wise.
 
@@ -2113,21 +2106,6 @@ class Exp(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Exp"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass("x", x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            out = np.exp(x)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
 
 
 class Expm1(PrimitiveWithInfer):

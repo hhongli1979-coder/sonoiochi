@@ -33,7 +33,6 @@ class AbsGrad(PrimitiveWithInfer):
     def __init__(self):
         """Initialize AbsGrad"""
 
-
 class ACosGrad(PrimitiveWithInfer):
     """
     Computes ACosGrad of input element-wise.
