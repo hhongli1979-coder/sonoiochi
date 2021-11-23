@@ -206,7 +206,6 @@ class ActorBase {
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;
   std::mutex waiterLock;
-
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
 

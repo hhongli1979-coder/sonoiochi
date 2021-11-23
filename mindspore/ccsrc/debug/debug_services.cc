@@ -298,9 +298,9 @@ void DebugServices::SetCheckWatchpointsResult(
 }
 
 #ifdef OFFLINE_DBG_MODE
-void DebugServices::ProcessCheckpointsOutofMemory(
-  const bool no_mem_to_read, const std::vector<watchpoint_t> watchpoints_to_check, int chunk_id,
-  partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
+void DebugServices::CheckOutofMemoryandNoValue(
+  const bool no_mem_to_read, const bool error_on_no_value, const std::vector<watchpoint_t> watchpoints_to_check,
+  int chunk_id, partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
   partitioned_numbers *const chunk_conditions, partitioned_id *const chunk_watchpoint_id,
   partitioned_parameters *const chunk_parameters, partitioned_error_code *const chunk_error_codes,
   partitioned_numbers *const chunk_exec_orders, partitioned_names *const chunk_time_stamp,
@@ -309,15 +309,21 @@ void DebugServices::ProcessCheckpointsOutofMemory(
   const std::string time_stamp, const std::string &qualified_tensor_name, const std::string &tensor_slot,
   const unsigned int device_id_val, const unsigned int root_graph_id_val,
   const std::vector<parameter_t> &parameter_list) {
+  bool set_is_needed = no_mem_to_read || error_on_no_value;
+  int32_t error_code_to_set = 0;
   if (no_mem_to_read) {
     // bit 3 denotes failed to load tensor because tensor is oversized and no enough memory to fit in
-    int32_t oversize_error_code = ITensorSummary::OUT_OF_MEMORY;
+    error_code_to_set = ITensorSummary::OUT_OF_MEMORY;
+  } else if (error_on_no_value) {
+    error_code_to_set = ITensorSummary::NO_VALUE;
+  }
+  if (set_is_needed) {
     for (auto &wp : watchpoints_to_check) {
       SetCheckWatchpointsResult(chunk_id, chunk_names, chunk_slots, chunk_conditions, chunk_watchpoint_id,
                                 chunk_parameters, chunk_error_codes, chunk_exec_orders, chunk_time_stamp,
                                 chunk_device_id, chunk_root_graph_id, device_id, root_graph_id, exec_order, time_stamp,
                                 qualified_tensor_name, tensor_slot, wp, device_id_val, root_graph_id_val,
-                                parameter_list, oversize_error_code);
+                                parameter_list, error_code_to_set);
     }
   }
 }
@@ -335,6 +341,45 @@ void DebugServices::SetTensorToNotInUse(const std::shared_ptr<TensorData> &tenso
 }
 #endif
 
+#ifdef ONLINE_DBG_MODE
+bool DebugServices::CompareCurrentRootGraph(uint32_t id) {
+  auto debugger = Debugger::GetInstance();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto cur_root_graph_id = debugger->GetCurrentRootGraphId();
+  if ((device_target == kGPUDevice && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) ||
+      device_target == kAscendDevice) {
+    if (cur_root_graph_id != id) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const void *DebugServices::PreparePrevTensor(uint32_t *prev_num_elements, const std::string &tensor_name) {
+  std::shared_ptr<TensorData> prev_tensor_data;
+  if (!CompareCurrentRootGraph(Debugger::GetInstance()->GetPrevRootGraphId())) {
+    // not supporting watchpoints that need prev tensor for multi root graph networks.
+    MS_LOG(DEBUG) << "Previous root graph is different from current root graph, setting prev_tensor to nullptr.";
+    prev_tensor_data = nullptr;
+  } else {
+    prev_tensor_data = tensor_loader_->GetPrevTensor(tensor_name);
+  }
+  if (prev_tensor_data) {
+    *prev_num_elements = prev_tensor_data->GetNumElements();
+    return prev_tensor_data->GetDataPtr();
+  }
+  return nullptr;
+}
+#endif
+
+void DebugServices::CheckHistoryErrorCode(int *error_code, bool history_not_found) {
+  // check history error_code only for offline debugger
+  if (history_not_found) {
+    *error_code = ITensorSummary::HISTORY_NOT_FOUND;  // error code for history not found
+  }
+}
 void DebugServices::CheckWatchpointsForTensor(
   partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
   partitioned_numbers *const chunk_conditions, partitioned_id *const chunk_watchpoint_id,
@@ -344,7 +389,7 @@ void DebugServices::CheckWatchpointsForTensor(
   int end, int chunk_id, const bool init_dbg_suspend, const bool step_end, const bool recheck,
   partitioned_id *const chunk_device_id, partitioned_id *const chunk_root_graph_id,
   std::vector<uint64_t> *const chunk_tensor_byte_size, partitioned_names *const chunk_time_stamp,
-  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id) {
+  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
   int list_size = tensor_list->size();
   if (end > list_size) {
     end = list_size;
@@ -374,11 +419,12 @@ void DebugServices::CheckWatchpointsForTensor(
                      async_file_pool, &result_list, &no_mem_to_read);
     tensor = result_list[0];
     if (!tensor->GetByteSize()) {
-      ProcessCheckpointsOutofMemory(
-        no_mem_to_read, watchpoints_to_check, chunk_id, chunk_names, chunk_slots, chunk_conditions, chunk_watchpoint_id,
-        chunk_parameters, chunk_error_codes, chunk_exec_orders, chunk_time_stamp, chunk_device_id, chunk_root_graph_id,
-        device_id, root_graph_id, tensor->GetExecutionOrder(), tensor->GetTimeStamp(), qualified_tensor_name,
-        tensor_slot, tensor->GetDeviceId(), tensor->GetRootGraphId(), std::vector<parameter_t>());
+      CheckOutofMemoryandNoValue(no_mem_to_read, error_on_no_value, watchpoints_to_check, chunk_id, chunk_names,
+                                 chunk_slots, chunk_conditions, chunk_watchpoint_id, chunk_parameters,
+                                 chunk_error_codes, chunk_exec_orders, chunk_time_stamp, chunk_device_id,
+                                 chunk_root_graph_id, device_id, root_graph_id, tensor->GetExecutionOrder(),
+                                 tensor->GetTimeStamp(), qualified_tensor_name, tensor_slot, tensor->GetDeviceId(),
+                                 tensor->GetRootGraphId(), std::vector<parameter_t>());
       tensor.reset();
       continue;
     }
@@ -396,13 +442,14 @@ void DebugServices::CheckWatchpointsForTensor(
     bool history_not_found = 0;
     previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed, &prev_num_elements, &history_not_found);
 #else
-    std::shared_ptr<TensorData> prev_tensor_data = tensor_loader_->GetPrevTensor(tensor_name);
-    if (prev_tensor_data) {
-      previous_tensor_ptr = prev_tensor_data->GetDataPtr();
-      prev_num_elements = prev_tensor_data->GetNumElements();
+    if (!CompareCurrentRootGraph(tensor->GetRootGraphId())) {
+      MS_LOG(DEBUG)
+        << "Current root_graph_id is different from tensor's root_graph_id, skipping checkwatchpoints for tensor: "
+        << tensor->GetName();
+      continue;
     }
+    previous_tensor_ptr = PreparePrevTensor(&prev_num_elements, tensor_name);
 #endif
-
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, prev_num_elements, tensor_dtype);
@@ -422,9 +469,7 @@ void DebugServices::CheckWatchpointsForTensor(
         is_hit = std::get<ITensorSummary::eHitPos>(item);
         error_code = std::get<ITensorSummary::eErrorCodePos>(item);
 #ifdef OFFLINE_DBG_MODE
-        if (history_not_found) {
-          error_code = ITensorSummary::HISTORY_NOT_FOUND;  // error code for history not found
-        }
+        CheckHistoryErrorCode(&error_code, history_not_found);
 #endif
         parameter_list = std::get<ITensorSummary::eParamListPos>(item);
       }
@@ -437,7 +482,6 @@ void DebugServices::CheckWatchpointsForTensor(
           tensor->GetDeviceId(), tensor->GetRootGraphId(), parameter_list, error_code);
       }
     }
-
 #ifdef OFFLINE_DBG_MODE
     SetTensorToNotInUse(tensor, previous_tensor_ptr);
     // in offline mode remove the need for the data
@@ -445,13 +489,14 @@ void DebugServices::CheckWatchpointsForTensor(
 #endif
   }
 }
+
 void DebugServices::CheckWatchpoints(
   std::vector<std::string> *const name, std::vector<std::string> *const slot, std::vector<int> *const condition,
   std::vector<unsigned int> *const watchpoint_id, std::vector<std::vector<parameter_t>> *const parameters,
   std::vector<int32_t> *const error_codes, const std::vector<std::string> &op_overflows,
   const std::vector<std::string> &async_file_pool, std::vector<std::shared_ptr<TensorData>> *const tensor_list,
   const bool init_dbg_suspend, const bool step_end, const bool recheck, std::vector<unsigned int> *const device_id,
-  std::vector<unsigned int> *const root_graph_id) {
+  std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
   std::lock_guard<std::mutex> lg(lock_);
   auto t1 = std::chrono::high_resolution_clock::now();
   if (watchpoint_table_.empty()) {
@@ -500,7 +545,7 @@ void DebugServices::CheckWatchpoints(
       std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
       &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
       &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck, &chunk_device_id,
-      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id));
+      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id, error_on_no_value));
     begin = end;
   }
 
@@ -1247,12 +1292,11 @@ std::string DebugServices::GetStrippedFilename(const std::string &file_name) {
 }
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
-  unsigned int iteration, std::vector<std::string> *const async_file_pool) {
+  unsigned int iteration, std::vector<std::string> *const async_file_pool, bool error_on_no_value) {
   // get a list of nodes and the devices they are on to monitor
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> rank_and_graph_to_nodes =
     GetAllWpNodes();
-
   // scan each device/iteration dir for the watched nodes for each device, and add to tensor_list
   // as they are found
   for (auto const &rank_and_graph_item : rank_and_graph_to_nodes) {
@@ -1286,7 +1330,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     if (is_sync_mode_) {
       // search files in dir for the one that meets the filename prefix and read the file into memory
       std::string abspath = RealPath(specific_dump_dir);
-      ProcessTensorDataSync(proto_to_dump, abspath, specific_dump_dir, iteration, rank_id, root_graph_id, &tensor_list);
+      ProcessTensorDataSync(proto_to_dump, abspath, specific_dump_dir, iteration, rank_id, root_graph_id, &tensor_list,
+                            error_on_no_value);
     } else {
       // convert all files in proto_to_dump to npy and add to pool of async file names
       ConvertWatchPointNodes(proto_to_dump, specific_dump_dir, async_file_pool);
@@ -1301,7 +1346,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::string, std::string>> &proto_to_dump,
                                           const std::string &abspath, const std::string &specific_dump_dir,
                                           unsigned int iteration, unsigned int device_id, unsigned int root_graph_id,
-                                          std::vector<std::shared_ptr<TensorData>> *const tensor_list) {
+                                          std::vector<std::shared_ptr<TensorData>> *const tensor_list,
+                                          bool error_on_no_value) {
   DIR *d = opendir(abspath.c_str());
   if (d == nullptr) {
     MS_LOG(ERROR) << "Directory " << specific_dump_dir.c_str() << " does not exist in ReadNeededDumpedTensors.";
@@ -1359,6 +1405,14 @@ void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::
     if (std::get<1>(result) == nullptr) {
       continue;
     }
+#ifdef ONLINE_DBG_MODE
+    if (!CompareCurrentRootGraph(std::get<1>(result)->GetRootGraphId())) {
+      MS_LOG(INFO) << "tensor root_graph_id: " << std::get<1>(result)->GetRootGraphId()
+                   << " is different from cur_root_graph_id: " << Debugger::GetInstance()->GetCurrentRootGraphId()
+                   << ".";
+      MS_LOG(INFO) << "Not reading tensor: " << std::get<0>(result) << ".";
+    }
+#endif
     (void)ret_name->emplace_back(std::get<0>(result));
     (void)data_ptr->emplace_back(reinterpret_cast<const char *>(std::get<1>(result)->GetDataPtr()));
     (void)data_size->emplace_back(std::get<1>(result)->GetByteSize());
@@ -1413,6 +1467,10 @@ bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNode
 #endif
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetTensor() const { return tensor_loader_->GetTensor(); }
+
+std::shared_ptr<TensorData> DebugServices::GetTensor(const std::string &tensor_name) const {
+  return tensor_loader_->GetTensor(tensor_name);
+}
 
 void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor(); }
 
@@ -1708,7 +1766,11 @@ std::string DebugServices::RealPath(const std::string &input_path) {
 }
 
 uint64_t DebugServices::BytestoUInt64(const std::vector<char> &buffer) {
+#if defined(__APPLE__)
+  return *reinterpret_cast<const uint64_t *>(buffer.data());
+#else
   return le64toh(*reinterpret_cast<const uint64_t *>(buffer.data()));
+#endif
 }
 
 bool DebugServices::TensorExistsInCurrent(const std::string &tensor_name) {

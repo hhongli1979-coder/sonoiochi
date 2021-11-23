@@ -177,6 +177,57 @@ TEST_F(MindDataTestExecute, TestComposeTransforms) {
   EXPECT_EQ(30, image.Shape()[1]);
 }
 
+/// Feature: ComputeDeltas
+/// Description: test basic function of ComputeDeltas
+/// Expectation: get correct number of data
+TEST_F(MindDataTestExecute, TestComputeDeltas) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestComputeDeltas.";
+  std::shared_ptr<Tensor> input_tensor_;
+
+  int win_length = 5;
+
+  // create tensor
+  TensorShape s = TensorShape({2, 15, 7});
+  // init input vec
+  std::vector<float> input_vec(s.NumOfElements());
+  for (int ind = 0; ind < input_vec.size(); ind++) {
+    input_vec[ind] = std::rand() % (1000) / (1000.0f);
+  }
+  ASSERT_OK(Tensor::CreateFromVector(input_vec, s, &input_tensor_));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+  std::shared_ptr<TensorTransform> compute_deltas_op = std::make_shared<audio::ComputeDeltas>(win_length);
+
+  // apply compute_deltas
+  mindspore::dataset::Execute Transform({compute_deltas_op});
+  Status status = Transform(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
+/// Feature: ComputeDeltas
+/// Description: test wrong input args of ComputeDeltas
+/// Expectation: get nullptr of iterator
+TEST_F(MindDataTestExecute, TestComputeDeltasWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestComputeDeltasWrongArgs.";
+  std::shared_ptr<Tensor> input_tensor_;
+  // win_length is less than minimum of 3
+  int win_length = 2;
+
+  // create tensor
+  TensorShape s = TensorShape({2, 15, 7});
+  // init input vec
+  std::vector<float> input_vec(s.NumOfElements());
+  for (int ind = 0; ind < input_vec.size(); ind++) {
+    input_vec[ind] = std::rand() % (1000) / (1000.0f);
+  }
+  ASSERT_OK(Tensor::CreateFromVector(input_vec, s, &input_tensor_));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+
+  std::shared_ptr<TensorTransform> compute_deltas_op = std::make_shared<audio::ComputeDeltas>(win_length);
+  mindspore::dataset::Execute Transform({compute_deltas_op});
+  Status status = Transform(input_ms, &input_ms);
+  EXPECT_FALSE(status.IsOk());
+}
+
 TEST_F(MindDataTestExecute, TestCrop) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestCrop.";
 
@@ -937,12 +988,9 @@ TEST_F(MindDataTestExecute, TestOverdriveBasicWithEager) {
 /// Expectation: throw exception correctly
 TEST_F(MindDataTestExecute, TestOverdriveWrongArgWithEager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestOverdriveWrongArgWithEager";
-  std::vector<double> labels = {
-    0.271, 1.634, 9.246, 0.108,
-    1.138, 1.156, 3.394, 1.55,
-    3.614, 1.8402, 0.718, 4.599,
-    5.64, 2.510620117187500000e-02, 1.38, 5.825,
-    4.1906, 5.28, 1.052, 9.36};
+  std::vector<double> labels = {0.271, 1.634, 9.246,  0.108, 1.138, 1.156, 3.394,
+                                1.55,  3.614, 1.8402, 0.718, 4.599, 5.64,  2.510620117187500000e-02,
+                                1.38,  5.825, 4.1906, 5.28,  1.052, 9.36};
   std::shared_ptr<Tensor> input;
   ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({4, 5}), &input));
 
@@ -1501,4 +1549,83 @@ TEST_F(MindDataTestExecute, TestDBToAmplitudeWithEager) {
   // Filtered waveform by DBToAmplitude
   Status s01 = Transform01(input_02, &input_02);
   EXPECT_TRUE(s01.IsOk());
+}
+
+/// Feature: SlidingWindowCmn
+/// Description: test basic function of SlidingWindowCmn
+/// Expectation: get correct number of data
+TEST_F(MindDataTestExecute, TestSlidingWindowCmn) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestSlidingWindowCmn.";
+
+  std::shared_ptr<Tensor> input_tensor_;
+  int32_t cmn_window = 500;
+  int32_t min_cmn_window = 50;
+  bool center = false;
+  bool norm_vars = false;
+
+  // create tensor shape
+  TensorShape s = TensorShape({2, 2, 500});
+  // init input vector
+  std::vector<float> input_vec(s.NumOfElements());
+  for (int idx = 0; idx < input_vec.size(); ++idx) {
+    input_vec[idx] = std::rand() % (1000) / (1000.0f);
+  }
+  ASSERT_OK(Tensor::CreateFromVector(input_vec, s, &input_tensor_));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+  std::shared_ptr<TensorTransform> sliding_window_cmn_op =
+    std::make_shared<audio::SlidingWindowCmn>(cmn_window, min_cmn_window, center, norm_vars);
+
+  // apply sliding_window_cmn
+  mindspore::dataset::Execute Transform({sliding_window_cmn_op});
+  Status status = Transform(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
+/// Feature: SlidingWindowCmn
+/// Description: test wrong input args of SlidingWindowCmn
+/// Expectation: get nullptr of iterator
+TEST_F(MindDataTestExecute, TestSlidingWindowCmnWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestSlidingWindowCmnWrongArgs.";
+
+  std::shared_ptr<Tensor> input_tensor_;
+  // create tensor shape
+  TensorShape s = TensorShape({2, 2, 500});
+  // init input vector
+  std::vector<float> input_vec(s.NumOfElements());
+  for (int idx = 0; idx < input_vec.size(); ++idx) {
+    input_vec[idx] = std::rand() % (1000) / (1000.0f);
+  }
+  ASSERT_OK(Tensor::CreateFromVector(input_vec, s, &input_tensor_));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor_));
+
+  // SlidingWindowCmn: cmn_window must be greater than or equal to 0.
+  std::shared_ptr<TensorTransform> sliding_window_cmn_op_1 =
+    std::make_shared<audio::SlidingWindowCmn>(-1, 100, false, false);
+  mindspore::dataset::Execute Transform_1({sliding_window_cmn_op_1});
+  Status status_1 = Transform_1(input_ms, &input_ms);
+  EXPECT_FALSE(status_1.IsOk());
+
+  // SlidingWindowCmn: min_cmn_window must be greater than or equal to 0.
+  std::shared_ptr<TensorTransform> sliding_window_cmn_op_2 =
+    std::make_shared<audio::SlidingWindowCmn>(500, -1, false, false);
+  mindspore::dataset::Execute Transform_2({sliding_window_cmn_op_2});
+  Status status_2 = Transform_2(input_ms, &input_ms);
+  EXPECT_FALSE(status_2.IsOk());
+}
+
+/// Feature: AutoAugment
+/// Description: test AutoAugment eager
+/// Expectation: load one image data and process auto augmentation with given policy on it.
+TEST_F(MindDataTestExecute, TestAutoAugmentEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAutoAugmentEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto auto_augment_op = vision::AutoAugment(AutoAugmentPolicy::kImageNet, InterpolationMode::kLinear, {0, 0, 0});
+
+  auto transform = Execute({decode, auto_augment_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
 }

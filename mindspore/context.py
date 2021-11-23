@@ -150,6 +150,7 @@ class _Context:
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
+        self.enable_compile_cache = None
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -169,6 +170,10 @@ class _Context:
 
     def set_param(self, param, value):
         self._context_handle.set_param(param, value)
+
+    def get_mode(self):
+        """Get current mode."""
+        return self.get_param(ms_ctx_param.mode)
 
     def set_mode(self, mode):
         """
@@ -547,8 +552,8 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, enable_sparse=bool, max_call_depth=int,
-                 env_config_path=str, graph_kernel_flags=str, save_compile_cache=bool,
-                 load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool)
+                 env_config_path=str, graph_kernel_flags=str, enable_compile_cache=bool,
+                 compile_cache_path=str, grad_for_scalar=bool, pynative_synchronize=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -614,9 +619,9 @@ def set_context(**kwargs):
     |                         +------------------------------+----------------------------+
     |                         |  grad_for_scalar             |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
-    |                         |  save_compile_cache          |  CPU/GPU/Ascend            |
+    |                         |  enable_compile_cache        |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
-    |                         |  load_compile_cache          |  CPU/GPU/Ascend            |
+    |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -655,6 +660,9 @@ def set_context(**kwargs):
             - enable: controls whether the RDR is enabled to collect the key data during training and
               save key data in the fault scenario. When set to true, the RDR will be turned on.
               When set to false, the RDR will be turned off.
+            - mode: sets the mode of RDR on exporting data. When set to 1, the RDR only exports data
+              in the fault scenario. When set to 2, the RDR exports data in the fault scenario and the
+              normal end scenario. Default is 1.
             - path: sets the path where RDR saves data. The current path must be absolute.
 
             Memory reuse:
@@ -739,17 +747,17 @@ def set_context(**kwargs):
             When grad_for_scalar is set to True, the function's scalar input can be derived.
             The default value is False. Because the back-end does not support scaling operations currently,
             this interface only supports simple operations that can be deduced by the front-end.
-        save_compile_cache (bool): Whether to cache the graph compiled by front-end. Default: False.
-            After save_compile_cache is set to True, a hardware-independent compilation cache is
-            generated and exported to a MINDIR file, This is an experimental prototype that is
-            subject to change and/or deletion.
-        load_compile_cache (bool): Whether to use the cache of the graph compiled by front-end.
-            This parameter must be used together with save_compile_cache. After save_compile_cache is set to True,
-            a hardware-independent compilation cache is generated and exported to a MINDIR file.
-            When the network is executed again, if load_compile_cache is set to True, the compile cache is loaded.
-            By now, we do not support automatic checking for changes.
-            Default: False.
+        enable_compile_cache (bool): Whether to save or load the cache of the graph compiled by front-end.
+            After enable_compile_cache is set to True, during the first execution, a hardware-independent
+            compilation cache is generated and exported to a MINDIR file. When the network is executed again,
+            if enable_compile_cache is still set to True and the network scripts are not changed,
+            the compile cache is loaded. Note that only limited automatic detection for the changes of
+            python scripts is supported by now, which means that there is a correctness risk. Default: False.
             This is an experimental prototype that is subject to change and/or deletion.
+        compile_cache_path (str): Path to save the cache of the graph compiled by front-end. Default: ".".
+            If the specified directory does not exist, the system will automatically create the directory.
+            The cache will be saved to the directory of `compile_cache_path/rank_${rank_id}/`. The `rank_id` is
+            the ID of the current device in the cluster.
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -775,8 +783,7 @@ def set_context(**kwargs):
         >>> context.set_context(env_config_path="./env_config.json")
         >>> context.set_context(auto_tune_mode="GA,RL")
         >>> context.set_context(grad_for_scalar=True)
-        >>> context.set_context(save_compile_cache=True)
-        >>> context.set_context(load_compile_cache=True)
+        >>> context.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
         >>> context.set_context(pynative_synchronize=True)
     """
     ctx = _context()
@@ -835,6 +842,17 @@ def get_context(attr_key):
     if attr_key in ms_ctx_param.__members__ and attr_key[0] != '_':
         return ctx.get_param(ms_ctx_param.__members__[attr_key])
     raise ValueError("Get context keyword %s is not recognized!" % attr_key)
+
+
+def _get_mode():
+    """
+    Get execution mode. Only for internal using.
+
+    Returns:
+        Object: The Value of execution mode.
+    """
+    ctx = _context()
+    return ctx.get_mode()
 
 
 class ParallelMode:
@@ -970,11 +988,12 @@ def set_fl_context(**kwargs):
             client number. The smaller the dp_delta, the better the privacy protection effect. Default: 0.01.
         dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
             suggested to be 0.5~2. Default: 1.0.
-        encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT' or
-            'PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied for clients and the privacy
-            protection effect would be determined by dp_eps, dp_delta and dp_norm_clip as described above. If
-            'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients' model from stealing.
-            Default: 'NOT_ENCRYPT'.
+        encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
+            'PW_ENCRYPT' or 'STABLE_PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied
+            for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
+            as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
+            model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
+            be applied to protect clients' model from stealing in cross-silo scenario. Default: 'NOT_ENCRYPT'.
         config_file_path (string): Configuration file path used by recovery. Default: ''.
         scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
         enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: true.

@@ -45,6 +45,8 @@ class MSANFModelParser {
   bool IsLite() const { return is_lite_; }
   void SetIncLoad() { inc_load_ = true; }
   bool IsIncLoad() const { return inc_load_; }
+  void set_need_renormalize(bool need_renormalize) { need_renormalize_ = need_renormalize; }
+  bool need_renormalize() const { return need_renormalize_; }
   void SetMindIRPath(const std::string &file_path) { mindir_path_ = file_path; }
   void SetMindIRDecKey(const unsigned char *dec_key) { mindir_dec_key_ = dec_key; }
   void SetMindIRKeySize(size_t size) { mindir_key_size_ = size; }
@@ -69,7 +71,9 @@ class MSANFModelParser {
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
   AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
-  void SetCNodeAbastract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr);
+  bool CheckCNodePrim(CNodePtr cnode_ptr);
+  void SetEmptyTensorProtoCNodeAbstract(CNodePtr cnode_ptr, const std::string &node_type);
+  void SetCNodeAbstract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr);
   bool ObtainValueNodeInTensorForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
   bool ObtainValueNodeInTupleTensorForm(const string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   bool GetAttrValueForValueNode(const std::string &value_node_name, const mind_ir::AttributeProto &attr_tensor);
@@ -87,6 +91,7 @@ class MSANFModelParser {
   std::string ir_version_;
   bool is_lite_ = false;
   bool inc_load_ = false;
+  bool need_renormalize_ = true;
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
   std::string mindir_path_;
   const unsigned char *mindir_dec_key_{nullptr};

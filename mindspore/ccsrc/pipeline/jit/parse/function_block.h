@@ -74,7 +74,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   AnfNodePtr MakeResolveSymbol(const std::string &value);
   AnfNodePtr MakeResolveOperation(const std::string &value);
   AnfNodePtr MakeResolve(const std::shared_ptr<NameSpace> &name_space, const std::shared_ptr<Symbol> &resolve_symbol);
+  AnfNodePtr GetResolveNode(const py::tuple &namespace_info);
   AnfNodePtr HandleNamespaceInfo(const py::tuple &namespace_info);
+  AnfNodePtr HandleBuiltinNamespaceInfo(const py::tuple &namespace_info);
   AnfNodePtr MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
                            const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node);
   const std::unordered_map<ParameterPtr, AnfNodePtr> &removable_phis() const { return removable_phis_; }
@@ -100,10 +102,6 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     return {local_py_params_keys_, local_py_params_values_};
   }
   void AddLocalPyParam(const std::string &name, const AnfNodePtr &node) {
-    // Ignore the FuncGraph node.
-    if (IsValueNode<FuncGraph>(node) || IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
-      return;
-    }
     MS_LOG(DEBUG) << "Add '" << name << "', " << node->DebugString();
     local_py_params_keys_.emplace_back(NewValueNode(name));
     local_py_params_values_.emplace_back(node);

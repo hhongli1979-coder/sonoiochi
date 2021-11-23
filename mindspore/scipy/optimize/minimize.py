@@ -118,7 +118,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None) -> OptimizeRe
 
     if method.lower() == 'bfgs':
         results = minimize_bfgs(fun_with_args(args), x0, **options)
-        success = results.converged and results.failed
+        success = results.converged and not results.failed
         return OptimizeResults(x=results.x_k,
                                success=success,
                                status=results.status,
@@ -127,6 +127,6 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None) -> OptimizeRe
                                hess_inv=results.H_k,
                                nfev=results.nfev,
                                njev=results.ngev,
-                               nit=results.k)
+                               nit=results.k), results
 
     raise ValueError("Method {} not recognized".format(method))

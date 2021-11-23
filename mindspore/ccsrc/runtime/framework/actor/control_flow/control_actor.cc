@@ -42,7 +42,8 @@ void ControlActor::Init() {
 size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
   const auto &iter = find(formal_parameters_.begin(), formal_parameters_.end(), node);
   if (iter == formal_parameters_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid formal parameter:" << node.first->DebugString() << " for actor:" << GetAID();
+    MS_LOG(EXCEPTION) << "Invalid formal parameter:" << node.first->DebugString() << " index:" << node.second
+                      << " for actor:" << GetAID();
   }
   return iter - formal_parameters_.begin();
 }
@@ -112,9 +113,21 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
   }
 
   // Fetch input device tensor from device store.
+  for (auto &local_device_tensor : local_device_tensors_) {
+    MS_EXCEPTION_IF_NULL(local_device_tensor.second);
+    if (local_device_tensor.first >= input_device_tensors_.size()) {
+      MS_LOG(ERROR) << "Invalid local index:" << local_device_tensor.first
+                    << " current:" << local_device_tensors_.size() << " for actor:" << GetAID();
+    }
+    input_device_tensors_[local_device_tensor.first] = local_device_tensor.second;
+  }
+
+  // Fetch input device tensor from device store.
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
+    auto device_context = device_contexts_[device_tensor_store_key.first];
+    MS_EXCEPTION_IF_NULL(device_context);
     auto device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
-                                                                device_contexts_[0]->GetDeviceAddressType());
+                                                                device_context->GetDeviceAddressType());
     if (device_tensor == nullptr) {
       MS_LOG(ERROR) << GetAID() << " get device tensor store failed: " << device_tensor_store_key.second->DebugString();
     }
@@ -186,7 +199,7 @@ void ControlActor::EraseInput(const OpContext<DeviceTensor> *context) {
 void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Send branch id.
   for (const auto &branch_id_arrow : output_branch_id_arrows_) {
-    Async(branch_id_arrow, &ControlActor::RunBranchID, output_branch_id_, context);
+    ActorDispatcher::Send(branch_id_arrow, &ControlActor::RunBranchID, output_branch_id_, context);
   }
 
   // Send data in base class.
@@ -196,8 +209,8 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
   for (const auto &partial_arrow : output_partial_arrows_) {
     MS_EXCEPTION_IF_NULL(partial_arrow);
     MS_EXCEPTION_IF_NULL(output_partial_.first);
-    Async(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial_.first, output_partial_.second,
-          IntToSize(partial_arrow->to_input_index_), context);
+    ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial_.first,
+                          output_partial_.second, IntToSize(partial_arrow->to_input_index_), context);
   }
 }
 }  // namespace runtime

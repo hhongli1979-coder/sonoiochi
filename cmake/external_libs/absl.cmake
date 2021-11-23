@@ -1,6 +1,6 @@
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/abseil-cpp/repository/archive/20200923.3.tar.gz")
-    set(MD5 "425588c377891eaf368cfad0ea934601")
+    set(MD5 "daba6e99c7a84e2242a0107bbd873669")
 else()
     set(REQ_URL "https://github.com/abseil/abseil-cpp/archive/20200923.3.tar.gz")
     set(MD5 "daba6e99c7a84e2242a0107bbd873669")
@@ -15,7 +15,11 @@ mindspore_add_pkg(absl
         LIBS absl_strings absl_throw_delegate absl_raw_logging_internal absl_int128 absl_bad_optional_access
         URL ${REQ_URL}
         MD5 ${MD5}
-        CMAKE_OPTION -DCMAKE_BUILD_TYPE:STRING=Release -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=TRUE)
+        CMAKE_OPTION
+        -DCMAKE_BUILD_TYPE:STRING=Release
+        -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=TRUE
+        -DCMAKE_CXX_STANDARD=11
+        )
 
 include_directories(${absl_INC})
 

@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <set>
 #include "schema/inner/model_generated.h"
 namespace mindspore::lite::quant {
 enum ActivationQuantizedMethod {
@@ -32,6 +33,10 @@ struct CommonQuantParam {
   int bit_num = 8;
   int min_quant_weight_size = 0;
   int min_quant_weight_channel = 16;
+  bool is_debug = false;
+  std::string debug_info_save_path;
+  std::set<std::string> skip_node;
+  int thread_num = 4;
 };
 
 struct MixedBitWeightQuantParam {
@@ -42,7 +47,6 @@ struct MixedBitWeightQuantParam {
 struct FullQuantParam {
   ActivationQuantizedMethod activation_quant_method = MAX_MIN;
   bool bias_correction = true;
-  int thread_num = 1;
 };
 }  // namespace mindspore::lite::quant
 

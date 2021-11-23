@@ -91,16 +91,27 @@ AbstractBasePtr InferImplBroadCastShape(const AnalysisEnginePtr &, const Primiti
 
 AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tuple of tensor.
+  // Inputs: a tuple or tensor.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  auto arg = CheckArg<AbstractSequeue>(op_name, args_spec_list, 0);
-  if (arg->elements().empty()) {
-    MS_LOG(EXCEPTION) << "Arg elements is empty.";
+  if (args_spec_list.empty()) {
+    MS_LOG(EXCEPTION) << "args_spec_list is empty.";
   }
 
-  size_t tuple_len = arg->elements().size();
-  AbstractTensorPtr tensor_base = CheckArg<AbstractTensor>(op_name, arg->elements(), 0);
+  AbstractTuplePtr arg = nullptr;
+  AbstractTensorPtr tensor_base = nullptr;
+  size_t tuple_len = 0;
+  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+  if (args_spec_list[0]->isa<AbstractTuple>()) {
+    CheckArgsSize(op_name, args_spec_list, 1);
+    arg = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+    tuple_len = arg->elements().size();
+    tensor_base = CheckArg<AbstractTensor>(op_name, arg->elements(), 0);
+  } else if (args_spec_list[0]->isa<AbstractTensor>()) {
+    tuple_len = args_spec_list.size();
+    tensor_base = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  }
+
+  MS_EXCEPTION_IF_NULL(tensor_base);
   auto shape = tensor_base->shape();
   MS_EXCEPTION_IF_NULL(shape);
   int64_t rank_base = SizeToLong(shape->shape().size());
@@ -112,7 +123,12 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
   axis_value = GetPositiveAxis(axis_value, LongToSize(rank_base + 1));
 
   for (size_t i = 1; i < tuple_len; ++i) {
-    AbstractTensorPtr tensor = CheckArg<AbstractTensor>(op_name, arg->elements(), i);
+    AbstractTensorPtr tensor = nullptr;
+    if (args_spec_list[0]->isa<AbstractTuple>()) {
+      tensor = CheckArg<AbstractTensor>(op_name, arg->elements(), i);
+    } else if (args_spec_list[0]->isa<AbstractTensor>()) {
+      tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
+    }
     (void)CheckDtypeSame(op_name, tensor_base, tensor);
     CheckShapeSame(op_name, tensor_base, tensor);
   }
@@ -811,12 +827,19 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
   } else {
     ValuePtr sh = primitive->GetAttr("shape");
     MS_EXCEPTION_IF_NULL(sh);
-    auto reshape_value_tuple = sh->cast<ValueTuplePtr>();
-    MS_EXCEPTION_IF_NULL(reshape_value_tuple);
-    auto reshape_tuple = reshape_value_tuple->value();
-
-    (void)std::transform(std::begin(reshape_tuple), std::end(reshape_tuple), std::back_inserter(shape),
-                         [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
+    if (sh->isa<ValueTuple>()) {
+      auto reshape_value_tuple = sh->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(reshape_value_tuple);
+      auto reshape_tuple = reshape_value_tuple->value();
+      (void)std::transform(std::begin(reshape_tuple), std::end(reshape_tuple), std::back_inserter(shape),
+                           [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
+    } else if (sh->isa<tensor::Tensor>()) {
+      auto tensor_value = sh->cast<tensor::TensorPtr>();
+      shape = CheckAndConvertUtils::CheckTensorIntValue("shape", sh, "Reshape");
+    } else {
+      MS_EXCEPTION(ValueError) << "In stage of execution， the primitive[Reshape]'s input['shape'] must be a tuple or "
+                               << "constant Tensor.";
+    }
   }
 
   auto max_shape = shape;
@@ -1308,11 +1331,16 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   for (size_t i = indices0_shape.size(); i < data0_shape.size(); ++i) {
     out_shape.push_back(data0_shape[i]);
   }
-  const int64_t EXPAND_MAX = 10;
   ShapeVector min_shape = out_shape;
   ShapeVector max_shape = out_shape;
-  min_shape[0] = 1;
-  max_shape[0] = indices_total_size * EXPAND_MAX;
+  if (output_shape_unknow) {
+    // delete after dynamic alloc is support
+    const int64_t EXPAND_MAX = 10;
+    min_shape = out_shape;
+    max_shape = out_shape;
+    min_shape[0] = 1;
+    max_shape[0] = indices_total_size * EXPAND_MAX;
+  }
   return std::make_shared<AbstractTensor>(infer_type,
                                           std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape));
 }

@@ -112,6 +112,8 @@ int ConfigFileParser::ParseCommonQuantString(const std::map<std::string, std::ma
       {"bit_num", common_quant_string_.bit_num},
       {"min_quant_weight_size", common_quant_string_.min_quant_weight_size},
       {"min_quant_weight_channel", common_quant_string_.min_quant_weight_channel},
+      {"skip_node", common_quant_string_.skip_node},
+      {"debug_info_save_path", common_quant_string_.debug_info_save_path},
     };
     return SetMapData(map, parse_map, kCommonQuantParam);
   }
@@ -123,6 +125,7 @@ int ConfigFileParser::ParseMixedBitQuantString(const std::map<std::string, std::
     const auto &map = maps.at(kMixedBitWeightQuantParam);
     std::map<std::string, std::string &> parse_map{
       {"init_scale", mixed_bit_quant_string_.init_scale},
+      {"auto_tune", mixed_bit_quant_string_.auto_tune},
     };
     return SetMapData(map, parse_map, kMixedBitWeightQuantParam);
   }
