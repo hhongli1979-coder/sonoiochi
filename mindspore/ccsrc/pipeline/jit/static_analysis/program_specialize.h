@@ -132,8 +132,10 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
                                        const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
                                        SpecializeStatusCode *errcode);
 
+  // Tranverse all children func graph and replace their FV nodes with parent's.
+  void ReplaceClonedFvNodes(const FuncGraphPtr &func_graph);
   // Replace the FV nodes of func_graph with parents' cloned nodes.
-  void ReplaceParentClonedNodes(const FuncGraphPtr &func_graph);
+  void ReplaceFvWithParentClonedNodes(const FuncGraphPtr &func_graph);
   // Find the unique argument values which can be used to specialize a primitive or graph function.
   SpecializeStatusCode AcquireUniqueEvalVal(const AbstractFunctionPtr &fn, const EvaluatorPtr &eval,
                                             const AbstractBasePtrList &argvals,

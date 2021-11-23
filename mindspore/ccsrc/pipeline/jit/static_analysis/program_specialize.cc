@@ -33,6 +33,10 @@
 namespace mindspore {
 namespace abstract {
 namespace {
+constexpr auto kSpecializerNullError = "Specializer should not be null";
+}
+
+namespace {
 inline AbstractBasePtr GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   if (conf->node()->intermediate_abstract()) {
@@ -216,7 +220,7 @@ std::shared_ptr<FuncGraphSpecializer> FuncGraphSpecializer::GetTopSpecializer(co
     }
     if (specializer == nullptr) {
       constexpr auto recursive_level = 2;
-      MS_LOG(EXCEPTION) << "Specializer should not be null, node: " << node->DebugString(recursive_level)
+      MS_LOG(EXCEPTION) << kSpecializerNullError << ", node: " << node->DebugString(recursive_level)
                         << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info()) << ".\n"
                         << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
                         << " has no parent context? At least not " << fg->ToString();
@@ -652,22 +656,72 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   return std::make_pair(AbstractBasePtrList(), nullptr);
 }
 
-// Replace Node in func graph with parent's.
-void FuncGraphSpecializer::ReplaceParentClonedNodes(const FuncGraphPtr &func_graph) {
-  for (auto &cnode : BroadFirstSearchGraphCNodes(func_graph->return_node())) {
+// Tranverse itself and all children func graph, then replace their FV nodes with parent's.
+void FuncGraphSpecializer::ReplaceClonedFvNodes(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "Handle POLY func graph: " << func_graph->ToString();
+  ReplaceFvWithParentClonedNodes(func_graph);
+  for (auto fg : func_graph->func_graphs_used_total()) {
+    ReplaceFvWithParentClonedNodes(fg);
+  }
+}
+
+// Replace FV node in func graph with parent's.
+void FuncGraphSpecializer::ReplaceFvWithParentClonedNodes(const FuncGraphPtr &func_graph) {
+  auto replace_fv_handler = [this, &func_graph](const AnfNodePtr &node) -> AnfNodePtr {
+    MS_LOG(ERROR) << "Handle node: " << node->DebugString();
+    if (node->func_graph() != nullptr && node->func_graph() != func_graph) {
+      AnfNodePtr repl = nullptr;
+      try {
+        repl = GetReplicatedNode(node);
+      } catch (std::exception &e) {
+        std::string ex_str = e.what();
+        MS_LOG(ERROR) << "ex_str: " << ex_str;
+        // Ignore the specializer null exception and keep replacing.
+        if (ex_str.find(kSpecializerNullError) != ex_str.npos) {
+          return nullptr;
+        }
+        std::rethrow_exception(std::current_exception());
+      }
+      if (repl != node) {
+        MS_LOG(ERROR) << func_graph->ToString() << ", Replace " << node->DebugString() << " with "
+                      << repl->DebugString();
+        return repl;
+      }
+    }
+    return nullptr;
+  };
+  auto replace_cnode_inputs_handler = [&replace_fv_handler](const CNodePtr& cnode) {
     auto inputs = cnode->inputs();
     for (size_t i = 0; i < inputs.size(); ++i) {
-      auto node_input = inputs[i];
-      if (node_input->func_graph() != nullptr && node_input->func_graph() != func_graph) {
-        auto repl = GetReplicatedNode(node_input);
-        if (repl != node_input) {
-          MS_LOG(DEBUG) << func_graph->ToString() << ", Replace " << node_input->DebugString() << " with "
-                        << repl->DebugString();
-          inputs[i] = repl;
-        }
+      auto res = replace_fv_handler(inputs[i]);
+      if (res != nullptr) {
+        inputs[i] = res;
       }
     }
     cnode->set_inputs(inputs);
+  };
+
+  MS_LOG(ERROR) << "To handle " << func_graph->ToString();
+  auto seen = NewSeenGeneration();
+  // for (auto &cnode : BroadFirstSearchGraphCNodes(func_graph->return_node())) {
+  //   if (cnode->seen_ == seen) {
+  //     continue;
+  //   }
+  //   cnode->seen_ = seen;
+  //   replace_cnode_inputs_handler(cnode);
+  // }
+
+  // There's node that maybe used as FV in child graph, so not search nodes by its return node.
+  auto &nodes = func_graph->nodes();
+  for (auto node : nodes) {
+    if (node->seen_ == seen) {
+      continue;
+    }
+    node->seen_ = seen;
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode != nullptr) {
+      replace_cnode_inputs_handler(cnode);
+    }
   }
 }
 
@@ -749,7 +803,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &node) {
       } else {
         MS_LOG(ERROR) << "The input func graph is POLY, keep original one: " << old_node->DebugString(recursive_level)
                       << ", node: " << node->DebugString(recursive_level);
-        ReplaceParentClonedNodes(GetValueNode<FuncGraphPtr>(new_inputs[i]));  // It's FuncGraph definitely.
+        ReplaceClonedFvNodes(GetValueNode<FuncGraphPtr>(old_node));  // It's FuncGraph definitely.
       }
     }
   }
