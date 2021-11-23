@@ -30,34 +30,43 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prim_name = primitive->name();
   auto shapeMap = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto x_shape = shapeMap[kShape];
-  auto x_min_shape = shapeMap[kMinShape];
-  auto x_max_shape = shapeMap[kMaxShape];
+  auto min_shape = shapeMap[kMinShape];
+  auto max_shape = shapeMap[kMaxShape];
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
-  std::vector<int64_t> output_shape(x_shape.size());
-  std::vector<int64_t> output_min_shape(x_shape.size());
-  std::vector<int64_t> output_max_shape(x_shape.size());
-
   auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
-  int64_t data_format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
-  if (data_format != Format::NHWC) {
-    MS_LOG(EXCEPTION) << "The input tensor's DATA_FORMAT " << prim_name << " should be NHWC";
+  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  if (format == NHWC) {
+    x_shape = {x_shape[0], x_shape[3], x_shape[1], x_shape[2]};
   }
-  const int64_t batchIndex=0;
-  const int64_t widthIndex=1;
-  const int64_t heightIndex=2;
-  const int64_t channelIndex=3;
-  (void)CheckAndConvertUtils::CheckInteger("The input tensor's height divided by `block_size` ",
-                                           x_shape[heightIndex] % block_size, kEqual, 0, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("The input tensor's width divided by `block_size` ", x_shape[widthIndex] % block_size,
-                                           kEqual, 0, prim_name);
-  output_shape = {x_shape[batchIndex], x_shape[heightIndex] / block_size, x_shape[widthIndex] / block_size, x_shape[channelIndex] * block_size * block_size};
-  output_min_shape = {x_min_shape[batchIndex], x_min_shape[heightIndex] / block_size, x_min_shape[widthIndex] / block_size,
-                      x_min_shape[channelIndex] * block_size * block_size};
-  output_max_shape = {x_max_shape[batchIndex], x_max_shape[heightIndex] / block_size, x_max_shape[widthIndex] / block_size,
-                      x_max_shape[channelIndex] * block_size * block_size};
+  (void)CheckAndConvertUtils::CheckInteger("x_shape[2] % (block_size*block_size)", x_shape[2] % block_size, kEqual, 0,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_shape[3] % (block_size*block_size)", x_shape[3] % block_size, kEqual, 0,
+                                           prim_name);
+  auto out_shape = x_shape;
+  out_shape[1] *= block_size * block_size;
+  out_shape[2] /= block_size;
+  out_shape[3] /= block_size;
+  if (format == NHWC) {
+    out_shape = {out_shape[0], out_shape[2], out_shape[3], out_shape[1]};
+  }
+  if (min_shape.empty() || max_shape.empty()) {
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+  if (format == NHWC) {
+    min_shape = {min_shape[0], min_shape[3], min_shape[1], min_shape[2]};
+    max_shape = {max_shape[0], max_shape[3], max_shape[1], max_shape[2]};
+  }
+  auto out_min_shape = min_shape;
+  out_min_shape[1] *= block_size * block_size;
+  out_min_shape[2] /= block_size;
+  out_min_shape[3] /= block_size;
+  auto out_max_shape = max_shape;
+  out_max_shape[1] *= block_size * block_size;
+  out_max_shape[2] /= block_size;
+  out_max_shape[3] /= block_size;
 
-  return std::make_shared<abstract::Shape>(output_shape, output_min_shape, output_max_shape);
+  return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -78,20 +87,14 @@ void SpaceToDepth::set_block_size(const int64_t block_size) {
   (void)AddAttr(kBlockSize, MakeValue(block_size));
 }
 
-int64_t SpaceToDepth::get_block_size() const {
-  auto value_ptr = GetAttr(kBlockSize);
-  return GetValue<int64_t>(value_ptr);
-}
+int64_t SpaceToDepth::get_block_size() const { return GetValue<int64_t>(GetAttr(kBlockSize)); }
 
 void SpaceToDepth::set_format(const Format &format) {
   int64_t f = format;
   (void)AddAttr(kFormat, MakeValue(f));
 }
 
-Format SpaceToDepth::get_format() const {
-  auto value_ptr = GetAttr(kFormat);
-  return Format(GetValue<int64_t>(value_ptr));
-}
+Format SpaceToDepth::get_format() const { return Format(GetValue<int64_t>(GetAttr(kFormat))); }
 void SpaceToDepth::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
