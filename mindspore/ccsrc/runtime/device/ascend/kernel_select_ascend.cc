@@ -27,6 +27,7 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/kernel_compiler/kernel_query.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -859,6 +860,10 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   if (select_status == kNoMatched) {
     select_status = AICPUSelectWithConvertAttrToInput(kernel_node);
   }
+  /*else {
+    auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+    auto res = build_manager.TbeOpGeneralize(kernel_node);
+  }*/
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
   if (select_status == kNoMatched) {
     std::ostringstream buffer;

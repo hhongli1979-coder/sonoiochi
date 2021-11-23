@@ -253,6 +253,7 @@ RangePair FracZ3DRange(const RangePair &range) {
   dst_range.push_back(c0);
   return dst_range;
 }
+}  // namespace
 
 RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &format) {
   using RangeTransfer = std::function<RangePair(const RangePair &)>;
@@ -296,7 +297,7 @@ RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &
   }
   return iter->second(temp_range);
 }
-}  // namespace
+
 
 bool TbeDynamicShapeUtil::IsDynamicShapeNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);

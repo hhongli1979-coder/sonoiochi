@@ -42,6 +42,7 @@ enum KernelType : int {
   HOST_KERNEL,
   CPU_KERNEL,
   GPU_KERNEL,
+  TBE_FUZZ_KERNEL,
 };
 
 namespace kernel {

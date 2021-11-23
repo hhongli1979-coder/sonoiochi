@@ -68,7 +68,6 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
     return;
   }
-
   if (op_info_ptr->is_dynamic_format()) {
     GetDynamicFormatPatternKernelInfo(*op_info_ptr);
   } else {

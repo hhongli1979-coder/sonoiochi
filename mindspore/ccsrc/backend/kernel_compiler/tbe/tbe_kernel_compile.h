@@ -28,6 +28,8 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
+
 
 namespace mindspore {
 namespace kernel {
@@ -76,6 +78,12 @@ class TbeKernelCompileManager {
   bool TbeOpCheckSupported(const CNodePtr &node);
   // kernel select
   std::string TbeOpSelectFormat(const CNodePtr &node);
+  // op shape generalize
+  bool TbeOpGeneralize(const CNodePtr &node, OpGeneralizedInfo &info);
+  void TbeGeneralizedOpCompile(const CNodePtr &node);
+
+  // compile op with generalization
+  void TbeGeneralizedOpCompile(const std::vector<CNodePtr> &node);
   // pre build
   void TbePreBuild(const KernelGraphPtr &kernel_graph);
   // single op compile
@@ -116,6 +124,8 @@ class TbeKernelCompileManager {
   JsonNameMap GetAllSuccessFusion();
   void GenKernelMod(const std::vector<CNodePtr> &anf_nodes);
   void DistributeCompileTask(const std::vector<CNodePtr> &anf_nodes, const std::string &job_type);
+  bool TbeOpGeneralizeWithRegisterFunc(const CNodePtr &node, OpGeneralizedInfo &info);
+  bool TbeOpGeneralizeWithDefaultRule(const CNodePtr &node, OpGeneralizedInfo &info);
 
   // init flag
   static bool tbe_init_flag_;

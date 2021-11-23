@@ -28,7 +28,8 @@ from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_sing
     dispatch_fusion_op_compile_task, dispatch_autotune_task, sync_op_tune_params
 from te_fusion.compile_task_manager import sync_syspath
 from te_fusion.fusion_manager import call_op_func, clear_fusion_params, check_op_impl_mode, \
-    save_op_params, build_single_op_from_c, op_params_to_json
+    save_op_params, build_single_op_from_c, op_params_to_json, generalize_shape_and_range_from_c, \
+    is_generalize_func_register_from_c      
 from te_fusion.fusion_util import dump_fusion_json
 from te_fusion.parallel_compilation import init_multi_process_env, start_ga_multi_process, deinit_multi_process_env, \
     get_finished_compilation_task
@@ -325,6 +326,22 @@ def check_support(job: TbeJob):
         job.warning("Unsupported reason is {}".format(reason))
     return True
 
+def generalize_shape_and_range(job: TbeJob):
+    op_compute_info_list = get_compute_op_list(job.content)
+    if len(op_compute_info_list) != 1:
+            job.error("Invalid op compute num ({}) in generalize_shape_and_range".format(len(op_compute_info_list)))
+            return False
+    compute_op_info = op_compute_info_list[0]
+    inputs, outputs, attrs = assemble_op_args(compute_op_info)
+    op_type = compute_op_info["type"]
+    build_type = compute_op_info["build_type"]
+    op_module_name = compute_op_info["module_name"]
+    if is_generalize_func_register_from_c(op_type, op_module_name):
+        res = generalize_shape_and_range_from_c((inputs, outputs, attrs), op_type, op_module_name, build_type)
+        job.result = res
+    else: 
+        job.result = "RegisterFuncNotExist"
+    return True
 
 def select_op_format(job: TbeJob):
     """

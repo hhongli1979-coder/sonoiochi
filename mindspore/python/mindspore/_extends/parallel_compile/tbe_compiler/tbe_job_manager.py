@@ -20,7 +20,8 @@ from enum import Enum
 
 from .tbe_adapter import tbe_initialize, get_auto_tune_support_op_list, tbe_finalize, check_support, select_op_format, \
     parallel_pre_compile_op, do_fuzz_build_tbe_op, before_build_process, build_single_pre_op, sync_fusion_env, \
-    parallel_compile_fusion_op, rl_tune_single_op, rl_tune_fusion_op, ga_tune, get_finish_tasks, get_prebuild_output
+    parallel_compile_fusion_op, rl_tune_single_op, rl_tune_fusion_op, ga_tune, get_finish_tasks, get_prebuild_output, \
+    generalize_shape_and_range
 from .tbe_helper import check_job_json, get_compute_op_list, get_func_names
 from .tbe_job import TbeJob, JobStatus, JobType
 
@@ -38,7 +39,8 @@ class TbeJobManager:
             JobType.COMPILE_JOB: self.compile_handler,
             JobType.FUSION_COMPILE_JOB: self.compile_handler,
             JobType.TUNE_JOB: self.tune_handler,
-            JobType.QUERY_JOB: self.query_handler
+            JobType.QUERY_JOB: self.query_handler,
+            JobType.GENERALIZE_JOB: self.generalize_shape_and_range_handler
         }
 
         self._all_jobs = {}
@@ -161,6 +163,14 @@ class TbeJobManager:
             return self.add_to_finished_jobs(job, JobStatus.JOB_FAILED)
         return self.add_to_finished_jobs(job, JobStatus.JOB_SUCCESS)
 
+    def generalize_shape_and_range_handler(self, job: TbeJob):
+        """ Generalize shape and range handler """
+        res = generalize_shape_and_range(job)
+        if not res:
+            job.error("Process ShapeGeneralization Job failed, job json string:{}".format(job.json_string))
+            return self.add_to_finished_jobs(job, JobStatus.JOB_FAILED)
+        return self.add_to_finished_jobs(job, JobStatus.JOB_SUCCESS)
+    
     def check_support_handler(self, job: TbeJob):
         """ Check Support job handler """
         res = check_support(job)

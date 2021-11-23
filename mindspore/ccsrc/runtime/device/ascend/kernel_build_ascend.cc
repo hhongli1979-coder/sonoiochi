@@ -67,6 +67,7 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
 
 static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   std::vector<CNodePtr> tbe_nodes;
+  std::vector<CNodePtr> tbe_fuzzy_nodes;
   std::vector<AnfNodePtr> akg_nodes;
   std::vector<AnfNodePtr> other_nodes;
   for (const auto &anf_node : kernels) {
@@ -80,11 +81,16 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     switch (kernel_type) {
       case KernelType::TBE_KERNEL: {
-        tbe_nodes.push_back(anf_node);
+        //tbe_nodes.push_back(anf_node);
+        tbe_fuzzy_nodes.push_back(anf_node);
         break;
       }
       case KernelType::AKG_KERNEL: {
         akg_nodes.push_back(anf_node);
+        break;
+      }
+      case KernelType::TBE_FUZZ_KERNEL: {
+        tbe_fuzzy_nodes.push_back(anf_node);
         break;
       }
       default: {
@@ -98,6 +104,13 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   if (!tbe_nodes.empty()) {
     auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
     build_manager.TbeSingleOpCompile(tbe_nodes);
+    auto config_path = TbeUtils::GetOpDebugPath();
+    std::string dir = config_path + "kernel_meta/";
+    (void)bin_map->ReadIndex(dir);
+  }
+  if(!tbe_fuzzy_nodes.empty()){
+    auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+    build_manager.TbeGeneralizedOpCompile(tbe_fuzzy_nodes);
     auto config_path = TbeUtils::GetOpDebugPath();
     std::string dir = config_path + "kernel_meta/";
     (void)bin_map->ReadIndex(dir);

@@ -18,8 +18,10 @@
 #define MINDSPORE_SINGLE_TBE_JSON_CREATOR_H
 #include <vector>
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_creator.h"
-namespace mindspore::kernel {
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 
+namespace mindspore::kernel {
+using mindspore::kernel::tbe::RangePair;
 class SingleTbeJsonCreator : public TbeJsonCreator {
  public:
   SingleTbeJsonCreator() = default;
@@ -35,7 +37,7 @@ class SingleTbeJsonCreator : public TbeJsonCreator {
   bool AssignInputsJson(const AnfNodePtr &anf_node, const std::vector<nlohmann::json> &inputs_desc,
                         const std::vector<size_t> &inputs_tensor_num, const std::vector<OpIOInfoPtr> &inputs_ptr,
                         std::vector<nlohmann::json> *inputs_json);
-  void GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, nlohmann::json *output_desc);
+  virtual void GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, nlohmann::json *output_desc);
   bool GenOutputsJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) override;
   bool AssignOutputsJson(const AnfNodePtr &anf_node, const std::vector<nlohmann::json> &outputs_desc,
                          const std::vector<size_t> &outputs_tensor_num, const std::vector<OpIOInfoPtr> &outputs_ptr,
@@ -63,6 +65,34 @@ class BuildTbeJsonCreator : public SingleTbeJsonCreator {
  public:
   BuildTbeJsonCreator() = default;
   ~BuildTbeJsonCreator() override = default;
+};
+
+struct GeneralizedInfo{
+  std::vector<int64_t> ori_shape; 
+  std::vector<std::pair<int64_t, int64_t>> ori_range;
+  std::vector<int64_t> shape;
+  std::vector<std::pair<int64_t, int64_t>> range;
+};
+using OpGeneralizedInfo = std::vector<GeneralizedInfo>;
+class GeneralizeTbeJsonCreator : public SingleTbeJsonCreator {
+  public:
+  GeneralizeTbeJsonCreator() = default; 
+  ~GeneralizeTbeJsonCreator() override = default;
+  bool GeneralizeInfoWithDefaultRule(const AnfNodePtr &node);
+  void SetGeneralizedInfo(const OpGeneralizedInfo &info);
+  OpGeneralizedInfo GetGeneralizedInfo();
+  OpGeneralizedInfo ConvertJsonStrToInfo(const std::string &json_str);
+
+  private:
+  void GenOtherJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json);
+  void GenInputDescJson(const AnfNodePtr &anf_node, size_t real_input_index, nlohmann::json *input_desc);
+  void GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, size_t desc_output_idx, nlohmann::json *output_desc);
+  void GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, nlohmann::json *output_desc);                                   
+  void ShapeGeneralization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, std::vector<int64_t> &new_shape, RangePair &new_range);
+  void Generalization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, const std::vector<int64_t> &shape, const std::string &format, const RangePair &range);
+  void GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json);
+
+  OpGeneralizedInfo op_generalized_info_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_SINGLE_TBE_JSON_CREATOR_H

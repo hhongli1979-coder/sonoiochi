@@ -21,12 +21,12 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_adapter.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
-#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
 #include "utils/json_operation_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_json/tbe_json_utils.h"
+#include "common/trans.h"
 
 namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;
@@ -176,6 +176,51 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   GenInputConstValue(anf_node, real_input_index, input_desc);
 }
 
+void GeneralizeTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t real_input_index,
+                                          nlohmann::json *input_desc) {
+  SingleTbeJsonCreator::GenInputDescJson(anf_node, real_input_index, input_desc);
+  auto shape = op_generalized_info_[real_input_index].shape;
+  auto ori_shape = op_generalized_info_[real_input_index].ori_shape;
+  (*input_desc)[kJRange] = op_generalized_info_[real_input_index].range;
+  (*input_desc)[kJOriShape] = ori_shape;
+  (*input_desc)[kJShape] = shape;                                        
+}
+void GeneralizeTbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, size_t desc_output_idx,
+                                       nlohmann::json *output_desc) {
+  SingleTbeJsonCreator::GenDescJson(anf_node, node_out_idx, desc_output_idx, output_desc);
+  size_t real_input_num = AnfAlgo::GetInputTensorNum(anf_node);
+  (*output_desc)[kJOriShape] = op_generalized_info_[real_input_num + node_out_idx].ori_shape;
+  (*output_desc)[kJShape] = op_generalized_info_[real_input_num + node_out_idx].shape;
+}
+
+void GeneralizeTbeJsonCreator::GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx,
+                                             nlohmann::json *output_desc) {
+  
+  /*
+  MS_EXCEPTION_IF_NULL(anf_node);
+  GenDescJson(anf_node, node_out_idx, node_out_idx, output_desc);
+  output_desc->erase(kJOutputIndex);
+  (*output_desc)[kJValid] = true;
+  */
+  SingleTbeJsonCreator::GenOutputDescJson(anf_node, node_out_idx, output_desc);
+  size_t real_input_num = AnfAlgo::GetInputTensorNum(anf_node);
+  (*output_desc)[kJRange] = op_generalized_info_[real_input_num + node_out_idx].range;
+}
+
+void GeneralizeTbeJsonCreator::GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(compute_json);
+  auto outputs_desc = GetJsonValue<std::vector<nlohmann::json>>(*compute_json, kJOutputDesc);
+  std::vector<nlohmann::json> outputs_data_desc;
+  for (auto output_desc : outputs_desc) {
+    if (output_desc.find(kJOriShape) != output_desc.end()) {
+      output_desc.erase(kJName);
+      outputs_data_desc.push_back(output_desc);
+    }
+  }
+  (*compute_json)[kJOutputDataDesc] = outputs_data_desc;
+}
+
 void SingleTbeJsonCreator::GenOutputDescJson(const AnfNodePtr &anf_node, size_t node_out_idx,
                                              nlohmann::json *output_desc) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -323,7 +368,6 @@ void SingleTbeJsonCreator::GenOtherJson(const AnfNodePtr &anf_node, nlohmann::js
   (*compute_json)[kJUnknowShape] = tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
   MS_LOG(DEBUG) << "End.";
 }
-
 void SelectTbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, size_t desc_output_idx,
                                        nlohmann::json *output_desc) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -369,6 +413,7 @@ void SelectTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format);
 }
+
 bool SelectTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &anf_node, const OpInfoPtr &op_info_ptr,
                                                    nlohmann::json *attrs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -376,5 +421,117 @@ bool SelectTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &anf_node, c
   MS_EXCEPTION_IF_NULL(attrs_json);
   tbe::TbeAdapter::LayerNormAttrJsonPost(anf_node, attrs_json);
   return true;
+}
+
+
+void GeneralizeTbeJsonCreator::SetGeneralizedInfo(const OpGeneralizedInfo &info){
+  op_generalized_info_ = info;
+}
+OpGeneralizedInfo GeneralizeTbeJsonCreator::GetGeneralizedInfo(){
+  return op_generalized_info_; 
+}
+OpGeneralizedInfo GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::string &json_str){
+  OpGeneralizedInfo info; 
+  nlohmann::json j = nlohmann::json::parse(json_str);
+  while(j.is_array() && j.size() == 1){
+    j = j[0];
+  }
+  for (nlohmann::json::iterator it = j.begin(); it != j.end(); ++it) {
+    auto entry = *it;
+    if(entry.is_object()){
+      GeneralizedInfo tmp; 
+      auto format = entry["format"].get<std::string>();
+      tmp.ori_shape = entry["ori_shape"].get<std::vector<int64_t>>();
+      auto shape = entry["ori_shape"].get<std::vector<int64_t>>();
+      if(entry.find("ori_range") != entry.end()){ 
+        tmp.shape = trans::TransShapeToDevice(tmp.ori_shape, format); 
+        tmp.ori_range = entry["ori_range"].get<RangePair>();
+        tmp.range = tbe::DynamicShapeRangeTrans(tmp.ori_range, format);
+      }else{
+        tmp.shape = shape;
+        tmp.range = entry["range"].get<RangePair>();
+      }
+      info.push_back(tmp);
+    }
+  } 
+  MS_LOG_WARNING << json_str;
+  return info; 
+}
+void GeneralizeTbeJsonCreator::GenOtherJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
+  SingleTbeJsonCreator::GenOtherJson(anf_node, compute_json);
+  (*compute_json)[kJUnknowShape] = true;
+}
+
+bool GeneralizeTbeJsonCreator::GeneralizeInfoWithDefaultRule(const AnfNodePtr &node){
+  size_t real_input_num = AnfAlgo::GetInputTensorNum(node);
+  auto ori_format = TbeJsonUtils::IsNeedChangeDefaultFormat(node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  for (size_t i = 0; i < real_input_num; i++) {
+    auto ori_shape = TbeJsonUtils::GetInputOriShapeForTbeBuild(node, i);
+    auto shape = TbeJsonUtils::GetInputDeviceShapeForTbeBuild(node, i);
+    auto format = AnfAlgo::GetInputFormat(node, i); // wrong format
+    format = TbeAdapter::FormatPass(format, ori_shape.size());
+    format = (ori_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format; 
+    auto range = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(node, i, format);
+    auto ori_range = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(node, i, ori_format);
+    Generalization(ori_shape, ori_format, ori_range, shape, format, range);
+  }
+  
+  size_t real_output_num = AnfAlgo::GetOutputTensorNum(node);
+  for (size_t i = 0; i < real_output_num; i++) {
+    nlohmann::json output_desc;
+    auto ori_shape = TbeJsonUtils::GetOutputOriShapeForTbeBuild(node, i);
+    auto shape = TbeJsonUtils::GetOutputDeviceShapeForTbeBuild(node, i);
+    auto format = AnfAlgo::GetOutputFormat(node, i); // wrong format
+    format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
+    format = (ori_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
+    auto range = tbe::TbeDynamicShapeUtil::GetOutputDynamicRange(node, i, format);
+    auto ori_range = tbe::TbeDynamicShapeUtil::GetOutputDynamicRange(node, i, ori_format);
+    Generalization(ori_shape, ori_format, ori_range, shape, format, range);
+  }
+  return true;
+}
+
+void GeneralizeTbeJsonCreator::Generalization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, const std::vector<int64_t> &shape, const std::string &format, const RangePair &range){
+  RangePair new_ori_range;
+  ShapeVector new_ori_shape;
+  ShapeGeneralization(ori_shape, ori_format, ori_range, new_ori_shape, new_ori_range);
+  RangePair new_range;
+  ShapeVector new_shape;  
+  ShapeGeneralization(shape, format, range, new_shape, new_range);
+  GeneralizedInfo info = {new_ori_shape, new_ori_range, new_shape, new_range};
+  op_generalized_info_.push_back(info);
+}
+
+void GeneralizeTbeJsonCreator::ShapeGeneralization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, std::vector<int64_t> &new_shape, RangePair &new_range){
+  static const std::map<std::string, int64_t> no_need_generalize_dims = {
+    {"FRACTAL_NZ",        2},
+    {"FRACTAL_Z",         2},
+    {"FRACTAL_ZN_LSTM",   2},
+    {"FRACTAL_Z_3D",      2},
+    {"NC1HWC0",           1},
+    {"C1HWNCoC0",         2},
+    {"NDC1HWC0",          1}
+  };
+  std::vector<int64_t> scalar_shape = {1};
+  if (ori_shape.empty() || ori_shape == scalar_shape) {
+    new_shape = ori_shape; 
+    new_range = ori_range;
+  }
+  int64_t exclude_dim = 0;
+  auto iter = no_need_generalize_dims.find(ori_format);
+  if (iter != no_need_generalize_dims.end()){
+    exclude_dim = iter->second;
+  }
+  for (size_t i = 0; i < ori_shape.size(); i++) {
+    if ((i + exclude_dim >= ori_shape.size() || ori_shape[i] == 0 || ori_shape[i] == 1)) {
+      new_shape.push_back(ori_shape[i]);
+      if (i < ori_range.size()) {
+        new_range.push_back(ori_range[i]);
+      }
+    } else {
+      new_shape.push_back(-1);
+      new_range.push_back(std::pair<int64_t, int64_t>(1, -1));
+    }
+  }
 }
 }  // namespace mindspore::kernel
