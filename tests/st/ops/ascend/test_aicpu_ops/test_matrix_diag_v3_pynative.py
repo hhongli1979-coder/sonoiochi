@@ -22,12 +22,12 @@ from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
 import pytest
 
+context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 
 class NetMatrixDiagV3(nn.Cell):
-    def __init__(self):
+    def __init__(self, align = 'LEFT_RIGHT'):
         super(NetMatrixDiagV3, self).__init__()
-        align = 'LEFT_RIGHT'
         self.matrixDiagV3 = P.MatrixDiagV3(align=align)
 
     def construct(self, x, k, num_rows, num_cols, padding_value):
@@ -49,18 +49,13 @@ def test_matrix_diag_v3_int8():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.int8))
-    expect = Tensor(np.array([[[1, 8, 11],
+    expect = np.array([[[1, 8, 11],
                                [4, 2, 9],
                                [11, 5, 3]],
                               [[6, 2, 11],
                                [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.int8))
+                               [11, 1, 9]]]).astype(np.int8)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -81,18 +76,13 @@ def test_matrix_diag_v3_uint8():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.uint8))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.uint8))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.uint8)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -113,21 +103,18 @@ def test_matrix_diag_v3_int16():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.int16))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.int16))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.int16)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
+
 
 
 @pytest.mark.level0
@@ -145,21 +132,18 @@ def test_matrix_diag_v3_uint16():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.uint16))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.uint16))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.uint16)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
+
 
 
 @pytest.mark.level0
@@ -177,18 +161,14 @@ def test_matrix_diag_v3_int32():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.int32))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.int32))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.int32)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -209,21 +189,18 @@ def test_matrix_diag_v3_uint32():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.uint32))
-    expect = Tensor(np.array([[[1, 8, 11],
-                      [4, 2, 9],
-                      [11, 5, 3]],
-                     [[6, 2, 11],
-                      [9, 7, 3],
-                      [11, 1, 9]]]).astype(np.uint32))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.uint32)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
+
 
 
 @pytest.mark.level0
@@ -241,18 +218,14 @@ def test_matrix_diag_v3_int64():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.int64))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.int64))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.int64)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -273,18 +246,13 @@ def test_matrix_diag_v3_uint64():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.uint64))
-    expect = Tensor(np.array([[[1, 8, 11],
-                      [4, 2, 9],
-                      [11, 5, 3]],
-                     [[6, 2, 11],
-                      [9, 7, 3],
-                      [11, 1, 9]]]).astype(np.uint64))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.uint64)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -305,18 +273,13 @@ def test_matrix_diag_v3_float16():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.float16))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.float16))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.float16)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -337,18 +300,13 @@ def test_matrix_diag_v3_float32():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.float32))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.float32))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.float32)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
@@ -369,21 +327,17 @@ def test_matrix_diag_v3_float64():
     num_rows = Tensor(np.array([3]).astype(np.int32))
     num_cols = Tensor(np.array([3]).astype(np.int32))
     padding_value = Tensor(np.array([11]).astype(np.float64))
-    expect = Tensor(np.array([[[1, 8, 11],
-                               [4, 2, 9],
-                               [11, 5, 3]],
-                              [[6, 2, 11],
-                               [9, 7, 3],
-                               [11, 1, 9]]]).astype(np.float64))
+    expect = np.array([[[1, 8, 11],
+                        [4, 2, 9],
+                        [11, 5, 3]],
+                       [[6, 2, 11],
+                        [9, 7, 3],
+                        [11, 1, 9]]]).astype(np.float64)
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     matrixDiagV3 = NetMatrixDiagV3()
     output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
     assert (output.asnumpy() == expect).all()
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    matrixDiagV3 = NetMatrixDiagV3()
-    output = matrixDiagV3(x, k, num_rows, num_cols, padding_value)
-    assert (output.asnumpy() == expect).all()
+
 
 
 
@@ -418,11 +372,6 @@ def test_matrix_grad():
                                [9, 7, 3],
                                [11, 1, 9]]]).astype(np.float32))
 
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    net = MatrixGrad(NetMatrixDiagV3())
-    output = net(x, k, num_rows, num_cols, padding_value, grad)
-    print(output.asnumpy())
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     net = MatrixGrad(NetMatrixDiagV3())
     output = net(x, k, num_rows, num_cols, padding_value, grad)
     print(output.asnumpy())

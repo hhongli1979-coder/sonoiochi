@@ -171,8 +171,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
       }
     }
   } else {
-    auto task = [this, &diagonal_data, &output_data, input_rows, input_columns, k_upper, k_lower, max_diag_len,
-                 diagonal_rows, diagonal_columns, zero](size_t start, size_t end) {
+    auto task = [this, &diagonal_data, &output_data, &input_data, input_rows, input_columns, k_upper, k_lower,
+                 max_diag_len, diagonal_rows, diagonal_columns, zero](size_t start, size_t end, k_len) {
       if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
         for (size_t elem = start; elem < end; ++elem) {
           int64_t t = SizeToInt(elem % (input_rows * input_columns));
