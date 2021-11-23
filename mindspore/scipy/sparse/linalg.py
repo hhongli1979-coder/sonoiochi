@@ -18,7 +18,7 @@ from ... import numpy as mnp
 from ...ops import functional as F
 from ..linalg import solve_triangular
 from ..linalg import cho_factor, cho_solve
-from ..utils import _INT_ZERO, _INT_ONE, _INT_NEG_ONE, _normalize_matvec, _to_tensor, _safe_normalize, _eps
+from ..utils import _INT_ZERO, _INT_NEG_ONE, _normalize_matvec, _to_tensor, _safe_normalize, _eps
 
 
 def gram_schmidt(Q, q):
@@ -62,8 +62,6 @@ class GivensRotation(nn.Cell):
 
     def __init__(self):
         super(GivensRotation, self).__init__()
-        self.tensor_0 = Tensor(0.0)
-        self.tensor_1 = Tensor(1.0)
 
     def construct(self, H_row, givens, k):
         """
@@ -82,15 +80,14 @@ class GivensRotation(nn.Cell):
 
         while i < k:
             H_row = rotate_vectors(H_row, i, givens[i, 0], givens[i, 1])
-            i = i + _INT_ONE
+            i += 1
 
-        if H_row[k + 1] == self.tensor_0:
-            givens[k, 0] = self.tensor_1
-            givens[k, 1] = self.tensor_0
+        if H_row[k + 1] == 0:
+            givens[k, 0] = 1
+            givens[k, 1] = 0
         else:
             increase = mnp.absolute(H_row[k]) < mnp.absolute(H_row[k + 1])
-            t = mnp.where(increase, -H_row[k] /
-                          H_row[k + 1], -H_row[k + 1] / H_row[k])
+            t = mnp.where(increase, -H_row[k] / H_row[k + 1], -H_row[k + 1] / H_row[k])
             r = 1 / F.sqrt(1 + mnp.absolute(t) ** 2)
             givens[k, 0] = mnp.where(increase, r * t, r)
             givens[k, 1] = mnp.where(increase, r, r * t)
@@ -186,15 +183,13 @@ class IterativeGmres(nn.Cell):
             k = _INT_ZERO
             err = r_norm
             while mnp.logical_and(mnp.less(k, restart), mnp.less(ptol, err)):
-                V, H, _ = arnoldi_iteration(k, A, M, V, R)
-                R[k, :], givens = self.givens_rotation(H[k, :], givens, k)
-                beta_vec = rotate_vectors(
-                    beta_vec, k, givens[k, 0], givens[k, 1])
+                V, R, _ = arnoldi_iteration(k, A, M, V, R)
+                R[k, :], givens = self.givens_rotation(R[k, :], givens, k)
+                beta_vec = rotate_vectors(beta_vec, k, givens[k, 0], givens[k, 1])
                 err = mnp.absolute(beta_vec[k + 1])
                 k += 1
 
-            y = solve_triangular(
-                R[:, :-1], beta_vec[:-1], trans='T', lower=True)
+            y = solve_triangular(R[:, :-1], beta_vec[:-1], trans='T', lower=True)
             dx = mnp.dot(V[:, :-1], y)
 
             x = x0 + dx

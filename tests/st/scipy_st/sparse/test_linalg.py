@@ -184,7 +184,7 @@ def test_pynative_batched_gmres_against_scipy(n, dtype, preconditioner, maxiter)
 
     msp_x, _ = msp.sparse.linalg.gmres(tensor_a, tensor_b, maxiter=maxiter, M=M, atol=1e-6,
                                        solve_method='batched')
-    assert onp.allclose(msp_x.asnumpy(), osp_x)
+    assert onp.allclose(msp_x.asnumpy(), osp_x, rtol=1.e-8, atol=1.e-8)
 
 
 @pytest.mark.level0
@@ -211,4 +211,4 @@ def test_graph_batched_gmres_against_scipy(n, dtype, preconditioner, maxiter):
     M = Tensor(M) if M is not None else M
     osp_x, _ = osp.sparse.linalg.gmres(a, b, maxiter=maxiter, atol=0.0)
     msp_x, _ = msp.sparse.linalg.gmres(tensor_a, tensor_b, maxiter=maxiter, M=M, atol=0.0, solve_method='batched')
-    assert onp.allclose(msp_x.asnumpy(), osp_x)
+    assert onp.allclose(msp_x.asnumpy(), osp_x, rtol=1.e-10, atol=1.e-10)
