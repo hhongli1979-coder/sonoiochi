@@ -30,32 +30,44 @@ namespace mindspore {
 			abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
 				MS_EXCEPTION_IF_NULL(primitive);
 				auto prim_name = primitive->name();
-				auto shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
+				auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
 				std::vector<std::vector<int64_t>> paddings;
+				paddings={{4,4},{6,6}};
 				if(shape_ptr->IsDynamic()) {
 					const int64_t input_nums=2;
 					(void)CheckAndConvertUtils::CheckInteger("The length of input ", SizeToLong(input_args.size()), kEqual, input_nums, prim_name);
-					if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
-					      !input_args[1]->BuildValue()->isa<None>()) {
-						auto paddingsPtr = input_args[1]->cast<abstract::AbstractTensorPtr>();
-						MS_EXCEPTION_IF_NULL(paddingsPtr);
-						auto paddingsValuePtr = paddingsPtr->BuildValue();
-						MS_EXCEPTION_IF_NULL(paddingsValuePtr);
-						auto paddingsTensor = paddingsValuePtr->cast<tensor::TensorPtr>();
-						MS_EXCEPTION_IF_NULL(paddingsTensor);
-						auto paddingData = reinterpret_cast<int *>(paddingsTensor->data_c());
-						std::vector<int64_t> paddings0;
-						std::vector<int64_t> paddings1;
-						paddings0.push_back(static_cast<int64_t>(*(paddingData)));
-						paddings0.push_back(static_cast<int64_t>(*(paddingData+1)));
-						paddings1.push_back(static_cast<int64_t>(*(paddingData+2)));
-						paddings1.push_back(static_cast<int64_t>(*(paddingData+3)));
 					}
-				} else {
-					paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
-				}
+                auto input_paddings=input_args[1];
+                MS_EXCEPTION_IF_NULL(input_paddings);
+                auto paddings_value=input_paddings->BuildValue();
+                MS_EXCEPTION_IF_NULL(paddings_value);
+                if(input_paddings->isa<abstract::AbstractTensor>()){
+                    if(paddings_value->isa<tensor::Tensor>()){
+                        auto _paddings=CheckAndConvertUtils::CheckTensorIntValue("paddings",paddings_value,prim_name);
+                        std::cout<<"paddings 的值获取为"<<_paddings<<std::endl;
 
-				std::cout<<paddings;
+                    }
+                }
+//					if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
+//					      !input_args[1]->BuildValue()->isa<None>()) {
+//						auto paddingsPtr = input_args[1]->cast<abstract::AbstractTensorPtr>();
+//						MS_EXCEPTION_IF_NULL(paddingsPtr);
+//						auto paddingsValuePtr = paddingsPtr->BuildValue();
+//						MS_EXCEPTION_IF_NULL(paddingsValuePtr);
+//						auto paddingsTensor = paddingsValuePtr->cast<tensor::TensorPtr>();
+//						MS_EXCEPTION_IF_NULL(paddingsTensor);
+//						auto paddingData = reinterpret_cast<int *>(paddingsTensor->data_c());
+//						std::vector<int64_t> paddings0;
+//						std::vector<int64_t> paddings1;
+//						paddings0.push_back(static_cast<int64_t>(*(paddingData)));
+//						paddings0.push_back(static_cast<int64_t>(*(paddingData+1)));
+//						paddings1.push_back(static_cast<int64_t>(*(paddingData+2)));
+//						paddings1.push_back(static_cast<int64_t>(*(paddingData+3)));
+//					}
+//				} else {
+//					paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
+//				}
+
 				auto input_shape=shape_ptr->shape();
 				auto input_min_shape=shape_ptr->min_shape();
 				auto input_max_shape=shape_ptr->max_shape();

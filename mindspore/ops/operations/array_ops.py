@@ -5171,7 +5171,7 @@ class SpaceToBatch(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, block_size, paddings):
+    def __init__(self, block_size):
         """Initialize SpaceToBatch"""
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")
@@ -5180,11 +5180,11 @@ class SpaceToBatch(Primitive):
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
-        validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
-        for elem in itertools.chain(*paddings):
-            validator.check_non_negative_int(elem, 'paddings element', self.name)
-            validator.check_value_type('paddings element', elem, [int], self.name)
-        self.paddings = paddings
+        # validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
+        # for elem in itertools.chain(*paddings):
+        #     validator.check_non_negative_int(elem, 'paddings element', self.name)
+        #     validator.check_value_type('paddings element', elem, [int], self.name)
+        # self.paddings = paddings
         print("测试Python侧的代码有没有跑通")
 
 class SpaceToBatchDynamic(Primitive):
