@@ -28,7 +28,7 @@ namespace {
 constexpr size_t kMatrixSetDiagV3InputsNum = 3;
 constexpr size_t kMatrixSetDiagV3OutputsNum = 1;
 
-const int64_t kParallelDataNum = 64 * 1024;
+const size_t kParallelDataNum = 64 * 1024;
 
 }  // namespace
 
@@ -92,21 +92,21 @@ const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::Addr
 template <typename T>
 bool MatrixSetDiagV3CPUKernel<T>::DoLaunch(const std::vector<kernel::AddressPtr> &inputs,
 const std::vector<kernel::AddressPtr> &outputs) {
-  int64_t input_dims = x_shape.size();
-  int64_t input_columns = x_shape[input_dims - 1];
-  int64_t input_rows = x_shape[input_dims - 2];
+  size_t input_dims = x_shape.size();
+  size_t input_columns = x_shape[input_dims - 1];
+  size_t input_rows = x_shape[input_dims - 2];
   auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
-  int64_t input_numelements = inputs[0]->size / sizeof(T);
+  size_t input_numelements = static_cast<size_t>(inputs[0]->size / sizeof(T));
 
-  int64_t diagonal_dims = diagonal_shape.size();
-  int64_t diagonal_columns = diagonal_shape[diagonal_dims - 1];
-  int64_t diagonal_rows = 1;
+  size_t diagonal_dims = diagonal_shape.size();
+  size_t diagonal_columns = diagonal_shape[diagonal_dims - 1];
+  size_t diagonal_rows = 1;
   if (diagonal_dims > 1){
     diagonal_rows = diagonal_shape[diagonal_dims - 2];}
   auto diagonal_data = reinterpret_cast<T *>(inputs[1]->addr);
 
 
-  int64_t k_len = inputs[2]->size / sizeof(int32_t);
+  size_t k_len = static_cast<size_t>(inputs[2]->size / sizeof(int32_t));
   int64_t k_lower = 0;
   int64_t k_upper = 0;
   auto k_Data = reinterpret_cast<int32_t *>(inputs[2]->addr);
@@ -133,12 +133,12 @@ const std::vector<kernel::AddressPtr> &outputs) {
                                   input_columns + std::min(-k_lower, zero));
 
   // Fill the output diagonal.64K前单核计算，64K后所有核计算
-  uint64_t input_size = inputs[0]->size;
+  size_t input_size = inputs[0]->size;
   if (input_size < kParallelDataNum) {
     if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
-      for (int64_t elem = 0; elem < input_numelements; ++elem) {
-        int64_t t = elem % (input_rows * input_columns);
-        int64_t index = elem / (input_rows * input_columns);
+      for (size_t elem = 0; elem < input_numelements; ++elem) {
+        int64_t t = SizeToInt(elem % (input_rows * input_columns));
+        int64_t index = SizeToInt(elem / (input_rows * input_columns));
         int64_t m = t / input_columns;
         int64_t n = t % input_columns;
         int64_t x = n - std::max(k_upper, zero);
@@ -148,9 +148,9 @@ const std::vector<kernel::AddressPtr> &outputs) {
           output_data[elem] = input_data[elem];
       }
     } else {
-      for (int64_t elem = 0; elem < input_numelements; ++elem) {
-        int64_t t = elem % (input_rows * input_columns);
-        int64_t index = elem / (input_rows * input_columns);
+      for (size_t elem = 0; elem < input_numelements; ++elem) {
+        int64_t t = SizeToInt(elem % (input_rows * input_columns));
+        int64_t index = SizeToInt(elem / (input_rows * input_columns));
         int64_t m = t / input_columns;
         int64_t n = t % input_columns;
         int64_t d = n - m;
@@ -171,11 +171,12 @@ const std::vector<kernel::AddressPtr> &outputs) {
       }
     }
   } else {
-    auto sharder_matrix_set_diag_v3 = [&](int64_t start, int64_t end) {
+    auto task = [this, &diagonal_data, &output_data, input_rows, input_columns, k_upper, k_lower, max_diag_len,
+                 diagonal_rows, diagonal_columns, zero](size_t start, size_t end) {
       if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
-        for (int64_t elem = start; elem < end; ++elem) {
-          int64_t t = elem % (input_rows * input_columns);
-          int64_t index = elem / (input_rows * input_columns);
+        for (size_t elem = start; elem < end; ++elem) {
+          int64_t t = SizeToInt(elem % (input_rows * input_columns));
+          int64_t index = SizeToInt(elem / (input_rows * input_columns));
           int64_t m = t / input_columns;
           int64_t n = t % input_columns;
           int64_t x = n - std::max(k_upper, zero);
@@ -185,9 +186,9 @@ const std::vector<kernel::AddressPtr> &outputs) {
             output_data[elem] = input_data[elem];
         }
       } else {
-        for (int64_t elem = start; elem < end; ++elem) {
-          int64_t t = elem % (input_rows * input_columns);
-          int64_t index = elem / (input_rows * input_columns);
+        for (size_t elem = start; elem < end; ++elem) {
+          int64_t t = SizeToInt(elem % (input_rows * input_columns));
+          int64_t index = SizeToInt(elem / (input_rows * input_columns));
           int64_t m = t / input_columns;
           int64_t n = t % input_columns;
           int64_t d = n - m;
@@ -209,7 +210,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
         }
       }
     };
-    CPUKernelUtils::ParallelFor(sharder_matrix_set_diag_v3, input_numelements);
+    CPUKernelUtils::ParallelFor(task, input_numelements);
   }
   return true;
 }
