@@ -382,6 +382,29 @@ class ErfcNet(nn.Cell):
     def construct(self, x):
         return self.erfc(x)
 
+class IgammaNet(nn.Cell):
+    def __init__(self):
+        super(IgammaNet, self).__init__()
+        self.igamma = P.Igamma()
+
+    def construct(self, a, x):
+        return self.igamma(a, x)
+
+class IgammacNet(nn.Cell):
+    def __init__(self):
+        super(IgammacNet, self).__init__()
+        self.igammac = P.Igammac()
+
+    def construct(self, a, x):
+        return self.igammac(a, x)
+
+class IgammaGradANet(nn.Cell):
+    def __init__(self):
+        super(IgammaGradANet, self).__init__()
+        self.igammagrada = P.IgammaGradA()
+
+    def construct(self, a, x):
+        return self.igammagrada(a, x)
 
 test_case_math_ops = [
     ('MatMulGrad', {
@@ -473,6 +496,22 @@ raise_set = [
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
         'skip': ['backward']}),
+    ('Igamma', {
+        'block': P.Igamma(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'skip': ['backward']}),
+    ('Igammac', {
+        'block': P.Igammac(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'skip': ['backward']}),
+    ('IgammaGradA', {
+        'block': P.IgammaGradA(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, 8.1, 2.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1, 3.4], np.float32))],
+        'skip': ['backward']}),
+    
 ]
 
 
