@@ -492,6 +492,7 @@ __all__ = [
     "NeighborExchange",
     "AlltoAll",
     "Custom",
+    "Bucketize",
 ]
 
 __sponge__ = [
@@ -556,7 +557,7 @@ __sponge__ = [
     "ConstrainForceVirial",
     "ConstrainForce",
     "Constrain",
-    "Bucketize"
+
 ]
 
 __all__.extend(__sponge__)
