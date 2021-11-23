@@ -22,11 +22,15 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 @bprop_getters.register(P.CTCLossV2)
 def get_bprop_ctc_loss_v2(self):
     """Grad definition for `CTCLossV2` operation"""
-    transpose = P.Transpose()
     ctc_loss_grad = P.CTCLossV2Grad(self.blank, self.reduction, self.zero_infinity)
+    transpose = P.Transpose()
+    shape = P.Shape()
+    reshape = P.Rehape()
 
     def bprop(log_probs, targets, input_lengths, target_lengths, out, dout):
-        grad = ctc_loss_grad(dout[1], log_probs, targets, input_lengths, target_lengths, out[0], out[1])
+        grad = ctc_loss_grad(dout[0], log_probs, targets, input_lengths, target_lengths, out[0], out[1])
+        dim0, dim1, dim2 = shape(log_probs)
+        grad = reshape(grad, (dim1, dim0, dim2))
         grad = transpose(grad, (1, 0, 2))
         return grad, zeros_like(targets), zeros_like(input_lengths), zeros_like(target_lengths)
 
