@@ -93,22 +93,22 @@ class FullQuantQuantizer : public Quantizer {
   KernelCallBack GetFloatAfterCallBack();
 
  private:
-  TypeId target_type_{kNumberTypeInt8};
+  TypeId target_data_type_{kNumberTypeInt8};
   std::unique_ptr<Calibrator> calibrator_{nullptr};
   session::LiteSession *fp32_session_{nullptr};
   Model *fp32_model_{nullptr};
   session::LiteSession *int8_session_{nullptr};
   Model *int8_model_{nullptr};
 
-  std::map<std::string, std::vector<float>> fp32_op_input_map;           // concurrency
-  std::map<std::string, std::vector<float>> fp32_op_output_ch_mean_map;  // concurrency
-  std::map<std::string, std::vector<float>> op_bias_diff_map;            // only use by int8 model
-  std::mutex mutex_op_input;
-  std::mutex mutex_op_output;
+  std::map<std::string, std::vector<float>> fp32_op_input_map_;           // concurrency
+  std::map<std::string, std::vector<float>> fp32_op_output_ch_mean_map_;  // concurrency
+  std::map<std::string, std::vector<float>> op_bias_diff_map_;            // only use by int8 model
+  std::mutex mutex_op_input_;
+  std::mutex mutex_op_output_;
 
-  size_t bit_num;
-  int quant_max{INT8_MAX};
-  int quant_min{INT8_MIN};
+  size_t bit_num_;
+  int q_max_{INT8_MAX};
+  int q_min_{INT8_MIN};
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H
