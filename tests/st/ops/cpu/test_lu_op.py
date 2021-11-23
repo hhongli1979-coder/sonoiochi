@@ -212,7 +212,9 @@ def test_square_lu_net(n: int, dtype: Generic):
     mscp_lu_net = LuNet()
     tensor_a = Tensor(a)
     mscp_lu, _, _ = mscp_lu_net(tensor_a)
-    assert np.allclose(mscp_lu.asnumpy(), s_lu, rtol=1.e-3, atol=1.e-3)
+    rtol = 1.e-3
+    atol = 1.e-3
+    assert np.allclose(mscp_lu.asnumpy(), s_lu, rtol=rtol, atol=atol)
 
 
 @pytest.mark.platform_x86_cpu
