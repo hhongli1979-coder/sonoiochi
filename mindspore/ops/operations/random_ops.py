@@ -16,7 +16,7 @@
 
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from .._utils import get_broadcast_shape
 
 
@@ -727,3 +727,34 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
         expected_type = mstype.float32
         return true_classes_type, expected_type, expected_type
+
+
+class RandomGammaGrad(Primitive):
+    """
+    Compute the derivative of a Gamma random sample w.r.t alpha.
+
+    Inputs:
+        - **alpha** (Tensor) - A Tensor of type float32.
+        - **sample** (Tensor) - A Tensor of type float32.
+
+    Outputs:
+        A Tensor. Has the same type as alpha.
+
+    Raises:
+        TypeError: If dtype of alpha is not float32.
+        TypeError: If dtype of sample is not float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        # >>> x = Tensor(np.array([10.]), mindspore.float32)
+        # >>> q = Tensor(np.array([1.]), mindspore.float32)
+        # >>> zeta = P.Zeta()
+        # >>> z = zeta(x, q)
+        # >>> print(z)
+        # [1.0009946]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RandomGammaGrad"""
