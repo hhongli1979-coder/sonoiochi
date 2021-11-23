@@ -2196,7 +2196,12 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
     }
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
-  node->set_abstract(eval_result);
+  // for cast op, after infer shape, the dtype in abstract should not be changed,
+  if (AnfAlgo::GetCNodeName(node) == "Cast") {
+    node->abstract()->set_shape(eval_result->BuildShape());
+  } else {
+    node->set_abstract(eval_result);
+  }
 }
 
 void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph) {
