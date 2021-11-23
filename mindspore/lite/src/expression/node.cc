@@ -21,13 +21,11 @@
 namespace mindspore {
 namespace lite {
 
-
-
 std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
-  auto v = new EXPR;
-  v->params_ = inputs;
-  v->set_node(this);
-  return {v};
+  expr_.params_ = inputs;
+  expr_.set_node(this);
+  std::vector<EXPR *> res = {&expr_};
+  return res;
 }
 
 std::vector<EXPR *> Node::construct(const std::initializer_list<EXPR *> &inputs) {
@@ -44,10 +42,7 @@ size_t Node::Load(std::string file_name, size_t offset) {
   return of;
 }
 
-Node::~Node() {
-  free(opParam_);
-}
-
+Node::~Node() { free(opParam_); }
 
 }  // namespace lite
 }  // namespace mindspore

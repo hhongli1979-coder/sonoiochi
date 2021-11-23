@@ -30,43 +30,59 @@ void EXPR::Travers(std::function<bool(EXPR *e, EXPR *itr)> cb) {
     visited = true;
     for (auto &itr : params_) {
       if (cb(this, itr)) {
-      itr->Travers(cb);
+        itr->Travers(cb);
       }
     }
   }
 }
 
-void EXPR::Replace(EXPR *&old, EXPR *&n, std::vector<EXPR *> &to_delete) {
+void EXPR::Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete) {
   if (!visited) {
-  visited = true;
-  for (auto &itr: params_) 
-   if (itr == old) {
-     std::cout << "delete " << itr->name() << std::endl;
-     to_delete.push_back(itr);
-     itr = n;
-   }
-  for (auto &itr: params_) itr->Replace(old,n,to_delete);
-}
+    visited = true;
+    for (auto &itr : params_)
+      if (itr == old) {
+       to_delete.push_back(itr->node());
+       itr = n;
+      }
+    for (auto &itr : params_) itr->Replace(old, n, to_delete);
+  }
 }
 
 void EXPR::Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n) {
-  std::vector<EXPR *> to_delete;
-  for (auto e: vec) {
-  for (std::size_t i=0; i< old.size(); i++) {
-    e->Replace(old.at(i), n.at(i), to_delete);
-  }
+  std::vector<Node *> to_delete;
+  for (auto e : vec) {
+    for (std::size_t i = 0; i < old.size(); i++) {
+      e->Replace(old.at(i), n.at(i), to_delete);
+    }
   }
   for (auto &itr:to_delete) delete itr;
-  for (auto e: vec) e->Clear();
+  for (auto e : vec) e->Clear();
 }
 
-EXPR 
+#if 0
+void EXPR::Delete(std::list<EXPR *> &to_delete) {
+  if (!visited) {
+    visited = true;
+    to_delete.push_back(this);
+    for (auto &itr : params_) itr->Delete(to_delete);
+  }
+}
+
+void EXPR::Delete(std::vector<EXPR *> vec) {
+  std::list<EXPR *> to_delete;
+  for (auto &e : vec) {
+    e->Delete(to_delete);
+  }
+  for (auto &itr : to_delete) {
+    delete itr;
+  }
+}
+#endif
 
 void EXPR::Clear() {
   visited = false;
   for (auto &itr : params_) itr->Clear();
 }
-
 
 void EXPR::PrintDot(std::vector<EXPR *> vec) {
   // std::unordered_map<std::string> lables;
@@ -75,11 +91,11 @@ void EXPR::PrintDot(std::vector<EXPR *> vec) {
     e->Travers([](EXPR *e, EXPR *itr) {
       std::cout << "\"" << itr->node_->name() << "\"->"
                 << "\"" << e->node_->name() << "\"" << std::endl;
-    return true;
+      return true;
     });
   }
   std::cout << "}" << std::endl;
   for (auto e : vec) e->Clear();
 }
-}  // namespace expression
+}  // namespace lite
 }  // namespace mindspore

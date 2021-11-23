@@ -48,10 +48,9 @@ class Node {
   virtual ~Node();
   Node(){};
   EXPR *create(std::string name) {
-    auto v = new EXPR;
-    v->set_node(this);
+    expr_.set_node(this);
     name_ = name;
-    return v;
+    return &expr_;
   }
   virtual std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) {
     auto x = construct(inputs);
@@ -81,6 +80,7 @@ class Node {
   std::string name_;
   int primitive_;
   Params param_;
+  EXPR expr_;
 };
 }  // namespace lite
 }  // namespace mindspore

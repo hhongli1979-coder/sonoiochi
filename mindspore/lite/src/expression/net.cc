@@ -20,7 +20,6 @@
 namespace mindspore {
 namespace lite {
 
-
 void Net::RenameOps(std::string name) {
   for (auto itr : ops_) itr->set_name(name + "/" + itr->name());
 }
@@ -31,20 +30,24 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
 }
 
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
-    if (!output_.empty()) {
+  if (!output_.empty()) {
     if (input_.size() != inputs.size()) {
       MS_LOG(ERROR) << "input size mismatch, should be " << input_.size() << " got " << inputs.size();
       return {};
     }
-     EXPR::Replace(output_,input_,inputs);
-    } else {
+    EXPR::Replace(output_, input_, inputs);
+  } else {
     MS_LOG(ERROR) << "no network construction function";
-    }
-    return output_;
   }
+  return output_;
+}
 
-Net::~Net() {}
-
+Net::~Net() {
+  for (auto &itr:ops_) delete itr;
+  ops_.clear();
+  // EXPR::Delete(output_);
+  output_.clear();
+}
 
 }  // namespace lite
 }  // namespace mindspore
