@@ -1156,6 +1156,10 @@ test_case_math_ops = [
         'block': P.Add(),
         'desc_inputs': [[3, 5], [2, 3, 3, 5]],
         'desc_bprop': [[2, 3, 3, 5]]}),
+    ('AddV2', {
+        'block': P.AddV2(),
+        'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5]],
+        'skip': ['backward']}),
     ('Mul0', {
         'block': P.Mul(),
         'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5]],
