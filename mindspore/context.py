@@ -547,7 +547,7 @@ def _check_target_specific_cfgs(device, arg_key):
 
 @args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str)
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
-                 save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
+                 save_graphs_path=str, disable_combine_like_graphs=bool, enable_dump=bool, auto_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
@@ -582,6 +582,8 @@ def set_context(**kwargs):
     | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  save_graphs_path            |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  disable_combine_like_graphs |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  enable_dump                 |  Ascend                    |
     |                         +------------------------------+----------------------------+
@@ -641,6 +643,9 @@ def set_context(**kwargs):
             If the specified directory does not exist, the system will automatically create the directory.
             During distributed training, graphs will be saved to the directory of
             `save_graphs_path/rank_${rank_id}/`. `rank_id` is the ID of the current device in the cluster.
+        disable_combine_like_graphs (bool): Whether to combine like graphs. Default: False.
+            When the `disable_combine_like_graphs` attribute is set as True, the graph compile process will pass the
+            combine_like_graphs phase. In this case, the graph will be more readable.
         enable_dump (bool): This parameters is deprecated, and will be deleted in the next version.
         save_dump_path (str): This parameters is deprecated, and will be deleted in the next version.
         enable_profiling (bool): This parameters is deprecated, and will be deleted in the next version.
@@ -766,7 +771,7 @@ def set_context(**kwargs):
         >>> context.set_context(precompile_only=True)
         >>> context.set_context(device_target="Ascend")
         >>> context.set_context(device_id=0)
-        >>> context.set_context(save_graphs=True, save_graphs_path="./model.ms")
+        >>> context.set_context(save_graphs=True, save_graphs_path="./model.ms", disable_combine_like_graphs=True)
         >>> context.set_context(enable_reduce_precision=True)
         >>> context.set_context(enable_dump=True, save_dump_path=".")
         >>> context.set_context(enable_graph_kernel=True)
