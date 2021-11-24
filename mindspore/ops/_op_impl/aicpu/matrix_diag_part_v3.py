@@ -18,7 +18,6 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 matrix_diag_part_v3_op_info = AiCPURegOp("MatrixDiagPartV3") \
     .fusion_type("OPAQUE") \
-    .dynamic_shape(True)\
     .input(0, "x", "dynamic") \
     .input(1, "k", "required") \
     .input(2, "padding_value", "required") \
