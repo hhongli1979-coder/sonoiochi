@@ -27,8 +27,6 @@ if(ENABLE_PYTHON)
         )
     if(APPLE)
         list(REMOVE_ITEM API_PYTHON_SRC_FILES
-            python/bindings/dataset/audio/bindings.cc
-            python/bindings/dataset/audio/kernels/ir/bindings.cc
             python/bindings/dataset/engine/gnn/bindings.cc
             )
     endif()
@@ -49,7 +47,4 @@ set(API_CPP_SRC_FILES
     vision.cc
     )
 
-if(APPLE)
-    list(REMOVE_ITEM API_CPP_SRC_FILES audio.cc)
-endif()
 add_library(cpp-API OBJECT ${API_CPP_SRC_FILES})
