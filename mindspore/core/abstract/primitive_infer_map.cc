@@ -68,6 +68,9 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static std::map<std::string, std::vector<int64_t>> dynamic_shape_depends = {{kUnsortedSegmentSum, {2}},
                                                                               {kUnsortedSegmentMin, {2}},
                                                                               {kUnsortedSegmentMax, {2}},
+                                                                              {kMatrixDiagV3, {1, 2, 3}},
+                                                                              {kMatrixDiagPartV3, {1}},
+                                                                              {kMatrixSetDiagV3, {2}},
                                                                               {kGather, {2}},
                                                                               {kGatherV2, {2}},
                                                                               {kDynamicShape, {0}},
@@ -81,10 +84,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                                               {kTile, {1}},
                                                                               {kReshape, {1}},
                                                                               {kSlice, {1, 2}},
-                                                                              {kSliceGrad, {2, 3}},
-                                                                              {kMatrixDiagV3, {1, 2, 3}},
-                                                                              {kMatrixDiagPartV3, {1}},
-                                                                              {kMatrixSetDiagV3, {2}}};
+                                                                              {kSliceGrad, {2, 3}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
