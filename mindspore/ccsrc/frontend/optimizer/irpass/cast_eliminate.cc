@@ -69,7 +69,7 @@ AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNod
       return new_depend;
     }
     // Temporary patch for the output dtype mismatch, ResizeBilinear on Ascend always return Float32 tensor.
-    if (IsPrimitiveCNode(node->cast<CNodePtr>()->input(1), prim::kPrimResizeBilinear)) {
+    if (IsPrimitiveCNode(src_, prim::kPrimResizeBilinear)) {
       return nullptr;
     }
     return src_;
