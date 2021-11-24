@@ -352,7 +352,7 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
   return func_graph;
 }
 
-ValuePtr ConvertOtherObj(const py::object &obj) {
+ValuePtr ConvertOtherObj(const py::object &obj, const std::string &script) {
   auto obj_type = data_converter::GetObjType(obj);
   MS_LOG(DEBUG) << "Converting the object(" << ((std::string)py::str(obj)) << ") detail type: " << obj_type << " ";
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
@@ -385,7 +385,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
   static const auto use_fallback = (support_fallback != "0");
   if (use_fallback) {
-    auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+    auto res = std::make_shared<InterpretedObject>(obj, py::str(obj), script);
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;
   }
@@ -519,7 +519,8 @@ std::vector<DataConverterPtr> GetDataConverters() {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
+bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype,
+                 const std::string &script) {
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
@@ -536,7 +537,7 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     }
   }
   if (!matched) {
-    converted = ConvertOtherObj(obj);
+    converted = ConvertOtherObj(obj, script);
   }
   *data = converted;
   return converted != nullptr;
