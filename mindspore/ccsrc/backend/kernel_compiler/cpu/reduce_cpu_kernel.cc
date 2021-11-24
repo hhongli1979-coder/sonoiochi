@@ -39,14 +39,15 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(prim);
   auto axis_addr = prim->GetAttr(AXIS);
   if (axis_addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Miss attribute " << AXIS;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be not null, but got empty value."
   }
   if (axis_addr->isa<ValueTuple>() || axis_addr->isa<ValueList>()) {
     axis_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, AXIS);
   } else if (axis_addr->isa<Int64Imm>()) {
     (void)axis_.emplace_back(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
   } else {
-    MS_LOG(EXCEPTION) << "Attribute is invalid";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the type of 'axis' should be tuple, list, or int, "
+                      "but got invalid type.";
   }
 
   int dimension = input_shape_.size();
@@ -66,7 +67,7 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
       reduce_type_ = kReduceAny;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out |= input[pos]; };
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported reduce operation: " << kernel_name_ << " for bool.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for bool.";
     }
   } else {
     if (kernel_name_ == prim::kPrimReduceMax->name()) {
@@ -85,7 +86,7 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
       reduce_type_ = kReduceProd;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out *= input[pos]; };
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported reduce operation:  " << kernel_name_;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation.";
     }
   }
 
