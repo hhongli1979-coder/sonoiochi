@@ -18,7 +18,7 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 bucketize_op_info = AiCPURegOp("Bucketize") \
     .fusion_type("OPAQUE") \
-    .attr("boundaries", "listFloat")\
+    .attr("boundaries", "listFloat") \
     .input(0, "input", "required") \
     .output(0, "output", "required") \
     .dtype_format(DataType.I32_Default, DataType.I32_Default) \

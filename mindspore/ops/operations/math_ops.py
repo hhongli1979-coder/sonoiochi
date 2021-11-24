@@ -358,19 +358,6 @@ class Bucketize(Primitive):
         print("self.name ", self.name)
         for index, one_boundaries in enumerate(boundaries):
             validator.check_value_type('boundaries[%d]' % index, one_boundaries, [float], self.name)
-        # boundaries_values = boundaries['value']
-        # validator.check_tensor_dtype_valid("boundaries", boundaries['dtype'], [mstype.float], self.name)
-        # boundaries_shape = boundaries['shape']
-        # if len(boundaries_shape) != 1:
-        #     raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
-        #                         f"but got '{self.name}' shape: {boundaries_shape}.")
-        # if not isinstance(boundaries_values, tuple):
-        #     raise TypeError(f"For boundaries must be a tuple or Tensor, "
-        #                     f"but got '{self.name}': {boundaries_values}.")
-
-        # if tuple(filter(lambda x: not isinstance(x, float), boundaries_values)):
-        #     raise TypeError(f"For '{self.name}', the elements of boundaries must be float, "
-        #                     f"but got {self.name}: {boundaries_values}.")
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
         
 class AssignSub(PrimitiveWithInfer):
