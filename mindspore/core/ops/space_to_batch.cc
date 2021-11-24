@@ -30,91 +30,58 @@ namespace mindspore {
 			abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
 				MS_EXCEPTION_IF_NULL(primitive);
 				auto prim_name = primitive->name();
-				auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
-				std::vector<std::vector<int64_t>> paddings;
-				paddings={{4,4},{6,6}};
-				if(shape_ptr->IsDynamic()) {
-					const int64_t input_nums=2;
-					(void)CheckAndConvertUtils::CheckInteger("The length of input ", SizeToLong(input_args.size()), kEqual, input_nums, prim_name);
-					}
-                auto input_paddings=input_args[1];
-                MS_EXCEPTION_IF_NULL(input_paddings);
-                auto paddings_value=input_paddings->BuildValue();
-                MS_EXCEPTION_IF_NULL(paddings_value);
-                if(input_paddings->isa<abstract::AbstractTensor>()){
-                    if(paddings_value->isa<tensor::Tensor>()){
-                        auto _paddings=CheckAndConvertUtils::CheckTensorIntValue("paddings",paddings_value,prim_name);
-                        std::cout<<"paddings 的值获取为"<<_paddings<<std::endl;
+				auto shapeMap = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+				auto x_shape = shapeMap[kShape];
+                auto min_shape = shapeMap[kMinShape];
+                auto max_shape = shapeMap[kMaxShape];
+                const int64_t x_rank = 4;
+                (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
+                auto out_shape = x_shape;
+			    auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
+				auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
+				const size_t kDimsOffset = 2;
+				int64_t n_of_nchw=0;
+				for (size_t i = 0; i < kDimsOffset; i++) {
+				     auto pad=paddings[i][0]+paddings[i][1]+x_shape[kDimsOffset+i];
+                    if (pad % block_size != 0) {
+                        MS_EXCEPTION(ValueError) << prim_name << " input_x dimension "<<kDimsOffset+i<<" plus paddings's height and paddings's height " << out_shape[0]
+                             << " should be divisible by block_size " << block_size;
 
                     }
-                }
-//					if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
-//					      !input_args[1]->BuildValue()->isa<None>()) {
-//						auto paddingsPtr = input_args[1]->cast<abstract::AbstractTensorPtr>();
-//						MS_EXCEPTION_IF_NULL(paddingsPtr);
-//						auto paddingsValuePtr = paddingsPtr->BuildValue();
-//						MS_EXCEPTION_IF_NULL(paddingsValuePtr);
-//						auto paddingsTensor = paddingsValuePtr->cast<tensor::TensorPtr>();
-//						MS_EXCEPTION_IF_NULL(paddingsTensor);
-//						auto paddingData = reinterpret_cast<int *>(paddingsTensor->data_c());
-//						std::vector<int64_t> paddings0;
-//						std::vector<int64_t> paddings1;
-//						paddings0.push_back(static_cast<int64_t>(*(paddingData)));
-//						paddings0.push_back(static_cast<int64_t>(*(paddingData+1)));
-//						paddings1.push_back(static_cast<int64_t>(*(paddingData+2)));
-//						paddings1.push_back(static_cast<int64_t>(*(paddingData+3)));
-//					}
-//				} else {
-//					paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
-//				}
-
-				auto input_shape=shape_ptr->shape();
-				auto input_min_shape=shape_ptr->min_shape();
-				auto input_max_shape=shape_ptr->max_shape();
-
-				const int64_t x_rank = 4;
-				(void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kEqual, x_rank, prim_name);
-				ShapeVector output_shape(input_shape.size());
-				ShapeVector output_min_shape(input_shape.size());
-				ShapeVector output_max_shape(input_shape.size());
-				auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
-				//  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
-				const size_t kDimsOffset = 2;
-				for (size_t i = 0; i < kDimsOffset; i++) {
-					if(input_shape[i+2]==-1) {
-						output_shape[i+2]=-1;
-					} else {
-						auto width_or_height_of_shape = input_shape[i + 2] + paddings[i][0] + paddings[i][1];
-						(void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_shape % block_size, kEqual,
-						                                             0, prim_name);
-						output_shape[i + 2] = width_or_height_of_shape / block_size;
-					}
-					auto width_or_height_of_min_shape = input_min_shape[i + 2] + paddings[i][0] + paddings[i][1];
-					auto width_or_height_of_max_shape = input_max_shape[i + 2] + paddings[i][0] + paddings[i][1];
-					(void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_min_shape % block_size, kEqual,
-					                                             0, prim_name);
-					(void)CheckAndConvertUtils::CheckInteger("width of input shape", width_or_height_of_max_shape % block_size, kEqual,
-					                                             0, prim_name);
-					output_min_shape[i + 2] = width_or_height_of_min_shape / block_size;
-					output_max_shape[i + 2] = width_or_height_of_max_shape / block_size;
+                    out_shape[kDimsOffset+i]=pad/block_size;
 				}
-				output_shape[0] = (input_shape[0] == -1)?-1:input_shape[0]*block_size*block_size;
-				output_min_shape[0] = (input_min_shape[0]*block_size*block_size);
-				output_max_shape[0] = (input_max_shape[0]*block_size*block_size);
-				output_shape[1] = input_shape[1];
-				;
-				output_min_shape[1] = input_min_shape[1];
-				output_max_shape[1] = input_max_shape[1];
+				if (min_shape.empty() || max_shape.empty()) {
+                    return std::make_shared<abstract::Shape>(out_shape);
+                }
+                if(x_shape[n_of_nchw]!=-1){
+				    out_shape[n_of_nchw]=x_shape[n_of_nchw]*block_size*block_size;
+				}
+                auto out_min=min_shape;
+                auto out_max=max_shape;
+                for (size_t i = 0; i < kDimsOffset; i++) {
+				     auto pad_min=paddings[i][0]+paddings[i][1]+min_shape[kDimsOffset+i];
+				     auto pad_max=paddings[i][0]+paddings[i][1]+min_shape[kDimsOffset+i];
+                    if (pad_min % block_size != 0) {
+                        MS_EXCEPTION(ValueError) << prim_name << " input_x's min_shape dimension "<<kDimsOffset+i<<" plus paddings's height and paddings's height " << out_shape[0]
+                             << " should be divisible by block_size " << block_size;
+
+                    }
+                    if (pad_max % block_size != 0) {
+                        MS_EXCEPTION(ValueError) << prim_name << " input_x's max_shape dimension "<<kDimsOffset+i<<" plus paddings's height and paddings's height " << out_shape[0]
+                             << " should be divisible by block_size " << block_size;
+
+                    }
+                    out_min[kDimsOffset+i]=pad_min/block_size;
+                    out_max[kDimsOffset+i]=pad_max/block_size;
+				}
+
+                out_min[0]=min_shape[0]*block_size*block_size;
+                out_max[0]=max_shape[0]*block_size*block_size;
 				std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
-				std::cout<<"block_size为"<<block_size<<std::endl;
-				std::cout<<"paddings为"<<paddings<<std::endl;
-				std::cout<<"input_shape为"<<input_shape<<std::endl;
-				std::cout<<"input_min_shape为"<<input_min_shape<<std::endl;
-				std::cout<<"input_max_shape为"<<input_max_shape<<std::endl;
-				std::cout<<"output_shape"<<output_shape<<std::endl;
-				std::cout<<"output_min_shape"<<output_min_shape<<std::endl;
-				std::cout<<"output_max_shape"<<output_max_shape<<std::endl;
-				return std::make_shared<abstract::Shape>(output_shape,output_min_shape,output_max_shape);
+				std::cout<<"outshape为"<<out_shape<<std::endl;
+				std::cout<<"out_min为"<<out_min<<std::endl;
+				std::cout<<"out_max为"<<out_max<<std::endl;
+		return std::make_shared<abstract::Shape>(out_shape,out_min,out_max);
 			}
 			TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
 				if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) {
@@ -133,13 +100,30 @@ namespace mindspore {
 			}
 		}
 		// namespace
+		void SpaceToBatch::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
+        (void)this->AddAttr(kPaddings, MakeValue(paddings));
+        int64_t h = SizeToLong(paddings.size());
+          int64_t w = SizeToLong(paddings[0].size());
+        std::vector<int64_t> temp_w = {2, 2};
+        CheckAndConvertUtils::Check(kPaddings, {h, w}, kEqual, "paddings_shape(2,2)", temp_w, this->name());
+        for (size_t i = 0; i < LongToSize(h); i++) {
+            for (size_t j = 0; j < LongToSize(w); j++) {
+            (void)CheckAndConvertUtils::CheckInteger(kPadding, paddings[i][j], kGreaterEqual, 0, this->name());
+         }
+        }
+        }
+
 		void SpaceToBatch::set_block_size(const int64_t block_size) {
 			(void)this->AddAttr(kBlockSize, MakeValue<int64_t>(block_size));
 		}
 		int64_t SpaceToBatch::get_block_size() const {
 			return GetValue<int64_t>(GetAttr(kBlockSize));
 		}
-		void SpaceToBatch::Init(const int64_t block_size) {
+		std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
+        auto value_ptr = GetAttr(kPaddings);
+        return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
+        }
+		void SpaceToBatch::Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &paddings) {
 			std::cout<<"block_size为"<<block_size<<std::endl;
 			this->set_block_size(block_size);
 		}
