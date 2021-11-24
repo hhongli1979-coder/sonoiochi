@@ -19,17 +19,17 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 space_to_batch_op_info = TBERegOp("SpaceToBatch") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("space_to_batch.so") \
+    .binfile_name("space_to_batch_d.so") \
     .compute_cost(10) \
-    .kernel_name("space_to_batch") \
+    .kernel_name("space_to_batch_d") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
+    .attr("paddings", "required", "listListInt", "all") \
     .input(0, "x", False, "required", "all") \
-    .input(1, "paddings", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD,DataType.I16_None, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD,DataType.I32_None, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
     .get_op_info()
 
 

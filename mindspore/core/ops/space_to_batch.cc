@@ -50,12 +50,12 @@ namespace mindspore {
                     }
                     out_shape[kDimsOffset+i]=pad/block_size;
 				}
+				if(x_shape[n_of_nchw]!=-1){
+				    out_shape[n_of_nchw]=x_shape[n_of_nchw]*block_size*block_size;
+				}
 				if (min_shape.empty() || max_shape.empty()) {
                     return std::make_shared<abstract::Shape>(out_shape);
                 }
-                if(x_shape[n_of_nchw]!=-1){
-				    out_shape[n_of_nchw]=x_shape[n_of_nchw]*block_size*block_size;
-				}
                 auto out_min=min_shape;
                 auto out_max=max_shape;
                 for (size_t i = 0; i < kDimsOffset; i++) {
