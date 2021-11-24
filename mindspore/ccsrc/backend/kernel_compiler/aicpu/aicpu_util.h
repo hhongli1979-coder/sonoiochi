@@ -70,12 +70,12 @@ constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
 constexpr auto kMatrixSetDiagV3 = "MatrixSetDiagV3";
 const std::set<std::string> kCustAiCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
                                                 kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
-                                                kMatrixDiagV3, kMatrixSetDiagV3, kMatrixSetDiagV3 };
+                                                kMatrixDiagV3, kMatrixSetDiagV3, kMatrixDiagPartV3 };
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
                                             kPadAndShift, kDropout3D,      kDropout2D};
 const std::set<std::string> kDynamicInputOps{
   kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch,
-  kMatrixDiagV3, kMatrixSetDiagV3, kMatrixSetDiagV3 };
+  kMatrixDiagV3, kMatrixSetDiagV3, kMatrixDiagPartV3 };
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number
