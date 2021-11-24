@@ -517,7 +517,7 @@ class Tensor(Tensor_):
         Check all tensor elements along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+            axis (Union[None, int, tuple(int)]): Dimensions of reduction,
                 when the axis is None or empty tuple, reduce all dimensions. Default: ().
             keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
 
@@ -549,7 +549,7 @@ class Tensor(Tensor_):
         Check any tensor element along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+            axis (Union[None, int, tuple(int)]): Dimensions of reduction,
                 when the axis is None or empty tuple, reduce all dimensions. Default: ().
             keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
 
@@ -1869,7 +1869,7 @@ class Tensor(Tensor_):
         j = tensor_operator_registry.get('fill')(mstype.int32, shape, a.size)
 
         sort_range = tuple(range(validator.get_log2_size(
-            tensor_operator_registry.get('shape_mul')(shape) + 1)))
+            tensor_operator_registry.get('shape_mul')(a.shape) + 1)))
         for _ in sort_range:
             mid = (i - -j)//2
             mask = less_op(v, tensor_operator_registry.get('gather_nd')(a, mid.reshape(mid.shape + (1,))))

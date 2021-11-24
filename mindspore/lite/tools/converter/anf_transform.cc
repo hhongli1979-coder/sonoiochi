@@ -53,6 +53,7 @@
 #include "tools/optimizer/fusion/reshape_reshape_fusion.h"
 #include "tools/optimizer/fusion/transpose_matmul_fusion.h"
 #include "tools/optimizer/fusion/scale_activation_fusion.h"
+#include "tools/optimizer/fusion/scale_scale_fusion.h"
 #include "tools/optimizer/graph/add_tensor_array.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
@@ -206,6 +207,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::TransposeMatMulFusion>());
   fusion_pm->AddPass(std::make_shared<opt::MulAddFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ScaleActivationFusion>());
+  fusion_pm->AddPass(std::make_shared<opt::ScaleScaleFusion>());
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
@@ -373,7 +375,7 @@ int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const con
   if (config->commonQuantParam.is_debug) {
     converter::Flags new_flag = *config;
     new_flag.commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
-    origin = quant::CreateSessionByFuncGraph(old_graph, new_flag, thread_num, true);
+    origin = quant::CreateSessionByFuncGraph(old_graph, new_flag, thread_num);
   }
   if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL) {
     this->m_quantizer_ = std::make_unique<quant::FullQuantQuantizer>(old_graph, config->commonQuantParam.bit_num);
@@ -429,7 +431,7 @@ int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const con
     }
   }
   if (config->commonQuantParam.is_debug) {
-    quant = quant::CreateSessionByFuncGraph(old_graph, *config, thread_num, true);
+    quant = quant::CreateSessionByFuncGraph(old_graph, *config, thread_num);
     std::map<std::string, OpParameter *> op_parameters;
     FetchOpParameterFromFuncGraph(old_graph, &op_parameters);
     DebugInfoManager manager;

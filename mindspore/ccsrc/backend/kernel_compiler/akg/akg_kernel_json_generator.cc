@@ -24,6 +24,7 @@
 #include <algorithm>
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
+#include "utils/ms_context.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 
 namespace mindspore::graphkernel {
@@ -581,6 +582,17 @@ OpInfoPtr AkgKernelJsonGenerator::ExtractOpInfo(const AnfNodePtr &anf_node) cons
   }
 }
 
+std::string AkgKernelJsonGenerator::GetProcessorByTarget() const {
+  auto target = cb_->GetTargetFromContext();
+  if (target == kGPUDevice) {
+    return "cuda";
+  }
+  if (target == kAscendDevice) {
+    return "aicore";
+  }
+  return "cpu";
+}
+
 bool AkgKernelJsonGenerator::GenerateSingleKernelJson(const AnfNodePtr &anf_node, nlohmann::json *node_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(node_json);
@@ -683,7 +695,7 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = this->cb_->GetProcessorFromContext();
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = false;
   if (dump_option_.get_compute_capability) {
     (*kernel_json)[kJsonKeyComputeCapability] = ComputeCapability::Get();
@@ -782,7 +794,7 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = this->cb_->GetProcessorFromContext();
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = true;
   (*kernel_json)[kJsonKeyCompositeGraph] = fg->ToString();
   if (dump_option_.get_compute_capability) {
@@ -976,6 +988,23 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
                                               const std::vector<AnfNodePtr> &output_list) {
   kernel_json_ = nlohmann::json();
   return CollectFusedJson(anf_nodes, input_list, output_list, &kernel_json_);
+}
+
+bool AkgKernelJsonGenerator::CollectFusedJsonWithSingleKernel(const CNodePtr &c_node) {
+  kernel_json_ = nlohmann::json();
+  std::vector<AnfNodePtr> node_list, input_list, output_list;
+  node_list.push_back(c_node);
+  (void)input_list.insert(input_list.begin(), c_node->inputs().begin() + 1, c_node->inputs().end());
+  auto output_num = static_cast<int64_t>(AnfUtils::GetOutputTensorNum(c_node));
+  if (output_num > 1) {
+    for (int64_t idx = 0; idx < output_num; idx++) {
+      auto gt = c_node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), c_node, NewValueNode(idx)});
+      output_list.emplace_back(std::move(gt));
+    }
+  } else {
+    output_list.push_back(c_node);
+  }
+  return CollectFusedJson(node_list, input_list, output_list, &kernel_json_);
 }
 
 void ComputeCapability::GetComputeCapability() {

@@ -746,7 +746,7 @@ class Cell(Cell_):
 
     def set_parallel_input_with_inputs(self, *inputs):
         """
-        Slice inputs tensors by parallel strategies, and set the sliced inputs to `_parallel_input_run`
+        Slice inputs tensors by parallel strategies.
 
         Args:
             inputs (tuple): inputs of construct method.
@@ -817,7 +817,7 @@ class Cell(Cell_):
 
     def auto_parallel_compile_and_run(self):
         """
-        Whether or not to execute compile and run.
+        Whether or not to execute compile and run in 'AUTO_PARALLEL' or 'SEMI_AUTO_PARALLEL' mode.
 
         Returns:
             bool, `_auto_parallel_compile_and_run` value.
@@ -1249,6 +1249,20 @@ class Cell(Cell_):
                 cells[name] = cell
         return cells
 
+    def _add_mixed_precision_flag(self, **flags):
+        """Add mixed precision flag to current cell"""
+        if "fp16" in flags and flags["fp16"]:
+            Cell_.set_mixed_precision_type(self, MixedPrecisionType.FP16)
+        if "fp32" in flags and flags["fp32"]:
+            Cell_.set_mixed_precision_type(self, MixedPrecisionType.FP32)
+
+    def _add_mixed_precision_flag_recursive(self, **flags):
+        """Add mixed precision flag to each cell"""
+        if "fp16" in flags and flags["fp16"]:
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
+        if "fp32" in flags and flags["fp32"]:
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32)
+
     def add_flags(self, **flags):
         """
         Add customized attributes for cell.
@@ -1263,6 +1277,7 @@ class Cell(Cell_):
             self._mindspore_flags = {}
         self._mindspore_flags.update({**flags})
         self.__dict__.update({**flags})
+        self._add_mixed_precision_flag(**flags)
         return self
 
     def add_flags_recursive(self, **flags):
@@ -1274,6 +1289,7 @@ class Cell(Cell_):
                 dataset. Users can also customize network attributes by this parameter. Default: None.
         """
         self.add_flags(**flags)
+        self._add_mixed_precision_flag_recursive(**flags)
         for cell in self.cells():
             cell.add_flags_recursive(**flags)
         return self
@@ -1518,6 +1534,16 @@ class Cell(Cell_):
         for param in self.trainable_params():
             param.parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
 
+    def _recompute_slice_activation(self, slice_activation=False):
+        """
+        Slice the cell output which would remains in memory.
+        """
+        for _, value in self._primitives.items():
+            if value:
+                value.add_prim_attr("slice_activation", slice_activation)
+        for cell in self.cells():
+            cell._recompute_slice_activation(slice_activation)
+
     def _recompute(self, mode=True, output_recompute=False):
         """
         Set the cell recomputed.
@@ -1574,9 +1600,11 @@ class Cell(Cell_):
                 raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
                                  "are not support recomputation in pipeline parallel.")
             self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
+        if 'recompute_slice_activation' in kwargs.keys():
+            self._recompute_slice_activation(kwargs['recompute_slice_activation'])
 
         for key, _ in kwargs.items():
-            if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute'):
+            if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute', 'recompute_slice_activation'):
                 raise ValueError("Recompute keyword %s is not recognized!" % key)
 
     def infer_param_pipeline_stage(self):
