@@ -24,6 +24,8 @@ from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..primitive import constexpr
+from akg.python.akg.utils.dsl_create import broadcast_gradient_args
+from ...nn import LGamma
 
 
 transpose = P.Transpose()
@@ -159,3 +161,21 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+
+@bprop_getters.register(P.Betainc)
+def get_bprop_betainc(self):
+    lgamma = LGamma()
+    exp = P.Exp()
+    log1p = P.Log1p()
+    xlogy = P.Xlogy()
+    reduce_sum = P.ReduceSum()
+
+    def bprop(input_a, input_b, input_x, out, dout):
+        sa = F.shape(input_a)
+        sx = F.shape(input_b)
+        _, rx = broadcast_gradient_args(sa, sx)
+
+        log_beta = (lgamma(input_a) + lgamma(input_b) - lgamma(input_a + input_b))
+        partial_x = exp((input_b - 1) * log1p(-input_x) + xlogy(input_a - 1, input_x) - log_beta) 
+        return (None, None, F.reshape(reduce_sum(partial_x * dout, rx), sx))
