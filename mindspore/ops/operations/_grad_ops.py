@@ -2326,3 +2326,23 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class SparseSegmentMeanGrad(Primitive):
+    r"""
+    Computes gradients for SparseSegmentMean.
+
+    Inputs:
+        - **dout** (Tensor) - Must be one of the following types: float, double.
+        - **indices** (Tensor) - Must be one of the following types: int32, int64.
+        - **segment_ids** (Tensor) - A Tensor of type int32.
+        - **output_dim0** (Tensor) - A Tensor of type int32.
+
+    Outputs:
+        A Tensor.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentMeanGrad"""
+        self.init_prim_io_names(inputs=['dout', 'indices', 'segment_ids', 'output_dim0'], outputs=['output'])

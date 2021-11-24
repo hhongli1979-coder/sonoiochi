@@ -98,7 +98,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
-from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul)
+from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul, SparseSegmentMean)
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
@@ -463,6 +463,7 @@ __all__ = [
     "ReLUV2",
     "SparseToDense",
     "SparseTensorDenseMatmul",
+    "SparseSegmentMean",
     "MatrixInverse",
     "Range",
     "SearchSorted",

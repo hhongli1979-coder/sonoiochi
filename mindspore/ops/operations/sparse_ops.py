@@ -20,7 +20,7 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -185,3 +185,45 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+
+class SparseSegmentMean(Primitive):
+    """
+    Computes the mean along sparse segments of a tensor.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor. Must be one of the following types: float, double.
+        - **indices** (Tensor) - A 1-D Tensor of type int32. Has same rank as segment_ids.
+          The shape should be :math:`(n,)`.
+        - **segment_ids** (Tensor) - segment_ids: A 1-D Tensor of type int32. Values should be
+          sorted and can be repeated .The shape should be :math:`(n,)`.
+
+    Outputs:
+        A Tensor. Has the same type as x .
+        Has same shape as data, except for dimension 0 which has size k , the number of segments.
+
+    Raises:
+        TypeError: If the type of `x` is neither double nor float, 
+            or the dtype of `indices` and `segment_ids` is not int32.
+        ValueError: If the shape of `indices` or the shape of `segment_ids`
+            doesn't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=ms.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=ms.int32)
+        >>> segment_ids = Tensor([[1,2,2]) dtype=ms.int32)
+        >>> sparse_segment_mean = ops.SparseSegmentMean()
+        >>> out = sparse_sgement_mean(x, indices, segment_ids)
+        >>> print(out)
+        [[0 0 0]
+         [0 1 2]
+         [2 4 5]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentMean"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
