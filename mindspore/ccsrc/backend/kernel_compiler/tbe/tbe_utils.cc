@@ -412,14 +412,13 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   MS_LOG(INFO) << "Get compile info from json file success :" << *compile_info;
 }
 
-void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
+bool TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res) {
   MS_LOG(INFO) << "Save compile info to json file start. [" << json_name << "], value: " << build_res;
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
     MS_LOG(WARNING) << "File path: " << path << "is too long.";
-    *save_flag = false;
-    return;
+    return false;
   }
   nlohmann::json save_new_json;
   std::ifstream file(path.c_str());
@@ -434,8 +433,7 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   file_write.open(path);
   if (!file_write.is_open()) {
     MS_LOG(WARNING) << "Create info file failed. [" << path << "]";
-    *save_flag = false;
-    return;
+    return false;
   }
   const int indent = 4;
   auto info = save_new_json.dump(indent);
@@ -443,6 +441,7 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   file_write.close();
   file_write.clear();
   MS_LOG(INFO) << "Save compile info to json file success";
+  return true;
 }
 
 bool TbeUtils::CheckOfflineTune() {
