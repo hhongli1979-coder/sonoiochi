@@ -79,10 +79,11 @@ const std::vector<AbstractBasePtr> &input_args) {
 
       return std::make_shared<abstract::Shape>(out_shape);
     } else {
-      ShapeVector out_shape = {abstract::Shape::SHP_ANY};
-      ShapeVector infer_shape_min = {0};
-      ShapeVector infer_shape_max = {MAX_LEN};
-      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+      std::vector<int64_t> out_shape;
+      (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+      out_shape.push_back(abstract::Shape::SHP_ANY);
+      out_shape.push_back(abstract::Shape::SHP_ANY);
+      return std::make_shared<abstract::Shape>(out_shape);
   }
 }
 

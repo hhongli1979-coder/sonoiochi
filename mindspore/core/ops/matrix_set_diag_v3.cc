@@ -50,24 +50,24 @@ const std::vector<AbstractBasePtr> &input_args) {
 
   if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
       !input_args[1]->BuildValue()->isa<None>()) {
-  auto k = input_args[2]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(k);
-  auto k_value_ptr = k->BuildValue();
-  MS_EXCEPTION_IF_NULL(k_value_ptr);
-  auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(k_tensor);
-  auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
-  int k_val_size =
-    std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
+      auto k = input_args[2]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(k);
+      auto k_value_ptr = k->BuildValue();
+      MS_EXCEPTION_IF_NULL(k_value_ptr);
+      auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(k_tensor);
+      auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
+      int k_val_size =
+        std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
 
-  if(k_val_size == 1 || k_val[0] == k_val[1])
-  {
-    CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank-1, prim_name);
-  }
-  else
-  {
-    CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank, prim_name);
-  }
+      if(k_val_size == 1 || k_val[0] == k_val[1])
+      {
+        CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank-1, prim_name);
+      }
+      else
+      {
+        CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank, prim_name);
+      }
   }
 
   return std::make_shared<abstract::Shape>(x_shape);
