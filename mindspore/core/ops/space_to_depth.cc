@@ -35,37 +35,49 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
   auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
-  if (format == NHWC) {
-    x_shape = {x_shape[0], x_shape[3], x_shape[1], x_shape[2]};
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
+  int64_t n_of_nhwc=0;
+  int64_t h_of_nhwc=1;
+  int64_t w_of_nhwc=2;
+  int64_t c_of_nhwc=3;
+  int64_t n_of_nchw=0;
+  int64_t c_of_nchw=1;
+  int64_t h_of_nchw=2;
+  int64_t w_of_nchw=3;
+  if (format == Format::NHWC) {
+    x_shape = {x_shape[n_of_nhwc], x_shape[c_of_nhwc], x_shape[h_of_nhwc], x_shape[w_of_nhwc]};
   }
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[2] % (block_size*block_size)", x_shape[2] % block_size, kEqual, 0,
+  (void)CheckAndConvertUtils::CheckInteger("x_shape[2] % (block_size*block_size)", x_shape[h_of_nchw] % block_size, kEqual, 0,
                                            prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[3] % (block_size*block_size)", x_shape[3] % block_size, kEqual, 0,
+  (void)CheckAndConvertUtils::CheckInteger("x_shape[3] % (block_size*block_size)", x_shape[w_of_nchw] % block_size, kEqual, 0,
                                            prim_name);
   auto out_shape = x_shape;
-  out_shape[1] *= block_size * block_size;
-  out_shape[2] /= block_size;
-  out_shape[3] /= block_size;
-  if (format == NHWC) {
-    out_shape = {out_shape[0], out_shape[2], out_shape[3], out_shape[1]};
+  out_shape[c_of_nchw] *= block_size * block_size;
+  out_shape[h_of_nchw] /= block_size;
+  out_shape[w_of_nchw] /= block_size;
+  if (format == Format::NHWC) {
+    out_shape = {out_shape[n_of_nchw], out_shape[h_of_nchw], out_shape[w_of_nchw], out_shape[c_of_nchw]};
   }
   if (min_shape.empty() || max_shape.empty()) {
     return std::make_shared<abstract::Shape>(out_shape);
   }
-  if (format == NHWC) {
-    min_shape = {min_shape[0], min_shape[3], min_shape[1], min_shape[2]};
-    max_shape = {max_shape[0], max_shape[3], max_shape[1], max_shape[2]};
+
+  if (format == Format::NHWC) {
+    min_shape = {min_shape[n_of_nhwc], min_shape[c_of_nhwc], min_shape[h_of_nhwc], min_shape[w_of_nhwc]};
+    max_shape = {max_shape[n_of_nhwc], max_shape[c_of_nhwc], max_shape[h_of_nhwc], max_shape[w_of_nhwc]};
   }
   auto out_min_shape = min_shape;
-  out_min_shape[1] *= block_size * block_size;
-  out_min_shape[2] /= block_size;
-  out_min_shape[3] /= block_size;
+  out_min_shape[c_of_nchw] *= block_size * block_size;
+  out_min_shape[h_of_nchw] /= block_size;
+  out_min_shape[w_of_nchw] /= block_size;
   auto out_max_shape = max_shape;
-  out_max_shape[1] *= block_size * block_size;
-  out_max_shape[2] /= block_size;
-  out_max_shape[3] /= block_size;
-
+  out_max_shape[c_of_nchw] *= block_size * block_size;
+  out_max_shape[h_of_nchw] /= block_size;
+  out_max_shape[w_of_nchw] /= block_size;
+  if (format == Format::NHWC) {
+    out_min_shape = {out_min_shape[n_of_nchw], out_min_shape[h_of_nchw], out_min_shape[w_of_nchw], min_shape[c_of_nchw]};
+    out_max_shape = {max_shape[n_of_nchw], max_shape[h_of_nchw], max_shape[w_of_nchw], max_shape[c_of_nchw]};
+  }
   return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
 }
 
