@@ -1,0 +1,97 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+import numpy as np
+import pytest
+#import mindspore.dataset as ds
+import mindspore.pandas as ms_pd
+import pandas as pd
+
+
+from util import TESTUTIL, TestUtil
+
+def test_fillna():
+    """
+    Test fillna
+    """
+    def test_fillna_fn(df):
+        df = df.fillna(0)
+        return df
+    #In future use a prep function to add some nan so we can scale and test large-scale tests
+    #def prep_fn(df):
+    #    df.loc[1][1] = np.nan
+    #    return df
+
+    print("test_fillna using custom create dataframe so perf will not test large scale test")
+    TESTUTIL.compare(test_fillna_fn, create_fn = TESTUTIL.create_df_readcsv_nan)
+    #TESTUTIL.compare(test_fn, prep_fn = prep_fn, create_fn = create_fn)
+
+def test_mean():
+    def test_mean_fn(df):
+        df = df.mean()
+        return df
+    TESTUTIL.compare(test_mean_fn)
+
+def test_gb():
+
+    def test_gb_only(df):
+            return df.groupby(by=by_keys)
+    def test_gb_count(df):
+            return df.groupby(by=by_keys).count()
+    def test_gb_size(df):
+            return df.groupby(by=by_keys).size()
+    def test_gb_min(df):
+            return df.groupby(by=by_keys).min()
+    def test_gb_max(df):
+            return df.groupby(by=by_keys).max()
+    def test_gb_sum(df):
+            return df.groupby(by=by_keys).sum()
+    def test_gb_prod(df):
+            return df.groupby(by=by_keys).prod()
+    def test_gb_mean(df):
+            return df.groupby(by=by_keys).mean()
+    def test_gb_cumsum(df):
+            return df.groupby(by=by_keys).cumsum()
+    def test_gb_median(df):
+            return df.groupby(by=by_keys).median()
+    by_keys = '1'
+    ##error saying DataFrameGroupBy doesn' thave method to_numpy ## TESTUTIL.compare(test_gb_only)
+    TESTUTIL.compare(test_gb_count)
+    #TESTUTIL.compare(test_gb_size)
+    #TESTUTIL.compare(test_gb_min)
+    #TESTUTIL.compare(test_gb_max)
+    TESTUTIL.compare(test_gb_sum)
+    #TESTUTIL.compare(test_gb_prod)
+    #TESTUTIL.compare(test_gb_cumsum)
+    #TESTUTIL.compare(test_gb_median)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--csv_file", default="", type=str)
+    parser.add_argument("--performance", default=True, type=bool)
+    parser.add_argument("--by_keys", type=str)
+    args = parser.parse_args()
+    if args.performance == True:
+        TESTUTIL.set_perf_mode()
+
+    if args.csv_file != "":
+        print("Using file ", args.csv_file)
+        TESTUTIL.set_filename(args.csv_file)
+
+    ##Currently fails due to Series issue with to_numpy()...
+    test_mean()
+    test_fillna()
+    test_gb()
