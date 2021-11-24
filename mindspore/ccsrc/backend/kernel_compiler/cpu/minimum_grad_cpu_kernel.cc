@@ -129,11 +129,13 @@ void MinimumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   size_t x_tensor_len = GetTensorLen(x_shape_);
   size_t y_tensor_len = GetTensorLen(y_shape_);
-  if (memset_s(dx_addr, x_tensor_len * sizeof(T), 0x00, x_tensor_len * sizeof(T)) != EOK) {
-    MS_LOG(EXCEPTION) << "Memset Failed!";
+  auto res_dx = memset_s(dx_addr, x_tensor_len * sizeof(T), 0x00, x_tensor_len * sizeof(T));
+  if (res_dx != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset 'x' failed. Error no: " << res_dx;
   }
-  if (memset_s(dy_addr, y_tensor_len * sizeof(T), 0x00, y_tensor_len * sizeof(T)) != EOK) {
-    MS_LOG(EXCEPTION) << "Memset Failed!";
+  auto res_dy = memset_s(dy_addr, y_tensor_len * sizeof(T), 0x00, y_tensor_len * sizeof(T));
+  if (res_dy != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset 'y' failed. Error no: " << res_dy;
   }
 
   std::vector<size_t> x_shape(dout_shape.size(), 1);

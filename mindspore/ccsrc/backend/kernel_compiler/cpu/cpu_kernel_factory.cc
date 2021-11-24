@@ -62,7 +62,7 @@ void CPUKernelFactory::SetKernelAttrs(const std::shared_ptr<kernel::OpInfo> op_i
   auto inputs_ptr = op_info->inputs_ptr();
   auto outputs_ptr = op_info->outputs_ptr();
   if (inputs_ptr.empty()) {
-    MS_LOG(EXCEPTION) << "op " << op_info->op_name() << " input size is zero.";
+    MS_LOG(EXCEPTION) << "The input dimension of op '" << op_info->op_name() << "' should not be zero.";
   }
   auto first_input_dtypes = inputs_ptr[0]->dtypes();
   auto input_formats = inputs_ptr[0]->formats();

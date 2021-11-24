@@ -52,6 +52,7 @@ class ArithmeticLogicCPUKernel : public CPUKernel {
   TypeComputeFunc compute_func_{nullptr};
   size_t output_size_{1};
   TypeId dtype_{kTypeUnknown};
+  TypeId dtype_1{kTypeUnknown};
 
   std::vector<size_t> input_shape1_;
   std::vector<size_t> input_shape2_;
