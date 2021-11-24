@@ -5603,3 +5603,39 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Betainc(Primitive):
+    """
+    Compute the regularized incomplete beta integral 
+
+    Inputs:
+        - **a** (Tensor) - A Tensor of type float32.
+        - **b** (Tensor) - A Tensor of type float32.
+        - **x** (Tensor) - A Tensor of type float32.
+
+    Outputs:
+        A Tensor. Has the same type as a.
+
+    Raises:
+        TypeError: If dtype of a is not float32.
+        TypeError: If dtype of b is not float32.
+        TypeError: If dtype of x is not float32.
+        
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        # >>> array = Tensor(np.array([1, 2, 2, 3, 3, 3, 4, 4, 4, 4]), mindspore.int32)
+        # >>> size = Tensor(5, mindspore.int32)
+        # >>> weights = Tensor(np.array([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), mindspore.float32)
+        # >>> bincount = P.Bincount()
+        # >>> bins = bincount(array, size, weights)
+        # >>> print(bins)
+        # Tensor([0, 1, 2, 3, 4], dtype=float32)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Betainc"""
