@@ -1234,6 +1234,10 @@ bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph
     if (!type->isa<RefType>()) {
       break;
     }
+    if (parameter->has_default()) {
+      MS_LOG(INFO) << "Hyper parameter " << parameter->name() << " has loaded default parameter from MindIR.";
+      continue;
+    }
     auto parameter_name = parameter->name();
     auto weights_iter = weights.find(parameter_name);
     if (weights_iter == weights.end()) {

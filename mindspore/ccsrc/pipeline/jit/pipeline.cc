@@ -197,7 +197,7 @@ void SetLoopCount(const ResourcePtr &resource) {
   }
 }
 
-std::string GetUserDefindCachePath() {
+std::string GetUserDefinedCachePath() {
   auto user_defined_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
   if (!user_defined_path.empty()) {
     user_defined_path += "/";
@@ -211,7 +211,7 @@ std::string GetUserDefindCachePath() {
 }
 
 std::string GetCompileCacheDir() {
-  static const std::string user_defined_path = GetUserDefindCachePath();
+  static const std::string user_defined_path = GetUserDefinedCachePath();
   static uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
   static const std::string compile_cache_dir =
     user_defined_path + "rank_" + std::to_string(rank_id) + "/" + kCompileCacheSubDir;
