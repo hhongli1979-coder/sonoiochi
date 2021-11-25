@@ -363,6 +363,10 @@ class DataFrame(object):
                 )
             )
         output_dataframe = qc._getitem_column_array(self, columns=columns)
+
+    def cumsum(self, axis=None, skipna=True, *args, **kwargs):
+        axis = self._get_axis_number(axis)
+        output_dataframe = qc.cumsum(self, axis=axis, skipna=skipna, **kwargs)
         return output_dataframe
 
     def merge(

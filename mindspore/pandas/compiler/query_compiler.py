@@ -217,3 +217,8 @@ class QueryCompiler:
             return mpd.DataFrame(result)
         return result
 
+    @classmethod
+    def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
+        fold_func = ff.cumsum(axis=axis, skipna=skipna, *args, **kwargs)
+        frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+        return mpd.DataFrame(backend_frame=frame)

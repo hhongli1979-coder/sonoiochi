@@ -128,3 +128,7 @@ class EagerFrame(BaseFrame):
         mapped_partitions = ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
         output_partitions = ops.groupby_reduce(mapped_partitions, axis, reduce_func)
         return EagerFrame(output_partitions)
+
+    def fold(self, fold_func, axis=0):
+        output_partitions = ops.fold(self.partitions, fold_func, axis)
+        return EagerFrame(output_partitions)
