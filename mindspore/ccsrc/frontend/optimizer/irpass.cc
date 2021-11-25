@@ -51,6 +51,7 @@
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
+#include "frontend/optimizer/irpass/resize_bilinear_cast.h"
 
 namespace mindspore {
 namespace opt {
@@ -264,6 +265,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // recompute
   set_cell_output_no_recompute_ = MakeSubstitution(std::make_shared<SetCellOutputNoRecompute>(),
                                                    "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
+
+  // ResizeBilinear Cast
+  resize_bilinear_cast_ =
+    MakeSubstitution(std::make_shared<ResizeBilinearCast>(), "resize_bilinear_cast", prim::kPrimResizeBilinear);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

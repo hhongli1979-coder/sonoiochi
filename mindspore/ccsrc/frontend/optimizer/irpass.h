@@ -162,6 +162,9 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
+
+  // ResizeBilinear Cast
+  SubstitutionPtr resize_bilinear_cast_;
 };
 
 // the collection of irpass for resolve action
