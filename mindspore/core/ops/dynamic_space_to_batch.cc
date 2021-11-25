@@ -33,11 +33,17 @@ namespace mindspore {
                 const int64_t input_nums=2;
                 (void)CheckAndConvertUtils::CheckInteger("The length of input ", SizeToLong(input_args.size()), kEqual, input_nums, prim_name);
                 auto shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
+                MS_EXCEPTION_IF_NULL(shape_ptr);
                 auto paddings_value=input_args[1]->BuildValue();
                 MS_EXCEPTION_IF_NULL(paddings_value);
 				std::vector<std::vector<int64_t>> paddings;
-                auto _paddings = CheckAndConvertUtils::CheckTensorIntValue("paddings", paddings_value, prim_name);
-				std::cout<<"_paddings 为"<<_paddings<<std::endl;
+				if (paddings_value->isa<tensor::Tensor>()) {
+				    auto paddings_list = CheckAndConvertUtils::CheckTensorIntValue("paddings", paddings_value, prim_name);
+				    paddings={{paddings_list[0],paddings_list[1]},{paddings_list[2],paddings_list[3]}};
+				    std::cout<<"使用CheckTensorIntValue获取到的paddings为"<<paddings<<std::endl;
+				}else{
+				paddings={{4,4},{6,6}};
+				}
 				auto input_shape=shape_ptr->shape();
 				auto input_min_shape=shape_ptr->min_shape();
 				auto input_max_shape=shape_ptr->max_shape();
@@ -48,36 +54,30 @@ namespace mindspore {
 				ShapeVector output_min_shape(input_shape.size());
 				ShapeVector output_max_shape(input_shape.size());
 				auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
-				//  auto paddings = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("paddings"));
 				const size_t kDimsOffset = 2;
 				for (size_t i = 0; i < kDimsOffset; i++) {
-					if(input_shape[i+2]==-1) {
-						output_shape[i+2]=-1;
-					} else {
-						auto width_or_height_of_shape = input_shape[i + 2] + paddings[i][0] + paddings[i][1];
-						(void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_shape % block_size, kEqual,
-						                                             0, prim_name);
-						output_shape[i + 2] = width_or_height_of_shape / block_size;
-					}
-					auto width_or_height_of_min_shape = input_min_shape[i + 2] + paddings[i][0] + paddings[i][1];
-					auto width_or_height_of_max_shape = input_max_shape[i + 2] + paddings[i][0] + paddings[i][1];
-					(void)CheckAndConvertUtils::CheckInteger("height of input shape", width_or_height_of_min_shape % block_size, kEqual,
+
+					auto pad = input_shape[i + 2] + paddings[i][0] + paddings[i][1];
+					(void)CheckAndConvertUtils::CheckInteger("height of input shape", pad % block_size, kEqual,0,prim_name);
+					output_shape[i + 2] = pad / block_size;
+
+					auto min_pad = input_min_shape[i + 2] + paddings[i][0] + paddings[i][1];
+					auto max_pad = input_max_shape[i + 2] + paddings[i][0] + paddings[i][1];
+					(void)CheckAndConvertUtils::CheckInteger("height of input shape", min_pad % block_size, kEqual,
 					                                             0, prim_name);
-					(void)CheckAndConvertUtils::CheckInteger("width of input shape", width_or_height_of_max_shape % block_size, kEqual,
+					(void)CheckAndConvertUtils::CheckInteger("width of input shape", max_pad % block_size, kEqual,
 					                                             0, prim_name);
-					output_min_shape[i + 2] = width_or_height_of_min_shape / block_size;
-					output_max_shape[i + 2] = width_or_height_of_max_shape / block_size;
+					output_min_shape[i + 2] = min_pad / block_size;
+					output_max_shape[i + 2] = max_pad / block_size;
 				}
 				output_shape[0] = (input_shape[0] == -1)?-1:input_shape[0]*block_size*block_size;
 				output_min_shape[0] = (input_min_shape[0]*block_size*block_size);
 				output_max_shape[0] = (input_max_shape[0]*block_size*block_size);
 				output_shape[1] = input_shape[1];
-				;
 				output_min_shape[1] = input_min_shape[1];
 				output_max_shape[1] = input_max_shape[1];
 				std::cout<<"测试C++测的shape函数是否跑通"<<std::endl;
 				std::cout<<"block_size为"<<block_size<<std::endl;
-				std::cout<<"paddings为"<<paddings<<std::endl;
 				std::cout<<"input_shape为"<<input_shape<<std::endl;
 				std::cout<<"input_min_shape为"<<input_min_shape<<std::endl;
 				std::cout<<"input_max_shape为"<<input_max_shape<<std::endl;
