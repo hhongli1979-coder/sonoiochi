@@ -808,7 +808,6 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
     }
 #endif
   }
-
   for (auto &actor : actors) {
     actor->SetSubgraphAIDMap(subgraph_name_AID_map);
     auto aid = mindspore::Spawn(actor);
