@@ -553,7 +553,7 @@ class Profiler:
     def _generate_timeline(self):
         """Used for gpu, generate timeline info, write to json format file."""
         try:
-            size_limit = 100 * 1024 * 1024  # 100MB
+            size_limit = 1000 * 1024 * 1024  # 100MB
             timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id)
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)
