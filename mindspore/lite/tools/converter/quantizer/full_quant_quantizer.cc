@@ -191,8 +191,9 @@ int FullQuantQuantizer::DoWeightQuant(const std::string &op_name, const AnfNodeP
     return RET_NULL_PTR;
   }
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto status = FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_,
-                                            bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, true);
+  auto status =
+    FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
+                                weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -494,8 +495,8 @@ int FullQuantQuantizer::UpdateDivergeInterval() {
 
 void FullQuantQuantizer::InitCpuConfig() {
   this->target_data_type_ = kNumberTypeInt8;
-  activation_symmetry_ = true;
-  weight_symmetry_ = false;
+  activation_symmetry_ = false;
+  weight_symmetry_ = true;
 }
 
 void FullQuantQuantizer::InitQMinMax() {
