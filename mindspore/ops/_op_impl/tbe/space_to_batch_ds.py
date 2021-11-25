@@ -16,12 +16,12 @@
 """SpaceToBatch op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-space_to_batch_op_info = TBERegOp("SpaceToBatch") \
+_space_to_batch_ds_op_info = TBERegOp("DynamicSpaceToBatch") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("space_to_batch_d.so") \
+    .binfile_name("space_to_batch.so") \
     .compute_cost(10) \
-    .kernel_name("space_to_batch_d") \
+    .kernel_name("space_to_batch") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
@@ -33,7 +33,7 @@ space_to_batch_op_info = TBERegOp("SpaceToBatch") \
     .get_op_info()
 
 
-@op_info_register(space_to_batch_op_info)
+@op_info_register(_space_to_batch_ds_op_info)
 def _space_to_batch_ds_tbe():
     """SpaceToBatch TBE register"""
     return

@@ -5175,19 +5175,11 @@ class SpaceToBatch(Primitive):
         """Initialize SpaceToBatch"""
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")
-        print("block_size的类型是")
-        print(type(block_size))
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
-        # validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
-        # for elem in itertools.chain(*paddings):
-        #     validator.check_non_negative_int(elem, 'paddings element', self.name)
-        #     validator.check_value_type('paddings element', elem, [int], self.name)
-        self.paddings = paddings
-        print("测试Python侧的代码有没有跑通")
 
-class SpaceToBatchDynamic(Primitive):
+class DynamicSpaceToBatch(Primitive):
     r"""
     Divides spatial dimensions into blocks and combines the block size with the original batch.
 
