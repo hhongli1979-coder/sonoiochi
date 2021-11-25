@@ -511,12 +511,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "The func value: " << func->ToString();
-  if (func->tracking_id() != nullptr) {
-    MS_LOG(DEBUG) << "The tracking_id: " << func->tracking_id()->DebugString();
-  }
-
-  if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
-      func->isa<abstract::FuncGraphAbstractClosure>()) {
+  if (func->isa<abstract::MetaFuncGraphAbstractClosure>() || func->isa<abstract::FuncGraphAbstractClosure>()) {
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
@@ -526,7 +521,6 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
 
   AbstractFunctionPtr func_generic = func->Copy();
-  func_generic->set_tracking_id(nullptr);
   EvaluatorPtr eval = _GetEvaluatorFor(func_generic);
   auto tracked_eval = std::make_shared<TrackedEvaluator>(eval);
   evaluators_[func] = tracked_eval;
@@ -1002,7 +996,7 @@ abstract::AbstractBasePtr MakeAbstractClosure(const FuncGraphPtr &func_graph,
   if (temp_context == nullptr) {
     temp_context = abstract::AnalysisContext::DummyContext();
   }
-  return std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context, anf_node);
+  return std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context);
 }
 
 abstract::AbstractBasePtr MakeAbstractClosure(const MetaFuncGraphPtr &meta_func_graph, const AnfNodePtr &anf_node) {
@@ -1010,14 +1004,13 @@ abstract::AbstractBasePtr MakeAbstractClosure(const MetaFuncGraphPtr &meta_func_
   if (anf_node == nullptr) {
     meta_func_graph_fn = std::make_shared<abstract::MetaFuncGraphAbstractClosure>(meta_func_graph);
   } else {
-    meta_func_graph_fn =
-      std::make_shared<abstract::MetaFuncGraphAbstractClosure>(meta_func_graph, anf_node, anf_node->scope());
+    meta_func_graph_fn = std::make_shared<abstract::MetaFuncGraphAbstractClosure>(meta_func_graph, anf_node->scope());
   }
   return meta_func_graph_fn;
 }
 
 abstract::AbstractBasePtr MakeAbstractClosure(const PrimitivePtr &primitive, const AnfNodePtr &anf_node) {
-  auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(primitive, anf_node);
+  auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(primitive);
   return prim_func;
 }
 

@@ -30,8 +30,13 @@
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
 
+
 namespace mindspore {
 namespace abstract {
+namespace {
+constexpr auto kSpecializerNullError = "Specializer should not be null";
+}
+
 namespace {
 inline AbstractBasePtr GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
@@ -78,7 +83,6 @@ FuncGraphPtr ProgramSpecializer::SpecializeFuncGraph(const FuncGraphPtr &fg, con
     MS_EXCEPTION_IF_NULL(iter->second);
     return iter->second->specialized_func_graph();
   }
-
   std::shared_ptr<FuncGraphSpecializer> fg_spec = std::make_shared<FuncGraphSpecializer>(this, fg, context);
   FuncGraphPtr fg2 = fg_spec->specialized_func_graph();
   specializations_[context->SpecializeKey()] = fg_spec;
@@ -92,9 +96,6 @@ std::shared_ptr<FuncGraphSpecializer> ProgramSpecializer::GetFuncGraphSpecialize
   if (iter != specializations_.end()) {
     return iter->second;
   }
-  if (context->func_graph() != nullptr) {
-    MS_LOG(EXCEPTION) << "Specialize inner error";
-  }
   return nullptr;
 }
 
@@ -107,12 +108,15 @@ FuncGraphSpecializer::FuncGraphSpecializer(ProgramSpecializer *const s, const Fu
                                            const AnalysisContextPtr &context)
     : specializer_(s), func_graph_(fg), context_(context) {
   parent_ = s->GetFuncGraphSpecializer(context->parent());
+  if (parent_ == nullptr && context->parent()->func_graph() != nullptr) {  // If context's not dummy context.
+    MS_LOG(EXCEPTION) << "Parent func graph should be handled in advance, fg: " << fg->ToString()
+                      << ", context: " << context->ToString() << ", parent context: " << context->parent()->ToString();
+  }
   engine_ = s->engine();
   cloner_ = SpecializerClone(fg, std::make_shared<TraceSpecialize>(GetNextCounter()));
   specialized_func_graph_ = cloner_->cloned_func_graphs().find(fg)->second;
-  todo_.push_back(fg->get_return());
-  auto ps = fg->parameters();
-  (void)todo_.insert(todo_.end(), ps.begin(), ps.end());
+  AddTodoItem(fg->get_return());
+  AddTodoItem(fg->parameters());
 }
 
 AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &node) {
@@ -196,20 +200,28 @@ std::shared_ptr<FuncGraphSpecializer> FuncGraphSpecializer::GetTopSpecializer(co
   while (fg != specializer->func_graph_) {
     if (specializer->parent_ == nullptr && node->isa<Parameter>()) {
       // If `parent_` is null and forwarded `node` is a Parameter, we'll try to use top func graph as parent.
-      MS_EXCEPTION_IF_NULL(specializer_->top_context());
-      if (specializer_->top_context()->func_graph() == fg) {  // `fg` is top func graph.
-        specializer = specializer_->GetFuncGraphSpecializer(specializer_->top_context());
-        MS_LOG(INFO) << "Used top func graph specializer as parent for "
+      auto &top_context = specializer_->top_context();
+      MS_EXCEPTION_IF_NULL(top_context);
+      if (top_context->func_graph() == fg) {  // `fg` is top func graph.
+        MS_LOG(DEBUG) << "Used top func graph specializer as parent for "
                      << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << ", node: " << node->DebugString()
                      << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
-        MS_EXCEPTION_IF_NULL(specializer);
-        break;
+        specializer = specializer_->GetFuncGraphSpecializer(top_context);
+        if (specializer == nullptr) {
+          MS_LOG(EXCEPTION) << "Specializer must not be null, node: " << node->DebugString()
+                            << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+        }
+      } else {
+        MS_LOG(INFO) << "Used current specializer, fg: " << fg->ToString() << ", current fg: "
+                     << specializer->func_graph_->ToString() << ", top fg: " << top_context->func_graph()->ToString();
       }
+      break;
     } else {
       specializer = specializer->parent_;
     }
     if (specializer == nullptr) {
-      MS_LOG(EXCEPTION) << "`specializer` should not be null, node: " << node->DebugString()
+      constexpr auto recursive_level = 2;
+      MS_LOG(EXCEPTION) << kSpecializerNullError << ", node: " << node->DebugString(recursive_level)
                         << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info()) << ".\n"
                         << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
                         << " has no parent context? At least not " << fg->ToString();
@@ -236,11 +248,12 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
+  MS_LOG(DEBUG) << "First pass, func_graph_: " << func_graph_->ToString() << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
   while (todo_.size()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
     if (node->func_graph() == nullptr) {
-      // do nothing for ValueNode
+      // Do nothing for ValueNode.
       continue;
     }
     if (node->func_graph() != func_graph_) {
@@ -248,19 +261,20 @@ void FuncGraphSpecializer::FirstPass() {
       if (parent_ != nullptr) {
         parent = parent_;
       } else if (specializer_->top_context()->func_graph() == node->func_graph() && node->isa<Parameter>()) {
-        // If `parent_` is null and forwarded `node` is a Parameter, we'll try to use top func graph as parent.
-        parent = specializer_->GetFuncGraphSpecializer(specializer_->top_context());
         MS_LOG(INFO) << "Used top func graph specializer as parent for " << func_graph_->ToString()
                      << ", node: " << node->DebugString() << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+        // If `parent_` is null and forwarded `node` is a Parameter, we'll try to use top func graph as parent.
+        parent = specializer_->GetFuncGraphSpecializer(specializer_->top_context());
       }
       if (parent == nullptr) {
-        MS_LOG(EXCEPTION) << "Parent must not null, node: " << node->DebugString()
+        MS_LOG(EXCEPTION) << "Parent must not be null, node: " << node->DebugString()
                           << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
       }
       parent->AddTodoItem(node);
       parent->FirstPass();
       AnfNodePtr new_node = parent->GetReplicatedNode(node);
-      if (node->isa<CNode>()) {
+      if (new_node->isa<CNode>()) {
+        MS_LOG(DEBUG) << "First pass, new_node: " << new_node->DebugString(2) << ", node: " << node->DebugString(2);
         parent->ProcessCNode(new_node->cast<CNodePtr>());
       }
       continue;
@@ -275,6 +289,7 @@ void FuncGraphSpecializer::FirstPass() {
 
 // Specialize CNode in func graphs
 void FuncGraphSpecializer::SecondPass() {
+  MS_LOG(DEBUG) << "Second pass, func_graph_: " << func_graph_->ToString() << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
   for (auto &cnode : BroadFirstSearchGraphCNodes(specialized_func_graph_->return_node())) {
     ProcessCNode(cnode);
   }
@@ -300,7 +315,6 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       partial_abstract->set_node(new_node);
     }
   }
-
   MS_LOG(DEBUG) << "Set new_node: " << new_node->ToString() << ", abstract as: " << new_node->abstract()->ToString();
 
   if (node->isa<CNode>()) {
@@ -320,7 +334,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       if (replace_node == nullptr) {
         replace_node = BuildReplacedNode(iconf);
         replace_node->set_abstract(ival);
-        MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
+        MS_LOG(DEBUG) << "Set replaced: " << replace_node->DebugString() << ", to abstract: " << ival->ToString();
       } else {
         MS_LOG(DEBUG) << "Build possible value node for node: " << node_input->DebugString()
                       << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->ToString();
@@ -336,7 +350,6 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
 
 AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
-
   auto conf_iter = engine_->anfnode_config_map().find(conf);
   AnfNodeConfigPtr new_conf = conf;
   while (conf_iter != engine_->anfnode_config_map().end()) {
@@ -378,7 +391,7 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
     }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
   }
-  todo_.push_back(new_conf->node());
+  AddTodoItem(new_conf->node());
   auto repl = GetReplicatedNode(new_conf->node());
   if (repl->func_graph()) {
     MS_LOG(DEBUG) << "Set repl: graph(" << repl->func_graph()->ToString() << "), node:" << repl->DebugString()
@@ -394,7 +407,7 @@ namespace {
 const StringImmPtr kDeadNode = std::make_shared<StringImm>(kDeadNodeName);
 const StringImmPtr kPolyNode = std::make_shared<StringImm>(kPolyNodeName);
 
-inline bool CanSpecializeNode(const AnfNodePtr &node) {
+inline bool CanSpecializeValueNode(const AnfNodePtr &node) {
   if (IsValueNode<FuncGraph>(node) || IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
     return true;
   }
@@ -402,35 +415,37 @@ inline bool CanSpecializeNode(const AnfNodePtr &node) {
 }
 }  // namespace
 
-AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const AnfNodePtr &node, const AbstractBasePtr &abs,
+AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const AnfNodePtr &func, const AbstractBasePtr &abs,
                                                       const AbstractBasePtrList &argvals) {
   MS_EXCEPTION_IF_NULL(abs);
-  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr real_a = dyn_cast<AbstractFunction>(abs);
   MS_EXCEPTION_IF_NULL(real_a);
 
-  AbstractFunctionPtr func = real_a->GetUnique();
+  AbstractFunctionPtr func_abs = real_a->GetUnique();
   SpecializeStatusCode errcode;
-  ScopeGuard scope_guard(node->scope());
-  AnfNodePtr repl = BuildSpecializedNodeInner(node, abs, func, argvals, &errcode);
+  ScopeGuard scope_guard(func->scope());
+  AnfNodePtr repl = BuildSpecializedNodeInner(func, abs, func_abs, argvals, &errcode);
   if (repl == nullptr) {
-    if (errcode == kSpecializeFindUniqueArgvalDead) {
-      const auto error_dead_node = std::make_shared<AbstractError>(kDeadNode, node);
+    if (errcode == kSpecializeDead) {
+      const auto error_dead_node = std::make_shared<AbstractError>(kDeadNode, func);
       repl = BuildValueNode(kDeadNode, error_dead_node);
-      MS_LOG(DEBUG) << "DEAD for node: " << node->DebugString() << ", abstract: " << abs->ToString();
-    } else if (errcode == kSpecializeFindUniqueArgvalPoly) {
-      const auto error_poly_node = std::make_shared<AbstractError>(kPolyNode, node);
+      constexpr auto recursive_level = 2;
+      MS_LOG(INFO) << "DEAD for node: " << func->DebugString(recursive_level) << ", abstract: " << abs->ToString();
+    } else if (errcode == kSpecializePoly) {
+      const auto error_poly_node = std::make_shared<AbstractError>(kPolyNode, func);
       repl = BuildValueNode(kPolyNode, error_poly_node);
-      MS_LOG(DEBUG) << "POLY for node: " << node->DebugString() << ", abstract: " << abs->ToString();
+      constexpr auto recursive_level = 2;
+      MS_LOG(INFO) << "POLY for node: " << func->DebugString(recursive_level) << ", abstract: " << abs->ToString();
     } else {
-      MS_LOG(EXCEPTION) << "Failed to build specialized node, node: " << node->DebugString()
+      MS_LOG(EXCEPTION) << "Failed to build specialized node, node: " << func->DebugString()
                         << ", abstract: " << abs->ToString();
     }
   }
 
   // Set the flag, so this MetaFuncGraph will be Re-AutoMonaded.
-  MS_EXCEPTION_IF_NULL(func);
-  if (func->isa<MetaFuncGraphAbstractClosure>()) {
+  MS_EXCEPTION_IF_NULL(func_abs);
+  if (func_abs->isa<MetaFuncGraphAbstractClosure>()) {
     auto specialized_fg = GetValueNode<FuncGraphPtr>(repl);
     if (specialized_fg != nullptr && (argvals.size() > 1) && argvals.back() != nullptr &&
         argvals.back()->isa<AbstractUMonad>()) {
@@ -440,26 +455,26 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const AnfNodePtr &node, co
   return repl;
 }
 
-AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &node, const AbstractBasePtr &abs,
-                                                           const AbstractFunctionPtr &func,
+AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &func, const AbstractBasePtr &abs,
+                                                           const AbstractFunctionPtr &func_abs,
                                                            const AbstractBasePtrList &args,
                                                            SpecializeStatusCode *errcode) {
   MS_EXCEPTION_IF_NULL(abs);
-  MS_EXCEPTION_IF_NULL(func);
+  MS_EXCEPTION_IF_NULL(func_abs);
   MS_EXCEPTION_IF_NULL(errcode);
   *errcode = kSpecializeSuccess;
 
-  auto real_func = dyn_cast<TypedPrimitiveAbstractClosure>(func);
+  auto real_func = dyn_cast<TypedPrimitiveAbstractClosure>(func_abs);
   if (real_func != nullptr) {
     return BuildValueNode(real_func->prim(), abs);
   }
 
-  EvaluatorPtr eval = engine_->GetEvaluatorFor(func);
+  EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
   MS_EXCEPTION_IF_NULL(eval);
   AbstractBasePtrList argvals = eval->NormalizeArgs(args);
 
   std::pair<AbstractBasePtrList, AbstractBasePtr> result;
-  SpecializeStatusCode status = FindUniqueArgvals(func, eval, argvals, &result);
+  SpecializeStatusCode status = AcquireUniqueEvalVal(func_abs, eval, argvals, &result);
   if (status != kSpecializeSuccess) {
     *errcode = status;
     return nullptr;
@@ -467,29 +482,30 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   argvals = result.first;
   AbstractBasePtr unique_output = result.second;
 
-  auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func);
+  auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func_abs);
   if (prim_func != nullptr) {
     auto type_func = std::make_shared<TypedPrimitiveAbstractClosure>(prim_func->prim(), argvals, unique_output);
     return BuildValueNode(prim_func->prim(), type_func);
   }
 
   if (!eval->isa<BaseFuncGraphEvaluator>()) {
-    MS_LOG(EXCEPTION) << "Eval is not BaseGraphEvaluator, but " << eval->ToString();
+    MS_LOG(EXCEPTION) << "Expect the eval is a BaseGraphEvaluator, but got " << eval->ToString()
+                      << ", func: " << func->DebugString() << ", abs: " << func_abs->ToString() << ", args: " << args;
   }
   auto real_eval = dyn_cast<BaseFuncGraphEvaluator>(eval);
 
-  if (func->context() == nullptr) {
+  if (func_abs->context() == nullptr) {
     MS_LOG(EXCEPTION) << "Func context is nullptr NodeInfo: " << trace::GetDebugInfo(func_graph_->debug_info());
   }
   AnalysisContextPtr context = MakeContext(engine_, real_eval, argvals);
   MS_LOG(DEBUG) << "Specialize function graph: " << context->func_graph()->ToString() << ", args: " << argvals.size()
-                << ", graph: " << context->func_graph()->get_return()->DebugString();
+                << ", func: " << func->DebugString(2);
   MS_EXCEPTION_IF_NULL(context->func_graph());
   if (context->func_graph()->stub()) {
     MS_LOG(DEBUG) << "Specialize stub function graph, return the original node: " << context->func_graph()->ToString()
                   << ", args: " << argvals.size() << ", graph: " << context->func_graph()->get_return()->DebugString()
-                  << ", " << node->ToString();
-    return node;
+                  << ", " << func->ToString();
+    return func;
   }
   FuncGraphPtr v = specializer_->SpecializeFuncGraph(context->func_graph(), context);
   MS_EXCEPTION_IF_NULL(v);
@@ -507,18 +523,19 @@ AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &en
   return new_context;
 }
 
-AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &new_node) {
-  MS_EXCEPTION_IF_NULL(new_node);
-  auto new_inputs = new_node->inputs();
+AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterForPartial(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto new_inputs = node->inputs();
   if (new_inputs.empty()) {
     MS_LOG(EXCEPTION) << "inputs can't be empty.";
   }
   AnfNodePtr func = new_inputs[0];
-  MS_EXCEPTION_IF_NULL(new_inputs[0]);
-  AbstractBasePtr fnval = new_inputs[0]->abstract();
+  MS_EXCEPTION_IF_NULL(func);
 
+  AbstractBasePtr fnval = func->abstract();
   AbstractBasePtrList args;
   auto backed_fnval = fnval;
+  MS_LOG(DEBUG) << "node: " << node->DebugString() << ", fnval: " << fnval->ToString();
   if (fnval->isa<PartialAbstractClosure>()) {
     auto partial_closure = dyn_cast<PartialAbstractClosure>(fnval);
     backed_fnval = partial_closure->fn();
@@ -527,38 +544,49 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &n
   std::transform(new_inputs.cbegin() + 1, new_inputs.cend(), std::back_inserter(args),
                  [](const AnfNodePtr &inp) { return inp->abstract(); });
 
-  ScopeGuard scope_guard(new_node->scope());
-
+  ScopeGuard scope_guard(node->scope());
   auto specialized_node = BuildSpecializedNode(func, backed_fnval, args);
-  auto wrapped_node = specialized_node;
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  auto wrapped_node = RebuildPartialCNode(node->func_graph(), fnval, specialized_node);
+  if (wrapped_node == nullptr) {
+    wrapped_node = specialized_node;
+  }
+  return wrapped_node;
+}
+
+AnfNodePtr FuncGraphSpecializer::RebuildPartialCNode(const FuncGraphPtr &func_graph, const AbstractBasePtr &fnval,
+                                                     const AnfNodePtr &specialized_node) {
+  AnfNodePtr wrapped_node = nullptr;
   if (fnval->isa<PartialAbstractClosure>()) {
     auto partial_closure = dyn_cast<PartialAbstractClosure>(fnval);
     AnfNodePtrList partial_node_list = {BuildValueNode(prim::kPrimPartial, FromValueInside(prim::kPrimPartial)),
                                         specialized_node};
-    auto anf_node = partial_closure->node();
-    if (!anf_node->isa<CNode>()) {
-      MS_LOG(EXCEPTION) << "Must be cnode, but " << anf_node->DebugString();
+    auto from_cnode = dyn_cast<CNode>(partial_closure->node());
+    if (from_cnode == nullptr) {
+      MS_LOG(EXCEPTION) << "Expect a CNode, but got " << partial_closure->node()->DebugString();
     }
-    auto cnode = anf_node->cast<CNodePtr>();
-    if (cnode->size() != partial_closure->args().size() + 2) {
-      MS_LOG(EXCEPTION) << "Size of cnode: " << cnode->DebugString()
+    constexpr auto partial_and_fn_size = 2;
+    if (from_cnode->size() != partial_closure->args().size() + partial_and_fn_size) {
+      MS_LOG(EXCEPTION) << "Size of cnode: " << from_cnode->DebugString()
                         << " is not equal to 2 added to size of args: " << mindspore::ToString(partial_closure->args());
     }
+    MS_LOG(DEBUG) << "from_cnode: " << from_cnode->DebugString();
     auto attrs = std::make_shared<AttrValueMap>();
     for (size_t i = 0; i < partial_closure->args().size(); i++) {
-      auto old_node = cnode->input(i + 2);
+      auto old_node = from_cnode->input(i + 2);
       auto possibile_value_node = BuildPossibleValueNode(old_node, partial_closure->args()[i], attrs);
       if (possibile_value_node != nullptr) {
+        MS_LOG(DEBUG) << "Convert " << old_node->DebugString() << " --> " << possibile_value_node->DebugString();
         partial_node_list.push_back(possibile_value_node);
       } else {
         if (!(old_node->isa<CNode>() || old_node->isa<Parameter>())) {
           MS_LOG(EXCEPTION) << "Old node should be CNode or Parameter, but " << old_node->ToString();
         }
+        MS_LOG(DEBUG) << "Not convert " << old_node->DebugString();
         partial_node_list.push_back(old_node);
       }
     }
-    MS_EXCEPTION_IF_NULL(new_node->func_graph());
-    wrapped_node = new_node->func_graph()->NewCNode(std::move(partial_node_list));
+    wrapped_node = func_graph->NewCNode(std::move(partial_node_list));
     wrapped_node->set_abstract(partial_closure);
   }
   return wrapped_node;
@@ -629,18 +657,89 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   return std::make_pair(AbstractBasePtrList(), nullptr);
 }
 
-void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
-  MS_EXCEPTION_IF_NULL(new_node);
-  if (specializer_->seen().count(new_node) > 0) {
+// Tranverse itself and all children func graph, then replace their FV nodes with parent's.
+void FuncGraphSpecializer::ReplaceClonedFvNodes(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "Handle POLY func graph: " << func_graph->ToString();
+  ReplaceFvWithParentClonedNodes(func_graph);
+  for (auto fg : func_graph->func_graphs_used_total()) {
+    ReplaceFvWithParentClonedNodes(fg);
+  }
+}
+
+// Replace FV node in func graph with parent's.
+void FuncGraphSpecializer::ReplaceFvWithParentClonedNodes(const FuncGraphPtr &func_graph) {
+  auto replace_fv_handler = [this, &func_graph](const AnfNodePtr &node) -> AnfNodePtr {
+    MS_LOG(DEBUG) << "Handle node: " << node->DebugString();
+    if (node->func_graph() != nullptr && node->func_graph() != func_graph) {
+      AnfNodePtr repl = nullptr;
+      try {
+        repl = GetReplicatedNode(node);
+      } catch (std::exception &e) {
+        std::string ex_str = e.what();
+        MS_LOG(DEBUG) << "ex_str: " << ex_str;
+        // Ignore the specializer null exception and keep replacing.
+        if (ex_str.find(kSpecializerNullError) != ex_str.npos) {
+          return nullptr;
+        }
+        std::rethrow_exception(std::current_exception());
+      }
+      if (repl != node) {
+        MS_LOG(DEBUG) << func_graph->ToString() << ", Replace " << node->DebugString() << " with "
+                      << repl->DebugString();
+        return repl;
+      }
+    }
+    return nullptr;
+  };
+  auto replace_cnode_inputs_handler = [&replace_fv_handler](const CNodePtr& cnode) {
+    auto inputs = cnode->inputs();
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto res = replace_fv_handler(inputs[i]);
+      if (res != nullptr) {
+        inputs[i] = res;
+      }
+    }
+    cnode->set_inputs(inputs);
+  };
+
+  MS_LOG(DEBUG) << "To handle " << func_graph->ToString();
+  auto seen = NewSeenGeneration();
+  // for (auto &cnode : BroadFirstSearchGraphCNodes(func_graph->return_node())) {
+  //   if (cnode->seen_ == seen) {
+  //     continue;
+  //   }
+  //   cnode->seen_ = seen;
+  //   replace_cnode_inputs_handler(cnode);
+  // }
+
+  // There's node that maybe used as FV in child graph, so not search nodes by its return node.
+  auto &nodes = func_graph->nodes();
+  for (auto node : nodes) {
+    if (node->seen_ == seen) {
+      continue;
+    }
+    node->seen_ = seen;
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode != nullptr) {
+      replace_cnode_inputs_handler(cnode);
+    }
+  }
+}
+
+void FuncGraphSpecializer::ProcessCNode(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (specializer_->seen().count(node) > 0) {
     return;
   }
-  specializer_->AddSeen(new_node);
-  auto new_inputs = new_node->inputs();
+  specializer_->AddSeen(node);
+  auto new_inputs = node->inputs();
   if (new_inputs.empty()) {
     MS_LOG(EXCEPTION) << "Inputs of CNode is empty";
   }
   AnfNodePtr func = new_inputs[0];
   MS_EXCEPTION_IF_NULL(func);
+  constexpr auto recursive_level = 2;
+  MS_LOG(DEBUG) << "Handle node: " << node->DebugString(recursive_level);
 
   // First element is func so arg start from 1
   std::vector<AnfNodePtr> args(new_inputs.begin() + 1, new_inputs.end());
@@ -655,56 +754,61 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   new_inputs = args;
   (void)new_inputs.insert(new_inputs.begin(), func);
 
-  AbstractBasePtrList argvals;
-  MS_EXCEPTION_IF_NULL(new_inputs[0]);
-  AbstractBasePtr fnval = new_inputs[0]->abstract();
-  MS_LOG(DEBUG) << "The new_inputs[0] node: pointer: " << new_inputs[0]->ToString() << ", "
-                << new_inputs[0]->DebugString() << ", abstract: " << new_inputs[0]->abstract()->ToString();
-
-  // First element is func so function arguments start from 1
-  for (size_t i = 1; i < new_inputs.size(); ++i) {
-    argvals.push_back(new_inputs[i]->abstract());
-    MS_LOG(DEBUG) << "The new_inputs[" << i << "] node: pointer: " << new_inputs[i]->ToString() << ", "
-                  << new_inputs[i]->DebugString() << ", abstract: " << new_inputs[i]->abstract()->ToString();
-  }
-
-  if (!func->isa<ValueNode>()) {
-    MS_LOG(DEBUG) << func->abstract()->type_name() << " | " << func->abstract()->ToString();
-    if (func->abstract()->isa<AbstractFunction>() && !func->abstract()->isa<AbstractFuncUnion>()) {
-      auto func_abs = func->abstract()->cast<AbstractFunctionPtr>();
-      EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
-      std::pair<AbstractBasePtrList, AbstractBasePtr> result;
-      AbstractBasePtrList empty_args;
-      auto status = FindUniqueArgvals(func_abs, eval, empty_args, &result);
-      MS_LOG(DEBUG) << "FindUniqueArgvals return status: " << status;
-      // if a node is a poly node, or an input parameter is a PartialAbstractClosure, expand it early
-      MS_EXCEPTION_IF_NULL(func->func_graph());
-      if (status == kSpecializeFindUniqueArgvalPoly ||
-          (func->isa<Parameter>() && func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER))) {
-        auto wrapped_node = BuildSpecializedParameterNode(new_node);
-        new_inputs[0] = wrapped_node;
-      }
+  // We deal with the Partial closure ahead.
+  if (!func->isa<ValueNode>() && func->abstract()->isa<PartialAbstractClosure>()) {
+    MS_LOG(DEBUG) << "Handle Partial closure, " << func->abstract()->ToString();
+    auto func_abs = func->abstract()->cast<AbstractFunctionPtr>();
+    EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
+    std::pair<AbstractBasePtrList, AbstractBasePtr> result;
+    AbstractBasePtrList empty_args;
+    auto status = AcquireUniqueEvalVal(func_abs, eval, empty_args, &result);
+    MS_LOG(DEBUG) << "Poly: " << (status == kSpecializePoly) << ", func: " << func->type_name() << ", "
+                  << func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER);
+    if (status == kSpecializePoly ||
+        (func->isa<Parameter>() && func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER))) {
+      auto wrapped_node = BuildSpecializedParameterForPartial(node);
+      MS_LOG(INFO) << "Partial closure is handled, wrapped_node: " << wrapped_node->DebugString(recursive_level);
+      new_inputs[0] = wrapped_node;
     }
   }
 
-  if (CanSpecializeNode(func)) {
-    // for primitive node, we build the primitive node with inferred attributes in the first pass
-    // so we do not build replaced node again here in second pass
+  // Specialize the function, aka inputs[0].
+  if (CanSpecializeValueNode(func)) {
+    // For primitive node, we build the primitive node with inferred attributes in the first pass,
+    // so we do not build replaced node again here in second pass.
     if (IsValueNode<Primitive>(func)) {
       new_inputs[0] = func;
     } else {
+      AbstractBasePtrList argvals;
+      AbstractBasePtr fnval = new_inputs[0]->abstract();
+      // First element is function, so the arguments start from 1.
+      for (size_t i = 1; i < new_inputs.size(); ++i) {
+        argvals.push_back(new_inputs[i]->abstract());
+      }
       new_inputs[0] = BuildSpecializedNode(func, fnval, argvals);
+      MS_LOG(DEBUG) << "Specalize func: " << func->type_name() << "/" << func->DebugString(recursive_level)
+                    << ", new_func: " << new_inputs[0]->DebugString(recursive_level);
     }
   }
 
-  for (size_t i = 0; i < argvals.size();) {
-    size_t next = i + 1;
-    if (CanSpecializeNode(args[i])) {
-      new_inputs[next] = BuildSpecializedNode(args[i], argvals[i], std::vector<AbstractBasePtr>{});
+  // Specialize the arguments, except inputs[0].
+  for (size_t i = 1; i < new_inputs.size(); ++i) {
+    auto &old_node = new_inputs[i];
+    if (CanSpecializeValueNode(old_node)) {
+      auto new_node = BuildSpecializedNode(old_node, old_node->abstract(), std::vector<AbstractBasePtr>{});
+      MS_EXCEPTION_IF_NULL(new_node);
+      MS_LOG(DEBUG) << "Specalize arg[" << i << "]: " << old_node->DebugString(recursive_level)
+                    << ", new_node: " << new_node->DebugString(recursive_level);
+      if (!IsValueNode<FuncGraph>(old_node) || !new_node->isa<ValueNode>() || GetValueNode(new_node) != kPolyNode) {
+        new_inputs[i] = new_node;
+      } else {
+        MS_LOG(ERROR) << "The input " << i << " func graph is POLY, keep original one: "
+                      << old_node->DebugString(recursive_level) << ", node: " << node->DebugString(recursive_level);
+        ReplaceClonedFvNodes(GetValueNode<FuncGraphPtr>(old_node));  // It's FuncGraph definitely.
+      }
     }
-    i = next;
   }
-  new_node->set_inputs(new_inputs);
+  node->set_inputs(new_inputs);
 }
 
 namespace {
@@ -714,7 +818,7 @@ void DumpEvaluatorCache(const EvaluatorCacheMgrPtr &evaluator_cache_mgr, const A
   int64_t i = 0;
   const EvalResultCache &map = evaluator_cache_mgr->GetCache();
   for (const auto &item : map) {
-    MS_LOG(DEBUG) << "evaluator_cache[" << i++ << "]: " << item.first;
+    MS_LOG(DEBUG) << "\tevaluator_cache[" << i++ << "]: " << item.first;
   }
 }
 
@@ -739,18 +843,24 @@ bool IsPolyFunc(const AbstractFunctionPtr &func, const AbstractBasePtrList &argv
 }
 }  // end anonymous namespace
 
-SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunctionPtr &func, const EvaluatorPtr &eval,
-                                                             const AbstractBasePtrList &argvals,
-                                                             std::pair<AbstractBasePtrList, AbstractBasePtr> *result) {
+// Firstly to find the evalated value for args.
+// If found for the specific args, return it.
+// If args is empty or not found, start checking all condidate evaluated result:
+// - If one once choice, return it.
+// - If meet polymorphism, try to build once with broaded args.
+SpecializeStatusCode FuncGraphSpecializer::AcquireUniqueEvalVal(const AbstractFunctionPtr &func,
+                                                                const EvaluatorPtr &eval,
+                                                                const AbstractBasePtrList &argvals,
+                                                                std::pair<AbstractBasePtrList, AbstractBasePtr> *res) {
   MS_EXCEPTION_IF_NULL(func);
   MS_EXCEPTION_IF_NULL(eval);
-  MS_EXCEPTION_IF_NULL(result);
+  MS_EXCEPTION_IF_NULL(res);
 
   EvaluatorCacheMgrPtr evaluator_cache_mgr = eval->evaluator_cache_mgr();
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr);
   auto data = evaluator_cache_mgr->GetValue(argvals);
   if (data != nullptr) {
-    *result = std::make_pair(argvals, data->abstract());
+    *res = std::make_pair(argvals, data->abstract());
     return kSpecializeSuccess;
   }
   DumpEvaluatorCache(evaluator_cache_mgr, argvals);
@@ -760,31 +870,33 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   const EvalResultCache &choices = cache->GetCache();
   if (choices.get(argvals) != nullptr) {
     MS_EXCEPTION_IF_NULL(cache->GetValue(argvals));
-    *result = std::make_pair(argvals, cache->GetValue(argvals)->abstract());
+    *res = std::make_pair(argvals, cache->GetValue(argvals)->abstract());
     return kSpecializeSuccess;
   } else if (choices.size() == 1) {
     MS_LOG(DEBUG) << "Evaluator cache has a single item, just use it.";
     MS_EXCEPTION_IF_NULL(choices.begin()->second);
-    *result = std::make_pair(choices.begin()->first, choices.begin()->second->abstract());
+    *res = std::make_pair(choices.begin()->first, choices.begin()->second->abstract());
     return kSpecializeSuccess;
   } else if (choices.empty()) {
     MS_LOG(DEBUG) << "Find DEAD code, it may be optimized in later phase " << func->ToString() << " | "
                   << func->type_name();
-    return kSpecializeFindUniqueArgvalDead;
+    return kSpecializeDead;
   } else {
     if (IsPolyFunc(func, argvals)) {
-      return kSpecializeFindUniqueArgvalPoly;
+      return kSpecializePoly;
     }
-
-    MS_LOG(DEBUG) << "Try to find generalized argvals.";
-    *result = BuildFromBroadedArgsVal(eval);
-    if (!result->first.empty()) {
+    *res = BuildFromBroadedArgsVal(eval);
+    if (!res->first.empty()) {
+      MS_LOG(DEBUG) << "Build for generalized argvals successfully.";
       return kSpecializeSuccess;
     }
-    MS_LOG(DEBUG) << "Find POLY code, it may be unused code or unresolved polymorphism.";
-    return kSpecializeFindUniqueArgvalPoly;
+    MS_LOG(DEBUG) << "Find POLY code, it may be unused code or unresolved polymorphism, "
+                  << "func: " << func->ToString() << ", choices.size: " << choices.size()
+                  << ", argvals.size: " << argvals.size();
+    return kSpecializePoly;
   }
 }
+
 static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, const AttrValueMapPtr &attrs) {
   MS_EXCEPTION_IF_NULL(prim);
   auto &prim_attrs = prim->attrs();
@@ -827,7 +939,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     ValuePtr value = nullptr;
     if (abs->isa<PrimitiveAbstractClosure>()) {
       auto real_fn = dyn_cast<PrimitiveAbstractClosure>(abs);
-      // for primitive, check if the attribute is the same with cnode inferred attribute, if not, clone a new one
+      // For primitive, check if the attribute is the same with cnode inferred attribute, if not, clone a new one
       if (attrs != nullptr) {
         value = BuildPrimtiveValueWithAttributes(real_fn->prim(), attrs);
       } else {
@@ -854,7 +966,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (val->isa<AnyValue>()) {
       return nullptr;
     }
-    // keep primitive 'depend' not to be optimized
+    // Keep primitive 'depend' not to be optimized
     if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
       return nullptr;
     }

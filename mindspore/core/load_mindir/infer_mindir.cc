@@ -414,10 +414,10 @@ void MindIREngine::InferValueNode(const AnfNodePtr &node) {
   if (value->isa<FuncGraph>()) {
     auto func_graph = value->cast<FuncGraphPtr>();
     auto temp_context = abstract::AnalysisContext::DummyContext();
-    result = std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context, node);
+    result = std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context);
   } else if (value->isa<Primitive>()) {
     auto prim = value->cast<PrimitivePtr>();
-    result = std::make_shared<abstract::PrimitiveAbstractClosure>(prim, node);
+    result = std::make_shared<abstract::PrimitiveAbstractClosure>(prim);
   } else {
     result = value->ToAbstract();
   }

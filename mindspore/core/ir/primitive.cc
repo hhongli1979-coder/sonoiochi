@@ -57,7 +57,7 @@ Primitive::Primitive(const Primitive &prim)
       id_(prim.id_) {}
 
 abstract::AbstractBasePtr Primitive::ToAbstract() {
-  return std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>(), nullptr);
+  return std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>());
 }
 
 bool Primitive::operator==(const Value &other) const {

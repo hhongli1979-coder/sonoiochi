@@ -92,7 +92,7 @@ TEST_F(TestData, test_build_type) {
   AbstractBasePtr s2 = FromValue(static_cast<int64_t>(2), false);
   ASSERT_TRUE(Int(64) == *s1->BuildType());
 
-  AbstractFunctionPtr f1 = std::make_shared<PrimitiveAbstractClosure>(nullptr, nullptr);
+  AbstractFunctionPtr f1 = std::make_shared<PrimitiveAbstractClosure>(nullptr);
   ASSERT_TRUE(Function() == *f1->BuildType());
 
   AbstractList l1 = AbstractList({s1, s2});
@@ -104,7 +104,7 @@ TEST_F(TestData, test_build_shape) {
   AbstractBasePtr s2 = FromValue(static_cast<int64_t>(2), false);
   ASSERT_TRUE(NoShape() == *s1->BuildShape());
 
-  AbstractFunctionPtr f1 = std::make_shared<PrimitiveAbstractClosure>(nullptr, nullptr);
+  AbstractFunctionPtr f1 = std::make_shared<PrimitiveAbstractClosure>(nullptr);
   ASSERT_TRUE(NoShape() == *f1->BuildShape());
 
   AbstractList l1 = AbstractList({s1, s2});

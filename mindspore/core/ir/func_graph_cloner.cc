@@ -394,15 +394,15 @@ void FilterMonadInput(const AnfNodePtrList &old_inputs, AnfNodePtrList *new_inpu
 // After lift, func_graph will not refer any free variable, so DummyContext is proper.
 AnfNodePtr BuildFuncGraphValueNode(const FuncGraphPtr &func_graph) {
   auto new_node = NewValueNode(func_graph);
-  auto abstract = std::make_shared<abstract::FuncGraphAbstractClosure>(
-    func_graph, abstract::AnalysisContext::DummyContext(), new_node);
+  auto abstract =
+    std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, abstract::AnalysisContext::DummyContext());
   new_node->set_abstract(abstract);
   return new_node;
 }
 
 AnfNodePtr BuildPrimitiveValueNode(const PrimitivePtr &primitive) {
   auto new_node = NewValueNode(primitive);
-  auto abstract = std::make_shared<abstract::PrimitiveAbstractClosure>(primitive, new_node);
+  auto abstract = std::make_shared<abstract::PrimitiveAbstractClosure>(primitive);
   new_node->set_abstract(abstract);
   return new_node;
 }

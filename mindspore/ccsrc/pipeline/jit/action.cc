@@ -963,6 +963,9 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &res) {
   HashCache hash_cache;
   HashValue hashes;
   for (const auto &value_pair : value_nodes) {
+    if (IsValueNode<FuncGraph>(value_pair.first)) {
+      continue;
+    }
     if (KeepValueNodeDuplication(value_pair.first, res)) {
       continue;
     }

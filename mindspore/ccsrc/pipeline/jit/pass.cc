@@ -635,6 +635,9 @@ bool RemoveValueNodeDuplicationsPass(const ResourcePtr &res) {
   for (auto &fg : manager->func_graphs()) {
     auto value_nodes = fg->value_nodes();
     for (const auto &value_pair : value_nodes) {
+      if (IsValueNode<FuncGraph>(value_pair.first)) {
+        continue;
+      }
       auto users = node_user_map[value_pair.first];
       // For data parallel with some parameters redundant, the allreduce will share the same value node
       // which will raise an error when do allreduce fusion, so the solution is to make the allreduce's value node

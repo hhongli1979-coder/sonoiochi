@@ -72,7 +72,7 @@ void FuncGraph::set_output(const AnfNodePtr &value, bool force_new_ret) {
 
   return_->set_abstract(value->abstract());
   AnfNodePtr input0 = return_->input(0);
-  auto f = std::make_shared<PrimitiveAbstractClosure>(prim::kPrimReturn, input0);
+  auto f = std::make_shared<PrimitiveAbstractClosure>(prim::kPrimReturn);
   input0->set_abstract(f);
 }
 
@@ -220,7 +220,7 @@ void FuncGraph::GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
     }
     auto default_value = specialized_graph->GetDefaultValueByName(param_name);
     if (default_value == nullptr) {
-      MS_LOG(EXCEPTION) << "Miss argument input for parameter:" << param_name;
+      MS_LOG(EXCEPTION) << "Miss argument input for parameter: " << param_name << " for " << specialized_graph;
     }
     MS_EXCEPTION_IF_NULL(repl_nodes);
     (void)repl_nodes->emplace(param_node, default_value);
