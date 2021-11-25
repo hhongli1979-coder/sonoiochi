@@ -25,11 +25,11 @@ _space_to_batch_ds_op_info = TBERegOp("DynamicSpaceToBatch") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
-    .attr("paddings", "required", "listListInt", "all") \
     .input(0, "x", False, "required", "all") \
+    .input(1, "paddings", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD, DataType.I32_Default, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.I64_Default, DataType.F32_5HD) \
     .get_op_info()
 
 
