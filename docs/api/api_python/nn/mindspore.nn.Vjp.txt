@@ -1,0 +1,26 @@
+Class mindspore.nn.Jvp(fn)
+
+    计算给定网络的向量雅可比积(vector-Jacobian product, VJP)。VJP对应反向模式自动微分。
+
+    参数：
+        network (Cell): 基于Cell的网络，用于接收Tensor输入并返回Tensor或者Tensor元组。
+
+    输入：
+        - **inputs** (Tensors) - `net`的输入，tuple或者list。
+        - **v** (Tensors or Tuple of Tensors) - 与雅可比矩阵点乘的向量，形状与`network`的输出一致。
+
+    输出：
+        2个Tensor或Tensor元组构成的元组。
+
+        - **net_output** (Tensors or Tuple of Tensors) - `network(inputs)`的结果。
+        - **vjp** (Tensors or Tuple of Tensors) - 向量雅可比积的结果。
+
+        示例：
+        >>> from mindspore.nn import Vjp
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y):
+        ...         return x**3 + y
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+        >>> output = Vjp(Net())(x, y, v)
