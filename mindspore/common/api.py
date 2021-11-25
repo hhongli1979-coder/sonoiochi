@@ -773,6 +773,17 @@ class _CellGraphExecutor:
             return None
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type)
 
+    def get_optimize_graph_proto(self, obj):
+        """Return optimize graph binary proto."""
+        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        if self._graph_executor.has_compiled(exec_id) is False:
+            return None
+        graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
+        if isinstance(graph_proto, str) and graph_proto == "":
+            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
+            graph_proto = obj.get_func_graph_proto()
+        return graph_proto
+
     def export(self, file_name, graph_id):
         """
         Export graph.
