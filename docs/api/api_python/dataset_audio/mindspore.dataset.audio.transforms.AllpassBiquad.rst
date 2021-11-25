@@ -3,7 +3,7 @@ mindspore.dataset.audio.transforms.AllpassBiquad
 
 .. py:class:: mindspore.dataset.audio.transforms.AllpassBiquad(sample_rate, central_freq, Q=0.707)
 
-    给形如(..., time)维度的音频波形施加双极点全通滤波器。
+    给形如(..., time)维度的音频波形施加双极全通滤波器。
 
     **参数：**
 
@@ -21,4 +21,3 @@ mindspore.dataset.audio.transforms.AllpassBiquad
             >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
             >>> transforms = [audio.AllpassBiquad(44100, 200.0)]
             >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    
