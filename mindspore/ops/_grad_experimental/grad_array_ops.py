@@ -157,3 +157,79 @@ def get_bprop_extract_volume_patches(self):
         return (dx,)
 
     return bprop
+
+@bprop_getters.register(P.MatrixDiagV3)
+def get_bprop_matrix_diag_v3(self):
+    """Generate bprop for MatrixDiagV3"""
+    align = self.align
+    matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
+
+    def bprop(x, k, num_rows, num_cols, padding_value, out, dout):
+        return (matrix_diag_part_v3(
+            x=dout, k=k, padding_value=0), \
+            zeros_like(k), zeros_like(num_rows), zeros_like(num_cols), zeros_like(padding_value))
+
+    return bprop
+
+@bprop_getters.register(P.MatrixDiagPartV3)
+def get_bprop_matrix_diag_part_v3(self):
+    """Generate bprop for MatrixDiagPartV3"""
+    align = self.align
+    matrix_diag_v3 = P.MatrixDiagV3(align=align)
+    matrix_set_diag_v3 = P.MatrixSetDiagV3(align=align)
+
+    def bprop(x, k, padding_value, out, dout):
+        shape_this = x.get_shape()[-2:]
+        if shape_this.is_fully_defined():
+            return matrix_diag_v3(x=dout, k=k, num_rows=shape_this[0],
+                                  num_cols=shape_this[1], padding_value=0),\
+                   zeros_like(k), zeros_like(padding_value)
+        else:
+            return matrix_set_diag_v3(x=zeros_like(x), diagonal=dout,
+                                      k=k),  \
+                   zeros_like(k), zeros_like(padding_value)
+
+    return bprop
+
+@bprop_getters.register(P.MatrixSetDiagV3)
+def get_bprop_matrix_set_diag_v3(self):
+    """Generate bprop for MatrixSetDiagV3"""
+    align = self.align
+    matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
+    matrix_set_diag_v3 = P.MatrixSetDiagV3(align=align)
+    get_sha = P.Shape()
+    resha = P.Reshape()
+    zeros = P.Zeros()
+    minimum = P.Minimum()
+    concat = P.Concat()
+
+    def bprop(x, diagonal, k, out, dout):
+        diagonal_cal = matrix_diag_part_v3(x=dout, k=k, padding_value=0)
+
+        diagonal_shape = get_sha(diagonal)
+        if not diagonal_shape.is_fully_defined():
+            shape_dout = get_sha(dout)
+            pre_shape = shape_dout[:-2]
+            back_shape = shape_dout[-2:]
+
+            site_dia = resha(k, [-1])
+            index_min = -1 * site_dia[0]
+            index_max = site_dia[-1]
+            col = 0
+            if index_max < 0:
+                col = index_max
+            row = 0
+            if index_min < 0:
+                row = index_min
+            max_diag_len = minimum(back_shape[0] + col, back_shape[1] + row)
+
+            back = [max_diag_len]
+            if index_max != index_min:
+                back = [index_max-index_min+1, max_diag_len]
+            diagonal_shape = concat([pre_shape, back])
+        x_cal = matrix_set_diag_v3(x=dout, diagonal=zeros(diagonal_shape, type=dout.dtype), k=k)
+
+        return x_cal, diagonal_cal, zeros_like(k)
+
+    return bprop
+
