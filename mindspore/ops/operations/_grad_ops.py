@@ -2255,3 +2255,37 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class PdistGrad(Primitive):
+    """Computes gradient for Pdist operation.
+
+    Args:
+        p (float): the p value for the Pdist formulation. Default: 2.0.
+
+    Inputs:
+        - **y_grad** (Tensor) - The gradients of loss to output of Pdist function.
+        - **input_x** (Tensor) - Input tensor of shape :math:`(N, M)`.
+        Must be the input `input_x` of the forward operator Pdist.
+        - **input_y** (Tensor) - Input tensor of shape :math:`(N*(N-1)/2)`.
+        Must be the output `y` of the forward operator Pdist.
+
+    Outputs:
+        Tensor, with the same shape and dtype as `x`.
+
+    Raises:
+        TypeError: If one of `y_grad`, `input_x` and `input_y` is not a Tensor.
+        TypeError: If dtype of `y_grad`, `input_x` and `input_y` are not all float16 or float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If shape of `y_grad` is not same as `input_y`.
+        ValueError: If dimension of `input_x` is not 2.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        validator.check_value_type("p", p, [float], self.name)
+        self.init_prim_io_names(inputs=['y_grad', 'input_x', 'input_y'], outputs=['x_grad'])

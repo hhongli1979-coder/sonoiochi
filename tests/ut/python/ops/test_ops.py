@@ -2344,6 +2344,15 @@ test_case_nn_ops = [
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
+    ('Pdist', {
+        'block': P.Pdist(p=2.0),
+        'desc_inputs': [Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('PdistGrad', {
+        'block': G.PdistGrad(p=2.0),
+        'desc_inputs': [[6], [4, 4], [6]],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
