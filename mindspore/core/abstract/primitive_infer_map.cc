@@ -41,7 +41,7 @@ namespace mindspore {
 namespace abstract {
 std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   using ShapeVec = std::vector<int64_t>;
-  using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeVec>;
+
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
