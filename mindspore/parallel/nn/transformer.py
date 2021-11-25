@@ -544,7 +544,7 @@ class AttentionMask(Cell):
 class VocabEmbedding(Cell):
     """
     The embedding lookup table from the 0-th dim of the parameter table. When the parallel_config.vocab_emb_dp is
-    True and in the `AUTO_PARALLEL_MODE`, the embedding lookup will be a `parallel_config.data_parallel`
+    True and in the `AUTO_PARALLEL`, the embedding lookup will be a `parallel_config.data_parallel`
     data parallel way, or will shard the parameter at the 0-th dimension in `parallel_config.model_parallel`, so-called
     row slice of the embedding table.
 
@@ -2288,7 +2288,7 @@ class Transformer(Cell):
           for incremental prediction when the use_past is True. Default None.
 
     Outputs:
-        Tuple, a tuple contains(`output`, `encoder_layer_present`, `encoder_layer_present`)
+        Tuple, a tuple contains(`output`, `encoder_layer_present`, `decoder_layer_present`)
 
         - **output** (Tensor) - If there is only encoder, the output logit of the encoder layer. The shape is
           [batch, src_seq_length, hidden_size] or [batch * src_seq_length, hidden_size], if there are encoder and
