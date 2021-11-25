@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,10 @@ class MS_CORE_API FloorDiv : public PrimitiveC {
   ~FloorDiv() = default;
   MS_DECLARE_PARENT(FloorDiv, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.FloorDiv for the inputs.
-  void Init() {}
+  AbstractBasePtr FloorDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
+
+  using PrimFloorDivPtr = std::shared_ptr<FloorDiv>;
+
 };
 }  // namespace ops
 }  // namespace mindspore
