@@ -42,7 +42,7 @@ bool AllGatherCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, c
   auto *input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<float *>(outputs[0]->addr);
   auto input_data_num = inputs[0]->size / sizeof(float);
-  return MPIAllGather(input_addr, output_addr, ranks_group_, input_data_num);
+  return device::cpu::MpiInterface::GetInstance().MPIAllGather(input_addr, output_addr, ranks_group_, input_data_num);
 }
 }  // namespace kernel
 }  // namespace mindspore

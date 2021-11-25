@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,19 @@
  * limitations under the License.
  */
 #include "runtime/device/cpu/mpi/mpi_adapter.h"
+#include <pybind11/pybind11.h>
+#include <securec.h>
 #include <algorithm>
 #include <sstream>
 #include <vector>
 #include <string>
-#include "pybind11/pybind11.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-std::shared_ptr<MPIAdapter> MPIAdapter::instance_ = nullptr;
-std::shared_ptr<MPIAdapter> MPIAdapter::Instance() {
-  if (instance_ == nullptr) {
-    instance_.reset(new (std::nothrow) MPIAdapter());
-  }
-  return instance_;
+MPIAdapter &MPIAdapter::Instance() {
+  static MPIAdapter instance{};
+  return instance;
 }
 
 #define RAISE_EXCEPTION(message)                                      \
@@ -48,30 +45,46 @@ std::shared_ptr<MPIAdapter> MPIAdapter::Instance() {
 
 namespace {
 MPI_Op GetMpiOp(const std::string &op_type) {
-  if (op_type == "sum") {
-    return MPI_SUM;
-  } else if (op_type == "max") {
-    return MPI_MAX;
-  } else if (op_type == "min") {
-    return MPI_MIN;
-  } else if (op_type == "prod") {
-    return MPI_PROD;
+  static std::map<std::string, MPI_Op> kMpiOpMap = {
+    {"sum", MPI_SUM},
+    {"max", MPI_MAX},
+    {"min", MPI_MIN},
+    {"prod", MPI_PROD},
+  };
+
+  auto iter = kMpiOpMap.find(op_type);
+  if (iter != kMpiOpMap.end()) {
+    return iter->second;
   }
 
   RAISE_EXCEPTION_WITH_PARAM("Unsupported op_type: ", op_type);
-  return MPI_SUM;
 }
 
-int GetScatterIndex(int rankid, const std::vector<int> &ranks_group) {
+MPI_Datatype GetMpiDataType(const std::string &data_type) {
+  static std::map<std::string, MPI_Datatype> kMpiDTypeMap = {
+    {"float", MPI_FLOAT},
+    {"double", MPI_DOUBLE},
+    {"int", MPI_INT},
+  };
+
+  auto iter = kMpiDTypeMap.find(data_type);
+  if (iter != kMpiDTypeMap.end()) {
+    return iter->second;
+  }
+
+  RAISE_EXCEPTION_WITH_PARAM("Unsupported data type: ", data_type);
+}
+
+int GetScatterIndex(int rank_id, const std::vector<int> &ranks_group) {
   int scatter_index = -1;
   for (size_t i = 0; i < ranks_group.size(); ++i) {
-    if (ranks_group[i] == rankid) {
+    if (ranks_group[i] == rank_id) {
       scatter_index = static_cast<int>(i);
       break;
     }
   }
   if (scatter_index == -1) {
-    RAISE_EXCEPTION_WITH_PARAM("local rankid does not in the input rank group!local rank id:", rankid);
+    RAISE_EXCEPTION_WITH_PARAM("local rankid does not in the input rank group!local rank id:", rank_id);
   }
   return scatter_index;
 }
@@ -127,7 +140,15 @@ void MPIAdapter::Init() {
   if (ret != MPI_SUCCESS) {
     RAISE_EXCEPTION_WITH_PARAM("Failed to init mpi rank size!rankid:", rank_id_);
   }
-  init = true;
+
+  // init world group
+  std::vector<int> ranks;
+  for (int i = 0; i < rank_size_; ++i) {
+    ranks.emplace_back(i);
+  }
+  AddGroup(ranks);
+  constexpr char kCpuMpiWorldCommGroup[] = "cpu_mpi_world_group";
+  group_name_to_ranks_[kCpuMpiWorldCommGroup] = ranks;
 }
 
 MPI_Group MPIAdapter::AddGroup(const std::vector<int> &ranks) {
@@ -163,7 +184,6 @@ bool MPIAdapter::ReduceScatter(const float *input, float *output, const std::vec
                                const std::string &op_type) {
   if (ranks_group.empty()) {
     RAISE_EXCEPTION("input rank group is empty!");
-    return false;
   }
 
   auto group = AddGroup(ranks_group);
@@ -185,7 +205,6 @@ bool MPIAdapter::ReduceScatter(const float *input, float *output, const std::vec
   bool result = true;
   if (ret != MPI_SUCCESS) {
     RAISE_EXCEPTION_WITH_PARAM("mpi reduce_scatter fail!ret = ", ret);
-    result = false;
   }
 
   ret = MPI_Comm_free(&comm);
@@ -247,7 +266,6 @@ bool MPIAdapter::ReduceScatterOverwriteInput(float *input, const std::vector<int
 bool MPIAdapter::AllGather(const float *input, float *output, const std::vector<int> &ranks_group, size_t data_num) {
   if (ranks_group.empty()) {
     RAISE_EXCEPTION("input rank group is empty!");
-    return false;
   }
   auto group = AddGroup(ranks_group);
   if (group == MPI_GROUP_NULL) {
@@ -261,6 +279,38 @@ bool MPIAdapter::AllGather(const float *input, float *output, const std::vector<
   auto ret = MPI_Allgather(input, data_num, MPI_FLOAT, output, data_num, MPI_FLOAT, comm);
   if (ret != MPI_SUCCESS) {
     RAISE_EXCEPTION_WITH_PARAM("mpi allgater fail!ret = ", ret);
+  }
+  ret = MPI_Comm_free(&comm);
+  if (ret != MPI_SUCCESS) {
+    RAISE_EXCEPTION_WITH_PARAM("mpi comm free fail!ret = ", ret);
+  }
+  return true;
+}
+
+bool MPIAdapter::AllReduce(const void *input, void *output, const std::string &ranks_group, size_t data_num,
+                           const std::string &data_type, const std::string &op_type) {
+  if (ranks_group.empty()) {
+    RAISE_EXCEPTION("input rank group is empty!");
+  }
+
+  auto iter = group_name_to_ranks_.find(ranks_group);
+  if (iter == group_name_to_ranks_.end()) {
+    RAISE_EXCEPTION_WITH_PARAM("Invalid mpi group:", ranks_group);
+  }
+  auto group = AddGroup(iter->second);
+  if (group == MPI_GROUP_NULL) {
+    RAISE_EXCEPTION_WITH_PARAM("Get mpi group fail! rankid:", rank_id_);
+  }
+  MPI_Comm comm;
+  MPI_Comm_create_group(MPI_COMM_WORLD, group, 0, &comm);
+  if (comm == MPI_COMM_NULL) {
+    RAISE_EXCEPTION_WITH_PARAM("create mpi comm fail! rankid:", rank_id_);
+  }
+  auto op = GetMpiOp(op_type);
+  auto mpi_data_type = GetMpiDataType(data_type);
+  auto ret = MPI_Allreduce(input, output, data_num, mpi_data_type, op, comm);
+  if (ret != MPI_SUCCESS) {
+    RAISE_EXCEPTION_WITH_PARAM("mpi allreduce fail!ret = ", ret);
   }
   ret = MPI_Comm_free(&comm);
   if (ret != MPI_SUCCESS) {

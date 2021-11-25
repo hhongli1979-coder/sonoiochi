@@ -16,7 +16,12 @@
 
 #ifndef MINDSPORE_CCSRC_UTILS_DLOPEN_MACRO_H
 #define MINDSPORE_CCSRC_UTILS_DLOPEN_MACRO_H
+
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <string>
 #include <functional>
 #include "utils/log_adapter.h"
@@ -37,6 +42,13 @@
   using name##FunObj = std::function<return_type(params)>; \
   using name##FunPtr = return_type (*)(params);
 
+#ifdef _WIN32
+inline static std::string GetDlErrorMsg() { return {}; }
+template <class T>
+static T DlsymWithCast(void *, const char *) {
+  return T();
+}
+#else
 inline static std::string GetDlErrorMsg() {
   const char *result = dlerror();
   return (result == nullptr) ? "Unknown" : result;
@@ -50,6 +62,6 @@ static T DlsymWithCast(void *handle, const char *symbol_name) {
   }
   return symbol;
 }
-
+#endif
 #define DlsymFuncObj(func_name, plugin_handle) DlsymWithCast<func_name##FunPtr>(plugin_handle, k##func_name##Name);
 #endif  // MINDSPORE_CCSRC_UTILS_DLOPEN_MACRO_H
