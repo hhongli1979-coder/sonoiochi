@@ -13,10 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Controlling dump behavior."""
-from warnings import warn
-
 import mindspore.context as context
+from mindspore import log as logger
 from mindspore._c_expression import security
+
+_IS_DEVICE_TARGET_WARNED = False
+_IS_MODE_WARNED = False
 
 
 def set_dump(target, enabled=True):
@@ -78,21 +80,30 @@ def set_dump(target, enabled=True):
 
     # Checking for device target and mode.
     current_target = context.get_context("device_target")
-    if current_target != "Ascend":
+    global _IS_DEVICE_TARGET_WARNED
+    if current_target != "Ascend" and not _IS_DEVICE_TARGET_WARNED:
         # We will not return here in case user changed device_target later.
-        warn("Current device_target is {}, which is not supported by set_dump. "
-             "Only Ascend device target is supported currently. "
-             "If you have Ascend device, consider set device_target to Ascend "
-             "before calling set_dump.".format(current_target))
+        logger.warning(
+            "Current device_target is %s, which is not supported by set_dump. "
+            "Only Ascend device target is supported currently. "
+            "If you have Ascend device, consider set device_target to Ascend "
+            "before calling set_dump.",
+            current_target
+        )
+        _IS_DEVICE_TARGET_WARNED = True
 
     current_mode = context.get_context("mode")
-    if current_mode != context.GRAPH_MODE:
+    global _IS_MODE_WARNED
+    if current_mode != context.GRAPH_MODE and not _IS_MODE_WARNED:
         # We will not return here in case user changed mode later.
-        warn(
-            "Current mode is PYNATIVE_MODE, which is not supported by set_dump. "
-            "Only GRAPH_MODE is supported currently. "
+        logger.warning(
+            "Current mode is PYNATIVE_MODE, "
+            "which is not supported by set_dump. "
+            "Only GRAPH_MODE is supported. "
             "Consider set mode to GRAPH_MODE "
-            "before calling set_dump.")
+            "before calling set_dump."
+        )
+        _IS_MODE_WARNED = True
 
     # The actual set dump logic.
     mode = "true" if enabled else "false"
