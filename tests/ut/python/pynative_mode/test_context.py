@@ -71,6 +71,18 @@ def test_set_device_id():
     assert context.get_context("device_id") == 1
 
 
+def test_set_disable_combine_like_graphs():
+    """
+    Feature: test_set_disable_combine_like_graphs.
+    Description: test set disable_combine_like_graphs.
+    Expectation: get correct value.
+    """
+    with pytest.raises(TypeError):
+        context.set_context(disable_combine_like_graphs=True)
+        context.set_context(disable_combine_like_graphs="GPU")
+    assert context.get_context("disable_combine_like_graphs") is True
+
+
 def test_device_target():
     """ test_device_target """
     with pytest.raises(TypeError):
