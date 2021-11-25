@@ -19,14 +19,16 @@
 #include <set>
 #include <string>
 
-#include "ops/Igammac.h"
+#include "ops/igamma.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "ops/op_utils.h"
+#include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr IgammacInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr IgammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto a_shape = input_args[kInputIndex0]->BuildShape();
   auto x_shape = input_args[kInputIndex1]->BuildShape();
   auto a_shapetrack = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
@@ -36,8 +38,7 @@ abstract::ShapePtr IgammacInferShape(const PrimitivePtr &primitive, const std::v
   }
   return std::make_shared<abstract::Shape>(a_shapetrack);
 }
-TypePtr IgammacInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
+TypePtr IgammaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto a_type = input_args[kInputIndex0]->BuildType();
   auto x_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat32};
@@ -45,20 +46,20 @@ TypePtr IgammacInferType(const PrimitivePtr &primitive, const std::vector<Abstra
   return CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_type, valid_types, primitive->name());
 }
 }  // namespace
-
-AbstractBasePtr IgammacInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr IgammaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
   const int64_t kInputNum = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum,
                                            prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = IgammacInferType(primitive, input_args);
-  auto infer_shape = IgammacInferShape(primitive, input_args);
+  auto infer_type = IgammaInferType(primitive, input_args);
+  auto infer_shape = IgammaInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-
-REGISTER_PRIMITIVE_EVAL_IMPL(Igammac, prim::kPrimIgammac, IgammacInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Igamma, prim::kPrimIgamma, IgammaInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
