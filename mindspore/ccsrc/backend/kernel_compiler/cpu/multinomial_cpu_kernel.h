@@ -14,22 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
 #include <memory>
 #include <unordered_map>
 #include <vector>
-#include <random>
+#include <map>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "nnacl/base/tile_base.h"
 
 namespace mindspore {
 namespace kernel {
-class MultinomialCpuKernel : public CPUKernel {
+template <typename T_in, typename T_out>
+class MultinomialCPUKernel : public CPUKernel {
  public:
-  MultinomialCpuKernel() = default;
-  ~MultinomialCpuKernel() override = default;
+  MultinomialCPUKernel() = default;
+  ~MultinomialCPUKernel() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -37,16 +38,45 @@ class MultinomialCpuKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> input_shape_;
+  std::vector<size_t> input_shape_0_;
+  std::vector<size_t> input_shape_1_;
+  std::vector<size_t> output_shape_;
+  size_t input_num_;
+  size_t output_num_;
   int seed_{0};
   int seed2_{0};
-  std::default_random_engine rng_;
+  // std::string data_type;
 };
 
-MS_REG_CPU_KERNEL(
+MS_REG_CPU_KERNEL_T_S(
   Multinomial,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  MultinomialCpuKernel)
+  MultinomialCPUKernel, float, int32_t);
+
+MS_REG_CPU_KERNEL_T_S(
+  Multinomial,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  MultinomialCPUKernel, float16, int32_t);
+
+MS_REG_CPU_KERNEL_T_S(
+  Multinomial,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  MultinomialCPUKernel, double, int32_t);
+
+MS_REG_CPU_KERNEL_T_S(
+  Multinomial,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  MultinomialCPUKernel, float, int64_t);
+
+MS_REG_CPU_KERNEL_T_S(
+  Multinomial,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  MultinomialCPUKernel, float16, int64_t);
+
+MS_REG_CPU_KERNEL_T_S(
+  Multinomial,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  MultinomialCPUKernel, double, int64_t);
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
