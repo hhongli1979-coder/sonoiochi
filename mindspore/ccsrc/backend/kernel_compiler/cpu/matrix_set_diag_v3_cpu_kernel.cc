@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 #include <iostream>
-#include<string>
+#include <string>
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
@@ -37,17 +37,15 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
 
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  diagonal_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  k_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
-  output_shape= AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
 
   align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
+  MS_EXCEPTION_IF_NULL(align);
   if(!(align == "" || align == "RIGHT_LEFT" || align == "RIGHT_RIGHT" ||
 		align == "LEFT_LEFT" || align == "LEFT_RIGHT")){
     MS_LOG(EXCEPTION) <<"Attr 'align' of 'MatrixSetDiagV3' is not in: 'LEFT_RIGHT', "
 	                    "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
   }
+  if (align == "") align = "RIGHT_LEFT";
 
   auto diagonal_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
   input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
@@ -59,6 +57,15 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
   if(input_dtype != output_data_type){
     MS_LOG(EXCEPTION) <<"The data type of input(x) need be same with output.";
+  }
+
+  x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  diagonal_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  k_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
+  size_t k_dim_size = k_shape.size();
+  if (k_dim_size > 2) {
+    MS_LOG(EXCEPTION) <<"k_dim_size must <= 2, received "<<k_dim_size<<".";
+	return false;
   }
 }
 
@@ -92,10 +99,20 @@ const std::vector<kernel::AddressPtr> &workspace, const std::vector<kernel::Addr
 template <typename T>
 bool MatrixSetDiagV3CPUKernel<T>::DoLaunch(const std::vector<kernel::AddressPtr> &inputs,
 const std::vector<kernel::AddressPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(inputs[0]);  // x
+  MS_EXCEPTION_IF_NULL(inputs[1]);  // diagonal
+  MS_EXCEPTION_IF_NULL(inputs[2);   // k
+  MS_EXCEPTION_IF_NULL(outputs[0]); // output
+
   size_t input_dims = x_shape.size();
+  if (input_dims < 2) {
+    MS_LOG(EXCEPTION) <<"input x dims must >=2 while got "<<input_dims<<".";
+	return false;
+  }
   size_t input_columns = x_shape[input_dims - 1];
   size_t input_rows = x_shape[input_dims - 2];
   auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
+  MS_EXCEPTION_IF_NULL(input_data);
   size_t input_numelements = static_cast<size_t>(inputs[0]->size / sizeof(T));
 
   size_t diagonal_dims = diagonal_shape.size();
@@ -104,12 +121,14 @@ const std::vector<kernel::AddressPtr> &outputs) {
   if (diagonal_dims > 1){
     diagonal_rows = diagonal_shape[diagonal_dims - 2];}
   auto diagonal_data = reinterpret_cast<T *>(inputs[1]->addr);
+  MS_EXCEPTION_IF_NULL(diagonal_data);
 
 
   size_t k_len = static_cast<size_t>(inputs[2]->size / sizeof(int32_t));
   int64_t k_lower = 0;
   int64_t k_upper = 0;
   auto k_Data = reinterpret_cast<int32_t *>(inputs[2]->addr);
+  MS_EXCEPTION_IF_NULL(k_Data);
   if (k_len <= 0 || k_len > 2) {
     MS_LOG(EXCEPTION) <<"k must have only one or two elements, received "<<k_len<<"elements.";
 	return false;
@@ -124,9 +143,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
                       <<k_lower<<" is larger than "<<k_upper;
   }
 
-  if (align == "") align = "RIGHT_LEFT";
-
   auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
+  MS_EXCEPTION_IF_NULL(output_data);
 
   const int64_t zero = 0;
   int64_t max_diag_len = std::min(input_rows + std::min(k_upper, zero),
