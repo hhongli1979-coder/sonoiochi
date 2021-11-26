@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import platform
 import numpy as np
 import pytest
 
@@ -19,8 +20,7 @@ import mindspore as ms
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.ops import operations as P
-from mindspore.ops.operations.custom_ops import Custom
+import mindspore.ops as ops
 
 
 def func_single_output(x1, x2):
@@ -42,8 +42,8 @@ def func_no_output(x1, x2):
 class PyFuncNet(nn.Cell):
     def __init__(self, fn, out_shapes, out_types):
         super().__init__()
-        self.func = Custom(fn, out_shapes, out_types, "pyfunc")
-        self.relu = P.ReLU()
+        self.func = ops.Custom(fn, out_shapes, out_types, "pyfunc")
+        self.relu = ops.ReLU()
 
     def construct(self, x1, x2):
         x = self.func(x1, x2)
@@ -57,7 +57,7 @@ def func_with_dtype(ms_dtype, np_dtype):
     x2 = np.random.randint(-5, 5, size=shape).astype(np_dtype)
 
     expect = func_single_output(x1, x2)
-    expect = P.ReLU()(Tensor(expect))
+    expect = ops.ReLU()(Tensor(expect))
 
     net = PyFuncNet(func_single_output, (shape,), (ms_dtype,))
     x = net(Tensor(x1), Tensor(x2))
@@ -98,7 +98,7 @@ def test_pyfunc_multi_output():
     x1 = np.random.randint(-5, 5, size=shape).astype(np.float32)
     x2 = np.random.randint(-5, 5, size=shape).astype(np.float32)
     expect, _ = func_multi_output(x1, x2)
-    expect = P.ReLU()(Tensor(expect))
+    expect = ops.ReLU()(Tensor(expect))
 
     net = PyFuncNet(func_multi_output, (shape, shape), (dtype, dtype))
     x = net(Tensor(x1), Tensor(x2))
@@ -109,7 +109,7 @@ def test_pyfunc_multi_output():
 class PyFuncGraph(nn.Cell):
     def __init__(self, fn, out_shapes, out_types):
         super().__init__()
-        self.func = Custom(fn, out_shapes, out_types, "pyfunc")
+        self.func = ops.Custom(fn, out_shapes, out_types, "pyfunc")
 
     def construct(self, x1, x2):
         return self.func(x1, x2)
@@ -161,3 +161,32 @@ def test_pyfunc_scalar():
     net = PyFuncGraph(func_single_output, shape, ms_dtype)
     x = net(Tensor(x1), Tensor(x2))
     assert np.allclose(x.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_pyfunc_pynative():
+    """
+    Feature: test case for Custom op with func_type="pyfunc"
+    Description:  the net runs on CPU; PYNATIVE_MODE
+    Expectation: the result match with numpy result
+    """
+    sys = platform.system()
+    if sys == 'Windows':
+        pass
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+        shape = (40, 40)
+
+        np.random.seed(42)
+        x1 = np.random.randint(-5, 5, size=shape).astype(np.float32)
+        x2 = np.random.randint(-5, 5, size=shape).astype(np.float32)
+        n1, n2 = func_multi_output(x1, x2)
+
+        net = ops.Custom(func_multi_output, (shape, shape), (ms.float32, ms.float32), "pyfunc")
+        out = net(Tensor(x1), Tensor(x2))
+        add = ops.Add()
+        res = add(out[0], out[1])
+
+        assert np.allclose(res.asnumpy(), n1 + n2)

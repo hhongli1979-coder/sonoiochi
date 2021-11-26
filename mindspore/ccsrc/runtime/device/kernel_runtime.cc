@@ -33,7 +33,7 @@
 #include "frontend/parallel/context.h"
 #include "debug/env_config_parser.h"
 #include "pipeline/pynative/pynative_profiling.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -42,9 +42,6 @@ using mindspore::kernel::AddressPtr;
 
 namespace mindspore {
 namespace device {
-constexpr float kMaxMemReuseFactor = 0.8;
-constexpr float kMinMemReuseFactor = 0.5;
-constexpr float kRetryFactor = 0.1;
 constexpr size_t kAtomicCleanInputSize = 2;
 namespace {
 std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph &graph) {
@@ -579,7 +576,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
     }
     add_need_alloc_nodes(input_node);
   }
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
   bool ps_cache_check = false;
 #endif
   for (auto &item : need_alloc_nodes) {
@@ -593,7 +590,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
         continue;
       }
       DeviceAddressPtr device_address = nullptr;
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
       const std::string &param_name = item->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
         MS_LOG(INFO) << "Parameter(" << param_name << ")"
@@ -633,7 +630,7 @@ void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph &graph) 
   for (const auto &node : nodes) {
     auto kernel_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
     MS_EXCEPTION_IF_NULL(kernel_with_index.first);
-    if (!kernel_with_index.first->isa<CNode>() || !AnfAlgo::IsRealKernel(kernel_with_index.first)) {
+    if (!kernel_with_index.first->isa<CNode>() || !AnfUtils::IsRealKernel(kernel_with_index.first)) {
       continue;
     }
     if (AnfAlgo::IsCommunicationOp(kernel_with_index.first)) {
@@ -1138,12 +1135,10 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
   if (kernels.empty() || graph_kernel_events_map_.find(graph.graph_id()) != graph_kernel_events_map_.end()) {
     return;
   }
-  auto kernel_events =
-    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
+  auto kernel_events = std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
+                                 std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
   auto &kernel_pre_run_events = kernel_events.first;
   auto &kernel_post_run_events = kernel_events.second;
-  kernel_pre_run_events.resize(kernels.size());
-  kernel_post_run_events.resize(kernels.size());
   for (size_t i = 0; i < kernels.size(); ++i) {
     auto &kernel = kernels[i];
     if (!AnfAlgo::IsCommunicationOp(kernel)) {
@@ -1157,11 +1152,11 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
     pre_event->set_record_stream(stream_);
     post_event->set_wait_stream(stream_);
     post_event->set_record_stream(communication_stream_);
-    kernel_pre_run_events[i].emplace_back([pre_event]() {
+    kernel_pre_run_events[kernel].emplace_back([pre_event]() {
       pre_event->RecordEvent();
       pre_event->WaitEvent();
     });
-    kernel_post_run_events[i].emplace_back([post_event]() { post_event->RecordEvent(); });
+    kernel_post_run_events[kernel].emplace_back([post_event]() { post_event->RecordEvent(); });
     bool found_nearest_child = false;
     for (size_t j = i + 1; j < kernels.size(); ++j) {
       auto &child = kernels[j];
@@ -1178,12 +1173,12 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
         }
       }
       if (found_nearest_child) {
-        kernel_pre_run_events[j].emplace_back([post_event]() { post_event->WaitEvent(); });
+        kernel_pre_run_events[child].emplace_back([post_event]() { post_event->WaitEvent(); });
         break;
       }
     }
     if (!found_nearest_child) {
-      kernel_post_run_events[i].emplace_back([post_event]() { post_event->WaitEvent(); });
+      kernel_post_run_events[kernel].emplace_back([post_event]() { post_event->WaitEvent(); });
     }
   }
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
@@ -1243,12 +1238,13 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
   }
 }
 
-void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
-                                      size_t index) const {
-  if (index >= kernel_events.size()) {
+void KernelRuntime::LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &kernel_events,
+                                      const AnfNodePtr &node) const {
+  if (kernel_events.find(node) == kernel_events.end()) {
     return;
   }
-  for (auto &event : kernel_events[index]) {
+
+  for (auto &event : kernel_events.at(node)) {
     event();
   }
 }
@@ -1494,13 +1490,15 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::shared_ptr<MemScheduler> mem_scheduler = nullptr;
+
   if (UseMemScheduler()) {
     mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
     MS_EXCEPTION_IF_NULL(mem_scheduler);
-    mem_scheduler->SetMemHandler(mem_manager_);
-    mem_scheduler->Reset();
+    mem_scheduler->ResetCurrentStep();
+    mem_scheduler->Update();
     InitGraphInputTensors(mem_scheduler, graph);
   }
+
   const auto &kernels = graph.execution_order();
   std::vector<DynamicKernelPtr> dynamic_kernel_list;
   auto iter = graph_dynamic_kernel_map_.find(graph.graph_id());
@@ -1511,15 +1509,15 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     MS_LOG(EXCEPTION) << "The size of dynamic kernels " << dynamic_kernel_list.size()
                       << " should be equal to the size of kernels " << kernels.size();
   }
-  std::vector<std::vector<std::function<void()>>> kernel_pre_run_events;
-  std::vector<std::vector<std::function<void()>>> kernel_post_run_events;
+  std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_pre_run_events;
+  std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_post_run_events;
   auto events_iter = graph_kernel_events_map_.find(graph.graph_id());
   if (events_iter != graph_kernel_events_map_.end()) {
     kernel_pre_run_events = events_iter->second.first;
     kernel_post_run_events = events_iter->second.second;
   }
   for (size_t i = 0; i < kernels.size(); ++i) {
-    LaunchKernelEvent(kernel_pre_run_events, i);
+    LaunchKernelEvent(kernel_pre_run_events, kernels[i]);
     if (!dynamic_kernel_list.empty() && dynamic_kernel_list[i] != nullptr &&
         dynamic_kernel_list[i]->is_dynamic_shape()) {
       dynamic_kernel_list[i]->InferShape();
@@ -1553,9 +1551,8 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       KernelLaunchProfiling(kernel->fullname_with_scope());
       DebugStreamSync(kernel);
     }
-    LaunchKernelEvent(kernel_post_run_events, i);
+    LaunchKernelEvent(kernel_post_run_events, kernels[i]);
   }
-
   return true;
 }
 
@@ -1566,21 +1563,15 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
     return;
   }
   auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
+  MS_EXCEPTION_IF_NULL(mem_scheduler);
+  mem_scheduler->SetMemHandler(mem_manager_);
+  mem_scheduler->SetTotalStep(graph.execution_order().size());
+
   if (mem_scheduler->need_record_event()) {
     (void)LaunchKernelMod(graph, true);
     mem_scheduler->set_need_record_event(false);
   }
-  float mem_used_factor = kMaxMemReuseFactor;
-  while (!mem_scheduler->optimized() && mem_used_factor >= kMinMemReuseFactor) {
-    mem_scheduler->SetMemUsedFactor(mem_used_factor);
-    mem_scheduler->OptMemUsage();
-    bool ret = LaunchKernelMod(graph, true);
-    if (ret) {
-      mem_scheduler->set_optimized(true);
-    } else {
-      mem_used_factor -= kRetryFactor;
-    }
-  }
+  mem_scheduler->Optimize();
   if (!mem_scheduler->optimized()) {
     MS_LOG_EXCEPTION << "Can't run graph " << graph.graph_id() << " for memory limit.";
   }
@@ -1607,7 +1598,7 @@ void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 void KernelRuntime::GetFirstPSEmbeddingCache(const session::KernelGraph &graph,
                                              AnfNodePtr *const first_cache_input_index,
                                              size_t *const first_cache_size) {

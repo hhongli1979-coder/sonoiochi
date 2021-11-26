@@ -37,7 +37,11 @@
 #include "src/delegate/tensorrt/op/pool_tensorrt.h"
 #include "src/delegate/tensorrt/op/pad_tensorrt.h"
 #include "src/delegate/tensorrt/op/resize_tensorrt.h"
+#include "src/delegate/tensorrt/op/equal_tensorrt.h"
+#include "src/delegate/tensorrt/op/cast_tensorrt.h"
 #include "src/delegate/tensorrt/op/topk_tensorrt.h"
+#include "src/delegate/tensorrt/op/reducescatter_tensorrt.h"
+#include "src/delegate/tensorrt/op/allgather_tensorrt.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -76,8 +80,10 @@ Status TensorRTDelegate::Init() {
   op_func_lists_.clear();
   op_func_lists_ = {
     {schema::PrimitiveType_Activation, GetTensorRTOp<ActivationTensorRT>},
+    {schema::PrimitiveType_AllGather, GetTensorRTOp<AllGatherTensorRT>},
     {schema::PrimitiveType_Concat, GetTensorRTOp<ConcateTensorRT>},
     {schema::PrimitiveType_Conv2DFusion, GetTensorRTOp<ConvolutionTensorRT>},
+    {schema::PrimitiveType_Cast, GetTensorRTOp<CastTensorRT>},
     {schema::PrimitiveType_Conv2dTransposeFusion, GetTensorRTOp<DeconvolutionTensorRT>},
     {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
@@ -88,6 +94,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Minimum, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_Maximum, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_BiasAdd, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_Equal, GetTensorRTOp<EqualTensorRT>},
     {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
     {schema::PrimitiveType_MatMul, GetTensorRTOp<MatMulTensorRT>},
     {schema::PrimitiveType_FullConnection, GetTensorRTOp<MatMulTensorRT>},
@@ -95,6 +102,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_MaxPoolFusion, GetTensorRTOp<PoolTensorRT>},
     {schema::PrimitiveType_PadFusion, GetTensorRTOp<PadTensorRT>},
     {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
+    {schema::PrimitiveType_ReduceScatter, GetTensorRTOp<ReduceScatterTensorRT>},
     {schema::PrimitiveType_Resize, GetTensorRTOp<ResizeTensorRT>},
     {schema::PrimitiveType_ScaleFusion, GetTensorRTOp<ScaleTensorRT>},
     {schema::PrimitiveType_StridedSlice, GetTensorRTOp<SliceTensorRT>},
@@ -108,10 +116,15 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Softmax, GetTensorRTOp<SoftMaxTensorRT>},
     {schema::PrimitiveType_ArgMaxFusion, GetTensorRTOp<TopKTensorRT>},
     {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
+    {schema::PrimitiveType_Abs, GetTensorRTOp<UnaryTensorRT>},
   };
-  unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape};
-  unsupport_resize_op_list_ = {};
-  lite::SetCudaDevice(device_info_);
+  unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape, schema::PrimitiveType_ReduceScatter,
+                            schema::PrimitiveType_AllGather};
+  unsupport_resize_op_list_ = {schema::PrimitiveType_StridedSlice};
+  int ret = lite::SetCudaDevice(device_info_);
+  if (ret != RET_OK) {
+    return mindspore::kLiteError;
+  }
   if (runtime_ == nullptr) {
     runtime_ = new (std::nothrow) TensorRTRuntime();
   }
@@ -119,11 +132,26 @@ Status TensorRTDelegate::Init() {
     MS_LOG(ERROR) << "TensorRTRuntime init failed.";
     return mindspore::kLiteError;
   }
+
+  cache_mgr_ = std::make_shared<cache::EmbeddingCacheManager>();
+  if (cache_mgr_ == nullptr) {
+    MS_LOG(ERROR) << "malloc EmbeddingCacheManager failed.";
+    return kLiteMemoryFailed;
+  }
+  auto cache_ret = cache_mgr_->Init("");
+  if (cache_ret != mindspore::kSuccess) {
+    MS_LOG(ERROR) << "cache_mgr_ init failed.";
+    return cache_ret;
+  }
+
   return mindspore::kSuccess;
 }
 
 Status TensorRTDelegate::Build(DelegateModel *model) {
-  lite::SetCudaDevice(device_info_);
+  int ret = lite::SetCudaDevice(device_info_);
+  if (ret != RET_OK) {
+    return mindspore::kLiteError;
+  }
   KernelIter from, end;
   std::vector<TensorRTOp *> tensorrt_ops;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
@@ -149,6 +177,14 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
     }
     auto tensorrt_op = FindTensorRTOp(kernel, model->GetPrimitive(kernel));
     if (tensorrt_op != nullptr) {
+      if (cache_mgr_->CheckIsCacheKernel(kernel)) {
+        auto cache_ret = cache_mgr_->InitCacheKernel(kernel);
+        if (cache_ret != kSuccess) {
+          MS_LOG(INFO) << "InitCacheKernel failed " << kernel->name();
+          return cache_ret;
+        }
+      }
+
       // If tensorrt_ops does not equal nullptr, this kernel can be supported by delegate
       if (tensorrt_ops.size() == 0) {
         from = iter;
@@ -203,6 +239,8 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;
   }
+  tensorrt_graph->SetCacheManager(cache_mgr_);
+
   // 1. For every op, find pre and next ops
   FindPreNextOps<TensorRTOp>(ops);
 

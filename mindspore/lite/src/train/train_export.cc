@@ -117,21 +117,21 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
     MS_LOG(ERROR) << "Quant Params is empty";
     return RET_ERROR;
   }
-  int quant_max = QuantMax(bit_num, kNumberTypeInt8);
-  int quant_min = QuantMin(bit_num, kNumberTypeInt8);
+  int quant_max = QuantMax(bit_num, false);
+  int quant_min = QuantMin(bit_num, false);
   std::vector<int8_t> data(src_tensor->ElementsNum());
   std::vector<schema::QuantParamT> quant_params;
 
   STATUS ret = RET_OK;
   if (channels == kPerTensor) {
     ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
-                                  &(quant_params), quant_max, quant_min, bit_num, false, &data);
+                                  &(quant_params), quant_max, quant_min, bit_num, &data, false, false);
   } else {
     ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
                                     schema::QuantType_QUANT_WEIGHT, &(quant_params), quant_max, quant_min, bit_num,
-                                    false, &data, dest_tensor->dims, preferred_dim);
+                                    &data, dest_tensor->dims, preferred_dim, false, false);
   }
-  if (ret == RET_QUANT_CONTINUE) {
+  if (ret == RET_NO_CHANGE) {
     MS_LOG(DEBUG) << "No Need to quant per channel";
     return RET_OK;
   }

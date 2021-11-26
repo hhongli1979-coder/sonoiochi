@@ -15,6 +15,7 @@
 
 """tbe ops"""
 from .celu import _celu_tbe
+from .cummin import  _cummin_tbe
 from .abs import _abs_tbe
 from .abs_ds import _abs_ds_tbe
 from .inplace_add import _inplace_add_tbe
@@ -30,6 +31,7 @@ from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
+from .accumulate_n_v2_ds import _accumulate_n_v2_ds_tbe
 from .apply_ftrl import _apply_ftrl_tbe
 from .apply_keras_momentum import _apply_keras_momentum_tbe
 from .apply_momentum import _apply_momentum_tbe
@@ -42,16 +44,20 @@ from .apply_adagrad_d_a import _apply_adagrad_d_a_tbe
 from .apply_add_sign import _apply_add_sign_tbe
 from .apply_power_sign import _apply_power_sign_tbe
 from .apply_gradient_descent import _apply_gradient_descent_tbe
+from .apply_gradient_descent_ds import _apply_gradient_descent_ds_tbe
 from .apply_proximal_gradient_descent import _apply_proximal_gradient_descent_tbe
 from .sparse_apply_ftrl_v2 import _sparse_apply_ftrl_v2_tbe
 from .sparse_apply_adagrad_v2 import _sparse_apply_adagrad_v2_tbe
 from .approximate_equal import _approximate_equal_tbe
 from .adam_apply_one import _adam_apply_one_tbe
 from .assign import _assign_tbe
+from .assign_ds import _assign_ds_tbe
 from .assign_add import _assign_add_tbe
+from .assign_add_ds import _assign_add_ds_tbe
 from .assign_sub import _assign_sub_tbe
 from .batch_matmul import _batch_matmul_tbe
 from .batch_matmul_ds import _batch_matmul_ds_tbe
+from .batch_matmul_v2 import _batch_matmul_v2_tbe
 from .batchnorm import _batch_norm_tbe
 from .batchnorm_grad import _batch_norm_grad_tbe
 from .bias_add import _bias_add_tbe
@@ -310,6 +316,7 @@ from .sin import _sin_tbe
 from .cos_ds import _cos_ds_tbe
 from .cos import _cos_tbe
 from .tan import _tan_tbe
+from .tan_ds import _tan_ds_tbe
 from .cum_sum import _cum_sum_tbe
 from .apply_rms_prop import _apply_rms_prop_tbe
 from .cumprod import _cumprop_tbe
@@ -346,6 +353,7 @@ from .sinh import _sinh_tbe
 from .inv import _inv_tbe
 from .inv_grad import _inv_grad_tbe
 from .invert import _invert_tbe
+from .invert_ds import _invert_ds_tbe
 from .basic_lstm_cell import _basic_lstm_cell_tbe
 from .basic_lstm_cell_c_state_grad_v2 import _basic_lstm_cell_c_state_grad_tbe_v2
 from .basic_lstm_cell_c_state_grad import _basic_lstm_cell_c_state_grad_tbe
@@ -425,6 +433,7 @@ from .cdist_grad import _cdist_grad_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
+from .lp_norm import _lp_norm_tbe
 from .ctc_loss_v2 import _ctc_loss_v2_tbe
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe
 from .roll import _roll_tbe

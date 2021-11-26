@@ -27,7 +27,7 @@ CollectiveInitializer &CollectiveInitializer::instance() {
 
 bool CollectiveInitializer::collective_inited() const { return collective_inited_; }
 
-const void *CollectiveInitializer::collective_handle() const { return collective_handle_; }
+const void *CollectiveInitializer::collective_handle() { return collective_handle_; }
 
 void CollectiveInitializer::InitCollective() {
   void *handle = dlopen("libgpu_collective.so", RTLD_LAZY);

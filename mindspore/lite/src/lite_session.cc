@@ -48,6 +48,11 @@
 #endif
 #include "src/runtime/runtime_convert.h"
 namespace mindspore {
+#ifdef USE_GLOG
+extern "C" {
+extern void common_log_init();
+}
+#endif
 namespace lite {
 namespace {
 bool NeedBitUppackCheck(const SchemaTensorWrapper &src_tensor) {
@@ -97,7 +102,12 @@ int DecompressTensor(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor) 
 }
 }  // namespace
 
-LiteSession::LiteSession() { this->is_running_.store(false); }
+LiteSession::LiteSession() {
+#ifdef USE_GLOG
+  mindspore::common_log_init();
+#endif
+  this->is_running_.store(false);
+}
 
 void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor) {
   MS_ASSERT(src_tensor != nullptr);
@@ -232,6 +242,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
   uint32_t tensor_count = model->all_tensors_.size();
   auto model_input_indices = model->input_indices_;
   auto model_output_indices = model->output_indices_;
+
   for (uint32_t i = 0; i < tensor_count; ++i) {
     auto *src_tensor = model->all_tensors_[i];
     if (src_tensor == nullptr) {
@@ -269,6 +280,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         dst_tensor->set_category(Category::GRAPH_OUTPUT);
       }
     }
+
     this->tensors_.emplace_back(dst_tensor);
   }
   return RET_OK;
@@ -677,6 +689,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   }
   STATUS ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
+    is_running_.store(false);
     MS_LOG(ERROR) << "CheckInputs failed.";
     return ret;
   }
@@ -694,17 +707,17 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
 }
 
 int LiteSession::Init(InnerContext *context) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
     is_running_.store(false);
     return RET_NULL_PTR;
   }
   this->context_ = context;
+  bool expected = false;
+  if (!is_running_.compare_exchange_strong(expected, true)) {
+    MS_LOG(ERROR) << "Not support multi-threading";
+    return RET_ERROR;
+  }
 
   auto ret = this->context_->Init();
   if (ret != RET_OK) {
@@ -841,12 +854,14 @@ LiteSession::~LiteSession() {
   this->executor_ = nullptr;
 #if GPU_OPENCL
   delete opencl_runtime_wrapper_;
+  opencl_runtime_wrapper_ = nullptr;
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
   delete this->context_;
   this->context_ = nullptr;
   delete (model_);
+  model_ = nullptr;
   is_running_.store(false);
 }
 
@@ -953,6 +968,57 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
   return RET_OK;
 }
 
+#ifdef ENABLE_OPENGL_TEXTURE
+int LiteSession::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                                       std::map<std::string, GLuint> *outputGLTexture) {
+  if (!this->context_->GetGpuInfo().enable_gl_texture_) {
+    MS_LOG(ERROR) << "the context isn't set to support OpenGL texture";
+    return RET_ERROR;
+  }
+  for (const auto &[name, GLTexture_id] : inputGLTexture) {
+    auto iter = input_map_.find(name);
+    if (iter == input_map_.end()) {
+      MS_LOG(ERROR) << "the in tensor name " << name << "is not match any model input name";
+      return RET_ERROR;
+    }
+    auto in_data = iter->second->MutableData();
+    if (in_data == nullptr) {
+      std::cout << "MallocData for input Tensor failed" << std::endl;
+      return RET_ERROR;
+    }
+    memcpy(in_data, &GLTexture_id, sizeof(GLuint));
+    iter->second->set_data_type(kNumberTypeGLUInt);
+  }
+  for (auto [name, GLTexture_id] : *outputGLTexture) {
+    auto iter = output_tensor_map_.find(name);
+    if (iter == output_tensor_map_.end()) {
+      MS_LOG(ERROR) << "the out tensor name " << name << "is not match any model output name";
+      return RET_ERROR;
+    }
+    auto out_data = iter->second->MutableData();
+    if (out_data == nullptr) {
+      std::cout << "MallocData for input Tensor failed" << std::endl;
+      return RET_ERROR;
+    }
+    memcpy(out_data, &GLTexture_id, sizeof(GLuint));
+    iter->second->set_data_type(kNumberTypeGLUInt);
+  }
+  if (this->kernels_.size() != 1) {
+    MS_LOG(ERROR) << "Now only support one opencl subgraph if you want to input opengl texture";
+    return RET_ERROR;
+  }
+  auto opencl_subgraph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernels_.front());
+  for (auto i = 0; i < outputs_.size(); i++) {
+    (opencl_subgraph)->set_out_tensor(outputs_[i], i);
+  }
+  for (auto node : opencl_subgraph->out_nodes()) {
+    node->set_out_tensors(opencl_subgraph->out_tensors());
+  }
+
+  return RET_OK;
+}
+#endif
+
 int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                         const std::vector<std::vector<int>> &dims) {
   bool expected = false;
@@ -1027,7 +1093,16 @@ int LiteSession::InitExecutor() {
     MS_LOG(ERROR) << "Isolate output tensor failed.";
     return ret;
   }
+#ifdef ENABLE_OPENGL_TEXTURE
+  if (this->context_->IsGLTextureEnabled()) {
+    executor_ = new (std::nothrow) Executor();
+  } else {
+    executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
+  }
+  // if you want to input opengl Texture, we only support normal executor, ot do:support MindrtExecutor
+#else
   executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
+#endif
 #else
   executor_ = new (std::nothrow) Executor();
 #endif
@@ -1237,6 +1312,20 @@ int LiteSession::InitGPURuntime() {
     auto gpu_device_info = this->context_->GetGpuInfo();
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
+#ifdef ENABLE_OPENGL_TEXTURE
+    opencl_runtime->SetGLTextureEnable(gpu_device_info.enable_gl_texture_);
+    if (opencl_runtime->InitGLQueue() != RET_OK) {
+      MS_LOG(ERROR)
+        << "Init OpenCL Runtime failed, the device unspport OpenGL sharing context or OpenGL Context is not Init";
+      return RET_ERROR;
+    }
+#else
+    if (gpu_device_info.enable_gl_texture_ == true) {
+      MS_LOG(ERROR) << "this lib doesn't support OpenGLTexture, Please trun MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL on "
+                       "in the CmakeLists";
+      return RET_ERROR;
+    }
+#endif
     if (opencl_runtime->Init() != RET_OK) {
       this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
       MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
@@ -1294,7 +1383,7 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
     MS_LOG(ERROR) << "Create session failed";
     return nullptr;
   }
-  auto ret = lite::LiteSession::CreateSessionByBuf(model_buf, size, session);
+  auto ret = lite::LiteSession::CreateSessionByBuf(model_buf, mindspore::ModelType::kMindIR_Opt, size, session);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1309,7 +1398,7 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
     MS_LOG(ERROR) << "Create session failed";
     return nullptr;
   }
-  auto ret = lite::LiteSession::CreateSessionByPath(model_path, session);
+  auto ret = lite::LiteSession::CreateSessionByPath(model_path, mindspore::ModelType::kMindIR_Opt, session);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1318,8 +1407,66 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
   return session;
 }
 
-int lite::LiteSession::CreateSessionByBuf(const char *model_buf, size_t size, session::LiteSession *session) {
-  auto *model = lite::ImportFromBuffer(model_buf, size, true);
+mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
+                                                        size_t *size, mindspore::ModelType model_type) {
+  if (model_type == mindspore::ModelType::kMindIR_Opt) {
+    *size = buf_size;
+    *lite_buf = const_cast<char *>(model_buf);
+    return mindspore::ModelType::kMindIR_Opt;
+  }
+
+  if (model_type != mindspore::ModelType::kMindIR) {
+    return mindspore::ModelType::kUnknownType;
+  }
+
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
+  auto version_verify = lite::LiteModel::VersionVerify(&verify);
+  if (version_verify != SCHEMA_INVALID) {
+    MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
+    *size = buf_size;
+    *lite_buf = const_cast<char *>(model_buf);
+    return mindspore::ModelType::kMindIR_Opt;
+  }
+
+#ifdef RUNTIME_CONVERT
+  *lite_buf = RuntimeConvert(model_buf, buf_size, size);
+#else
+  MS_LOG(ERROR) << "Please enable runtime convert.";
+#endif
+  return mindspore::ModelType::kMindIR;
+}
+
+const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size) {
+  size_t buf_size;
+  auto model_buf = lite::ReadFile(file.c_str(), &buf_size);
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "The model path is invalid";
+    return model_buf;
+  }
+
+  char *lite_buf = nullptr;
+  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, size, model_type);
+  if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
+    return nullptr;
+  }
+  if (buf_model_type == mindspore::ModelType::kMindIR) {
+    free(model_buf);
+    model_buf = nullptr;
+  }
+  return lite_buf;
+}
+
+int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::ModelType model_type,
+                                          const size_t &buf_size, session::LiteSession *session) {
+  size_t lite_buf_size = 0;
+  char *lite_buf = nullptr;
+  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
+  if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
+    MS_LOG(ERROR) << "Invalid model_buf";
+    return RET_ERROR;
+  }
+
+  auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
@@ -1336,30 +1483,14 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, size_t size, se
   return RET_OK;
 }
 
-char *lite::LiteSession::LoadModelByPath(const char *file, size_t *size) {
-  if (IsCharEndWith(file, MINDIR_POSTFIX)) {
-#ifdef RUNTIME_CONVERT
-    return RuntimeConvert(file, size);
-#endif
-    MS_LOG(ERROR) << "Please enable runtime convert.";
-    return nullptr;
-  }
-
-  return lite::ReadFile(file, size);
-}
-
-int lite::LiteSession::CreateSessionByPath(const std::string &model_path, session::LiteSession *session) {
-  size_t model_size;
-  auto model_buf = LoadModelByPath(model_path.c_str(), &model_size);
-  if (model_buf == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed";
-    return RET_ERROR;
-  }
-  auto *model = lite::ImportFromBuffer(model_buf, model_size, true);
+int lite::LiteSession::CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
+                                           session::LiteSession *session) {
+  auto *model = lite::ImportFromPath(model_path.c_str());
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
+
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = session->CompileGraph(model);
   if (ret != lite::RET_OK) {

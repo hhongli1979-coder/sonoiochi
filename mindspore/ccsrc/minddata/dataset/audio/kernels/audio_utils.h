@@ -31,6 +31,7 @@
 #include "minddata/dataset/util/status.h"
 
 constexpr double PI = 3.141592653589793;
+constexpr int kMinAudioRank = 2;
 
 namespace mindspore {
 namespace dataset {
@@ -143,6 +144,7 @@ Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   auto itr_out = out->begin<T>();
   for (auto itr_in = input->begin<T>(); itr_in != input->end<T>(); itr_in++) {
     T temp1, temp2 = 0;
+    // PI / 2 is half of the constant PI
     temp1 = static_cast<T>(*itr_in) * (PI / 2);
     temp2 = enhancement_amount_value * std::sin(temp1 * 4);
     *itr_out = std::sin(temp1 + temp2);
@@ -261,10 +263,10 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
         m_py[m_num_order] -= a_coeffs[j] * m_py[m_num_order - j];
       }
       if (clamp) {
-        if (m_py[m_num_order] > static_cast<T>(1.))
-          out_vect[i] = static_cast<T>(1.);
-        else if (m_py[m_num_order] < static_cast<T>(-1.))
-          out_vect[i] = static_cast<T>(-1.);
+        if (m_py[m_num_order] > static_cast<T>(1))
+          out_vect[i] = static_cast<T>(1);
+        else if (m_py[m_num_order] < static_cast<T>(-1))
+          out_vect[i] = static_cast<T>(-1);
         else
           out_vect[i] = m_py[m_num_order];
       } else {
@@ -386,8 +388,10 @@ Status Overdrive(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     T temp_fp2 = temp_fp * gain_ex + color;
     // 0.5 + 2/3 * 0.75 = 1, zoom and shift the sound.
     if (temp_fp2 < -1) {
+      // -2.0 / 3.0 is -2/3 in the formula.
       temp.push_back(-2.0 / 3.0);
     } else if (temp_fp2 > 1) {
+      // 2.0 / 3.0 is 2/3 in the formula.
       temp.push_back(2.0 / 3.0);
     } else {
       temp.push_back(temp_fp2 - temp_fp2 * temp_fp2 * temp_fp2 / 3.0);
@@ -824,6 +828,7 @@ std::vector<std::vector<T>> FlangerInterpolation(const std::shared_ptr<Tensor> &
       for (int k = 0; k < n_channels; k++) {
         delayed_value_c[j][k] = delayed_value_c[j][k] - delayed_value_a[j][k];
         delayed_value_b[j][k] = delayed_value_b[j][k] - delayed_value_a[j][k];
+        // delayed_value_c[j][k] * 0.5 is half of the delayed_value_c[j][k]
         frac_delay_coefficient[j][k] = delayed_value_c[j][k] * 0.5 - delayed_value_b[j][k];
         frac_delay_value[j][k] = delayed_value_b[j][k] * 2 - delayed_value_c[j][k] * 0.5;
         // the next delay is obtained by delaying the data in the buffer
@@ -989,6 +994,50 @@ Status Flanger(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out
   RETURN_IF_NOT_OK(TypeCast(output_waveform, output, input->type()));
   return Status::OK();
 }
+
+// A brief structure of wave file header.
+struct WavHeader {
+  int8_t chunkID[4] = {0};
+  int32_t chunkSize = 0;
+  int8_t format[4] = {0};
+  int8_t subChunk1ID[4] = {0};
+  int32_t subChunk1Size = 0;
+  int16_t audioFormat = 0;
+  int16_t numChannels = 0;
+  int32_t sampleRate = 0;
+  int32_t byteRate = 0;
+  int16_t byteAlign = 0;
+  int16_t bitsPerSample = 0;
+  int8_t subChunk2ID[4] = {0};
+  int32_t subChunk2Size = 0;
+  WavHeader() {}
+};
+
+/// \brief Get an audio data from a wav file and store into a vector.
+/// \param wav_file_dir: wave file dir.
+/// \param waveform_vec: vector of waveform.
+/// \param sample_rate: sample rate.
+/// \return Status code.
+Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate);
+
+/// \brief Apply sliding-window cepstral mean and variance (optional) normalization per utterance.
+/// \param input: Tensor of shape <..., freq, time>.
+/// \param output: Tensor of shape <..., frame>.
+/// \param cmn_window: Window in frames for running average CMN computation.
+/// \param min_cmn_window: Minimum CMN window used at start of decoding.
+/// \param center: If true, use a window centered on the current frame. If false, window is to the left.
+/// \param norm_vars: If true, normalize variance to one.
+/// \return Status code.
+Status SlidingWindowCmn(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t cmn_window,
+                        int32_t min_cmn_window, bool center, bool norm_vars);
+/// \brief Compute delta coefficients of a tensor, usually a spectrogram.
+/// \param input: Tensor of shape <...,freq,time>.
+/// \param output: Tensor of shape <...,freq,time>.
+/// \param win_length: The window length used for computing delta.
+/// \param mode: Padding mode.
+/// \return Status code.
+Status ComputeDeltas(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t win_length,
+                     const BorderType &mode);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_

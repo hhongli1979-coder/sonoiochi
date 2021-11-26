@@ -72,6 +72,7 @@ int ReverseSequenceCPUKernel::ReSize() {
     para->input_shape0_[i] = input0->DimensionSize(i);
     para->output_shape_[i] = output->DimensionSize(i);
   }
+  MS_CHECK_TRUE_RET(para->batch_axis_ < para->ndim_ && para->seq_axis_ < para->ndim_, RET_ERROR);
 
   int less_axis = MSMIN(para->batch_axis_, para->seq_axis_);
   int greater_axis = MSMAX(para->batch_axis_, para->seq_axis_);
@@ -102,6 +103,10 @@ int ReverseSequenceCPUKernel::Run() {
   CHECK_NULL_RETURN(input0);
   CHECK_NULL_RETURN(input1);
   CHECK_NULL_RETURN(output);
+  if (param->seq_axis_ == param->batch_axis_) {
+    MS_LOG(ERROR) << "seq_axis and batch_axis can't be the same.";
+    return RET_ERROR;
+  }
   ReverseSequence(input0, input1, output, param);
   return RET_OK;
 }

@@ -31,6 +31,7 @@ constexpr auto kE2eDumpSettings = "e2e_dump_settings";
 constexpr auto kDumpMode = "dump_mode";
 constexpr auto kPath = "path";
 constexpr auto kNetName = "net_name";
+constexpr auto kSavedData = "saved_data";
 constexpr auto kIteration = "iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
@@ -38,6 +39,10 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kStatisticDump = "statistic";
+constexpr auto kTensorDump = "tensor";
+constexpr auto kFullDump = "full";
+constexpr auto kFileFormat = "file_format";
 constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
@@ -263,12 +268,15 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseDumpMode(*dump_mode);
   ParseDumpPath(*common_dump_settings);  // Pass in the whole json string to parse because the path field is optional.
   ParseNetName(*net_name);
+  ParseSavedData(*common_dump_settings);  // saved data optional
   ParseIteration(*iteration);
   ParseInputOutput(*input_output);
   ParseKernels(*kernels);
   ParseSupportDevice(*support_device);
   if (!e2e_dump_enabled_) {
     ParseOpDebugMode(*op_debug_mode);
+    ParseFileFormat(
+      *common_dump_settings);  // Pass in the whole json string to parse because file_format field is optional.
   }
 }
 
@@ -310,10 +318,17 @@ void CheckJsonArrayType(const nlohmann::json &content, const std::string &key) {
 }
 
 void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   CheckJsonUnsignedType(content, kDumpMode);
   dump_mode_ = content;
-  if (dump_mode_ != 0 && dump_mode_ != 1) {
-    MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0 or 1, but got " << dump_mode_;
+  if (dump_mode_ < DUMP_ALL || dump_mode_ > DUMP_KERNELS_WITH_FLAG) {
+    MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
+  }
+  if (dump_mode_ == DUMP_KERNELS_WITH_FLAG) {
+    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
+      MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
+    }
   }
 }
 
@@ -352,6 +367,24 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
   if (net_name_.empty() || !std::all_of(net_name_.begin(), net_name_.end(),
                                         [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
     MS_LOG(EXCEPTION) << "net_name only supports alphabetic, digit, or {'-', '_'}, but got: " << net_name_;
+  }
+}
+
+void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
+  saved_data_ = kTensorDump;  // default to tensor data dump
+  auto json_iter = content.find(kSavedData);
+  if (json_iter != content.end()) {
+    CheckJsonStringType(*json_iter, kSavedData);
+    saved_data_ = *json_iter;
+  }
+  if (saved_data_ != kStatisticDump && saved_data_ != kTensorDump && saved_data_ != kFullDump) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, saved_data only supports statistic, tensor, or full, but got: "
+                      << saved_data_ << ". Please set saved_data to either statistic, tensor, or full";
+  }
+  auto context = MsContext::GetInstance();
+  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on GPU device, please set "
+                         "saved_data to tensor or use a GPU device";
   }
 }
 
@@ -396,6 +429,12 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   uint32_t high_range = static_cast<uint32_t>(std::stoul(high_range_str));
   return (low_range <= iteration) && (iteration <= high_range);
 }
+
+bool DumpJsonParser::IsStatisticDump() const { return saved_data_ == kStatisticDump || IsFullDump(); }
+
+bool DumpJsonParser::IsTensorDump() const { return saved_data_ == kTensorDump || IsFullDump(); }
+
+bool DumpJsonParser::IsFullDump() const { return saved_data_ == kFullDump; }
 
 bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
   // bool DumpJsonParser::IsDumpIter(uint32_t iteration) --> checks if iteration should be dumped or not.
@@ -469,6 +508,23 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   }
 }
 
+void DumpJsonParser::ParseFileFormat(const nlohmann::json &content) {
+  auto iter = content.find(kFileFormat);
+  if (iter == content.end()) {
+    file_format_ = JsonFileFormat::FORMAT_BIN;
+  } else {
+    CheckJsonStringType(*iter, kFileFormat);
+    std::string file_format = *iter;
+    const std::map<std::string, JsonFileFormat> str_to_fmt_enum = {{"bin", JsonFileFormat::FORMAT_BIN},
+                                                                   {"npy", JsonFileFormat::FORMAT_NPY}};
+    if (str_to_fmt_enum.find(file_format) == str_to_fmt_enum.end()) {
+      MS_LOG(EXCEPTION) << "Dump Json Parse Failed. 'file_format' should be either 'npy' or 'bin', but got: "
+                        << file_format;
+    }
+    file_format_ = str_to_fmt_enum.at(file_format);
+  }
+}
+
 void DumpJsonParser::JsonConfigToString() {
   std::string cur_config;
   cur_config.append("dump_mode:");
@@ -517,11 +573,23 @@ void DumpJsonParser::JudgeDumpEnabled() {
 }
 
 bool DumpJsonParser::NeedDump(const std::string &op_full_name) const {
-  if (dump_mode_ == 0) {
-    return true;
+  bool need_dump = false;
+  switch (dump_mode_) {
+    case DUMP_ALL:
+      need_dump = true;
+      break;
+    case DUMP_KERNEL:
+      if (kernels_.find(op_full_name) != kernels_.end()) {
+        need_dump = true;
+      }
+      break;
+    case DUMP_KERNELS_WITH_FLAG:
+      if (std::find(cell_dump_kernels_.begin(), cell_dump_kernels_.end(), op_full_name) != cell_dump_kernels_.end()) {
+        need_dump = true;
+      }
+      break;
   }
-  auto iter = kernels_.find(op_full_name);
-  return iter != kernels_.end();
+  return need_dump;
 }
 
 void DumpJsonParser::MatchKernel(const std::string &kernel_name) {
@@ -581,10 +649,29 @@ bool DumpJsonParser::OutputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpOutputOnly;
 }
 
+void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
+  if (dump_mode_ != DUMP_KERNELS_WITH_FLAG) {
+    return;
+  }
+  for (const auto &kernel : kernel_graph.execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto dump_flag = AnfAlgo::GetDumpFlag(kernel);
+    if (!dump_flag) {
+      continue;
+    }
+    MS_LOG(INFO) << "Dump flag is true for " << GetKernelNodeName(kernel);
+    cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
+  }
+}
+
 void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph) {
   if (!async_dump_enabled_) {
     return;
   }
+
+  MS_LOG(INFO) << "Get async kernel dump flag";
+  GetCellDumpFlag(kernel_graph);
+
   MS_LOG(INFO) << "Update async dump kernel list for hccl";
   std::map<std::string, uint32_t> update_kernels;
   for (const auto &kernel : kernel_graph.execution_order()) {

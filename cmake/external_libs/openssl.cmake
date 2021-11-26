@@ -1,6 +1,6 @@
 if(ENABLE_GITEE)
   set(REQ_URL "https://gitee.com/mirrors/openssl/repository/archive/OpenSSL_1_1_1k.tar.gz")
-  set(MD5 "5e96e1713bb1f93358f68cf1a85d4512")
+  set(MD5 "bdd51a68ad74618dd2519da8e0bcc759")
 else()
   set(REQ_URL "https://github.com/openssl/openssl/archive/refs/tags/OpenSSL_1_1_1k.tar.gz")
   set(MD5 "bdd51a68ad74618dd2519da8e0bcc759")
@@ -12,7 +12,7 @@ else()
   set(OPENSSL_PATCH_ROOT ${CMAKE_SOURCE_DIR}/third_party/patch/openssl)
 endif()
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+if(${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE)
   mindspore_add_pkg(openssl
     VER 1.1.1k
     LIBS ssl crypto

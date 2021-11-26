@@ -22,7 +22,7 @@ from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
-from .._register_for_op import PyFuncRegistry
+from ._pyfunc_registry import add_pyfunc
 
 
 class Assign(Primitive):
@@ -538,10 +538,25 @@ class CheckBprop(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = ops.CheckBprop()
+        ...     def construct(self, x, y):
+        ...         return self.op(x, y)
+        ...
+        >>> net = Net()
         >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> out = ops.CheckBprop()(input_x, input_y)
+        >>> output = net(input_x, input_y)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  2.00000000e+00],
+         [ 2.00000000e+00,  2.00000000e+00]]),)
     """
 
     @prim_attr_register
@@ -870,6 +885,40 @@ class GetModel(PrimitiveWithInfer):
         return mstype.float32
 
 
+class ExchangeKeys(PrimitiveWithInfer):
+    """
+    Exchange pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
+class GetKeys(PrimitiveWithInfer):
+    """
+    Get pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
 class identity(Primitive):
     """
     Makes a identify primitive, used for pynative mode.
@@ -891,13 +940,6 @@ class identity(Primitive):
 
     def __call__(self, x):
         return x
-
-
-pyfunc_register = PyFuncRegistry()
-
-
-def get_pyfunc(fn_id):
-    return pyfunc_register.get(fn_id)
 
 
 class PyFunc(PrimitiveWithInfer):
@@ -951,7 +993,7 @@ class PyFunc(PrimitiveWithInfer):
 
     def __init__(self, fn, in_types, in_shapes, out_types, out_shapes, stateful=True):
         super(PyFunc, self).__init__(self.__class__.__name__)
-        pyfunc_register.register(id(fn), fn)
+        add_pyfunc(id(fn), fn)
         self.add_prim_attr('fn_id', id(fn))
         self.add_prim_attr('in_types', in_types)
         self.add_prim_attr('in_shapes', in_shapes)

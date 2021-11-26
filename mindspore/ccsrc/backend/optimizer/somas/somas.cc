@@ -125,8 +125,8 @@ bool Somas::LoadSomasCache(const session::KernelGraph *graph) {
 
   bool ret = CalcSomasModelHash(graph);
   if (ret) {
-    std::string filename = GetSaveGraphsPathName(
-      "/somas_meta/somas_graph" + std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json", save_graphs_path_);
+    std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
+                           std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json";
     ret = LoadSomasResult(graph, filename);
     if (ret) {
       MS_LOG(INFO) << "Load Somas Cache file " << filename << " Successfully.";
@@ -142,8 +142,8 @@ bool Somas::CalcSomasModelHash(const session::KernelGraph *graph) {
   auto model_str = SomasInfo(true);
   hash_id_ = std::to_string(std::hash<std::string>()(model_str));
   MS_LOG(INFO) << "Graph " << graph->graph_id() << "'s SOMAS Model hash id is " << hash_id_;
-  std::string filename = GetSaveGraphsPathName(
-    "/somas_meta/somas_graph" + std::to_string(graph->graph_id()) + "_" + hash_id_ + ".info", save_graphs_path_);
+  std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
+                         std::to_string(graph->graph_id()) + "_" + hash_id_ + ".info";
   return Common::SaveStringToFile(filename, model_str);
 }
 
@@ -179,17 +179,13 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   }
   somas_json[kTensors] = tensors_json;
 
-  std::string filename = GetSaveGraphsPathName(
-    "/somas_meta/somas_graph" + std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json", save_graphs_path_);
+  std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
+                         std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json";
   (void)Common::SaveStringToFile(filename, somas_json.dump());
   return true;
 }
 
 bool Somas::LoadSomasResult(const session::KernelGraph *graph, const string &filename) {
-  if (filename.length() <= strlen(".json")) {
-    MS_LOG(WARNING) << "please check somas cache file path.";
-    return false;
-  }
   std::ifstream somas_json_fs(filename);
   if (!somas_json_fs.is_open()) {
     MS_LOG(INFO) << "Open json file: " << filename << " error, Somas Cache Missed.";
@@ -200,7 +196,7 @@ bool Somas::LoadSomasResult(const session::KernelGraph *graph, const string &fil
     somas_json_fs >> somas_json;
     somas_json_fs.close();
   } catch (std::exception &e) {
-    MS_LOG(WARNING) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
+    MS_LOG(INFO) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
     somas_json_fs.close();
     std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalSeconds));
     std::ifstream retry_tmp(filename);
@@ -526,7 +522,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
       MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
     }
     MS_EXCEPTION_IF_NULL(prenode_index.first);
-    if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
+    if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {
       auto op_name = AnfAlgo::GetCNodeName(kernel);
       TypeId input_origin_type = AnfAlgo::GetPrevNodeOutputInferDataType(kernel, i);
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
@@ -814,7 +810,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
         output_tensor->type_ = kRefNodeOutput;
         total_output_size += size;
 
-        if (AnfAlgo::IsRealCNodeKernel(origin_pair.first)) {
+        if (AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
           auto ori_node = origin_pair.first->cast<CNodePtr>();
           auto ori_index = origin_pair.second;
           if (nodes_map_.find(ori_node.get()) == nodes_map_.end()) {
@@ -1212,7 +1208,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->GetSolverTensorDesc() != nullptr) {
       SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
-      solver_tensor_desc_map_.insert(std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
+      (void)solver_tensor_desc_map_.emplace(pSolverTensor->index_, pSolverTensor);
     }
   }
   MS_LOG(INFO) << "End Loop to create solver info";
@@ -1566,7 +1562,7 @@ std::string Somas::Offline() const {
     } else {
       std::map<size_t, size_t> dest_infos;
       for (SomasNodePtr dest_node : tensor->destinations_) {
-        dest_infos.insert(std::make_pair(dest_node->GetId(), dest_node->GetStream()->GetId()));
+        (void)dest_infos.emplace(dest_node->GetId(), dest_node->GetStream()->GetId());
       }
 
       for (auto dest_info : dest_infos) {

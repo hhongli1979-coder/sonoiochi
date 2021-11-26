@@ -19,9 +19,11 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <map>
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_utils_secure.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "nnacl/op_base.h"
 #include "tools/anf_exporter/anf_exporter.h"
@@ -258,8 +260,9 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   if (tensor_info != nullptr && tensor_info->Size() != 0) {
     if (data_type != kObjectTypeTensorType || tensor_info->Size() >= kTensorListMinSize) {
       data_info->data_.resize(tensor_info->Size() - offset);
-      if (EOK != memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                          static_cast<uint8_t *>(tensor_info->data_c()) + offset, tensor_info->Size() - offset)) {
+      if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
+                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                       tensor_info->Size() - offset)) {
         MS_LOG(ERROR) << "memcpy_s failed.";
         return RET_ERROR;
       }
@@ -521,6 +524,25 @@ int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter)
   if (*op_parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::string, OpParameter *> *op_parameters) {
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    if (opt::IsSpecialType(cnode)) {
+      continue;
+    }
+    auto primitive = cnode->input(0);
+    OpParameter *parameter;
+    auto ret = lite::FetchOpParameterFromNode(primitive, &parameter);
+    if (ret != lite::RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " FetchOpParameterFromNode failed. ";
+      return ret;
+    }
+    parameter->thread_num_ = 1;
+    op_parameters->insert({cnode->fullname_with_scope(), parameter});
   }
   return RET_OK;
 }

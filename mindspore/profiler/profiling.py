@@ -22,7 +22,7 @@ from enum import Enum
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, release, get_rank, get_group_size
 import mindspore._c_expression as c_expression
-from mindspore.dataset.core.config import _stop_dataset_profiler
+import mindspore._c_dataengine as cde
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.util import get_file_path, fwrite_format
@@ -140,9 +140,13 @@ class Profiler:
         self._get_devid_rankid_and_devtarget()
         self._get_output_path(kwargs)
         self._profile_communication = False
+        self._has_started = False
+        self.start_profile = True
 
-        os.environ['PROFILING_MODE'] = 'true'
-        os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
+        # Setup and start MindData Profiling
+        self._md_profiler = cde.GlobalContext.profiling_manager()
+        self._md_profiler.init()
+        self._md_profiler.start()
 
         if self._device_target:
             cpu_profiler = c_expression.CPUProfiler
@@ -172,7 +176,7 @@ class Profiler:
                 raise ValueError(msg)
             # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
             self._ascend_profiler = c_expression.AscendProfiler.get_instance()
-            self._ascend_profiler.start(profiling_options)
+            self._ascend_profiler.init(self._output_path, int(self._dev_id), profiling_options)
             base_profiling_container_path = os.path.join(self._output_path, "container")
             container_path = os.path.join(base_profiling_container_path, self._dev_id)
             data_path = os.path.join(container_path, "data")
@@ -182,8 +186,10 @@ class Profiler:
 
             # add job id env through user input later
             self._job_id_env = 0
-            self._start_time = int(time.time() * 10000000)
-            logger.info("Profiling: profiling start time: %d", self._start_time)
+            self._init_time = int(time.time() * 10000000)
+            logger.info("Profiling: profiling init time: %d", self._init_time)
+            if self.start_profile:
+                self.start()
 
     def _construct_profiling_options(self):
         """
@@ -223,7 +229,9 @@ class Profiler:
                 logger.critical(msg)
                 raise ValueError(msg)
             self._output_path, _ = os.path.split(job_dir)
-
+        self.start_profile = kwargs.pop("start_profile", True)
+        if not isinstance(self.start_profile, bool):
+            raise TypeError("The parameter start_profile must be bool.")
         self._profile_communication = kwargs.pop("profile_communication", False)
         if not isinstance(self._profile_communication, bool):
             raise TypeError("The parameter profile_communication must be bool.")
@@ -249,7 +257,8 @@ class Profiler:
         Profiler._has_analysed = True
         _environment_check()
         self._cpu_profiler.stop()
-        _stop_dataset_profiler()
+        self._md_profiler.stop()
+        self._md_profiler.save(self._output_path)
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
 
@@ -267,6 +276,12 @@ class Profiler:
             self._rank_size = get_group_size()
 
         release()
+        if self._has_started:
+            self._ascend_profiler.stop()
+        else:
+            msg = "The profiler has not start, so can not stop."
+            logger.info(msg)
+        self._ascend_profiler.finalize()
 
         job_id = self._get_profiling_job_id()
         logger.info("Profiling: job id is %s ", job_id)
@@ -374,8 +389,30 @@ class Profiler:
                                    self._dev_id, self._rank_id, is_training_mode_flag)
         logger.info("Profiling: analyzing the operation FLOPs.")
         flops_parser.execute()
-        os.environ['PROFILING_MODE'] = str("false")
+
+    def start(self):
+        """Used for Ascend, start profiling."""
+        if not self._has_started:
+            self._has_started = True
+        else:
+            msg = "The profiler has already started."
+            logger.error(msg)
+            raise RuntimeError(msg)
+        self._ascend_profiler.start()
+        self._start_time = int(time.time() * 10000000)
+        logger.info("Profiling: start time: %d", self._start_time)
+
+    def stop(self):
+        """Used for Ascend, stop profiling."""
+        if self._has_started:
+            self._has_started = False
+        else:
+            msg = "The profiler has not start, so can not stop."
+            logger.error(msg)
+            raise RuntimeError(msg)
         self._ascend_profiler.stop()
+        self._stop_time = int(time.time() * 10000000)
+        logger.info("Profiling: stop time: %d", self._stop_time)
 
     def _gpu_analyse(self):
         """Collect and analyse gpu performance data"""
@@ -410,8 +447,6 @@ class Profiler:
             )
         except ProfilerException as err:
             logger.warning(err.message)
-
-        os.environ['PROFILING_MODE'] = str("false")
 
         logger.warning(
             '\nMemory Usage is not supported on GPU currently.\n'
@@ -573,8 +608,7 @@ class Profiler:
             if int(job_start_time) < self._start_time:
                 logger.warning("Find profiling job path %s, but start_time(%d) is earlier than this training "
                                "start_time(%d), profiler will ignore this job dir.",
-                               job_dir, job_start_time, self._start_time)
-                continue
+                               job_dir, int(job_start_time), self._start_time)
 
             job_id = dir_name
             break

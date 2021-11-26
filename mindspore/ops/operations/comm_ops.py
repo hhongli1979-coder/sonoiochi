@@ -299,6 +299,7 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 1)
+        self.add_prim_attr('do_mirror', False)
         self.mean_flag = mean_flag
 
     def infer_shape(self, x_shape, z_shape):
@@ -712,9 +713,9 @@ class AlltoAll(PrimitiveWithInfer):
 
 class NeighborExchangeV2(Primitive):
     """
-    NeighborExchange is a collective operation.
+    NeighborExchangeV2 is a collective operation.
 
-    NeighborExchange sends data from the local rank to ranks in the send_rank_ids,
+    NeighborExchangeV2 sends data from the local rank to ranks in the send_rank_ids,
     as while receive data from recv_rank_ids.
 
     Args:

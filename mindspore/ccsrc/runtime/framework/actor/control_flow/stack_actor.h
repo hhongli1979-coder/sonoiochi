@@ -20,8 +20,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
 #include <stack>
+#include "utils/hash_map.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/control_flow/control_actor.h"
 
@@ -32,11 +32,16 @@ namespace runtime {
 // 1. Accept a copy of all direct parameters and push them to the stack
 // 2. Notify gather actor can be executed
 // 3. Receive the output of exit actor
-// 4. send output.
+// 4. Send output.
 class StackActor : public ControlActor {
  public:
   StackActor(const std::string &name, const std::vector<KernelWithIndex> &parameters);
   ~StackActor() override = default;
+
+  void Init() override;
+  // The input data of the stack actor needs to be pushed into the stack according to the input index, so it is
+  // implemented separately.
+  void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
 
  protected:
   void FetchInput(OpContext<DeviceTensor> *const context) override;
@@ -46,6 +51,17 @@ class StackActor : public ControlActor {
  private:
   friend class ControlNodeScheduler;
 
+  void FillStack(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context);
+
+  // The device tensors created and stored by the stack.
+  std::vector<DeviceTensorPtr> created_device_tensors_;
+
+  // The input data records that the stack actor is copied from the input nodes and needs to be stored in the
+  // device tensor in the stack.
+  mindspore::HashMap<int, mindspore::HashMap<size_t, std::stack<DeviceTensor *>>> input_parameter_data_;
+  // Input parameter data num represents the number of actor's input come from funcgraph itself, these inputs
+  // will be ranked at the front of input.
+  size_t input_parameter_data_num_{0};
   // The backend parameter is used to save the backend node corresponding to the device tensor in the stack.
   // When these device tensors are used as output, they need to be placed in the node of the result arrow,
   // so these nodes need to be saved.

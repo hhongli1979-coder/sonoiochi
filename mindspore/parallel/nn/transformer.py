@@ -48,7 +48,8 @@ __all__ = [
     "TransformerDecoderLayer",
     "Transformer",
     "TransformerOpParallelConfig",
-    "EmbeddingOpParallelConfig"]
+    "EmbeddingOpParallelConfig",
+    "TransformerRecomputeConfig"]
 
 
 class EmbeddingOpParallelConfig(_Config):
@@ -112,6 +113,76 @@ class EmbeddingOpParallelConfig(_Config):
         return self._dp_mp_config
 
 
+class TransformerRecomputeConfig(_Config):
+    r"""
+        TransformerRecomputeConfig for the setting recompute attributes for encoder/decoder layers.
+
+        Args:
+            recompute (bool): Enable recomputation of the transformer block or not. Default: False.
+                parallel_optimizer_comm_recompute (bool): The model parallel way. Default: 1
+            parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
+                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+                Default: False.
+            mp_comm_recompute (bool): Specifies whether the model parallel communication operators
+                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+            recompute_slice_activation (bool): Slice the cell output which would remains in memory. Default: False.
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+            >>> mp_comm_recompute=True, recompute_slice_activation=True)
+    """
+
+    def __init__(self, recompute=False, parallel_optimizer_comm_recompute=False,
+                 mp_comm_recompute=True, recompute_slice_activation=False):
+        Validator.check_bool(recompute, "recompute")
+        Validator.check_bool(parallel_optimizer_comm_recompute, "parallel_optimizer_comm_recompute")
+        Validator.check_bool(mp_comm_recompute, "mp_comm_recompute")
+        Validator.check_bool(recompute_slice_activation, "recompute_slice_activation")
+        self._recompute = recompute
+        self._parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
+        self._mp_comm_recompute = mp_comm_recompute
+        self._recompute_slice_activation = recompute_slice_activation
+
+    @property
+    def recompute(self):
+        return self._recompute
+
+    @recompute.setter
+    def recompute(self, value):
+        Validator.check_bool(value, "recompute")
+        self._recompute = value
+
+    @property
+    def parallel_optimizer_comm_recompute(self):
+        return self._parallel_optimizer_comm_recompute
+
+    @parallel_optimizer_comm_recompute.setter
+    def parallel_optimizer_comm_recompute(self, value):
+        Validator.check_bool(value, "parallel_optimizer_comm_recompute")
+        self._parallel_optimizer_comm_recompute = value
+
+    @property
+    def mp_comm_recompute(self):
+        return self._mp_comm_recompute
+
+    @mp_comm_recompute.setter
+    def mp_comm_recompute(self, value):
+        Validator.check_bool(value, "mp_comm_recompute")
+        self._mp_comm_recompute = value
+
+    @property
+    def recompute_slice_activation(self):
+        return self._recompute_slice_activation
+
+    @recompute_slice_activation.setter
+    def recompute_slice_activation(self, value):
+        Validator.check_bool(value, "recompute_slice_activation")
+        self._recompute_slice_activation = value
+
+_DEFALUT_TRANSFORMER_RECOMPUTE_CONFIG = TransformerRecomputeConfig()
+
 class TransformerOpParallelConfig(_Config):
     r"""
         TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
@@ -131,17 +202,21 @@ class TransformerOpParallelConfig(_Config):
             micro_batch_num (int): The microe size of the batches for the pipeline training. Default: 1.
             optimizer_shard (bool): Whether to enable optimizer shard. Default False.
             gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
-            recompute (bool): Enable recomputation of the transformer block or not. Default: False.
+            recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
+                the transformer block. Default: The default configuration of TransformerRecomputeConfig.
             vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
 
         Supported Platforms:
             ``Ascend`` ``GPU``
 
         Examples:
-            >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1)
+            >>> recompute_config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+            >>> mp_comm_recompute=True, recompute_slice_activation=True)
+            >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1, recompute=recompute_config)
     """
 
-    def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1, recompute=False,
+    def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1,
+                 recompute=_DEFALUT_TRANSFORMER_RECOMPUTE_CONFIG,
                  optimizer_shard=False, gradient_aggregation_group=4, vocab_emb_dp=True):
         self.recompute = recompute
         self.optimizer_shard = optimizer_shard
@@ -156,7 +231,10 @@ class TransformerOpParallelConfig(_Config):
 
     @recompute.setter
     def recompute(self, value):
-        Validator.check_bool(value, "recompute")
+        if not isinstance(value, TransformerRecomputeConfig) and not isinstance(value, bool):
+            raise TypeError(f"recompute should be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
+        if isinstance(value, bool):
+            logger.warning(f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
         self._recompute = value
 
     @property
@@ -329,12 +407,16 @@ class FeedForward(Cell):
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel
         if ffn_hidden_size % mp != 0:
-            raise ValueError(f"ffn_hidden_size {ffn_hidden_size} should be a multiple of the model parallel way {mp}")
+            raise ValueError("The parameter of 'ffn_hidden_size' must be a multiple of the model parallel way, "
+                             "but got the ffn_hidden_size is {} and the num of model parallel  is {}."
+                             .format(ffn_hidden_size, mp))
         if hidden_size % mp != 0:
-            raise ValueError(f"hidden_size {hidden_size} should be a multiple of the model parallel way {mp}")
+            raise ValueError("The parameter of 'hidden_size' must be a multiple of the model parallel way, "
+                             "but got the hidden_size is {} and the num of model parallel  is {}."
+                             .format(hidden_size, mp))
         if dropout_rate < 0 or dropout_rate >= 1:
-            raise ValueError(f"dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {dropout_rate}")
+            raise ValueError("The parameter of 'dropout_rate' must be in the range [0, 1.0), "
+                             "but got the value : {}.".format(dropout_rate))
         input_size = hidden_size
         output_size = ffn_hidden_size
         # Here, 'ep' stands for expert parallel number, which is equal to data parallel number.
@@ -487,7 +569,7 @@ class VocabEmbedding(Cell):
 
         - **output** (Tensor) - The embedding vector for the input with shape (batch_size,
           seq_length, embedding_size).
-        - **weight** (Tensor) - The embedding table with shape (vocab_size, embedding_size).
+        - **embedding_table** (Tensor) - The embedding table with shape (vocab_size, embedding_size).
 
     Raises:
         ValueError: If the parallel_config.vocab_emb_dp is True, the vocab size is not a multiple of
@@ -701,19 +783,22 @@ class MultiHeadAttention(Cell):
         self.hidden_size = hidden_size
         self.batch_size = batch_size
         if hidden_dropout_rate < 0 or hidden_dropout_rate >= 1:
-            raise ValueError(f"hidden_dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {hidden_dropout_rate}")
+            raise ValueError("The parameter 'hidden_dropout_rate' must be in range [0, 1.0), "
+                             "but got the value : {}.".format(hidden_dropout_rate))
         if attention_dropout_rate < 0 or attention_dropout_rate >= 1:
-            raise ValueError(f"attention_dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {attention_dropout_rate}")
+            raise ValueError("The parameter 'attention_dropout_rate' must be in range [0, 1.0), "
+                             "but got the value : {}.".format(attention_dropout_rate))
         if hidden_size % num_heads != 0:
-            raise ValueError(f"The hidden size {hidden_size} should be a multiple of num_heads {num_heads}")
+            raise ValueError("The parameter 'hidden_size' should be a multiple of 'num_heads', "
+                             "but got the hidden_size is {} and the num_heads is {}.".format(hidden_size, num_heads))
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(f"The number of heads {num_heads} must be a "
-                             f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
+            raise ValueError("The parameter 'num_heads' must be a multiple of 'parallel_config.model_parallel', "
+                             "but got the num_heads is {} and the parallel_config.model_parallel  is {}."
+                             .format(num_heads, parallel_config.model_parallel))
         if self.is_parallel_mode and batch_size % parallel_config.data_parallel != 0:
-            raise ValueError(f"The batch size {batch_size} must be a "
-                             f"multiple of parallel_config.data_parallel {parallel_config.data_parallel}.")
+            raise ValueError("The parameter 'batch_size' must be a multiple of 'parallel_config.data_parallel', "
+                             "but got the batch_size is {} and the parallel_config.data_parallel is {}."
+                             .format(batch_size, parallel_config.data_parallel))
         self.is_first_iteration = True
         # Output layer
         self.projection = _Linear(in_channels=hidden_size,
@@ -1166,17 +1251,17 @@ class TransformerEncoderLayer(Cell):
         super(TransformerEncoderLayer, self).__init__()
         _check_config(parallel_config)
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"num heads must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {num_heads}")
+            raise ValueError("The parameter of 'num_heads' must be divisibled by the "
+                             "'parallel_config.model_parallel', but got the num_heads is {} and "
+                             "parallel_config.model_parallel is {}.".format(num_heads, parallel_config.model_parallel))
         if hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {hidden_size}")
+            raise ValueError("The parameter of 'hidden_size' must be divisibled by the "
+                             "'parallel_config.model_parallel', but got the hidden_size is {} and parallel_config. "
+                             "model_parallel is {}.".format(hidden_size, parallel_config.model_parallel))
         if ffn_hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"ffn_hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {ffn_hidden_size}")
+            raise ValueError("The parameter of 'ffn_hidden_size' must be divisibled by the "
+                             "'parallel_config.model_parallel', but got the ffn_hidden_size is {} and parallel_config. "
+                             "model_parallel is {}.".format(ffn_hidden_size, parallel_config.model_parallel))
         self.use_past = use_past
         self.seq_length = seq_length
         self.hidden_size = hidden_size
@@ -1463,17 +1548,18 @@ class TransformerDecoderLayer(Cell):
         super(TransformerDecoderLayer, self).__init__()
         _check_config(parallel_config)
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"num heads must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {num_heads}")
+            raise ValueError("The parameter of 'num_heads' must be divisibled by 'parallel_config.model_parallel', "
+                             "but got the num_heads is {} and parallel_config.model_parallel is {}."
+                             .format(num_heads, parallel_config.model_parallel))
         if hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {hidden_size}")
+            raise ValueError("The parameter of 'hidden_size' must be divisibled by 'parallel_config.model_parallel', "
+                             "but got the hidden_size is {} and parallel_config.model_parallel is {}."
+                             .format(hidden_size, parallel_config.model_parallel))
         if ffn_hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"ffn_hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {ffn_hidden_size}")
+            raise ValueError("The parameter of 'ffn_hidden_size' must be divisibled by "
+                             "'parallel_config.model_parallel', but got the ffn_hidden_size is {} "
+                             "and parallel_config.model_parallel is {}."
+                             .format(ffn_hidden_size, parallel_config.model_parallel))
         if use_past is True:
             raise ValueError(f"The {self.cls_name} does not support use_past=True.")
         self.batch_size = batch_size
@@ -1726,8 +1812,15 @@ def _get_lambda_func(total_layer=None):
         dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
         network.set_comm_fusion(int((layer_id + offset) / dis) + 1)
         # Used for enabling recomputation of the block
-        if parallel_config.recompute:
-            network.recompute()
+        if isinstance(parallel_config.recompute, bool):
+            if parallel_config.recompute:
+                network.recompute()
+        else:
+            if parallel_config.recompute.recompute:
+                network.recompute(parallel_optimizer_comm_recompute=
+                                  parallel_config.recompute.parallel_optimizer_comm_recompute,
+                                  mp_comm_recompute=parallel_config.recompute.mp_comm_recompute,
+                                  recompute_slice_activation=parallel_config.recompute.recompute_slice_activation)
 
     return _set_parallel_configure_for_layer
 

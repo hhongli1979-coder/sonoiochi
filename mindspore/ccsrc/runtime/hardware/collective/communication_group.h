@@ -21,8 +21,9 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "mindspore/core/utils/log_adapter.h"
-#include "mindspore/core/utils/convert_utils_base.h"
+#include <sstream>
+#include <algorithm>
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace device {
@@ -30,7 +31,7 @@ namespace device {
 // communication group. MindSpore uses 'hccl_world_group' or 'nccl_world_group' as the default group.
 class CommunicationGroup {
  public:
-  explicit CommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks);
+  explicit CommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank);
   virtual ~CommunicationGroup() {
     group_ranks_.clear();
     global_to_group_ranks_.clear();
@@ -38,10 +39,14 @@ class CommunicationGroup {
   }
 
   // Initialize the communication group. For example, assign some hardware resources, etc.
-  virtual void Initialize() = 0;
+  virtual bool Initialize(void *root_info) = 0;
 
   // Finalize the communication group. For example, destroy the group, etc.
-  virtual void Finalize() = 0;
+  virtual bool Finalize() = 0;
+
+  // Return the root rank's information and its size. Normally this is used for collective libraries on the device side.
+  // For NCCL group, it returns a pointer to 'ncclUniqueId'. For HCCL group, it returns a pointer to 'HcclRootInfo'.
+  virtual void *GenerateRootInfo(size_t *root_info_size) { return nullptr; }
 
   // Get group or global rank for the given rank.
   uint32_t GetGroupRank(uint32_t global_rank);
@@ -51,6 +56,12 @@ class CommunicationGroup {
   uint32_t group_size() const;
 
  protected:
+  // Whether this communication group is initialized.
+  bool initialized_;
+
+  // This process's global rank.
+  uint32_t global_rank_;
+
   // The number of processes in this communication group.
   uint32_t size_;
 
@@ -67,4 +78,24 @@ class CommunicationGroup {
 using CommunicationGroupPtr = std::shared_ptr<CommunicationGroup>;
 }  // namespace device
 }  // namespace mindspore
+
+#define CHECK_RET(expression, result, message)                                                   \
+  do {                                                                                           \
+    auto ret = (expression);                                                                     \
+    if (ret != result) {                                                                         \
+      std::ostringstream oss;                                                                    \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": " << message; \
+      pybind11::pybind11_fail(oss.str());                                                        \
+    }                                                                                            \
+  } while (0)
+
+#define CHECK_IF_NULL(ptr)                                                                               \
+  do {                                                                                                   \
+    if ((ptr) == nullptr) {                                                                              \
+      std::ostringstream oss;                                                                            \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": The pointer[" << #ptr \
+          << "] is null.";                                                                               \
+      pybind11::pybind11_fail(oss.str());                                                                \
+    }                                                                                                    \
+  } while (0)
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_COLLECTIVE_COMMUNICATION_GROUP_H_

@@ -3,6 +3,7 @@ project(Lite)
 
 set(BUILD_LITE "on")
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_requirements_lite.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/secure_option.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/compile_link_option.cmake)
 
@@ -27,12 +28,14 @@ option(MSLITE_ENABLE_MINDRT "enable mindrt use" on)
 option(MSLITE_ENABLE_DELEGATE "enable delegate use" on)
 option(MSLITE_ENABLE_V0 "support v0 schema" on)
 option(MSLITE_ENABLE_FP16 "Whether to compile Fp16 operator" off)
+option(MSLITE_ENABLE_INT8 "Whether to compile Int8 operator" on)
 option(MSLITE_ENABLE_ACL "enable ACL" off)
 option(MSLITE_ENABLE_MODEL_ENCRYPTION "enable model encryption, only converter support" on)
 option(MSLITE_ENABLE_SPARSE_COMPUTE "enable sparse kernel" off)
 option(MSLITE_ENABLE_RUNTIME_CONVERT "enable runtime convert" off)
 option(MSLITE_ENABLE_RUNTIME_GLOG "enable runtime glog" off)
 option(MSLITE_ENABLE_COVERAGE "enable code coverage" off)
+option(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL "enable sharing memory with OpenGL" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -96,6 +99,9 @@ endif()
 if(DEFINED ENV{MSLITE_ENABLE_FP16})
     set(MSLITE_ENABLE_FP16 $ENV{MSLITE_ENABLE_FP16})
 endif()
+if(DEFINED ENV{MSLITE_ENABLE_INT8})
+    set(MSLITE_ENABLE_INT8 $ENV{MSLITE_ENABLE_INT8})
+endif()
 if(DEFINED ENV{MSLITE_ENABLE_SPARSE_COMPUTE})
     set(MSLITE_ENABLE_SPARSE_COMPUTE $ENV{MSLITE_ENABLE_SPARSE_COMPUTE})
 endif()
@@ -115,6 +121,9 @@ endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_COVERAGE})
     set(MSLITE_ENABLE_COVERAGE $ENV{MSLITE_ENABLE_COVERAGE})
+endif()
+if(DEFINED ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
+    set(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL $ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
 endif()
 
 if(TOOLCHAIN_NAME STREQUAL "himix200")
@@ -236,11 +245,13 @@ message(STATUS "\tBUILD_MINDDATA                    = \t${BUILD_MINDDATA}")
 message(STATUS "\tMSLITE_ENABLE_DELEGATE            = \t${MSLITE_ENABLE_DELEGATE}")
 message(STATUS "\tMSLITE_ENABLE_ACL                 = \t${MSLITE_ENABLE_ACL}")
 message(STATUS "\tMSLITE_ENABLE_FP16                = \t${MSLITE_ENABLE_FP16}")
+message(STATUS "\tMSLITE_ENABLE_INT8                = \t${MSLITE_ENABLE_INT8}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_ENCRYPTION    = \t${MSLITE_ENABLE_MODEL_ENCRYPTION}")
 message(STATUS "\tMSLITE_ENABLE_SPARSE_COMPUTE      = \t${MSLITE_ENABLE_SPARSE_COMPUTE}")
 message(STATUS "\tMSLITE_ENABLE_RUNTIME_CONVERT     = \t${MSLITE_ENABLE_RUNTIME_CONVERT}")
 message(STATUS "\tMSLITE_ENABLE_RUNTIME_GLOG        = \t${MSLITE_ENABLE_RUNTIME_GLOG}")
 message(STATUS "\tMSLITE_ENABLE_COVERAGE            = \t${MSLITE_ENABLE_COVERAGE}")
+message(STATUS "\tMSLITE_ENABLE_SHARING_MEM_WITH_OPENGL      = \t${MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -261,8 +272,9 @@ endif()
 
 if(MSLITE_ENABLE_FP16 AND PLATFORM_ARM32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
         AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
-    message(FATAL_ERROR "If you want to build fp16 in arm82_a32, \
+    message(STATUS "If you want to build fp16 in arm82_a32, \
     your Clang version:[${CMAKE_CXX_COMPILER_VERSION}] must not be less than 9.0 and please use android nkd r21e!")
+    set(MSLITE_ENABLE_FP16 off)
 endif()
 
 if(MSLITE_ENABLE_HIGH_PERFORMANCE)
@@ -403,6 +415,9 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_compile_definitions(SUPPORT_GPU)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-headers-src/)
     include_directories(${CMAKE_BINARY_DIR}/_deps/opencl-clhpp-src/include)
+    if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
+        add_definitions(-DENABLE_OPENGL_TEXTURE)
+    endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL cuda)

@@ -17,11 +17,11 @@
 #include "backend/optimizer/common/helper.h"
 #include <string>
 #include <utility>
-#include <unordered_set>
 #include <algorithm>
 #include <map>
 #include <set>
 #include <deque>
+#include "utils/hash_set.h"
 #include "utils/utils.h"
 #include "base/base_ref.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_utils.h"
+#include "utils/convert_utils.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
@@ -36,8 +37,25 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
+
+void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
+  std::vector<AnfNodePtr> orig_real_cnodes;
+  for (auto &orig_node : orig_nodes) {
+    if (AnfUtils::IsRealCNodeKernel(orig_node)) {
+      auto orig_cnode = orig_node->cast<CNodePtr>();
+      if (AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
+        AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
+      }
+      orig_real_cnodes.push_back(orig_node);
+    }
+  }
+
+  node->AddFusedDebugInfoList(orig_real_cnodes);
+}
+}  // namespace
 
 std::vector<int64_t> Convert2Int(const std::vector<size_t> &v) {
   std::vector<int64_t> result;
@@ -56,7 +74,7 @@ bool IsDepend(const FuncGraph &graph, const AnfNodePtr &node, const std::vector<
   FuncGraphManagerPtr manager = graph.manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  std::unordered_set<AnfNodePtr> seen_node;
+  mindspore::HashSet<AnfNodePtr> seen_node;
   std::deque<AnfNodePtr> todo{node};
   while (!todo.empty()) {
     AnfNodePtr nd = todo.front();
@@ -99,6 +117,23 @@ bool UnVisited(const BaseRef &n) {
     return false;
   }
   return false;
+}
+
+CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
+                  const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto node = fg->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(node);
+  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  return node;
+}
+
+CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto node = fg->NewCNode(cnode);
+  MS_EXCEPTION_IF_NULL(node);
+  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  return node;
 }
 
 CNodePtr CheckAnfNodeIfCNodeAndInputSize(const AnfNodePtr &node, size_t input_size) {
@@ -216,7 +251,7 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
   auto elem_num = values.size() * data_length;
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
   if (ret_code != 0) {
-    MS_LOG(EXCEPTION) << "Failed to copy data into Tensor.";
+    MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }
   return tensor;
 }
@@ -264,7 +299,7 @@ bool IsNopNode(const AnfNodePtr &node) {
     return false;
   }
 
-  static std::unordered_set<std::string> nop_nodes = {prim::kPrimReshape->name(), kExpandDimsOpName,
+  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), kExpandDimsOpName,
                                                       prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                       kFlattenGradOpName,         prim::kPrimReformat->name()};
   if (node == nullptr || !node->isa<CNode>()) {
@@ -521,7 +556,7 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
     auto elem_num = shape.size() * kType64Len;
     auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(shape_tensor->data().nbytes()), &shape[0], elem_num);
     if (ret_code != 0) {
-      MS_LOG(EXCEPTION) << "Failed to copy data into Tensor.";
+      MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
       return nullptr;
     }
     shape_value = shape_tensor;
@@ -545,7 +580,7 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
   return shape_value_node;
 }
 
-void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &input_attrs) {
+void ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &input_attrs) {
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<AnfNodePtr> new_inputs;
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
@@ -654,7 +689,7 @@ bool CNodeTypeEqual(const BaseRef &a, const BaseRef &b) {
 }
 
 namespace {
-ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
+ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp, PrimitiveVarMap *primitive_vars) {
   if (utils::isa<int>(sexp)) {
     return NewValueNode(utils::cast<int>(sexp));
   }
@@ -668,7 +703,16 @@ ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
     return NewValueNode(utils::cast<bool>(sexp));
   }
   if (utils::isa<ValuePtr>(sexp)) {
-    return NewValueNode(utils::cast<ValuePtr>(sexp));
+    auto value = utils::cast<ValuePtr>(sexp);
+    if (utils::isa<PrimitivePtr>(sexp)) {
+      auto prim = utils::cast<PrimitivePtr>(sexp);
+      if (primitive_vars->find(prim) != primitive_vars->end()) {
+        prim = std::make_shared<Primitive>(prim->name());
+        value = prim;
+      }
+      (*primitive_vars)[prim] = std::make_shared<Var>(prim);
+    }
+    return NewValueNode(value);
   }
   return nullptr;
 }
@@ -831,7 +875,7 @@ AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap
   if (utils::isa<AnfNodePtr>(sexp)) {
     return utils::cast<AnfNodePtr>(sexp);
   }
-  auto value_node = CreateValueNodeWithSexp(sexp);
+  auto value_node = CreateValueNodeWithSexp(sexp, primitive_vars);
   if (value_node == nullptr) {
     MS_LOG(EXCEPTION) << "sexp cannot converted. sexp: " + sexp.ToString();
   }
@@ -1030,7 +1074,7 @@ int64_t GetNodeOutputTotalUsedNum(const session::KernelGraph &kernel_graph, cons
   return std::accumulate(output_used_num.begin(), output_used_num.end(), int64_t(0));
 }
 
-void GetCustomOpAttrIndex(const PrimitivePtr &primitive, std::unordered_set<size_t> *indexes) {
+void GetCustomOpAttrIndex(const PrimitivePtr &primitive, mindspore::HashSet<size_t> *indexes) {
   if (primitive == nullptr || primitive->name() != prim::kPrimCustom->name()) {
     return;
   }

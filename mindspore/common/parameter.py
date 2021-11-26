@@ -82,23 +82,40 @@ class Parameter(Tensor_):
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
             to initialize the parameter data.
         name (str): Name of the parameter. Default: None.
+
             1) If the parameter is not given a name, the default name is its variable name. For example, the name of
             param_a below is name_a, and the name of param_b is the variable name param_b.
-              self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-              self.param_b = Parameter(Tensor([2], ms.float32))
+
+            .. code-block::
+
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_b = Parameter(Tensor([2], ms.float32))
+
             2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
             parameters below are Parameter$1 and Parameter$2.
-              self.param_list = [Parameter(Tensor([3], ms.float32)),
-                                 Parameter(Tensor([4], ms.float32))]
+
+            .. code-block::
+
+                self.param_list = [Parameter(Tensor([3], ms.float32)),
+                                   Parameter(Tensor([4], ms.float32))]
+
             3) If the parameter is given a name, and the same name exists between different parameters, an exception
             will be thrown. For example, "its name 'name_a' already exists." will be thrown.
-              self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-              self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
-                                  Parameter(Tensor([6], ms.float32)))
+
+            .. code-block::
+
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
+                                    Parameter(Tensor([6], ms.float32)))
+
             4) If a parameter appear multiple times in list or tuple, check the name of the object only once. For
             example, the following example will not throw an exception.
-              self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-              self.param_tuple = (self.param_a, self.param_a)
+
+            .. code-block::
+
+                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+                self.param_tuple = (self.param_a, self.param_a)
+
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
@@ -211,9 +228,10 @@ class Parameter(Tensor_):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor) and data.has_init:
-            if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
-                # do not init data while in auto parallel.
-                return (Tensor, None, data.dtype, data.shape, data.init)
+            if context.get_fl_context('server_mode') != 'FEDERATED_LEARNING':
+                if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
+                    # do not init data while in auto parallel.
+                    return (Tensor, None, data.dtype, data.shape, data.init)
             data = data.init_data().asnumpy()
         elif isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
@@ -251,9 +269,6 @@ class Parameter(Tensor_):
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
-        if init_in_server and (not self.name.endswith("embedding_table")):
-            raise RuntimeError("Can not initialize parameter '{}' in server, only parameters of "
-                               "sparse operator support initialization in server.".format(self.name))
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
@@ -332,14 +347,12 @@ class Parameter(Tensor_):
     @property
     def comm_fusion(self):
         """
-        Get and set the fusion type (int) for communication operators corresponding to this parameter.
+        Get the fusion type (int) for communication operators corresponding to this parameter.
 
         In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, some communication operators used for parameters or
-        gradients aggregation are inserted automatically. Set the fusion type for communication operators generated
-        for this parameter. The value of fusion must be greater than or equal to 0. When the value of fusion is 0,
-        operators will not be fused together.
+        gradients aggregation are inserted automatically. The value of fusion must be greater than or equal to 0.
+        When the value of fusion is 0, operators will not be fused together.
 
-        Only support in Ascend environment with Graph mode.
         """
         return self.param_info.comm_fusion
 
@@ -354,17 +367,16 @@ class Parameter(Tensor_):
     @property
     def parallel_optimizer_comm_recompute(self):
         """
-        Get and Set the whether do recompute for communication operators corresponding to this parameter
-        when applying parallel optimizer.
+        Get the communication recompute status(bool) of optimizer parallel for the parameter.
 
-        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer, some all_gather operators
-        used for parameters gathering are inserted automatically.
-        The interface is used to control the recompute attr for those all_gather operators.
+        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer, some AllGather operators
+        used for parameters gathering are inserted automatically. It is used to control the recompute attr for those
+        AllGather operators.
 
         Note:
-            - Only `Ascend` and `Graph` mode is supported.
+            - Only `Graph` mode is supported.
             - It is recommended to use cell.recompute(parallel_optimizer_comm_recompute=True/False) to configure
-              the all_gather operators introducing by parallel optimizer rather than using this interface directly.
+              the AllGather operators introducing by parallel optimizer rather than using this interface directly.
         """
         return self.param_info.parallel_optimizer_comm_recompute
 
@@ -435,8 +447,10 @@ class Parameter(Tensor_):
     @property
     def layerwise_parallel(self):
         """
-        When layerwise_parallel is true in data/hybrid parallel mode, broadcast and gradients communication would not
-        be applied to parameters.
+        Get the layerwise parallel status(bool) of the parameter.
+
+        When layerwise_parallel is true in `DATA_PARALLEL` and `HYBRID_PARALLEL` parallel mode, broadcast and gradients
+        communication would not be applied to parameters.
         """
         return self.param_info.layerwise_parallel
 
@@ -449,7 +463,9 @@ class Parameter(Tensor_):
     @property
     def parallel_optimizer(self):
         """
-        It is used to filter the weight shard operation in semi auto or auto parallel mode. It works only
+        Get the optimizer parallel status(bool) of the parameter.
+
+        It is used to filter the weight shard operation in `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode. It works only
         when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
         """
         return self.param_info.parallel_optimizer
@@ -580,19 +596,23 @@ class Parameter(Tensor_):
         Initialize the parameter's data.
 
         Args:
-            layout (Union[None, tuple(list(int))]): Parameter slice
-                layout [dev_mat, tensor_map, slice_shape]. Default: None.
+            layout (Union[None, tuple]): The parameter's layout info.
+                layout [dev_mat, tensor_map, slice_shape, filed_size, uniform_split, opt_shard_group]. Default: None.
+                It's not None only in 'SEMI_AUTO_PARALLEL' or 'AUTO_PARALLEL' mode.
 
-                - dev_mat (list(int)): Device matrix.
-                - tensor_map (list(int)): Tensor map.
-                - slice_shape (list(int)): Shape of slice.
+                - dev_mat (list(int)): The parameter's device matrix.
+                - tensor_map (list(int)): The parameter's tensor map.
+                - slice_shape (list(int)): The parameter's slice shape.
+                - filed_size (int): The parameter's filed size.
+                - uniform_split (bool): Whether the parameter is split evenly.
+                - opt_shard_group (str): The group of the parameter while running optimizer parallel.
 
             set_sliced (bool): True if the parameter is set sliced after initializing the data.
                 Default: False.
 
         Raises:
             RuntimeError: If it is from Initializer, and parallel mode has changed after the Initializer created.
-            ValueError: If the length of the layout is less than 3.
+            ValueError: If the length of the layout is less than 6.
             TypeError: If `layout` is not tuple.
 
         Returns:
@@ -680,9 +700,6 @@ class ParameterTuple(tuple):
                 parameters in the new parameter tuple are the same as those in the original parameter tuple.
                 Default: 'same'.
 
-        Raises:
-            RuntimeError: If parameter's name is not end with embedding_table.
-
         Returns:
             Tuple, the new Parameter tuple.
         """
@@ -695,9 +712,6 @@ class ParameterTuple(tuple):
 
             if not x1.cache_enable:
                 continue
-            if not x1.name.endswith("embedding_table"):
-                raise RuntimeError("Can not enable cache for parameter '{}', Only parameters of "
-                                   "sparse operator support enable cache.".format(x1.name))
 
             if _is_role_worker():
                 _clone_hash_table(x.name, x1.name)

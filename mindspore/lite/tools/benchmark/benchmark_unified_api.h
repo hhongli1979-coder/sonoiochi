@@ -39,7 +39,6 @@
 #include "include/api/model.h"
 
 namespace mindspore::lite {
-
 class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
  public:
   explicit BenchmarkUnifiedApi(BenchmarkFlags *flags) : BenchmarkBase(flags) {}
@@ -87,6 +86,13 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int MarkPerformance();
 
   int MarkAccuracy();
+
+  int CompareOutputByCosineDistance(float cosine_distance_threshold);
+
+  int CompareDataGetTotalCosineDistanceAndSize(const std::string &name, mindspore::MSTensor *tensor,
+                                               float *total_cosine_distance, int *total_size);
+
+  void UpdateDistributionModelName(const std::shared_ptr<mindspore::Context> &context, std::string *name);
 
  private:
   mindspore::Model ms_model_;

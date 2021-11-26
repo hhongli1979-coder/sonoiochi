@@ -98,6 +98,7 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
     // Default parameter can be shared since it is readonly.
     new_param->set_default_param(old_param->default_param());
   }
+  new_param->set_is_top_graph_param(old_param->is_top_graph_param());
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_param->set_scope(scope);
   repl_node_[node] = std::move(new_param);
@@ -319,7 +320,7 @@ ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodeP
 void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &params,
                            AnfNodePtrList *const lift_params, AnfNodePtrList *const input_params) {
   AnfNodePtrList parameters;
-  std::unordered_set<AnfNodePtr> old_params;
+  mindspore::HashSet<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
     auto iter = repl_node_.find(param);
     if (iter != repl_node_.end()) {
@@ -457,11 +458,11 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
 }
 
 void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index) {
-  std::unordered_set<AnfNodePtr> old_params;
+  mindspore::HashSet<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
     (void)old_params.insert(repl_node_[param]);
   }
-  std::unordered_set<AnfNodePtr> new_params;
+  mindspore::HashSet<AnfNodePtr> new_params;
   AnfNodePtrList parameters;
   // Ignore the 1st and 2nd param of inputs(such as. partial graph)
   for (size_t i = arg_start_index; i < inputs.size(); ++i) {
@@ -774,7 +775,6 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   MS_EXCEPTION_IF_NULL(func_graph);
   auto debug_info = CloneGraphDebugInfo(func_graph->debug_info(), relation);
   auto new_func_graph = std::make_shared<FuncGraph>(std::move(debug_info));
-  new_func_graph->set_debug_info(std::make_shared<GraphDebugInfo>(*func_graph->debug_info()));
   for (auto &param : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(param);
     auto param_debug_info = CloneNodeDebugInfo(param->debug_info());

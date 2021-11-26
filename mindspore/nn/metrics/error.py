@@ -27,7 +27,7 @@ class MAE(Metric):
     .. math::
         \text{MAE} = \frac{\sum_{i=1}^n \|y_i - x_i\|}{n}
 
-    Here :math:`y_i` is the prediction and :math:`x_i` is the true value.
+    where :math:`n` is batch size.
 
     Note:
         The method `update` must be called with the form `update(y_pred, y)`.
@@ -61,13 +61,14 @@ class MAE(Metric):
 
         Args:
             inputs: Input `y_pred` and `y` for calculating MAE where the shape of
-                `y_pred` and `y` are both N-D and the shape are the same.
+                `y_pred` and `y` are both N-D and the shape should be the same.
 
         Raises:
             ValueError: If the number of the input is not 2.
         """
         if len(inputs) != 2:
-            raise ValueError('The MAE needs 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
+            raise ValueError("For 'MAE.update', it needs 2 inputs (predicted value, true value), "
+                             "but got {}.".format(len(inputs)))
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
         abs_error_sum = np.abs(y.reshape(y_pred.shape) - y_pred)
@@ -79,13 +80,15 @@ class MAE(Metric):
         Computes the mean absolute error(MAE).
 
         Returns:
-            Float, the computed result.
+            numpy.float64. The computed result.
 
         Raises:
             RuntimeError: If the total number of samples is 0.
         """
         if self._samples_num == 0:
-            raise RuntimeError('The total number of samples must not be 0.')
+            raise RuntimeError("The 'MAE' can not be calculated, because the number of samples is 0, "
+                               "please check whether your inputs(predicted value, true value) are empty, "
+                               "or has called update method before calling eval method.")
         return self._abs_error_sum / self._samples_num
 
 
@@ -94,7 +97,7 @@ class MSE(Metric):
     Measures the mean squared error(MSE).
 
     Creates a criterion that measures the MSE (squared L2 norm) between
-    each element in the input: :math:`x` and the target: :math:`y`.
+    each element in the predition and the ground truth: :math:`x` and: :math:`y`.
 
     .. math::
         \text{MSE}(x,\ y) = \frac{\sum_{i=1}^n(y_i - x_i)^2}{n}
@@ -128,13 +131,14 @@ class MSE(Metric):
 
         Args:
             inputs: Input `y_pred` and `y` for calculating the MSE where the shape of
-                `y_pred` and `y` are both N-D and the shape are the same.
+                `y_pred` and `y` are both N-D and the shape should be the same.
 
         Raises:
             ValueError: If the number of inputs is not 2.
         """
         if len(inputs) != 2:
-            raise ValueError('The MSE needs 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
+            raise ValueError("For 'MSE.update', it needs 2 inputs (predicted value, true value), "
+                             "but got {}.".format(len(inputs)))
 
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
@@ -147,11 +151,13 @@ class MSE(Metric):
         Computes the mean squared error(MSE).
 
         Returns:
-            Float, the computed result.
+            numpy.float64. The computed result.
 
         Raises:
             RuntimeError: If the number of samples is 0.
         """
         if self._samples_num == 0:
-            raise RuntimeError('The number of input samples must not be 0.')
+            raise RuntimeError("The 'MSE' can not be calculated, because the number of samples is 0, "
+                               "please check whether your inputs(predicted value, true value) are empty, "
+                               "or has called update method before calling eval method.")
         return self._squared_error_sum / self._samples_num

@@ -41,10 +41,13 @@ struct CommonQuantString {
   std::string bit_num;
   std::string min_quant_weight_size;
   std::string min_quant_weight_channel;
+  std::string skip_quant_node;
+  std::string debug_info_save_path;
 };
 
 struct MixedBitWeightQuantString {
   std::string init_scale;
+  std::string auto_tune;
 };
 
 struct FullQuantString {
@@ -69,6 +72,7 @@ struct AclOptionCfgString {
   std::string dynamic_batch_size;
   std::string buffer_optimize;
   std::string insert_op_config_file_path;
+  std::string dynamic_image_size;
 };
 
 class ConfigFileParser {

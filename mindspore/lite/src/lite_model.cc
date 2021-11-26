@@ -192,7 +192,7 @@ int LiteModel::ConvertSubGraph(const schema::SubGraph &sub_graph) {
   return RET_OK;
 }
 
-int LiteModel::VersionVerify(flatbuffers::Verifier *verify) const {
+int LiteModel::VersionVerify(flatbuffers::Verifier *verify) {
   if (verify == nullptr) {
     MS_LOG(ERROR) << "verify is null.";
     return RET_ERROR;
@@ -311,18 +311,20 @@ bool LiteModel::ModelVerify() const {
       return false;
     }
     // check the input data type
-    auto element_size = DataTypeSize(static_cast<const TypeId>(tensor->dataType()));
-    if (element_size == 0) {
+    if ((static_cast<const TypeId>(tensor->dataType()) <= kNumberTypeBegin ||
+         static_cast<const TypeId>(tensor->dataType()) >= kNumberTypeEnd) &&
+        static_cast<const TypeId>(tensor->dataType()) != kObjectTypeString) {
       MS_LOG(ERROR) << "The data type is not supported to malloc.";
       return false;
     }
   }
 
-  if (std::any_of(this->output_indices_.begin(), this->output_indices_.end(),
+  if (std::any_of(output_indices_.begin(), output_indices_.end(),
                   [&all_tensors_size](const uint32_t &idx) { return idx >= all_tensors_size; })) {
     MS_LOG(ERROR) << "Graph output indices is beyond tensor_size.";
     return false;
   }
+
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 
@@ -481,7 +483,7 @@ SchemaTensorWrapper *LiteModel::GetSchemaTensor(const size_t &tensor_index) cons
   return this->inner_all_tensors_.at(tensor_index);
 }
 
-Model *ImportFromPath(const char *model_path) {
+LiteModel *LiteImportFromPath(const char *model_path) {
   if (model_path == nullptr) {
     MS_LOG(ERROR) << "The model path is nullptr";
     return nullptr;
@@ -505,6 +507,8 @@ Model *ImportFromPath(const char *model_path) {
   }
   return model;
 }
+
+Model *ImportFromPath(const char *model_path) { return LiteImportFromPath(model_path); }
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   auto *model = new (std::nothrow) LiteModel();

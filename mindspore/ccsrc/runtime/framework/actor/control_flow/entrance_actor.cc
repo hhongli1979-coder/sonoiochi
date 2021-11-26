@@ -75,7 +75,9 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
       continue;
     }
     const auto &data = input_device_tensors_[i];
-    MS_EXCEPTION_IF_NULL(data);
+    if (data == nullptr && (!output_data_by_output_index_[i].empty())) {
+      MS_LOG(ERROR) << "Input data index:" << i << " for actor:" << GetAID() << " is empty!";
+    }
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);
       output_data->data_ = data;
@@ -129,6 +131,11 @@ void EntranceActor::EraseInput(const OpContext<DeviceTensor> *const context) {
   if (data_iter != input_op_datas_.end()) {
     input_op_datas_.erase(data_iter);
     return;
+  }
+
+  const auto &control_iter = input_op_controls_.find(sequential_num);
+  if (control_iter != input_op_controls_.end()) {
+    input_op_controls_.erase(control_iter);
   }
 
   const auto &iter = input_op_data_with_branch_id_.find(sequential_num);

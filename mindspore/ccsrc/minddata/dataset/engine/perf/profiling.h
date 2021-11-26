@@ -16,13 +16,15 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PROFILE_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PROFILE_H_
 
-#include <string>
-#include <vector>
-#include <unordered_map>
-#include <memory>
+#include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
 #include <nlohmann/json.hpp>
+#include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/engine/perf/monitor.h"
 
@@ -45,24 +47,31 @@ const char kCpuSamplerName[] = "Cpu_Sampler";
 class Profiling : std::enable_shared_from_this<Profiling> {
  public:
   // Constructor
-  Profiling() = default;
+  Profiling() : active_(false) {}
 
   // Destructor
   virtual ~Profiling() = default;
 
-  virtual Status Init(const std::string &dir_path, const std::string &device_id) = 0;
+  virtual Status Init() = 0;
 
   // Default serialization file generator
-  virtual Status SaveToFile() = 0;
+  virtual Status SaveToFile(const std::string &dir_path, const std::string &rank_id) = 0;
 
   // Profiling name
   virtual std::string Name() const = 0;
 
-  virtual Status ChangeFileMode() = 0;
+  virtual Status ChangeFileMode(const std::string &dir_path, const std::string &rank_id) = 0;
+
+  // Start collecting data
+  Status Start();
+
+  // Stop collecting data
+  Status Stop();
 
  protected:
-  std::string file_path_;
+  bool active_;  // show current state of ProfilingManager (running, or paused)
   std::mutex lock_;
+  virtual Path GetFileName(const std::string &dir_path, const std::string &rank_id) = 0;
 };
 
 // Sampling is a class of profiling which generate samples periodically.
@@ -70,10 +79,7 @@ class Sampling : public Profiling {
  public:
   // Sampling action function. This function will be invoked by performance monitor thread.
   virtual Status Sample() = 0;
-  // virtual Status TestPrint() = 0;
-  virtual Status Analyze() = 0;
   virtual ~Sampling() = default;
-  Status ReadJson(nlohmann::json *output);
 };
 
 typedef struct TracingRecord_s {
@@ -94,26 +100,26 @@ class Tracing : public Profiling {
  public:
   // Tracing has minimal interface to provide flexible on data recording.
   // It only includes some common routines.
-  Status SaveToFile() override;
-  Status ChangeFileMode() override;
-  virtual Status GetPipelineTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) = 0;
-  virtual Status GetPushTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) = 0;
-  virtual Status GetBatchTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) = 0;
-  virtual Status GetConnectorSize(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) = 0;
-  virtual Status GetConnectorCapacity(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) = 0;
-  virtual Status GetEmptyQueueFrequency(int32_t start_step, int32_t end_step, float_t *empty_queue_freq) = 0;
+  Status SaveToFile(const std::string &dir_path, const std::string &rank_id) override;
+  Status ChangeFileMode(const std::string &dir_path, const std::string &rank_id) override;
+  Status Init() override;
+  Status GetPipelineTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result);
+  Status GetPushTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result);
+  Status GetBatchTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result);
+  Status GetConnectorSize(int32_t start_step, int32_t end_step, std::vector<int32_t> *result);
+  Status GetConnectorCapacity(int32_t start_step, int32_t end_step, std::vector<int32_t> *result);
+  Status GetEmptyQueueFrequency(int32_t start_step, int32_t end_step, float_t *empty_queue_freq);
   void Record(const int32_t type, const int32_t extra_info, const int32_t batch_num, const int32_t value,
               const uint64_t time_stamp);
   Status TimeIntervalForStepRange(int32_t start_step, int32_t end_step, uint64_t *start_ts, uint64_t *end_ts);
   Status StepIntervalForTimeRange(uint64_t start_ts, uint64_t end_ts, int32_t *start_step, int32_t *end_step);
 
  protected:
-  explicit Tracing(int32_t records_per_step);
-  const int32_t records_per_step_;
+  Tracing() = default;
   std::vector<std::string> value_;
   std::vector<TracingRecord> records_;
   std::vector<uint64_t> ts_;  // End time of each step or batch
-  Status GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, int32_t record_offset, std::string field,
+  Status GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, int32_t record_offset, const std::string &field,
                                   std::vector<int32_t> *result);
 };
 
@@ -142,8 +148,9 @@ class ProfilingManager {
   Status Reset();
 
   // Save profile data to file
+  // @param dir_path_ The path to the directory where the profiling data will be saved.
   // @return Status The status code returned
-  Status SaveProfilingData();
+  Status SaveProfilingData(const std::string &dir_path, const std::string &rank_id);
 
   // Sampling node getter
   // @param name - The name of the requested node
@@ -157,13 +164,9 @@ class ProfilingManager {
   // @return Status The status code returned
   Status GetTracingNode(const std::string &name, std::shared_ptr<Tracing> *node);
 
-  // return true if env variable has profiling enabled and enabled_ is set to true.
-  bool IsProfilingEnable() const;
-
-  // Calling this would disable Profiling functionality for the entire duration of ExecutionTree. It cannot be
-  // re-enabled. Each execution_tree is associated with a unique profiling_manager which will start when tree is
-  // launched. This is the master off switch, once called, it won't start profiler even if env variable says so.
-  void DisableProfiling() { enabled_ = false; }
+  // return true if enabled_ is set to true, namely if Init() has been called successfully
+  // @param tree - Execution tree pointer
+  bool IsProfilingEnable(const ExecutionTree *tree = nullptr) const;
 
   // Record end of epoch information
   // @param step_num - The number of steps
@@ -174,10 +177,8 @@ class ProfilingManager {
   // Launch monitoring thread.
   Status LaunchMonitor();
 
-  Status ChangeFileMode();
-
-  // Analyze profile data and print warning messages
-  Status Analyze();
+  // @return Status The status code returned
+  Status ChangeFileMode(const std::string &dir_path, const std::string &rank_id);
 
 #ifndef ENABLE_ANDROID
   /// \brief API to get User CPU utilization for the system
@@ -415,16 +416,65 @@ class ProfilingManager {
   // @return Status The status code returned
   Status RegisterTracingNode(std::shared_ptr<Tracing> node);
 
+  /// \brief API to initialize profiling manager
+  /// \param for_autotune flag to indicate if Profiler is initialized for autotuning or profiling purposes
+  /// \return Status object with the error code
+  Status Init(bool for_autotune = false);
+
+  /// \brief API to signal the profiling nodes to start collecting data
+  /// \return Status object with the error code
+  Status Start();
+
+  /// \brief API to signal profiling nodes to stop collecting data
+  /// \return Status object with the error code
+  Status Stop();
+
+  /// \brief API to save to file all the collected data between Start and Stop calls
+  /// \return Status object with the error code
+  Status Save(const std::string &profile_data_path);
+
+  /// Get number of epochs that have been already profiled
+  /// \return number of epochs
+  int32_t GetNumOfProfiledEpochs() { return epoch_end_step_.size() - 1; }
+
+  /// Determine if the Profiler is being used for autotuning.
+  /// \return boolean
+  bool IsAutotuning() { return autotuning_; }
+
+  /// Determine if the Profiler is being used for profiling.
+  /// \return boolean
+  bool IsProfiling() { return profiling_; }
+
+  // Registration state for the profiler
+  enum ProfilingRegistrationState {
+    kNotEnabled,
+    kEnabledTreeNotRegistered,
+    kEnabledTreeRegistered,
+    kEnabledDifferentTreeRegistered,
+  };
+
+  /// \brief Getter for the profiling and tree registration state
+  /// \param tree Execution Tree pointer
+  /// \return ProfilingRegistrationState
+  ProfilingRegistrationState GetProfilerTreeState(const ExecutionTree *tree) const;
+
  protected:
   std::unique_ptr<Monitor> perf_monitor_;
-  bool enabled_;
+
+  // State flags for profiling
+  enum ProfilingState {
+    kProfilingStateUnBegun,
+    kProfilingStateRunning,
+    kProfilingStateFinished,
+  };
+  ProfilingState profiling_state_;  // show current state of ProfilingManager (running, or paused)
   std::unordered_map<std::string, std::shared_ptr<Tracing>> tracing_nodes_;
   std::unordered_map<std::string, std::shared_ptr<Sampling>> sampling_nodes_;
   ExecutionTree *tree_;                   // ExecutionTree pointer
-  std::string dir_path_;                  // where to create profiling file
-  std::string device_id_;                 // used when create profiling file,filename_device_id.suffix
   std::vector<uint64_t> epoch_end_ts_;    // End of epoch timestamp
   std::vector<uint32_t> epoch_end_step_;  // End of epoch step number
+  std::atomic<bool> autotuning_;  // flag to indicate if ProfilingManager is being used for auto-tuning the pipeline
+  std::atomic<bool> profiling_;   // flag to indicate if ProfilingManager is being used for profiling the pipeline
 
   // Register profile node to tree
   // @param node - Profiling node
@@ -435,7 +485,7 @@ class ProfilingManager {
   /// \param [in] epoch_num The epoch number to be converted
   /// \param [out] start_step The corresponding start step for the given epoch
   /// \param [out] end_step The corresponding end step for the given epoch
-  /// \return
+  /// \return Status object with the error code
   Status EpochToStepInterval(int32_t epoch_num, uint32_t *start_step, uint32_t *end_step);
 
   /// \brief Helper to convert a given epoch number to a time interval

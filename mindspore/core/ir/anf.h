@@ -23,10 +23,11 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <unordered_map>
 #include <utility>
 #include <set>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "base/base.h"
 #include "base/user_data.h"
 #include "base/effect_info.h"
@@ -35,6 +36,7 @@
 #include "ir/primal_attr.h"
 #include "ir/primal_debug_info.h"
 #include "utils/info.h"
+#include "utils/hashing.h"
 #include "utils/ms_utils.h"
 
 // A MindSpore ANF IR defined here.
@@ -54,6 +56,7 @@ class AbstractBase;
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
+using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
 
 class Value;
 using ValuePtr = std::shared_ptr<Value>;
@@ -73,6 +76,9 @@ using FuncGraphVector = std::vector<FuncGraphPtr>;
 
 class Primitive;
 using PrimitivePtr = std::shared_ptr<Primitive>;
+struct PrimitiveHasher;
+struct PrimitiveEqual;
+using PrimitiveSet = mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 
 class BaseRef;
 
@@ -110,7 +116,6 @@ class MS_CORE_API AnfNode : public Base {
         intermediate_abstract_(nullptr),
         debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
-        hash_(std::hash<const AnfNode *>()),
         scope_(ScopeManager::GetInstance().GetCurrentScope()),
         kernel_info_(nullptr),
         interpret_(false),
@@ -220,7 +225,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \return The shape of the element.
   BaseShapePtr Shape() const;
 
-  std::size_t hash() const override { return this->hash_(this); }
+  std::size_t hash() const final { return PointerHash<AnfNode>{}(this); }
 
   /// \brief Obtain detailed information about scope namespace.
   ///
@@ -360,7 +365,6 @@ class MS_CORE_API AnfNode : public Base {
   std::string fullname_with_scope_;
 
  private:
-  std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
   UserData user_data_;
@@ -536,8 +540,8 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Get all attributes of this CNode.
   ///
   /// \return Attributes of this CNode.
-  const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
-  void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  const mindspore::HashMap<std::string, ValuePtr> &attrs() const { return attrs_; }
+  void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     attrs_.insert(attrs.cbegin(), attrs.cend());
   }
 
@@ -575,12 +579,12 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Get the primal attributes of this CNode.
   ///
   /// \return The primal attributes.
-  const std::unordered_map<std::string, ValuePtr> &primal_attrs() const { return primal_attrs_; }
+  const mindspore::HashMap<std::string, ValuePtr> &primal_attrs() const { return primal_attrs_; }
 
   /// \brief Set the primal attributes of this CNode.
   ///
   /// \param[in] attrs The primal attributes.
-  void set_primal_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  void set_primal_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     primal_attrs_.insert(attrs.cbegin(), attrs.cend());
   }
 
@@ -608,33 +612,23 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   ///
   /// \param[in] name The name of the attribute.
   /// \return True if it exists, otherwise false.
-  bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != attrs_.cend(); }
+  bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != primal_attrs_.end(); }
 
   /// \brief Get primal debug information.
   ///
   /// \return The primal debug information.
-  std::vector<NodeDebugInfoPtr> primal_debug_infos() { return primal_debug_infos_; }
+  NodeDebugInfoSet primal_debug_infos() const;
 
   /// \brief Set primal debug information.
   ///
   /// \param[in] debug_infos Debug information of this CNode.
-  void set_primal_debug_infos(const std::vector<NodeDebugInfoPtr> &debug_infos) {
-    primal_debug_infos_.insert(primal_debug_infos_.end(), debug_infos.begin(), debug_infos.end());
-  }
+  void set_primal_debug_infos(const NodeDebugInfoSet &debug_infos);
 
-  /// \brief Add primal debug information to this CNode.
+  /// \brief Add a primal debug information.
   ///
-  /// \param[in] debug_infos The primal debug information.
-  void AddPrimalDebugInfo(const NodeDebugInfoPtr debug_info) {
-    if (std::find(primal_debug_infos_.begin(), primal_debug_infos_.end(), debug_info) != primal_debug_infos_.end()) {
-      MS_LOG(EXCEPTION) << "Debug_info already in primal_debug_infos_ vector";
-    }
-    primal_debug_infos_.push_back(debug_info);
-  }
+  /// \param[in] debug_info A debug information.
+  void AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info);
 
-  /// \brief Clone node information from a given Cnode.
-  ///
-  /// \param[in] node Another node.
   void CloneCNodeInfo(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     set_abstract(node->abstract());
@@ -646,6 +640,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
     CloneUserData(node);
     set_kernel_info(node->kernel_info_ptr());
     set_primal_debug_infos(node->primal_debug_infos());
+    set_fused_debug_infos(node->fused_debug_infos());
   }
 
   /// \brief Set the number of input tensors.
@@ -663,6 +658,36 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \param[in] handled Boolean.
   void SetEffectHandled(bool handled) { effect_handled_ = handled; }
 
+  /// \brief Get the debug infos of fused nodes.
+  ///
+  /// \return A vector of debug infos.
+  NodeDebugInfoSet fused_debug_infos() const { return fused_debug_infos_; }
+
+  /// \brief Set the debug infos for CNode.
+  ///
+  /// \param fused_debug_infos The debug infos to be set.
+  void set_fused_debug_infos(const NodeDebugInfoSet &fused_debug_infos) { fused_debug_infos_ = fused_debug_infos; }
+
+  /// \brief Add a node's debug info or fused debug info.
+  ///
+  /// \param node An anf node.
+  void AddFusedDebugInfo(const AnfNodePtr &node);
+
+  /// \brief Add a vector of nodes' debug info or fused debug info.
+  ///
+  /// \param nodes A vector of anf nodes.
+  void AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes);
+
+  /// \brief Add a node debug info.
+  ///
+  /// \param node A node debug info of an anf node.
+  void AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info);
+
+  /// \brief Add a list of node debug infos.
+  ///
+  /// \param node A node debug info of an anf node.
+  void AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos);
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
@@ -674,9 +699,10 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   // output_value_ store cnode value and id in pynative mode
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
   std::pair<ValueNodePtr, std::string> output_value_;
-  std::unordered_map<std::string, ValuePtr> attrs_;
-  std::unordered_map<std::string, ValuePtr> primal_attrs_;
-  std::vector<NodeDebugInfoPtr> primal_debug_infos_;
+  mindspore::HashMap<std::string, ValuePtr> attrs_;
+  mindspore::HashMap<std::string, ValuePtr> primal_attrs_;
+  NodeDebugInfoSet primal_debug_infos_;
+  NodeDebugInfoSet fused_debug_infos_;
   ssize_t input_tensor_num_ = -1;
 };
 
@@ -817,14 +843,39 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Set groups attr in FracZ format.
   ///
   /// \param[in] fracz_group Groups attr in FracZ format.
-  void set_fracz_group(int64_t fracz_group) { fracz_group_ = fracz_group; }
+  void set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
 
   /// \brief Get groups attr in FracZ format.
   ///
   /// \return Groups attr in FracZ format.
-  int64_t fracz_group() { return fracz_group_; }
+  int64_t fracz_group() { return format_attrs_.fracz_group; }
+
+  /// \brief Set input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \param[in] input_size input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  void set_input_size(int64_t input_size) { format_attrs_.input_size = input_size; }
+
+  /// \brief Get input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \return input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  int64_t input_size() { return format_attrs_.input_size; }
+
+  /// \brief Set hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \param[in] hidden_size hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  void set_hidden_size(int64_t hidden_size) { format_attrs_.hidden_size = hidden_size; }
+
+  /// \brief Get hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \return hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  int64_t hidden_size() { return format_attrs_.hidden_size; }
 
  private:
+  struct FormatAttr {
+    int64_t fracz_group = 1;
+    int64_t input_size = 0;
+    int64_t hidden_size = 0;
+  };
   std::string name_;
   bool has_default_;
   std::set<uint32_t> not_used_in_graphs_;
@@ -832,8 +883,8 @@ class MS_CORE_API Parameter final : public ANode {
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
-  // groups attr in FracZ format
-  int64_t fracz_group_ = 1;
+  // some attrs used in special format
+  FormatAttr format_attrs_;
   bool is_top_graph_param_ = false;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
@@ -1032,6 +1083,16 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 /// \return Whether the given node is a ValueNode with some Primitive value.
 MS_CORE_API bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 
+// Check whether the given node is a ValueNode belonging to a primitive set.
+bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
+/// \brief Used to check whether the given node is a CNode belonging to a primitive set.
+///
+/// \param[in] node The input node.
+/// \param[in] prim_set Primitive set.
+/// \return Whether the given node is a CNode belonging to a primitive set.
+MS_CORE_API bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 
@@ -1111,7 +1172,7 @@ namespace id_generator {
 std::string get_id(const AnfNodePtr &node);
 void reset_id();
 }  // namespace id_generator
-using TaggedNodeMap = std::unordered_map<AnfNodePtr, size_t>;
+using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 std::string GetCNodeTarget(const AnfNodePtr &node);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);

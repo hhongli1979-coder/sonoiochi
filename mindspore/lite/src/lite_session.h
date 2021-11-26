@@ -53,8 +53,10 @@ class LiteSession : public session::LiteSession {
 
   static session::LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
 
-  static int CreateSessionByBuf(const char *model_buf, size_t size, session::LiteSession *session);
-  static int CreateSessionByPath(const std::string &model_path, session::LiteSession *session);
+  static int CreateSessionByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size,
+                                session::LiteSession *session);
+  static int CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
+                                 session::LiteSession *session);
 
   virtual int Init(InnerContext *context);
 
@@ -76,6 +78,10 @@ class LiteSession : public session::LiteSession {
 
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputs() const override;
 
+#ifdef ENABLE_OPENGL_TEXTURE
+  int BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                            std::map<std::string, GLuint> *outputGLTexture) override;
+#endif
   int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
              const std::vector<std::vector<int>> &dims) override;
 
@@ -90,6 +96,8 @@ class LiteSession : public session::LiteSession {
   void SetConfigInfo(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
     config_info_ = config_info;
   }
+
+  const std::vector<Tensor *> &GetTensors() const { return this->tensors_; }
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
@@ -126,7 +134,9 @@ class LiteSession : public session::LiteSession {
 
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
 
-  static char *LoadModelByPath(const char *file, size_t *size);
+  static mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
+                                              size_t *size, mindspore::ModelType model_type);
+  static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size);
 
  private:
   int PreCheck(Model *model);

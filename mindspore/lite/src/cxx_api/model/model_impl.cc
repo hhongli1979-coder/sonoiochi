@@ -37,9 +37,9 @@
 
 namespace mindspore {
 namespace {
-static const char *kExecutionPlan = "execution_plan";
-static constexpr size_t kMaxSectionNum = 100;
-static constexpr size_t kMaxConfigNumPerSection = 1000;
+const char *const kExecutionPlan = "execution_plan";
+constexpr size_t kMaxSectionNum = 100;
+constexpr size_t kMaxConfigNumPerSection = 1000;
 }  // namespace
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -54,6 +54,14 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
+  if (model_data == nullptr) {
+    MS_LOG(ERROR) << "The input model buffer is nullptr.";
+    return kLiteNullptr;
+  }
+  if (data_size == 0) {
+    MS_LOG(ERROR) << "The input model buffer size is 0.";
+    return kLiteInputParamInvalid;
+  }
   context_ = ms_context;
 
   auto *lite_context = new (std::nothrow) lite::InnerContext();
@@ -71,7 +79,8 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
     return kLiteNullptr;
   }
 
-  auto ret = lite::LiteSession::CreateSessionByBuf(static_cast<const char *>(model_data), data_size, session.get());
+  auto ret =
+    lite::LiteSession::CreateSessionByBuf(static_cast<const char *>(model_data), model_type, data_size, session.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     return kLiteError;
@@ -99,7 +108,7 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
     return kLiteNullptr;
   }
 
-  auto ret = lite::LiteSession::CreateSessionByPath(model_path, session.get());
+  auto ret = lite::LiteSession::CreateSessionByPath(model_path, model_type, session.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     return kLiteError;
@@ -538,6 +547,23 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
   }
   return res;
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                                        std::map<std::string, GLuint> *outputGLTexture) {
+  MS_LOG(INFO) << "Bind GLTexture2D to Input MsTensors and Output MsTensors";
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return kLiteError;
+  }
+  auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
+    return kLiteError;
+  }
+  return kSuccess;
+}
+#endif
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (session_ == nullptr) {

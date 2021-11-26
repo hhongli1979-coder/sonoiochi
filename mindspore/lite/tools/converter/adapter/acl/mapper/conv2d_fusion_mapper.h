@@ -18,21 +18,19 @@
 #define ACL_MAPPER_PRIMITIVE_CONV2DFUSION_MAPPER_H
 
 #include "tools/converter/adapter/acl/mapper/primitive_mapper.h"
+#include "tools/converter/adapter/acl/mapper/conv_base_mapper.h"
 #include "ops/fusion/conv2d_fusion.h"
-
-using mindspore::ops::kNameConv2DFusion;
 
 namespace mindspore {
 namespace lite {
-class Conv2DFusionMapper : public PrimitiveMapper {
+using mindspore::ops::kNameConv2DFusion;
+
+class Conv2DFusionMapper : public ConvBaseMapper {
  public:
-  Conv2DFusionMapper() : PrimitiveMapper(kNameConv2DFusion) {}
+  Conv2DFusionMapper() : ConvBaseMapper(kNameConv2DFusion) {}
   ~Conv2DFusionMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
-
- private:
-  STATUS AdjustAttrPad(const PrimitivePtr &prim);
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <queue>
 #include "src/delegate/delegate_utils.h"
 
 namespace mindspore::lite {
@@ -40,7 +41,7 @@ TensorRTSubGraph::~TensorRTSubGraph() {
     engine_ = nullptr;
   }
   if (tensor_bindings_ != nullptr) {
-    delete tensor_bindings_;
+    delete[] tensor_bindings_;
     tensor_bindings_ = nullptr;
   }
   for (auto op : all_ops_) {
@@ -187,18 +188,18 @@ nvinfer1::ITensor *TensorRTSubGraph::SetTensorRTNetworkInput(const mindspore::MS
     }
   }
   if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMIN, input_dims_min)) {
-    MS_LOG(ERROR) << "setDimensions of kMIN failed.";
+    MS_LOG(ERROR) << "setDimensions of kMIN failed for " << in_tensor.Name();
     return nullptr;
   }
   nvinfer1::Dims input_dims_opt = ConvertCudaDims(in_tensor.Shape());
   if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kOPT, input_dims_opt)) {
-    MS_LOG(ERROR) << "setDimensions of kOPT failed.";
+    MS_LOG(ERROR) << "setDimensions of kOPT failed for " << in_tensor.Name();
     return nullptr;
   }
   nvinfer1::Dims input_dims_max = ConvertCudaDims(in_tensor.Shape());
   // input_dims_max should be the same with input network dims
   if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMAX, input_dims_max)) {
-    MS_LOG(ERROR) << "setDimensions of kMAX failed.";
+    MS_LOG(ERROR) << "setDimensions of kMAX failed for " << in_tensor.Name();
     return nullptr;
   }
   MS_LOG(INFO) << "add network input: " << in_tensor.Name();
@@ -226,7 +227,13 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       ITensorHelper trt_tensor = FindTensorRTInputs(cur_op, in_tensor);
       if (trt_tensor.trt_tensor_ == nullptr) {
         // weight tensor
-        if (trt_specific_weight_nodes_.find(cur_op->type()) == trt_specific_weight_nodes_.end()) {
+        if (IsCached(cur_op, in_tensor) && in_tensor.Data() != nullptr) {
+          ret = HandleCacheTensor(cur_op, in_tensor);
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << "HandleCacheTensor failed for " << in_tensor.Name();
+            return RET_ERROR;
+          }
+        } else if (trt_specific_weight_nodes_.find(cur_op->type()) == trt_specific_weight_nodes_.end()) {
           if (in_tensor.Data() == nullptr) {
             MS_LOG(ERROR) << "Weight Tensor data is nullptr.";
             return RET_ERROR;
@@ -304,7 +311,10 @@ int TensorRTSubGraph::MarkOutputs() {
 }
 
 int TensorRTSubGraph::Prepare() {
-  lite::SetCudaDevice(device_info_);
+  int ret = lite::SetCudaDevice(device_info_);
+  if (ret != RET_OK) {
+    return ret;
+  }
   if (this->engine_ == nullptr) {
     MS_LOG(ERROR) << "engine_ is null in this builder_";
     return RET_ERROR;
@@ -337,6 +347,21 @@ int TensorRTSubGraph::Prepare() {
 
     if (!this->trt_context_->setBindingDimensions(index, input_dims)) {
       MS_LOG(ERROR) << "invalid input dims of " << tensor.Name();
+      return RET_ERROR;
+    }
+  }
+
+  // malloc for cache weight tensor
+  for (auto cache_tensor : cache_const_inputs_) {
+    auto data_size = cache_tensor.DataSize();
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(cache_tensor, cache_tensor.DataSize());
+    runtime_->GetAllocator()->SyncMemInHostAndDevice(cache_tensor, cache_tensor.Name().c_str(), true);
+    runtime_->GetAllocator()->MarkMemValid(cache_tensor.Name().c_str(), true);
+    int index = this->engine_->getBindingIndex(cache_tensor.Name().c_str());
+    tensor_bindings_[index] = device_ptr;
+    auto cache_ret = cache_mgr_->SetDeviceCacheAddr(cache_tensor.Name(), device_ptr, data_size);
+    if (cache_ret != kSuccess) {
+      MS_LOG(ERROR) << "SetDeviceCacheAddr failed, cache tensor: " << cache_tensor.Name();
       return RET_ERROR;
     }
   }
@@ -434,7 +459,10 @@ int TensorRTSubGraph::ReSize() {
 }
 
 int TensorRTSubGraph::Execute() {
-  lite::SetCudaDevice(device_info_);
+  int ret = lite::SetCudaDevice(device_info_);
+  if (ret != RET_OK) {
+    return ret;
+  }
   if (runtime_->GetBatchSize() <= 0) {
     MS_LOG(ERROR) << "TensorRTSubGraph has invalid batch size.";
     return RET_ERROR;
@@ -444,7 +472,23 @@ int TensorRTSubGraph::Execute() {
       MS_LOG(INFO) << "no need memcpy to cuda for input tensor: " << trt_in_tensor_name_[i];
       continue;
     }
-    int ret = runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
+
+    auto iter = model_input_to_cache_tensors_.find(trt_in_tensor_name_[i]);
+    if (iter != model_input_to_cache_tensors_.end()) {
+      for (auto &cache_tensor : iter->second) {
+        ret = cache_mgr_->CacheHandle(cache_tensor.Name(), inputs_[i],
+                                      runtime_->GetAllocator()->GetDevicePtr(trt_in_tensor_name_[i]));
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "handle cache failed " << trt_in_tensor_name_[i];
+          return RET_ERROR;
+        }
+        runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], true);
+        MS_LOG(DEBUG) << cache_tensor.Name() << " CacheHandle succ " << trt_in_tensor_name_[i];
+      }
+      continue;
+    }
+
+    ret = runtime_->GetAllocator()->SyncMemInHostAndDevice(inputs_[i], trt_in_tensor_name_[i], true);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "sync mem from host to device failed for " << trt_in_tensor_name_[i];
       return ret;
@@ -452,8 +496,7 @@ int TensorRTSubGraph::Execute() {
     runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], true);
   }
 
-  auto ret = this->trt_context_->executeV2(tensor_bindings_);
-  if (!ret) {
+  if (!this->trt_context_->executeV2(tensor_bindings_)) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
@@ -503,5 +546,66 @@ ITensorHelper TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, const min
     }
   }
   return ITensorHelper{};
+}
+bool TensorRTSubGraph::IsCached(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) {
+  return cache_mgr_ != nullptr && cache_mgr_->IsCacheTensor(in_tensor);
+}
+
+void TensorRTSubGraph::FindCacheTensorInfo(TensorRTOp *cur_op, mindspore::MSTensor device_cache_tensor) {
+  auto iter = network_cache_tensor_info_.find(cur_op->GetOpName());
+  if (iter != network_cache_tensor_info_.end()) {
+    return;
+  }
+  std::queue<TensorRTOp *> front_ops;
+  front_ops.push(cur_op);
+  network_cache_tensor_info_[cur_op->GetOpName()].front_op_can_cache_ = true;
+  iter = network_cache_tensor_info_.find(cur_op->GetOpName());
+  while (!front_ops.empty()) {
+    auto front_op = front_ops.front();
+    iter->second.front_op_can_cache_ = CanOpCache(front_op) ? iter->second.front_op_can_cache_ : false;
+    for (auto in_tensor : front_op->inputs()) {
+      if (IsSubGraphInputTensor(this->inputs(), in_tensor)) {
+        iter->second.network_input_tensor_.push_back(in_tensor);
+        model_input_to_cache_tensors_[in_tensor.Name()].push_back(device_cache_tensor);
+        MS_LOG(DEBUG) << cur_op->GetOpName() << "'s network input tensor name is " << in_tensor.Name()
+                      << ", can cache: " << iter->second.front_op_can_cache_;
+      }
+    }
+    for (auto fronts_op : front_op->in_ops()) {
+      front_ops.push(fronts_op);
+    }
+    front_ops.pop();
+  }
+}
+
+bool TensorRTSubGraph::CanOpCache(TensorRTOp *cur_op) { return true; }
+
+int TensorRTSubGraph::HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor) {
+  FindCacheTensorInfo(cur_op, in_tensor);
+  // cache kernel weight tensor
+  cache_const_inputs_.push_back(in_tensor);
+  MS_LOG(INFO) << "auto add cache constant tensor for: " << in_tensor.Name();
+  auto cuda_dtype = ConvertDataType(in_tensor.DataType());
+  nvinfer1::Dims input_dims = ConvertCudaDims(in_tensor.Shape());
+  nvinfer1::ITensor *cache_input = network_->addInput(in_tensor.Name().c_str(), cuda_dtype, input_dims);
+  if (cache_input == nullptr) {
+    MS_LOG(ERROR) << "add cache Weight Tensor data is nullptr.";
+    return RET_ERROR;
+  }
+  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMIN, input_dims)) {
+    MS_LOG(ERROR) << "setDimensions of kMIN failed for " << in_tensor.Name();
+    return RET_ERROR;
+  }
+  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kOPT, input_dims)) {
+    MS_LOG(ERROR) << "setDimensions of kOPT failed for " << in_tensor.Name();
+    return RET_ERROR;
+  }
+  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMAX, input_dims)) {
+    MS_LOG(ERROR) << "setDimensions of kMAX failed for " << in_tensor.Name();
+    return RET_ERROR;
+  }
+  ITensorHelper trt_tensor{cache_input, Format::NHWC};
+  cur_op->AddInnerInTensors(trt_tensor);
+  return RET_OK;
 }
 }  // namespace mindspore::lite

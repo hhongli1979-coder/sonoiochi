@@ -24,20 +24,23 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/scheduler_test.cc
         ${TEST_DIR}/ut/src/registry/registry_test.cc
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
-        ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc
         ${TEST_DIR}/st/multiple_device_test.cc
         ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
         ${TEST_DIR}/st/mix_data_type_test.cc
         ${TEST_DIR}/ut/nnacl/infer/*.cc
-        ${TEST_DIR}/ut/nnacl/int8/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
-        ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
         ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
+        ${TEST_DIR}/ut/src/api/context_c_test.cc
+        ${TEST_DIR}/ut/src/api/tensor_c_test.cc
         )
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
     list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc)
+endif()
+
+if(MSLITE_ENABLE_RUNTIME_PASS)
+    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc)
 endif()
 
 if(MSLITE_ENABLE_TRAIN)
@@ -63,6 +66,14 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
                 )
         list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
     endif()
+endif()
+
+if(MSLITE_ENABLE_INT8)
+    file(GLOB_RECURSE TEST_INT8_UT_SRC
+            ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
+            ${TEST_DIR}/ut/nnacl/int8/*.cc
+            )
+    list(APPEND TEST_UT_SRC ${TEST_INT8_UT_SRC})
 endif()
 
 if(MSLITE_ENABLE_FP16)
@@ -160,13 +171,14 @@ if(MSLITE_ENABLE_MINDRT)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)
+    target_link_libraries(lite-test tflite_parser_mid caffe_parser_mid
+                                    onnx_parser_mid tf_parser_mid)
+endif()
+
+if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
     target_link_libraries(lite-test
             anf_exporter_mid
             mslite_converter_plugin
-            tflite_parser_mid
-            caffe_parser_mid
-            onnx_parser_mid
-            tf_parser_mid
             graph_pass_mid
             fusion_mid
             quantizer_mid
@@ -174,7 +186,6 @@ if(MSLITE_ENABLE_CONVERTER)
             ccsrc_src_mid
             converter_src_mid
             mindspore::protobuf
-            mindspore::eigen
             mindspore::json
             -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::glog

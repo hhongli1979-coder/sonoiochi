@@ -18,37 +18,52 @@
 
 namespace mindspore {
 namespace device {
-bool CollectiveCommunicationLib::DestroyCommunicationGroup(const std::string &group_name) {
-  if (groups_.count(group_name) == 0) {
-    MS_LOG(EXCEPTION) << "The group " << group_name << " is not created.";
+bool CollectiveCommunicationLib::Finalize() {
+  if (!initialized_) {
     return false;
   }
+
+  for (const auto &group : groups_) {
+    CHECK_IF_NULL(group.second);
+    CHECK_RET(group.second->Finalize(), true, "Finalizing group failed.");
+  }
+  groups_.clear();
+  initialized_ = false;
+  return true;
+}
+
+bool CollectiveCommunicationLib::DestroyCommunicationGroup(const std::string &group_name) {
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " is not created.");
   auto group = groups_[group_name];
-  MS_EXCEPTION_IF_NULL(group);
-  group->Finalize();
+  CHECK_IF_NULL(group);
+  CHECK_RET(group->Finalize(), true, "Finalizing group failed.");
+  (void)groups_.erase(group_name);
   return true;
 }
 
 uint32_t CollectiveCommunicationLib::GetRankId(const std::string &group_name) {
-  if (groups_.count(group_name) == 0) {
-    MS_LOG(EXCEPTION) << "The group " << group_name << " does not exist.";
-    return UINT32_MAX;
-  }
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
   auto group = groups_[group_name];
-  MS_EXCEPTION_IF_NULL(group);
+  CHECK_IF_NULL(group);
   return group->GetGroupRank(global_rank_id_);
 }
 
 uint32_t CollectiveCommunicationLib::GetGroupSize(const std::string &group_name) {
-  if (groups_.count(group_name) == 0) {
-    MS_LOG(EXCEPTION) << "The group " << group_name << " does not exist.";
-    return UINT32_MAX;
-  }
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
   auto group = groups_[group_name];
-  MS_EXCEPTION_IF_NULL(group);
+  CHECK_IF_NULL(group);
   return group->group_size();
 }
 
+CommunicationGroupPtr CollectiveCommunicationLib::GetGroup(const std::string &group_name) {
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  return groups_[group_name];
+}
+
+uint32_t CollectiveCommunicationLib::global_rank_id() const { return global_rank_id_; }
+
 uint32_t CollectiveCommunicationLib::local_rank_id() const { return local_rank_id_; }
+
+uint32_t CollectiveCommunicationLib::global_rank_size() const { return global_rank_size_; }
 }  // namespace device
 }  // namespace mindspore

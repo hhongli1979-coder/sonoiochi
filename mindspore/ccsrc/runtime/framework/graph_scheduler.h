@@ -21,12 +21,12 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include <unordered_map>
-#include <unordered_set>
 #include <map>
 #include <set>
 #include <algorithm>
 #include <fstream>
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "runtime/framework/control_node_scheduler.h"
 #include "runtime/framework/actor/actor_set.h"
 #include "runtime/framework/graph_compiler.h"
@@ -65,8 +65,9 @@ class GraphScheduler {
   // will be supported in the future.
   void Schedule(const ActorSet *actor_set);
 
-  // The processing entry of actors running. The third parameter is used only in the step execution strategy.
-  void Run(const ActorSet *actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
+  // The processing entry of actors running. The fourth parameter is used only in the step execution strategy.
+  void Run(ActorSet *constactor_set, const std::vector<DeviceContext *> &device_contexts,
+           const std::vector<std::vector<TensorPtr>> &input_tensors,
            const std::vector<TensorPtr> &input_tensors_with_value_node = {},
            GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
@@ -77,6 +78,9 @@ class GraphScheduler {
   GraphScheduler() = default;
   ~GraphScheduler() = default;
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
+
+  // Set using the multi thread or single thread to execute the actor set by the execution time compared.
+  void SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy, double execution_time);
 
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
@@ -104,12 +108,13 @@ class GraphScheduler {
 
   // The processing of actors linking.
   // 1. The processing of linking data arrows.
-  void LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info);
+  void LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
+                               std::vector<AbstractActor *> *const auto_monad_actors);
   void LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
-                                  std::vector<KernelActor *> *const auto_monad_actors,
+                                  std::vector<AbstractActor *> *const auto_monad_actors,
                                   std::vector<CNodePtr> *const communication_nodes);
   // The gather of linking data arrows of kernel, it will call following functions by the different from actor type.
-  void LinkDataArrow(KernelActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
+  void LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
                      const KernelGraphPtr &graph, const KernelWithIndex &from_kernel_with_output_idx,
                      const KernelWithIndex &to_kernel_with_input_idx);
   void LinkDataArrowForBaseActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
@@ -142,13 +147,14 @@ class GraphScheduler {
 
   // The gather of linking the global control arrows, it will call following functions:
   void LinkGlobalControlArrow(ActorSet *const actor_set, const std::vector<CNodePtr> &communication_nodes,
-                              const std::vector<KernelActor *> &auto_monad_actors,
+                              const std::vector<AbstractActor *> &auto_monad_actors,
                               const GraphCompilerInfo &graph_compiler_info);
   // Link the control arrows by the communication nodes in the kernel graph to ensure communication nodes running order.
   void LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
                                            const GraphCompilerInfo &graph_compiler_info);
-  void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors);
-  void LinkControlArrowForDataPrepareActor(DataPrepareActor *data_prepare_actor, const ActorSet *actor_set);
+  void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors);
+  void LinkControlArrowForDataPrepareActor(DataPrepareActor *data_prepare_actor, const ActorSet *actor_set,
+                                           const ControlNodeParserPtr &parser);
   void LinkControlArrowForLoopCountActor(LoopCountActor *loop_count_actor, const ActorSet *actor_set,
                                          const ControlNodeParserPtr &parser);
 
@@ -169,17 +175,12 @@ class GraphScheduler {
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info);
 
-  // The fetch results are kernel_type and kernel_name.
-  void FetchKernelTransformTypeAndName(const AnfNodePtr &node, const KernelGraphPtr &graph,
-                                       const GraphCompilerInfo &graph_compiler_info,
-                                       KernelTransformType *const kernel_type, std::string *const kernel_name);
-
   // Display the actor information of corresponding kernel graph.
   void DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
 
   // The global maps, only be cleared in the deconstruction.
-  std::unordered_map<ActorInfo, ActorSetPtr> actors_;
+  mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
 
   // The local maps and vectors, will be cleared at the end of each graph transform:
   // 1.The second element of pair represents the output index of op actor corresponding to the graph output front node.

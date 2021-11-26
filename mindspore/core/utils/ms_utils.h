@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,20 @@
   ClassType(const ClassType &) = delete;   \
   ClassType &operator=(const ClassType &) = delete;
 
+#define TRY_AND_CATCH_WITH_EXCEPTION(expr, error_msg)                            \
+  do {                                                                           \
+    try {                                                                        \
+      (expr);                                                                    \
+    } catch (const std::exception &e) {                                          \
+      MS_LOG(EXCEPTION) << "Caught exception " << e.what() << ". " << error_msg; \
+    }                                                                            \
+  } while (0)
+
 namespace mindspore {
 namespace common {
+// TODO(jiaorui): delete
+constexpr auto kEnableAscendMindRT = false;
+
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 const char *SafeCStr(const std::string &&str);
 
@@ -76,6 +88,17 @@ static inline bool IsLittleByteOrder() {
     return true;
   }
   return false;
+}
+
+template <typename T>
+bool IsEqual(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) {
+  if (a == b) {
+    return true;
+  }
+  if (a == nullptr || b == nullptr) {
+    return false;
+  }
+  return *a == *b;
 }
 }  // namespace common
 }  // namespace mindspore

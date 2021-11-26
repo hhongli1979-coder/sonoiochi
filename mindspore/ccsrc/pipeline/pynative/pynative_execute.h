@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,13 +21,13 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
-#include <unordered_set>
 #include <mutex>
 #include <stack>
 #include <set>
 #include <map>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
 #include "pybind_api/ir/base_ref_py.h"
@@ -41,9 +41,9 @@
 
 namespace mindspore::pynative {
 namespace py = pybind11;
-using OpInfoWithTensorId = std::unordered_map<std::string, std::vector<std::string>>;
-using TensorIdWithTensorObject = std::unordered_map<std::string, std::vector<tensor::TensorPtr>>;
-using OpInfoWithMsFuncForwardTensors = std::unordered_map<std::string, std::vector<tensor::TensorPtr>>;
+using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::string>>;
+using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
+using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 
 py::object RealRunOp(const py::args &args);
 
@@ -51,7 +51,7 @@ struct GraphInfo {
   std::string cell_id;
   AnfNodePtr output;
   OrderedMap<std::string, ParameterPtr> params;  // hold input parameters and cell weights
-  std::unordered_map<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
+  mindspore::HashMap<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
   GraphInfo() = default;
   explicit GraphInfo(std::string id) : cell_id(std::move((id))) {}
 };
@@ -61,14 +61,15 @@ class TopCellInfo {
  public:
   TopCellInfo() = default;
   ~TopCellInfo() = default;
-  TopCellInfo(bool topest, size_t grad_order, pipeline::ResourcePtr r, FuncGraphPtr df, std::string cellid,
-              std::string alread_run_cell_id)
+  TopCellInfo(bool topest, size_t grad_order, pipeline::ResourcePtr r, FuncGraphPtr fg, FuncGraphPtr df,
+              std::string cellid, std::string already_run_cell_id)
       : is_topest_(topest),
         grad_order_(grad_order),
         resource_(std::move(r)),
+        fg_(std::move(fg)),
         df_builder_(std::move(df)),
         cell_id_(std::move(cellid)),
-        alread_run_cell_id_(std::move(alread_run_cell_id)) {}
+        already_run_cell_id_(std::move(already_run_cell_id)) {}
 
   bool is_init_kpynative() const { return is_init_kpynative_; }
   void set_init_kpynative(bool init) { is_init_kpynative_ = init; }
@@ -87,16 +88,18 @@ class TopCellInfo {
   void set_forward_already_run(bool set_forward_already_run) { forward_already_run_ = set_forward_already_run; }
   pipeline::ResourcePtr resource() const { return resource_; }
   FuncGraphPtr df_builder() const { return df_builder_; }
+  FuncGraphPtr fg() const { return fg_; }
+  void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   size_t op_num() const { return op_num_; }
   void set_op_num(size_t op_num) { op_num_ = op_num; }
   const std::string &cell_id() const { return cell_id_; }
-  const std::string &already_run_cell_id() const { return alread_run_cell_id_; }
+  const std::string &already_run_cell_id() const { return already_run_cell_id_; }
   const std::string &input_args_id() const { return input_args_id_; }
   void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   std::string &all_op_info() { return all_op_info_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
-  std::unordered_set<std::string> &sub_cell_list() { return sub_cell_list_; }
+  mindspore::HashSet<std::string> &sub_cell_list() { return sub_cell_list_; }
   bool IsSubCell(const std::string &cell_id) const;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> &graph_info_map() { return graph_info_map_; }
   OpInfoWithTensorId &op_info_with_tensor_id() { return op_info_with_tensor_id_; }
@@ -126,15 +129,16 @@ class TopCellInfo {
   size_t op_num_{0};
   size_t grad_order_{0};
   pipeline::ResourcePtr resource_{nullptr};
+  FuncGraphPtr fg_{nullptr};
   FuncGraphPtr df_builder_{nullptr};
   ad::KPynativeCellPtr k_pynative_cell_ptr_{nullptr};
   std::string cell_id_;
-  std::string alread_run_cell_id_;
+  std::string already_run_cell_id_;
   std::string input_args_id_;
   std::string all_op_info_;
   std::string grad_operation_;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
-  std::unordered_set<std::string> sub_cell_list_;
+  mindspore::HashSet<std::string> sub_cell_list_;
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
@@ -224,6 +228,8 @@ class GradExecutor {
   // Higher derivative
   inline bool IsNestedGrad() const;
   void SwitchTopcell();
+  void DoParameterReplace(const FuncGraphPtr &first_grad_fg, const py::tuple &forward_args,
+                          std::vector<AnfNodePtr> *inputs, ValuePtrList *weights_args);
   void MakeNestedCnode(const py::object &cell, const py::tuple &forward_args, const pipeline::ResourcePtr &resource,
                        const py::object &out);
   void PushCellStack(const std::string &cell_id);
@@ -255,7 +261,7 @@ class GradExecutor {
   AnfNodePtr GetObjNode(const py::object &obj, const std::string &obj_id);
   AnfNodePtr MakeValueNode(const py::object &obj, const std::string &obj_id);
   AnfNodePtr CreateMakeTupleNode(const py::object &obj, const std::string &obj_id);
-  AnfNodePtr CreateTupleGetItemNode(const py::object &obj, const std::string &obj_id);
+  AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id);
   void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
                                       const std::vector<int64_t> &index_sequence, bool is_param = false);
   void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &args, const AnfNodePtr &node,
@@ -293,9 +299,6 @@ class GradExecutor {
   // The cell run check graph which will be top cell
   std::string check_graph_cell_id_;
   std::string grad_operation_;
-  // Only set in high grad
-  FuncGraphPtr curr_g_{nullptr};
-  // For clear pre top res
   TopCellInfoPtr top_cell_{nullptr};
   // Records forwrad cell, the bottom is top cell
   std::stack<std::string> cell_stack_;
@@ -303,11 +306,11 @@ class GradExecutor {
   std::stack<std::pair<std::string, bool>> bprop_grad_stack_;
   std::vector<std::string> bprop_cell_list_;
   // For high grad order
-  std::stack<std::pair<FuncGraphPtr, TopCellInfoPtr>> high_order_stack_;
+  std::stack<TopCellInfoPtr> high_order_stack_;
   // Use vector for keep order
   std::vector<TopCellInfoPtr> top_cell_list_;
   // Record all top cell which has been ran
-  std::unordered_map<std::string, TopCellInfoPtr> already_run_top_cell_;
+  mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   // Use vector for keep order
   ForwardExecutorWeakPtr forward_executor_;
 };
@@ -324,7 +327,7 @@ class ForwardExecutor {
   void RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_info);
   OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
-  std::unordered_map<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
+  mindspore::HashMap<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
   void ClearRes();
   CNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
   void set_lazy_build(bool lazy_build) { lazy_build_ = lazy_build; }
@@ -338,6 +341,7 @@ class ForwardExecutor {
   py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status);
   py::object RunOpWithBackendPolicy(MsBackendPolicy backend_policy, const OpExecInfoPtr &op_exec_info,
                                     PynativeStatusCode *status);
+  void SetNonCostantValueAbs(const AbstractBasePtr &abs, size_t i, const std::string &id);
   void GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info, abstract::AbstractBasePtrList *args_spec_list);
   void GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list,
                            bool *prim_cache_hit);
@@ -352,14 +356,14 @@ class ForwardExecutor {
                                           size_t index);
   py::object DoAutoCastTuple(const py::tuple &tuple, const TypeId &type_id, const std::string &op_name, size_t index);
   py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
-  void DoSignatrueCast(const PrimitivePyPtr &prim, const std::unordered_map<SignatureEnumDType, TypeId> &dst_type,
+  void DoSignatureCast(const PrimitivePyPtr &prim, const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
 
  private:
   GradExecutorWeakPtr grad_executor_;
   PrimAbsCache prim_abs_list_;
   ImplicitCastCache implicit_cast_map_;
-  std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  mindspore::HashMap<std::string, abstract::AbstractBasePtr> node_abs_map_;
   bool lazy_build_{false};
 };
 

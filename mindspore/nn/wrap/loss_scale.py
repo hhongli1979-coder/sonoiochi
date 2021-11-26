@@ -319,9 +319,13 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             if scale_sense.shape == (1,) or scale_sense.shape == ():
                 self.scale_sense = Parameter(scale_sense, name='scale_sense')
             else:
-                raise ValueError("The shape of scale_sense must be (1,) or (), but got {}".format(scale_sense.shape))
+                raise ValueError("For 'TrainOneStepWithLossScaleCell', "
+                                 "the shape of 'scale_sense' must be (1,) or (), but got {}."
+                                 .format(scale_sense.shape))
         else:
-            raise TypeError("The scale_sense must be Cell or Tensor, but got {}".format(type(scale_sense)))
+            raise TypeError("For 'TrainOneStepWithLossScaleCell', "
+                            "the 'scale_sense' must be Cell or Tensor, but got 'scale_sense' type: {}."
+                            .format(type(scale_sense)))
 
     def construct(self, *inputs):
         weights = self.weights
@@ -350,12 +354,13 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         this function again to make modification, and sens needs to be of type Tensor.
 
         Args:
-            - **sens** (Tensor) - The new sense whose shape and type are the same with original `scale_sense`.
+            sens(Tensor): The new sense whose shape and type are the same with original `scale_sense`.
         """
         if self.scale_sense and isinstance(sens, Tensor):
             self.scale_sense.set_data(sens)
         else:
-            raise TypeError("The input type must be Tensor, but got {}".format(type(sens)))
+            raise TypeError("For 'TrainOneStepWithLossScaleCell', "
+                            "the input type must be Tensor, but got {}".format(type(sens)))
 
     def start_overflow_check(self, pre_cond, compute_input):
         """
@@ -368,14 +373,14 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         based on this class can also call this interface to process the overflow.
 
         Args:
-            - **pre_cond** (Tensor) - A precondition for starting overflow detection. It determines the executing order
+            pre_cond(Tensor): A precondition for starting overflow detection. It determines the executing order
               of overflow state clearing and prior processions. It makes sure that the function 'start_overflow'
               clears status after finishing the process of precondition.
-            - **compute_input** (object) - The input of subsequent process. Overflow detection should be performed on a
+            compute_input(object): The input of subsequent process. Overflow detection should be performed on a
               certain computation. Set `compute_input` as the input of the computation, to ensure overflow status is
               cleared before executing the computation.
 
-        Outputs:
+        Returns:
             Tuple[object, object], the first value is False for GPU backend, while it is an instance of
             NPUAllocFloatStatus for other backend. The status is used to detect overflow during overflow detection.
             The second value is the same as the input of `compute_input`, but contains some information about the
@@ -399,12 +404,12 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         based on this class can also call this interface to process the overflow.
 
         Args:
-            - **status** (object) - A status instance used to detect the overflow.
-            - **compute_output** - Overflow detection should be performed on a certain computation. Set `compute_output`
+            status (object): A status instance used to detect the overflow.
+            compute_output: Overflow detection should be performed on a certain computation. Set `compute_output`
               as the output of the computation, to ensure overflow status is acquired before executing the
               computation.
 
-        Outputs:
+        Returns:
             bool, whether the overflow occurs or not.
         """
         if not self.gpu_target:
@@ -434,9 +439,9 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         User-defined training network based on this class can also call this interface to process the overflow.
 
         Args:
-            - **overflow** (bool) - Whether the overflow occurs or not.
+            overflow(bool): Whether the overflow occurs or not.
 
-        Outputs:
+        Returns:
             bool, overflow value.
         """
         if self.loss_scaling_manager is not None:
@@ -505,9 +510,12 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
             if scale_sense.shape == (1,) or scale_sense.shape == ():
                 self.scale_sense = Parameter(scale_sense, name='scale_sense')
             else:
-                raise ValueError("The shape of scale_sense must be (1,) or (), but got {}".format(scale_sense.shape))
+                raise ValueError("For '_TrainPipelineWithLossScaleCell', "
+                                 "the shape of 'scale_sense' must be (1,) or (), but got {}"
+                                 .format(scale_sense.shape))
         else:
-            raise TypeError("The scale_sense must be Cell or Tensor, but got {}".format(type(scale_sense)))
+            raise TypeError("For '_TrainPipelineWithLossScaleCell', "
+                            "the 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
         self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):

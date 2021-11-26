@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,11 +23,11 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <unordered_set>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "base/core_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/optimizer.h"
@@ -55,7 +55,7 @@
 namespace mindspore {
 namespace parallel {
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
@@ -71,13 +71,8 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     return changes;
   }
 
-  // check whether strategy_search_mode is valid
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
-  if ((strategy_search_mode != DYNAMIC_PROGRAMMING) && (strategy_search_mode != RECURSIVE_PROGRAMMING)) {
-    // Setting searching mode: dynamic programming as default.
-    strategy_search_mode = DYNAMIC_PROGRAMMING;
-    MS_LOG(INFO) << "Non-idicated strategy searching mode, using DP searching mode as default";
-  }
+  MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
 
   struct timeval start_time {
     0
@@ -108,7 +103,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   }
 
   // search parallelization strategy
-  if (strategy_search_mode == DYNAMIC_PROGRAMMING) {
+  if ((strategy_search_mode == DYNAMIC_PROGRAMMING) || (strategy_search_mode == SHARDING_PROPAGATION)) {
     if (ParallelStrategySearch(all_nodes, root) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Auto-parallel strategy search failed when using DP searching mode";
     }
@@ -248,7 +243,7 @@ void InitCostGraph() {
 }
 
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                           std::unordered_map<std::string, ValuePtr> attrs, bool, StrategyMap *stra_map,
+                           mindspore::HashMap<std::string, ValuePtr> attrs, bool, StrategyMap *stra_map,
                            const std::string &strategy_key_name) {
   // In this case, the configured strategy should be extracted to help setting cost
   StrategyPtr strategyPtr;
@@ -374,7 +369,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     return nullptr;
   }
 
-  if (ParallelContext::GetInstance()->sharding_propagation() &&
+  if ((ParallelContext::GetInstance()->strategy_search_mode() == SHARDING_PROPAGATION) &&
       (operator_info->name().find(VIRTUAL_DATA_SET_INFO) != std::string::npos)) {
     const auto &swc_vec = operator_info->GetStrategyCost();
     if (swc_vec.empty()) {
@@ -644,10 +639,10 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   node_op_info->AddPrevEdge(edge_ptr);
   prev_op_info->AddSuccEdge(edge_ptr);
   entire_costgraph->AddEdge(prev_op_info, node_op_info, edge_ptr);
-  if (ParallelContext::GetInstance()->sharding_propagation() && (prev_prim->name() == CAST) &&
+  if ((ParallelContext::GetInstance()->strategy_search_mode() == SHARDING_PROPAGATION) && (prev_prim->name() == CAST) &&
       (configured_stra_ops_.find(node_op_info) != configured_stra_ops_.end())) {
     const auto next_op_stra = configured_stra_ops_[node_op_info];
-    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithZeroComm(next_op_stra);
+    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
     if (cast_stra == nullptr) {
       MS_LOG(EXCEPTION) << "No available strategy for: " << prev_op_info->name();
     }
@@ -665,6 +660,76 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   (*edge_count)++;
 }
 
+void ApplyApproximationForGraphs() {
+  // If 'approximation' is enabled, the edges need to be checked have effective costs.
+  auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
+  if (approximation) {
+    entire_costgraph->CheckApproximateCostGraphEdges();
+  }
+}
+
+static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode) {
+  auto &inputs = cnode->inputs();
+  ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  size_t edge_count = 0;
+  auto node_op_info = cnode->user_data<OperatorInfo>();
+
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto prev_cnode = inputs[i]->cast<CNodePtr>();
+    bool bool_result_prev_cnode = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+    if (bool_result_prev_cnode) {
+      continue;
+    }
+    ValueNodePtr prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+    PrimitivePtr prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+    size_t output_index = 0;
+
+    while ((IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
+           (prev_prim->name() == DEPEND)) {
+      if (IsAutoParallelCareNode(prev_cnode)) {
+        auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
+        CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
+                                &edge_count);
+        break;
+      } else if (prev_prim->name() == prim::kTupleGetItem) {
+        // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
+        // this 'tuple_getitem'
+        MS_LOG(INFO) << "Jumping the 'tuple_getitem' operator.";
+        output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
+        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
+        bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+        if (bool_result_tuple) {
+          break;
+        }
+        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+        if (!IsAutoParallelCareNode(prev_cnode)) {
+          MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
+        }
+        MS_LOG(INFO) << "Jumped the 'tuple_getitem' operator, "
+                     << "and creating an edge between the Operator before "
+                     << "'tuple_getitem' and the Operator after 'tuple_getitem'.";
+      } else if (prev_prim->name() == DEPEND) {
+        // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
+        // this 'depend'
+        MS_LOG(INFO) << "Jumping the 'depend' operator.";
+        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
+        bool bool_result_depend = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
+        if (bool_result_depend) {
+          break;
+        }
+        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
+        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
+        MS_LOG(INFO) << "Jumped the 'depend' operator, "
+                     << "and creating an edge between the Operator before "
+                     << "'depend' and the Operator after 'depend'.";
+      }
+    }
+  }
+  MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
+}
+
 void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
   // Step 2
   MS_LOG(INFO) << "Constructing edges for cost graph begins.";
@@ -673,76 +738,22 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     if ((cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
-    auto &inputs = cnode->inputs();
-    ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
     if (!IsAutoParallelCareNode(cnode)) {
       continue;
     }
-    PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-    size_t edge_count = 0;
-    auto node_op_info = cnode->user_data<OperatorInfo>();
-
-    for (size_t i = 1; i < inputs.size(); ++i) {
-      auto prev_cnode = inputs[i]->cast<CNodePtr>();
-      bool bool_result_prev_cnode = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-      if (bool_result_prev_cnode) {
-        continue;
-      }
-      ValueNodePtr prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-      PrimitivePtr prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-      size_t output_index = 0;
-
-      while ((IsAutoParallelCareNode(prev_cnode)) || (prev_prim->name() == prim::kTupleGetItem) ||
-             (prev_prim->name() == DEPEND)) {
-        if (IsAutoParallelCareNode(prev_cnode)) {
-          auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
-          CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
-                                  &edge_count);
-          break;
-        } else if (prev_prim->name() == prim::kTupleGetItem) {
-          // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
-          // this 'tuple_getitem'
-          MS_LOG(INFO) << "Jumping the 'tuple_getitem' operator.";
-          output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
-          prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-          bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-          if (bool_result_tuple) {
-            break;
-          }
-          prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-          prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-          if (!IsAutoParallelCareNode(prev_cnode)) {
-            MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
-          }
-          MS_LOG(INFO) << "Jumped the 'tuple_getitem' operator, "
-                       << "and creating an edge between the Operator before "
-                       << "'tuple_getitem' and the Operator after 'tuple_getitem'.";
-        } else if (prev_prim->name() == DEPEND) {
-          // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
-          // this 'depend'
-          MS_LOG(INFO) << "Jumping the 'depend' operator.";
-          prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-          bool bool_result_depend = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-          if (bool_result_depend) {
-            break;
-          }
-          prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-          prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-          MS_LOG(INFO) << "Jumped the 'depend' operator, "
-                       << "and creating an edge between the Operator before "
-                       << "'depend' and the Operator after 'depend'.";
-        }
-      }
-    }
-    MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
+    ConstructCNodeCostGraphEdges(cnode);
   }
+  ApplyApproximationForGraphs();
+
+  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
+}
+
+void ApplyApproximationForParaNode(const OperatorInfoPtr &target_op_info) {
   // If 'approximation' is enabled, the edges need to be checked have effective costs.
   auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
   if (approximation) {
-    entire_costgraph->CheckApproximateCostGraphEdges();
+    target_op_info->ExactStrategiesAndRelatedEdges();
   }
-
-  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
 }
 
 void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
@@ -795,7 +806,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       Shapes inputs_shape = {shape};
       Shapes outputs_shape = {shape};
       // 2) init the attr
-      std::unordered_map<std::string, ValuePtr> attr = {};
+      mindspore::HashMap<std::string, ValuePtr> attr = {};
 
       // Create the TmpIdentity instance
       tmp_identity_ptr = std::make_shared<TmpIdentityInfo>(inputs_shape, outputs_shape, attr);
@@ -842,11 +853,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       }
       std::shared_ptr<Edge> edge_ptr =
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
-      // If 'approximation' is enabled, the edges need to be checked have effective costs.
-      auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
-      if (approximation) {
-        target_op_info->ExactStrategiesAndRelatedEdges();
-      }
+      ApplyApproximationForParaNode(target_op_info);
 
       if (edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
@@ -866,7 +873,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
-  std::unordered_set<std::string> op_cache;
+  mindspore::HashSet<std::string> op_cache;
   for (auto node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (!FindReshape(cnode, &op_cache)) {
@@ -913,7 +920,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
       reshape_info->set_next_operator_index(in_index);
     }
     bool is_prev_param = pre_node->isa<Parameter>();
-    if (reshape_info->GenetateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param,
+    if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param,
                                             is_next_reshape) != SUCCESS) {
       MS_LOG(EXCEPTION) << "reshape generate strategy_costs failed!";
     }
@@ -983,7 +990,7 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   }
 
   // Step 4: run the strategy searching algorithm
-  if (ParallelContext::GetInstance()->sharding_propagation()) {
+  if ((ParallelContext::GetInstance()->strategy_search_mode() == SHARDING_PROPAGATION)) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
     configured_stra_ops_.clear();
   } else if (GetStrategy(entire_costgraph) != SUCCESS) {
@@ -1090,8 +1097,8 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
 
-  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list(new std::vector<std::vector<size_t>>);
-  std::shared_ptr<std::vector<size_t>> index_list(new std::vector<size_t>);
+  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
+  std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
   graph = EliminateGraph(graph, eli_list, index_list);
 
   size_t num_device = g_device_manager->DeviceNum();
