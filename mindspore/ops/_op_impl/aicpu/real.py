@@ -22,7 +22,7 @@ real_op_info = AiCPURegOp("Real") \
     .input(0, "input", "required") \
     .output(0, "output", "required") \
     .dtype_format(DataType.C64_Default, DataType.F32_Default) \
-    .dtype_format(DataType.C128_Default, ("double", "DefaultFormat")) \
+    .dtype_format(DataType.C128_Default, DataType.F64_Default) \
     .get_op_info()
 
 @op_info_register(real_op_info)
