@@ -63,7 +63,6 @@ void MatrixDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t k_dim_size = k_shape.size();
   if (k_dim_size > 2) {
     MS_LOG(EXCEPTION) <<"k_dim_size must <= 2, received "<<k_dim_size<<".";
-	return false;
   }
 }
 
