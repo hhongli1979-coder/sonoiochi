@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -73,17 +73,19 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
                                            const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline start";
 
-  if (!cust_kernel_) {
-    if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
-      node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else {
-      if (node_so_ != kLibCpuKernelSoName) {
-        node_so_ = kLibAicpuKernelSoName;
-      }
+  if (kCustAiCpuKernelOps.find(node_name_) != kCustAiCpuKernelOps.end()) {
+    constexpr int last = 14;
+    constexpr int ZERO = 0;
+    constexpr int middle = 3;
+    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" + node_name_ +
+               std::string(CUST_AICPU_OPS_SO_NAME, last, middle);
+    node_name_ = kCustRunApi;
+  } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
+    node_so_ = AICPU_OPS_SO_NAME;
+    node_name_ = kCustRunApi;
+  } else {
+    if (node_so_ != CUST_AICPU_OPS_SO_NAME) {
+      node_so_ = AICPU_OPS_SO_NAME;
     }
   }
   // InputOutputAddr
@@ -175,17 +177,19 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
 
   stream_id_ = stream_id;
-  if (!cust_kernel_) {
-    if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
-      node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else {
-      if (node_so_ != kLibCpuKernelSoName) {
-        node_so_ = kLibAicpuKernelSoName;
-      }
+  if (kCustAiCpuKernelOps.find(node_name_) != kCustAiCpuKernelOps.end()) {
+    constexpr int last = 14;
+    constexpr int ZERO = 0;
+    constexpr int middle = 3;
+    node_so_ = std::string(CUST_AICPU_OPS_SO_NAME, ZERO, last) + "_" + node_name_ +
+               std::string(CUST_AICPU_OPS_SO_NAME, last, middle);
+    node_name_ = kCustRunApi;
+  } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
+    node_so_ = AICPU_OPS_SO_NAME;
+    node_name_ = kCustRunApi;
+  } else {
+    if (node_so_ != CUST_AICPU_OPS_SO_NAME) {
+      node_so_ = AICPU_OPS_SO_NAME;
     }
   }
   std::vector<void *> input_data_addrs;
