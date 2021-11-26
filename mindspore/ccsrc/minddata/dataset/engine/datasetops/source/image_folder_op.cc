@@ -87,7 +87,15 @@ Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   ImageLabelPair pairPtr = image_label_pairs_[row_id];
   std::shared_ptr<Tensor> image, label;
   RETURN_IF_NOT_OK(Tensor::CreateScalar(pairPtr->second, &label));
-  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pairPtr->first), &image));
+
+  // gzj copy the file from SFS to local
+  std::string copy_cmd = "cp -f " + folder_path_ + (pairPtr->first) + " ./";
+  auto ret = system(copy_cmd.c_str());
+  if (ret != 0) {
+    MS_LOG(ERROR) << "========== copy failed, file: " << folder_path_ + (pairPtr->first);
+  }
+  std::string filename = (pairPtr->first).substr((pairPtr->first).find_last_of("/") + 1);
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile("./" + filename, &image));
 
   if (decode_ == true) {
     Status rc = Decode(image, &image);
@@ -97,7 +105,7 @@ Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
     }
   }
   (*trow) = TensorRow(row_id, {std::move(image), std::move(label)});
-  trow->setPath({folder_path_ + (pairPtr->first), std::string("")});
+  trow->setPath({filename, std::string("")});
   return Status::OK();
 }
 
