@@ -111,7 +111,7 @@ bool MatrixDiagPartV3CPUKernel<T>::DoLaunch(const std::vector<kernel::AddressPtr
 const std::vector<kernel::AddressPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(inputs[0]);  // x
   MS_EXCEPTION_IF_NULL(inputs[1]);  // k
-  MS_EXCEPTION_IF_NULL(inputs[2);   // padding_value
+  MS_EXCEPTION_IF_NULL(inputs[2]);   // padding_value
   MS_EXCEPTION_IF_NULL(outputs[0]); // output
 
   // k
