@@ -24,7 +24,6 @@
 #include <memory>
 #include <string>
 #include <cmath>
-#include <set>
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -58,7 +57,7 @@ enum WeightQuantType {
 constexpr size_t kUint8Quantization = 8;
 constexpr size_t kMaxBit = 8;
 constexpr size_t kMaxNum1024 = 1024;
-constexpr float kPercentBase = 100.0;
+constexpr size_t kPercentBase = 100;
 constexpr size_t kMillisecondsBase = 10;
 constexpr size_t kWightIndex = 1;
 constexpr double kScaleThreashold = 1e-38;
@@ -81,7 +80,7 @@ class QuantStrategy {
 
   bool CanConvOpQuantized(const CNodePtr &node) const;
   bool CanMulOpQuantized(const CNodePtr &node) const;
-  static bool CanOpFullQuantized(const AnfNodePtr &node);
+  static bool CanOpPostQuantized(const AnfNodePtr &node);
   bool CanTensorQuantized(const AnfNodePtr &inputNode) const;
 
   size_t m_weight_size_;
@@ -223,8 +222,8 @@ STATUS FixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
     return RET_ERROR;
   }
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  if (quant_type == QuantType_QUANT_ALL) {
-    quant_param_holder->set_input_quant_param(index, quant_params);
+  if (quant_type == QuantType_PostTraining) {
+    quant_param_holder->AddInputQuantParam(quant_params);
   } else {
     quant_param_holder->set_input_quant_param(index, quant_params);
   }
@@ -241,6 +240,5 @@ FuncGraphPtr CopyFuncGraph(const FuncGraphPtr &);
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
-bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

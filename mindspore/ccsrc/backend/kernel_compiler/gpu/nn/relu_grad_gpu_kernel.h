@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,9 +60,8 @@ class ReluGradGpuFwdKernel : public GpuKernel {
     auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
     is_null_input_ = CHECK_NULL_INPUT(input_shape);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'ReLUGradGpuKernel', input is null.";
-      InitSizeLists();
-      return true;
+      MS_LOG(ERROR) << "ActivationGradGpuKernel input is null.";
+      return false;
     }
     size_t size = 1;
     for (size_t i = 0; i < input_shape.size(); i++) {

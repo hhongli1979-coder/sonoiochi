@@ -65,7 +65,6 @@ int ConvolutionDepthwiseIndirectCPUKernel::MallocIndirectBuffer() {
   step_h =
     (conv_param_->kernel_h_ * conv_param_->kernel_w_) + (conv_param_->output_w_ - 1) * step_w * conv_param_->kernel_h_;
   int buffer_size = conv_param_->output_batch_ * conv_param_->output_h_ * step_h;
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, buffer_size * sizeof(float *));
   indirect_buffer_ = reinterpret_cast<float **>(malloc(buffer_size * sizeof(float *)));
   if (indirect_buffer_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -131,7 +130,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::MallocPackedInput() {
 
 int ConvolutionDepthwiseIndirectCPUKernel::Run() {
   auto input_tensor = in_tensors_.at(kInputIndex);
-  auto input_ptr = reinterpret_cast<float *>(input_tensor->data());
+  auto input_ptr = reinterpret_cast<float *>(input_tensor->data_c());
   MS_ASSERT(input_ptr != nullptr);
 #ifdef ENABLE_AVX
   int div_flag = C8NUM;
@@ -159,7 +158,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::Run() {
     return RET_ERROR;
   }
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  output_ptr_ = reinterpret_cast<float *>(output_tensor->data());
+  output_ptr_ = reinterpret_cast<float *>(output_tensor->data_c());
   MS_ASSERT(output_ptr_ != nullptr);
   ConvDwInitIndirection(indirect_buffer_, packed_input_, zero_ptr_, conv_param_, step_h, step_w);
 
@@ -176,7 +175,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::Run() {
 
 void ConvolutionDepthwiseIndirectCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
 #ifdef ENABLE_AVX
   PackDepthwiseIndirectWeightC8Fp32(reinterpret_cast<float *>(origin_weight), reinterpret_cast<float *>(packed_weight_),
@@ -197,14 +196,12 @@ int ConvolutionDepthwiseIndirectCPUKernel::MallocWeightBiasData() {
   int batch_flag = UP_DIV(weight_tensor->Batch(), div_flag);
   int pack_weight_size = div_flag * batch_flag * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
     }
   }
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, batch_flag * div_flag * sizeof(float));
   bias_data_ = malloc(batch_flag * div_flag * sizeof(float));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";

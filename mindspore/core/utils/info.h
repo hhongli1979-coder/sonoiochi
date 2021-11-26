@@ -64,7 +64,7 @@ class Location {
 class TraceContext;
 using TraceContextPtr = std::shared_ptr<TraceContext>;
 
-class MS_CORE_API TraceManager {
+class TraceManager {
  public:
   TraceManager() = default;
   ~TraceManager() = default;
@@ -127,7 +127,7 @@ class TraceContext {
   std::string func_name_;
 };
 
-class MS_CORE_API DebugInfo : public Base {
+class DebugInfo : public Base {
  public:
   DebugInfo();
 
@@ -179,7 +179,7 @@ class MS_CORE_API DebugInfo : public Base {
   std::string name_;
 };
 
-class MS_CORE_API NodeDebugInfo : public DebugInfo {
+class NodeDebugInfo : public DebugInfo {
  public:
   NodeDebugInfo() {
     if (TraceManager::CurrentContextInfo() != nullptr) {

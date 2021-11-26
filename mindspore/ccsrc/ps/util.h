@@ -31,7 +31,6 @@ namespace ps {
 enum ParamType { kUnKnown = 0, kWeight = 1, kAccumulation = 2 };
 
 struct ParamInitInfo {
-  std::string param_name_;
   ParamType param_type_{kUnKnown};
   size_t global_seed_{0};
   size_t op_seed_{0};

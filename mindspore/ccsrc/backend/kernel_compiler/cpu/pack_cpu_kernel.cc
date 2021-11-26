@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,16 +20,17 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr size_t kPackOutputsNum = 1;
-}  // namespace
+template <typename T>
+PackCpuFwdKernel<T>::PackCpuFwdKernel()
+    : axis_(0), input_num_(1), output_size_(0), dims_behind_axis_(1), inputs_host_(nullptr) {}
 
 template <typename T>
 void PackCpuFwdKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
+
   axis_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
+  input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
+
   if (axis_ < 0) {
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     axis_ += (SizeToInt(input_shape.size()) + 1);
@@ -51,9 +52,11 @@ void PackCpuFwdKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 template <typename T>
 bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                  const std::vector<AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPackOutputsNum, kernel_name_);
-  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  if (!CheckParam(outputs)) {
+    return false;
+  }
+  auto output = reinterpret_cast<T *>(outputs[0]->addr);
+
   inputs_host_ = std::make_unique<T *[]>(input_num_);
   for (size_t i = 0; i < inputs.size(); i++) {
     inputs_host_[i] = reinterpret_cast<T *>(inputs[i]->addr);
@@ -76,7 +79,7 @@ bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const st
 
   while (start < input_size) {
     size_t end = (start + batch_size) > input_size ? input_size : (start + batch_size);
-    (void)threads.emplace_back(std::thread(&PackCpuFwdKernel::PackTensor, this, output, start, end));
+    threads.emplace_back(std::thread(&PackCpuFwdKernel::PackTensor, this, output, start, end));
     start += batch_size;
   }
 
@@ -87,7 +90,16 @@ bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const st
 }
 
 template <typename T>
-void PackCpuFwdKernel<T>::PackTensor(T *output, size_t start, size_t end) const {
+bool PackCpuFwdKernel<T>::CheckParam(const std::vector<AddressPtr> &outputs) const {
+  if (outputs.size() != 1) {
+    MS_LOG(EXCEPTION) << "Output number is " << outputs.size() << ", but PackGpuFwdKernel needs 1 output.";
+    return false;
+  }
+  return true;
+}
+
+template <typename T>
+void PackCpuFwdKernel<T>::PackTensor(T *output, size_t start, size_t end) {
   for (size_t pos = start; pos < end; ++pos) {
     size_t cur_input_index = pos / dims_behind_axis_ % input_num_;
     size_t cycle_len = input_num_ * dims_behind_axis_;

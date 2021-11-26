@@ -49,16 +49,17 @@ AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, con
       (segment_ids_shape.end() != find(segment_ids_shape.begin(), segment_ids_shape.end(), -1))) {
     size_t size = segment_ids_shape.size();
     for (size_t i = 0; i < size; ++i) {
-      CheckAndConvertUtils::Check("segment_ids_shp", segment_ids_shape[i], kEqual, "x_shape", x_shape[i], prim_name);
+      CheckAndConvertUtils::Check("segment_ids_shp", SizeToLong(segment_ids_shape[i]), kEqual, "x_shape",
+                                  SizeToLong(x_shape[i]), prim_name);
     }
   }
 
   const std::set<TypePtr> valid_num_segments_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("num_segments", input_args[kInputIndex2]->BuildType(),
                                                    valid_num_segments_types, prim_name);
-  size_t size_segment_ids_shp = segment_ids_shape.size();
-  size_t size_x_shape = x_shape.size();
-  for (size_t i = size_segment_ids_shp; i < size_x_shape; ++i) {
+  int64_t size_segment_ids_shp = SizeToLong(segment_ids_shape.size());
+  int64_t size_x_shpe = SizeToLong(x_shape.size());
+  for (int64_t i = size_segment_ids_shp; i < size_x_shpe; ++i) {
     (void)shp.emplace_back(x_shape[i]);
   }
 

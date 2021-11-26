@@ -36,20 +36,18 @@ std::vector<int64_t> GetOutputMaskShape(const std::vector<int64_t> &input_shape,
   for (size_t i = 0; i < input_shape.size(); i++) {
     if (i == 1) {
       if (x_dtype == kUInt8 || x_dtype == kInt8) {
-        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + 31) / 32)));
+        mask_shape.push_back(ceil((input_shape[1] + 31) / 32));
       } else {
-        mask_shape.push_back(UlongToLong(ceil((input_shape[1] + 15) / 16)));
+        mask_shape.push_back(ceil((input_shape[1] + 15) / 16));
       }
     } else {
       mask_shape.push_back(input_shape[i]);
     }
   }
-  const int64_t shape_end_4d = 4;
-  const int64_t shape_end_2d = 2;
   if (x_dtype == kUInt8 || x_dtype == kInt8) {
-    (void)mask_shape.insert(mask_shape.end(), shape_end_4d);
+    (void)mask_shape.insert(mask_shape.end(), 4);
   } else {
-    (void)mask_shape.insert(mask_shape.end(), shape_end_2d);
+    (void)mask_shape.insert(mask_shape.end(), 2);
   }
   return mask_shape;
 }

@@ -25,20 +25,24 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                           const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_GE(tflite_op->inputs.size(), kInputSize1, nullptr);
+  MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::Resize>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
 
   prim->set_format(mindspore::Format::NHWC);
   prim->set_preserve_aspect_ratio(false);
   prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ASYMMETRIC);
+
+  auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
   prim->set_cubic_coeff(-0.75f);
   prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ASYMMETRIC);
-  auto &opcode = tflite_model->operator_codes[tflite_op->opcode_index];
-  MS_CHECK_TRUE_RET(opcode != nullptr, nullptr);
-  auto tflite_op_type = opcode->builtin_code;
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
   if (tflite_op_type == tflite::BuiltinOperator_RESIZE_BILINEAR) {
     MS_LOG(DEBUG) << "parse TfliteResizeBilinearParser";
     const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();

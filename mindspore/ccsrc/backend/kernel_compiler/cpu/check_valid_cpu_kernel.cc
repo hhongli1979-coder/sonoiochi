@@ -13,9 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include <functional>
-
 #include "backend/kernel_compiler/cpu/check_valid_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
@@ -55,15 +52,13 @@ bool CheckValidCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &input
       const size_t right_x = i * 4 + 2;
       const size_t right_y = i * 4 + 3;
 
-      bool valid_flag = false;
-      valid_flag = valid_flag || std::less<T>()(anchor_box[left_x], ZERO);
-      valid_flag = valid_flag || std::less<T>()(anchor_box[left_y], ZERO);
-      valid_flag =
-        valid_flag || std::less<T>()(img_metas[OFFSET_ONE] * img_metas[OFFSET_TWO] - ONE, anchor_box[right_x]);
-      valid_flag =
-        valid_flag || std::less<T>()(img_metas[OFFSET_ZERO] * img_metas[OFFSET_TWO] - ONE, anchor_box[right_y]);
+      size_t valid_flag = 0;
+      valid_flag |= !IntToSize(anchor_box[left_x] >= ZERO);
+      valid_flag |= !IntToSize(anchor_box[left_y] >= ZERO);
+      valid_flag |= !IntToSize(img_metas[OFFSET_ONE] * img_metas[OFFSET_TWO] - ONE >= anchor_box[right_x]);
+      valid_flag |= !IntToSize(img_metas[OFFSET_ZERO] * img_metas[OFFSET_TWO] - ONE >= anchor_box[right_y]);
 
-      output[i] = !valid_flag;
+      output[i] = !static_cast<bool>(valid_flag);
     }
   };
   CPUKernelUtils::ParallelFor(task, elem_num);

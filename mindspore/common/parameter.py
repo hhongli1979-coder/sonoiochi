@@ -50,60 +50,34 @@ def init_to_value(init):
             return 0.0
         if init == 'ones':
             return 1.0
-        raise ValueError("The argument 'init' should be one of values in ['zeros', 'ones'].")
+        raise ValueError("init should be one of values in 'zeros', 'ones'.")
     if isinstance(init, numbers.Number):
         return float(init)
-    raise ValueError("The argument 'init' should be number or string, but got {}.".format(type(init)))
+    raise ValueError("init should be number or string")
 
 
 class Parameter(Tensor_):
     """
-    An object holding weights of cells, after initialized `Parameter` is a subtype of `Tensor`.
+    Parameter types of cell models.
+
+    After initialized `Parameter` is a subtype of `Tensor`.
+
+    In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
+    an `Tensor`, the type of Parameter will be `Tensor`. `Tensor`
+    will save the shape and type info of a tensor with no memory usage. The shape can be changed while
+    compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
 
     Note:
-        In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
-        a `Tensor`, the type of Parameter will be `Tensor`. `Tensor`
-        will save the shape and type info of a tensor with no memory usage. The shape can be changed while
-        compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
+        Each parameter of Cell is represented by Parameter class.
+        A Parameter has to belong to a Cell.
         If there is an operator in the network that requires part of the inputs to be Parameter,
         then the Parameters as this part of the inputs are not allowed to be cast.
         It is recommended to use the default value of `name` when initialize a parameter as one attribute of a cell,
-        otherwise, the parameter name may be different from expected.
+        otherwise, the parameter name may be different than expected.
 
     Args:
-        default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
-            to initialize the parameter data.
-        name (str): Name of the parameter. Default: None.
-
-            1) If the parameter is not given a name, the default name is its variable name. For example, the name of
-            param_a below is name_a, and the name of param_b is the variable name param_b.
-
-            .. code-block::
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_b = Parameter(Tensor([2], ms.float32))
-
-            2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
-            parameters below are Parameter$1 and Parameter$2.
-
-            .. code-block::
-                self.param_list = [Parameter(Tensor([3], ms.float32)),
-                                   Parameter(Tensor([4], ms.float32))]
-
-            3) If the parameter is given a name, and the same name exists between different parameters, an exception
-            will be thrown. For example, "its name 'name_a' already exists." will be thrown.
-
-            .. code-block::
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
-                                    Parameter(Tensor([6], ms.float32)))
-
-             4) If a parameter appear multiple times in list or tuple, check the name of the object only once. For
-            example, the following example will not throw an exception.
-
-            .. code-block::
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (self.param_a, self.param_a)
-
+        default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data, to be set initialized.
+        name (str): Name of the child parameter. Default: None.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
@@ -191,8 +165,8 @@ class Parameter(Tensor_):
         elif isinstance(default_input, (np.ndarray, list)):
             Tensor_.__init__(self, default_input)
         else:
-            raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
-                            f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
+            raise TypeError(f"Parameter input must be [`Tensor`, `int`, `float`, `numpy.ndarray`, `list`]."
+                            f"But with type {type(default_input)}.")
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
@@ -216,7 +190,7 @@ class Parameter(Tensor_):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor) and data.has_init:
-            if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
+            if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched():
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, data.shape, data.init)
             data = data.init_data().asnumpy()
@@ -252,10 +226,9 @@ class Parameter(Tensor_):
                 initialized on server. Default: False.
         """
         if not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
-            raise RuntimeError("Must complete following two steps before calling set_param_ps: \n"
-                               "1. context.set_ps_context(enable_ps=True) \n"
-                               "2. export MS_ROLE environment variable \n"
-                               "Please refer to the official website for detailed usage.")
+            raise RuntimeError("Must complete following two steps before calling set_param_ps: \
+                               1. set_ps_context(enable_ps=True) \
+                               2. export MS_ROLE environment variable.")
         if init_in_server and (not self.name.endswith("embedding_table")):
             raise RuntimeError("Can not initialize parameter '{}' in server, only parameters of "
                                "sparse operator support initialization in server.".format(self.name))
@@ -285,7 +258,7 @@ class Parameter(Tensor_):
         """
         Get the new parameter after call the init_data.
 
-        Default is a None, If `self` is a Parameter without data, after call the
+        Default is a None, If `self` is a Parameter with out data, after call the
         `init_data` the initialized Parameter with data will be recorded here.
         """
         return self._inited_param
@@ -314,8 +287,7 @@ class Parameter(Tensor_):
                 raise ValueError("The length of the '{}' name should be less than {}.".
                                  format(name_, PARAMETER_NAME_PREFIX_MAX_LEN))
         else:
-            raise ValueError("The type of the Parameter's name should be 'string' or 'None', "
-                             "but got {}.".format(type(name_)))
+            raise ValueError("The type of the name should be `str` or `None`.")
 
         if _is_role_worker() and self.cache_enable:
             if len(self.shape) != 2:
@@ -337,46 +309,23 @@ class Parameter(Tensor_):
     @property
     def comm_fusion(self):
         """
-        Get and set the fusion type (int) for communication operators corresponding to this parameter.
+        Get and Set the fusion type (int) for communication operators corresponding to this parameter.
 
         In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, some communication operators used for parameters or
         gradients aggregation are inserted automatically. Set the fusion type for communication operators generated
         for this parameter. The value of fusion must be greater than or equal to 0. When the value of fusion is 0,
         operators will not be fused together.
 
-        Only support in Ascend environment with Graph mode.
+        Only `Ascend` and `Graph` mode is supported.
         """
         return self.param_info.comm_fusion
 
     @comm_fusion.setter
     def comm_fusion(self, comm_fusion_):
         if context.get_context("mode") == context.PYNATIVE_MODE and "auto_parallel" in _get_parallel_mode():
-            raise RuntimeError(
-                "`comm_fusion` does not support PYNATIVE_MODE in AUTO_PARALLEL and SEMI_AUTO_PARALLEL mode.")
+            raise RuntimeError("`comm_fusion` does not support PYNATIVE_MODE")
         Validator.check_non_negative_int(comm_fusion_)
         self.param_info.comm_fusion = comm_fusion_
-
-    @property
-    def parallel_optimizer_comm_recompute(self):
-        """
-        Get and Set the whether do recompute for communication operators corresponding to this parameter
-        when applying parallel optimizer.
-
-        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer, some all_gather operators
-        used for parameters gathering are inserted automatically.
-        The interface is used to control the recompute attr for those all_gather operators.
-
-        Note:
-            - Only `Ascend` and `Graph` mode is supported.
-            - It is recommended to use cell.recompute(parallel_optimizer_comm_recompute=True/False) to configure
-              the all_gather operators introducing by parallel optimizer rather than using this interface directly.
-        """
-        return self.param_info.parallel_optimizer_comm_recompute
-
-    @parallel_optimizer_comm_recompute.setter
-    def parallel_optimizer_comm_recompute(self, parallel_optimizer_comm_recompute_):
-        Validator.check_bool(parallel_optimizer_comm_recompute_)
-        self.param_info.parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute_
 
     @property
     def unique(self):
@@ -391,6 +340,9 @@ class Parameter(Tensor_):
     def is_init(self):
         """
         Get the initialization status of the parameter.
+
+        In GE backend, the Parameter need a "init graph" to sync the data from host to device.
+        This flag indicates whether the data as been sync to the device.
 
         This flag only work in GE, and it will be set to False in other backend.
         """
@@ -448,7 +400,7 @@ class Parameter(Tensor_):
     @layerwise_parallel.setter
     def layerwise_parallel(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `layerwise_parallel` must be bool type.")
+            raise TypeError("`layerwise_parallel` parameter must be bool type")
         self.param_info.layerwise_parallel = value
 
     @property
@@ -462,7 +414,7 @@ class Parameter(Tensor_):
     @parallel_optimizer.setter
     def parallel_optimizer(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `parallel_optimizer` must be bool type.")
+            raise TypeError("`parallel_optimizer` parameter must be bool type")
         self.param_info.parallel_optimizer = value
 
     @property
@@ -473,7 +425,7 @@ class Parameter(Tensor_):
     @cache_enable.setter
     def cache_enable(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `cache_enable` must be bool type.")
+            raise TypeError("`cache_enable` parameter must be bool type")
         self.param_info.cache_enable = value
 
     @property
@@ -484,7 +436,7 @@ class Parameter(Tensor_):
     @cache_shape.setter
     def cache_shape(self, value):
         if not isinstance(value, (tuple, list)):
-            raise TypeError("The argument `cache_shape` must be tuple or list type.")
+            raise TypeError("`cache_shape` parameter must be tuple or list type")
         self.param_info.cache_shape = value
 
     @property
@@ -495,7 +447,7 @@ class Parameter(Tensor_):
     @requires_grad.setter
     def requires_grad(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `requires_grad` must be bool type")
+            raise TypeError("`requires_grad` parameter must be bool type")
         self.param_info.requires_grad = value
 
     @property
@@ -547,8 +499,10 @@ class Parameter(Tensor_):
         current_tensor_is_init = isinstance(self, Tensor) and not self.has_init
 
         if incoming_tensor_is_init and not current_tensor_is_init:
-            raise TypeError("The original tensor data is initialized, but the argument 'data' is not initialized."
-                            "Please initialize 'data' before call this method.")
+            raise TypeError("Parameter is a `Tensor` and not initializered, `data` for `set_data`"
+                            "should be a Tensor. If you want to update it by Tensor, call method"
+                            "`init_parameters_data` of `Cell` to init and replace all the Parameter of"
+                            "network, then call this method.")
         if tuple(self.shape) != tuple(data.shape):
             # If Slice create Parameter shape can be change.
             if not slice_shape:
@@ -561,7 +515,7 @@ class Parameter(Tensor_):
                 from mindspore.ops import functional as F
                 data = F.cast(data, self.dtype)
         if isinstance(data, Tensor) and data.has_init:
-            # The parameter has been initialized, directly update by the data
+            # The parameter has been initializered, directly update by the data
             if current_tensor_is_init:
                 self._update_tensor_data(data.init_data())
             else:
@@ -571,6 +525,8 @@ class Parameter(Tensor_):
                 self.init_mode = data
         elif incoming_tensor_is_init or current_tensor_is_init:
             self._update_tensor_data(data)
+        else:
+            raise ValueError(f"Not support to update the Parameter by {data}")
         self.sliced = slice_shape
         return self
 
@@ -611,14 +567,11 @@ class Parameter(Tensor_):
         init_data_args = ()
         if layout is not None:
             if not isinstance(layout, tuple):
-                raise TypeError("The argument 'layout' should be tuple, but got {}.".format(type(layout)))
+                raise TypeError("The layout should be tuple, but got layout is {}.".format(layout))
             if len(layout) < 6:
-                raise ValueError("The length of 'layout' must be larger than 5, but got {}.".format(len(layout)))
+                raise ValueError("The length of layout must be larger than 5, but got layout is {}.".format(layout))
             slice_index = int(_get_slice_index(layout[0], layout[1]))
             init_data_args += (slice_index, layout[2], layout[5])
-
-        if _is_role_pserver():
-            return self
 
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
            self.init_mode.init is not None and (_is_role_worker() or _is_role_sched()):

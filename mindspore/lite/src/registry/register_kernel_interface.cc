@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace registry {
-Status RegisterKernelInterface::Reg(const std::string &provider, int op_type, const KernelInterfaceCreator creator) {
+Status RegisterKernelInterface::Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   return KernelInterfaceRegistry::Instance()->Reg(provider, op_type, creator);
 #else
@@ -32,7 +32,7 @@ Status RegisterKernelInterface::Reg(const std::string &provider, int op_type, co
 }
 
 Status RegisterKernelInterface::CustomReg(const std::string &provider, const std::string &op_type,
-                                          const KernelInterfaceCreator creator) {
+                                          KernelInterfaceCreator creator) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   return KernelInterfaceRegistry::Instance()->CustomReg(provider, op_type, creator);
 #else
@@ -41,11 +41,10 @@ Status RegisterKernelInterface::CustomReg(const std::string &provider, const std
 #endif
 }
 
-std::shared_ptr<kernel::KernelInterface> RegisterKernelInterface::GetKernelInterface(const std::string &provider,
-                                                                                     const schema::Primitive *primitive,
-                                                                                     const kernel::Kernel *kernel) {
+std::shared_ptr<kernel::KernelInterface> RegisterKernelInterface::GetKernelInterface(
+  const std::string &provider, const schema::Primitive *primitive) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-  return KernelInterfaceRegistry::Instance()->GetKernelInterface(provider, primitive, kernel);
+  return KernelInterfaceRegistry::Instance()->GetKernelInterface(provider, primitive);
 #else
   MS_LOG(ERROR) << unsupport_custom_kernel_register_log;
   return nullptr;

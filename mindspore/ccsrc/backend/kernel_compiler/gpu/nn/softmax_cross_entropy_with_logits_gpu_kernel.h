@@ -131,10 +131,16 @@ class SoftmaxCrossEntropyWithLogitsGpuKernel : public GpuKernel {
  private:
   void InferInputOutputSize(const CNodePtr &kernel_node) {
     auto logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    is_null_input_ = CHECK_NULL_INPUT(logits_shape) || CHECK_NULL_INPUT(labels_shape);
+    is_null_input_ = CHECK_NULL_INPUT(logits_shape);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'SoftmaxCrossEntropyWithLogitsGpuKernel', input is null";
+      MS_LOG(WARNING) << "SoftmaxCrossEntropyWithLogitsGpuKernel input1 is null";
+      InitSizeLists();
+      return;
+    }
+    auto labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    is_null_input_ = CHECK_NULL_INPUT(logits_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "SoftmaxCrossEntropyWithLogitsGpuKernel input2 is null";
       InitSizeLists();
       return;
     }
@@ -160,6 +166,7 @@ class SoftmaxCrossEntropyWithLogitsGpuKernel : public GpuKernel {
     output1_size_ = logits_size_ / logits_shape[logits_dims - 1];
     output2_size_ = logits_size_;
     softmax_output_logits_size_ = logits_size_;
+    return;
   }
   void CheckShapeValidation(const std::vector<size_t> &logits_shape, const std::vector<size_t> &labels_shape) {
     size_t logits_dim_length = logits_shape.size();
@@ -177,6 +184,7 @@ class SoftmaxCrossEntropyWithLogitsGpuKernel : public GpuKernel {
     if (!std::equal(labels_shape.begin(), labels_shape.end(), logits_shape.begin())) {
       MS_LOG(EXCEPTION) << "The shape of labels should be the same as the shape of logits except its last dimension.";
     }
+    return;
   }
 
   cudnnHandle_t cudnn_handle_;

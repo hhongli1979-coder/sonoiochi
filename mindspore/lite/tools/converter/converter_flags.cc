@@ -36,10 +36,8 @@ namespace converter {
 using mindspore::lite::RET_INPUT_PARAM_INVALID;
 using mindspore::lite::RET_OK;
 namespace {
-constexpr size_t kPluginPathMaxNum = 10;
 constexpr int kQuantBitNumInt16 = 16;
 constexpr int kPathLengthUpperLimit = 1024;
-constexpr int kMinShapeSizeInStr = 2;
 }  // namespace
 Flags::Flags() {
   AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX", "");
@@ -79,8 +77,8 @@ Flags::Flags() {
           "characteristics of dynamic shape. "
           "e.g. \"inTensor1:1,32,32,32;inTensor2:1,1,32,32,4\"",
           "");
-  AddFlag(&Flags::graphInputFormatStr, "inputDataFormat",
-          "Assign the input format of exported model. Only Valid for 4-dimensional input. NHWC | NCHW", "NHWC");
+  AddFlag(&Flags::graphInputFormatStr, "inputFormat",
+          "Assign the format of model inputs. Valid only for 4-dimensional input. NHWC | NCHW", "NHWC");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -173,12 +171,9 @@ int Flags::InitInTensorShape() {
   std::vector<int64_t> shape;
   auto shape_strs = lite::StrSplit(content, std::string(";"));
   for (const auto &shape_str : shape_strs) {
-    if (shape_str.empty()) {
-      continue;
-    }
     shape.clear();
     auto string_split = lite::StrSplit(shape_str, std::string(":"));
-    CHECK_LESS_RETURN(string_split.size(), kMinShapeSizeInStr);
+    CHECK_LESS_RETURN(string_split.size(), 2);
     auto name = string_split[0];
     if (name.empty()) {
       MS_LOG(ERROR) << "input tensor name is empty";
@@ -192,18 +187,11 @@ int Flags::InitInTensorShape() {
       MS_LOG(ERROR) << "input tensor dim is empty";
     }
     for (const auto &dim : dims) {
-      auto dim_value = -1;
-      try {
-        dim_value = std::stoi(dim);
-      } catch (const std::exception &e) {
-        MS_LOG(ERROR) << "Get dim failed: " << e.what();
-        return lite::RET_ERROR;
-      }
-      if (dim_value < 0) {
+      if (std::stoi(dim) < 0) {
         MS_LOG(ERROR) << "Unsupported dim < 0.";
         return lite::RET_ERROR;
       } else {
-        shape.push_back(dim_value);
+        shape.push_back(std::stoi(dim));
       }
     }
     lite::ConverterContext::GetInstance()->UpdateGraphInputTensorShape(name, shape);
@@ -219,33 +207,6 @@ int Flags::InitGraphInputFormat() {
   } else if (!this->graphInputFormatStr.empty()) {
     MS_LOG(ERROR) << "graph input format is invalid.";
     return RET_INPUT_PARAM_INVALID;
-  }
-  return RET_OK;
-}
-
-int Flags::InitExtendedIntegrationInfo(const lite::ConfigFileParser &config_file_parser) {
-  auto extended_info = config_file_parser.GetRegistryInfoString();
-  if (!extended_info.plugin_path.empty()) {
-    const char *delimiter = ";";
-    auto relative_path = lite::SplitStringToVector(extended_info.plugin_path, *delimiter);
-    if (relative_path.size() > kPluginPathMaxNum) {
-      MS_LOG(ERROR) << "extended plugin library's num is too big, which shouldn't be larger than 10.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-    for (size_t i = 0; i < relative_path.size(); i++) {
-      this->pluginsPath.push_back(lite::RealPath(relative_path[i].c_str()));
-    }
-  }
-
-  if (!extended_info.disable_fusion.empty()) {
-    if (extended_info.disable_fusion == "on") {
-      this->disableFusion = true;
-    } else if (extended_info.disable_fusion == "off") {
-      this->disableFusion = false;
-    } else {
-      std::cerr << "CONFIG SETTING ILLEGAL: disable_fusion should be on/off" << std::endl;
-      return RET_INPUT_PARAM_INVALID;
-    }
   }
   return RET_OK;
 }
@@ -280,11 +241,27 @@ int Flags::InitConfigFile() {
     MS_LOG(ERROR) << "Parse mixed bit weight quant param failed.";
     return ret;
   }
-  ret = InitExtendedIntegrationInfo(config_file_parser);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Parse extended integration info failed.";
-    return ret;
+  auto plugins_path_str = GetStrFromConfigFile(this->configFile, "plugin_path");
+  if (!plugins_path_str.empty()) {
+    const char *delimiter = ";";
+    auto relative_path = lite::SplitStringToVector(plugins_path_str, *delimiter);
+    for (size_t i = 0; i < relative_path.size(); i++) {
+      this->pluginsPath.push_back(lite::RealPath(relative_path[i].c_str()));
+    }
   }
+
+  auto disable_fusion_flag = GetStrFromConfigFile(this->configFile, "disable_fusion");
+  if (!disable_fusion_flag.empty()) {
+    if (disable_fusion_flag == "on") {
+      this->disableFusion = true;
+    } else if (disable_fusion_flag == "off") {
+      this->disableFusion = false;
+    } else {
+      std::cerr << "CONFIG SETTING ILLEGAL: disable_fusion should be on/off" << std::endl;
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
+
   (void)CheckOfflineParallelConfig(this->configFile, &parallel_split_config_);
   return RET_OK;
 }
@@ -415,14 +392,7 @@ bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *pa
   const char *colon = ":";
   for (const auto &device : device_rates) {
     std::vector<std::string> rate = lite::SplitStringToVector(device, *colon);
-    int64_t compute_rate = 0;
-    try {
-      compute_rate = std::stoi(rate.back());
-    } catch (const std::exception &e) {
-      MS_LOG(ERROR) << "Get compute rate failed: " << e.what();
-      return false;
-    }
-    parallel_split_config->parallel_compute_rates_.push_back(compute_rate);
+    parallel_split_config->parallel_compute_rates_.push_back(std::stoi(rate.back()));
   }
   if (parallel_split_config->parallel_compute_rates_.size() != 2) {
     return false;

@@ -141,7 +141,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
   std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};
   std::vector<TypeId> fp32_type = {kNumberTypeFloat32, kNumberTypeFloat};
   if (!IsContain(valid_type, tensor->data_type())) {
-    MS_LOG(ERROR) << "source data type must be fp32 or fp16,cur is " << tensor->data_type();
+    MS_LOG(ERROR) << "source data type must be fp32 or fp16";
     return nullptr;
   }
 
@@ -150,7 +150,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
     return nullptr;
   }
 
-  auto origin_data = tensor->data();
+  auto origin_data = tensor->data_c();
   MS_ASSERT(origin_data != nullptr);
   auto restore_tensor = Tensor::CopyTensor(*tensor, false);
   restore_tensor->set_data(origin_data);
@@ -161,7 +161,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
     tensor->set_data(nullptr);
     tensor->set_data_type(kNumberTypeFloat16);
     auto ret = tensor->MallocData();
-    auto new_tensor_data = tensor->data();
+    auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "malloc data failed";
@@ -179,7 +179,7 @@ Tensor *CastTensor(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
       delete restore_tensor;
       return nullptr;
     }
-    auto new_tensor_data = tensor->data();
+    auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
     MS_LOG(DEBUG) << "Convert tensor to fp32 " << tensor->tensor_name();
     Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);

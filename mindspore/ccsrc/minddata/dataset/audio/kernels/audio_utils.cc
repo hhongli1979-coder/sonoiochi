@@ -26,6 +26,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 /// \brief Generate linearly spaced vector.
 /// \param[in] start - Value of the startpoint.
 /// \param[in] end - Value of the endpoint.
@@ -41,7 +42,7 @@ Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int n) {
   n = std::isnan(n) ? 100 : n;
   TensorShape out_shape({n});
   std::vector<T> linear_vect(n);
-  T interval = (n == 1) ? 0 : ((end - start) / (n - 1));
+  T interval = (end - start) / (n - 1);
   for (int i = 0; i < linear_vect.size(); ++i) {
     linear_vect[i] = start + i * interval;
   }
@@ -419,28 +420,66 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
 
 template <typename T>
 Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power) {
+  // calcutate total complex num
+  int32_t dim = input->shape().Size();
+  int32_t total_num = 1;
+  for (int32_t i = 0; i < (dim - 1); i++) {
+    total_num *= (input->shape()[i]);
+  }
+
   // calculate the output dimension
   auto input_size = input->shape().AsVector();
   int32_t dim_back = input_size.back();
   CHECK_FAIL_RETURN_UNEXPECTED(
     dim_back == 2, "ComplexNorm: expect complex input of shape <..., 2>, but got: " + std::to_string(dim_back));
   input_size.pop_back();
+  int32_t complex_num = input_size.back();
+  int32_t iter_num = total_num / complex_num;
+  // TensorShape out_put_shape{}
+  input_size.pop_back();
+  input_size.emplace_back(2);
   TensorShape out_shape = TensorShape(input_size);
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(out_shape, input->type(), output));
 
+  // slice input into real tensor and imaginary tensor
+  std::shared_ptr<Tensor> re_tensor;
+  std::shared_ptr<Tensor> im_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({total_num, 1}), input->type(), &re_tensor));
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({total_num, 1}), input->type(), &im_tensor));
+  std::vector<SliceOption> slice_re = {};
+  std::vector<SliceOption> slice_im = {};
+  for (int32_t i = 0; i < (dim - 1); i++) {
+    slice_re.emplace_back(SliceOption(true));
+    slice_im.emplace_back(SliceOption(true));
+  }
+  slice_re.emplace_back(SliceOption(std::vector<dsize_t>{0}));
+  slice_im.emplace_back(SliceOption(std::vector<dsize_t>{1}));
+  RETURN_IF_NOT_OK(input->Slice(&re_tensor, slice_re));
+  RETURN_IF_NOT_OK(input->Slice(&im_tensor, slice_im));
+
   // calculate norm, using: .pow(2.).sum(-1).pow(0.5 * power)
   auto itr_out = (*output)->begin<T>();
-  auto itr_in = input->begin<T>();
-
-  for (; itr_out != (*output)->end<T>(); ++itr_out) {
-    auto a = static_cast<T>(*itr_in);
-    ++itr_in;
-    auto b = static_cast<T>(*itr_in);
-    ++itr_in;
-    auto res = pow(a, 2) + pow(b, 2);
-    *itr_out = static_cast<T>(pow(res, (0.5 * power)));
+  auto itr_re = re_tensor->begin<T>();
+  auto itr_im = im_tensor->begin<T>();
+  for (int32_t i = 0; i < iter_num; i++) {
+    double re = 0.0;
+    double im = 0.0;
+    for (int32_t j = complex_num * i; j < complex_num * (i + 1); j++) {
+      double a = static_cast<double>(*itr_re);
+      double b = static_cast<double>(*itr_im);
+      re = re + (pow(a, 2) - pow(b, 2));
+      im = im + (2 * a * b);
+      ++itr_re;
+      ++itr_im;
+    }
+    std::complex<double> comp(re, im);
+    comp = std::pow(comp, (0.5 * power));
+    *itr_out = static_cast<T>(comp.real());
+    ++itr_out;
+    *itr_out = static_cast<T>(comp.imag());
+    ++itr_out;
   }
-
+  RETURN_IF_NOT_OK((*output)->Reshape(out_shape));
   return Status::OK();
 }
 
@@ -449,6 +488,7 @@ Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
     if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT16) {
       // convert the data type to float
       std::shared_ptr<Tensor> input_tensor;
+      RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_FLOAT32), &input_tensor));
       RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
 
       Norm<float>(input_tensor, output, power);
@@ -464,189 +504,6 @@ Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
   } catch (std::runtime_error &e) {
     RETURN_STATUS_UNEXPECTED("ComplexNorm: " + std::string(e.what()));
   }
-}
-
-template <typename T>
-float sgn(T val) {
-  return (static_cast<T>(0) < val) - (val < static_cast<T>(0));
-}
-
-template <typename T>
-Status Decoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T mu) {
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
-  auto itr_out = (*output)->begin<T>();
-  auto itr = input->begin<T>();
-  auto end = input->end<T>();
-
-  while (itr != end) {
-    auto x_mu = *itr;
-    CHECK_FAIL_RETURN_SYNTAX_ERROR(mu != 0, "mu can not be zero.");
-    x_mu = ((x_mu) / mu) * 2 - 1.0;
-    x_mu = sgn(x_mu) * expm1(fabs(x_mu) * log1p(mu)) / mu;
-    *itr_out = x_mu;
-    ++itr_out;
-    ++itr;
-  }
-  return Status::OK();
-}
-
-Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int quantization_channels) {
-  if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT32) {
-    float f_mu = static_cast<float>(quantization_channels) - 1;
-
-    // convert the data type to float
-    std::shared_ptr<Tensor> input_tensor;
-    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
-
-    RETURN_IF_NOT_OK(Decoding<float>(input_tensor, output, f_mu));
-  } else if (input->type().value() == DataType::DE_FLOAT64) {
-    double f_mu = static_cast<double>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
-  } else {
-    RETURN_STATUS_UNEXPECTED("MuLawDecoding: input tensor type should be int, float or double, but got: " +
-                             input->type().ToString());
-  }
-  return Status::OK();
-}
-
-template <typename T>
-Status FadeIn(std::shared_ptr<Tensor> *output, int32_t fade_in_len, FadeShape fade_shape) {
-  T start = 0;
-  T end = 1;
-  RETURN_IF_NOT_OK(Linspace<T>(output, start, end, fade_in_len));
-  for (auto iter = (*output)->begin<T>(); iter != (*output)->end<T>(); iter++) {
-    switch (fade_shape) {
-      case FadeShape::kLinear:
-        break;
-      case FadeShape::kExponential:
-        // Compute the scale factor of the exponential function, pow(2.0, *in_ter - 1.0) * (*in_ter)
-        *iter = static_cast<T>(std::pow(2.0, *iter - 1.0) * (*iter));
-        break;
-      case FadeShape::kLogarithmic:
-        // Compute the scale factor of the logarithmic function, log(*in_iter + 0.1) + 1.0
-        *iter = static_cast<T>(std::log10(*iter + 0.1) + 1.0);
-        break;
-      case FadeShape::kQuarterSine:
-        // Compute the scale factor of the quarter_sine function, sin((*in_iter - 1.0) * PI / 2.0)
-        *iter = static_cast<T>(std::sin((*iter) * PI / 2.0));
-        break;
-      case FadeShape::kHalfSine:
-        // Compute the scale factor of the half_sine function, sin((*in_iter) * PI - PI / 2.0) / 2.0 + 0.5
-        *iter = static_cast<T>(std::sin((*iter) * PI - PI / 2.0) / 2.0 + 0.5);
-        break;
-    }
-  }
-  return Status::OK();
-}
-
-template <typename T>
-Status FadeOut(std::shared_ptr<Tensor> *output, int32_t fade_out_len, FadeShape fade_shape) {
-  T start = 0;
-  T end = 1;
-  RETURN_IF_NOT_OK(Linspace<T>(output, start, end, fade_out_len));
-  for (auto iter = (*output)->begin<T>(); iter != (*output)->end<T>(); iter++) {
-    switch (fade_shape) {
-      case FadeShape::kLinear:
-        // In fade out, invert *out_iter
-        *iter = static_cast<T>(1.0 - *iter);
-        break;
-      case FadeShape::kExponential:
-        // Compute the scale factor of the exponential function
-        *iter = static_cast<T>(std::pow(2.0, -*iter) * (1.0 - *iter));
-        break;
-      case FadeShape::kLogarithmic:
-        // Compute the scale factor of the logarithmic function
-        *iter = static_cast<T>(std::log10(1.1 - *iter) + 1.0);
-        break;
-      case FadeShape::kQuarterSine:
-        // Compute the scale factor of the quarter_sine function
-        *iter = static_cast<T>(std::sin((*iter) * PI / 2.0 + PI / 2.0));
-        break;
-      case FadeShape::kHalfSine:
-        // Compute the scale factor of the half_sine function
-        *iter = static_cast<T>(std::sin((*iter) * PI + PI / 2.0) / 2.0 + 0.5);
-        break;
-    }
-  }
-  return Status::OK();
-}
-
-template <typename T>
-Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t fade_in_len,
-            int32_t fade_out_len, FadeShape fade_shape) {
-  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
-  const TensorShape input_shape = input->shape();
-  int32_t waveform_length = static_cast<int32_t>(input_shape[-1]);
-  CHECK_FAIL_RETURN_UNEXPECTED(fade_in_len <= waveform_length, "Fade: fade_in_len exceeds waveform length.");
-  CHECK_FAIL_RETURN_UNEXPECTED(fade_out_len <= waveform_length, "Fade: fade_out_len exceeds waveform length.");
-  int32_t num_waveform = static_cast<int32_t>(input->Size() / waveform_length);
-  TensorShape toShape = TensorShape({num_waveform, waveform_length});
-  RETURN_IF_NOT_OK((*output)->Reshape(toShape));
-  TensorPtr fade_in;
-  RETURN_IF_NOT_OK(FadeIn<T>(&fade_in, fade_in_len, fade_shape));
-  TensorPtr fade_out;
-  RETURN_IF_NOT_OK(FadeOut<T>(&fade_out, fade_out_len, fade_shape));
-
-  // Add fade in to input tensor
-  auto output_iter = (*output)->begin<T>();
-  for (auto fade_in_iter = fade_in->begin<T>(); fade_in_iter != fade_in->end<T>(); fade_in_iter++) {
-    *output_iter = (*output_iter) * (*fade_in_iter);
-    for (int32_t j = 1; j < num_waveform; j++) {
-      output_iter += waveform_length;
-      *output_iter = (*output_iter) * (*fade_in_iter);
-    }
-    output_iter -= ((num_waveform - 1) * waveform_length);
-    ++output_iter;
-  }
-
-  // Add fade out to input tensor
-  output_iter = (*output)->begin<T>();
-  output_iter += (waveform_length - fade_out_len);
-  for (auto fade_out_iter = fade_out->begin<T>(); fade_out_iter != fade_out->end<T>(); fade_out_iter++) {
-    *output_iter = (*output_iter) * (*fade_out_iter);
-    for (int32_t j = 1; j < num_waveform; j++) {
-      output_iter += waveform_length;
-      *output_iter = (*output_iter) * (*fade_out_iter);
-    }
-    output_iter -= ((num_waveform - 1) * waveform_length);
-    ++output_iter;
-  }
-  (*output)->Reshape(input_shape);
-  return Status::OK();
-}
-
-Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t fade_in_len,
-            int32_t fade_out_len, FadeShape fade_shape) {
-  if (DataType::DE_INT8 <= input->type().value() && input->type().value() <= DataType::DE_FLOAT32) {
-    std::shared_ptr<Tensor> waveform;
-    RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
-    RETURN_IF_NOT_OK(Fade<float>(waveform, output, fade_in_len, fade_out_len, fade_shape));
-  } else if (input->type().value() == DataType::DE_FLOAT64) {
-    RETURN_IF_NOT_OK(Fade<double>(input, output, fade_in_len, fade_out_len, fade_shape));
-  } else {
-    RETURN_STATUS_UNEXPECTED("Fade: input tensor type should be int, float or double, but got: " +
-                             input->type().ToString());
-  }
-  return Status::OK();
-}
-
-Status Magphase(const TensorRow &input, TensorRow *output, float power) {
-  std::shared_ptr<Tensor> mag;
-  std::shared_ptr<Tensor> phase;
-
-  RETURN_IF_NOT_OK(ComplexNorm(input[0], &mag, power));
-  if (input[0]->type() == DataType(DataType::DE_FLOAT64)) {
-    RETURN_IF_NOT_OK(Angle<double>(input[0], &phase));
-  } else {
-    std::shared_ptr<Tensor> tmp;
-    RETURN_IF_NOT_OK(TypeCast(input[0], &tmp, DataType(DataType::DE_FLOAT32)));
-    RETURN_IF_NOT_OK(Angle<float>(tmp, &phase));
-  }
-  (*output).push_back(mag);
-  (*output).push_back(phase);
-
-  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

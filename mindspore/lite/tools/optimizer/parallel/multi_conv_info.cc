@@ -92,7 +92,6 @@ bool MultiConvSplit::CheckSplitValid() {
   if (ori_front_conv_input_iter == ori_graph_input_shape.end()) {
     return false;
   }
-  MS_CHECK_TRUE_RET(total_block_count != 0, false);
   int64_t split_axis_value_0 = UP_DIV(split_info_.ori_split_axis_value * visited_block, total_block_count);
   if (split_axis_value_0 > split_info_.ori_split_axis_value) {
     return false;
@@ -120,8 +119,7 @@ int MultiConvSplit::GetMultiConvNodes(const AnfNodePtr &conv_node) {
   while (index < split_info_.in_num_conv - 1) {
     MS_CHECK_LT(index, static_cast<int32_t>(conv_nodes_.size()), RET_ERROR);
     auto curr_node = conv_nodes_[index];
-    MS_ASSERT(curr_node != nullptr);
-    auto curr_cnode = curr_node->cast<CNodePtr>();
+    auto curr_cnode = conv_nodes_[index]->cast<CNodePtr>();
     MS_CHECK_TRUE_RET(curr_cnode != nullptr, RET_ERROR);
     auto tmp_node = curr_cnode->input(1);
     if (!IsConv2D(tmp_node)) {
@@ -159,7 +157,7 @@ AnfNodePtr MultiConvSplit::MultiConvNHSplit(const AnfNodePtr &node) {
   int res_conv_numbers = static_cast<int>(conv_nodes_.size() - 1);
   for (int32_t i = res_conv_numbers; i >= 0; i--) {
     std::vector<AnfNodePtr> outputs_node;
-    if (!SplitSingleConv(conv_nodes_[i], split_outputs, &outputs_node)) {
+    if (!SplitSingleConv(conv_nodes_[i], split_outputs, {}, {}, &outputs_node)) {
       MS_LOG(ERROR) << "SplitSingleConv failed";
       return nullptr;
     }
@@ -174,13 +172,14 @@ AnfNodePtr MultiConvSplit::MultiConvNHSplit(const AnfNodePtr &node) {
 }
 
 bool MultiConvSplit::SplitSingleConv(const AnfNodePtr &ori_node, const std::vector<AnfNodePtr> &inputs_node,
-                                     std::vector<AnfNodePtr> *outputs_node) {
+                                     const std::vector<AnfNodePtr> &weight_nodes,
+                                     const std::vector<AnfNodePtr> &bias_nodes, std::vector<AnfNodePtr> *outputs_node) {
   MS_ASSERT(ori_node != nullptr && outputs_node != nullptr);
   auto ori_conv_cnode = ori_node->cast<CNodePtr>();
   MS_ASSERT(ori_conv_cnode != nullptr);
   auto ori_attr = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(ori_conv_cnode->input(kAnfPrimitiveIndex));
   MS_ASSERT(ori_attr != nullptr);
-  for (int output_conv_index = 0; output_conv_index < static_cast<int>(split_info_.out_num); output_conv_index++) {
+  for (int64_t output_conv_index = 0; output_conv_index < (split_info_.out_num); output_conv_index++) {
     // Create Conv node attr
     auto conv_prim = CopyConvPrim(ori_attr);
     auto ori_node_name = ori_node->fullname_with_scope();
@@ -196,7 +195,7 @@ bool MultiConvSplit::SplitSingleConv(const AnfNodePtr &ori_node, const std::vect
     // node inputs
     std::vector<AnfNodePtr> conv_inputs;
     conv_inputs.push_back(NewValueNode(conv_prim));
-    AdJustInputs(ori_node, inputs_node, output_conv_index, &conv_inputs);
+    AdJustInputs(ori_node, inputs_node, weight_nodes, bias_nodes, output_conv_index, &conv_inputs);
     // create new conv node
     if (!CreateNewConvNode(ori_node, conv_inputs, output_conv_index, outputs_node)) {
       return false;
@@ -206,6 +205,7 @@ bool MultiConvSplit::SplitSingleConv(const AnfNodePtr &ori_node, const std::vect
 }
 
 void MultiConvSplit::AdJustInputs(const AnfNodePtr &ori_conv_node, const std::vector<AnfNodePtr> &new_inputs_node,
+                                  const std::vector<AnfNodePtr> &weight_node, const std::vector<AnfNodePtr> &bias_nodes,
                                   int output_conv_index, std::vector<AnfNodePtr> *conv_inputs) {
   MS_ASSERT(ori_conv_node != nullptr && conv_inputs != nullptr);
   auto ori_conv_cnode = ori_conv_node->cast<CNodePtr>();
@@ -256,7 +256,7 @@ AnfNodePtr MultiConvSplit::DoSplit(const FuncGraphPtr &func_graph, const AnfNode
 
 AnfNodePtr MultiConvSplitN::SplitMultiConv(const AnfNodePtr &node) {
   MS_ASSERT(node != nullptr);
-  if (conv_nodes_.size() == DIMENSION_2D && split_info_.axis == CuttingStragedy::CUT_N) {
+  if (conv_nodes_.size() == 2 && split_info_.axis == CuttingStragedy::CUT_N) {
     return node;
   }
   return MultiConvNHSplit(node);

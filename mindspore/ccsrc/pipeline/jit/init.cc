@@ -22,9 +22,7 @@
 #include "utils/symbolic.h"
 #include "pybind_api/api_register.h"
 #include "pipeline/jit/parse/python_adapter.h"
-#ifndef ENABLE_SECURITY
 #include "utils/summary/event_writer.h"
-#endif
 #include "utils/config_manager.h"
 #include "utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
@@ -50,9 +48,7 @@ using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
 using Pipeline = mindspore::pipeline::Pipeline;
 using PrimitivePy = mindspore::PrimitivePy;
 using MetaFuncGraph = mindspore::MetaFuncGraph;
-#ifndef ENABLE_SECURITY
 using EventWriter = mindspore::summary::EventWriter;
-#endif  // ENABLE_SECURITY
 using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
@@ -135,7 +131,6 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)py::class_<ParallelContext, std::shared_ptr<ParallelContext>>(m, "AutoParallelContext")
     .def_static("get_instance", &ParallelContext::GetInstance, "Get auto parallel context instance.")
     .def("get_device_num", &ParallelContext::device_num, "Get device num.")
-    .def("set_hccl_test_avaible", &ParallelContext::set_hccl_test_available, "Set hccl test available.")
     .def("set_device_num", &ParallelContext::set_device_num, "Set device num.")
     .def("get_device_num_is_set", &ParallelContext::device_num_is_set, "Get device num is set.")
     .def("get_global_rank", &ParallelContext::global_rank, "Get global rank.")
@@ -303,19 +298,17 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
-#ifdef ENABLE_MINDDATA
-    MS_LOG(INFO) << "Start releasing dataset handles...";
-    py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
-    (void)iterators.attr("_cleanup")();
-    MS_LOG(INFO) << "End release dataset handles.";
-#endif
     // only in case that c++ calling python interface, ClearResAtexit should be called.
     if (mindspore::parse::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
+
+#ifdef ENABLE_MINDDATA
+      py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
+      (void)iterators.attr("_cleanup")();
+#endif
     }
   }});
 
-#ifndef ENABLE_SECURITY
   (void)py::class_<EventWriter, std::shared_ptr<EventWriter>>(m, "EventWriter_")
     .def(py::init<const std::string &>())
     .def("GetFileName", &EventWriter::GetFileName, "Get the file name.")
@@ -325,7 +318,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("Flush", &EventWriter::Flush, "Flush the event.")
     .def("Close", &EventWriter::Close, "Close the write.")
     .def("Shut", &EventWriter::Shut, "Final close the write.");
-#endif  // ENABLE_SECURITY
 
   (void)py::class_<OpLib, std::shared_ptr<OpLib>>(m, "Oplib")
     .def(py::init())

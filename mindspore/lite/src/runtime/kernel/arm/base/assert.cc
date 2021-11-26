@@ -32,7 +32,7 @@ int AssertCPUKernel::Init() {
 int AssertCPUKernel::ReSize() { return RET_OK; }
 
 int AssertCPUKernel::Run() {
-  auto cond = reinterpret_cast<bool *>(in_tensors_.front()->data());
+  auto cond = reinterpret_cast<bool *>(in_tensors_.front()->data_c());
   if (*cond) {
     return RET_OK;
   } else {
@@ -44,6 +44,5 @@ int AssertCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
 }  // namespace mindspore::kernel

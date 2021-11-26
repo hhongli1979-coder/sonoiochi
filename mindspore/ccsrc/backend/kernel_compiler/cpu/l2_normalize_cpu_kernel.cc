@@ -15,33 +15,18 @@
  */
 
 #include "backend/kernel_compiler/cpu/l2_normalize_cpu_kernel.h"
-
-#include <utility>
-#include <limits>
+#include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr size_t kL2NormalizeInputsNum = 1;
-constexpr size_t kL2NormalizeOutputsNum = 1;
-}  // namespace
-
 template <typename T>
 void L2NormalizeCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  epsilon_ = static_cast<T>(AnfAlgo::GetNodeAttr<float>(kernel_node, EPSILON));
-  axis_ = LongToInt(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
+  epsilon_ = static_cast<T>(AnfAlgo::GetNodeAttr<float>(kernel_node, "epsilon"));
+  axis_ = LongToInt(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "axis"));
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-
-  int dims = SizeToInt(input_shape_.size());
-  if (axis_ < -dims || axis_ >= dims) {
-    MS_LOG(EXCEPTION) << "Attr axis_ " << axis_ << " must be in " << -dims << "~" << dims;
-  }
-  if (epsilon_ == (T)0.0) {
-    MS_LOG(EXCEPTION) << "Attr epsilon can not be zero.";
-  }
+  CheckParam(kernel_node);
   if (axis_ < 0) {
     axis_ += SizeToInt(input_shape_.size());
   }
@@ -72,7 +57,7 @@ void L2NormalizeCPUKernel<T>::CalcDenominator(const T *input_addr, const size_t 
 
   TransposeIterator tran_base_iter(std::move(transpose_shape), std::move(axes), input_shape_);
 
-  auto task = [this, &tran_base_iter, &input_addr, &denominator_addr, stride](size_t start, size_t end) {
+  auto task = [&](size_t start, size_t end) {
     T temp = (T)0.0;
     T denominator = (T)0.0;
     auto iter = tran_base_iter;
@@ -127,16 +112,14 @@ template <typename T>
 bool L2NormalizeCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                      const std::vector<kernel::AddressPtr> & /* workspace */,
                                      const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kL2NormalizeInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kL2NormalizeOutputsNum, kernel_name_);
   auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
-  int dims = SizeToInt(input_shape_.size());
+  int dims = input_shape_.size();
   std::vector<size_t> reduce_shape = input_shape_;
   size_t reduce_size = 1;
   reduce_shape[axis_] = 1;
-  for (size_t i = 0; i < input_shape_.size(); ++i) {
+  for (int i = 0; i < dims; ++i) {
     reduce_size *= reduce_shape[i];
   }
   auto denominator_addr = std::make_unique<T[]>(reduce_size);
@@ -147,6 +130,25 @@ bool L2NormalizeCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   L2NormalizeCPUKernel<T>::CalcOutput(input_addr, reduce_shape, output_size, output_addr, denominator_addr);
 
   return true;
+}
+
+template <typename T>
+void L2NormalizeCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  int dims = SizeToInt(input_shape_.size());
+  if (input_num != 1) {
+    MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but L2NormalizeCPUKernel needs 1 input.";
+  }
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  if (output_num != 1) {
+    MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but L2NormalizeCPUKernel needs 1 output.";
+  }
+  if (axis_ < -dims || axis_ >= dims) {
+    MS_LOG(EXCEPTION) << "Attr axis_ " << axis_ << " must be in " << -dims << "~" << dims;
+  }
+  if (epsilon_ == (T)0.0) {
+    MS_LOG(EXCEPTION) << "Attr epsilon can not be zero.";
+  }
 }
 }  // namespace kernel
 }  // namespace mindspore

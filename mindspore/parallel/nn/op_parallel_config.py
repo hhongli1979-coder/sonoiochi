@@ -41,7 +41,7 @@ class _Config:
 
 class OpParallelConfig(_Config):
     r"""
-        OpParallelConfig for the setting data parallel and model parallel.
+        OpParallelConfig for the setting the data parallel and model parallel.
 
         Args:
             data_parallel (int): The data parallel way. Default: 1
@@ -81,7 +81,7 @@ class OpParallelConfig(_Config):
 
 class _PipeLineConfig(_Config):
     r"""
-        PPConfig for the setting data parallel, model parallel
+        PPConfig for the setting the data parallel, model parallel
 
         Args:
             pipeline_stage (int): The number of the pipeline stages. Default: 1
@@ -143,6 +143,7 @@ def _check_config(config):
     device_num = D.get_group_size()
     optimizer_shard = context.get_auto_parallel_context("enable_parallel_optimizer")
 
+    # dp * pp * pipeline_stage <= device_num
     if config.data_parallel * config.model_parallel * pipeline_stage > device_num:
         raise ValueError(f"The product of the data parallel {config.data_parallel}, "
                          f"model parallel {config.model_parallel} "
@@ -154,3 +155,10 @@ def _check_config(config):
         logger.warning(f"The optimizer shard {optimizer_shard} in auto_parallel_context is not equal to the"
                        f" optimizer_shard {config.optimizer_shard} in the OpParallelConfig. Please check the "
                        f"optimizer_shard to make them consistent.")
+
+    # pipeline_stage <= micro_batch_num
+    if hasattr(config, 'pipeline_stage') and hasattr(config, 'micro_batch_num')\
+            and config.pipeline_stage < config.micro_batch_num:
+        raise ValueError(
+            f"The pipeline stage {config.pipeline_stage} should be greater than the micro_batch_num "
+            f"{config.micro_batch_num}.")

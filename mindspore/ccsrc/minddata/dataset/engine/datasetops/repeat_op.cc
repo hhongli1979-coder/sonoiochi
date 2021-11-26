@@ -58,7 +58,6 @@ void RepeatOp::Print(std::ostream &out, bool show_all) const {
 // This function sets the `retryIfEoe` flag when popping from the child connector. This way,
 // this function will retry to pop the connector again and will get the non-EOE row if any.
 Status RepeatOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
-  RETURN_UNEXPECTED_IF_NULL(row);
   if (child_.empty()) {
     RETURN_STATUS_UNEXPECTED("Pipeline init failed, RepeatOp can't be the first op in pipeline.");
   }
@@ -116,7 +115,7 @@ Status RepeatOp::EofReceived(int32_t worker_id) {
   return Status::OK();
 }
 
-int32_t RepeatOp::NumConsumers() const {
+int32_t RepeatOp::num_consumers() const {
   if (parent_.empty()) {
     MS_LOG(DEBUG) << "Repeat operator, no parent node, assuming it's root and returning 1.";
     return 1;
@@ -124,7 +123,7 @@ int32_t RepeatOp::NumConsumers() const {
     MS_LOG(DEBUG) << "Repeat operator, pointer to the first parent is null. Returning 0.";
     return 0;
   } else {
-    return parent_[0]->NumConsumers();
+    return parent_[0]->num_consumers();
   }
 }
 
@@ -141,12 +140,12 @@ Status RepeatOp::Reset() {
   return Status::OK();
 }
 
-int32_t RepeatOp::NumProducers() const {
+int32_t RepeatOp::num_producers() const {
   if (child_.empty() || child_[0] == nullptr) {
     MS_LOG(DEBUG) << "Repeat operator, pointer to child node is null. Returning 0.";
     return 0;
   } else {
-    return child_[0]->NumProducers();
+    return child_[0]->num_producers();
   }
 }
 

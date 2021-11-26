@@ -549,7 +549,6 @@ class ConfusionMulGrad(PrimitiveWithInfer):
         axis (Union[int, tuple[int], list[int]]): The dimensions to reduce.
             Default:(), reduce all dimensions. Only constant value is allowed.
         keep_dims (bool):
-
             - If true, keep these reduced dimensions and the length as 1.
             - If false, don't keep these dimensions. Default:False.
 
@@ -1265,7 +1264,6 @@ class Roll(Primitive):
             validator.check_equal_int(axis, 0, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
-
 class DSDMatmul(PrimitiveWithInfer):
     """
     The definition of the CusSquare primitive.
@@ -1303,6 +1301,7 @@ class MatmulDDS(PrimitiveWithInfer):
         global_size = seq_len // 4
         size_per_head = q[0] * q[-1] // self.heads
         heads = q[0] * q[-1] // size_per_head
+        # size_per_head = k[0] * k[-1] // heads
         block_size = local_mask[1] * local_mask[2] // bs
         block_num = seq_len // block_size
         l_size = (bs, heads, block_num, block_size // 16, block_size // 16, 16, 16)

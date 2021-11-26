@@ -132,7 +132,7 @@ def check_range(x, dim_size):
     if isinstance(x, int) and not isinstance(x, bool):
         if x >= dim_size or x < -dim_size:
             raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
-        x = x % dim_size
+        x = x%dim_size
     return x
 
 
@@ -252,7 +252,7 @@ def is_same_type(inst, type_):
 def check_valid_dim(dim, name):
     """Checks whether the dim is valid."""
     if dim not in (1, 2):
-        raise ValueError(f"For '{name}', the dimension of inputs must be 1d or 2d, but got {dim}.")
+        raise ValueError(f"For {name}, inputs dim must be 1d or 2d")
 
 
 @constexpr
@@ -277,20 +277,14 @@ def judge_indexes_types(dtypes, target_type):
 
 
 @constexpr
-def check_type_invalid(dtype, target_type):
-    """Checks whether the dtype is valid."""
-    return dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type)
-
-
-@constexpr
 def check_type_valid(dtype, target_type, op_name):
     """Checks whether the dtype is valid."""
     if dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type):
         if op_name in (TENSOR_GETITEM, TENSOR_SETITEM):
             raise IndexError(
-                f"The '{op_name}' doesn't support {dtype}' and expect to receive {target_type}.")
+                f"The '{op_name}' doesn't supoort {dtype}' and expect to receive {target_type}.")
         raise TypeError(
-            f"The '{op_name}' doesn't support {dtype}' and expect to receive {target_type}.")
+            f"The '{op_name}' doesn't supoort {dtype}' and expect to receive {target_type}.")
 
 
 @constexpr
@@ -764,7 +758,7 @@ def int_to_index(i, shape):
     dim_size = shape[0]
     if i < -dim_size or i >= dim_size:
         raise IndexError(f'index {i} is out of bounds for axis 0 with size {dim_size}')
-    i = i % dim_size
+    i = i%dim_size
     if len(shape) == 1:
         return Tensor([[i]])
     grids = [np.array(list(range(size)), dtype=np.int64) for size in shape[1:]]
@@ -840,8 +834,3 @@ def use_copy_slice(tuple_index):
                 isinstance(tuple_index[1], slice) and tuple_index[1].step in (1, None) and
                 all(x == slice(None, None, None) for x in tuple_index[2:]))
     return False
-
-
-@constexpr
-def gen_exception_msg(msg_format, *args):
-    return msg_format.format(args)

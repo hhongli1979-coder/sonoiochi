@@ -390,23 +390,29 @@ class GraphSplitByPattern:
 
     def hfuse(self, selector):
         """Fuse horizontal areas with same input tensor"""
+
         def _do_fuse(areas):
             for i in range(len(areas) - 1):
-                dom = areas[i]
+                sibling = []
                 for a in areas[i + 1:]:
-                    if dom.check_acyclic(a) and a.check_acyclic(dom) and \
-                        selector(dom, a) and self.limit_area_size(dom, [a], 64):
-                        dom.fuse(a)
-                        self.set_area_map(a.ops, dom)
-                        self.areas.remove(a)
+                    if areas[i].unique_id < a.unique_id:
+                        id1, id2 = areas[i].unique_id, a.unique_id
+                    else:
+                        id1, id2 = a.unique_id, areas[i].unique_id
+                    if not self.reach_tab.reachable(id1, id2):
+                        sibling.append(a)
+                if sibling:
+                    result = selector(areas[i], sibling)
+                    if result:
+                        fuse_areas = self.limit_area_size(areas[i], result, 64)
+                        if not fuse_areas:
+                            continue
+                        for area in fuse_areas:
+                            areas[i].fuse(area)
+                            self.set_area_map(area.ops, areas[i])
+                            self.areas.remove(area)
                         return True
             return False
-
-        def _update_areas(areas, from_op):
-            for op in from_op.to_ops:
-                a = self.area_map[op]
-                if a in self.areas and a not in areas:
-                    areas.append(a)
 
         changed = False
         while True:
@@ -420,7 +426,10 @@ class GraphSplitByPattern:
         while True:
             for t in inputs:
                 areas = []
-                _update_areas(areas, t)
+                for op in t.to_ops:
+                    a = self.area_map[op]
+                    if a in self.areas and a not in areas:
+                        areas.append(a)
                 if len(areas) > 1 and _do_fuse(areas):
                     changed = True
                     break
@@ -868,26 +877,6 @@ class GraphSplitGpu(GraphSplitByPattern):
                         count += 1
                 return count
 
-            def _bfs_visit(start_op, start_prims, end_prims, total_ops):
-                consisten_shape = start_op.output.shape
-                visited = []
-                op_queue = [start_op]
-                while op_queue:
-                    tmp_queue = []
-                    for op in op_queue:
-                        if op in visited:
-                            continue
-                        if op.prim in end_prims or not op in total_ops:
-                            continue
-                        if (op.prim in start_prims and op != start_op) or consisten_shape != op.output.shape:
-                            return False
-                        for to_op in op.output.to_ops:
-                            tmp_queue.append(to_op)
-                        visited.append(op)
-                    op_queue = tmp_queue
-
-                return True
-
             def _shape_consistent(start_prims, end_prims, source, target):
                 start_ops = []
                 for op in source.ops:
@@ -896,9 +885,22 @@ class GraphSplitGpu(GraphSplitByPattern):
 
                 total_ops = source.ops + target.ops
                 for start_op in start_ops:
-                    is_consistent = _bfs_visit(start_op, start_prims, end_prims, total_ops)
-                    if not is_consistent:
-                        return False
+                    consisten_shape = start_op.output.shape
+                    visited = []
+                    op_queue = [start_op]
+                    while op_queue:
+                        tmp_queue = []
+                        for op in op_queue:
+                            if op in visited:
+                                continue
+                            if op.prim in end_prims or not op in total_ops:
+                                continue
+                            if (op.prim in start_prims and op != start_op) or consisten_shape != op.output.shape:
+                                return False
+                            for to_op in op.output.to_ops:
+                                tmp_queue.append(to_op)
+                            visited.append(op)
+                        op_queue = tmp_queue
                 return True
 
             appected_areas = {"TensorScatterAdd", "UnsortedSegmentSum"}
@@ -920,6 +922,40 @@ class GraphSplitGpu(GraphSplitByPattern):
                     return [a], True
             return None
 
+        def _h_broadcast(dom, sibling):
+            if dom.pattern > PrimLib.BROADCAST:
+                return None
+            fused = []
+            for a in sibling:
+                if a.pattern <= PrimLib.BROADCAST and dom.ops[0].output.shape == a.ops[0].output.shape:
+                    fused.append(a)
+            return fused
+
+        def _h_reduce(dom, sibling):
+            if dom.pattern != PrimLib.REDUCE or dom.stitch_info.stitch_ops:
+                return None
+            dom_op = dom.ops[0]
+            if not PrimLib.is_reduce(dom_op) or _is_atomic_add_available(dom):
+                return None
+            fused = []
+            for a in sibling:
+                op = a.ops[0]
+                if a.pattern == PrimLib.REDUCE and not a.stitch_info.stitch_ops and \
+                        PrimLib.is_reduce(op) and dom_op.inputs[0].shape == op.inputs[0].shape and \
+                        dom_op.attrs.get("reduce_axis") == op.attrs.get("reduce_axis"):
+                    fused.append(a)
+            return fused
+
+        def _h_opaque(dom, sibling):
+            if dom.ops[0].prim not in {"StridedSlice"}:
+                return None
+            fused = []
+            for a in sibling:
+                if a.ops[0].prim == dom.ops[0].prim and dom.ops[0].output.shape == a.ops[0].output.shape and \
+                        dom.ops[0].inputs[0].shape == a.ops[0].inputs[0].shape:
+                    fused.append(a)
+            return fused
+
         def _fuse_loop():
             changed = True
             while changed:
@@ -937,6 +973,9 @@ class GraphSplitGpu(GraphSplitByPattern):
                 if self.enable_stitch_fusion:
                     changed = self.fuse(_reduce_stitch) or changed
             self.fuse(_transpose)
+            self.hfuse(_h_broadcast)
+            self.hfuse(_h_reduce)
+            self.hfuse(_h_opaque)
 
         def _fuse_once(fuse_func):
             if fuse_func(_reshape) or fuse_func(_elemwise_depth) or fuse_func(_elemwise_width) or \

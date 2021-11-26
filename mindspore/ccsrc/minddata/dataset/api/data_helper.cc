@@ -15,6 +15,10 @@
  */
 #include "minddata/dataset/include/dataset/data_helper.h"
 
+#include <algorithm>
+#include <iostream>
+#include <map>
+
 #include "minddata/dataset/util/json_helper.h"
 #include "include/api/status.h"
 

@@ -26,7 +26,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "utils/utils.h"
-#include "utils/ms_context.h"
 #include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
@@ -76,7 +75,6 @@ void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
       origin_type = AnfAlgo::GetOutputInferDataType(prev_node.first, prev_node.second);
     }
     auto cur_input = AnfAlgo::GetInputNode(cnode, input_index);
-    MS_EXCEPTION_IF_NULL(cur_input);
     if (cur_input->isa<Parameter>() && AnfAlgo::IsParameterWeight(cur_input->cast<ParameterPtr>())) {
       continue;
     }
@@ -107,7 +105,7 @@ void InsertCastForGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &cn
         if (used_node != func_output) {
           continue;
         }
-        auto used_node_index = IntToSize(used_node_list->at(j).second - 1);
+        auto used_node_index = static_cast<size_t>(used_node_list->at(j).second - 1);
         auto cur_input = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(used_node), used_node_index);
         const std::vector<size_t> origin_shape =
           AnfAlgo::GetPrevNodeOutputInferShape(utils::cast<CNodePtr>(used_node), i);
@@ -131,17 +129,13 @@ bool InsertCastCPU::Run(const FuncGraphPtr &func_graph) {
       InsertCast(func_graph, cnode);
     }
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    AnfNodePtrList outputs;
-    kernel::GetFuncGraphOutputNodes(func_graph, &outputs);
-    auto func_output = func_graph->output();
-    for (auto node : outputs) {
-      if (node != nullptr && node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
-        auto cnode = node->cast<CNodePtr>();
-        InsertCastForGraphOutput(func_graph, cnode, func_output);
-      }
+  AnfNodePtrList outputs;
+  kernel::GetFuncGraphOutputNodes(func_graph, &outputs);
+  auto func_output = func_graph->output();
+  for (auto node : outputs) {
+    if (node != nullptr && node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      InsertCastForGraphOutput(func_graph, cnode, func_output);
     }
   }
   return true;

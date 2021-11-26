@@ -19,9 +19,8 @@
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "utils/log_adapter.h"
 
-namespace {
 constexpr size_t kReportMaxLen = 1024;
-}
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -56,7 +55,6 @@ void DescReporter::ReportByLine(const std::string &data, const std::string &file
 
 void DescReporter::ReportAllLine() {
   for (const auto &desc : prof_desc_list_) {
-    MS_EXCEPTION_IF_NULL(desc);
     auto data = desc->ToString();
     ReportByLine(data, file_name_);
   }

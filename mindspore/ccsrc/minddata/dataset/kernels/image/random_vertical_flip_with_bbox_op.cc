@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <utility>
+
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/kernels/image/bounding_box.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
@@ -43,7 +45,7 @@ Status RandomVerticalFlipWithBBoxOp::Compute(const TensorRow &input, TensorRow *
     }
     const int output_count = 2;
     output->resize(output_count);
-    (*output)[1] = input[1];
+    (*output)[1] = std::move(input[1]);
 
     return VerticalFlip(input[0], &(*output)[0]);
   }

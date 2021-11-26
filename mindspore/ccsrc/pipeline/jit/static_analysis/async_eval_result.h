@@ -27,95 +27,93 @@
 #include <string>
 #include <functional>
 #include <list>
-#include <set>
 #include <fstream>
-#include <chrono>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
 
 namespace mindspore {
 namespace abstract {
 
-class AsyncInferTask;
 class AsyncAbstract;
-using AsyncInferTaskPtr = std::shared_ptr<AsyncInferTask>;
 using AsyncAbstractPtr = std::shared_ptr<AsyncAbstract>;
 class AnalysisSchedule {
  public:
-  ~AnalysisSchedule() { Stop(); }
+  ~AnalysisSchedule() = default;
   AnalysisSchedule(const AnalysisSchedule &) = delete;
   AnalysisSchedule &operator=(const AnalysisSchedule &) = delete;
   static AnalysisSchedule &GetInstance() { return instance_; }
   static void SetThreadID(const std::string &caller);
   static std::string &GetThreadID();
   void HandleException(const std::exception &ex);
-  void Stop() {
-    notExit_ = false;
-    MS_LOG(DEBUG) << " Set AnalysisSchedule::Exit . The active thread count: " << activate_threads_.size()
-                  << " The infer_thread_count: " << infer_thread_count_
-                  << " schedule list size: " << scheduleList_.size();
-  }
+  std::string GetExtendException() { return exceptionStream_.str(); }
   void Wait();
-  void Add2Schedule(const AsyncInferTaskPtr &async_infer_task_ptr);
-  void Yield(const AsyncInferTask *asyncTask);
+
+  void Reset() {
+    activeThreadCount_ = 1;
+    threadNum_ = 0;
+    exceptionStream_.clear();
+  }
+
+  void SetNextRunnable() {
+    std::lock_guard<std::mutex> lock(lock_);
+    SetNextRunnableImpl();
+  }
+
+  void Check() {
+    MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
+    if (activeThreadCount_ == 0) {
+      SetNextRunnableImpl();
+    } else if (activeThreadCount_ < 0) {
+      MS_LOG(ERROR) << "There is something wrong. active thread count: " << activeThreadCount_;
+    }
+  }
 
   void EnterWaiting() {
-    {
-      MS_LOG(DEBUG) << " Require activate_thread_lock. The active thread count: " << activate_threads_.size()
-                    << " The infer_thread_count: " << infer_thread_count_
-                    << " schedule list size: " << scheduleList_.size();
-      std::lock_guard<std::mutex> activeLock(activate_thread_lock_);
-      activate_threads_.clear();
-      MS_LOG(DEBUG) << " Get activate_thread_lock. The active thread count: " << activate_threads_.size()
-                    << " The infer_thread_count: " << infer_thread_count_
-                    << " schedule list size: " << scheduleList_.size() << " thread: " << GetThreadID() + " "
-                    << (activate_threads_.size() > 0 ? activate_threads_.begin()->c_str() : "");
-    }
-    activate_thread_cv_.notify_one();
+    std::lock_guard<std::mutex> lock(lock_);
+    --activeThreadCount_;
+    MS_LOG(DEBUG) << this << " The active thread count: " << activeThreadCount_;
+    Check();
   }
 
+  void LeaveWaiting() {
+    std::lock_guard<std::mutex> lock(lock_);
+    ++activeThreadCount_;
+    MS_LOG(DEBUG) << this << " The active thread count: " << activeThreadCount_;
+  }
+
+  void Add2Schedule(const AsyncAbstractPtr &asyncAbastract) {
+    std::lock_guard<std::mutex> lock(lock_);
+    asyncAbstractList_.push_back(asyncAbastract);
+  }
   void IncreaseThreadCount() {
-    infer_thread_count_.fetch_add(1);
-    MS_LOG(DEBUG) << " The active thread count: " << activate_threads_.size()
-                  << " The infer_thread_count: " << infer_thread_count_
-                  << " schedule list size: " << scheduleList_.size();
+    std::lock_guard<std::mutex> lock(lock_);
+    ++threadNum_;
+    ++activeThreadCount_;
+    MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
   }
-
   void DecreaseThreadCount() {
     {
-      std::lock_guard<std::mutex> threadNumLock(infer_thread_lock_);
-      infer_thread_count_.fetch_sub(1);
+      std::lock_guard<std::mutex> threadNumLock(lock_);
+      --threadNum_;
     }
-    infer_thread_cv_.notify_one();
+    condition_var_.notify_one();
 
-    {
-      std::lock_guard<std::mutex> activeLock(activate_thread_lock_);
-      activate_threads_.clear();
-      MS_LOG(DEBUG) << " The active thread count: " << activate_threads_.size()
-                    << " The infer_thread_count: " << infer_thread_count_
-                    << " schedule list size: " << scheduleList_.size() << " thread: " << GetThreadID() + " "
-                    << (activate_threads_.size() > 0 ? activate_threads_.begin()->c_str() : "");
-    }
-    activate_thread_cv_.notify_one();
+    std::lock_guard<std::mutex> activeLock(lock_);
+    --activeThreadCount_;
+    MS_LOG(DEBUG) << "The active thread count: " << activeThreadCount_;
+    Check();
   }
 
  private:
-  void Schedule();
-  bool SetNextReady();
-  void Start() {
-    auto thread = std::thread([this] { Schedule(); });
-    thread.detach();
-  }
-  AnalysisSchedule() { Start(); }
+  void SetNextRunnableImpl();
+  AnalysisSchedule() = default;
   static AnalysisSchedule instance_;
-  std::atomic<int> infer_thread_count_{0};
-  bool notExit_{true};
-  std::mutex infer_thread_lock_;
-  std::condition_variable infer_thread_cv_;
-  std::mutex activate_thread_lock_;
-  std::condition_variable activate_thread_cv_;
-  std::list<AsyncInferTaskPtr> scheduleList_;
-  std::set<std::string> activate_threads_;
+  int activeThreadCount_{1};
+  int threadNum_{0};
+  std::mutex lock_;
+  std::condition_variable condition_var_;
+  std::list<AsyncAbstractPtr> asyncAbstractList_;
+  std::ostringstream exceptionStream_;
 };
 
 template <typename KeyType, typename ValueType, typename CacheType>
@@ -212,24 +210,73 @@ class NormalCache {
   CacheType cache_;
 };
 
-class AsyncAbstract {
+class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
  public:
   AsyncAbstract() = default;
   ~AsyncAbstract() = default;
+  // Wait
+  AbstractBasePtr GetResult() {
+    StaticAnalysisException::Instance().CheckException();
+    while (true) {
+      ++count_;
+      // The active thread count should be dropped if it can't run. It will be added when it can run.
+      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+      bool hasEnterWaiting = false;
+      if (!runnable_) {
+        AnalysisSchedule::GetInstance().EnterWaiting();
+        hasEnterWaiting = true;
+      }
+      MS_LOG(DEBUG) << this << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+      {
+        std::unique_lock<std::mutex> lock(lock_);
+        condition_var_.wait(lock, [this] { return runnable_; });
+      }
+      if (hasEnterWaiting) {
+        AnalysisSchedule::GetInstance().LeaveWaiting();
+      }
+      MS_LOG(DEBUG) << this << " continue runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+
+      StaticAnalysisException::Instance().CheckException();
+      SetUnrunnable();
+      if (result_ != nullptr) {
+        MS_LOG(DEBUG) << this << " Return  result: " << (result_ ? result_.get() : 0);
+        return result_;
+      }
+      // Push to list
+      AnalysisSchedule::GetInstance().Add2Schedule(shared_from_this());
+      // Notify the next asyncAbastract to run.
+      AnalysisSchedule::GetInstance().SetNextRunnable();
+      MS_LOG(DEBUG) << this << " SetNextRunnable "
+                    << " runnable: " << runnable_ << " result: " << (result_ ? result_.get() : 0);
+    }
+  }
+
+  void SetRunnable() {
+    MS_LOG(DEBUG) << this << " Runnable.";
+    {
+      std::lock_guard<std::mutex> lock(lock_);
+      runnable_ = true;
+    }
+    condition_var_.notify_one();
+  }
+  void SetUnrunnable() {
+    std::lock_guard<std::mutex> lock(lock_);
+    runnable_ = false;
+  }
+
+  int count() const { return count_; }
+
+  bool HasResult() { return result_ != nullptr; }
+  // Not wait
   AbstractBasePtr TryGetResult() {
     std::lock_guard<std::mutex> lock(lock_);
     return result_;
-  }
-  bool HasResult() {
-    std::lock_guard<std::mutex> lock(lock_);
-    return result_ != nullptr;
   }
   void SetResult(const AbstractBasePtr &result) {
     MS_EXCEPTION_IF_NULL(result);
     std::lock_guard<std::mutex> lock(lock_);
     result_ = result;
   }
-
   std::string ToString() {
     std::ostringstream buffer;
     std::lock_guard<std::mutex> lock(lock_);
@@ -239,110 +286,10 @@ class AsyncAbstract {
 
  private:
   std::mutex lock_;
-  AbstractBasePtr result_{nullptr};
-};
-
-class AsyncInferTask {
- public:
-  explicit AsyncInferTask(const std::string &threadId, const AsyncAbstractPtr &abstract)
-      : threadId_(threadId), abstract_ptr_(abstract) {}
-  ~AsyncInferTask() = default;
-
-  static AsyncInferTaskPtr MakeShared(const AsyncAbstractPtr &abstract, const std::string &threadId = "") {
-    std::string thread_id = threadId;
-    if (thread_id == "") {
-      thread_id = AnalysisSchedule::GetInstance().GetThreadID();
-    }
-    MS_EXCEPTION_IF_NULL(abstract);
-    auto ret = std::make_shared<AsyncInferTask>(thread_id, abstract);
-    MS_EXCEPTION_IF_NULL(ret);
-    return ret;
-  }
-
-  bool HasResult() { return abstract_ptr_->HasResult(); }
-  int Ready() const { return ready_; }
-  std::string ThreadID() const { return threadId_; }
-
-  AbstractBasePtr GetResult() {
-    std::unique_lock<std::mutex> lock(lock_);
-    if (ready_) {
-      ProcessResult();
-      return abstract_ptr_->TryGetResult();
-    }
-    // Avoid to dead lock between AsyncAbstract::lock and AnalysisSchedule::activate_thread_lock_
-    lock.unlock();
-    AnalysisSchedule::GetInstance().Yield(this);
-
-    lock.lock();
-    MS_LOG(DEBUG) << this << " after enter waiting ready: " << ready_ << " thread id:" << threadId_
-                  << " GetThreadId: " << AnalysisSchedule::GetInstance().GetThreadID();
-    condition_var_.wait(lock, [this] { return ready_; });
-    MS_LOG(DEBUG) << this << " received notify and wake up: " << ready_ << " thread id:" << threadId_
-                  << " GetThreadId: " << AnalysisSchedule::GetInstance().GetThreadID();
-    ProcessResult();
-    auto ans = abstract_ptr_->TryGetResult();
-    MS_EXCEPTION_IF_NULL(ans);
-    return ans;
-  }
-
-  void SetReady() {
-    MS_LOG(DEBUG) << this << " want to set ready.";
-    {
-      std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 1;  // Set the first bit = 1
-      MS_LOG(DEBUG) << this << " notify ready: " << ready_ << " result: " << abstract_ptr_->TryGetResult().get()
-                    << " threadId: " << threadId_;
-    }
-    condition_var_.notify_one();
-  }
-
-  void SetException() {
-    MS_LOG(DEBUG) << this << " want to set ready.";
-    {
-      std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 2;  // Set the second bit = 1
-      MS_LOG(DEBUG) << this << " notify ready: " << ready_;
-    }
-    condition_var_.notify_one();
-  }
-
-  void SetEndLessLoopException() {
-    MS_LOG(DEBUG) << this << " want to set ready.";
-    {
-      std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 4;  // Set the third bit = 1
-      MS_LOG(DEBUG) << this << " notify ready: " << ready_;
-    }
-    condition_var_.notify_one();
-  }
-
- private:
-  void ClearReady() {
-    ready_ = ready_ & 6;  // Set first bit = 0
-    MS_LOG(DEBUG) << this << " ready: " << ready_ << " result: " << abstract_ptr_->TryGetResult().get();
-  }
-  void HandleEndLessLoopException() {
-    // Get third bit
-    if (ready_ & 4) {
-      ready_ = ready_ & 3;  // Set the third bit = 0 , Only trigger once.
-      MS_LOG(EXCEPTION) << "There isn't any branch that can be evaluated. \n"
-                        << "Please check the code if it's has the infinite recursion or loop.\n"
-                        << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
-    }
-  }
-  void ProcessResult() {
-    ClearReady();  // Clear nomal ready flag
-    HandleEndLessLoopException();
-    StaticAnalysisException::Instance().CheckException();
-    MS_LOG(DEBUG) << this << " Success to GetResult. ready: " << ready_ << " threadId: " << threadId_
-                  << " GetThreadId:" << AnalysisSchedule::GetInstance().GetThreadID()
-                  << " result: " << abstract_ptr_->TryGetResult().get();
-  }
-  std::string threadId_;
-  AsyncAbstractPtr abstract_ptr_;
-  std::mutex lock_;
   std::condition_variable condition_var_;
-  size_t ready_{0};  // 0: not ready, bit 1 = 1: ready, bit 2 = 1: exception, bit 3 = 1: endless loop
+  bool runnable_{false};
+  int count_{0};
+  AbstractBasePtr result_{nullptr};
 };
 
 using EvaluatorCacheMap =

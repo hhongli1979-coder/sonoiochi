@@ -262,7 +262,6 @@ InstSet CompileGraph::Run(const FuncGraphPtr &graph) {
 
   Reset();
   PushParameters(graph);
-
   int64_t param_height = height_;
   MS_EXCEPTION_IF_NULL(graph->get_return());
   MS_LOG(DEBUG) << "'param_height': " << height_ << " to split graph: " << graph->get_return()->DebugString(true);
@@ -376,9 +375,6 @@ int64_t CompileGraph::AddCall(const FuncGraphPtr &graph, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto inputs = node->inputs();
-  if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node->inputs() is empty.";
-  }
   AnfNodePtr fn = inputs[0];
   (void)Ref(fn);
   size_t size = inputs.size();
@@ -396,7 +392,7 @@ int64_t CompileGraph::AddCall(const FuncGraphPtr &graph, const CNodePtr &node) {
   for (size_t i = size - 1; i > 0; i--) {
     const auto iter = slots_.find(inputs[i]);
     if (iter != slots_.end() && iter->second >= height_) {
-      (void)slots_.erase(inputs[i]);
+      slots_.erase(inputs[i]);
     }
   }
   return RET_SUCCESS;
@@ -447,7 +443,7 @@ void TraverseGraphMap(
             }
             FuncGraphPtr g = get_prim_graph(GetValueNode<PrimitivePtr>(const_primitive_node),
                                             dyn_cast<AbstractFunction>(const_primitive_node->abstract()));
-            tr->SetEdge(node, LongToInt(key), NewValueNode(g));
+            tr->SetEdge(node, key, NewValueNode(g));
           }
         }
       }
@@ -585,13 +581,8 @@ BackendPtr CreateBackend() {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       } else {
-        auto single_op = common::GetEnv(kGraphOpRun);
-        if (single_op == "1") {
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-        }
-        auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
-        if (enable_mem_scheduler == "1") {
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
+        auto single_op = std::getenv(kAttrGraphOpRun);
+        if (single_op && std::string(single_op) == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
         }
       }

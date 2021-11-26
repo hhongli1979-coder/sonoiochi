@@ -25,9 +25,6 @@
 #include "schema/model_generated.h"
 
 namespace mindspore {
-namespace kernel {
-class Kernel;
-}
 namespace registry {
 /// \brief KernelInterfaceCreator defined a functor to create KernelInterface.
 using KernelInterfaceCreator = std::function<std::shared_ptr<kernel::KernelInterface>()>;
@@ -42,8 +39,7 @@ class MS_API RegisterKernelInterface {
   /// \param[in] creator Define the KernelInterface create function.
   ///
   /// \return Status as a status identification of registering.
-  static Status CustomReg(const std::string &provider, const std::string &op_type,
-                          const KernelInterfaceCreator creator);
+  static Status CustomReg(const std::string &provider, const std::string &op_type, KernelInterfaceCreator creator);
 
   /// \brief Static method to register op whose primitive type is ordinary.
   ///
@@ -52,18 +48,16 @@ class MS_API RegisterKernelInterface {
   /// \param[in] creator Define the KernelInterface create function.
   ///
   /// \return Status as a status identification of registering.
-  static Status Reg(const std::string &provider, int op_type, const KernelInterfaceCreator creator);
+  static Status Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator);
 
   /// \brief Static method to get registration of a certain op.
   ///
   /// \param[in] provider Define the identification of user.
   /// \param[in] primitive Define the attributes of a certain op.
-  /// \param[in] kernel Define the kernel of a certain op.
   ///
   /// \return Boolean value to represent registration of a certain op is existing or not.
   static std::shared_ptr<kernel::KernelInterface> GetKernelInterface(const std::string &provider,
-                                                                     const schema::Primitive *primitive,
-                                                                     const kernel::Kernel *kernel = nullptr);
+                                                                     const schema::Primitive *primitive);
 };
 
 /// \brief KernelInterfaceReg defined registration class of KernelInterface.
@@ -74,7 +68,7 @@ class MS_API KernelInterfaceReg {
   /// \param[in] provider Define the identification of user.
   /// \param[in] op_type Define the ordinary op type.
   /// \param[in] creator Define the KernelInterface create function.
-  KernelInterfaceReg(const std::string &provider, int op_type, const KernelInterfaceCreator creator) {
+  KernelInterfaceReg(const std::string &provider, int op_type, KernelInterfaceCreator creator) {
     RegisterKernelInterface::Reg(provider, op_type, creator);
   }
 
@@ -83,11 +77,9 @@ class MS_API KernelInterfaceReg {
   /// \param[in] provider Define the identification of user.
   /// \param[in] op_type Define the concrete type of a custom op.
   /// \param[in] creator Define the KernelInterface create function.
-  KernelInterfaceReg(const std::string &provider, const std::string &op_type, const KernelInterfaceCreator creator) {
+  KernelInterfaceReg(const std::string &provider, const std::string &op_type, KernelInterfaceCreator creator) {
     RegisterKernelInterface::CustomReg(provider, op_type, creator);
   }
-
-  virtual ~KernelInterfaceReg() = default;
 };
 
 /// \brief Defined registering macro to register ordinary op, which called by user directly.

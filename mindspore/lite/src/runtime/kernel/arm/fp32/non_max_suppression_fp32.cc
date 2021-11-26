@@ -80,22 +80,22 @@ int NonMaxSuppressionCPUKernel::GetParams() {
   max_output_per_class_ = 0;
   if (in_tensors_.size() >= 3) {
     auto max_output_tensor = in_tensors_.at(kMaxOutputNumTensorIndex);
-    if (max_output_tensor != nullptr && reinterpret_cast<int32_t *>(max_output_tensor->data()) != nullptr) {
-      max_output_per_class_ = *(reinterpret_cast<int32_t *>(max_output_tensor->data()));
+    if (max_output_tensor != nullptr && reinterpret_cast<int32_t *>(max_output_tensor->data_c()) != nullptr) {
+      max_output_per_class_ = *(reinterpret_cast<int32_t *>(max_output_tensor->data_c()));
     }
   }
   iou_threshold_ = 0.0f;
   if (in_tensors_.size() >= 4) {
     auto iou_threshold_tensor = in_tensors_.at(kIoUThresholdTensorIndex);
-    if (iou_threshold_tensor != nullptr && reinterpret_cast<float *>(iou_threshold_tensor->data() != nullptr)) {
-      iou_threshold_ = *(reinterpret_cast<float *>(iou_threshold_tensor->data()));
+    if (iou_threshold_tensor != nullptr && reinterpret_cast<float *>(iou_threshold_tensor->data_c() != nullptr)) {
+      iou_threshold_ = *(reinterpret_cast<float *>(iou_threshold_tensor->data_c()));
     }
   }
   score_threshold_ = 0.0f;
   if (in_tensors_.size() >= 5) {
     auto score_threshold_tensor = in_tensors_.at(kScoreThresholdTensorIndex);
-    if (score_threshold_tensor != nullptr && reinterpret_cast<float *>(score_threshold_tensor->data()) != nullptr) {
-      score_threshold_ = *(reinterpret_cast<float *>(score_threshold_tensor->data()));
+    if (score_threshold_tensor != nullptr && reinterpret_cast<float *>(score_threshold_tensor->data_c()) != nullptr) {
+      score_threshold_ = *(reinterpret_cast<float *>(score_threshold_tensor->data_c()));
     }
   }
   return RET_OK;
@@ -138,16 +138,16 @@ int NonMaxSuppressionCPUKernel::Run_Selecte(bool simple_out, int box_num, int ba
         auto cand = sorted_candidates.top();
         bool selected = true;
         auto IoUSuppressed = [this, &cand](const NMSBox &box) {
-          float intersec_x1 = std::max(cand.get_x1(), box.get_x1());
-          float intersec_x2 = std::min(cand.get_x2(), box.get_x2());
-          float intersec_y1 = std::max(cand.get_y1(), box.get_y1());
-          float intersec_y2 = std::min(cand.get_y2(), box.get_y2());
+          float intersec_x1 = std::max(cand.x1_, box.x1_);
+          float intersec_x2 = std::min(cand.x2_, box.x2_);
+          float intersec_y1 = std::max(cand.y1_, box.y1_);
+          float intersec_y2 = std::min(cand.y2_, box.y2_);
           const float intersec_area =
             std::max(intersec_x2 - intersec_x1, 0.0f) * std::max(intersec_y2 - intersec_y1, 0.0f);
           if (intersec_area <= 0.0f) {
             return false;
           }
-          const float intersec_over_union = intersec_area / (cand.get_area() + box.get_area() - intersec_area);
+          const float intersec_over_union = intersec_area / (cand.area_ + box.area_ - intersec_area);
           return intersec_over_union > this->iou_threshold_;
         };
         if (std::any_of(selected_box_per_class.begin(), selected_box_per_class.end(), IoUSuppressed)) {
@@ -156,7 +156,7 @@ int NonMaxSuppressionCPUKernel::Run_Selecte(bool simple_out, int box_num, int ba
         if (selected) {
           selected_box_per_class.push_back(cand);
           selected_index.emplace_back(
-            NMSIndex{static_cast<int32_t>(i), static_cast<int32_t>(j), static_cast<int32_t>(cand.get_index())});
+            NMSIndex{static_cast<int32_t>(i), static_cast<int32_t>(j), static_cast<int32_t>(cand.index_)});
         }
         sorted_candidates.pop();
       }
@@ -222,7 +222,7 @@ int NonMaxSuppressionCPUKernel::Run() {
     MS_LOG(ERROR) << "Boxes tensor spatial dimension should be equal to scores tensor's spatial dimension.";
     return RET_ERROR;
   }
-  const float *scores = reinterpret_cast<const float *>(score_tensor->data());  // batch, class, num
+  const float *scores = reinterpret_cast<const float *>(score_tensor->data_c());  // batch, class, num
   if (scores == nullptr) {
     MS_LOG(ERROR) << "score tensor data nullptr";
     return RET_ERROR;
@@ -232,12 +232,12 @@ int NonMaxSuppressionCPUKernel::Run() {
   constexpr size_t kClassIndex = 1;
   int class_num = score_dims.at(kClassIndex);
   int box_num = score_dims.at(kScoreDimsBoxNumIndex);
-  float *scores_data = reinterpret_cast<float *>(score_tensor->data());
+  float *scores_data = reinterpret_cast<float *>(score_tensor->data_c());
   if (scores_data == nullptr) {
     MS_LOG(ERROR) << "score tensor data nullptr";
     return RET_ERROR;
   }
-  float *box_data = reinterpret_cast<float *>(box_tensor->data());
+  float *box_data = reinterpret_cast<float *>(box_tensor->data_c());
   if (box_data == nullptr) {
     MS_LOG(ERROR) << "box tensor data nullptr";
     return RET_ERROR;

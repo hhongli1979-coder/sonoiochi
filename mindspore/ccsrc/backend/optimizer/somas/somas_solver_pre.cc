@@ -51,10 +51,10 @@ Status SomasSolverPre::AddContiguousInfoInMap(const vector<vector<size_t>> &cont
   auto &tensors = *pTensors;
   // creating S Lists
   for (auto &aux : continuous_v) {
-    for (size_t i = 0; i < aux.size() - 1; i++) {
-      auto index1 = aux[i];
-      auto index2 = aux[i + 1];
-      if (CheckTensors(pTensors, SizeToUint(index1), SizeToUint(index2)) == FAILED) {
+    for (uint32_t i = 0; i < aux.size() - 1; i++) {
+      uint32_t index1 = aux[i];
+      uint32_t index2 = aux[i + 1];
+      if (CheckTensors(pTensors, index1, index2) == FAILED) {
         return FAILED;
       }
       tensors[index1]->right_ = tensors[index2];
@@ -68,10 +68,10 @@ Status SomasSolverPre::AddContiguousInfoInMultiMaps(const vector<vector<size_t>>
                                                     const TensorsDescMap *pTensors) {
   // creating S Lists
   for (auto &aux : continuous_v) {
-    for (size_t i = 0; i < aux.size() - 1; i++) {
-      auto index1 = aux[i];
-      auto index2 = aux[i + 1];
-      if (CheckTensors(pTensors, SizeToUint(index1), SizeToUint(index2)) == FAILED) {
+    for (uint32_t i = 0; i < aux.size() - 1; i++) {
+      uint32_t index1 = aux[i];
+      uint32_t index2 = aux[i + 1];
+      if (CheckTensors(pTensors, index1, index2) == FAILED) {
         return FAILED;
       }
       for (size_t sol = 0; sol < vecTensorsMap->size(); sol++) {
@@ -116,7 +116,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         return FAILED;
       }
       auto start = std::chrono::system_clock::now();
-      for (size_t algorithm_strategy = 0, sol = 0; algorithm_strategy < kNumAlgorithmTypes; algorithm_strategy++) {
+      for (size_t algorithm = 0, sol = 0; algorithm < kNumAlgorithmTypes; algorithm++) {
         for (size_t sort_strategy = 0; sort_strategy < kNumSortingTypes; sort_strategy++) {
           for (size_t branching_strategy = 0; branching_strategy < kNumFittingTypes; branching_strategy++) {
             std::shared_ptr<SomasSolverCore> pSolver =
@@ -146,7 +146,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         if (upperbound <= best) {
           best = upperbound;
           best_sol = sol;
-          best_timing = LongToSize(solver->timing_);
+          best_timing = solver->timing_;
         }
       }
       auto end = std::chrono::system_clock::now();
@@ -201,7 +201,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph, const TensorsDescMap
   if (!save_graphs) {
     return;
   }
-  SolverInputLog(graph, tensors, continuous_v);
+  SolverInputLog(graph, tensors, pConstraints, continuous_v);
   SolverOutputLog(graph, tensors);
   TensorRelationLog(pConstraints, graph);
 }
@@ -227,6 +227,7 @@ void SomasSolverPre::TensorRelationLog(const std::vector<DynamicBitSet> *pConstr
 }
 
 void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const TensorsDescMap &tensors,
+                                    const std::vector<DynamicBitSet> *pConstraints,
                                     const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas_solver_input..";
   auto context_ptr = MsContext::GetInstance();
@@ -239,6 +240,15 @@ void SomasSolverPre::SolverInputLog(const session::KernelGraph *graph, const Ten
     oss << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->lifelong_ << std::endl;
   }
 
+  for (auto &t1 : tensors) {
+    for (auto &t2 : tensors) {
+      size_t idx1 = t1.first;
+      size_t idx2 = t2.first;
+      if ((idx1 != idx2) && (*pConstraints)[idx1].IsBitTrue(idx2) == false) {
+        oss << "C " << idx1 << " " << idx2 << std::endl;
+      }
+    }
+  }
   for (auto &s : continuous_v) {
     oss << "S";
     for (auto idx : s) {

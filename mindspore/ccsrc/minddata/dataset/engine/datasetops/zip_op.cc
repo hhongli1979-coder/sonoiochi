@@ -15,6 +15,8 @@
  */
 #include "minddata/dataset/engine/datasetops/zip_op.h"
 
+#include <algorithm>
+
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/include/dataset/constants.h"
@@ -23,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 // Construct ZipOp here, local variables initialized in operator due to tree construction restrictions
-ZipOp::ZipOp() : PipelineOp(0) {}
+ZipOp::ZipOp(int32_t op_connector_size) : PipelineOp(0) {}
 
 // destructor
 ZipOp::~ZipOp() {}
@@ -120,7 +122,6 @@ Status ZipOp::ComputeColMap() {
 Status ZipOp::operator()() { RETURN_STATUS_UNEXPECTED("Logic error. SkipOp is an inlined operator."); }
 
 Status ZipOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
-  RETURN_UNEXPECTED_IF_NULL(row);
   int32_t skip_child = -1;
   RETURN_IF_NOT_OK(getNextZippedRow(row, &skip_child, worker_id, retry_if_eoe));
   if (row->eoe()) {
@@ -131,7 +132,7 @@ Status ZipOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
   return Status::OK();
 }
 
-int32_t ZipOp::NumConsumers() const {
+int32_t ZipOp::num_consumers() const {
   if (parent_.empty()) {
     MS_LOG(DEBUG) << "Return operator, no parent node, assuming it's the root and returning 1.";
     return 1;
@@ -139,16 +140,16 @@ int32_t ZipOp::NumConsumers() const {
     MS_LOG(DEBUG) << "Return operator, pointer to the first parent is null. Returning 0.";
     return 0;
   } else {
-    return parent_[0]->NumConsumers();
+    return parent_[0]->num_consumers();
   }
 }
 
-int32_t ZipOp::NumProducers() const {
+int32_t ZipOp::num_producers() const {
   if (child_.empty() || child_[0] == nullptr) {
     MS_LOG(DEBUG) << "Return operator, pointer to child node is null. Returning 0.";
     return 0;
   } else {
-    return child_[0]->NumProducers();
+    return child_[0]->num_producers();
   }
 }
 }  // namespace dataset

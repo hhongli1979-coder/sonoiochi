@@ -80,13 +80,8 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   if (FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
-                      << ", simulate call depth: " << StackFrameDepth() << ").\n"
-                      << "It's always happened with complex construction of code or infinite recursion or loop.\n"
-                      << "Please check the code if it's has the infinite recursion "
-                      << "or call 'context.set_context(max_call_depth=value)' to adjust this value.\n"
-                      << "If max_call_depth is set larger, the system max stack depth should be set larger too "
-                      << "to avoid stack overflow.\n"
-                      << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
+                      << ", simulate call depth: " << StackFrameDepth()
+                      << "), please call 'context.set_context(max_call_depth=value)' to adjust this value.";
   }
   MS_LOG(DEBUG) << evaluator << "(" << evaluator->type_name() << "/" << evaluator->ToString()
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
@@ -200,13 +195,8 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   if (FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
-                      << ", simulate call depth: " << StackFrameDepth() << ").\n"
-                      << "It's always happened with complex construction of code or infinite recursion or loop.\n"
-                      << "Please check the code if it's has the infinite recursion "
-                      << "or call 'context.set_context(max_call_depth=value)' to adjust this value.\n"
-                      << "If max_call_depth is set larger, the system max stack depth should be set larger too "
-                      << "to avoid stack overflow.\n"
-                      << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
+                      << ", simulate call depth: " << StackFrameDepth()
+                      << "), please call 'context.set_context(max_call_depth=value)' to adjust this value.";
   }
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
@@ -218,10 +208,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
 
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
-    MS_EXCEPTION(TypeError) << "The parameters number of the function is " << fg->parameters().size()
-                            << ", but the number of provided arguments is " << args_abs_list.size() << ".\n"
-                            << "FunctionGraph : " << fg->ToString()
-                            << "\nNodeInfo: " << trace::GetDebugInfo(fg->debug_info());
+    MS_EXCEPTION(TypeError) << "For function " << fg->ToString() << ", the number of parameters of this function is "
+                            << fg->parameters().size() << ", but the number of provided arguments is "
+                            << args_abs_list.size() << ".";
   }
   MS_EXCEPTION_IF_NULL(parent_context_);
   MS_LOG(DEBUG) << GetInferThread() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
@@ -413,15 +402,15 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
 
 EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                            const AnfNodeConfigPtr &out_conf) {
-  if (args_conf_list.empty()) {
-    MS_LOG(EXCEPTION) << "Size should greater than 0";
-  }
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(conf);
                          return conf->ObtainEvalResult()->abstract();
                        });
+  if (args_conf_list.empty()) {
+    MS_LOG(EXCEPTION) << "Size should greater than 0";
+  }
   EvalResultPtr res = EvalPrim(engine, args_spec_list, args_conf_list[0], out_conf);
   // No need to cache.
   return res;

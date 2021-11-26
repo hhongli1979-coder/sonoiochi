@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "pybind11/pybind11.h"
 
 #include "minddata/dataset/api/python/pybind_conversion.h"
@@ -27,22 +26,12 @@
 #include "minddata/dataset/audio/ir/kernels/bandpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/bandreject_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
-#include "minddata/dataset/audio/ir/kernels/biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
-#include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
-#include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
-#include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
-#include "minddata/dataset/audio/ir/kernels/fade_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
-#include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
-#include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
-#include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
-#include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
-#include "minddata/dataset/audio/ir/kernels/vol_ir.h"
 
 namespace mindspore {
 namespace dataset {
@@ -131,16 +120,6 @@ PYBIND_REGISTER(
       }));
   }));
 
-PYBIND_REGISTER(BiquadOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::BiquadOperation, TensorOperation, std::shared_ptr<audio::BiquadOperation>>(
-                    *m, "BiquadOperation")
-                    .def(py::init([](float b0, float b1, float b2, float a0, float a1, float a2) {
-                      auto biquad = std::make_shared<audio::BiquadOperation>(b0, b1, b2, a0, a1, a2);
-                      THROW_IF_ERROR(biquad->ValidateParams());
-                      return biquad;
-                    }));
-                }));
-
 PYBIND_REGISTER(
   ComplexNormOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::ComplexNormOperation, TensorOperation, std::shared_ptr<audio::ComplexNormOperation>>(
@@ -163,58 +142,6 @@ PYBIND_REGISTER(ContrastOperation, 1, ([](const py::module *m) {
                       }));
                 }));
 
-PYBIND_REGISTER(DCShiftOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::DCShiftOperation, TensorOperation, std::shared_ptr<audio::DCShiftOperation>>(
-                    *m, "DCShiftOperation")
-                    .def(py::init([](float shift, float limiter_gain) {
-                      auto dc_shift = std::make_shared<audio::DCShiftOperation>(shift, limiter_gain);
-                      THROW_IF_ERROR(dc_shift->ValidateParams());
-                      return dc_shift;
-                    }));
-                }));
-
-PYBIND_REGISTER(
-  DeemphBiquadOperation, 1, ([](const py::module *m) {
-    (void)py::class_<audio::DeemphBiquadOperation, TensorOperation, std::shared_ptr<audio::DeemphBiquadOperation>>(
-      *m, "DeemphBiquadOperation")
-      .def(py::init([](int32_t sample_rate) {
-        auto deemph_biquad = std::make_shared<audio::DeemphBiquadOperation>(sample_rate);
-        THROW_IF_ERROR(deemph_biquad->ValidateParams());
-        return deemph_biquad;
-      }));
-  }));
-
-PYBIND_REGISTER(EqualizerBiquadOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::EqualizerBiquadOperation, TensorOperation,
-                                   std::shared_ptr<audio::EqualizerBiquadOperation>>(*m, "EqualizerBiquadOperation")
-                    .def(py::init([](int sample_rate, float center_freq, float gain, float Q) {
-                      auto equalizer_biquad =
-                        std::make_shared<audio::EqualizerBiquadOperation>(sample_rate, center_freq, gain, Q);
-                      THROW_IF_ERROR(equalizer_biquad->ValidateParams());
-                      return equalizer_biquad;
-                    }));
-                }));
-
-PYBIND_REGISTER(FadeShape, 0, ([](const py::module *m) {
-                  (void)py::enum_<FadeShape>(*m, "FadeShape", py::arithmetic())
-                    .value("DE_FADESHAPE_LINEAR", FadeShape::kLinear)
-                    .value("DE_FADESHAPE_EXPONENTIAL", FadeShape::kExponential)
-                    .value("DE_FADESHAPE_LOGARITHMIC", FadeShape::kLogarithmic)
-                    .value("DE_FADESHAPE_QUARTERSINE", FadeShape::kQuarterSine)
-                    .value("DE_FADESHAPE_HALFSINE", FadeShape::kHalfSine)
-                    .export_values();
-                }));
-
-PYBIND_REGISTER(FadeOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::FadeOperation, TensorOperation, std::shared_ptr<audio::FadeOperation>>(
-                    *m, "FadeOperation")
-                    .def(py::init([](int fade_in_len, int fade_out_len, FadeShape fade_shape) {
-                      auto fade = std::make_shared<audio::FadeOperation>(fade_in_len, fade_out_len, fade_shape);
-                      THROW_IF_ERROR(fade->ValidateParams());
-                      return fade;
-                    }));
-                }));
-
 PYBIND_REGISTER(
   FrequencyMaskingOperation, 1, ([](const py::module *m) {
     (void)
@@ -229,27 +156,6 @@ PYBIND_REGISTER(
   }));
 
 PYBIND_REGISTER(
-  HighpassBiquadOperation, 1, ([](const py::module *m) {
-    (void)py::class_<audio::HighpassBiquadOperation, TensorOperation, std::shared_ptr<audio::HighpassBiquadOperation>>(
-      *m, "HighpassBiquadOperation")
-      .def(py::init([](float sample_rate, float cutoff_freq, float Q) {
-        auto highpass_biquad = std::make_shared<audio::HighpassBiquadOperation>(sample_rate, cutoff_freq, Q);
-        THROW_IF_ERROR(highpass_biquad->ValidateParams());
-        return highpass_biquad;
-      }));
-  }));
-
-PYBIND_REGISTER(LFilterOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::LFilterOperation, TensorOperation, std::shared_ptr<audio::LFilterOperation>>(
-                    *m, "LFilterOperation")
-                    .def(py::init([](std::vector<float> a_coeffs, std::vector<float> b_coeffs, bool clamp) {
-                      auto lfilter = std::make_shared<audio::LFilterOperation>(a_coeffs, b_coeffs, clamp);
-                      THROW_IF_ERROR(lfilter->ValidateParams());
-                      return lfilter;
-                    }));
-                }));
-
-PYBIND_REGISTER(
   LowpassBiquadOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::LowpassBiquadOperation, TensorOperation, std::shared_ptr<audio::LowpassBiquadOperation>>(
       *m, "LowpassBiquadOperation")
@@ -257,28 +163,6 @@ PYBIND_REGISTER(
         auto lowpass_biquad = std::make_shared<audio::LowpassBiquadOperation>(sample_rate, cutoff_freq, Q);
         THROW_IF_ERROR(lowpass_biquad->ValidateParams());
         return lowpass_biquad;
-      }));
-  }));
-
-PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
-                  (void)
-                    py::class_<audio::MagphaseOperation, TensorOperation, std::shared_ptr<audio::MagphaseOperation>>(
-                      *m, "MagphaseOperation")
-                      .def(py::init([](float power) {
-                        auto magphase = std::make_shared<audio::MagphaseOperation>(power);
-                        THROW_IF_ERROR(magphase->ValidateParams());
-                        return magphase;
-                      }));
-                }));
-
-PYBIND_REGISTER(
-  MuLawDecodingOperation, 1, ([](const py::module *m) {
-    (void)py::class_<audio::MuLawDecodingOperation, TensorOperation, std::shared_ptr<audio::MuLawDecodingOperation>>(
-      *m, "MuLawDecodingOperation")
-      .def(py::init([](int quantization_channels) {
-        auto mu_law_decoding = std::make_shared<audio::MuLawDecodingOperation>(quantization_channels);
-        THROW_IF_ERROR(mu_law_decoding->ValidateParams());
-        return mu_law_decoding;
       }));
   }));
 
@@ -304,23 +188,5 @@ PYBIND_REGISTER(
         return timestretch;
       }));
   }));
-
-PYBIND_REGISTER(VolOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<audio::VolOperation, TensorOperation, std::shared_ptr<audio::VolOperation>>(
-                    *m, "VolOperation")
-                    .def(py::init([](float gain, GainType gain_type) {
-                      auto vol = std::make_shared<audio::VolOperation>(gain, gain_type);
-                      THROW_IF_ERROR(vol->ValidateParams());
-                      return vol;
-                    }));
-                }));
-
-PYBIND_REGISTER(GainType, 0, ([](const py::module *m) {
-                  (void)py::enum_<GainType>(*m, "GainType", py::arithmetic())
-                    .value("DE_GAINTYPE_AMPLITUDE", GainType::kAmplitude)
-                    .value("DE_GAINTYPE_POWER", GainType::kPower)
-                    .value("DE_GAINTYPE_DB", GainType::kDb)
-                    .export_values();
-                }));
 }  // namespace dataset
 }  // namespace mindspore

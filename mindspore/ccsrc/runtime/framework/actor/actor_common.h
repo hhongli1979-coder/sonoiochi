@@ -25,14 +25,12 @@
 #include <algorithm>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/device/device_address.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
 namespace runtime {
-using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
 
@@ -47,7 +45,6 @@ enum class GraphExecutionStrategy {
 
 enum class KernelTransformType {
   kUnknown,
-  kDataPrepareActor,
   kDeviceDataSourceActor,
   kHostDataSourceActor,
   kKernelActor,
@@ -82,77 +79,6 @@ enum class KernelTransformType {
     return;                                                                          \
   }
 
-#define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, device_context, kernel_name, alloc_size) \
-  {                                                                                                                \
-    std::string message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +        \
-                          ") memory isn't enough and alloc failed, kernel name: " + kernel_name +                  \
-                          ", alloc size: " + std::to_string(alloc_size) + "B.";                                    \
-    if (strategy == GraphExecutionStrategy::kStep) {                                                               \
-      MS_LOG(EXCEPTION) << message;                                                                                \
-    }                                                                                                              \
-    MS_LOG(ERROR) << message;                                                                                      \
-    (op_context).SetFailed(kFailure);                                                                              \
-    return;                                                                                                        \
-  }
-
-// Encapsulate the actor APIs associated with execution.
-class ActorDispatcher {
- public:
-  template <typename T, typename Arg0, typename Arg1>
-  static void Send(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {
-    if (is_multi_thread_execution_) {
-      Async(aid, method, arg);
-    } else {
-      // The single thread execution doesn't need to switch threads and calls function directly.
-      auto actor_manager = ActorMgr::GetActorMgrRef();
-      MS_EXCEPTION_IF_NULL(actor_manager);
-      auto base_actor = actor_manager->GetActor(aid);
-      T *actor = dynamic_cast<T *>(base_actor.get());
-      MS_EXCEPTION_IF_NULL(actor);
-      (actor->*method)(arg);
-    }
-  }
-
-  template <typename T, typename... Args0, typename... Args1>
-  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
-    if (is_multi_thread_execution_) {
-      auto tuple = std::make_tuple(std::forward<Args1>(args)...);
-      Async(aid, method, std::move(tuple));
-    } else {
-      // The single thread execution doesn't need to switch threads and calls function directly.
-      auto actor_manager = ActorMgr::GetActorMgrRef();
-      MS_EXCEPTION_IF_NULL(actor_manager);
-      auto base_actor = actor_manager->GetActor(aid);
-      T *actor = dynamic_cast<T *>(base_actor.get());
-      MS_EXCEPTION_IF_NULL(actor);
-      (actor->*method)(std::forward<Args1>(args)...);
-    }
-  }
-
-  static void is_multi_thread_execution(bool is_multi_thread_execution) {
-    is_multi_thread_execution_ = is_multi_thread_execution;
-  }
-
-  // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
-  // and the next next five executions are statistics of single thread execution time.
-  static constexpr size_t kMultiThreadExecutionCountBegin{6};
-  static constexpr size_t kMultiThreadExecutionCountEnd{10};
-  static constexpr size_t kSingleThreadExecutionCountBegin{11};
-  static constexpr size_t kSingleThreadExecutionCountEnd{15};
-  // The single thread execution constraint.
-  static constexpr size_t kSingleThreadExecutionActorMaxNum{100};
-
- private:
-  ActorDispatcher() = default;
-  ~ActorDispatcher() = default;
-  DISABLE_COPY_AND_ASSIGN(ActorDispatcher);
-
-  // Decide whether use the multi thread to execute actors.
-  // There are scenarios with small network and data, and the performance of multi thread execution is not as good as
-  // that of single thread, so single thread execution is required at this time.
-  static bool is_multi_thread_execution_;
-};
-
 void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t *max_thread_num);
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
@@ -183,15 +109,6 @@ bool IsGatherActor(const AnfNodePtr &front_node,
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
-
-void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
-// Update the reference count of device tensor by the output index of node.
-void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
-
-// Get front node by backend node.
-AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
-KernelWithIndex FetchFrontNodeWithIndexByGraphOutput(const KernelWithIndex &output_with_index,
-                                                     const KernelGraphPtr &graph);
 }  // namespace runtime
 }  // namespace mindspore
 

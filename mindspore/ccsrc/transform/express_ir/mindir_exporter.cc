@@ -75,7 +75,7 @@ using IrExportBuilderPtr = std::shared_ptr<IrExportBuilder>;
 
 class IrExporter {
  public:
-  explicit IrExporter(IrExportBuilderPtr builder) : builder_(std::move(builder)) {}
+  explicit IrExporter(IrExportBuilderPtr builder) : builder_(builder) {}
   virtual ~IrExporter() = default;
   std::string GetDumpString(const FuncGraphPtr &func_graph);
   mind_ir::ModelProto GetDumpProto(const FuncGraphPtr &func_graph, bool save_tensor_data = false);
@@ -88,7 +88,7 @@ class IrExportBuilder {
  public:
   IrExportBuilder() = default;
   ~IrExportBuilder() { google::protobuf::ShutdownProtobufLibrary(); }
-  std::string GetProtoString() const;
+  std::string GetProtoString(const FuncGraphPtr &func_graph);
   void BuildModelInfo();
   void BuildModel(const FuncGraphPtr &func_graph, bool save_tensor_data = false);
   mind_ir::ModelProto Model() { return model_; }
@@ -133,6 +133,7 @@ class IrExportBuilder {
   size_t GetTupleIndex() { return ++shape_index_; }
   void ResetTupleIndex() { shape_index_ = 0; }
 
+ private:
   mind_ir::ModelProto model_;
   mind_ir::NodeProto *last_node_{nullptr};
   std::list<FuncGraphPtr> todo_;
@@ -147,7 +148,7 @@ using IrExporterPtr = std::shared_ptr<IrExporter>;
 
 std::string IrExporter::GetDumpString(const FuncGraphPtr &func_graph) {
   (void)GetDumpProto(func_graph);
-  return builder_->GetProtoString();
+  return builder_->GetProtoString(func_graph);
 }
 
 mind_ir::ModelProto IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, bool save_tensor_data) {
@@ -163,7 +164,7 @@ mind_ir::ModelProto IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, boo
   return builder_->Model();
 }
 
-std::string IrExportBuilder::GetProtoString() const {
+std::string IrExportBuilder::GetProtoString(const FuncGraphPtr &func_graph) {
   MS_LOG(DEBUG) << "BuildModel complete!";
   return model_.SerializeAsString();
 }
@@ -185,11 +186,11 @@ void IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tenso
   todo_.clear();
   nodeName_.clear();
   // Build the main funcGraph
-  (void)nodeName_.insert(func_graph->ToString());
+  nodeName_.insert(func_graph->ToString());
   top_graph = true;
   BuildFuncGraph(func_graph, graph_proto, save_tensor_data);
   std::set<FuncGraphPtr> graphVisited;
-  (void)graphVisited.insert(func_graph);
+  graphVisited.insert(func_graph);
   top_graph = false;
   while (!todo_.empty()) {
     FuncGraphPtr fg = todo_.back();
@@ -200,8 +201,8 @@ void IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, bool save_tenso
     if (nodeName_.count(fg->ToString()) > 0) {
       MS_LOG(EXCEPTION) << "There is a duplicate name: " << fg->ToString();
     }
-    (void)nodeName_.insert(fg->ToString());
-    (void)graphVisited.insert(fg);
+    nodeName_.insert(fg->ToString());
+    graphVisited.insert(fg);
     auto graph = model_.add_functions();
     BuildFuncGraph(fg, graph, save_tensor_data);
   }
@@ -226,6 +227,7 @@ void IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::Gr
 void IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto,
                                       bool save_tensor_data) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(graph_proto);
   for (auto &item : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(item);
     auto param = item->cast<ParameterPtr>();
@@ -234,13 +236,13 @@ void IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
     }
     std::string param_name = GetUniqueNodeName(param);
     if (top_graph && param->has_default()) {
-      MS_LOG(DEBUG) << "Parameter: '" << item->DebugString();
+      MS_LOG(DEBUG) << "Parameter: '" << item->DebugString() << "' has default. address: " << (size_t)param.get();
       mind_ir::TensorProto *parameter_proto = graph_proto->add_parameter();
       parameter_proto->set_name(param_name);
       SetParamToTensorProto(param, parameter_proto);
       auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
       if (tensor && save_tensor_data) {
-        parameter_proto->set_raw_data(tensor->data_c(), static_cast<size_t>(tensor->data().nbytes()));
+        parameter_proto->set_raw_data(tensor->data_c(), tensor->data().nbytes());
       }
     } else {
       mind_ir::ValueInfoProto *input_proto = graph_proto->add_input();
@@ -250,7 +252,7 @@ void IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
     if (nodeName_.count(param_name) > 0) {
       MS_LOG(EXCEPTION) << "parameter name is duplicate:" << param_name;
     }
-    (void)nodeName_.insert(param_name);
+    nodeName_.insert(param_name);
   }
 }
 
@@ -495,7 +497,7 @@ void IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   if (nodeName_.count(output_name) > 0) {
     MS_LOG(EXCEPTION) << "There is a duplicate name: " << output_name;
   }
-  (void)nodeName_.insert(output_name);
+  nodeName_.insert(output_name);
   node_proto->add_output(output_name);
   node_proto->set_name(output_name);
   node_proto->set_domain(node->fullname_with_scope());
@@ -679,8 +681,7 @@ void IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
     attr_proto->set_s(GetValue<std::string>(value));
   } else if (value->isa<BoolImm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
-    int64_t attr_value = GetValue<bool>(value) ? 1 : 0;
-    attr_proto->set_i(attr_value);
+    attr_proto->set_i(GetValue<bool>(value));
   } else if (value->isa<Int8Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_INT8);
     attr_proto->set_i(value->cast<Int8ImmPtr>()->value());
@@ -704,7 +705,7 @@ void IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
     attr_proto->set_i(value->cast<UInt32ImmPtr>()->value());
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->set_i(UlongToLong(value->cast<UInt64ImmPtr>()->value()));
+    attr_proto->set_i(value->cast<UInt64ImmPtr>()->value());
   } else if (value->isa<FP32Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FLOAT);
     attr_proto->set_f(GetValue<float>(value));
@@ -720,6 +721,9 @@ void IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
 }
 
 void IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+  if (value == nullptr || attr_proto == nullptr) {
+    MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
+  }
   if (value->isa<Int>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
@@ -735,8 +739,7 @@ void IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_
     attr_proto->add_strings(GetValue<std::string>(value));
   } else if (value->isa<BoolImm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
-    int attr_value = GetValue<bool>(value) ? 1 : 0;
-    attr_proto->add_ints(attr_value);
+    attr_proto->add_ints(GetValue<bool>(value));
   } else if (value->isa<Int8Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_INT8);
     attr_proto->add_ints(value->cast<Int8ImmPtr>()->value());
@@ -760,7 +763,7 @@ void IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_
     attr_proto->add_ints(value->cast<UInt32ImmPtr>()->value());
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->add_ints(SizeToInt(value->cast<UInt64ImmPtr>()->value()));
+    attr_proto->add_ints(value->cast<UInt64ImmPtr>()->value());
   } else if (value->isa<FP32Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FLOAT);
     attr_proto->add_floats(GetValue<float>(value));

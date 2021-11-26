@@ -29,18 +29,12 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t mask_convert_len = 128;
 ShapeVector CalDynamicOutputShape(const ValuePtrList value_list) {
   int64_t count = 1;
   size_t x_rank = value_list.size();
   for (std::size_t i = 0; i < x_rank; ++i) {
     auto indexed_value = value_list[i];
-    int64_t value = 0;
-    if (indexed_value->isa<Int64Imm>()) {
-      value = GetValue<int64_t>(indexed_value);
-    } else {
-      MS_LOG(EXCEPTION) << "DropOutGenMask shape value must be int64, but " << indexed_value->ToString();
-    }
+    int64_t value = GetValue<int64_t>(indexed_value);
 
     if (value <= 0) {
       MS_LOG(EXCEPTION) << "DropOutGenMask product of value should be > 0";
@@ -53,8 +47,8 @@ ShapeVector CalDynamicOutputShape(const ValuePtrList value_list) {
   }
 
   // convert to bytes(8 bits) mask, using round up
-  int64_t n128s = count / mask_convert_len;
-  if ((count % mask_convert_len) != 0) {
+  int64_t n128s = count / 128;
+  if ((count % 128) != 0) {
     n128s++;
   }
   int64_t bytes_count = n128s * 16;
@@ -88,8 +82,8 @@ ShapeVector CalOutputShape(const AbstractBasePtrList shape_list) {
   }
 
   // convert to bytes(8 bits) mask, using round up
-  int64_t n128s = count / mask_convert_len;
-  if ((count % mask_convert_len) != 0) {
+  int64_t n128s = count / 128;
+  if ((count % 128) != 0) {
     n128s++;
   }
   int64_t bytes_count = n128s * 16;
@@ -116,7 +110,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     if (shape->shape().size() != 1) {
       MS_EXCEPTION(TypeError) << "Input `shape` must be a 1-D Tensor.";
     }
-    size_t shape_rank = LongToSize(shape->shape()[0]);
+    size_t shape_rank = shape->shape()[0];
 
     auto shape_max = shape_abstract->get_max_value();
     MS_EXCEPTION_IF_NULL(shape_max);

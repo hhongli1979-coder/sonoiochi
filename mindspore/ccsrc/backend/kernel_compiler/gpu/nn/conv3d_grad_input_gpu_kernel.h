@@ -70,16 +70,6 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     return true;
   }
 
-  bool CheckNull(const std::vector<size_t> dy_shape, const std::vector<size_t> filter_shape) {
-    is_null_input_ = CHECK_NULL_INPUT(dy_shape) || CHECK_NULL_INPUT(filter_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'Conv3dGradInputGpuKernel', input is null.";
-      InitSizeLists();
-      return true;
-    }
-    return false;
-  }
-
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     InitResource();
@@ -90,16 +80,16 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     data_format_ = kOpFormat_NCDHW;
     auto filter_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto dy_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-    if (CheckNull(dy_shape, filter_shape)) {
+    is_null_input_ = CHECK_NULL_INPUT(dy_shape);
+    if (is_null_input_) {
+      MS_LOG(WARNING) << "Conv3dGradInputGpuKernel input is null.";
+      InitSizeLists();
       return true;
     }
     std::vector<size_t> input_shape;
     GetInputShape(kernel_node, &input_shape);
     compute_format_ = CUDNN_TENSOR_NCHW;
     CheckTensorSize({input_shape});
-    if (input_shape.size() != 5) {
-      MS_LOG(EXCEPTION) << "For 'Conv3dGradInputGpuBkwKernel', the dimension of input must be 5.";
-    }
     n_ = SizeToInt(input_shape[0]);
     c_ = SizeToInt(input_shape[1]);
     old_depth_ = SizeToInt(input_shape[2]);
@@ -113,9 +103,6 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
-    if (pad_list.size() != 6) {
-      MS_LOG(EXCEPTION) << "For 'Conv3dGradInputGpuBkwKernel', the length of pad_list must be 6.";
-    }
     pad_depth_ = pad_list[0];
     pad_height_ = pad_list[2];
     pad_width_ = pad_list[4];
@@ -137,13 +124,14 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
       pad_left_ = pad_list[4];
       int dimA[kNumDims];
       int strideApadded[kNumDims];
-      if (data_format_ != kOpFormat_NCDHW) {
+      if (data_format_ == kOpFormat_NCDHW) {
+        auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
+                             IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+        SetDimA(padded_shape, dimA, kNumDims, data_format_);
+        SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
+      } else {
         MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel only support NCDHW format right now.";
       }
-      auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                           IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
-      SetDimA(padded_shape, dimA, kNumDims, data_format_);
-      SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
       CHECK_CUDNN_RET_WITH_EXCEPT(
         kernel_node_, cudnnSetTensorNdDescriptor(padded_descriptor_, cudnn_data_type_, kNumDims, dimA, strideApadded),
         "cudnnSetTensorNdDescriptor failed");
@@ -187,7 +175,6 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     dy_desc_ = nullptr;
     dx_desc_ = nullptr;
     padded_descriptor_ = nullptr;
-    algo_ = CUDNN_CONVOLUTION_BWD_DATA_ALGO_0;
     cudnn_data_type_ = CUDNN_DATA_FLOAT;
     compute_format_ = CUDNN_TENSOR_NCHW;
     old_depth_ = 0;
@@ -310,9 +297,7 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
   }
 
   void GetInputShape(const CNodePtr &kernel_node, std::vector<size_t> *input_shape) {
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto shp_tuple_x = prim->GetAttr("input_size")->cast<ValueTuplePtr>()->value();
+    auto shp_tuple_x = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("input_size")->cast<ValueTuplePtr>()->value();
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*input_shape),
                          [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
   }

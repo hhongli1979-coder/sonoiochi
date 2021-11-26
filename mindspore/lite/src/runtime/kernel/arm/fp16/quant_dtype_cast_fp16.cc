@@ -142,26 +142,26 @@ int QuantDTypeCastFP16Run(void *cdata, int task_id, float lhs_scale, float rhs_s
 int QuantDTypeCastFp16CPUKernel::Run() {
   if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeInt8 &&
       out_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16) {
-    int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data());
-    float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
+    int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_.at(0)->data_c());
+    float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(int8_ptr_);
     CHECK_NULL_RETURN(float16_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeInt8) {
-    float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
-    int8_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
+    float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+    int8_ptr_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(float16_ptr_);
     CHECK_NULL_RETURN(int8_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeUInt8 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16) {
-    uint8_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.at(0)->data());
-    float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
+    uint8_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.at(0)->data_c());
+    float16_ptr_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(uint8_ptr_);
     CHECK_NULL_RETURN(float16_ptr_);
   } else if (in_tensors_.at(0)->data_type() == TypeId::kNumberTypeFloat16 &&
              out_tensors_.at(0)->data_type() == TypeId::kNumberTypeUInt8) {
-    float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
-    uint8_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.at(0)->data());
+    float16_ptr_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+    uint8_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(float16_ptr_);
     CHECK_NULL_RETURN(uint8_ptr_);
   } else {
@@ -182,37 +182,39 @@ kernel::InnerKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::
                                                         const std::vector<lite::Tensor *> &outputs,
                                                         OpParameter *opParameter, const lite::Context *ctx,
                                                         const kernel::KernelKey &desc) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
+
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "opParameter is nullptr!";
+    return nullptr;
+  }
   auto in_tensor = inputs.front();
   auto out_tensor = outputs.front();
   auto param = reinterpret_cast<QuantDTypeCastParameter *>(opParameter);
   if (param->dstT == kNumberTypeInt8) {
     if (in_tensor->data_type() != kNumberTypeFloat16 || out_tensor->data_type() != kNumberTypeInt8) {
       MS_LOG(ERROR) << "param data type and tensor data type do not match.";
-      free(opParameter);
       return nullptr;
     }
   } else if (param->srcT == kNumberTypeInt8) {
     if (in_tensor->data_type() != kNumberTypeInt8 || out_tensor->data_type() != kNumberTypeFloat16) {
       MS_LOG(ERROR) << "param data type and tensor data type do not match.";
-      free(opParameter);
       return nullptr;
     }
   } else if (param->dstT == kNumberTypeUInt8) {
     if (in_tensor->data_type() != kNumberTypeFloat16 || out_tensor->data_type() != kNumberTypeUInt8) {
       MS_LOG(ERROR) << "param data type and tensor data type do not match.";
-      free(opParameter);
       return nullptr;
     }
   } else if (param->srcT == kNumberTypeUInt8) {
     if (in_tensor->data_type() != kNumberTypeUInt8 || out_tensor->data_type() != kNumberTypeFloat16) {
       MS_LOG(ERROR) << "param data type and tensor data type do not match.";
-      free(opParameter);
       return nullptr;
     }
   } else {
     MS_LOG(ERROR) << "param data type not supported:"
                   << " src: " << param->srcT << " dst: " << param->dstT;
-    free(opParameter);
     return nullptr;
   }
 

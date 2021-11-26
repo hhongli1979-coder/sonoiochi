@@ -17,6 +17,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 // using 8 bits for result
 constexpr uint8_t PrecisionBits = 22;
 
@@ -33,7 +34,7 @@ static const std::vector<uint8_t> _clip8_table = []() {
 
 static const uint8_t *clip8_table = &_clip8_table[640];
 
-static inline uint8_t clip8(unsigned int input) { return clip8_table[input >> PrecisionBits]; }
+static inline uint8_t clip8(int input) { return clip8_table[input >> PrecisionBits]; }
 
 static inline double cubic_interp(double x) {
   double a = -0.5;
@@ -59,10 +60,6 @@ int calc_coeff(int input_size, int out_size, int input0, int input1, struct inte
   double threshold, scale, interp_scale;
   int kernel_size;
 
-  if (out_size == 0) {
-    MS_LOG(ERROR) << "out_size can not be zero.";
-    return 0;
-  }
   scale = static_cast<double>((input1 - input0)) / out_size;
   if (scale < 1.0) {
     interp_scale = 1.0;
@@ -114,7 +111,7 @@ int calc_coeff(int input_size, int out_size, int input0, int input1, struct inte
     for (; x < kernel_size; x++) {
       coeff[x] = 0;
     }
-    region[xx * 2] = x_min;
+    region[xx * 2 + 0] = x_min;
     region[xx * 2 + 1] = x_max;
   }
 
@@ -136,7 +133,7 @@ void normalize_coeff(int out_size, int kernel_size, const std::vector<double> &p
 Status ImagingHorizontalInterp(LiteMat &output, LiteMat input, int offset, int kernel_size,
                                const std::vector<int> &regions, const std::vector<double> &prekk) {
   int ss0, ss1, ss2;
-  int32_t *k = nullptr;
+  int32_t *k;
 
   // normalize previous calculated coefficients
   std::vector<int> kk(prekk.begin(), prekk.end());
@@ -150,12 +147,12 @@ Status ImagingHorizontalInterp(LiteMat &output, LiteMat input, int offset, int k
     // obtain the ptr of output, and put calculated value into it
     uint8_t *bgr_buf = output_ptr;
     for (int xx = 0; xx < output.width_; xx++) {
-      int x_min = regions[xx * 2];
+      int x_min = regions[xx * 2 + 0];
       int x_max = regions[xx * 2 + 1];
       k = &kk[xx * kernel_size];
       ss0 = ss1 = ss2 = 1 << (PrecisionBits - 1);
       for (int x = 0; x < x_max; x++) {
-        ss0 += (input_ptr[(yy + offset) * input_width + (x + x_min) * 3]) * k[x];
+        ss0 += (input_ptr[(yy + offset) * input_width + (x + x_min) * 3 + 0]) * k[x];
         ss1 += (input_ptr[(yy + offset) * input_width + (x + x_min) * 3 + 1]) * k[x];
         ss2 += (input_ptr[(yy + offset) * input_width + (x + x_min) * 3 + 2]) * k[x];
       }
@@ -169,8 +166,8 @@ Status ImagingHorizontalInterp(LiteMat &output, LiteMat input, int offset, int k
   return Status::OK();
 }
 
-Status ImagingVerticalInterp(LiteMat &output, LiteMat input, int kernel_size, const std::vector<int> &regions,
-                             const std::vector<double> &prekk) {
+Status ImagingVerticalInterp(LiteMat &output, LiteMat input, int offset, int kernel_size,
+                             const std::vector<int> &regions, const std::vector<double> &prekk) {
   int ss0, ss1, ss2;
 
   // normalize previous calculated coefficients
@@ -185,12 +182,12 @@ Status ImagingVerticalInterp(LiteMat &output, LiteMat input, int kernel_size, co
     // obtain the ptr of output, and put calculated value into it
     uint8_t *bgr_buf = output_ptr;
     int32_t *k = &kk[yy * kernel_size];
-    int y_min = regions[yy * 2];
+    int y_min = regions[yy * 2 + 0];
     int y_max = regions[yy * 2 + 1];
     for (int xx = 0; xx < output.width_; xx++) {
       ss0 = ss1 = ss2 = 1 << (PrecisionBits - 1);
       for (int y = 0; y < y_max; y++) {
-        ss0 += (input_ptr[(y + y_min) * input_width + xx * 3]) * k[y];
+        ss0 += (input_ptr[(y + y_min) * input_width + xx * 3 + 0]) * k[y];
         ss1 += (input_ptr[(y + y_min) * input_width + xx * 3 + 1]) * k[y];
         ss2 += (input_ptr[(y + y_min) * input_width + xx * 3 + 2]) * k[y];
       }
@@ -205,7 +202,7 @@ Status ImagingVerticalInterp(LiteMat &output, LiteMat input, int kernel_size, co
 }
 
 bool ImageInterpolation(LiteMat input, LiteMat &output, int x_size, int y_size, struct interpolation *interp,
-                        const int rect[4]) {
+                        int rect[4]) {
   int horizontal_interp, vertical_interp, horiz_kernel, vert_kernel, rect_y0, rect_y1;
   std::vector<int> horiz_region, vert_region;
   std::vector<double> horiz_coeff, vert_coeff;
@@ -236,11 +233,7 @@ bool ImageInterpolation(LiteMat input, LiteMat &output, int x_size, int y_size, 
     }
     temp.Init(x_size, rect_y1 - rect_y0, 3, LDataType::UINT8, false);
 
-    auto rc = ImagingHorizontalInterp(temp, input, rect_y0, horiz_kernel, horiz_region, horiz_coeff);
-    if (rc.IsError()) {
-      MS_LOG(ERROR) << "Image horizontal resize failed, error msg is " << rc;
-      return false;
-    }
+    ImagingHorizontalInterp(temp, input, rect_y0, horiz_kernel, horiz_region, horiz_coeff);
     if (temp.IsEmpty()) {
       return false;
     }
@@ -251,11 +244,7 @@ bool ImageInterpolation(LiteMat input, LiteMat &output, int x_size, int y_size, 
   if (vertical_interp) {
     output.Init(input.width_, y_size, 3, LDataType::UINT8, false);
     if (!output.IsEmpty()) {
-      auto rc = ImagingVerticalInterp(output, input, vert_kernel, vert_region, vert_coeff);
-      if (rc.IsError()) {
-        MS_LOG(ERROR) << "Image vertical resize failed, error msg is " << rc;
-        return false;
-      }
+      ImagingVerticalInterp(output, input, 0, vert_kernel, vert_region, vert_coeff);
     }
     if (output.IsEmpty()) {
       return false;
@@ -269,8 +258,7 @@ bool ImageInterpolation(LiteMat input, LiteMat &output, int x_size, int y_size, 
 
 bool ResizeCubic(const LiteMat &input, LiteMat &dst, int dst_w, int dst_h) {
   if (input.data_type_ != LDataType::UINT8 || input.channel_ != 3) {
-    MS_LOG(ERROR) << "Unsupported data type, only support input image of uint8 dtype and 3 channel, got channel: " +
-                       std::to_string(input.channel_);
+    MS_LOG(ERROR) << "Unsupported data type, only support input image of uint8 dtype and 3 channel.";
     return false;
   }
   int x_size = dst_w, y_size = dst_h;
@@ -280,11 +268,7 @@ bool ResizeCubic(const LiteMat &input, LiteMat &dst, int dst_w, int dst_h) {
   struct interpolation interp = {cubic_interp, 2.0};
   bool res = ImageInterpolation(input, output, x_size, y_size, &interp, rect);
 
-  auto ret_code = memcpy_s(dst.data_ptr_, output.size_, output.data_ptr_, output.size_);
-  if (ret_code != 0) {
-    MS_LOG(ERROR) << "memcpy_s failed when copying tensor.";
-    return false;
-  }
+  memcpy_s(dst.data_ptr_, output.size_, output.data_ptr_, output.size_);
   return res;
 }
 }  // namespace dataset

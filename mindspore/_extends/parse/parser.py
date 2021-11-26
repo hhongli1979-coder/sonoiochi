@@ -16,7 +16,6 @@
 # ============================================================================
 """The module of parser python object, called by c++."""
 
-import os
 import ast
 import hashlib
 import inspect
@@ -26,7 +25,8 @@ from textwrap import dedent
 
 import asttokens
 
-from mindspore import Tensor
+from mindspore import Tensor as MsTensor
+from mindspore import context
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
@@ -75,8 +75,6 @@ parse_expr_statement_white_list = (
     "append",
 )
 
-_builtin_function_or_method_type = type(abs)
-
 
 def create_slice_obj(start, end, step):
     """Create slice object"""
@@ -105,6 +103,8 @@ def get_parse_method_of_class(obj, parse_method=None):
         method_name = parse_method
     elif isinstance(obj, nn.Cell):
         if obj.enable_hook:
+            if context.get_context("mode") == context.GRAPH_MODE:
+                raise ValueError("The graph mode does not support hook function.")
             method_name = "_hook_construct"
         else:
             method_name = "construct"
@@ -131,10 +131,6 @@ def get_bprop_method_of_class(obj, parse_method=None):
         if hasattr(obj, method_name):
             method = getattr(obj, method_name)
     return method
-
-# The fallback feature is enabled in default.
-# Not support change the flag during the process is alive.
-support_fallback_ = os.getenv('ENV_SUPPORT_FALLBACK')
 
 
 def resolve_symbol(namespace, symbol):
@@ -163,13 +159,10 @@ def resolve_symbol(namespace, symbol):
         if getattr(resolve_, "__hash__") is None:
             return resolve_
 
-        # Raise a proper error if not using Fallback feature.
-        if support_fallback_ != '1':
-            # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
-            if namespace.name == "numpy" and \
-                isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
-                raise NotImplementedError("Mindspore does not support to use the numpy methods " \
-                                          "within the construct() or @ms_function decorated function in graph mode.")
+        # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
+        if namespace.name == "numpy" and isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
+            raise NotImplementedError(
+                f"MindSpore does not support to use the numpy methods in the function construct with the graph mode.")
 
         # If need trope the obj
         if resolve_ in convert_object_map:
@@ -184,11 +177,9 @@ def resolve_symbol(namespace, symbol):
         logger.debug("resolve exception occurred, value = %r", e)
         logger.debug("resolve type is invalid, namespace = %s, symbol = %s",
                      namespace.__str__(), symbol)
-
     if isinstance(resolve_, _MindsporeFunctionExecutor):
         logger.debug("resolve class _MindsporeFunctionExecutor, resolve fn instead.")
         resolve_ = resolve_.fn
-    logger.debug(f'found: {symbol} in {namespace.__str__()}, resolve: {resolve_} / {type(resolve_)}')
     return resolve_
 
 
@@ -248,7 +239,6 @@ def get_obj_id(obj):
 
 def get_obj_type(obj):
     """Get the obj type."""
-    logger.debug("Get object type: %r", obj)
     obj_type = RESOLVE_TYPE_INVALID
     if obj is None:
         obj_type = RESOLVE_TYPE_NONE
@@ -303,25 +293,21 @@ def _convert_tuple_to_args_kwargs(params):
     return (args, kwargs)
 
 
-def is_supported_create_instance_type(cls_type):
-    return issubclass(cls_type, (nn.Cell, ops.Primitive))
-
-
-def create_instance(cls_type, params=None):
+def create_obj_instance(cls_type, params=None):
     """Create python instance."""
     if not isinstance(cls_type, type):
-        logger.warning(f"create_instance(), cls_type is not a type, cls_type: {cls_type}")
+        logger.warning(f"create_obj_instance(), cls_type is not a type, cls_type: {cls_type}")
         return None
 
     # Check the type, now only support nn.Cell and Primitive.
     obj = None
-    if is_supported_create_instance_type(cls_type):
+    if issubclass(cls_type, (nn.Cell, ops.Primitive)):
         # Check arguments, only support *args or **kwargs.
         if params is None:
             obj = cls_type()
         elif isinstance(params, tuple):
             args, kwargs = _convert_tuple_to_args_kwargs(params)
-            logger.debug(f"create_instance(), args: {args}, kwargs: {kwargs}")
+            logger.debug(f"create_obj_instance(), args: {args}, kwargs: {kwargs}")
             if args and kwargs:
                 obj = cls_type(*args, **kwargs)
             elif args:
@@ -372,7 +358,7 @@ def get_dataclass_methods(cls):
 
 def convert_to_ms_tensor(data):
     """Convert C++ tensor to mindspore tensor."""
-    return Tensor(data)
+    return MsTensor(data)
 
 
 def get_object_description(obj, fname, fline):
@@ -388,8 +374,6 @@ def get_object_description(obj, fname, fline):
         return f"function '{obj.__name__}' at {fname}:{fline}"
     if isinstance(obj, ast.FunctionDef):
         return f"function '{obj.name}' at {fname}:{fline}"
-    if isinstance(obj, ast.Attribute):
-        return f"attribute "
     return str(obj)
 
 
@@ -500,22 +484,6 @@ def get_args(node):
     return args
 
 
-def eval_script(exp_str, params):
-    """Evaluate a python expression."""
-    if not isinstance(params, tuple):
-        raise ValueError(f"eval_script(), params is not a tuple, params: {params}")
-    if len(params) != 2:
-        raise ValueError(f"eval_script(), params tuple length is wrong, params: {params}")
-
-    logger.debug(f'exp_str: {exp_str}, params: {params}')
-    global_params = params[0]
-    local_params = params[1]
-    obj = eval(exp_str, global_params, local_params)
-    if obj is None:
-        raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
-    return obj
-
-
 class Parser:
     """
     Parser python code to ast tree.
@@ -531,155 +499,57 @@ class Parser:
         self.fn = fn
         self.parse_method = parse_method
         self.line_offset = 0
-        self.filename: str = inspect.getfile(inspect.unwrap(self.fn))
+        self.filename: str = inspect.getfile(self.fn)
 
-        # Used to resolve mindspore builtin ops namespace.
-        self.ms_common_ns = CellNamespace('mindspore.common')
-        self.ms_ops_ns = CellNamespace('mindspore.ops')
-        self.ms_ops_c_ns = CellNamespace('mindspore.ops.composite')
-        self.ms_ops_c_multitype_ns = CellNamespace('mindspore.ops.composite.multitype_ops')
-        self.ms_ops_p_ns = CellNamespace('mindspore.ops.operations')
-        # Used to resolve the function's globals namespace.
+        # Used to resolve the function's globals Namespace.
         self.global_namespace = CellNamespace(fn.__module__)
         self.function_module = fn.__module__
         # Used to resolve the function's nonlocals.
-        self.closure_namespace = ClosureNamespace(inspect.unwrap(self.fn))
+        self.closure_namespace = ClosureNamespace(fn)
         self.function_name = fn.__name__
         self.col_offset = 0
 
     def parse(self):
         """Parse the function or method."""
         logger.debug("fn = %r", self.fn)
+        tree = None
         if isinstance(self.fn, (types.FunctionType, types.MethodType)):
-            try:
-                lines, self.line_offset = inspect.getsourcelines(self.fn)
-            except OSError as e:
-                if e.__str__() == "could not get source code":
-                    raise OSError(f"Mindspore can not compile temporary source code in terminal. "
-                                  f"Please write source code to a python file and run the file.")
-                raise e
+            lines, self.line_offset = inspect.getsourcelines(self.fn)
             original_src = ''.join(lines)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
-            ast_tokens = Parser.ast_cache.get(hexstr)
-            if not ast_tokens:
+            tree = Parser.ast_cache.get(hexstr)
+            if not tree:
                 src = dedent(original_src)
                 self.col_offset = \
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
-                logger.debug("Get source = %s", src)
+                logger.debug("get source = %s", src)
                 try:
-                    ast_tokens = asttokens.ASTTokens(src, parse=True)
+                    tree = asttokens.ASTTokens(src, parse=True).tree
                 except IndentationError as idt_err:
                     idt_err.filename = self.filename
                     idt_err.lineno = self.line_offset
                     idt_err.msg = f"There are incorrect indentations in definition or comment of function: " \
                                   f"'{self.fn.__qualname__}'."
                     raise idt_err
-                Parser.ast_cache[hexstr] = ast_tokens
-            return ast_tokens, ast_tokens.tree
-
-        logger.error("Fn type is invalid")
-        return None, None
-
-    def is_unsupported_namespace(self, value):
-        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
-        logger.debug(f'`{value}` unsupported: {unsupported}.')
-        return unsupported
+                Parser.ast_cache[hexstr] = tree
+        else:
+            logger.error("Fn type is invalid")
+        return tree
 
     def get_namespace_symbol(self, var: str):
+
         """Get symbol type and namespace and symbol."""
         if var in self.closure_namespace:
-            logger.debug(f"Found `{var}` in closure_namespace {self.closure_namespace.__str__()}")
+            logger.debug("in closure_namespace")
             return self.closure_namespace, var
         if var in self.global_namespace:
-            logger.debug(f"Found `{var}` in global_namespace {self.global_namespace.__str__()}")
+            logger.debug("in global_namespace")
             value = self.global_namespace[var]
-            if self.is_unsupported_namespace(value):
-                error_info = f"The builtin function '{var}' of python is not supported in graph mode."
+            if isinstance(value, type(abs)) and self.global_namespace[var] not in convert_object_map:
+                error_info = f"The builtin function '{var}' is not supported in graph mode."
                 return None, var, error_info
             return self.global_namespace, var
-
-        error_info = f"The symbol '{var}' is not defined in function '{self.function_name}'."
-        return None, var, error_info
-
-    def is_unsupported_builtin_type(self, value_type):
-        """To check if not supported builtin type"""
-        logger.debug(f'value_type: {value_type}, {type([])}, {type(())}.')
-        return value_type in (list, tuple)
-
-    def is_supported_namespace_module(self, value):
-        """To check if the module is allowed to support."""
-        # Check `mindspore` namespace.
-        if not hasattr(value, '__name__'):
-            logger.debug(f'`{str(value)}` has no `__name__` attribute.')
-            return True
-        name = value.__name__
-        if name == 'mindspore':
-            logger.debug(f'Found `{name}` in mindspore root namespace.')
-            return True
-
-        # Check `Tensor` namespace.
-        if value == Tensor:
-            logger.debug(f'Not support `{name}`.')
-            return False
-
-        # Check `builtins` namespace.
-        if hasattr(value, '__module__'):  # Not types.ModuleType
-            mod = value.__module__
-            if mod == 'builtins':
-                logger.debug(f'Found `{name}` in `builtins` namespace.')
-                return True
-
-        # We suppose it's supported if not a Module.
-        if not isinstance(value, types.ModuleType):
-            logger.debug(f'Found `{name}`, not a module.')
-            return True
-
-        # Check supported Module namespace.
-        rightmost_name = name.split('.')[-1]
-        if rightmost_name in self.ms_ops_ns:
-            logger.debug(f'Found `{name}`({rightmost_name}) in ops namespace: {str(self.ms_ops_ns)}.')
-            return True
-        if rightmost_name in self.ms_ops_c_ns:
-            logger.debug(f'Found `{name}`({rightmost_name}) in C namespace: {str(self.ms_ops_c_ns)}.')
-            return True
-        if rightmost_name in self.ms_ops_c_multitype_ns:
-            logger.debug(
-                f'Found `{name}`({rightmost_name}) in C.multitype namespace: {str(self.ms_ops_c_multitype_ns)}.')
-            return True
-        if rightmost_name in self.ms_ops_p_ns:
-            logger.debug(f'Found `{name}`({rightmost_name}) in P namespace: {str(self.ms_ops_p_ns)}.')
-            return True
-        if rightmost_name in self.ms_common_ns:
-            logger.debug(f'Found `{name}`({rightmost_name}) in P namespace: {str(self.ms_common_ns)}.')
-            return True
-        if rightmost_name in trope_ns:
-            logger.debug(f'Found `{name}`({rightmost_name}) in trope namespace: {str(trope_ns)}.')
-            return True
-
-        logger.error(f'Not found `{name}` in mindspore supported namespace.')
-        return False
-
-    def get_builtin_namespace_symbol(self, var: str):
-        """Get mindspore builtin namespace and symbol."""
-        if var in self.closure_namespace:
-            logger.debug(f"Found `{var}` in closure_namespace {self.closure_namespace.__str__()}.")
-            return self.closure_namespace, var
-        if var in self.global_namespace:
-            logger.debug(f"Found `{var}` in global_namespace {self.global_namespace.__str__()}.")
-            value = self.global_namespace[var]
-            value_str = value.__name__ if hasattr(value, '__name__') else str(value)
-            logger.debug(f"value: {type(value)}, `{value_str}`, hasattr(__name__): {hasattr(value, '__name__')}.")
-            # To check if allowed to support.
-            if self.is_unsupported_namespace(value):
-                return self.global_namespace, var, value
-            if self.is_unsupported_builtin_type(value):
-                return self.global_namespace, var, value
-            if not self.is_supported_namespace_module(value):  # Check if support including instance of types.ModuleType
-                return self.global_namespace, var, value
-            return self.global_namespace, var
-
-        error_info = f"The name '{var}' is not defined, or not supported in graph mode."
-        logger.debug(f'error info: {error_info}')
+        error_info = f"The name '{var}' is not defined."
         return None, var, error_info
 
     def analyze_super(self, class_type_node, subclass_instance):
@@ -692,7 +562,7 @@ class Parser:
         elif isinstance(class_type_node, ast.Attribute):
             class_name = getattr(class_type_node, 'attr')
         else:
-            raise ValueError(f"The first argument of 'super()' must be a class type, "
+            raise ValueError(f"When call 'super', the first arg should be a class type, "
                              f"but got {class_type_node.__class__.__name__}.")
 
         target_father_class = None
@@ -701,8 +571,7 @@ class Parser:
                 target_father_class = class_element
                 break
         if target_father_class is None:
-            raise ValueError(f"The second argument of 'super()' must be 'self', "
-                             f"but got {subclass_instance}.")
+            raise ValueError("When call 'super', the second arg should be an instance of first arg.")
         return super(target_father_class, subclass_instance)
 
     def get_location(self, node):

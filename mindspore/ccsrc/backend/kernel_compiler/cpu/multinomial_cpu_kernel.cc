@@ -21,8 +21,10 @@
 
 namespace mindspore {
 namespace kernel {
-void MultinomialCpuKernel::InitKernel(const CNodePtr &kernel_node) {
+
+void MultinomialGpuKernel::InitKernel(const CNodePtr &kernel_node) {
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+
   // The dimensions of input tensor must be 1 or 2, with data type of float32.
   if (input_shape_.size() == 1) {
     workspace_size_list_.push_back(input_shape_[0] * sizeof(float));
@@ -34,7 +36,7 @@ void MultinomialCpuKernel::InitKernel(const CNodePtr &kernel_node) {
   seed2_ = static_cast<int>(GetValue<int64_t>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("seed2")));
 }
 
-bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
+bool MultinomialGpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &workspace,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (inputs.size() != 2) {
@@ -76,11 +78,10 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
 
     // Normalize the cumulative array.
-    float sum = cumulative_value[(i + 1) * num_col - 1];
+    float sum = cumulative_value[num_col - 1];
     if (sum != 0) {
       for (int k = 0; k < num_col; ++k) {
-        size_t index = i * num_col + k;
-        cumulative_value[index] /= sum;
+        cumulative_value[k] /= sum;
       }
     }
 
@@ -112,7 +113,7 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
           begin = pivot + 1;
         }
       }
-      output[i * num_sample + n] = begin;
+      output[i * num_col + n] = begin;
     }
   }
   return true;

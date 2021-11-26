@@ -28,8 +28,8 @@
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
 #include "src/cpu_info.h"
-#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
-#include "nnacl/constant_of_shape_parameter.h"
+#ifdef ENABLE_ARM64
+#include "src/common/utils.h"
 #endif
 
 namespace mindspore::kernel {
@@ -74,6 +74,17 @@ class SubGraphKernel : public LiteKernel {
       delete node;
     }
     nodes_.clear();
+  }
+
+  void FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope_kernels) override {
+    LiteKernel::FindInoutKernels(scope_kernels);
+    std::vector<kernel::LiteKernel *> new_scope_kernels = {};
+    new_scope_kernels.insert(new_scope_kernels.end(), this->in_kernels().begin(), this->in_kernels().end());
+    new_scope_kernels.insert(new_scope_kernels.end(), this->out_kernels().begin(), this->out_kernels().end());
+    new_scope_kernels.insert(new_scope_kernels.end(), nodes_.begin(), nodes_.end());
+    for (auto *node : nodes_) {
+      node->FindInoutKernels(new_scope_kernels);
+    }
   }
 
   bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
@@ -185,20 +196,6 @@ class CpuFp16SubGraph : public CpuSubGraph {
         auto *dst_data = reinterpret_cast<int32_t *>(dst_tensor->data());
         if (dst_data[0] == kNumberTypeFloat32) {
           dst_data[0] = kNumberTypeFloat16;
-        }
-        auto outputs = node->out_tensors();
-        MS_ASSERT(outputs.size() == 1);
-        auto output = outputs.front();
-        MS_ASSERT(output != nullptr);
-        if (output->data_type() == kNumberTypeFloat32) {
-          output->set_data_type(kNumberTypeFloat16);
-        }
-      } else if (node->type() == schema::PrimitiveType_ConstantOfShape) {
-        auto param = node->op_parameter();
-        MS_ASSERT(param != nullptr);
-        if (static_cast<TypeId>(reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_ ==
-                                kNumberTypeFloat32)) {
-          reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_ = kNumberTypeFloat16;
         }
         auto outputs = node->out_tensors();
         MS_ASSERT(outputs.size() == 1);

@@ -292,7 +292,8 @@ class Logistic(Distribution):
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
         z = (value - loc) / scale
-        return (-1) * self.softplus(-z)
+        # pylint: disable=E1130
+        return -self.softplus(-z)
 
     def _survival_function(self, value, loc=None, scale=None):
         r"""
@@ -328,7 +329,8 @@ class Logistic(Distribution):
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
         z = (value - loc) / scale
-        return (-1) * self.softplus(z)
+        # pylint: disable=E1130
+        return -self.softplus(z)
 
     def _sample(self, shape=(), loc=None, scale=None):
         """

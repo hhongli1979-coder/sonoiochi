@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -100,9 +100,6 @@ class Cell(Cell_):
         self._create_time = int(time.time() * 1e9)
         self.arguments_key = ""
         self.parameter_broadcast_done = False
-        self._id = 1
-        self.exist_names = set("")
-        self.exist_objs = set()
         init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -331,9 +328,6 @@ class Cell(Cell_):
         return tuple(res)
 
     def cast_inputs(self, inputs, dst_type):
-        """
-        Cast inputs to specified type.
-        """
         res = list()
         for item in inputs:
             if isinstance(item, tuple):
@@ -380,16 +374,6 @@ class Cell(Cell_):
                 f"The function construct needs {positional_args} positional argument and {default_args} default "
                 f"argument, but provided {len(inputs)}")
 
-    class CellGuard:
-        def __enter__(self):
-            _pynative_executor.set_lazy_build(True)
-            _pynative_executor.enter_cell()
-
-        def __exit__(self, exc_type, exc_val, exc_tb):
-            _pynative_executor.exit_cell()
-            if _pynative_executor.is_top_cell():
-                _pynative_executor.set_lazy_build(False)
-
     def __call__(self, *inputs, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
@@ -408,11 +392,7 @@ class Cell(Cell_):
             return out
 
         # Run in PyNative mode.
-        if _pynative_executor.is_top_cell():
-            _pynative_executor.set_lazy_build(True)
-            # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
-            self._do_parameter_broadcast()
-
+        self._do_parameter_broadcast()
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("The cell inputs should not be numpy arrays.")
@@ -427,17 +407,7 @@ class Cell(Cell_):
                 cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
         if not cast_inputs:
             cast_inputs = inputs
-
-        with self.CellGuard():
-            try:
-                output = self.run_construct(cast_inputs, kwargs)
-            except Exception as err:
-                _pynative_executor.clear_res()
-                raise err
-
-        if _pynative_executor.is_top_cell():
-            _pynative_executor.execute_all_task()
-
+        output = self.run_construct(cast_inputs, kwargs)
         if isinstance(output, Parameter):
             output = output.data
         _pynative_executor.end_graph(self, output, *inputs, **kwargs)
@@ -486,27 +456,13 @@ class Cell(Cell_):
         self.insert_param_to_cell(name, value)
 
     def _set_attr_for_parameter_tuple(self, name, value):
-        """Set attr for parameter in ParameterTuple."""
+        """Set attr for parameter tuple."""
         params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
         if params is None:
             raise AttributeError("Can not assign params before Cell.__init__() call.")
-        exist_names = set("")
-        exist_objs = set()
         for item in value:
-            if item in exist_objs:
-                # If there are multiple identical objects, their names only check once.
-                continue
-            exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
-            self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
-            if item.name in exist_names:
-                raise ValueError("The value {} , its name '{}' already exists.".
-                                 format(value, item.name))
-            exist_names.add(item.name)
-
+            self.insert_param_to_cell(item.name, item, check_name=False)
         if context.get_context("mode") == context.PYNATIVE_MODE:
             if name in self.__dict__:
                 del self.__dict__[name]
@@ -515,22 +471,6 @@ class Cell(Cell_):
             params_list[name] = value
         else:
             object.__setattr__(self, name, value)
-
-    def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
-        """Set attr for parameter in list or tuple."""
-        for item in value:
-            if item in self.exist_objs:
-                # If there are multiple identical objects, their names only check once.
-                continue
-            self.exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists.".
-                                 format(value, item.name))
-            self.exist_names.add(item.name)
-        object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
         """Set attr for cell."""
@@ -548,54 +488,35 @@ class Cell(Cell_):
         if hasattr(self, '_cell_init_args'):
             self.cell_init_args += str({name: value})
 
-    def _set_attr_for_params(self, name, value):
-        if isinstance(value, Tensor) and self._params[name] is not None:
-            self._params[name].set_data(value)
-        elif value is not None:
-            raise TypeError(f"The type of value should be Parameter or ParameterTuple, "
-                            f"but got {type(value).__name__}.")
-        else:
-            self.insert_param_to_cell(name, None)
-
-    def _set_attr_for_tensor(self, name, value):
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            tensor_list = self.__dict__.get('_tensor_list')
-            if name in self.__dict__:
-                del self.__dict__[name]
-            tensor_list[name] = value
-        else:
-            object.__setattr__(self, name, value)
-
-    def _check_param_list_tuple(self, value):
-        """
-        Check the type of input in list or tuple is Parameter.
-        :param value: list or tuple.
-        :return: The types of all inputs are parameter.
-        """
-        for item in value:
-            if not isinstance(item, Parameter):
-                return False
-        return True
-
     def __setattr__(self, name, value):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
+        tensor_list = self.__dict__.get('_tensor_list')
         if isinstance(value, Parameter):
             self._set_attr_for_parameter(name, value)
         elif isinstance(value, ParameterTuple):
             self._set_attr_for_parameter_tuple(name, value)
-        elif isinstance(value, (list, tuple)) and value and self._check_param_list_tuple(value):
-            self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
         elif params and name in params:
-            self._set_attr_for_params(name, value)
+            if isinstance(value, Tensor) and self._params[name] is not None:
+                self._params[name].set_data(value)
+            elif value is not None:
+                raise TypeError(f"The type of value should be Parameter or ParameterTuple, "
+                                f"but got {type(value).__name__}.")
+            else:
+                self.insert_param_to_cell(name, None)
         elif cells and name in cells:
             if value is not None:
                 raise TypeError(f"The type of value should be cell, but got {type(value).__name__}.")
             self._cells[name] = None
         elif isinstance(value, Tensor):
-            self._set_attr_for_tensor(name, value)
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                if name in self.__dict__:
+                    del self.__dict__[name]
+                tensor_list[name] = value
+            else:
+                object.__setattr__(self, name, value)
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
@@ -762,7 +683,7 @@ class Cell(Cell_):
         """Executes saving checkpoint graph operation."""
         _cell_graph_executor(self, phase='save')
 
-    def insert_param_to_cell(self, param_name, param, check_name_contain_dot=True):
+    def insert_param_to_cell(self, param_name, param, check_name=True):
         """
         Adds a parameter to the current cell.
 
@@ -772,7 +693,7 @@ class Cell(Cell_):
         Args:
             param_name (str): Name of the parameter.
             param (Parameter): Parameter to be inserted to the cell.
-            check_name_contain_dot (bool): Determines whether the name input is compatible. Default: True.
+            check_name (bool): Determines whether the name input is compatible. Default: True.
 
         Raises:
             KeyError: If the name of parameter is null or contains dot.
@@ -781,7 +702,7 @@ class Cell(Cell_):
         """
         if not param_name:
             raise KeyError("The name of parameter should not be null.")
-        if check_name_contain_dot and '.' in param_name:
+        if check_name and '.' in param_name:
             raise KeyError("The name of parameter should not contain \".\"")
         if '_params' not in self.__dict__:
             raise AttributeError("You need call init() first.")
@@ -1030,9 +951,6 @@ class Cell(Cell_):
             yield param
 
     def check_names(self):
-        """
-        Check the names of cell parameters.
-        """
         names = set("")
         for value, param in self.parameters_and_names():
             if param.name in names:
@@ -1178,11 +1096,6 @@ class Cell(Cell_):
         return cells
 
     def add_flags(self, **flags):
-        """
-        Add customized attributes for cell.
-
-        This method is also called when the cell class is instantiated and the class parameter 'flag' is set to True.
-        """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
         self._mindspore_flags.update({**flags})
@@ -1190,9 +1103,6 @@ class Cell(Cell_):
         return self
 
     def add_flags_recursive(self, **flags):
-        """
-        If a cell contains child cells, this method can recursively customize attributes of all cells.
-        """
         self.add_flags(**flags)
         for cell in self.cells():
             cell.add_flags_recursive(**flags)
@@ -1203,9 +1113,6 @@ class Cell(Cell_):
             self._cell_init_args += str({**args})
 
     def get_flags(self):
-        """
-        Get the attributes of cell's flags.
-        """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
         return self._mindspore_flags
@@ -1238,29 +1145,29 @@ class Cell(Cell_):
         self._add_init_args(**flags)
         return self
 
-    def set_boost(self, boost_type):
+    def set_acc(self, acc_type):
         """
         In order to improve the network performance, configure the network auto enable to
         accelerate the algorithm in the algorithm library.
 
-        If `boost_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
         through `algorithm library`.
 
         Note:
             Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
 
         Args:
-            boost_type (str): accelerate algorithm.
+            acc_type (str): accelerate algorithm.
 
         Returns:
             Cell, the cell itself.
 
         Raises:
-            ValueError: If boost_type is not in the algorithm library.
+            ValueError: If acc_type is not in the algorithm library.
         """
-        if boost_type not in ("less_bn",):
-            raise ValueError("The boost_type is not in the algorithm library.")
-        flags = {"less_bn": boost_type == "less_bn"}
+        if acc_type not in ("less_bn",):
+            raise ValueError("The acc_type is not in the algorithm library.")
+        flags = {"less_bn": acc_type == "less_bn"}
         self.add_flags_recursive(**flags)
         return self
 
@@ -1403,7 +1310,7 @@ class Cell(Cell_):
                 self._scope = prefix
             elif not self._scope.startswith(prefix):
                 self._scope = prefix + self._scope
-        elif self._scope is not None and self._scope.startswith(prefix):
+        elif not self._scope is None and self._scope.startswith(prefix):
             self._scope = self._scope[len(prefix):]
 
     def _mp_comm_recompute(self, mp_comm_recompute=True):
@@ -1415,13 +1322,6 @@ class Cell(Cell_):
                 value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
         for cell in self.cells():
             cell._mp_comm_recompute(mp_comm_recompute)
-
-    def _parallel_optimizer_comm_recompute(self, parallel_optimizer_comm_recompute=False):
-        """
-        Set the parallel optimizer communication in cell recomputed.
-        """
-        for param in self.trainable_params():
-            param.parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
 
     def _recompute(self, mode=True, output_recompute=False):
         """
@@ -1457,31 +1357,25 @@ class Cell(Cell_):
               primitive is subject to the recompute api of the primitive.
             - The interface can be configured only once.
               Therefore, when the parent cell is configured, the child cell should not be configured.
-            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=False'
+            - When the memory remains after applying the recompute, configuring 'mp_comm_recompute=True'
               to improve performance if necessary.
-            - When the memory still not enough after applying the recompute, configuring
-              'parallel_optimizer_comm_recompute=True' to save more memory if necessary.
-              Cells in the same fusion group should has the same parallel_optimizer_comm_recompute configures.
 
         Args:
             mp_comm_recompute (bool): Specifies whether the model parallel communication operators
-                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+        in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
             parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
-                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
-                Default: False.
+        introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode. Default: False.
         """
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs['mp_comm_recompute'])
         if 'parallel_optimizer_comm_recompute' in kwargs.keys():
-            if kwargs['parallel_optimizer_comm_recompute'] and context.get_auto_parallel_context("pipeline_stages") > 1:
-                raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
-                                 "are not support recomputation in pipeline parallel.")
-            self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
-
+            raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
+                             "are not support recomputation")
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute'):
                 raise ValueError("Recompute keyword %s is not recognized!" % key)
+
 
     def infer_param_pipeline_stage(self):
         """

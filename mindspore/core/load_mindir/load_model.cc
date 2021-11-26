@@ -18,7 +18,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <cstring>
-#include <string>
 #include <memory>
 #include <algorithm>
 #include <fstream>
@@ -93,11 +92,10 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
     return false;
   }
   DIR *open_dir = opendir(dir_in.c_str());
-  if (open_dir == nullptr) {
+  if (open_dir == NULL) {
     MS_LOG(EXCEPTION) << "open dir " << dir_in.c_str() << " failed";
   }
   dirent *p = nullptr;
-  bool list_ret = true;
   while ((p = readdir(open_dir)) != nullptr) {
     struct stat st;
     if (p->d_name[0] != '.') {
@@ -105,15 +103,13 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
       ret = stat(name.c_str(), &st);
       if (ret != 0) {
         MS_LOG(ERROR) << "stat error, ret is : " << ret;
-        list_ret = false;
-        break;
+        return false;
       }
       if (S_ISDIR(st.st_mode)) {
-        bool result = get_all_files(name, files);
-        if (!result) {
-          MS_LOG(ERROR) << "Get files failed.";
-          list_ret = false;
-          break;
+        ret = get_all_files(name, files);
+        if (!ret) {
+          MS_LOG(ERROR) << "Get files failed, ret is : " << ret;
+          return false;
         }
       } else if (S_ISREG(st.st_mode)) {
         files->push_back(name);
@@ -121,10 +117,10 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
     }
   }
   closedir(open_dir);
-  return list_ret;
+  return true;
 }
 
-int endsWith(const string s, const string sub) { return s.rfind(sub) == (s.length() - sub.length()) ? 1 : 0; }
+int endsWith(string s, string sub) { return s.rfind(sub) == (s.length() - sub.length()) ? 1 : 0; }
 
 bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path, const unsigned char *dec_key,
                      const size_t key_len, const std::string &dec_mode) {
@@ -178,12 +174,13 @@ std::string LoadPreprocess(const std::string &file_name) {
     MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
     return nullptr;
   }
+  const char *file_path = file_name.c_str();
   char abs_path_buff[PATH_MAX];
 
 #ifdef _WIN32
-  _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);
+  _fullpath(abs_path_buff, file_path, PATH_MAX);
 #else
-  if (!realpath(file_name.c_str(), abs_path_buff)) {
+  if (!realpath(file_path, abs_path_buff)) {
     MS_LOG(ERROR) << "Load MindIR get absolute path failed";
   }
 #endif
@@ -201,11 +198,12 @@ std::string LoadPreprocess(const std::string &file_name) {
 
 std::vector<std::shared_ptr<FuncGraph>> LoadMindIRs(std::vector<std::string> file_names, bool is_lite,
                                                     const unsigned char *dec_key, const size_t key_len,
-                                                    const std::string &dec_mode) {
+                                                    const std::string &dec_mode, bool inc_load) {
   std::vector<std::shared_ptr<FuncGraph>> funcgraph_vec;
+  MS_LOG(DEBUG) << "Load multiple MindIR files.";
   for (const auto &file_name : file_names) {
     MS_LOG(DEBUG) << "Load " << file_name;
-    funcgraph_vec.push_back(LoadMindIR(file_name, is_lite, dec_key, key_len, dec_mode, true));
+    funcgraph_vec.push_back(LoadMindIR(file_name, is_lite, dec_key, key_len, dec_mode, inc_load));
   }
   return funcgraph_vec;
 }
@@ -216,13 +214,15 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
     MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
     return nullptr;
   }
+  const char *file_path = file_name.c_str();
   char abs_path_buff[PATH_MAX];
+  char abs_path[PATH_MAX];
   vector<string> files;
 
 #ifdef _WIN32
-  _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);
+  _fullpath(abs_path_buff, file_path, PATH_MAX);
 #else
-  if (!realpath(file_name.c_str(), abs_path_buff)) {
+  if (!realpath(file_path, abs_path_buff)) {
     MS_LOG(ERROR) << "Load MindIR get absolute path failed";
   }
 #endif
@@ -232,21 +232,24 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
     return nullptr;
   }
   // Load parameter into graph
-  if (endsWith(std::string(abs_path_buff), "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
+  if (endsWith(abs_path_buff, "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
     if (strlen(abs_path_buff) < strlen("graph.mindir")) {
       MS_LOG(ERROR) << "The abs_path_buff length is less than 'graph.mindir'.";
       return nullptr;
     }
     int path_len = SizeToInt(strlen(abs_path_buff) - strlen("graph.mindir"));
-    string var_path = std::string(abs_path_buff).substr(0, path_len);
-    var_path += "variables";
-    std::ifstream ifs(var_path);
+    int ret = memcpy_s(abs_path, sizeof(abs_path), abs_path_buff, path_len);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Load MindIR occur memcpy_s error.";
+      return nullptr;
+    }
+    abs_path[path_len] = '\0';
+    snprintf(abs_path + path_len, sizeof(abs_path) - path_len, "variables");
+    std::ifstream ifs(abs_path);
     if (ifs.good()) {
-      bool result = get_all_files(var_path, &files);
-      if (!result) {
-        MS_LOG(ERROR) << "Get files failed.";
-        return nullptr;
-      }
+      MS_LOG(DEBUG) << "MindIR file has variables path, load parameter into graph.";
+      string path = abs_path;
+      get_all_files(path, &files);
     } else {
       MS_LOG(ERROR) << "Load graph's variable folder failed, please check the correctness of variable folder.";
       return nullptr;
@@ -257,6 +260,11 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
     for (size_t file_index = 0; file_index < file_size; file_index++) {
       mind_ir::GraphProto param_graph;
       if (!ParseGraphProto(&param_graph, files[file_index], dec_key, key_len, dec_mode)) {
+        return nullptr;
+      }
+
+      if (param_graph.parameter_size() < 0 || param_graph.parameter_size() > INT_MAX) {
+        MS_LOG(ERROR) << "param_graph.parameter_size() is : " << param_graph.parameter_size();
         return nullptr;
       }
       for (int param_index = 0; param_index < param_graph.parameter_size(); param_index++) {
@@ -272,9 +280,6 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   }
 
   MSANFModelParser model_parser;
-  if (!inc_load) {
-    MSANFModelParser::LoadTensorMapClear();
-  }
   if (is_lite) {
     model_parser.SetLite();
   }
@@ -287,7 +292,7 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
 
 std::shared_ptr<FuncGraph> ConvertStreamToFuncGraph(const char *buf, const size_t buf_size, bool is_lite) {
   MS_EXCEPTION_IF_NULL(buf);
-  std::string str(buf, buf_size);
+  std::string str((const char *)buf, buf_size);
   mind_ir::ModelProto model_;
   if (!model_.ParseFromString(str)) {
     MS_LOG(ERROR) << "Parse model from buffer fail!";

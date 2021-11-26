@@ -17,13 +17,13 @@ from .. import nn
 from .._checkparam import Validator as validator
 from .._checkparam import Rel
 from ..common import dtype as mstype
+from ..nn import acc
 from ..nn.wrap.cell_wrapper import _VirtualDatasetCell, _TrainPipelineAccuStepCell
 from ..nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
 from ..ops import functional as F
 from ..parallel._utils import _get_parallel_mode, _get_pipeline_stages
 from .loss_scale_manager import DynamicLossScaleManager, LossScaleManager
 from ..context import ParallelMode
-from .. import boost
 from .. import context
 
 
@@ -111,7 +111,7 @@ def _add_loss_network(network, loss_fn, cast_model_type):
     return network
 
 
-def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_level='O0', **kwargs):
+def build_train_network(network, optimizer, loss_fn=None, level='O0', acc_level='O0', **kwargs):
     """
     Build the mixed precision training cell automatically.
 
@@ -133,17 +133,6 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
             O2 is recommended on GPU, O3 is recommended on Ascend.Property of `keep_batchnorm_fp32` , `cast_model_type`
             and `loss_scale_manager` determined by `level` setting may be overwritten by settings in `kwargs` .
 
-        boost_level (str): Option for argument `level` in `mindspore.boost` , level for boost mode
-            training. Supports ["O0", "O1", "O2"]. Default: "O0".
-
-            - O0: Do not change.
-            - O1: Enable the boost mode, the performance is improved by about 20%, and
-              the accuracy is the same as the original accuracy.
-            - O2: Enable the boost mode, the performance is improved by about 30%, and
-              the accuracy is reduced by less than 3%.
-
-            If O1 or O2 mode is set, the boost related library will take effect automatically.
-
         cast_model_type (:class:`mindspore.dtype`): Supports `mstype.float16` or `mstype.float32` . If set, the
             network will be casted to `cast_model_type` ( `mstype.float16` or `mstype.float32` ), but not to be casted
             to the type determined by `level` setting.
@@ -158,12 +147,9 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
             (with property `drop_overflow_update=False` ), or a `ValueError` exception will be raised.
     """
     validator.check_value_type('network', network, nn.Cell)
-    validator.check_value_type('optimizer', optimizer, (nn.Optimizer, boost.FreezeOpt))
-    if not isinstance(level, str):
-        raise TypeError("The argument `level` must be a string in ['O0', 'O2', 'O3', 'auto'], \
-                         but got type {}.".format(type(level)))
-    validator.check('level', level, "", ['O0', 'O2', 'O3', 'auto'], Rel.IN)
-    validator.check('boost_level', boost_level, "", ['O0', 'O1', 'O2'], Rel.IN)
+    validator.check_value_type('optimizer', optimizer, (nn.Optimizer, acc.FreezeOpt))
+    validator.check('level', level, "", ['O0', 'O2', 'O3', "auto"], Rel.IN)
+    validator.check('acc_level', acc_level, "", ['O0', 'O1', 'O2'], Rel.IN)
 
     if level == "auto":
         device_target = context.get_context('device_target')
@@ -189,9 +175,9 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
     if _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
         network = _VirtualDatasetCell(network)
 
-    enable_boost = False
-    if boost_level in ["O1", "O2"]:
-        enable_boost = True
+    enable_acc = False
+    if acc_level in ["O1", "O2"]:
+        enable_acc = True
 
     loss_scale = 1.0
     if config["loss_scale_manager"] is not None:
@@ -207,17 +193,17 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
             if _get_pipeline_stages() > 1:
                 network = _TrainPipelineWithLossScaleCell(network, optimizer,
                                                           scale_sense=update_cell).set_train()
-            elif enable_boost:
-                network = boost.BoostTrainOneStepWithLossScaleCell(network, optimizer,
-                                                                   scale_sense=update_cell).set_train()
+            elif enable_acc:
+                network = acc.AccTrainOneStepWithLossScaleCell(network, optimizer,
+                                                               scale_sense=update_cell).set_train()
             else:
                 network = nn.TrainOneStepWithLossScaleCell(network, optimizer,
                                                            scale_sense=update_cell).set_train()
             return network
     if _get_pipeline_stages() > 1:
         network = _TrainPipelineAccuStepCell(network, optimizer).set_train()
-    elif enable_boost:
-        network = boost.BoostTrainOneStepCell(network, optimizer, loss_scale).set_train()
+    elif enable_acc:
+        network = acc.AccTrainOneStepCell(network, optimizer, loss_scale).set_train()
     else:
         network = nn.TrainOneStepCell(network, optimizer, loss_scale).set_train()
     return network

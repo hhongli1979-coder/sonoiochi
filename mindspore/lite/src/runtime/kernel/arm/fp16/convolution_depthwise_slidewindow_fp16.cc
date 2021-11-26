@@ -56,7 +56,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::InitPackedInputOutput() {
 
 void ConvolutionDepthwiseSWFp16CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNCHWFp16ToNC8HW8Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
                            1, weight_tensor->Height() * weight_tensor->Width(), weight_tensor->Batch());
@@ -68,17 +68,18 @@ int ConvolutionDepthwiseSWFp16CPUKernel::MallocWeightBiasData() {
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
-      CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float16_t));
       packed_weight_ = malloc(pack_weight_size * sizeof(float16_t));
       if (packed_weight_ == nullptr) {
-        MS_LOG(ERROR) << "Malloc buffer failed.";
-        return RET_ERROR;
+        packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+        if (packed_weight_ == nullptr) {
+          MS_LOG(ERROR) << "Malloc buffer failed.";
+          return RET_ERROR;
+        }
       }
     }
   }
 
   if (bias_data_ == nullptr) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, C8NUM * OC8 * sizeof(float16_t));
     bias_data_ = malloc(C8NUM * OC8 * sizeof(float16_t));
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -152,8 +153,8 @@ int ConvolutionDepthwiseSWFp16CPUKernel::Run() {
     return ret;
   }
 
-  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
-  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
+  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(input_ptr != nullptr);
   MS_ASSERT(output_ptr != nullptr);
   if (input_ptr == nullptr || output_ptr == nullptr) {
@@ -194,4 +195,5 @@ void ConvolutionDepthwiseSWFp16CPUKernel::FreePackedInputOutput() {
     packed_output_ = nullptr;
   }
 }
+
 }  // namespace mindspore::kernel

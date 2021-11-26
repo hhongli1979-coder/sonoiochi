@@ -76,7 +76,7 @@ template <typename T>
 void CompareOutput(Tensor *output_tensor, const std::string &file_path, float atol, float rtol = 1e-9) {
   size_t output_size;
   auto expect_data = lite::ReadFile(file_path.c_str(), &output_size);
-  CompareOutput<T>(output_tensor->data(), expect_data, output_tensor->ElementsNum(), atol, rtol);
+  CompareOutput<T>(output_tensor->data_c(), expect_data, output_tensor->ElementsNum(), atol, rtol);
 }
 
 template <typename T>
@@ -89,7 +89,6 @@ T *CreateParameter(schema::PrimitiveType type) {
   memset(param, 0, sizeof(T));
   (reinterpret_cast<OpParameter *>(param))->type_ = type;
   (reinterpret_cast<OpParameter *>(param))->thread_num_ = 1;
-  (reinterpret_cast<OpParameter *>(param))->is_zero_shape_ = false;
   return param;
 }
 

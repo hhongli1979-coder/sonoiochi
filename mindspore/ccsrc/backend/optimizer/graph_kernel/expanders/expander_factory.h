@@ -51,14 +51,10 @@ class OpExpanderFactory {
 
 class OpExpanderRegister {
  public:
-  OpExpanderRegister(const std::string &name, const OpExpanderFactory::RegFunc &func) : func_(func) {
+  OpExpanderRegister(const std::string &name, const OpExpanderFactory::RegFunc &func) {
     OpExpanderFactory::Instance().Register(name, func);
   }
   ~OpExpanderRegister() = default;
-
- private:
-  // for pclint-plus
-  OpExpanderFactory::RegFunc func_;
 };
 
 #define OP_EXPANDER_REGISTER(name, cls)                   \

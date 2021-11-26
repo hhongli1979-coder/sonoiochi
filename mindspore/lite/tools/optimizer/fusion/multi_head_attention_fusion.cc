@@ -25,6 +25,28 @@ const auto &p1 = std::placeholders::_1;
 const size_t kWeightShapeSize = 2;
 }  // namespace
 
+MultiHeadAttentionFusion::MultiHeadAttentionFusion(const string &name, bool multigraph)
+    : MultiplePatternProcessPass(name, multigraph) {
+  input_q_ = std::make_shared<Var>();
+  input_k_ = std::make_shared<Var>();
+  input_v_ = std::make_shared<Var>();
+
+  weight_q_ = std::make_shared<CondVar>(IsParamNode);
+  weight_k_ = std::make_shared<CondVar>(IsParamNode);
+  weight_v_ = std::make_shared<CondVar>(IsParamNode);
+  weight_o_ = std::make_shared<CondVar>(IsParamNode);
+
+  bias_q_ = std::make_shared<CondVar>(IsParamNode);
+  bias_k_ = std::make_shared<CondVar>(IsParamNode);
+  bias_v_ = std::make_shared<CondVar>(IsParamNode);
+  bias_o_ = std::make_shared<CondVar>(IsParamNode);
+
+  mask_ = std::make_shared<Var>();
+
+  reshape_k_ = std::make_shared<Var>();
+  reshape_v_ = std::make_shared<Var>();
+}
+
 namespace {
 VectorRef DefineEmbedding(const BaseRef &input, const BaseRef &weight, const BaseRef &bias) {
   auto is_matmul = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMul));
@@ -162,42 +184,6 @@ VectorRef DefineProcessOutputPattern(const BaseRef &input, const BaseRef &weight
 }
 }  // namespace
 
-bool MultiHeadAttentionFusion::Init() const {
-  input_q_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_q_ != nullptr, false);
-  input_k_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_k_ != nullptr, false);
-  input_v_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_v_ != nullptr, false);
-
-  weight_q_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(weight_q_ != nullptr, false);
-  weight_k_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(weight_k_ != nullptr, false);
-  weight_v_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(weight_v_ != nullptr, false);
-  weight_o_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(weight_o_ != nullptr, false);
-
-  bias_q_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bias_q_ != nullptr, false);
-  bias_k_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bias_k_ != nullptr, false);
-  bias_v_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bias_v_ != nullptr, false);
-  bias_o_ = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bias_o_ != nullptr, false);
-
-  mask_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mask_ != nullptr, false);
-
-  reshape_k_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_k_ != nullptr, false);
-  reshape_v_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_v_ != nullptr, false);
-  return true;
-}
-
 VectorRef MultiHeadAttentionFusion::DefineMPWithoutMaskPattern() const {
   auto is_param1 = std::make_shared<CondVar>(IsParamNode);
   MS_CHECK_TRUE_RET(is_param1 != nullptr, {});
@@ -229,10 +215,6 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithoutMaskPattern() const {
 
 std::unordered_map<std::string, VectorRef> MultiHeadAttentionFusion::DefinePatterns() const {
   std::unordered_map<std::string, VectorRef> patterns;
-  if (!Init()) {
-    MS_LOG(ERROR) << "initial member failed.";
-    return patterns;
-  }
   patterns[kMPAWithoutMaskPatternName] = DefineMPWithoutMaskPattern();
   patterns[kMPAWithMaskPatternName] = DefineMPWithMaskPattern();
   return patterns;
@@ -245,16 +227,16 @@ AnfNodePtr MultiHeadAttentionFusion::Process(const std::string &pattern_name, co
     return nullptr;
   }
   if (pattern_name == kMPAWithoutMaskPatternName) {
-    return CreateMultiHeadAttentionNode(func_graph, equiv, node->fullname_with_scope());
+    return CreateMultiHeadAttentionNode(func_graph, equiv, node->fullname_with_scope(), 0);
   } else if (pattern_name == kMPAWithMaskPatternName) {
-    return CreateMaskedMultiHeadAttentionNode(func_graph, equiv, node->fullname_with_scope());
+    return CreateMaskedMultiHeadAttentionNode(func_graph, equiv, node->fullname_with_scope(), 0);
   } else {
     return nullptr;
   }
 }
 
 CNodePtr MultiHeadAttentionFusion::CreateMultiHeadAttentionNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
-                                                                const std::string &base_name) const {
+                                                                const std::string &base_name, int var_offset) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   auto attention_prim = BuildAttentionPrim(equiv);
@@ -292,7 +274,7 @@ STATUS GetIntParameterData(const ParameterPtr &param_ptr, std::vector<int> *resu
     return RET_ERROR;
   }
   auto default_param = param_ptr->default_param();
-  if (default_param == nullptr || !utils::isa<tensor::TensorPtr>(default_param)) {
+  if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
     return RET_ERROR;
   }
@@ -349,8 +331,8 @@ std::shared_ptr<ops::Attention> MultiHeadAttentionFusion::BuildAttentionPrim(con
 }
 
 CNodePtr MultiHeadAttentionFusion::CreateMaskedMultiHeadAttentionNode(const FuncGraphPtr &func_graph,
-                                                                      const EquivPtr &equiv,
-                                                                      const string &base_name) const {
+                                                                      const EquivPtr &equiv, const string &base_name,
+                                                                      int var_offset) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   auto attention_prim = std::make_shared<ops::Attention>();

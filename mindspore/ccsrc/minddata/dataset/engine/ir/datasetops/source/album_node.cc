@@ -79,8 +79,8 @@ Status AlbumNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops)
 
   auto album_op = std::make_shared<AlbumOp>(num_workers_, dataset_dir_, connector_que_size_, decode_, extensions,
                                             std::move(schema), std::move(sampler_rt));
-  album_op->SetTotalRepeats(GetTotalRepeats());
-  album_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  album_op->set_total_repeats(GetTotalRepeats());
+  album_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(album_op);
   return Status::OK();
 }
@@ -164,7 +164,7 @@ Status AlbumNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode
   std::shared_ptr<DatasetCache> cache = nullptr;
   RETURN_IF_NOT_OK(DatasetCache::from_json(json_obj, &cache));
   *ds = std::make_shared<AlbumNode>(dataset_dir, data_schema, column_names, decode, sampler, cache);
-  (void)((*ds)->SetNumWorkers(json_obj["num_parallel_workers"]));
+  (*ds)->SetNumWorkers(json_obj["num_parallel_workers"]);
   return Status::OK();
 }
 #endif

@@ -1,17 +1,3 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
 import numpy as np
 import pytest
 
@@ -23,12 +9,11 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore import Tensor
 from mindspore.common.parameter import Parameter, ParameterTuple
-from tests.security_utils import security_off_wrap
 
 grad_all_list = C.GradOperation(get_all=True, get_by_list=True)
 grad_by_list = C.GradOperation(get_by_list=True)
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
 
 
 def test_load_grad():
@@ -132,7 +117,6 @@ def test_insert_gradient_of():
     print(grad_net(Tensor(input_data)))
 
 
-@security_off_wrap
 def test_user_defined_bprop():
     class UserDefinedNet(nn.Cell):
         def __init__(self):
@@ -167,7 +151,6 @@ def test_user_defined_bprop():
 
 
 # user defined bprop don't have the same size of parameters with primal's
-@security_off_wrap
 def test_user_defined_bad_bprop():
     class UserDefinedNet(nn.Cell):
         def __init__(self):
@@ -203,7 +186,6 @@ def test_user_defined_bad_bprop():
 
 
 # shoul compile success and Print in presented in the final function graph.
-@security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_unused_var():
     class UnusedVar(nn.Cell):
@@ -230,7 +212,6 @@ def test_unused_var():
 
 
 # shoul compile success and Print in presented in the final function graph.
-@security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_hof_unused_var():
     class UnusedVar(nn.Cell):
@@ -260,7 +241,6 @@ def test_hof_unused_var():
 
 
 # shoul compile success and Print in presented in the final function graph.
-@security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_partial_hof_unused_var():
     class UnusedVar(nn.Cell):

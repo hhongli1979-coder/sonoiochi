@@ -20,7 +20,7 @@
 #include <iomanip>
 #include <stdexcept>
 
-#include "utils/file_utils.h"
+#include "debug/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
@@ -177,7 +177,6 @@ int CsvOp::CsvParser::PutRow(int c) {
   Status s = rows_connector_->Add(worker_id_, std::move(cur_row_));
   if (s.IsError()) {
     err_message_ = s.ToString();
-    // if error type is interrupted, return error code -2
     if (s.StatusCode() == kMDInterrupted) return -2;
     return -1;
   }
@@ -230,12 +229,7 @@ int CsvOp::CsvParser::CountRows(int c) {
 
 Status CsvOp::CsvParser::InitCsvParser() {
   str_buf_.resize(CSV_BUFFER_SIZE);
-  InitSDL();
-  InitSD();
-  return Status::OK();
-}
 
-void CsvOp::CsvParser::InitSDL() {
   // State diagram for counting rows
   sdl = {// START_OF_FILE
          // |---------------------------------------|
@@ -296,9 +290,7 @@ void CsvOp::CsvParser::InitSDL() {
          {{State::END_OF_LINE, Message::MS_NORMAL}, {State::UNQUOTE, &CsvParser::NullFunc}},
          {{State::END_OF_LINE, Message::MS_QUOTE}, {State::QUOTE, &CsvParser::NullFunc}},
          {{State::END_OF_LINE, Message::MS_END_OF_LINE}, {State::END_OF_LINE, &CsvParser::NullFunc}}};
-}
 
-void CsvOp::CsvParser::InitSD() {
   // State diagram for CSV parser
   sd = {// START_OF_FILE
         // |-------------------------------------------------------------------|
@@ -450,6 +442,7 @@ void CsvOp::CsvParser::InitSD() {
           }}},
         {{State::END_OF_LINE, Message::MS_END_OF_LINE}, {State::END_OF_LINE, &CsvParser::NullFunc}},
         {{State::END_OF_LINE, Message::MS_END_OF_FILE}, {State::END_OF_FILE, &CsvParser::EndFile}}};
+  return Status::OK();
 }
 
 Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
@@ -458,16 +451,16 @@ Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t en
   csv_parser.SetStartOffset(start_offset);
   csv_parser.SetEndOffset(end_offset);
 
-  auto realpath = FileUtils::GetRealPath(file.data());
+  auto realpath = Common::GetRealPath(file);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, " + DatasetName() + " file get real path failed, path=" << file;
-    RETURN_STATUS_UNEXPECTED("Invalid file, " + DatasetName() + " file get real path failed, path=" + file);
+    MS_LOG(ERROR) << "Get real path failed, path=" << file;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file);
   }
 
   std::ifstream ifs;
   ifs.open(realpath.value(), std::ifstream::in);
   if (!ifs.is_open()) {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open " + DatasetName() + " file: " + file);
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open file: " + file);
   }
   if (column_name_list_.empty()) {
     std::string tmp;
@@ -482,7 +475,6 @@ Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t en
       int chr = ifs.get();
       int err = csv_parser.ProcessMessage(chr);
       if (err != 0) {
-        // if error code is -2, the returned error is interrupted
         if (err == -2) return Status(kMDInterrupted);
         RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse file: " + file + ": line " +
                                  std::to_string(csv_parser.GetTotalRows() + 1) +
@@ -511,8 +503,7 @@ void CsvOp::Print(std::ostream &out, bool show_all) const {
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
     out << "\nSample count: " << total_rows_ << "\nDevice id: " << device_id_ << "\nNumber of devices: " << num_devices_
-        << "\nShuffle files: " << ((shuffle_files_) ? "yes" : "no") << "\n"
-        << DatasetName(true) << " files list:\n";
+        << "\nShuffle files: " << ((shuffle_files_) ? "yes" : "no") << "\nCsv files list:\n";
     for (int i = 0; i < csv_files_list_.size(); ++i) {
       out << " " << csv_files_list_[i];
     }
@@ -581,9 +572,8 @@ Status CsvOp::CalculateNumRowsPerShard() {
       ss << " " << csv_files_list_[i];
     }
     std::string file_list = ss.str();
-    RETURN_STATUS_UNEXPECTED("Invalid data, " + DatasetName(true) +
-                             "Dataset API can't read the data file (interface mismatch or no data found). Check " +
-                             DatasetName() + " file path: " + file_list + ".");
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, data file may not suitable to read with CSVDataset API. Check file path: " + file_list + ".");
   }
 
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
@@ -595,13 +585,13 @@ int64_t CsvOp::CountTotalRows(const std::string &file) {
   CsvParser csv_parser(0, jagged_rows_connector_.get(), field_delim_, column_default_list_, file);
   Status rc = csv_parser.InitCsvParser();
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "[Internal ERROR], failed to initialize " + DatasetName(true) + " Parser. Error:" << rc;
+    MS_LOG(ERROR) << "Failed to initialize CSV Parser. Error:" << rc;
     return 0;
   }
 
-  auto realpath = FileUtils::GetRealPath(file.data());
+  auto realpath = Common::GetRealPath(file);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, " + DatasetName() + " file get real path failed, path=" << file;
+    MS_LOG(ERROR) << "Get real path failed, path=" << file;
     return 0;
   }
 
@@ -665,8 +655,7 @@ Status CsvOp::ComputeColMap() {
   // Set the column name mapping (base class field)
   if (column_name_id_map_.empty()) {
     if (!ColumnNameValidate()) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to obtain column name from input " + DatasetName() +
-                               " file list.");
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to obtain column name from input CSV file list.");
     }
 
     for (auto &csv_file : csv_files_list_) {
@@ -674,8 +663,8 @@ Status CsvOp::ComputeColMap() {
 
       /* Process exception if ERROR in column name solving*/
       if (!rc.IsOk()) {
-        MS_LOG(ERROR) << "Invalid file, fail to analyse column name map, path=" + csv_file;
-        RETURN_STATUS_UNEXPECTED("Invalid file, fail to analyse column name map, path=" + csv_file);
+        MS_LOG(ERROR) << "Fail to analyse column name map, invalid file: " + csv_file;
+        RETURN_STATUS_UNEXPECTED("Fail to analyse column name map, invalid file: " + csv_file);
       }
     }
   } else {
@@ -702,11 +691,10 @@ Status CsvOp::ColMapAnalyse(const std::string &csv_file_name) {
   if (column_name_list_.empty()) {
     // Actually we only deal with the first file, because the column name set in other files must remain the same
     if (!check_flag_) {
-      auto realpath = FileUtils::GetRealPath(csv_file_name.data());
+      auto realpath = Common::GetRealPath(csv_file_name);
       if (!realpath.has_value()) {
-        std::string err_msg = "Invalid file, " + DatasetName() + " file get real path failed, path=" + csv_file_name;
-        MS_LOG(ERROR) << err_msg;
-        RETURN_STATUS_UNEXPECTED(err_msg);
+        MS_LOG(ERROR) << "Get real path failed, path=" << csv_file_name;
+        RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + csv_file_name);
       }
 
       std::string line;
@@ -763,9 +751,9 @@ bool CsvOp::ColumnNameValidate() {
   std::string match_file;
 
   for (auto &csv_file : csv_files_list_) {
-    auto realpath = FileUtils::GetRealPath(csv_file.data());
+    auto realpath = Common::GetRealPath(csv_file);
     if (!realpath.has_value()) {
-      MS_LOG(ERROR) << "Invalid file, " + DatasetName() + " file get real path failed, path=" << csv_file;
+      MS_LOG(ERROR) << "Get real path failed, path=" << csv_file;
       return false;
     }
 
@@ -783,8 +771,8 @@ bool CsvOp::ColumnNameValidate() {
     } else {  // Case the other files
       if (col_names != record) {
         MS_LOG(ERROR)
-          << "Invalid parameter, every corresponding column name must be identical, either element or permutation. "
-          << "Invalid files are: " + match_file + " and " + csv_file;
+          << "Every corresponding column name must be identical, either element or permutation. Invalid files are: " +
+               match_file + " and " + csv_file;
         return false;
       }
     }

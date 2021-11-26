@@ -126,10 +126,6 @@ class CsvOp : public NonMappableLeafOp {
 
     int CatchException(int c);
 
-    void InitSDL();
-
-    void InitSD();
-
     int32_t worker_id_;
     JaggedConnector *rows_connector_;
     const char csv_field_delim_;
@@ -182,10 +178,6 @@ class CsvOp : public NonMappableLeafOp {
   /// Op name getter
   /// @return Name of the current Op
   std::string Name() const override { return "CsvOp"; }
-
-  // DatasetName name getter
-  // \return DatasetName of the current Op
-  virtual std::string DatasetName(bool upper = false) const { return upper ? "CSV" : "csv"; }
 
  private:
   // Parses a single row and puts the data into a tensor table.

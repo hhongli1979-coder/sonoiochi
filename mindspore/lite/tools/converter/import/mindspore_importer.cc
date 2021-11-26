@@ -21,7 +21,6 @@
 #include <vector>
 #include <regex>
 #include "tools/converter/parser/parser_utils.h"
-#include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/import/primitive_adjust.h"
 #include "tools/converter/import/mindir_adjust.h"
 #include "tools/converter/import/mindir_control_flow_adjust.h"
@@ -53,15 +52,6 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph, const
     MS_LOG(ERROR) << "MindIr adjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return RET_ERROR;
-  }
-  if (!flag.trainModel) {
-    auto cast_op_adjust = std::make_shared<CastOpAdjust>();
-    MS_CHECK_TRUE_MSG(cast_op_adjust != nullptr, RET_NULL_PTR, "cast_op_adjust is nullptr.");
-    if (!cast_op_adjust->Run(func_graph)) {
-      MS_LOG(ERROR) << "MindIr adjust cast operator failed.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-      return RET_ERROR;
-    }
   }
   auto mindir_control_flow_adjust = std::make_shared<MindIRControlFlowAdjust>();
   MS_CHECK_TRUE_MSG(mindir_control_flow_adjust != nullptr, RET_NULL_PTR, "mindir_control_flow_adjust is nullptr.");
@@ -118,7 +108,6 @@ STATUS MindsporeImporter::ProcessDependCnode(const CNodePtr &cnode) {
     return RET_NO_CHANGE;
   }
   auto depend_input = cnode->input(1);
-  MS_CHECK_TRUE_MSG(depend_input != nullptr, RET_ERROR, "depend_input is nullptr");
   if (utils::isa<CNodePtr>(depend_input)) {
     auto depend_input_cnode = utils::cast<CNodePtr>(depend_input);
     auto status = ProcessDependCnode(depend_input_cnode);
@@ -147,7 +136,6 @@ STATUS MindsporeImporter::GetFuncGraphOutputName(const CNodePtr &return_node) {
       if (opt::CheckPrimitiveType(output_node, prim::kPrimMakeTuple)) {
         for (size_t j = 0; j < output_cnode->inputs().size(); j++) {
           auto tuple_input = output_cnode->input(j);
-          MS_CHECK_TRUE_MSG(tuple_input != nullptr, RET_ERROR, "tuple_input is nullptr");
           if (!utils::isa<CNodePtr>(tuple_input)) {
             continue;
           }
@@ -175,7 +163,6 @@ STATUS MindsporeImporter::GetFuncGraphOutputName(const CNodePtr &return_node) {
 }
 
 STATUS MindsporeImporter::RemoveUnusedGraphInput(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr");
   std::map<AnfNodePtr, bool> graph_input_map;
   for (auto &input : func_graph->get_inputs()) {
     graph_input_map[input] = false;
@@ -232,10 +219,8 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const converter::Flags &flag) {
     MS_LOG(ERROR) << "RemoveUnusedGraphInput failed.";
     return nullptr;
   }
-  status = CommonAnfAdjust(func_graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "AdjustForAnf failed.";
-    return nullptr;
+  for (auto input : func_graph->get_inputs()) {
+    ConverterContext::GetInstance()->AddGraphInputTensorNames(input->fullname_with_scope());
   }
   status = GetFuncGraphOutputName(func_graph->get_return());
   if (status != RET_OK) {

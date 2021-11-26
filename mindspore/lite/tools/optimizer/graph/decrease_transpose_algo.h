@@ -26,7 +26,6 @@
 #include "utils/utils.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/format_utils.h"
-#include "tools/optimizer/format/delete_redundant_transpose.h"
 #include "tools/optimizer/graph/transpose_strategy.h"
 
 using mindspore::converter::FmkType;
@@ -37,12 +36,18 @@ class DecreaseTransposeAlgo : public Pass {
   explicit DecreaseTransposeAlgo(FmkType fmk_type = FmkType::kFmkTypeMs, bool train_flag = false)
       : Pass("DecreaseTransposeAlgo"), fmk_type_(fmk_type), train_flag_(train_flag) {}
   ~DecreaseTransposeAlgo() override = default;
+  void Init(FmkType fmk_type, bool train_flag) {
+    fmk_type_ = fmk_type;
+    train_flag_ = train_flag;
+    node_infer_shape_.Init(fmk_type, train_flag);
+    transpose_strategy_.Init(fmk_type, train_flag);
+  }
   bool Run(const FuncGraphPtr &func_graph) override;
 
  private:
   STATUS InsertPostTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
   STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm);
-  STATUS GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> perm, bool before,
+  STATUS GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<int> perm, bool before,
                      size_t index = 0);
   bool RunDoFixFormat(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   bool DoFixFormat(const FuncGraphPtr &func_graph);
@@ -53,16 +58,15 @@ class DecreaseTransposeAlgo : public Pass {
   STATUS HandleGraphMultiNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                               std::set<CNodePtr> *visit_transposes);
   STATUS InsertPreTransNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, TransTypePair *trans_insert_info);
-  int SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
-  int ResetSubGraphInput();
-  int SetSubGraphOutput(const FuncGraphPtr &sub_graph);
-  int SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
-  int ModifyCNodeFormat(const CNodePtr &cnode, FormatTransNodeType pre_trans_type);
+  void SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
+  void ResetSubGraphInput();
+  void SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
+  void SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraphPtr &sub_graph);
+  void ModifyCNodeFormat(const CNodePtr &cnode, FormatTransNodeType pre_trans_type);
   FmkType fmk_type_{converter::kFmkTypeMs};
   bool train_flag_{false};
   NodeInferShape node_infer_shape_;
   TransposeStrategy transpose_strategy_;
-  DeleteRedundantTranspose delete_redundant_transpose_;
   std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> sub_inputs_map_;
 };
 }  // namespace opt

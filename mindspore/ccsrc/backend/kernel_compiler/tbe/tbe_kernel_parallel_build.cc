@@ -48,8 +48,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
       offline_tune[j] = tolower(offline_tune[j]);
     }
     if (!(offline_tune == "true" || offline_tune == "false")) {
-      MS_LOG(ERROR) << "Invalid environment variable 'ENABLE_TUNE_DUMP', it should be 'true' or 'false', but got "
-                    << tune_mode;
+      MS_LOG(ERROR) << "The value of ENABLE_TUNE_DUMP must be 'true' or 'false'";
       return false;
     }
   }
@@ -69,7 +68,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     // get size
     std::vector<size_t> input_size_list;
     std::vector<size_t> output_size_list;
-    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list);
+    (void)TbeKernelBuild::GetIOSize(kernel_json, &input_size_list, &output_size_list, anf_node);
     // search cache
     const std::string &json_name = creator.json_name();
     if (build_manger->SearchInCache(json_name, input_size_list, output_size_list, anf_node.get()) &&
@@ -119,7 +118,6 @@ void ParallelBuildManager::SavePreBuildTaskInfo(int32_t task_id, const AnfNodePt
   } else {
     task_info.processor = tbe::GetProcessor(anf_node);
   }
-  task_info.scope_id = 0;
   pre_build_task_map_[task_id] = task_info;
 }
 
@@ -253,7 +251,6 @@ bool ParallelBuildManager::GenSameOpKernelMod() const {
 }
 
 bool ParallelBuildManager::GenSameFusionOpKernelMod(std::map<int64_t, KernelModPtr> *kernel_mode_ret) const {
-  MS_EXCEPTION_IF_NULL(kernel_mode_ret);
   bool ret = true;
   for (const auto &task_info : same_op_list_) {
     auto kernel_pack = TbeUtils::SearchCache(task_info.json_name);

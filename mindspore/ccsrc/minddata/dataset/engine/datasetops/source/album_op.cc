@@ -73,9 +73,9 @@ Status AlbumOp::PrescanEntry() {
   while (dirItr->HasNext()) {
     Path file = dirItr->Next();
     if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
-      (void)image_rows_.push_back(file.ToString().substr(dirname_offset_));
+      (void)image_rows_.push_back(file.toString().substr(dirname_offset_));
     } else {
-      MS_LOG(INFO) << "Album operator unsupported file found: " << file.ToString()
+      MS_LOG(INFO) << "Album operator unsupported file found: " << file.toString()
                    << ", extension: " << file.Extension() << ".";
     }
   }
@@ -84,9 +84,8 @@ Status AlbumOp::PrescanEntry() {
   num_rows_ = image_rows_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, AlbumDataset API can't read the data file (interface mismatch or no data found). "
-      "Check file path:" +
-      folder_path_ + ".");
+      "Invalid data, data file may not be suitable to read with AlbumDataset API. Check file path:" + folder_path_ +
+      ".");
   }
   return Status::OK();
 }
@@ -95,10 +94,6 @@ Status AlbumOp::PrescanEntry() {
 // Optimization: Could take in a tensor
 // This function does not return status because we want to just skip bad input, not crash
 bool AlbumOp::CheckImageType(const std::string &file_name, bool *valid) {
-  if (valid == nullptr) {
-    MS_LOG(ERROR) << "Album parameter can't be nullptr.";
-    return false;
-  }
   std::ifstream file_handle;
   constexpr int read_num = 3;
   *valid = false;
@@ -339,7 +334,6 @@ Status AlbumOp::LoadTensorRow(row_id_type row_id, TensorRow *row) {
 
       // loop over each column descriptor, this can optimized by switch cases
       for (int32_t i = 0; i < columns; i++) {
-        file_handle.close();
         RETURN_IF_NOT_OK(loadColumnData(file, i, js, row));
       }
     } catch (const std::exception &err) {
@@ -393,13 +387,13 @@ Status AlbumOp::loadColumnData(const std::string &file, int32_t index, nlohmann:
     return LoadFloatArrayTensor(column_value, i, row);
   }
   // int value
-  bool judge_int =
-    (data_schema_->Column(i).Type() == DataType::DE_INT64) || (data_schema_->Column(i).Type() == DataType::DE_INT32);
-  if (!is_array && judge_int) {
+  if (!is_array &&
+      (data_schema_->Column(i).Type() == DataType::DE_INT64 || data_schema_->Column(i).Type() == DataType::DE_INT32)) {
     return LoadIntTensor(column_value, i, row);
   }
   // int array
-  if (is_array && judge_int) {
+  if (is_array &&
+      (data_schema_->Column(i).Type() == DataType::DE_INT64 || data_schema_->Column(i).Type() == DataType::DE_INT32)) {
     return LoadIntArrayTensor(column_value, i, row);
   } else {
     MS_LOG(WARNING) << "Value type for column: " << data_schema_->Column(i).Name() << " is not supported.";
@@ -454,9 +448,7 @@ Status AlbumOp::ComputeColMap() {
 }
 
 Status AlbumOp::GetNextRowPullMode(TensorRow *const row) {
-  if (image_rows_.empty()) {
-    RETURN_IF_NOT_OK(PrescanEntry());
-  }
+  if (image_rows_.empty()) RETURN_IF_NOT_OK(PrescanEntry());
   if (sample_ids_ == nullptr) {
     RETURN_IF_NOT_OK(this->InitSampler());
     TensorRow sample_row;

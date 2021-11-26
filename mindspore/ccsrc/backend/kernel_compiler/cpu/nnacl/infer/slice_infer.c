@@ -86,20 +86,14 @@ int SliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   param->param_length_ = (int)(input->shape_size_);
   output->shape_size_ = input->shape_size_;
 
-  ret = InitBeginAndSizeParam(inputs, param);
-  if (ret != NNACL_OK) {
-    return ret;
+  if (InitBeginAndSizeParam(inputs, param) != NNACL_OK) {
+    return NNACL_ERR;
   }
 
   /* infer output shape information */
   int begin[MAX_SHAPE_SIZE];
   int size[MAX_SHAPE_SIZE];
   for (int32_t i = 0; i < param->param_length_; ++i) {
-    if (param->axis_[i] < 0) {
-      MS_CHECK_INT_ADD_NOT_OVERFLOW(param->axis_[i], (int)input->shape_size_, NNACL_PARAM_INVALID);
-      param->axis_[i] += (int)input->shape_size_;
-    }
-    MS_CHECK_TRUE_RET(param->axis_[i] >= 0 && param->axis_[i] < param->param_length_, NNACL_PARAM_INVALID);
     begin[param->axis_[i]] = param->begin_[i];
     size[param->axis_[i]] = param->size_[i];
   }
@@ -111,7 +105,7 @@ int SliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
     if (begin[i] < 0) {
       return NNACL_PARAM_INVALID;
     }
-    if (input->shape_[i] < begin[i]) {
+    if (input->shape_[i] <= begin[i]) {
       return NNACL_PARAM_INVALID;
     }
     if (size[i] > (input->shape_[i] - begin[i])) {

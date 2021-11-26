@@ -56,15 +56,11 @@ int FullconnectionFP16CPUKernel::Init() {
   row_tile_ = C12NUM;
 #endif
   params_->batch = 1;
-  a_offset_.resize(params_->batch, 0);
-  b_offset_.resize(params_->batch, 0);
-  a_batch_ = 1;
-  b_batch_ = 1;
   params_->a_transpose_ = false;
   params_->b_transpose_ = true;
 
-  params_->a_const_ = (in_tensors_[0]->data() != nullptr);
-  params_->b_const_ = (in_tensors_[1]->data() != nullptr);
+  params_->a_const_ = (in_tensors_[0]->data_c() != nullptr);
+  params_->b_const_ = (in_tensors_[1]->data_c() != nullptr);
   if (params_->a_const_ == true) {
     InitAShape();
   }

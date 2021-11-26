@@ -19,10 +19,8 @@
 #include <runtime/rt.h>
 #include "backend/kernel_compiler/task_stream.h"
 #include "utils/ms_utils.h"
-#ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
@@ -44,16 +42,14 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
 #ifdef ENABLE_DUMP_IR
   string task_info_name = "task_info_graph." + std::to_string(graph_id);
   (void)mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
+#endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-#ifndef ENABLE_SECURITY
     std::string file_path = GetSaveGraphsPathName("task_info_graph_" + std::to_string(graph_id) + ".ir");
     DumpTaskInfo(file_path);
-#endif
   }
-#endif
   return true;
 }
 
@@ -158,7 +154,6 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   if ((op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, anf_node_ptr)) {
     MS_LOG(INFO) << "Skip task generation for NonTask op " << anf_node_ptr->fullname_with_scope();
     auto debug_info = std::make_shared<TaskDebugInfo>();
-    MS_EXCEPTION_IF_NULL(debug_info);
     debug_info->op_name_ = anf_node_ptr->fullname_with_scope() + "-NonTask";
     debug_info->task_num_ = 0;
     task_debug_info_list_.push_back(debug_info);
@@ -181,12 +176,10 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
       auto real_input_index = AnfAlgo::GetRealInputIndex(anf_node_ptr, i);
       auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, real_input_index);
       AddressPtr input = std::make_shared<Address>();
-      MS_EXCEPTION_IF_NULL(input);
       input->addr = device_address->ptr_;
       input->size = device_address->size_;
 
       auto prenode_with_index = AnfAlgo::GetPrevNodeOutput(anf_node_ptr, i);
-      MS_EXCEPTION_IF_NULL(prenode_with_index.first);
       if (AnfAlgo::IsRealCNodeKernel(prenode_with_index.first)) {
         if ((AnfAlgo::GetCNodeName(prenode_with_index.first) == kSplitOpName ||
              AnfAlgo::GetCNodeName(prenode_with_index.first) == kSplitVOpName) &&
@@ -195,7 +188,6 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
           // when op A -> split(NonTask) -> op B, op B's input addr is split's input0's addr + offset
           // offset is split's output index * split's output size
           auto split_input0_device_address = AnfAlgo::GetPrevNodeOutputAddr(prenode_with_index.first, 0);
-          MS_EXCEPTION_IF_NULL(split_input0_device_address);
           input->addr =
             static_cast<uint8_t *>(split_input0_device_address->ptr_) + (prenode_with_index.second * input->size);
           MS_LOG(INFO) << "Change " << anf_node_ptr->fullname_with_scope() << "'s input " << i << " address to "
@@ -235,11 +227,6 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
     ascend_kernel_mod->GenTask(kernel_inputs, kernel_workspaces, kernel_outputs, stream_id);
   task_info_list->insert(task_info_list->end(), task_info_ptrs.begin(), task_info_ptrs.end());
   auto debug_info = std::make_shared<TaskDebugInfo>();
-  MS_EXCEPTION_IF_NULL(debug_info);
-  if (task_info_ptrs.empty()) {
-    MS_LOG(ERROR) << "Empty task_info_ptrs.";
-    return false;
-  }
   debug_info->op_name_ = anf_node_ptr->fullname_with_scope();
   debug_info->task_num_ = task_info_ptrs.size();
   debug_info->stream_id_ = task_info_ptrs[0]->stream_id();
@@ -273,12 +260,10 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
     current_op_index++;
   }
 
-#ifndef ENABLE_SECURITY
   ProfilingUtils::SetGraphKernelName(graph_id, kernel_name_list);
   if (ProfilingManager::GetInstance().IsProfiling()) {
     ProfilingUtils::SetGraphProfilingCNode(graph_id, profiling_cnode_list);
   }
-#endif
 
   return true;
 }
@@ -347,7 +332,6 @@ void TaskGenerator::SaveTaskDebugInfoToFile(const std::string &real_filename,
 
   size_t index = 0;
   for (auto &task_debug_info : task_debug_info_list) {
-    MS_EXCEPTION_IF_NULL(task_debug_info);
     fout << "op_name:" << task_debug_info->op_name_ << "\n"
          << "task_index:" << index << "\t"
          << "task_num:" << task_debug_info->task_num_ << "\t"
@@ -355,28 +339,25 @@ void TaskGenerator::SaveTaskDebugInfoToFile(const std::string &real_filename,
          << "task0_type:" << task_debug_info->type_ << "\t"
          << "task0_dump_flag:" << task_debug_info->dump_flag_ << "\n";
     index++;
-    if (!task_debug_info->input_addrs_.empty()) {
+    if (task_debug_info->input_addrs_.size()) {
       fout << "input address:";
       for (auto &input : task_debug_info->input_addrs_) {
-        MS_EXCEPTION_IF_NULL(input);
         fout << input->addr << "(" << input->size << ")\t";
       }
       fout << "\n";
     }
 
-    if (!task_debug_info->output_addrs_.empty()) {
+    if (task_debug_info->output_addrs_.size()) {
       fout << "output address:";
       for (auto &output : task_debug_info->output_addrs_) {
-        MS_EXCEPTION_IF_NULL(output);
         fout << output->addr << "(" << output->size << ")\t";
       }
       fout << "\n";
     }
 
-    if (!task_debug_info->workspace_addrs_.empty()) {
+    if (task_debug_info->workspace_addrs_.size()) {
       fout << "workspace address:";
       for (auto &workspace : task_debug_info->workspace_addrs_) {
-        MS_EXCEPTION_IF_NULL(workspace);
         fout << workspace->addr << "(" << workspace->size << ")\t";
       }
       fout << "\n";

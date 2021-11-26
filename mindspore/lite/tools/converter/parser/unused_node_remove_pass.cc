@@ -20,12 +20,8 @@
 
 namespace mindspore::opt {
 
-STATUS UnusedNodeRemovePass::ProcessGraph(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *has_visited) {
+STATUS UnusedNodeRemovePass::ProcessGraph(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  if (has_visited->find(func_graph) != has_visited->end()) {
-    return lite::RET_OK;
-  }
-  has_visited->insert(func_graph);
   auto return_node = func_graph->get_return();
   if (return_node == nullptr) {
     return RET_OK;
@@ -49,7 +45,7 @@ STATUS UnusedNodeRemovePass::ProcessGraph(const FuncGraphPtr &func_graph, std::s
     if (utils::isa<ValueNode>(node) && GetValueNode<FuncGraphPtr>(node) != nullptr) {
       auto sub_graph = GetValueNode<FuncGraphPtr>(node);
       MS_ASSERT(sub_graph != nullptr);
-      auto status = ProcessGraph(sub_graph, has_visited);
+      auto status = ProcessGraph(sub_graph);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "process sub graph failed";
         return RET_ERROR;
@@ -69,8 +65,7 @@ STATUS UnusedNodeRemovePass::ProcessGraph(const FuncGraphPtr &func_graph, std::s
 
 bool UnusedNodeRemovePass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  std::set<FuncGraphPtr> has_visited;
-  auto status = ProcessGraph(func_graph, &has_visited);
+  auto status = ProcessGraph(func_graph);
   return status == RET_OK;
 }
 }  // namespace mindspore::opt

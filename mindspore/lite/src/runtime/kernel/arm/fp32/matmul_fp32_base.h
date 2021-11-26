@@ -21,7 +21,6 @@
 #include "src/inner_kernel.h"
 #include "nnacl/matmul_parameter.h"
 #include "include/errorcode.h"
-#include "src/common/common.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -53,7 +52,6 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   void FreeBiasBuf();
   int InitBiasData();
   void InitParameter();
-  void init_global_variable();
 
  private:
   void ResizeParameter();
@@ -67,10 +65,6 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   MatMulParameter *params_ = nullptr;
   float *a_pack_ptr_ = nullptr;
   float *b_pack_ptr_ = nullptr;
-  int a_batch_ = 1;
-  int b_batch_ = 1;
-  std::vector<int> a_offset_;
-  std::vector<int> b_offset_;
 
  private:
   int col_tile_ = 0;

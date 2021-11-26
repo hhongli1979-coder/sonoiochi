@@ -17,6 +17,7 @@ approvers:
 - john_tzanakakis
 - jpc_chenjianping
 - kingxian
+- leonwanghui
 - liangchenghui
 - lilongfei15
 - limingqi107
@@ -45,8 +46,6 @@ approvers:
 - zlq2020
 - zqstar
 - yao_yf
-- dayschan
-- liangxhao
 reviewers:
 - nicholas_yhr
 - liubuyu

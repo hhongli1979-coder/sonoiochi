@@ -15,8 +15,15 @@
  */
 #include "backend/optimizer/graph_kernel/model/lite_graph.h"
 
+#include <memory>
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <unordered_map>
 #include <set>
 #include <utility>
+#include <string>
+#include <iostream>
 
 #include "backend/optimizer/graph_kernel/model/node.h"
 #include "backend/optimizer/graph_kernel/model/op_node.h"
@@ -51,7 +58,7 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
   std::function<void(NodePtr)> dfs;
   std::set<NodePtr> visited;
   dfs = [&dfs, &outdegrees, &visited](const NodePtr &node) {
-    (void)visited.insert(node);
+    visited.insert(node);
     for (auto &input : node->inputs()) {
       if (input->NodeType() == NType::Primitive) {
         ++outdegrees[input];
@@ -74,7 +81,7 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
       --outdegrees[input];
       if (outdegrees[input] == 0) {
         stack.push_back(input);
-        (void)outdegrees.erase(input);
+        outdegrees.erase(input);
       }
     }
   }

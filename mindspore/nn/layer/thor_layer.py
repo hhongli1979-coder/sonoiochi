@@ -92,24 +92,19 @@ class DenseThor(Cell):
         """Initialize DenseThor."""
         super(DenseThor, self).__init__()
         self.thor = True
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The dim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
-                                 f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
+                raise ValueError("Weight init shape error.")
         self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
         self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The dim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
+                    raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
             self.bias_add = P.BiasAdd()
 
@@ -202,8 +197,8 @@ class _ConvThor(Cell):
                  padding, dilation, group, has_bias, weight_init, bias_init, transposed=False):
         """Initialize _ConvThor."""
         super(_ConvThor, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
@@ -216,28 +211,27 @@ class _ConvThor(Cell):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), but got "
-                            f"{type(padding).__name__}.")
+            raise TypeError("padding type must be int or tuple(int) cannot be {}!".format(type(padding)))
 
         self.dilation = dilation
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(group)
         self.has_bias = has_bias
         self.__validate_kernel_size(kernel_size)
         self.__validate_stride(stride)
         self.__validate_dilation(dilation)
         if in_channels % group != 0:
-            raise ValueError(f"For '{self.cls_name}', the 'in_channels' must be divisible by 'group', but got "
-                             f"'in_channels': {in_channels} and 'group': {group}.")
+            raise ValueError("Attr 'in_channels' of 'Conv2DThor' Op must be divisible by "
+                             "attr 'group' of 'Conv2DThor' Op.")
         if out_channels % group != 0:
-            raise ValueError(f"For '{self.cls_name}', the 'out_channels' must be divisible by 'group', but got "
-                             f"'out_channels': {out_channels} and 'group': {group}.")
+            raise ValueError("Attr 'out_channels' of 'Conv2DThor' Op must be divisible by "
+                             "attr 'group' of 'Conv2DThor' Op.")
         if not transposed:
             shape = [out_channels, in_channels // group, *kernel_size]
         else:
             shape = [in_channels, out_channels // group, *kernel_size]
         self.weight = Parameter(initializer(weight_init, shape), name='weight')
 
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
         else:
             if self.bias_init != 'zeros':
@@ -249,22 +243,22 @@ class _ConvThor(Cell):
         if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
                 isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
                 kernel_size[0] < 1 or kernel_size[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'kernel_size' should be int or tuple and "
-                             f"equal to or greater than 1, but got 'kernel_size': {kernel_size}.")
+            raise ValueError("Attr 'kernel_size' of 'Conv2D' Op passed "
+                             + str(self.kernel_size) + ", should be a int or tuple and equal to or greater than 1.")
 
     def __validate_stride(self, stride):
         """validate stride."""
         if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or \
                 isinstance(stride[0], bool) or isinstance(stride[1], bool) or stride[0] < 1 or stride[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'stride' should be int or tuple and "
-                             f"equal to or greater than 1, but got 'stride': {stride}.")
+            raise ValueError("Attr 'stride' of 'Conv2D' Op passed "
+                             + str(self.stride) + ", should be a int or tuple and equal to or greater than 1.")
 
     def __validate_dilation(self, dilation):
         """validate dilation."""
         if (not isinstance(dilation[0], int)) or (not isinstance(dilation[1], int)) or \
                 isinstance(dilation[0], bool) or isinstance(dilation[1], bool) or dilation[0] < 1 or dilation[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'dilation' should be int or tuple and "
-                             f"equal to or greater than 1, but got 'dilation': {dilation}.")
+            raise ValueError("Attr 'dilation' of 'Conv2D' Op passed "
+                             + str(self.dilation) + ", should be a int or tuple and equal to or greater than 1.")
 
 
 class Conv2dThor(_ConvThor):
@@ -426,8 +420,8 @@ class Conv2dThor(_ConvThor):
         """Initialize depthwise conv2d op"""
         if context.get_context("device_target") == "Ascend" and self.group > 1:
             self.dilation = self._dilation
-            Validator.check_int('group', self.group, self.in_channels, Rel.EQ, self.cls_name)
-            Validator.check_int('group', self.group, self.out_channels, Rel.EQ, self.cls_name)
+            Validator.check_integer('group', self.group, self.in_channels, Rel.EQ)
+            Validator.check_integer('group', self.group, self.out_channels, Rel.EQ)
             self.conv2d = P.DepthwiseConv2dNative(channel_multiplier=1,
                                                   kernel_size=self.kernel_size,
                                                   pad_mode=self.pad_mode,
@@ -722,19 +716,18 @@ class EmbeddingLookupThor(Cell):
                  max_norm=None, sparse=True, vocab_cache_size=0):
         super(EmbeddingLookupThor, self).__init__()
         Validator.check_value_type('sparse', sparse, [bool], self.cls_name)
-        self.vocab_size = Validator.check_positive_int(vocab_size, 'vocab_size', self.cls_name)
-        self.vocab_cache_size = Validator.check_non_negative_int(vocab_cache_size, 'vocab_cache_size', self.cls_name)
+        self.vocab_size = Validator.check_positive_int(vocab_size, 'vocab_size')
+        self.vocab_cache_size = Validator.check_non_negative_int(vocab_cache_size, 'vocab_cache_size')
         self.target = target
         self.sparse = sparse
         self.cache_enable = self.vocab_cache_size > 0
         self.forward_unique = False
         self.dtype = mstype.float16
         if target not in ('CPU', 'DEVICE'):
-            raise ValueError(f"For '{self.cls_name}', the 'target' should be one of values in ('CPU', 'DEVICE'), "
-                             f"but got {target}.")
+            raise ValueError('Attr \'target\' of \'EmbeddingLookup\' Op passed '
+                             + str(target) + ', should be one of values in \'CPU\', \'DEVICE\'.')
         if not sparse and target == 'CPU':
-            raise ValueError(f"For '{self.cls_name}', embedding_lookup must be sparse when 'target' is CPU, but got "
-                             f"'sparse': {sparse}, 'target': {target}.")
+            raise ValueError('When target is CPU, embedding_lookup must be sparse.')
         if sparse:
             self.gatherv2 = P.SparseGatherV2()
         else:
@@ -743,7 +736,7 @@ class EmbeddingLookupThor(Cell):
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
             self._process_vocab_cache(slice_mode)
-        self.embedding_size = Validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
+        self.embedding_size = Validator.check_positive_int(embedding_size, 'embedding_size')
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size],
                                                      mstype.float16), name='embedding_table')
         parallel_mode = _get_parallel_mode()
@@ -762,11 +755,9 @@ class EmbeddingLookupThor(Cell):
         indices_shape_size = 2
         if slice_mode == "field_slice" and is_auto_parallel:
             if not manual_shapes:
-                raise ValueError(f"For '{self.cls_name}', the 'manual_shapes' should not be none "
-                                 f"when 'slice_mode' is 'field_slice'.")
+                raise ValueError("in slice field mode, the manual_shapes should not be none")
             if not isinstance(manual_shapes, tuple):
-                raise TypeError(f"For '{self.cls_name}', the type of 'manual_shapes' must be tuple(int), but got "
-                                f"type {type(manual_shapes).__name__}.")
+                raise TypeError("manual_shapes type must be tuple(int) cannot be {}!".format(type(manual_shapes)))
             for dim in manual_shapes:
                 Validator.check_positive_int(dim, 'manual shape dim', self.cls_name)
             self.gatherv2.add_prim_attr("manual_split", manual_shapes)
@@ -798,13 +789,11 @@ class EmbeddingLookupThor(Cell):
             self.embeddinglookup.shard(((1, 1), indices_strategy))
         else:
             if is_auto_parallel:
-                raise ValueError(f"For '{self.cls_name}', the 'slice_mode' should be one of values in "
-                                 f"['field_slice', 'table_row_slice', 'table_column_slice', 'batch_slice'], "
-                                 f"but got 'slice_mode': {slice_mode}")
+                raise ValueError("slice_mode should support mode in nn.EmbeddingLookup, but get "
+                                 + str(slice_mode))
         if self.cache_enable and not enable_ps:
             if parallel_mode != ParallelMode.STAND_ALONE:
-                raise ValueError(f"For '{self.cls_name}', the 'parallel_mode' should be equal to "
-                                 f"'ParallelMode.STAND_ALONE', but got {parallel_mode}.")
+                raise ValueError("parallel mode haven't supported cache enable yet.")
             self._set_cache_enable()
         self.embedding_table.unique = self.forward_unique
         self.max_norm = max_norm
@@ -845,14 +834,11 @@ class EmbeddingLookupThor(Cell):
     def _set_cache_enable(self):
         """EmbeddingLookup cache check for not ps env, which is only support 'ascend'."""
         if self.target != 'DEVICE':
-            raise ValueError(f"For '{self.cls_name}', the configuration of 'vocab_cache_size' is valid "
-                             f"only when 'target' is 'DEVICE', but got 'target': {self.target}.")
+            raise ValueError("The configuration of 'vocab_cache_size' is valid only in 'DEVICE' target.")
         if not self.sparse:
-            raise ValueError(f"For '{self.cls_name}', the configuration of 'vocab_cache_size' is valid "
-                             f"only when 'sparse' is true, but got 'sparse': {self.sparse}.")
+            raise ValueError("The configuration of 'vocab_cache_size' is valid only 'sparse' is true.")
         if context.get_context("device_target") != 'Ascend':
-            raise ValueError(f"For '{self.cls_name}', the configuration of 'vocab_cache_size' is valid "
-                             f"only when 'device_target' is 'Ascend', but got {context.get_context('device_target')}.")
+            raise ValueError("The configuration of 'vocab_cache_size' is valid only in 'ascend'.")
 
         logger.info("EmbeddingLookup cache enable takes effect.")
         self.forward_unique = True
@@ -883,18 +869,17 @@ class EmbeddingLookupThor(Cell):
                 rank_id = get_rank()
                 full_batch = _get_full_batch()
                 if rank_size > 1 and not (full_batch and slice_mode == "table_row_slice"):
-                    raise ValueError(f"For '{self.cls_name}', the embeddingLookup cache of parameter server parallel "
-                                     f"only be used in 'full_batch' and 'table_row_slice' parallel strategy, but got "
-                                     f"'full_batch': {full_batch}, 'slice_mode': {slice_mode}.")
+                    raise ValueError("The embeddingLookup cache of parameter server parallel only be used "
+                                     "in 'full_batch' and 'table_row_slice' parallel strategy.")
                 self.vocab_cache_size = self.vocab_cache_size * rank_size
                 _set_rank_id(rank_id)
             self.cache_enable = True
             if _is_role_worker():
                 self.vocab_size = self.vocab_cache_size
                 if context.get_context("enable_sparse") != self.sparse:
-                    raise ValueError(f"For '{self.cls_name}', the 'sparse' must be equal to the 'enable_sparse' "
-                                     f"in context setting in parameter server cache mode, but got 'sparse': "
-                                     f"{self.sparse}, 'enable_sparse': {context.get_context('enable_sparse')}.")
+                    raise ValueError("The value of parameter 'sparse' must be same for all EmbeddingLookup "
+                                     "kernels and equal the value of 'enable_sparse' in context setting in "
+                                     "parameter server cache mode")
 
     def _set_voacb_cache_enable_for_ps(self, vocab_cache_size, embedding_size, vocab_size):
         """PS embeddingLookup cache enable set."""

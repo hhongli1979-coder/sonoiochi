@@ -33,7 +33,7 @@ namespace {
 constexpr int kStackStep = 64;
 }  // namespace
 
-static int GetCopyNum(const std::vector<int> &in_shape, int axis, int n_dim) {
+static inline int GetCopyNum(const std::vector<int> &in_shape, int axis, int n_dim) {
   int copy_num = 1;
   if (axis > 0) {
     for (int j = n_dim - 1; j > axis - 1; j--) {
@@ -82,7 +82,7 @@ int StackBaseCPUKernel::Init() {
 }
 
 int StackBaseCPUKernel::Execute(int task_id) {
-  auto output_data = reinterpret_cast<void *>(out_tensors_.at(0)->data());
+  auto output_data = reinterpret_cast<void *>(out_tensors_.at(0)->data_c());
   if (output_data == nullptr) {
     return RET_NULL_PTR;
   }
@@ -116,7 +116,7 @@ int StackBaseCPUKernel::Run() {
     return RET_ERROR;
   }
   for (size_t j = 0; j < inputs_num; ++j) {
-    auto input_data = reinterpret_cast<void *>(in_tensors_.at(j)->data());
+    auto input_data = reinterpret_cast<void *>(in_tensors_.at(j)->data_c());
     if (input_data == nullptr) {
       return RET_NULL_PTR;
     }

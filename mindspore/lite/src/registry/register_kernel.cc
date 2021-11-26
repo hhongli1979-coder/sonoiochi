@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace registry {
 Status RegisterKernel::RegCustomKernel(const std::string &arch, const std::string &provider, DataType data_type,
-                                       const std::string &type, const CreateKernel creator) {
+                                       const std::string &type, CreateKernel creator) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   return RegistryKernelImpl::GetInstance()->RegCustomKernel(arch, provider, data_type, type, creator);
 #else
@@ -33,7 +33,7 @@ Status RegisterKernel::RegCustomKernel(const std::string &arch, const std::strin
 }
 
 Status RegisterKernel::RegKernel(const std::string &arch, const std::string &provider, DataType data_type, int op_type,
-                                 const CreateKernel creator) {
+                                 CreateKernel creator) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   return RegistryKernelImpl::GetInstance()->RegKernel(arch, provider, data_type, op_type, creator);
 #else
@@ -44,9 +44,6 @@ Status RegisterKernel::RegKernel(const std::string &arch, const std::string &pro
 
 CreateKernel RegisterKernel::GetCreator(const schema::Primitive *primitive, KernelDesc *desc) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-  if (desc == nullptr || primitive == nullptr) {
-    return nullptr;
-  }
   return RegistryKernelImpl::GetInstance()->GetProviderCreator(primitive, desc);
 #else
   MS_LOG(ERROR) << unsupport_custom_kernel_register_log;

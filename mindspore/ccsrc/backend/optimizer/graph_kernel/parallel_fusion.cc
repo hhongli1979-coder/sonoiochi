@@ -388,7 +388,7 @@ OrderedMap<AnfNodePtr, NodeRelation> ParallelOpFusion::GenAnalysisGraph(const An
   OrderedMap<AnfNodePtr, NodeRelation> node_rels;
   auto get_info = [&node_rels](const AnfNodePtr &node) {
     if (node_rels.count(node) == 0) {
-      (void)node_rels.emplace(node, NodeRelation());
+      node_rels.insert({node, NodeRelation()});
     }
     return &(node_rels[node]);
   };
@@ -557,7 +557,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::Searc
   std::vector<size_t> indices;
   for (size_t i = 0; i < cs.size(); ++i) {
     if (cs[i]) {
-      (void)origin_indices.emplace(cs[i], i);
+      origin_indices.emplace(cs[i], i);
       indices.push_back(i);
     }
   }

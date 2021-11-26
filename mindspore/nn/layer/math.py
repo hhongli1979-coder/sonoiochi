@@ -148,7 +148,7 @@ class Range(Cell):
         """Initialize Range."""
         super(Range, self).__init__()
         if delta == 0:
-            raise ValueError(f"For '{self.cls_name}', the 'delta' can not be zero.")
+            raise ValueError("The input of `delta` can not be equal to zero.")
         data = np.arange(start, limit, delta)
         if data.dtype == np.float:
             self.ms_dtype = mstype.float32
@@ -277,7 +277,7 @@ class LGamma(Cell):
 
         reflection = self.select(self.isfinite(reflection_denom),
                                  -reflection_denom - log_y + self.log_pi, # pylint: disable=invalid-unary-operand-type
-                                 -reflection_denom) # pylint: disable=invalid-unary-operand-type
+                                 -reflection_denom)  # pylint: disable=invalid-unary-operand-type
 
         result = self.select(need_to_reflect, reflection, log_y)
 
@@ -750,13 +750,11 @@ class LBeta(Cell):
 
 
 @constexpr
-def get_broadcast_matmul_shape(x_shape, y_shape, prim_name=None):
+def get_broadcast_matmul_shape(x_shape, y_shape):
     """get broadcast_matmul shape"""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if (len(x_shape) < 2) or (len(y_shape) < 2):
-        raise ValueError(f"{msg_prefix} length of 'x_shape' and 'y_shape' should be equal to or greater than 2, "
-                         f"but got the length of 'x_shape': {len(x_shape)} and the length of 'y_shape': "
-                         f"{len(y_shape)}.")
+        raise ValueError('For matmul, rank of x1 and x2 should be equal to or greater than 2, '
+                         + f'but got {x_shape} and {y_shape}.')
     x_shape_batch = x_shape[:-2]
     y_shape_batch = y_shape[:-2]
     if x_shape_batch == y_shape_batch:
@@ -773,9 +771,7 @@ def get_broadcast_matmul_shape(x_shape, y_shape, prim_name=None):
         elif x_shape[i] == y_shape[i]:
             broadcast_shape_back.append(x_shape[i])
         else:
-            raise ValueError(f"{msg_prefix} 'x_shape[{i}]' should be equal to 1, or the 'y_shape[{i}]' should be equal "
-                             f"to 1, or the 'x_shape[{i}]' should be equal to 'y_shape[{i}]', but got "
-                             f"'x_shape[{i}]': {x_shape[i]}, 'y_shape[{i}]': {y_shape[i]}.")
+            raise ValueError(f"For MatMul, the x1_shape {x_shape} and x2_shape {y_shape} can not broadcast.")
 
     broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
     x_broadcast_shape = broadcast_shape_front + tuple(broadcast_shape_back) + x_shape[-2:]
@@ -784,9 +780,8 @@ def get_broadcast_matmul_shape(x_shape, y_shape, prim_name=None):
 
 
 @constexpr
-def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2, prim_name=None):
+def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2):
     """check col and row equal"""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if len(x1_shape) == 1:
         transpose_x1 = False
         x1_shape = (1,) + x1_shape
@@ -798,8 +793,8 @@ def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2, prim_nam
     x1_col = x1_last[not transpose_x1]  # x1_col = x1_last[1] if (not transpose_a) else x1_last[0]
     x2_row = x2_last[transpose_x2]  # x2_row = x2_last[0] if (not transpose_b) else x2_last[1]
     if x1_col != x2_row:
-        raise ValueError(f"{msg_prefix} column of matrix dimensions of 'x1' should be equal to "
-                         f"the row of matrix dimensions of 'x2', but got 'x1_col' {x1_col} and 'x2_row' {x2_row}.")
+        raise ValueError('The column of matrix dimensions of x1 should be equal to '
+                         + f'the row of matrix dimensions of x2, but got {x1_col} and {x2_row}.')
 
 
 def matmul_op_select(x1_shape, x2_shape, transpose_x1, transpose_x2):
@@ -884,7 +879,7 @@ class MatMul(Cell):
     def construct(self, x1, x2):
         x1_shape = self.shape_op(x1)
         x2_shape = self.shape_op(x2)
-        check_col_row_equal(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2, self.cls_name)
+        check_col_row_equal(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
         matmul_op = matmul_op_select(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
 
         x1_dim, x2_dim = len(x1_shape), len(x2_shape)
@@ -919,9 +914,6 @@ class Moments(Cell):
     """
     Calculates the mean and variance of `x`.
 
-    The mean and variance are calculated by aggregating the contents of `input_x` across axes.
-    If `input_x` is 1-D and axes = [0] this is just the mean and variance of a vector.
-
     Args:
         axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: None.
         keep_dims (bool): If true, The dimension of mean and variance are identical with input's.
@@ -932,8 +924,8 @@ class Moments(Cell):
           :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
 
     Outputs:
-        - **mean** (Tensor) - The mean of `x`, with the same data type as input `x`.
-        - **variance** (Tensor) - The variance of `x`, with the same data type as input `x`.
+        - **mean** (Tensor) - The mean of `x`, with the same date type as input `x`.
+        - **variance** (Tensor) - The variance of `x`, with the same date type as input `x`.
 
     Raises:
         TypeError: If `axis` is not one of int, tuple, None.
@@ -1038,7 +1030,7 @@ class MatInverse(Cell):
         >>> print(output)
         [[49.36112  -13.555558  2.1111116]
          [-13.555558  3.7777784  -0.5555557]
-         [2.1111116  -0.5555557  0.11111113]]
+         [2.1111116  -0.5555557  0.11111111]]
     """
     def __init__(self):
         """Initialize MatInverse."""

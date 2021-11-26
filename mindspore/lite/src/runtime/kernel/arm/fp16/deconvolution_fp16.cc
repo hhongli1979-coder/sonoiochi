@@ -59,7 +59,7 @@ void DeConvolutionFp16CPUKernel::PackWeight() {
   auto output_channel = weight_tensor->Channel();
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
                            input_channel, kernel_w * kernel_h, output_channel);
@@ -71,10 +71,8 @@ int DeConvolutionFp16CPUKernel::MallocWeightBiasData() {
   auto output_channel = weight_tensor->Channel();
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
   size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
   if (!op_parameter_->is_train_session_) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, weight_pack_size);
     packed_weight_ = malloc(weight_pack_size);
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "deconv malloc packed_weight_ error!";
@@ -83,7 +81,6 @@ int DeConvolutionFp16CPUKernel::MallocWeightBiasData() {
     memset(packed_weight_, 0, weight_pack_size);
   }
   auto bias_size = UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, bias_size);
   bias_data_ = malloc(bias_size);
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "deconv malloc bias_data_ error!";
@@ -223,8 +220,8 @@ int DeConvolutionFp16CPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto *input_ptr = reinterpret_cast<float16_t *>(input_tensor->data());
-  auto *output_ptr = reinterpret_cast<float16_t *>(output_tensor->data());
+  auto *input_ptr = reinterpret_cast<float16_t *>(input_tensor->data_c());
+  auto *output_ptr = reinterpret_cast<float16_t *>(output_tensor->data_c());
   CHECK_NULL_RETURN(input_ptr);
   CHECK_NULL_RETURN(output_ptr);
 
