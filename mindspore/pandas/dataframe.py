@@ -155,6 +155,36 @@ class DataFrame(object):
     def to_numpy(self):
         return self.backend_frame.to_numpy()
 
+    def to_csv(self, 
+               path_or_buf=None, 
+               sep=',', 
+               na_rep='', 
+               float_format=None, 
+               columns=None, 
+               header=True, 
+               index=True, 
+               index_label=None, 
+               mode='w', 
+               encoding=None, 
+               compression='infer', 
+               quoting=None, 
+               quotechar='"', 
+               line_terminator=None, 
+               chunksize=None, 
+               date_format=None, 
+               doublequote=True, 
+               escapechar=None, 
+               decimal='.', 
+               errors='strict', 
+               storage_options=None):
+        
+        if chunksize is not None:
+            raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement chunksize yet")
+        if storage_options is not None:
+            raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement storage_options yet")
+        
+        return self.backend_frame.to_csv(path_or_buf=path_or_buf, sep=sep, na_rep=na_rep, float_format=float_format, columns=columns, header=header, index=index, index_label=index_label, mode=mode, encoding=encoding, compression=compression, quoting=quoting, quotechar=quotechar, line_terminator=line_terminator, chunksize=chunksize, date_format=date_format, doublequote=doublequote, escapechar=escapechar, decimal=decimal, errors=errors, storage_options=storage_options)
+
     def __array__(self):
         return self.to_numpy()
 

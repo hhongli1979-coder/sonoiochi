@@ -107,7 +107,18 @@ class EagerFrame(BaseFrame):
         return result
 
     def to_numpy(self):
+        print("in eager_frame, partitions is ")
+        for row_part in self.partitions:
+            for part in row_part:
+                print("part is :", part)
+                try:
+                    print("part.data is :", part.data)
+                except:
+                    print("part has no data")
         return ops.to_numpy(self.partitions)
+
+    def to_csv(self, path_or_buf=None, **kwargs):
+        return ops.to_csv(self.partitions, path_or_buf, **kwargs)
 
     def mask(self, rows_index, columns_index):
         output_partitions = ops.mask(self.partitions, rows_index, columns_index)
