@@ -37,6 +37,8 @@
 #include "ops/tile.h"
 #include "ops/slice.h"
 #include "ops/matrix_diag_part_v3.h"
+#include "ops/matrix_diag_v3.h"
+#include "ops/matrix_set_diag_v3.h"
 #include "ops/grad/slice_grad.h"
 namespace mindspore {
 namespace abstract {
