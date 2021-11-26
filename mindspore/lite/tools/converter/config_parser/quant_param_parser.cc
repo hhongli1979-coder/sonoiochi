@@ -22,9 +22,6 @@ namespace mindspore {
 namespace lite {
 namespace {
 constexpr int kQuantBitNumInt16 = 16;
-constexpr int kQuantBitNumInt8 = 8;
-constexpr int kMinSize = 0;
-constexpr int kMaxSize = 65535;
 }  // namespace
 int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_string,
                                        quant::CommonQuantParam *common_quant) {
@@ -40,14 +37,14 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
     MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
-  if (common_quant->quant_type == schema::QuantType_QUANT_WEIGHT) {
+  if (common_quant->quant_type == schema::QuantType_WeightQuant) {
     if (common_quant->bit_num < 0 || common_quant->bit_num > kQuantBitNumInt16) {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be [0,16].";
+      MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be greater than zero and less than 16 currently.";
       return RET_INPUT_PARAM_INVALID;
     }
-  } else if (common_quant->quant_type == schema::QuantType_QUANT_ALL) {
-    if (common_quant->bit_num <= 0 || common_quant->bit_num > kQuantBitNumInt8) {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be [1,8].";
+  } else if (common_quant->quant_type == schema::QuantType_PostTraining) {
+    if (common_quant->bit_num <= 0 || common_quant->bit_num > kQuantBitNumInt16) {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be greater or equal to zero and less than 16 currently.";
       return RET_INPUT_PARAM_INVALID;
     }
   }
@@ -61,12 +58,12 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_channel should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
-  if (common_quant->min_quant_weight_size < kMinSize || common_quant->min_quant_weight_size > kMaxSize) {
+  if (common_quant->min_quant_weight_size < 0 || common_quant->min_quant_weight_size > 65535) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_size should in [0,65535]." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
-  if (common_quant->min_quant_weight_channel < kMinSize || common_quant->min_quant_weight_channel > kMaxSize) {
+  if (common_quant->min_quant_weight_channel < 0 || common_quant->min_quant_weight_size > 65535) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: min_quant_weight_channel should in [0,65535]." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
@@ -106,10 +103,10 @@ int QuantParamParser::ParseFullQuant(const FullQuantString &full_quant_string, q
 
 int QuantParamParser::ParseQuantType(const std::string &quant_type_str, schema::QuantType *quant_type) {
   if (quant_type_str == "WEIGHT_QUANT") {
-    (*quant_type) = schema::QuantType_QUANT_WEIGHT;
+    (*quant_type) = schema::QuantType_WeightQuant;
     return RET_OK;
   } else if (quant_type_str == "FULL_QUANT") {
-    (*quant_type) = schema::QuantType_QUANT_ALL;
+    (*quant_type) = schema::QuantType_PostTraining;
     return RET_OK;
   } else if (quant_type_str.empty()) {
     (*quant_type) = schema::QuantType_QUANT_NONE;

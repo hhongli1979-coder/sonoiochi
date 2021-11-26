@@ -17,7 +17,6 @@
 #include "frontend/parallel/ops_info/conv2d_info.h"
 
 #include <algorithm>
-#include <functional>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -31,28 +30,7 @@
 
 namespace mindspore {
 namespace parallel {
-namespace {
-ValuePtr MakeListValue(const std::vector<int64_t> &v) {
-  std::vector<ValuePtr> list;
-  (void)std::transform(v.begin(), v.end(), std::back_inserter(list), [](int64_t ele) { return MakeValue(ele); });
-  return std::make_shared<ValueSequeue>(list);
-}
-
-ValuePtr MakeTupleListValue(const Shapes &v) {
-  std::vector<ValuePtr> tuple;
-  (void)std::transform(v.begin(), v.end(), std::back_inserter(tuple),
-                       [](const std::vector<int64_t> &list) { return MakeListValue(list); });
-  return std::make_shared<ValueTuple>(tuple);
-}
-}  // namespace
 Status Conv2DInfo::GetAttrsBase() {
-  // format
-  format_ = GetStringAttr(FORMAT);
-  if (format_ != NCHW) {
-    MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
-    return FAILED;
-  }
-
   // out_channel
   out_channel_ = GetIntAttr(OUT_CHANNEL);
   if (out_channel_ <= 0) {
@@ -126,6 +104,13 @@ Status Conv2DInfo::GetAttrsBase() {
   // group
   group_ = GetIntAttr(GROUP);
 
+  // format
+  format_ = GetStringAttr(FORMAT);
+  if (format_ != NCHW) {
+    MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
+    return FAILED;
+  }
+
   MS_LOG(INFO) << name_ << ": The out channel is " << out_channel_ << ", kernel size is " << kernel_size_
                << ", mode is " << mode_ << ", pad mode is " << pad_mode_ << ", pad list is " << pad_list_
                << ", stride is " << stride_ << ", dilation is " << dilation_ << ", group is " << group_
@@ -136,7 +121,7 @@ Status Conv2DInfo::GetAttrsBase() {
 
 Status Conv2DInfo::GetAttrs() { return GetAttrsBase(); }
 
-Status Conv2DInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) const {
+Status Conv2DInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) {
   if (outputs_shape_[0][2] % h_strategy != 0) {
     MS_LOG(ERROR) << name_
                   << ": Do not support to split h dimension when out_shape of h dimension is not divisible by strategy "
@@ -447,10 +432,10 @@ int64_t Conv2DInfo::ComputeOverlapRightSizeByRankBias(int64_t rank_bias) {
          w_kernel_size - w_stride - left_pad;
 }
 
-void Conv2DInfo::InferOverlapSize() {
+Status Conv2DInfo::InferOverlapSize() {
   if (!need_exchange_overlap_) {
     MS_LOG(INFO) << name_ << ": No need to infer overlap size";
-    return;
+    return SUCCESS;
   }
 
   overlap_left_size_ = ComputeOverlapLeftSizeByRankBias(rank_bias_);
@@ -479,6 +464,7 @@ void Conv2DInfo::InferOverlapSize() {
                << ", the right overlap size of left rank is " << left_rank_overlap_right_size_
                << ", the left overlap size of right rank is " << right_rank_overlap_left_size_
                << ", the right overlap size of right rank is " << right_rank_overlap_right_size_;
+  return SUCCESS;
 }
 
 Status Conv2DInfo::InferTensorMap() {
@@ -653,10 +639,10 @@ OperatorAttrs Conv2DInfo::CreateNeighborExchangeAttrs(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto dtype = tensor_type->element();
   MS_EXCEPTION_IF_NULL(dtype);
-  Attr send_ranks = {SEND_RNAK_IDS, MakeListValue(send_rank_ids_)};
-  Attr recv_ranks = {RECV_RNAK_IDS, MakeListValue(recv_rank_ids_)};
-  Attr send_shapes = {SEND_SHAPES, MakeTupleListValue(send_shapes_)};
-  Attr recv_shapes = {RECV_SHAPES, MakeTupleListValue(recv_shapes_)};
+  Attr send_ranks = {SEND_RNAK_IDS, MakeValue(send_rank_ids_)};
+  Attr recv_ranks = {RECV_RNAK_IDS, MakeValue(recv_rank_ids_)};
+  Attr send_shapes = {SEND_SHAPES, MakeValue(send_shapes_)};
+  Attr recv_shapes = {RECV_SHAPES, MakeValue(recv_shapes_)};
   Attr recv_type = {RECV_TYPE, dtype};
   OperatorAttrs attrs = {send_ranks, recv_ranks, recv_shapes, send_shapes, recv_type};
   return attrs;
@@ -683,7 +669,7 @@ OperatorAttrs Conv2DInfo::CreateConv2DAttrs() {
   return attrs;
 }
 
-std::string Conv2DInfo::ReplaceNodeName() const {
+std::string Conv2DInfo::ReplaceNodeName() {
   if (name_.find(CONV2D_INFO) != std::string::npos) {
     return CONV2D;
   }
@@ -718,7 +704,7 @@ AnfNodePtr Conv2DInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNo
   return gen_g_.PushBack({gen_g_.NewOpInst(node_name, conv2d_attrs), new_input, cnode->input(2), cnode->input(3)});
 }
 
-void Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
+Status Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -798,6 +784,7 @@ void Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(input_nodes, conv2d));
+  return SUCCESS;
 }
 
 ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
@@ -814,12 +801,18 @@ ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
     return nullptr;
   }
 
-  InferOverlapSize();
+  if (InferOverlapSize() != SUCCESS) {
+    return nullptr;
+  }
 
   InferNewOperatorAttrs();
 
-  ComputeReplaceGraph(cnode);
-  return replace_graph_;
+  if (ComputeReplaceGraph(cnode) != SUCCESS) {
+    return nullptr;
+  } else {
+    return replace_graph_;
+  }
+  return nullptr;
 }
 
 void Conv2DInfo::ReComputeBatchSplitFlagList() {
@@ -1048,8 +1041,7 @@ Status Conv2DBackpropInputInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
-void Conv2DBackpropInputInfo::UpdateOutShape() {
-  auto cnode = cnode_;
+void Conv2DBackpropInputInfo::UpdateOutShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != 4) {
     MS_LOG(EXCEPTION) << name_ << ": The size of cnode's inputs must be 4, but got " << cnode->size();
@@ -1154,6 +1146,7 @@ void Conv2DBackpropInputInfo::InferNewPadList() {
       std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + left_pad) / LongToDouble(w_stride)));
 
     real_left_pad = w_kernel_size - left_pad - 1;
+
   } else if (rank_bias_ == w_dimension_shard_num_ - 1) {  // the last rank
     current_rank_required_size =
       DoubleToLong(std::ceil(LongToDouble(w_output_shape / w_dimension_shard_num_ + w_kernel_size - w_output_shape +
@@ -1198,7 +1191,5 @@ void Conv2DBackpropInputInfo::InferNewPadList() {
   MS_LOG(INFO) << name_ << ": the new pad list is " << new_pad_list_ << ", the required size of current rank is "
                << current_rank_required_size << ", new pad all is " << pad_all;
 }
-
-void Conv2DBackpropInputInfo::ReplaceNodeInputOrAttrs() { UpdateOutShape(); }
 }  // namespace parallel
 }  // namespace mindspore

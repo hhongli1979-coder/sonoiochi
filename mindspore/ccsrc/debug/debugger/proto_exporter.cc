@@ -167,7 +167,7 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     TypePtr elem_type = dyn_cast<TensorType>(val)->element();
     type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
   } else {
-    MS_LOG(INFO) << "Unsupported type " << val->type_name();
+    MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }
 }
 
@@ -402,7 +402,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
     }
     auto cnode = node->cast<CNodePtr>();
     if (cnode != func_graph->get_return()) {
-      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto, dump_location);
+      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto);
     } else {
       ExportFuncGraphOutput(func_graph, cnode, apply_map, const_map_ptr, graph_proto);
     }
@@ -412,7 +412,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
 void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                         std::map<AnfNodePtr, size_t> *apply_map_ptr,
                                         std::map<AnfNodePtr, size_t> *const_map_ptr,
-                                        debugger::GraphProto *const graph_proto, LocDebugDumpMode dump_location) {
+                                        debugger::GraphProto *const graph_proto) {
   if (func_graph == nullptr || node == nullptr || apply_map_ptr == nullptr || const_map_ptr == nullptr ||
       graph_proto == nullptr) {
     return;
@@ -440,14 +440,14 @@ void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CN
     std::string full_name = GetKernelNodeName(node);
     node_proto->set_full_name(full_name);
     MS_LOG(INFO) << "full_name: " << full_name;
-    if (dump_location == kDebugWholeStack) {
-      std::ostringstream buffer;
-      auto traces = mindspore::trace::GetSourceLineList(node);
-      for (auto &trace : traces) {
-        buffer << "      # " << trace;
-      }
-      node_proto->set_source_address(buffer.str());
+
+    std::ostringstream buffer;
+    auto traces = mindspore::trace::GetSourceLineList(node);
+    for (auto &trace : traces) {
+      buffer << "      # " << trace;
     }
+    node_proto->set_source_address(buffer.str());
+
     // process OP inputs
     for (size_t i = 1; i < inputs.size(); ++i) {
       debugger::InputProto *input_proto = node_proto->add_input();
@@ -506,6 +506,11 @@ void DebuggerProtoExporter::ExportValueNodes(const std::map<AnfNodePtr, size_t> 
 
 void DebuggerProtoExporter::InitModelInfo() { model_.set_ir_version(debugger::IR_VERSION); }
 
+std::string GetDebuggerFuncGraphProtoString(const FuncGraphPtr &func_graph) {
+  DebuggerProtoExporter exporter;
+  return exporter.GetFuncGraphProtoString(func_graph);
+}
+
 debugger::ModelProto GetDebuggerFuncGraphProto(const FuncGraphPtr &func_graph) {
   DebuggerProtoExporter exporter;
   return exporter.GetFuncGraphProto(func_graph);
@@ -558,7 +563,7 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
     return;
   }
   std::string file_path = target_dir + "/" + "ms_output_" + suffix + ".pb";
-  auto realpath = Common::CreatePrefixPath(file_path);
+  auto realpath = Common::GetRealPath(file_path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
     return;
@@ -568,7 +573,8 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
   // write to pb file
   std::ofstream ofs(realpath.value());
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
   ofs << graph_proto;

@@ -15,6 +15,14 @@
  */
 #include "minddata/dataset/engine/datasetops/source/nonmappable_leaf_op.h"
 
+#include <algorithm>
+
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/engine/db_connector.h"
@@ -218,7 +226,7 @@ bool NonMappableLeafOp::NeedPushFileToBlockQueue(const std::string &file_name, i
   bool push = false;
   int64_t start_index = device_id_ * num_rows_per_shard_;
   if (device_id_ + 1 < 0) {
-    MS_LOG(ERROR) << "Device id is invalid, got " + std::to_string(device_id_);
+    MS_LOG(ERROR) << "Device id is invalid";
     return false;
   }
 

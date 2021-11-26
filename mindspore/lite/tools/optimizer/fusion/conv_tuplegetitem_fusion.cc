@@ -40,9 +40,6 @@ const AnfNodePtr ConvTupleGetItemFusion::Process(const FuncGraphPtr &func_graph,
   if (tuple_cnode == nullptr || tuple_cnode->size() != kInputSizeThree) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(tuple_cnode)) {
-    return nullptr;
-  }
   auto idx = GetTupleGetItemOutIndex(tuple_cnode);
   if (idx != 0) {
     MS_LOG(DEBUG) << "TupleGetItem's idx is not 0";
@@ -56,11 +53,8 @@ const AnfNodePtr ConvTupleGetItemFusion::Process(const FuncGraphPtr &func_graph,
   if (conv_cnode == nullptr) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(conv_cnode)) {
-    return nullptr;
-  }
   auto abstr = conv_cnode->abstract();
-  if (abstr != nullptr && utils::isa<abstract::AbstractTuplePtr>(abstr)) {
+  if (utils::isa<abstract::AbstractTuplePtr>(abstr)) {
     auto elements = utils::cast<abstract::AbstractTuplePtr>(abstr)->elements();
     if (elements.empty()) {
       MS_LOG(ERROR) << "AbstractTuple is empty";

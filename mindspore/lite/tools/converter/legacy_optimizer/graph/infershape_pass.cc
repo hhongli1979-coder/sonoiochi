@@ -219,8 +219,7 @@ STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::ve
 
   auto ret = KernelInferShape(inputs, *outputs, prim, {}, SCHEMA_CUR);
   if (ret == lite::RET_NOT_SUPPORT) {
-    auto parameter_gen =
-      lite::PopulateRegistry::GetInstance()->GetParameterCreator(static_cast<int>(prim->value_type()), SCHEMA_CUR);
+    auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
     if (parameter_gen == nullptr) {
       fbb.Clear();
       MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
@@ -232,13 +231,9 @@ STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::ve
       MS_LOG(ERROR) << "parameter is nullptr.";
       return RET_ERROR;
     }
-    parameter->quant_type_ = static_cast<int>(node->quantType);
+    parameter->quant_type_ = node->quantType;
     ret = KernelInferShape(inputs, *outputs, parameter);
-    if (parameter->destroy_func_ != nullptr) {
-      parameter->destroy_func_(parameter);
-    }
     free(parameter);
-    parameter = nullptr;
   }
 
   fbb.Clear();
@@ -329,15 +324,7 @@ int InferShapePass::CopyPartialShapeToSubGraph(const CNodeT *partial_node, MetaG
     subgraph_input->dims = partial_input->dims;
     subgraph_input->format = partial_input->format;
     subgraph_input->data.resize(partial_input->data.size(), 0);
-    if (partial_input->data.empty()) {
-      continue;
-    }
-    auto ret = memcpy_s(subgraph_input->data.data(), subgraph_input->data.size(), partial_input->data.data(),
-                        partial_input->data.size());
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "memcpy failed, ret: " << ret;
-      return RET_ERROR;
-    }
+    memcpy(subgraph_input->data.data(), partial_input->data.data(), partial_input->data.size());
   }
   return RET_OK;
 }
@@ -484,15 +471,10 @@ int InferShapePass::InferCallNode(const std::unique_ptr<CNodeT> &call_node, Meta
 }
 
 int InferShapePass::InferSubgraph(const int &subgraph_index, MetaGraphT *graph) {
-  std::vector<uint32_t> infer_node_indexes{};
-  int ret = InitSearchTensor(subgraph_index, graph, &infer_node_indexes);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "InitSearchTensor failed.";
-    return ret;
-  }
+  auto infer_node_indexes = InitSearchTensor(subgraph_index, graph);
   if (infer_node_indexes.empty()) {
-    MS_LOG(DEBUG) << "no need to infer.";
-    return RET_OK;
+    MS_LOG(ERROR) << "InitSearchTensor failed.";
+    return RET_ERROR;
   }
 
   while (!infer_node_indexes.empty()) {
@@ -500,7 +482,7 @@ int InferShapePass::InferSubgraph(const int &subgraph_index, MetaGraphT *graph) 
     auto &node = graph->nodes.at(infer_node_index);
     auto node_type = node->primitive->value.type;
     if (node_type == PrimitiveType_Call) {
-      ret = InferCallNode(node, graph);
+      int ret = InferCallNode(node, graph);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "infer call node failed.";
         return ret;
@@ -555,12 +537,12 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
   return RET_OK;
 }
 
-int InferShapePass::InitSearchTensor(const int &subgraph_index, MetaGraphT *graph,
-                                     std::vector<uint32_t> *infer_node_indexes) {
+std::vector<uint32_t> InferShapePass::InitSearchTensor(const int &subgraph_index, MetaGraphT *graph) {
+  std::vector<uint32_t> infer_node_indexes = {};
   if (static_cast<size_t>(subgraph_index) >= graph->subGraph.size()) {
     MS_LOG(ERROR) << "subgraph_index: " << subgraph_index
                   << " is larger than graph->subGraph.size(): " << graph->subGraph.size();
-    return RET_ERROR;
+    return {};
   }
   auto &subgraph = graph->subGraph.at(subgraph_index);
   for (uint32_t i = 0; i < tensors_.size(); i++) {
@@ -572,10 +554,10 @@ int InferShapePass::InitSearchTensor(const int &subgraph_index, MetaGraphT *grap
     auto &node = graph->nodes.at(subgraph->nodeIndices.at(i));
     if (std::all_of(node->inputIndex.begin(), node->inputIndex.end(),
                     [&](uint32_t idx) { return tensors_[idx].is_inferred_; })) {
-      infer_node_indexes->push_back(subgraph->nodeIndices.at(i));
+      infer_node_indexes.push_back(subgraph->nodeIndices.at(i));
     }
   }
-  return RET_OK;
+  return infer_node_indexes;
 }
 
 void InferShapePass::AddOutputNodes(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes,

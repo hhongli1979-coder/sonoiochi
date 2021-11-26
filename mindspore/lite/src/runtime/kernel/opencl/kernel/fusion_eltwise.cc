@@ -119,8 +119,6 @@ FusionEltwiseParameter *CreateParam(LiteKernel *node,
     MS_LOG(ERROR) << "Parameter is nullptr.";
     return nullptr;
   }
-
-  param->op_parameter_.is_zero_shape_ = false;
   return param;
 }
 
@@ -218,8 +216,8 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
     MS_ASSERT(tensor);
     if (tensor->IsConst()) {
       if (IsScalar(tensor->shape())) {
-        float value = (tensor->data_type() == kNumberTypeFloat16) ? *(reinterpret_cast<float16_t *>(tensor->data()))
-                                                                  : *(reinterpret_cast<float32_t *>(tensor->data()));
+        float value = (tensor->data_type() == kNumberTypeFloat16) ? *(reinterpret_cast<float16_t *>(tensor->data_c()))
+                                                                  : *(reinterpret_cast<float32_t *>(tensor->data_c()));
         scalar_weights_.push_back(value);
       } else {
         auto tensor_info = GpuTensorInfo(tensor);
@@ -237,15 +235,15 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
         memset(buffer, 0x00, size);
         if (tensor->data_type() == kNumberTypeFloat16) {
           if (use_fp16) {
-            CopyNumber<float16_t, float16_t>(buffer, tensor->data(), num);
+            CopyNumber<float16_t, float16_t>(buffer, tensor->data_c(), num);
           } else {
-            CopyNumber<float32_t, float16_t>(buffer, tensor->data(), num);
+            CopyNumber<float32_t, float16_t>(buffer, tensor->data_c(), num);
           }
         } else {
           if (use_fp16) {
-            CopyNumber<float16_t, float32_t>(buffer, tensor->data(), num);
+            CopyNumber<float16_t, float32_t>(buffer, tensor->data_c(), num);
           } else {
-            CopyNumber<float32_t, float32_t>(buffer, tensor->data(), num);
+            CopyNumber<float32_t, float32_t>(buffer, tensor->data_c(), num);
           }
         }
         if (allocator->UnmapBuffer(buffer) != RET_OK) {
@@ -290,7 +288,8 @@ int FusionEltwiseOpenCLKernel::SetConstArgs() {
           }
         }
       } else {
-        if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, buffer_weights_[buffer_idx++], true) != CL_SUCCESS) {
+        if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, buffer_weights_[buffer_idx++], lite::opencl::MemType::BUF) !=
+            CL_SUCCESS) {
           MS_LOG(ERROR) << "SetKernelArg failed.";
           return RET_ERROR;
         }
@@ -311,14 +310,14 @@ int FusionEltwiseOpenCLKernel::Run() {
   int arg_idx = 0;
   for (auto *in_tensor : in_tensors_) {
     if (!in_tensor->IsConst()) {
-      if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, in_tensor->data()) != CL_SUCCESS) {
+      if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, in_tensor->data_c()) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
         return RET_ERROR;
       }
     }
     arg_idx++;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, out_tensors_.front()->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx, out_tensors_.front()->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -492,8 +491,7 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
       MS_ASSERT(in_kernel);
       MS_ASSERT(in_kernel->in_tensors().size());
       MS_ASSERT(in_kernel->out_tensors().size());
-      int type = in_kernel->op_parameter() == nullptr ? in_kernel->type() : in_kernel->op_parameter()->type_;
-      if (type == lite::PRIM_TO_FORMAT) {
+      if (static_cast<int>(in_kernel->type()) == lite::PRIM_TO_FORMAT) {
         if (in_tensor == in_kernel->in_tensors().front()) {
           return std::find(in_tensors_.begin(), in_tensors_.end(), in_kernel->out_tensors().front()) -
                  in_tensors_.begin();

@@ -69,9 +69,13 @@ class OptimizerKernel : public InnerKernel {
     auto indices = GetOptimizerParamsIdxs();
     indices.push_back(lr_idx_);
     for (size_t ix = 0; ix < indices.size(); ix++) {
-      auto param = in_tensors_.at(indices[ix]);
+      auto param = lite::Tensor::CopyTensor(*in_tensors_.at(indices[ix]));
+      param->set_tensor_name(in_tensors_.at(indices[ix])->tensor_name());
+      param->set_data(static_cast<void *>(in_tensors_.at(indices[ix])->data()));
+      param->set_own_data(false);
       if (param->data() == nullptr) {
-        continue;
+        MS_LOG(ERROR) << "Tensor: " << param->tensor_name() << "has no data";
+        return params;
       }
       params.push_back(param);
     }
@@ -86,8 +90,7 @@ class OptimizerKernel : public InnerKernel {
     auto indices = GetOptimizerParamsIdxs();
     indices.push_back(lr_idx_);
     for (size_t ix = 0; ix < indices.size(); ix++) {
-      if (param->tensor_name() == in_tensors_.at(indices[ix])->tensor_name() && param->ElementsNum() == 1 &&
-          (param->data_type() == kNumberTypeFloat32 || param->data_type() == kNumberTypeFloat)) {
+      if (param->tensor_name() == in_tensors_.at(indices[ix])->tensor_name()) {
         auto value = static_cast<float *>(param->MutableData())[0];
         static_cast<float *>(in_tensors_.at(indices[ix])->MutableData())[0] = value;
         if (lr_idx_ == indices[ix]) {
@@ -168,9 +171,7 @@ class OptimizerKernel : public InnerKernel {
   }
 
   int Eval() override {
-    if (weight_update_mod_ != WeightUpdateMode::ACCUMULATE_GRADS) {
-      OptimizerStep();
-    }
+    OptimizerStep();
     return InnerKernel::Eval();
   }
 
@@ -183,7 +184,7 @@ class OptimizerKernel : public InnerKernel {
     auto ctx = static_cast<const lite::InnerContext *>(this->ms_context_);
     if (ctx->IsCpuFloat16Enabled()) {
       auto t = in_tensors_.at(grad_idx_);
-      auto gradient = reinterpret_cast<float *>(t->data());
+      auto gradient = reinterpret_cast<float *>(t->data_c());
       int length = in_tensors_.at(grad_idx_)->ElementsNum();
 
       for (int i = 0; i < length; ++i) {

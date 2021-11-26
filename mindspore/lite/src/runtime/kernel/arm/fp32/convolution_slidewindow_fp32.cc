@@ -56,10 +56,6 @@ int ConvolutionSWCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  // is not 1x1 conv
-  if (!(conv_param_->kernel_h_ == 1 && conv_param_->kernel_w_ == 1)) {
-    conv_param_->out_format_ = out_tensors_[0]->format();
-  }
   return ReSize();
 }
 
@@ -192,7 +188,7 @@ void ConvolutionSWCPUKernel::PackWeight() {
   int kernel_h = filter_tensor->Height();
   int kernel_w = filter_tensor->Width();
   int oc_block_num = UP_DIV(output_channel, oc_tile_);
-  void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNHWCToNXHWCXFp32(kernel_h, kernel_w, output_channel, oc_block_num, input_channel,
                        reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(origin_weight));
@@ -204,14 +200,12 @@ int ConvolutionSWCPUKernel::MallocWeightBiasData() {
   auto output_channel = filter_tensor->Batch();
   int kernel_h = filter_tensor->Height();
   int kernel_w = filter_tensor->Width();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
   conv_param_->input_channel_ = input_channel;
   conv_param_->output_channel_ = output_channel;
   int kernel_plane = kernel_h * kernel_w;
   int oc_block_num = UP_DIV(output_channel, oc_tile_);
   int pack_weight_size = oc_block_num * oc_tile_ * input_channel * kernel_plane;
   if (!op_parameter_->is_train_session_) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "malloc packed weight failed.";
@@ -221,7 +215,6 @@ int ConvolutionSWCPUKernel::MallocWeightBiasData() {
   }
 
   if (in_tensors_.size() == kInputSize2) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, oc_block_num * oc_tile_ * sizeof(float));
     bias_data_ = malloc(oc_block_num * oc_tile_ * sizeof(float));
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias failed.";

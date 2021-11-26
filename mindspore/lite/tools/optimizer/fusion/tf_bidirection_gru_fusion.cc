@@ -31,8 +31,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr int kOffsetTwo = 2;
-constexpr int kReservedParamNodesNum = 13;
 constexpr size_t kCondNodesNum = 12;
 constexpr size_t kCondCNodesNum = 4;
 constexpr size_t kBodyNodesNum = 69;
@@ -92,7 +90,9 @@ VectorRef GenerateBodyGraphHiddenPattern(const BaseRef &sigmoid1, const BaseRef 
 }
 }  // namespace
 
-bool TfBidirectionGruFusion::Init() const {
+TfBidirectionGruFusion::TfBidirectionGruFusion(int num_fw_vars, int num_bw_vars, const std::string &name,
+                                               bool multi_graph)
+    : PatternProcessPass(name, multi_graph) {
   /*
    * vars for while input
    * fw_while_inputs:
@@ -100,27 +100,17 @@ bool TfBidirectionGruFusion::Init() const {
    * bw_while_inputs:
    * 0:cond 1:body 2:kernel_gate 3:bias_gate 4:cand_kernel 5:cand_bias
    */
-  for (int i = 0; i < num_fw_vars_; ++i) {
-    auto is_var = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var != nullptr, false);
-    fw_vars_.emplace_back(is_var);
+  for (int i = 0; i < num_fw_vars; ++i) {
+    fw_vars_.emplace_back(std::make_shared<Var>());
   }
-  for (int i = 0; i < num_bw_vars_; ++i) {
-    auto is_var = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var != nullptr, false);
-    bw_vars_.emplace_back(is_var);
+  for (int i = 0; i < num_bw_vars; ++i) {
+    bw_vars_.emplace_back(std::make_shared<Var>());
   }
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
   input_length_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_length_ != nullptr, false);
   transpose_input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(transpose_input_ != nullptr, false);
   fw_init_state_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(fw_init_state_ != nullptr, false);
   bw_init_state_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(bw_init_state_ != nullptr, false);
-  return true;
 }
 
 const VectorRef TfBidirectionGruFusion::DefineFowardPattern() const {
@@ -164,7 +154,7 @@ const VectorRef TfBidirectionGruFusion::DefineFowardPattern() const {
   MS_CHECK_TRUE_RET(is_param6 != nullptr, {});
   auto fw_while = VectorRef({is_while, fw_vars_[0], fw_vars_[1], is_param5, fw_stride, is_param6, fw_reserve,
                              fw_init_state_, fw_min, fw_from_tensor, input_length_});
-  fw_while.insert(fw_while.end(), fw_vars_.begin() + kOffsetTwo, fw_vars_.end());
+  fw_while.insert(fw_while.end(), fw_vars_.begin() + 2, fw_vars_.end());
   auto is_var1 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_var1 != nullptr, {});
   fw_while.emplace_back(is_var1);
@@ -234,7 +224,7 @@ const VectorRef TfBidirectionGruFusion::DefinebackwardPattern() const {
   MS_CHECK_TRUE_RET(is_param6 != nullptr, {});
   auto bw_while = VectorRef({is_while, bw_vars_[0], bw_vars_[1], is_param5, bw_stride, is_param6, bw_reserve,
                              bw_init_state_, bw_min, bw_from_tensor, input_length_});
-  bw_while.insert(bw_while.end(), bw_vars_.begin() + kOffsetTwo, bw_vars_.end());
+  bw_while.insert(bw_while.end(), bw_vars_.begin() + 2, bw_vars_.end());
   auto is_var2 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_var2 != nullptr, {});
   bw_while.emplace_back(is_var2);
@@ -256,12 +246,8 @@ const VectorRef TfBidirectionGruFusion::DefinebackwardPattern() const {
 }
 
 const BaseRef TfBidirectionGruFusion::DefinePattern() const {
-  if (!Init()) {
-    MS_LOG(ERROR) << "initial member failed.";
-    return {};
-  }
-
   // forward
+  BaseRef b = nullptr;
   auto fw_out_trans = DefineFowardPattern();
   MS_CHECK_TRUE_RET(!fw_out_trans.empty(), {});
 
@@ -305,7 +291,7 @@ AnfNodePtr TfBidirectionGruFusion::GetCondGraphPattern(const PrimitiveVarMapPtr 
 AnfNodePtr TfBidirectionGruFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &primitive_vars) const {
   MS_ASSERT(primitive_vars != nullptr);
   std::vector<CondVarPtr> placeholders;
-  for (int i = 0; i < kReservedParamNodesNum; ++i) {
+  for (int i = 0; i < 13; ++i) {
     auto is_param_placeholder = std::make_shared<CondVar>(IsParameterNode);
     MS_CHECK_TRUE_RET(is_param_placeholder != nullptr, nullptr);
     placeholders.emplace_back(is_param_placeholder);
@@ -402,7 +388,7 @@ STATUS TfBidirectionGruFusion::GetInputAndHiddenSize(const AnfNodePtr &fw_cand_k
     return RET_ERROR;
   }
   auto fw_cand_kernel_shape = fw_cand_kernel_value->shape();
-  if (fw_cand_kernel_shape.size() != kInputSizeTwo) {
+  if (fw_cand_kernel_shape.size() != 2) {
     return RET_ERROR;
   }
   auto bw_cand_kernel_value = GetDefaultTensorInfo(bw_cand_kernel_anf);
@@ -410,7 +396,7 @@ STATUS TfBidirectionGruFusion::GetInputAndHiddenSize(const AnfNodePtr &fw_cand_k
     return RET_ERROR;
   }
   auto bw_cand_kernel_shape = bw_cand_kernel_value->shape();
-  if (bw_cand_kernel_shape.size() != kInputSizeTwo) {
+  if (bw_cand_kernel_shape.size() != 2) {
     return RET_ERROR;
   }
   if (fw_cand_kernel_shape != bw_cand_kernel_shape) {
@@ -456,7 +442,7 @@ void TfBidirectionGruFusion::CopyFlattenMatData(const float *mat, const int C, c
                                                 const int c1, float *data, bool t) {
   MS_ASSERT(mat != nullptr);
   MS_ASSERT(data != nullptr);
-  MS_ASSERT(r0 >= 0 && r0 < r1);
+  MS_ASSERT(r0 >= 0 && r0 < r1 && r1 <= R);
   MS_ASSERT(c0 >= 0 && c0 < c1 && c1 <= C);
   const int RT = r1 - r0;
   const int CT = c1 - c0;
@@ -618,7 +604,7 @@ CNodePtr TfBidirectionGruFusion::CreateBiDirectionGruNode(const FuncGraphPtr &fu
     return nullptr;
   }
   auto input_length = utils::cast<AnfNodePtr>((*equiv)[input_length_]);
-  MS_ASSERT(input_length != nullptr);
+  MS_ASSERT(hidden != nullptr);
 
   int input_size = 0;
   int hidden_size = 0;
@@ -674,7 +660,6 @@ CNodePtr TfBidirectionGruFusion::CreateBiDirectionGruNode(const FuncGraphPtr &fu
   auto new_node = func_graph->NewCNode(new_node_inputs);
   MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
   auto prim = GetValueNode<PrimitivePtr>(new_node->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format::NHWC));
   new_node->set_fullname_with_scope(base_name);
   return new_node;
@@ -766,8 +751,8 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   MS_CHECK_TRUE_RET(fw_cond_graph_pattern != nullptr, nullptr);
   auto fw_cond = utils::cast<AnfNodePtr>((*equiv)[fw_vars_[0]]);
   MS_ASSERT(fw_cond != nullptr);
-  auto fw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(fw_cond_graph_pattern, fw_cond_primitive_vars, fw_cond,
-                                                           kCondCNodesNum, kCondNodesNum);
+  auto fw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(func_graph, fw_cond_graph_pattern, fw_cond_primitive_vars,
+                                                           fw_cond, kCondCNodesNum, kCondNodesNum);
   if (fw_cond_equiv == nullptr || fw_cond_equiv->empty()) {
     return nullptr;
   }
@@ -778,8 +763,8 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   MS_CHECK_TRUE_RET(bw_cond_graph_pattern != nullptr, nullptr);
   auto bw_cond = utils::cast<AnfNodePtr>((*equiv)[bw_vars_[0]]);
   MS_ASSERT(bw_cond != nullptr);
-  auto bw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(bw_cond_graph_pattern, bw_cond_primitive_vars, bw_cond,
-                                                           kCondCNodesNum, kCondNodesNum);
+  auto bw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(func_graph, bw_cond_graph_pattern, bw_cond_primitive_vars,
+                                                           bw_cond, kCondCNodesNum, kCondNodesNum);
   if (bw_cond_equiv == nullptr || bw_cond_equiv->empty()) {
     return nullptr;
   }
@@ -790,8 +775,8 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   MS_CHECK_TRUE_RET(fw_body_graph_pattern != nullptr, nullptr);
   auto fw_body = utils::cast<AnfNodePtr>((*equiv)[fw_vars_[1]]);
   MS_ASSERT(fw_body != nullptr);
-  auto fw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(fw_body_graph_pattern, fw_primitive_vars_body, fw_body,
-                                                           kBodyCNodesNum, kBodyNodesNum);
+  auto fw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(func_graph, fw_body_graph_pattern, fw_primitive_vars_body,
+                                                           fw_body, kBodyCNodesNum, kBodyNodesNum);
   if (fw_body_equiv == nullptr || fw_body_equiv->empty()) {
     return nullptr;
   }
@@ -802,8 +787,8 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   MS_CHECK_TRUE_RET(bw_body_graph_pattern != nullptr, nullptr);
   auto bw_body = utils::cast<AnfNodePtr>((*equiv)[bw_vars_[1]]);
   MS_ASSERT(bw_body != nullptr);
-  auto bw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(bw_body_graph_pattern, bw_primitive_vars_body, bw_body,
-                                                           kBodyCNodesNum, kBodyNodesNum);
+  auto bw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(func_graph, bw_body_graph_pattern, bw_primitive_vars_body,
+                                                           bw_body, kBodyCNodesNum, kBodyNodesNum);
   if (bw_body_equiv == nullptr || bw_body_equiv->empty()) {
     return nullptr;
   }

@@ -21,7 +21,8 @@ from mindspore import Tensor
 from mindspore import Parameter
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+context.set_context(mode=context.GRAPH_MODE,
+                    device_target='CPU', save_graphs=True)
 
 
 class UpdateCacheNet(nn.Cell):

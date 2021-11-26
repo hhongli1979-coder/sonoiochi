@@ -29,13 +29,14 @@ class SortCpuKernel : public CPUKernel {
   ~SortCpuKernel() = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  AxisIterator axisIterator_{};
+  size_t inner_size_{1};
+  size_t outer_size_{1};
+  size_t axis_size_{1};
   bool descending_{false};
 };
 

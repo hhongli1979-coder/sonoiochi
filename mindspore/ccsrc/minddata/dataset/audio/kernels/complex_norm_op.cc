@@ -19,6 +19,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 // constructor
 ComplexNormOp::ComplexNormOp(float power) : power_(power) {}
 
@@ -35,6 +36,8 @@ Status ComplexNormOp::OutputShape(const std::vector<TensorShape> &inputs, std::v
   outputs.clear();
   auto input_size = inputs[0].AsVector();
   input_size.pop_back();
+  input_size.pop_back();
+  input_size.emplace_back(2);
   TensorShape out = TensorShape(input_size);
   outputs.emplace_back(out);
   if (!outputs.empty()) return Status::OK();
@@ -52,5 +55,6 @@ Status ComplexNormOp::OutputType(const std::vector<DataType> &inputs, std::vecto
 }
 
 void ComplexNormOp::Print(std::ostream &out) const { out << "ComplexNormOp: power " << power_; }
+
 }  // namespace dataset
 }  // namespace mindspore

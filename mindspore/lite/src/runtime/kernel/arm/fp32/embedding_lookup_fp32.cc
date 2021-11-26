@@ -36,7 +36,6 @@ int EmbeddingLookupCPUKernel::Init() {
 
 int EmbeddingLookupCPUKernel::ReSize() {
   param_->ids_size_ = in_tensors_.back()->ElementsNum();
-  MS_CHECK_GT(param_->ids_size_, 0, RET_ERROR);
   param_->layer_size_ = 1;
   auto in_shape = in_tensors_.front()->shape();
   for (size_t i = 1; i < in_shape.size(); ++i) {
@@ -52,9 +51,9 @@ int EmbeddingLookupCPUKernel::ReSize() {
 }
 
 int EmbeddingLookupCPUKernel::DoExcute(int task_id) {
-  auto ids_addr = reinterpret_cast<int *>(in_tensors_.back()->data());
+  auto ids_addr = reinterpret_cast<int *>(in_tensors_.back()->data_c());
   CHECK_NULL_RETURN(ids_addr);
-  auto output_addr = reinterpret_cast<float *>(out_tensors_.front()->data());
+  auto output_addr = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   CHECK_NULL_RETURN(output_addr);
   int error_code = EmbeddingLookup(input_addr_, ids_addr, output_addr, param_, task_id);
   if (error_code != RET_OK) {
@@ -89,13 +88,12 @@ int EmbeddingLookupCPUKernel::Run() {
   }
   int dest_loc = 0;
   for (size_t i = 0; i < in_tensors_.size() - 1; i++) {
-    auto input_t = reinterpret_cast<float *>(in_tensors_.at(i)->data());
+    auto input_t = reinterpret_cast<float *>(in_tensors_.at(i)->data_c());
     if (input_t == nullptr) {
       MS_LOG(ERROR) << "Get input tensor data failed.";
       FreeRunBuff();
       return RET_ERROR;
     }
-    MS_CHECK_GT(in_tensors_.at(i)->ElementsNum(), 0, RET_ERROR);
     memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * in_tensors_.at(i)->ElementsNum());
     dest_loc += in_tensors_.at(i)->ElementsNum();
   }

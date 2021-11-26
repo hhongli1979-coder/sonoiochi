@@ -18,7 +18,6 @@
 #include <numeric>
 #include <map>
 #include <utility>
-#include "runtime/framework/graph_scheduler.h"
 #include "runtime/device/device_address.h"
 #include "common/trans.h"
 #include "utils/convert_utils.h"
@@ -33,9 +32,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/rdr/running_data_recorder.h"
 #endif
-#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
-#endif
 
 namespace mindspore {
 namespace runtime {
@@ -98,6 +95,7 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
       size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
       auto device_address = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                                 AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(item) << " addr:" << device_address;
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
@@ -138,6 +136,7 @@ void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, cons
 
     device::DeviceAddressPtr address =
       device_context->CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
+    MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address;
     MS_EXCEPTION_IF_NULL(address);
     AnfAlgo::SetOutputAddr(address, output_idx++, value_node.get());
   }
@@ -161,6 +160,7 @@ void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const Ker
       size_t tensor_size = value.size();
       auto address = device_context->CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
       MS_EXCEPTION_IF_NULL(address);
+      MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address;
 
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
     }
@@ -187,6 +187,7 @@ void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const 
       std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       auto device_address = device_context->CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
+      MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(kernel) << " addr:" << device_address;
       AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
     }
   }
@@ -206,6 +207,7 @@ void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, con
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
     for (size_t i = 0; i < workspace_sizes.size(); ++i) {
       auto device_address = device_context->CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown);
+      MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(kernel) << " addr:" << device_address;
       AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());
     }
   }
@@ -256,7 +258,6 @@ void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
 }
 
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
   if (!graph->summary_node_exist()) {
     return;
   }
@@ -289,8 +290,6 @@ void UpdateRefCountForGraphOutput(const std::vector<KernelWithIndex> &output_wit
 }
 }  // namespace
 
-GraphCompilerInfo::~GraphCompilerInfo() { GraphScheduler::GetInstance().Clear(name_, graphs_); }
-
 GraphId GraphCompiler::CompileGraph(const AnfNodePtrList &nodes, const AnfNodePtrList &outputs,
                                     const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
@@ -314,13 +313,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef ENABLE_DUMP_IR
+
   bool save_graphs = ms_context->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   // Dump .pb graph before graph optimization.
   if (save_graphs) {
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
-#endif
 
   MS_LOG(INFO) << "Get graph outputs before optimizer, graph id: " << graph->graph_id();
   auto outputs_before_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
@@ -349,16 +347,14 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   MS_EXCEPTION_IF_NULL(session_);
   session_->InitAllBucket(graph, device_context);
-#ifndef ENABLE_SECURITY
+
   session_->SetSummaryNodes(graph.get());
-#endif
   SetSummaryNodesRefCount(graph.get());
-#ifdef ENABLE_DUMP_IR
+
   // Dump .pb graph after graph optimization.
   if (save_graphs) {
     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
   }
-#endif
 
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
@@ -478,7 +474,6 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
                                                    OpRunInfo *const run_info, GraphInfo *const graph_info) {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(graph_info);
   session_->GetSingleOpRunInfo(kernel, run_info);
   *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
 }
@@ -523,23 +518,19 @@ const std::vector<KernelWithIndex> &GraphCompiler::GetGraphOutputNodes(GraphId g
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
   MS_EXCEPTION_IF_NULL(session_);
-#ifndef ENABLE_SECURITY
   session_->RegisterSummaryCallBackFunc(callback);
-#endif
 }
 
 void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
   MS_EXCEPTION_IF_NULL(session_);
   for (const auto &graph : graphs) {
-#ifndef ENABLE_SECURITY
     session_->Summary(graph.get());
-#endif
   }
 }
 
 void GraphCompiler::EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id) {
-  (void)run_op_graphs_.erase(graph_info);
-  (void)run_op_graph_output_nodes_.erase(graph_id);
+  run_op_graphs_.erase(graph_info);
+  run_op_graph_output_nodes_.erase(graph_id);
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -52,7 +52,7 @@ int TransposeCPUKernel::ReSize() {
   } else {
     MS_ASSERT(in_tensors_.size() == 2);
     auto perm_tensor = in_tensors_.at(1);
-    perm_data = reinterpret_cast<int *>(perm_tensor->data());
+    perm_data = reinterpret_cast<int *>(perm_tensor->data_c());
     MSLITE_CHECK_PTR(perm_data);
   }
   if (param_->num_axes_ > MAX_TRANSPOSE_DIM_SIZE || param_->num_axes_ < 0) {
@@ -62,14 +62,6 @@ int TransposeCPUKernel::ReSize() {
   for (int i = 0; i < param_->num_axes_; ++i) {
     param_->perm_[i] = perm_data[i];
   }
-
-  for (int i = 0; i < param_->num_axes_; i++) {
-    if (param_->perm_[i] < 0 || param_->perm_[i] >= param_->num_axes_) {
-      MS_LOG(ERROR) << "Check perm failed.";
-      return RET_ERROR;
-    }
-  }
-
   auto &inTensor = in_tensors_.front();
   auto &outTensor = out_tensors_.front();
   auto in_shape = inTensor->shape();
@@ -126,34 +118,29 @@ int TransposeCPUKernel::TransposeDimGreaterThan6(int task_id) {
   return RET_OK;
 }
 
-int TransposeCPUKernel::GetNHNCTransposeFunc(const lite::Tensor *in_tensor, const lite::Tensor *out_tensor) {
+void TransposeCPUKernel::GetNHNCTransposeFunc(const lite::Tensor *in_tensor, const lite::Tensor *out_tensor) {
   if (in_tensor->shape().size() != 4) {
-    return RET_OK;
+    return;
   }
   auto out_shape = out_tensor->shape();
-  if (param_->perm_[FIRST_INPUT] == FIRST_INPUT && param_->perm_[SECOND_INPUT] == THIRD_INPUT &&
-      param_->perm_[THIRD_INPUT] == FOURTH_INPUT && param_->perm_[FOURTH_INPUT] == SECOND_INPUT) {
-    nhnc_param_[FIRST_INPUT] = out_shape[FIRST_INPUT];
-    MS_CHECK_FALSE(INT_MUL_OVERFLOW(out_shape[SECOND_INPUT], out_shape[THIRD_INPUT]), RET_ERROR);
-    nhnc_param_[SECOND_INPUT] = out_shape[SECOND_INPUT] * out_shape[THIRD_INPUT];
-    nhnc_param_[THIRD_INPUT] = out_shape[FOURTH_INPUT];
+  if (param_->perm_[0] == 0 && param_->perm_[1] == 2 && param_->perm_[2] == 3 && param_->perm_[3] == 1) {
+    nhnc_param_[0] = out_shape[0];
+    nhnc_param_[1] = out_shape[1] * out_shape[2];
+    nhnc_param_[2] = out_shape[3];
     GetNchwToNhwcFunc(in_tensor->data_type());
   }
-  if (param_->perm_[FIRST_INPUT] == FIRST_INPUT && param_->perm_[SECOND_INPUT] == FOURTH_INPUT &&
-      param_->perm_[THIRD_INPUT] == SECOND_INPUT && param_->perm_[FOURTH_INPUT] == THIRD_INPUT) {
-    nhnc_param_[FIRST_INPUT] = out_shape[FIRST_INPUT];
-    MS_CHECK_FALSE(INT_MUL_OVERFLOW(out_shape[THIRD_INPUT], out_shape[FOURTH_INPUT]), RET_ERROR);
-    nhnc_param_[SECOND_INPUT] = out_shape[THIRD_INPUT] * out_shape[FOURTH_INPUT];
-    nhnc_param_[THIRD_INPUT] = out_shape[SECOND_INPUT];
+  if (param_->perm_[0] == 0 && param_->perm_[1] == 3 && param_->perm_[2] == 1 && param_->perm_[3] == 2) {
+    nhnc_param_[0] = out_shape[0];
+    nhnc_param_[1] = out_shape[2] * out_shape[3];
+    nhnc_param_[2] = out_shape[1];
     GetNhwcToNchwFunc(in_tensor->data_type());
   }
-  return RET_OK;
 }
 
 int TransposeCPUKernel::RunImpl(int task_id) {
   if (NHNCTransposeFunc_ != nullptr) {
-    NHNCTransposeFunc_(in_data_, out_data_, nhnc_param_[FIRST_INPUT], nhnc_param_[SECOND_INPUT],
-                       nhnc_param_[THIRD_INPUT], task_id, op_parameter_->thread_num_);
+    NHNCTransposeFunc_(in_data_, out_data_, nhnc_param_[0], nhnc_param_[1], nhnc_param_[2], task_id,
+                       op_parameter_->thread_num_);
   } else {
     return TransposeDimGreaterThan6(task_id);
   }
@@ -178,19 +165,16 @@ int TransposeCPUKernel::Run() {
     MS_LOG(ERROR) << "null pointer dreferencing.";
     return RET_ERROR;
   }
-  in_data_ = in_tensor->data();
-  out_data_ = out_tensor->data();
-  CHECK_NULL_RETURN(in_data_);
-  CHECK_NULL_RETURN(out_data_);
+  in_data_ = in_tensor->data_c();
+  out_data_ = out_tensor->data_c();
+  MS_ASSERT(in_data_);
+  MS_ASSERT(out_data_);
 
   if (in_tensor->shape().size() != static_cast<size_t>(param_->num_axes_)) {
     memcpy(out_data_, in_data_, in_tensor->Size());
     return RET_OK;
   }
-  if (GetNHNCTransposeFunc(in_tensor, out_tensor) != RET_OK) {
-    MS_LOG(ERROR) << "Get NHWC tranpose func fail!";
-    return RET_ERROR;
-  }
+  GetNHNCTransposeFunc(in_tensor, out_tensor);
   if (NHNCTransposeFunc_ != nullptr) {
     return ParallelLaunch(this->ms_context_, TransposeImpl, this, op_parameter_->thread_num_);
   }

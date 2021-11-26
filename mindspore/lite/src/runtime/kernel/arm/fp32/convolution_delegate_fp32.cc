@@ -50,14 +50,13 @@ constexpr int kMaxDwConvSWSize = 32;
 }  // namespace
 
 float *ConvolutionDelegateCPUKernel::CopyData(const lite::Tensor *tensor) {
-  MS_CHECK_GT(tensor->Size(), 0, nullptr);
-  MS_CHECK_FALSE_MSG(tensor->data() == nullptr, nullptr, "tensor->data() is nullptr");
   auto data = reinterpret_cast<float *>(malloc(tensor->Size()));
   if (data == nullptr) {
     MS_LOG(ERROR) << "Malloc data failed.";
     return nullptr;
   }
-  memcpy(data, tensor->data(), tensor->Size());
+  MS_ASSERT(tensor->data_c() != nullptr);
+  memcpy(data, tensor->data_c(), tensor->Size());
   return data;
 }
 
@@ -76,11 +75,11 @@ int ConvolutionDelegateCPUKernel::GetWeightAndBias() {
 }
 
 int ConvolutionDelegateCPUKernel::GetWeightData() {
-  if (in_tensors_.at(kWeightIndex)->data() == nullptr) {
+  if (in_tensors_.at(kWeightIndex)->data_c() == nullptr) {
     return RET_OK;
   }
   if (InferShapeDone()) {
-    origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data());
+    origin_weight_ = reinterpret_cast<float *>(in_tensors_.at(kWeightIndex)->data_c());
     CHECK_NULL_RETURN(origin_weight_);
     return RET_OK;
   }
@@ -94,7 +93,7 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
   if (in_tensors_.size() == 3) {
     if (InferShapeDone()) {
       CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex));
-      origin_bias_ = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data());
+      origin_bias_ = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data_c());
       CHECK_NULL_RETURN(origin_bias_);
       return RET_OK;
     } else {
@@ -227,16 +226,6 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
 
   kernel->set_name("act_" + name_);
   return kernel;
-}
-
-bool ConvolutionDelegateCPUKernel::CheckInputsValid() const {
-  // the data type of input and weight must be the same, while the bias data type of int8 convolution is int32.
-  MS_CHECK_TRUE_RET(in_tensors_.size() >= kInputSize1, false);
-  auto input_tensor = in_tensors_.at(kInputIndex);
-  auto weight_tensor = in_tensors_.at(kWeightIndex);
-  MS_CHECK_TRUE_RET(input_tensor != nullptr && weight_tensor != nullptr, false);
-  MS_CHECK_TRUE_RET(input_tensor->data() != nullptr, false);
-  return input_tensor->data_type() == weight_tensor->data_type();
 }
 
 kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

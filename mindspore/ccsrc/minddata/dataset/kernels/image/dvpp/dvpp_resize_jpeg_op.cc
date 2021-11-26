@@ -39,22 +39,21 @@ Status DvppResizeJpegOp::Compute(const std::shared_ptr<DeviceTensor> &input, std
     }
     APP_ERROR ret = processor_->JPEG_R(last_step);
     if (ret != APP_ERR_OK) {
-      ret = processor_->Release();
-      CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release memory failed.");
+      processor_->Release();
       std::string error = "Error in dvpp processing:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
     std::shared_ptr<DvppDataInfo> ResizeOut(processor_->Get_Resized_DeviceData());
     const TensorShape dvpp_shape({1, 1, 1});
     const DataType dvpp_data_type(DataType::DE_UINT8);
-    RETURN_IF_NOT_OK(mindspore::dataset::DeviceTensor::CreateEmpty(dvpp_shape, dvpp_data_type, output));
-    RETURN_IF_NOT_OK((*output)->SetAttributes(ResizeOut->data, ResizeOut->dataSize, ResizeOut->width,
-                                              ResizeOut->widthStride, ResizeOut->height, ResizeOut->heightStride));
+    mindspore::dataset::DeviceTensor::CreateEmpty(dvpp_shape, dvpp_data_type, output);
+    (*output)->SetAttributes(ResizeOut->data, ResizeOut->dataSize, ResizeOut->width, ResizeOut->widthStride,
+                             ResizeOut->height, ResizeOut->heightStride);
     if (!((*output)->HasDeviceData())) {
       std::string error = "[ERROR] Fail to get the Output result from device memory!";
       RETURN_STATUS_UNEXPECTED(error);
     }
-  } catch (const std::exception &e) {
+  } catch (const cv::Exception &e) {
     std::string error = "[ERROR] Fail in DvppResizeJpegOp:" + std::string(e.what());
     RETURN_STATUS_UNEXPECTED(error);
   }
@@ -79,6 +78,7 @@ Status DvppResizeJpegOp::Compute(const std::shared_ptr<Tensor> &input, std::shar
     imageinfo.heightStride = yuv_shape_[3];
     imageinfo.format = PIXEL_FORMAT_YUV_SEMIPLANAR_420;
     ResourceInfo resource;
+    resource.aclConfigPath = "";
     resource.deviceIds.insert(0);
     std::shared_ptr<ResourceManager> instance = ResourceManager::GetInstance();
     APP_ERROR ret = instance->InitResource(resource);
@@ -116,18 +116,16 @@ Status DvppResizeJpegOp::Compute(const std::shared_ptr<Tensor> &input, std::shar
     uint32_t resized_width = ResizeOut->width;
     uint32_t resized_widthStride = ResizeOut->widthStride;
     const DataType dvpp_data_type(DataType::DE_UINT8);
-    RETURN_IF_NOT_OK(mindspore::dataset::Tensor::CreateFromMemory(dvpp_shape, dvpp_data_type, ret_ptr, output));
-    RETURN_IF_NOT_OK((*output)->SetYuvShape(resized_width, resized_widthStride, resized_height, resized_heightStride));
+    mindspore::dataset::Tensor::CreateFromMemory(dvpp_shape, dvpp_data_type, ret_ptr, output);
+    (*output)->SetYuvShape(resized_width, resized_widthStride, resized_height, resized_heightStride);
     if (!((*output)->HasData())) {
       std::string error = "[ERROR] Fail to get the Output result from memory!";
       RETURN_STATUS_UNEXPECTED(error);
     }
-    ret = process.device_memory_release();
-    CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release device memory failed.");
-    ret = process.Release();
-    CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release host memory failed.");
+    process.device_memory_release();
+    process.Release();
     // Last part end where we transform the processed data into a tensor which can be applied in later units.
-  } catch (const std::exception &e) {
+  } catch (const cv::Exception &e) {
     std::string error = "[ERROR] Fail in DvppResizeJpegOp:" + std::string(e.what());
     RETURN_STATUS_UNEXPECTED(error);
   }
@@ -139,8 +137,7 @@ Status DvppResizeJpegOp::SetAscendResource(const std::shared_ptr<DeviceResource>
   if (!processor_) {
     RETURN_STATUS_UNEXPECTED("Resource initialize fail, please check your env");
   }
-  APP_ERROR ret = processor_->SetResizeParas(resized_width_, resized_height_);
-  CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "SetResizeParas failed.");
+  processor_->SetResizeParas(resized_width_, resized_height_);
   return Status::OK();
 }
 
@@ -148,15 +145,8 @@ Status DvppResizeJpegOp::OutputShape(const std::vector<TensorShape> &inputs, std
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
   TensorShape out({-1, 1, 1});  // we don't know what is output image size, but we know it should be 1 channels
-  if (inputs.size() < 1) {
-    RETURN_STATUS_UNEXPECTED("DvppResizeJpegOp::OutputShape inputs is null");
-  }
-  if (inputs[0].Rank() == 1) {
-    outputs.emplace_back(out);
-  }
-  if (!outputs.empty()) {
-    return Status::OK();
-  }
+  if (inputs[0].Rank() == 1) outputs.emplace_back(out);
+  if (!outputs.empty()) return Status::OK();
   return Status(StatusCode::kMDUnexpectedError, "Input has a wrong shape");
 }
 

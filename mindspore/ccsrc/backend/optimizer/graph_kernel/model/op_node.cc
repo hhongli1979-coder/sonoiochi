@@ -15,6 +15,17 @@
  */
 #include "backend/optimizer/graph_kernel/model/op_node.h"
 
+#include <math.h>
+#include <sstream>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+#include <numeric>
+
 #include "backend/optimizer/graph_kernel/model/node.h"
 
 namespace mindspore {
@@ -113,19 +124,19 @@ tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const std::string &o
     return *static_cast<TM *>(std::static_pointer_cast<graphkernel::ConstTensorNode>(i)->data()->data_c());
   });
 
-  std::unordered_map<std::string, std::function<TM(const std::vector<TM> &)>> func_map = {
-    {"Add", [](const std::vector<TM> &n) { return n[0] + n[1]; }},
-    {"Sub", [](const std::vector<TM> &n) { return n[0] - n[1]; }},
-    {"Mul", [](const std::vector<TM> &n) { return n[0] * n[1]; }},
-    {"RealDiv", [](const std::vector<TM> &n) { return n[0] / n[1]; }},
-    {"Neg", [](const std::vector<TM> &n) { return TM(0) - n[0]; }},
-    {"Reciprocal", [](const std::vector<TM> &n) { return TM(1) / n[0]; }},
-    {"Log", [](const std::vector<TM> &n) { return log(n[0]); }},
-    {"Exp", [](const std::vector<TM> &n) { return exp(n[0]); }},
-    {"Abs", [](const std::vector<TM> &n) { return n[0] < TM(0) ? (TM(0) - n[0]) : n[0]; }},
-    {"Sqrt", [](const std::vector<TM> &n) { return sqrt(n[0]); }},
-    {"Rsqrt", [](const std::vector<TM> &n) { return TM(1) / sqrt(n[0]); }},
-  };
+  std::unordered_map<std::string, std::function<TM(const std::vector<TM> &)>> func_map;
+  func_map["Add"] = [](const std::vector<TM> &n) { return n[0] + n[1]; };
+  func_map["Sub"] = [](const std::vector<TM> &n) { return n[0] - n[1]; };
+  func_map["Mul"] = [](const std::vector<TM> &n) { return n[0] * n[1]; };
+  func_map["RealDiv"] = [](const std::vector<TM> &n) { return n[0] / n[1]; };
+  func_map["Neg"] = [](const std::vector<TM> &n) { return -n[0]; };
+  func_map["Reciprocal"] = [](const std::vector<TM> &n) { return TM(1) / n[0]; };
+  func_map["Log"] = [](const std::vector<TM> &n) { return log(n[0]); };
+  func_map["Exp"] = [](const std::vector<TM> &n) { return exp(n[0]); };
+  func_map["Abs"] = [](const std::vector<TM> &n) { return n[0] < TM(0) ? (-n[0]) : n[0]; };
+  func_map["Sqrt"] = [](const std::vector<TM> &n) { return sqrt(n[0]); };
+  func_map["Rsqrt"] = [](const std::vector<TM> &n) { return TM(1) / sqrt(n[0]); };
+
   if (func_map.find(op) == func_map.end()) return nullptr;
   return std::make_shared<tensor::Tensor>(static_cast<TD>(func_map[op](inputs_tm)), TypeIdToType(tid));
 }
@@ -194,7 +205,7 @@ DShape ToNz(const DShape &default_shape) {
   DShape leading_shape;
   DShape tail_shape;
   if (default_shape.size() > nz_size) {
-    (void)leading_shape.insert(leading_shape.end(), default_shape.begin(), default_shape.end() - SizeToLong(nz_size));
+    leading_shape.insert(leading_shape.end(), default_shape.begin(), default_shape.end() - nz_size);
   }
   if (default_shape.size() == 1 || (default_shape.size() >= nz_size && default_shape[len - nz_size] == 1)) {
     // (32) or (N, 1, 32) -> (N, 2, 1, 1, 16)
@@ -216,7 +227,7 @@ DShape ToNz(const DShape &default_shape) {
     }
     tail_shape = {default_shape[1] / 16, default_shape[0] / 16, 16, 16};
   }
-  (void)leading_shape.insert(leading_shape.end(), tail_shape.begin(), tail_shape.end());
+  leading_shape.insert(leading_shape.end(), tail_shape.begin(), tail_shape.end());
   return leading_shape;
 }
 
@@ -237,7 +248,7 @@ DShape BroadcastShape(const NodePtrList &inputs, bool to_nz = false) {
   for (auto &s : shapes) {
     std::vector<int64_t> cur(max_dim - s.size(), 1);
     cur.insert(cur.end(), s.begin(), s.end());
-    (void)align_shapes.emplace_back(cur);
+    align_shapes.emplace_back(cur);
   }
   std::vector<int64_t> output_shape(max_dim, 1);
   for (size_t i = 0; i < max_dim; i++) {
@@ -255,7 +266,7 @@ DShape BroadcastShape(const NodePtrList &inputs, bool to_nz = false) {
   return output_shape;
 }
 
-DShape ElemwiseOp::InferShape(const NodePtrList &inputs, const DAttrs &) {
+DShape ElemwiseOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
   if (std::all_of(inputs.begin(), inputs.end(), [](const NodePtr &input) {
         return input->format == kOpFormat_DEFAULT || input->format == kOpFormat_NHWC || input->format == kOpFormat_NCHW;
       })) {
@@ -299,7 +310,7 @@ TypeId CastOp::InferType(const NodePtrList &inputs, const DAttrs &attrs) {
   return kernel::DtypeToTypeId(GetValue<std::string>(dst_type));
 }
 
-void SelectOp::CheckType(const NodePtrList &inputs, const DAttrs &) {
+void SelectOp::CheckType(const NodePtrList &inputs, const DAttrs &attrs) {
   if (inputs[0]->type != TypeId::kNumberTypeBool) {
     MS_LOG(EXCEPTION) << "Select's input[0] should be bool type";
   }
@@ -531,11 +542,6 @@ void ComplexOp::CheckType(const NodePtrList &inputs, const DAttrs &attrs) {
   if (inputs[0]->type != inputs[1]->type) {
     MS_LOG(EXCEPTION) << "Complex's input[0] and inputs[1]'s type mismatch";
   }
-}
-
-DShape StandardNormalOp::InferShape(const NodePtrList &, const DAttrs &attrs) {
-  CHECK_ATTR(attrs, "shape");
-  return GetListInt(attrs.find("shape")->second);
 }
 }  // namespace graphkernel
 }  // namespace opt

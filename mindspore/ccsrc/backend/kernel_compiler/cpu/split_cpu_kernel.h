@@ -13,10 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPLIT_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPLIT_CPU_KERNEL_H_
-
 #include <vector>
 #include <memory>
 #include <thread>
@@ -37,19 +35,25 @@ class SplitCPUKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- private:
-  void CheckParam(const CNodePtr &kernel_node);
-
-  void LaunchSplit(T *input, T **output, size_t size);
-
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
 
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
-  int64_t axis_{0};
-  size_t output_num_{1};
+ private:
+  void CheckParam(const CNodePtr &kernel_node);
+  void LaunchSplit(T *input, T **output, size_t size);
+  int64_t axis_;
+  int64_t output_num_;
+  int64_t axis_step_;
+
+  size_t input_size_;
+  size_t dims_after_axis_;
+  size_t dims_current_after_axis_;
+
+  std::vector<std::vector<size_t>> output_shape_list_;
   std::vector<int> input_shape_;
+  TypeId dtype_{kTypeUnknown};
 };
 
 MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCPUKernel, float);

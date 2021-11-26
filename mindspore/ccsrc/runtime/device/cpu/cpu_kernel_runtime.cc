@@ -72,8 +72,7 @@ void CPUKernelRuntime::AssignKernelAddress(session::KernelGraph *kernel_graph) {
   if (is_enable_mem_reuse) {
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->ResetDynamicMemory();
-    MS_EXCEPTION_IF_NULL(kernel_graph);
-    AssignDynamicMemory(*kernel_graph);
+    AssignDynamicMemory(kernel_graph);
 #ifdef MEM_REUSE_DEBUG
     // Get normal graph ir for memreuse
     mindspore::memreuse::MemReuseChecker::GetInstance().CheckNormalIR(kernel_graph);
@@ -174,19 +173,18 @@ void CPUKernelRuntime::AssignKernelOutputAddress(const session::KernelGraph *ker
 }
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                                       TypeId type_id) const {
+                                                       TypeId type_id) {
   return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                                       TypeId type_id, const KernelWithIndex &node_index) const {
+                                                       TypeId type_id, const KernelWithIndex &node_index) {
   return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
 }
 
 tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   session::KernelGraph *kernel_graph, const CNodePtr &node, size_t index,
   std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(tensor_to_node);
   size_t output_size = AnfAlgo::GetOutputTensorNum(node);
@@ -213,7 +211,7 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
       size_t tensor_size = std::accumulate(temp_shape.begin(), temp_shape.end(), type_size, std::multiplies<size_t>());
       if (tensor_size < address->size_) {
         temp_shape.clear();
-        (void)temp_shape.emplace_back(address->size_ / type_size);
+        temp_shape.emplace_back(address->size_ / type_size);
       }
       tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);
     }
@@ -234,9 +232,7 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
     }
     (void)bound_addresses_.insert(address);
   }
-  if (address->ptr_ != nullptr) {
-    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
-  }
+  tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
   session::KernelWithIndex node_index(node, index);
   tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
@@ -383,7 +379,6 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
 void CPUKernelRuntime::BindInputOutput(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
                                        VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(outputs);
   BindInputTensorAddressPtr(*kernel_graph, inputs);
   BindOutputTensorAddressPtr(outputs);
 }
@@ -410,19 +405,23 @@ void CPUKernelRuntime::DecreaseSummaryRefCount(const session::NamedSummaryOutput
   static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseSummaryRefCount(summary_outputs);
 }
 
-bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
-  static_cast<CPUMemoryManager *>(mem_manager_.get())->IncreaseAddressRefCount(&kernel_graph);
+bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  static_cast<CPUMemoryManager *>(mem_manager_.get())->IncreaseAddressRefCount(kernel_graph);
 
-  auto kernels = kernel_graph.execution_order();
+  auto kernels = kernel_graph->execution_order();
+  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
 
 #ifndef ENABLE_SECURITY
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
-  uint32_t graph_id = kernel_graph.graph_id();
+  uint32_t graph_id = kernel_graph->graph_id();
 #endif
 #ifdef ENABLE_DUMP_IR
   std::string name = "mem_address_list";
-  (void)mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, name);
+  (void)mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, name, kernels.size());
+  size_t id = 0;
 #endif
   for (const auto &kernel : kernels) {
 #ifdef ENABLE_PROFILE
@@ -454,18 +453,14 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
       AddRuntimeAddress(device_address, &kernel_workspaces);
     }
     bool ret = true;
-#ifndef ENABLE_SECURITY
-    auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
-    MS_EXCEPTION_IF_NULL(profiler_inst);
     if (profiler_inst->GetEnableFlag()) {
       uint32_t pid = getpid();
       profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), pid);
     }
-#endif
 #ifdef ENABLE_DUMP_IR
-    kernel::KernelLaunchInfo mem_info = {kernel_inputs, kernel_workspaces, kernel_outputs};
+    MemInfo mem_info = {&kernel_inputs, &kernel_workspaces, &kernel_outputs};
     std::string op_name = kernel->fullname_with_scope();
-    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, mem_info);
+    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, mem_info, id++);
 #endif
     try {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, 0);
@@ -476,10 +471,10 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     if (iter_dump_flag) {
       CPUE2eDump::DumpCNodeData(kernel, graph_id);
     }
+#endif
     if (profiler_inst->GetEnableFlag()) {
       profiler_inst->OpDataProducerEnd();
     }
-#endif
     if (!ret) {
 #ifdef ENABLE_DUMP_IR
       mindspore::RDR::TriggerAll();
@@ -494,7 +489,7 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
   }
 #ifndef ENABLE_SECURITY
   if (iter_dump_flag) {
-    CPUE2eDump::DumpParametersAndConst(&kernel_graph, graph_id);
+    CPUE2eDump::DumpParametersAndConst(kernel_graph, graph_id);
   }
   if (graph_id == 0) {
     dump_json_parser.UpdateDumpIter();

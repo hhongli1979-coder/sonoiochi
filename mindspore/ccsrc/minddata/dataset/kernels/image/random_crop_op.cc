@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,16 +62,11 @@ Status RandomCropOp::ImagePadding(const std::shared_ptr<Tensor> &input, std::sha
   CHECK_FAIL_RETURN_UNEXPECTED(
     pad_top_ < input->shape()[0] * max_ratio && pad_bottom_ < input->shape()[0] * max_ratio &&
       pad_left_ < input->shape()[1] * max_ratio && pad_right_ < input->shape()[1] * max_ratio,
-    "Pad: padding size is three times bigger than the image size, padding top: " + std::to_string(pad_top_) +
-      ", padding bottom: " + std::to_string(pad_bottom_) + ", padding pad_left_: " + std::to_string(pad_left_) +
-      ", padding padding right:" + std::to_string(pad_right_) + ", image shape: " + std::to_string(input->shape()[0]) +
-      ", " + std::to_string(input->shape()[1]));
+    "Pad: padding size is three times bigger than the image size.");
 
   RETURN_IF_NOT_OK(
     Pad(input, pad_image, pad_top_, pad_bottom_, pad_left_, pad_right_, border_type_, fill_r_, fill_g_, fill_b_));
-  CHECK_FAIL_RETURN_UNEXPECTED(
-    (*pad_image)->shape().Size() >= 2,
-    "RandomCrop: invalid shape of image after pad, got rank: " + std::to_string((*pad_image)->shape().Size()));
+  CHECK_FAIL_RETURN_UNEXPECTED((*pad_image)->shape().Size() >= 2, "RandomCrop: invalid shape of image after pad.");
 
   *padded_image_h = (*pad_image)->shape()[0];
   *padded_image_w = (*pad_image)->shape()[1];
@@ -102,12 +97,11 @@ Status RandomCropOp::ImagePadding(const std::shared_ptr<Tensor> &input, std::sha
 
   if (crop_height_ == 0 || crop_width_ == 0) {
     return Status(StatusCode::kMDShapeMisMatch, __LINE__, __FILE__,
-                  "RandomCrop: invalid crop size, crop width or crop height is not allowed to be zero.");
+                  "RandomCrop: invalid crop size, crop dimension is not allowed to be zero.");
   }
   if (*padded_image_h < crop_height_ || *padded_image_w < crop_width_ || crop_height_ == 0 || crop_width_ == 0) {
     return Status(StatusCode::kMDShapeMisMatch, __LINE__, __FILE__,
-                  "RandomCrop: invalid crop size, crop size is bigger than the image dimensions, got crop height: " +
-                    std::to_string(crop_height_) + ", crop width: " + std::to_string(crop_width_));
+                  "RandomCrop: invalid crop size, crop size is bigger than the image dimensions.");
   }
   return Status::OK();
 }
@@ -118,48 +112,31 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
   *y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 }
 
-Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
-  IO_CHECK_VECTOR(input, output);
-  if (input.size() != 1) {
-    for (size_t i = 0; i < input.size() - 1; i++) {
-      if (input[i]->Rank() != 2 && input[i]->Rank() != 3) {
-        std::string err_msg =
-          "RandomCropOp: image shape is not <H,W,C> or <H, W>, but got rank:" + std::to_string(input[i]->Rank());
-        RETURN_STATUS_UNEXPECTED(err_msg);
-      }
-      if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
-        RETURN_STATUS_UNEXPECTED("RandomCropOp: Input images must have the same size.");
-      }
-    }
-  }
-  int x = 0;
-  int y = 0;
-  const int output_count = input.size();
-  output->resize(output_count);
-  for (size_t i = 0; i < input.size(); i++) {
-    RETURN_IF_NOT_OK(ValidateImageRank("RandomCrop", input[i]->shape().Size()));
-    std::shared_ptr<Tensor> pad_image = nullptr;
-    int32_t t_pad_top = 0;
-    int32_t t_pad_bottom = 0;
-    int32_t t_pad_left = 0;
-    int32_t t_pad_right = 0;
-    int32_t padded_image_w = 0;
-    int32_t padded_image_h = 0;
-    bool crop_further = true;  // whether image needs further cropping based on new size & requirements
+Status RandomCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+  IO_CHECK(input, output);
 
-    RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
-                   &padded_image_h, &crop_further));
-    if (!crop_further) {
-      (*output)[i] = pad_image;
-      continue;
-    }
-    if (i == 0) {
-      GenRandomXY(&x, &y, padded_image_w, padded_image_h);
-    }
-    RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
+  if (input->Rank() != 3 && input->Rank() != 2) {
+    RETURN_STATUS_UNEXPECTED("RandomCrop: image shape is not <H,W,C> or <H,W>.");
   }
-  return Status::OK();
+
+  // Apply padding first then crop
+  std::shared_ptr<Tensor> pad_image;
+  int32_t t_pad_top, t_pad_bottom, t_pad_left, t_pad_right;
+  int32_t padded_image_w;
+  int32_t padded_image_h;
+  bool crop_further = true;  // whether image needs further cropping based on new size & requirements
+
+  RETURN_IF_NOT_OK(  // error code sent back directly
+    ImagePadding(input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+                 &padded_image_h, &crop_further));
+  if (!crop_further) {
+    *output = pad_image;
+    return Status::OK();
+  }
+
+  int x, y;
+  GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+  return Crop(pad_image, output, x, y, crop_width_, crop_height_);
 }
 
 Status RandomCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {

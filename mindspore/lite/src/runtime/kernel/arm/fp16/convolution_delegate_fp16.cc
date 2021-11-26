@@ -60,8 +60,8 @@ void *ConvolutionDelegateFP16CPUKernel::CopyData(const lite::Tensor *tensor) {
     MS_LOG(ERROR) << "Malloc copied_data failed.";
     return nullptr;
   }
-  MS_ASSERT(tensor->data() != nullptr);
-  memcpy(copied_data, tensor->data(), tensor->Size());
+  MS_ASSERT(tensor->data_c() != nullptr);
+  memcpy(copied_data, tensor->data_c(), tensor->Size());
   return copied_data;
 }
 
@@ -71,7 +71,7 @@ int ConvolutionDelegateFP16CPUKernel::Init() {
   if (!InferShapeDone()) {
     auto weight_tensor = in_tensors_.at(kWeightIndex);
     CHECK_NULL_RETURN(weight_tensor);
-    origin_weight_ = weight_tensor->data() != nullptr ? CopyData(weight_tensor) : nullptr;
+    origin_weight_ = weight_tensor->data_c() != nullptr ? CopyData(weight_tensor) : nullptr;
     need_free_ = need_free_ | WEIGHT_NEED_FREE;
     if (in_tensors_.size() == 3) {
       origin_bias_ = CopyData(in_tensors_.at(kBiasIndex));
@@ -79,9 +79,9 @@ int ConvolutionDelegateFP16CPUKernel::Init() {
     }
     return RET_OK;
   }
-  origin_weight_ = in_tensors_.at(kWeightIndex)->data();
+  origin_weight_ = in_tensors_.at(kWeightIndex)->data_c();
   if (in_tensors_.size() == 3) {
-    origin_bias_ = in_tensors_.at(kBiasIndex)->data();
+    origin_bias_ = in_tensors_.at(kBiasIndex)->data_c();
     MS_ASSERT(origin_bias_ != nullptr);
   }
   return ReSize();
@@ -120,16 +120,6 @@ int ConvolutionDelegateFP16CPUKernel::ReSize() {
   auto ret = fp16_conv_kernel_->ReSize();
   set_workspace_size(fp16_conv_kernel_->workspace_size());
   return ret;
-}
-
-bool ConvolutionDelegateFP16CPUKernel::CheckInputsValid() const {
-  // the data type of input and weight must be the same, while the bias data type of int8 convolution is int32.
-  MS_CHECK_TRUE_RET(in_tensors_.size() >= kInputSize1, false);
-  auto input_tensor = in_tensors_.at(kInputIndex);
-  auto weight_tensor = in_tensors_.at(kWeightIndex);
-  MS_CHECK_TRUE_RET(input_tensor != nullptr && weight_tensor != nullptr, false);
-  MS_CHECK_TRUE_RET(input_tensor->data() != nullptr, false);
-  return input_tensor->data_type() == weight_tensor->data_type();
 }
 
 kernel::InnerKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,

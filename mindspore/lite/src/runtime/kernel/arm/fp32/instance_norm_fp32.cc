@@ -18,7 +18,6 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "nnacl/fp32/instance_norm_fp32.h"
-#include "nnacl/fp32/pack_fp32.h"
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
@@ -47,14 +46,10 @@ int InstanceNormCPUKernel::ReSize() {
 
 int InstanceNormCPUKernel::DoInstanceNorm(int task_id) {
   int ret = 0;
-  if (in_tensors_[0]->format() == NC4HW4) {  // arm64 x86-avx x86-sse x86
-#ifdef ENABLE_AVX
-    ret = InstanceNormNC8HW8(tmp_src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
-#else
-    ret = InstanceNormNC4HW4(tmp_src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
-#endif
+  if (in_tensors_[0]->format() == NC4HW4) {
+    ret = InstanceNormNC4HW4(src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
   } else {
-    ret = InstanceNorm(tmp_src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
+    ret = InstanceNorm(src_data_, dst_data_, gamma_data_, beta_data_, param_, task_id);
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DoInstanceNorm error error_code[" << ret << "]";
@@ -74,35 +69,20 @@ int InstanceNormRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) 
 }
 
 int InstanceNormCPUKernel::Run() {
-  src_data_ = reinterpret_cast<float *>(in_tensors_.at(0)->data());
-  gamma_data_ = reinterpret_cast<float *>(in_tensors_.at(1)->data());
-  beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data());
-  dst_data_ = reinterpret_cast<float *>(out_tensors_.at(0)->data());
+  src_data_ = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  gamma_data_ = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
+  dst_data_ = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(src_data_);
   CHECK_NULL_RETURN(gamma_data_);
   CHECK_NULL_RETURN(beta_data_);
   CHECK_NULL_RETURN(dst_data_);
-  if (in_tensors_[0]->format() == NC4HW4) {
-#if defined(ENABLE_AVX) || defined(ENABLE_ARM64)
-    tmp_src_data_ = src_data_;
-#else  // other platform is not support nc4hw4 and must be pack to nc4hw4
-    tmp_src_data_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(in_tensors_[0]->Size()));
-    CHECK_NULL_RETURN(tmp_src_data_);
-    PackNHWCToNC4HW4Fp32(src_data_, tmp_src_data_, param_->batch_, param_->inner_size_, param_->channel_);
-#endif
-  } else {
-    tmp_src_data_ = src_data_;
-  }
   auto ret = ParallelLaunch(this->ms_context_, InstanceNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormRun error error_code[" << ret << "]";
+    return ret;
   }
-  if (in_tensors_[0]->format() == NC4HW4) {
-#if (!defined(ENABLE_AVX) && !defined(ENABLE_ARM64))
-    FreeTmpBuffer();
-#endif
-  }
-  return ret;
+  return RET_OK;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_InstanceNorm, LiteKernelCreator<InstanceNormCPUKernel>)

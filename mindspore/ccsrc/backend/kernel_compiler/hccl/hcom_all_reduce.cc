@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/hccl/hcom_all_reduce.h"
+#include <memory>
 #include "runtime/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {

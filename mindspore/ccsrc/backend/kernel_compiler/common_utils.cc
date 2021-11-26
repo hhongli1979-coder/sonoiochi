@@ -150,6 +150,7 @@ FusionType GetFusionTypeByName(const std::string &name) {
       transform(name_upper.begin(), name_upper.end(), name_upper.begin(), ::toupper);
       return fusion_name_upper == name_upper;
     });
+
   if (iter == fusion_type_name_maps.end()) {
     MS_LOG(EXCEPTION) << "Illegal fusion name: " << name;
   }
@@ -495,7 +496,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
 
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path) {
   std::string path = base_path + json_name + kInfoSuffix;
-  auto realpath = Common::CreatePrefixPath(path);
+  auto realpath = Common::GetRealPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << path;
     return;
@@ -610,20 +611,20 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
         }
 
         if (dyn_input_sizes.empty()) {
-          (void)input_index.emplace_back(anf_node, std::make_pair(IntToSize(input_user.second - 1), 0));
+          input_index.push_back(std::make_pair(anf_node, std::make_pair(IntToSize(input_user.second - 1), 0)));
           found = true;
           break;
-        }
-        int used_as_idx = input_user.second - 1;
-        int accum_idx = 0;
-        size_t dyn_i = 0;
-        for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
-          accum_idx += LongToInt(dyn_input_sizes[dyn_i]);
-          if (used_as_idx < accum_idx) {
-            (void)input_index.emplace_back(
-              anf_node,
-              std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - LongToInt(dyn_input_sizes[dyn_i])))));
-            break;
+        } else {
+          int used_as_idx = input_user.second - 1;
+          int accum_idx = 0;
+          size_t dyn_i = 0;
+          for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
+            accum_idx += LongToInt(dyn_input_sizes[dyn_i]);
+            if (used_as_idx < accum_idx) {
+              input_index.push_back(std::make_pair(
+                anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
+              break;
+            }
           }
           if (dyn_i != dyn_input_sizes.size()) {
             found = true;
@@ -922,7 +923,7 @@ bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int
 
 void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape) {
   MS_EXCEPTION_IF_NULL(long_shape);
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
+  std::transform(shape.begin(), shape.end(), std::back_inserter(*long_shape), SizeToLong);
 }
 
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
@@ -985,7 +986,7 @@ size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &
   size_t size = start.size();
   size_t offset = 0;
   for (size_t i = 0; i < size; ++i) {
-    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), LongToSize(start[i]));
+    offset += SizetMulWithOverflowCheck(LongToSize(dim_offset[i]), start[i]);
     if (stop[i] - start[i] != 1) {
       break;
     }

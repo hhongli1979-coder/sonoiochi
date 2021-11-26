@@ -78,7 +78,6 @@ class RegisterAction {
 // operator register
 REGISTER(MatMulInfo);
 REGISTER(GeLUInfo);
-REGISTER(FastGeLUInfo);
 REGISTER(VirtualDatasetInfo);
 REGISTER(BatchParallelInfo);
 REGISTER(TanhInfo);
@@ -207,9 +206,6 @@ REGISTER(GatherDInfo);
 REGISTER(ReduceAnyInfo);
 REGISTER(MatmulDDSInfo);
 REGISTER(DSDMatmulInfo);
-REGISTER(ResizeBilinearInfo);
-REGISTER(ResizeNearestNeighborInfo);
-REGISTER(UniformRealInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

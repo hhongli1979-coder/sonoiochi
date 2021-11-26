@@ -58,15 +58,15 @@ void SoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const float *lab
 }
 
 int SoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
-  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->data());
+  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(ins);
-  auto labels = reinterpret_cast<float *>(in_tensors_.at(1)->data());
+  auto labels = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   CHECK_NULL_RETURN(labels);
-  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->data());
+  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(out);
   float *grads = nullptr;
   if (IsTrain() && out_tensors_.size() > 1) {
-    grads = reinterpret_cast<float *>(out_tensors_.at(1)->data());
+    grads = reinterpret_cast<float *>(out_tensors_.at(1)->data_c());
   }
   size_t data_size = in_tensors_.at(0)->ElementsNum();
 

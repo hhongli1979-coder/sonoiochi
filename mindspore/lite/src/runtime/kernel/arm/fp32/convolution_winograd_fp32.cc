@@ -143,10 +143,10 @@ int ConvolutionWinogradCPUKernel::ReSize() {
 int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data());
+  auto ori_input_data = reinterpret_cast<float *>(input_tensor->data_c());
   CHECK_NULL_RETURN(ori_input_data);
   CHECK_NULL_RETURN(out_tensors_.front());
-  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   CHECK_NULL_RETURN(output_data);
   ConvWinogardFp32(ori_input_data, reinterpret_cast<float *>(packed_weight_),
                    reinterpret_cast<const float *>(bias_data_), output_data, tmp_buffer_address_list_, task_id,
@@ -205,7 +205,6 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
     input_unit_ * input_unit_ * in_channel * UP_ROUND(out_channel, oc_block_) * sizeof(float);
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
-      CHECK_LESS_RETURN(MAX_MALLOC_SIZE, trans_matrix_data_size);
       packed_weight_ = malloc(trans_matrix_data_size);
       if (packed_weight_ == nullptr) {
         MS_LOG(ERROR) << "malloc matrix_buffer failed.";
@@ -233,7 +232,6 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
   // init bias
   size_t new_bias_size = UP_ROUND(out_channel, C4NUM) * sizeof(float);
   if (bias_data_ == nullptr) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, new_bias_size);
     bias_data_ = malloc(new_bias_size);
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias_data_ failed.";
@@ -246,7 +244,7 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
 
 void ConvolutionWinogradCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   WinogradFilterTransform(reinterpret_cast<float *>(origin_weight), matrix_g_, matrix_gt_, oc_block_);
 }

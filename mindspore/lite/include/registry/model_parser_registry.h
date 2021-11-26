@@ -19,13 +19,10 @@
 
 #include <memory>
 #include "include/lite_utils.h"
-#include "include/registry/converter_context.h"
+#include "include/registry/parser_context.h"
 
 using mindspore::converter::FmkType;
 namespace mindspore {
-namespace converter {
-class ModelParser;
-}  // namespace converter
 namespace registry {
 /// \brief ModelParserCreator defined function pointer to get a ModelParser class.
 typedef converter::ModelParser *(*ModelParserCreator)();

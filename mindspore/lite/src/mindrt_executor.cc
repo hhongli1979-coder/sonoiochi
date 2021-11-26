@@ -24,24 +24,20 @@
 namespace mindspore::lite {
 int MindrtExecutor::PrepareInputData(const std::vector<kernel::LiteKernel *> &kernels,
                                      const std::vector<Tensor *> &inputs) {
-  for (size_t j = 0; j < kernels.size(); ++j) {
-    auto in_tensor_size = kernels[j]->in_tensors().size();
-    for (size_t k = 0; k < in_tensor_size; ++k) {
-      auto tensor = kernels[j]->in_tensors()[k];
-      if (!tensor->IsGraphInput()) {
-        continue;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    for (size_t j = 0; j < kernels.size(); ++j) {
+      auto in_tensor_size = kernels[j]->in_tensors().size();
+      for (size_t k = 0; k < in_tensor_size; ++k) {
+        if (inputs[i] != kernels[j]->in_tensors()[k]) {
+          continue;
+        }
+        auto data = std::make_shared<OpData<Tensor>>(op_actors_[j]->GetAID(), inputs[i], static_cast<int>(k));
+        if (data == nullptr) {
+          MS_LOG(ERROR) << "new opdata failed.";
+          return RET_NULL_PTR;
+        }
+        input_data_.emplace_back(data);
       }
-      size_t idx = std::find(inputs.begin(), inputs.end(), tensor) - inputs.begin();
-      if (idx == inputs.size()) {
-        MS_LOG(ERROR) << "The input is not found.";
-        return RET_ERROR;
-      }
-      auto data = std::make_shared<OpData<Tensor>>(op_actors_[j]->GetAID(), inputs.at(idx), static_cast<int>(k));
-      if (data == nullptr) {
-        MS_LOG(ERROR) << "new opdata failed.";
-        return RET_NULL_PTR;
-      }
-      input_data_.emplace_back(data);
     }
   }
   return RET_OK;
@@ -51,9 +47,6 @@ int MindrtExecutor::PrepareOutputData(const std::vector<kernel::LiteKernel *> &k
                                       const std::vector<Tensor *> &outputs) {
   for (size_t i = 0; i < outputs.size(); ++i) {
     Tensor *graph_output_tensor = outputs[i];
-    if (graph_output_tensor->IsGraphInput()) {
-      continue;
-    }
     auto current_output_map =
       std::find_if(output_tensor_map_->begin(), output_tensor_map_->end(), [&](const auto output_map_tensor) {
         if (graph_output_tensor == output_map_tensor.second) {
@@ -140,10 +133,15 @@ void MindrtExecutor::TransferGraphOutput() {
     if (src_tensor->data_type() == kNumberTypeFloat16) {
       dst_tensor->MallocData();
       Fp16ToFloat32(reinterpret_cast<uint16_t *>(src_tensor->MutableData()),
-                    reinterpret_cast<float *>(dst_tensor->data()), dst_tensor->ElementsNum());
+                    reinterpret_cast<float *>(dst_tensor->data_c()), dst_tensor->ElementsNum());
     } else {
       dst_tensor->set_data(src_tensor->data());
-      src_tensor->set_data(nullptr);
+      if (src_tensor->own_data() == true && src_tensor->allocator() == nullptr) {
+        dst_tensor->set_own_data(false);
+        src_tensor->IncRefCount();
+      } else {
+        src_tensor->set_data(nullptr);
+      }
     }
     src_tensor->DecRefCount();
   }
@@ -159,8 +157,12 @@ void MindrtExecutor::FreeOutputTensor() {
     } else {
       if (dst_tensor->data_type() == src_tensor->data_type()) {
         /* user set graph-output-tensor from outside */
-        src_tensor->set_data(dst_tensor->data());
-        src_tensor->set_own_data(false);
+        if (dst_tensor->data() == nullptr || dst_tensor->own_data() == false) {
+          src_tensor->set_own_data(true);
+        } else {
+          src_tensor->set_data(dst_tensor->data());
+          src_tensor->set_own_data(false);
+        }
         src_tensor->set_allocator(nullptr);
       }
     }
@@ -171,16 +173,18 @@ void MindrtExecutor::FreeOutputTensor() {
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                         const std::vector<kernel::LiteKernel *> &kernels, const KernelCallBack &before,
                         const KernelCallBack &after) {
-  CHECK_NULL_RETURN(ctx_);
+  // init the max spin count.
+  MS_ASSERT(ctx_ != nullptr);
   auto thread_pool = ctx_->thread_pool();
   CHECK_NULL_RETURN(thread_pool);
-  if (ctx_->delegate == nullptr) {
-    thread_pool->SetSpinCountMaxValue();
+  auto ret = thread_pool->SetMaxSpinCount(kDefaultSpinCount);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set max spin count failed.";
+    return ret;
   }
-
   FreeOutputTensor();
 
-  auto ret = MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
+  ret = MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtRun failed";
     return ret;
@@ -188,7 +192,12 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
 
   TransferGraphOutput();
 
-  thread_pool->SetSpinCountMinValue();
+  // reset the max spin count.
+  ret = thread_pool->SetMaxSpinCount(0);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set max spin count failed.";
+    return ret;
+  }
   return RET_OK;
 }
 }  // namespace mindspore::lite

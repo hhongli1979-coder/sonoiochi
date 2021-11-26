@@ -69,7 +69,8 @@ class PipelineTransformer {
                                   const ValuePtr &micro, size_t pos, const std::vector<AnfNodePtr> ops);
   ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size);
   std::vector<AnfNodePtr> HandleSharedParameter();
-  SendAttr InsertSend(const AnfNodePtr &parameter, int64_t user_node_stage, int64_t node_stage, const ValuePtr &value);
+  SendAttr InsertSend(const FuncGraphPtr &graph, const AnfNodePtr &parameter, int64_t user_node_stage,
+                      int64_t node_stage, const ValuePtr &value);
   AnfNodePtr InsertReceive(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &use_node, int index,
                            int64_t user_node_stage, int64_t node_stage, const ValuePtr &value,
                            const AnfNodePtr &graph_param);
@@ -80,8 +81,8 @@ class PipelineTransformer {
   std::pair<OperatorInfoPtr, int> GetOpInfo(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, int> GetParameterPair(const AnfNodePtr &node);
   OperatorInfoPtr CreateOpInfo(const CNodePtr &cnode, int tuple_index);
-  bool LabelParameterStart(const FuncGraphPtr &graph, const CNodePtr &graph_cnode);
-  bool NeedGrad(const CNodePtr &cnode, const CNodePtr &graph_cnode);
+  void LabelParameterStart(const FuncGraphPtr &graph);
+  bool NeedGrad(const CNodePtr &cnode);
   CNodePtr GraphOutNode(const AnfNodePtr &node, int tuple_index);
   bool IsPipelineCareNode(const CNodePtr &cnode);
   std::pair<CNodePtr, FuncGraphPtr> FindSensNode();

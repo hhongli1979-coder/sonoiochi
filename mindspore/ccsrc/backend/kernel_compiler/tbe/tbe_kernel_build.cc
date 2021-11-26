@@ -272,8 +272,6 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
 
 void GenNoneInputDescJson(const std::shared_ptr<OpIOInfo> &input_ptr, size_t input_i,
                           std::vector<nlohmann::json> *const input_list) {
-  MS_EXCEPTION_IF_NULL(input_ptr);
-  MS_EXCEPTION_IF_NULL(input_list);
   nlohmann::json input_desc_json;
   auto in_name = input_ptr->name();
   input_desc_json[kJName] = in_name + std::to_string(input_i);
@@ -285,9 +283,6 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
                                                  bool value, const std::shared_ptr<OpIOInfo> &input_ptr,
                                                  const string &op_input_name, size_t input_i,
                                                  std::vector<nlohmann::json> *const input_list) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(input_ptr);
-  MS_EXCEPTION_IF_NULL(input_list);
   auto def_format = kOpFormat_NCHW;
   auto dtype = GetDeviceInputType(anf_node, real_input_index);
   auto format = GetDeviceInputFormat(anf_node, real_input_index);
@@ -450,7 +445,7 @@ bool TbeKernelJsonCreator::GenTbeInputsJson(const std::shared_ptr<AnfNode> &anf_
     inputs_list.emplace_back(input_list);
   }
 
-  TbeAdapter::InputOrderPass(anf_node, inputs_list, inputs_json);
+  TbeAdapter::InputOrderPass(op_name, inputs_list, inputs_json);
   return true;
 }
 
@@ -564,9 +559,8 @@ void TbeKernelJsonCreator::GenTbeAttrJson(const std::shared_ptr<AnfNode> &anf_no
       auto value = primitive->GetAttr(attr_name);
       std::string type = attr_ptr->type();
       if (!ParseAttrValue(type, value, &attr_obj)) {
-        const int kRecursive_level = 2;
         MS_LOG(EXCEPTION) << "Op name: " << op_info->op_name() << " attr: " << attr_name
-                          << ", node debug: " << anf_node->DebugString(kRecursive_level);
+                          << ", node debug: " << anf_node->DebugString(2);
       }
       attr_obj[kJValid] = true;
     } else {
@@ -818,8 +812,8 @@ std::string TbeKernelJsonCreator::GetDeviceOutputFormat(const AnfNodePtr &anf_no
   return format;
 }
 
-void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *input_size_list) {
-  MS_EXCEPTION_IF_NULL(input_size_list);
+void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *input_size_list,
+                      const AnfNodePtr &anf_node) {
   for (size_t i = 0; i < input_json.size(); i++) {
     for (size_t m = 0; m < input_json[i].size(); m++) {
       size_t size_i = 1;
@@ -828,12 +822,12 @@ void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *inp
       }
       for (size_t j = 0; j < input_json[i][m][kJShape].size(); ++j) {
         if (input_json[i][m][kJShape][j] == -1) {
-          auto input_max_shape = input_json[i][m][kJRange];
+          auto input_max_shape = AnfAlgo::GetInputMaxShape(anf_node, i);
           if (j >= input_max_shape.size()) {
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
           }
-          MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j][1];
-          size_i *= LongToSize(input_max_shape[j][1]);
+          MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j];
+          size_i *= LongToSize(input_max_shape[j]);
           continue;
         }
         size_i *= static_cast<size_t>(input_json[i][m][kJShape][j]);
@@ -846,8 +840,8 @@ void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *inp
   }
 }
 
-void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *output_size_list) {
-  MS_EXCEPTION_IF_NULL(output_size_list);
+void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *output_size_list,
+                       const AnfNodePtr &anf_node) {
   for (size_t i = 0; i < output_json.size(); i++) {
     for (size_t m = 0; m < output_json[i].size(); m++) {
       size_t size_i = 1;
@@ -858,12 +852,12 @@ void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *o
       }
       for (size_t j = 0; j < output_json[i][m][kJShape].size(); ++j) {
         if (output_json[i][m][kJShape][j] == -1) {
-          auto output_max_shape = output_json[i][m][kJRange];
+          auto output_max_shape = AnfAlgo::GetOutputMaxShape(anf_node, i);
           if (j >= output_max_shape.size()) {
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
           }
-          MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j][1];
-          size_i *= LongToSize(output_max_shape[j][1]);
+          MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j];
+          size_i *= LongToSize(output_max_shape[j]);
           continue;
         }
         size_i *= static_cast<size_t>(output_json[i][m][kJShape][j]);
@@ -877,27 +871,28 @@ void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *o
 }
 
 bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<size_t> *input_size_list,
-                               std::vector<size_t> *output_size_list) {
+                               std::vector<size_t> *output_size_list, const AnfNodePtr &anf_node) {
   if (input_size_list == nullptr || output_size_list == nullptr) {
     MS_LOG(ERROR) << "Input size or output size is nullptr";
     return false;
   }
   input_size_list->clear();
   output_size_list->clear();
-  GetInputSizeList(kernel_json[kJOpInfo][kJInputs], input_size_list);
-  GetOutputSizeList(kernel_json[kJOpInfo][kJOutputs], output_size_list);
+  GetInputSizeList(kernel_json[kJOpInfo][kJInputs], input_size_list, anf_node);
+  GetOutputSizeList(kernel_json[kJOpInfo][kJOutputs], output_size_list, anf_node);
   return true;
 }
 
-void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *input_size_list, size_t *size_i) {
+void GetRealInputSize(const nlohmann::json &input_json, const AnfNodePtr &anf_node, size_t i,
+                      std::vector<size_t> *input_size_list, size_t *size_i) {
   for (size_t j = 0; j < input_json[kJShape].size(); ++j) {
     if (input_json[kJShape][j] == -1) {
-      auto input_max_shape = input_json[kJRange];
+      auto input_max_shape = AnfAlgo::GetInputMaxShape(anf_node, i);
       if (j >= input_max_shape.size()) {
         MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
       }
-      MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j][1];
-      (*size_i) *= LongToSize(input_max_shape[j][1]);
+      MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j];
+      (*size_i) *= input_max_shape[j];
       continue;
     }
     (*size_i) *= static_cast<size_t>(input_json[kJShape][j]);
@@ -908,35 +903,39 @@ void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *inp
   input_size_list->push_back((*size_i));
 }
 
-void GetInputSizeList2(const nlohmann::json &input_json, std::vector<size_t> *input_size_list) {
+void GetInputSizeList2(const nlohmann::json &input_json, std::vector<size_t> *input_size_list,
+                       const AnfNodePtr &anf_node) {
   for (size_t i = 0; i < input_json.size(); i++) {
     if (input_json[i].is_array()) {
       for (size_t m = 0; m < input_json[i].size(); m++) {
         size_t size_i = 1;
         if (input_json[i][m][kJValid] == false) {
+          std::string input_name = input_json[i][m][kJName];
           continue;
         }
-        GetRealInputSize(input_json[i][m], input_size_list, &size_i);
+        GetRealInputSize(input_json[i][m], anf_node, i, input_size_list, &size_i);
       }
     } else {
       size_t size_i = 1;
       if (input_json[i][kJValid] == false) {
+        std::string input_name = input_json[i][kJName];
         continue;
       }
-      GetRealInputSize(input_json[i], input_size_list, &size_i);
+      GetRealInputSize(input_json[i], anf_node, i, input_size_list, &size_i);
     }
   }
 }
 
-void GetRealOutputSize(const nlohmann::json &output_json, std::vector<size_t> *output_size_list, size_t *size_i) {
+void GetRealOutputSize(const nlohmann::json &output_json, const AnfNodePtr &anf_node, size_t i,
+                       std::vector<size_t> *output_size_list, size_t *size_i) {
   for (size_t j = 0; j < output_json[kJShape].size(); ++j) {
     if (output_json[kJShape][j] == -1) {
-      auto output_max_shape = output_json[kJRange];
+      auto output_max_shape = AnfAlgo::GetOutputMaxShape(anf_node, i);
       if (j >= output_max_shape.size()) {
         MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
       }
-      MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j][1];
-      (*size_i) *= LongToSize(output_max_shape[j][1]);
+      MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j];
+      (*size_i) *= output_max_shape[j];
       continue;
     }
     (*size_i) *= static_cast<size_t>(output_json[kJShape][j]);
@@ -947,7 +946,8 @@ void GetRealOutputSize(const nlohmann::json &output_json, std::vector<size_t> *o
   output_size_list->push_back((*size_i));
 }
 
-void GetOutputSizeList2(const nlohmann::json &output_json, std::vector<size_t> *output_size_list) {
+void GetOutputSizeList2(const nlohmann::json &output_json, std::vector<size_t> *output_size_list,
+                        const AnfNodePtr &anf_node) {
   for (size_t i = 0; i < output_json.size(); i++) {
     if (output_json[i].is_array()) {
       for (size_t m = 0; m < output_json[i].size(); m++) {
@@ -957,7 +957,7 @@ void GetOutputSizeList2(const nlohmann::json &output_json, std::vector<size_t> *
           MS_LOG(INFO) << "Output name:" << output_name << " is optional, valid is false.";
           continue;
         }
-        GetRealOutputSize(output_json[i][m], output_size_list, &size_i);
+        GetRealOutputSize(output_json[i][m], anf_node, i, output_size_list, &size_i);
       }
     } else {
       size_t size_i = 1;
@@ -966,7 +966,7 @@ void GetOutputSizeList2(const nlohmann::json &output_json, std::vector<size_t> *
         MS_LOG(INFO) << "Output name:" << output_name << " is optional, valid is false.";
         continue;
       }
-      GetRealOutputSize(output_json[i], output_size_list, &size_i);
+      GetRealOutputSize(output_json[i], anf_node, i, output_size_list, &size_i);
     }
   }
 }
@@ -983,8 +983,8 @@ bool TbeKernelBuild::GetIOSize2(const nlohmann::json &kernel_json, std::vector<s
   for (size_t i = 0; i < op_list.size(); i++) {
     auto op_info = op_list[i];
     if (op_info["type"] != "Data") {
-      GetInputSizeList2(op_info["input_desc"], input_size_list);
-      GetOutputSizeList2(op_info["output_desc"], output_size_list);
+      GetInputSizeList2(op_info["input_desc"], input_size_list, anf_node);
+      GetOutputSizeList2(op_info["output_desc"], output_size_list, anf_node);
     }
   }
   return true;
@@ -1047,7 +1047,6 @@ void TbeKernelBuild::GenFusionComputeCommonJson(const mindspore::CNodePtr &cnode
                                                 std::string *fusion_kernel_name) {
   MS_EXCEPTION_IF_NULL(compute_op_str);
   MS_EXCEPTION_IF_NULL(fusion_kernel_name);
-  MS_EXCEPTION_IF_NULL(cnode);
   // gen others
   auto origin_type = AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(origin_type, cnode);
@@ -1140,8 +1139,7 @@ void TbeKernelBuild::GenDescJson(const std::shared_ptr<mindspore::AnfNode> &anf_
   constexpr size_t DIM3 = 3;
   constexpr size_t DIM4 = 4;
   constexpr size_t C0 = 16;
-  constexpr size_t kShapeSize5 = 5;
-  if ((fusion_data_type == kFusionAddN || fusion_data_type == kFusionAdd) && shape.size() == kShapeSize5) {
+  if ((fusion_data_type == kFusionAddN || fusion_data_type == kFusionAdd) && shape.size() == 5) {
     std::vector<size_t> spec_shape = {};
     (void)spec_shape.emplace_back(shape[DIM0]);
     (void)spec_shape.emplace_back(shape[DIM1]);
@@ -1165,7 +1163,6 @@ void TbeKernelBuild::GenFusionOutputDescJson(const std::shared_ptr<mindspore::An
                                              nlohmann::json *output_data_desc) {
   MS_EXCEPTION_IF_NULL(output_desc);
   MS_EXCEPTION_IF_NULL(output_data_desc);
-  MS_EXCEPTION_IF_NULL(anf_node);
   GenDescJson(anf_node, node_out_idx, desc_output_idx, output_desc);
   *output_data_desc = *output_desc;
   (*output_data_desc)[kJDtype] = (*output_desc)[kJDataType];
@@ -1189,7 +1186,6 @@ void TbeKernelBuild::GenReusedOutputDesc(const std::shared_ptr<mindspore::AnfNod
 bool TbeKernelBuild::GetSpecInputLayers(const std::string &op_name,
                                         const std::vector<mindspore::AnfNodePtr> &reorder_layer,
                                         std::map<const AnfNodePtr, FusionDataType> *spec_data_input) {
-  MS_EXCEPTION_IF_NULL(spec_data_input);
   if ((op_name == kReluGradV2OpName || op_name == kAddNOpName || op_name == kTensorAddOpName) &&
       reorder_layer.empty()) {
     MS_LOG(INFO) << "Fusion error: node(" << op_name << " )'s input is null. ";
@@ -1385,8 +1381,6 @@ bool TbeKernelBuild::GenFusionComputeInputJson(const mindspore::CNodePtr &cnode,
                                                std::vector<nlohmann::json> *input_desc_list, size_t *index) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_desc_list);
-  MS_EXCEPTION_IF_NULL(layer_iter);
-  MS_EXCEPTION_IF_NULL(index);
   std::vector<nlohmann::json> input_desc_list_tmp = {};
   // 1. input json
   bool is_dynamic_input = IsDynamicInput(cnode);
@@ -1419,7 +1413,8 @@ bool TbeKernelBuild::GenFusionComputeInputJson(const mindspore::CNodePtr &cnode,
       input_desc_list_tmp.emplace_back(optional_input_desc);
     }
   }
-  TbeAdapter::FusionInputOrderPass(cnode, input_desc_list_tmp, input_desc_list);
+  auto op_name = AnfAlgo::GetCNodeName(cnode);
+  TbeAdapter::FusionInputOrderPass(op_name, input_desc_list_tmp, input_desc_list);
   return true;
 }
 

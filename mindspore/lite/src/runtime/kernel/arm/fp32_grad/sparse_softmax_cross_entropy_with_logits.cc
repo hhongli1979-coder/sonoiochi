@@ -81,11 +81,11 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *lab
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   auto sce_param = reinterpret_cast<SoftmaxCrossEntropyParameter *>(op_parameter_);
-  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->data());
+  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(ins);
-  auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->data());
+  auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->data_c());
   CHECK_NULL_RETURN(labels);
-  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->data());
+  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(out);
   size_t data_size = in_tensors_.at(0)->ElementsNum();
   float *losses = static_cast<float *>(workspace());
@@ -94,7 +94,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   int length = sm_params_.input_shape_[sm_params_.axis_];
   int stride = UP_DIV(outter_size_, threads_);
   int count = MSMIN(stride, outter_size_ - stride * task_id);
-  if (count <= 0) return RET_ERROR;
+  if (count <= 0) return RET_OK;
   switch (stage_) {
     case 0:
       SoftMaxP1(ins, losses, sum_data, task_id * stride, count, length, inner_size_);
@@ -104,10 +104,11 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
       break;
     case 2:
       if (sce_param->is_grad_) {
-        return GradPostExecute(labels, losses, out);
+        GradPostExecute(labels, losses, out);
       } else {
-        return ForwardPostExecute(labels, losses, out);
+        ForwardPostExecute(labels, losses, out);
       }
+      break;
   }
   return RET_OK;
 }

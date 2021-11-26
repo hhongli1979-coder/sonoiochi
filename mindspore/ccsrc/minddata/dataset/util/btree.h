@@ -316,13 +316,7 @@ class BPlusTree {
 
   void Init() {
     typename LeafNode::alloc_type alloc(alloc_);
-    LeafNode *p = nullptr;
-    try {
-      p = alloc.allocate(1);
-    } catch (std::bad_alloc &e) {
-      p = nullptr;
-      return;
-    }
+    auto *p = alloc.allocate(1);
     root_ = new (p) LeafNode(alloc_);
     all_.Prepend(p);
     leaf_nodes_.Append(p);

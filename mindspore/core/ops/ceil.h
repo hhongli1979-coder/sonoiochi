@@ -26,17 +26,12 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameCeil = "Ceil";
-/// \brief Rounds a tensor up to the closest integer element-wise.
-/// Refer to Python API @ref mindspore.ops.Ceil for more details.
 class MS_CORE_API Ceil : public PrimitiveC {
  public:
-  /// \brief Constructor.
   Ceil() : PrimitiveC(kNameCeil) { InitIOName({"x"}, {"y"}); }
-  /// \brief Destructor.
   ~Ceil() = default;
   MS_DECLARE_PARENT(Ceil, PrimitiveC);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Ceil for the inputs.
-  void Init() {}
+  void init() {}
 };
 
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

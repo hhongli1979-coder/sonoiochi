@@ -34,7 +34,7 @@ const int kGluBranchNum = 2;
 int GluCPUKernel::MallocTmpBuffer() {
   FreeTmpBuffer();
   auto in_tensor = in_tensors_.front();
-  for (size_t i = 0; i < kSplitNum; i++) {
+  for (int i = 0; i < kSplitNum; i++) {
     split_ptr_[i] = reinterpret_cast<int8_t *>(ms_context_->allocator->Malloc(in_tensor->Size() / kSplitNum));
     if (split_ptr_[i] == nullptr) {
       MS_LOG(ERROR) << "GluCPUKernel malloc split ptr failed.";
@@ -50,7 +50,7 @@ int GluCPUKernel::MallocTmpBuffer() {
 }
 
 void GluCPUKernel::FreeTmpBuffer() {
-  for (size_t i = 0; i < kSplitNum; i++) {
+  for (int i = 0; i < kSplitNum; i++) {
     if (split_ptr_.at(i) != nullptr) {
       ms_context_->allocator->Free(split_ptr_.at(i));
       split_ptr_.at(i) = nullptr;
@@ -97,7 +97,7 @@ int GluCPUKernel::ReSize() {
 }
 
 int GluCPUKernel::Split(int task_id) {
-  input_ptr_ = in_tensors_.front()->data();
+  input_ptr_ = in_tensors_.front()->data_c();
   MS_CHECK_INT_MUL_NOT_OVERFLOW(task_id, thread_n_stride_, RET_ERROR);
   int num_unit_thread = MSMIN(thread_n_stride_, num_unit_ - task_id * thread_n_stride_);
   if (num_unit_thread <= 0) {
@@ -131,7 +131,7 @@ int GluCPUKernel::Sigmoid(int task_id) {
 int GluCPUKernel::Mul(int task_id) {
   auto input_addr0 = reinterpret_cast<float *>(split_ptr_.at(0));
   auto input_addr1 = reinterpret_cast<float *>(sigmoid_ptr_);
-  auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->data());
+  auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
   MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(length, op_parameter_->thread_num_);

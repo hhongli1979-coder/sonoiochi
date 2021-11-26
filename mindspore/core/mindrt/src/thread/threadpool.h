@@ -30,8 +30,6 @@
 
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
-constexpr int kMaxCount = 30000;
-constexpr int kMinSpinCount = 1;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
 
@@ -62,8 +60,6 @@ class Worker {
   void CreateThread();
   // assign task and then activate thread
   void Active(Task *task, int task_id);
-  // activate thread
-  void Active();
   // whether or not it is idle and marked as held
   bool available();
   // assigns task first before running
@@ -96,7 +92,6 @@ class Worker {
   cpu_set_t mask_;
 #endif
   std::atomic_int status_{kThreadBusy};
-  std::atomic_int active_num_{0};
 
   std::mutex mutex_;
   std::condition_variable cond_var_;
@@ -107,7 +102,7 @@ class Worker {
   float rhs_scale_{kMaxScale};
   int frequency_{kDefaultFrequency};
   int spin_count_{0};
-  int max_spin_count_{kMinSpinCount};
+  int max_spin_count_{kDefaultSpinCount};
 };
 
 class ThreadPool {
@@ -126,11 +121,7 @@ class ThreadPool {
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
   void SetKernelThreadNum(size_t kernel_thread_num) { kernel_thread_num_ = kernel_thread_num; }
   size_t GetKernelThreadNum() const { return kernel_thread_num_; }
-  void SetSpinCountMaxValue();
-  void SetSpinCountMinValue();
-  void SetMaxSpinCount(int spin_count);
-  void SetMinSpinCount(int spin_count);
-  void ActiveWorkers() const;
+  int SetMaxSpinCount(int max_spin_count);
 
  protected:
   ThreadPool() = default;
@@ -153,8 +144,6 @@ class ThreadPool {
   size_t actor_thread_num_{0};
   size_t kernel_thread_num_{0};
   bool occupied_actor_thread_{true};
-  int max_spin_count_{kDefaultSpinCount};
-  int min_spin_count_{kMinSpinCount};
 };
 
 }  // namespace mindspore

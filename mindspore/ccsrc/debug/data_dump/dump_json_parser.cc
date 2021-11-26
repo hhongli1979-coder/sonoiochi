@@ -60,14 +60,8 @@ std::string GetIfstreamString(const std::ifstream &ifstream) {
 }
 
 bool DumpJsonParser::IsDumpEnabled() {
-  auto single_op = common::GetEnv(kGraphOpRun);
   auto config_path = common::GetEnv(kMindsporeDumpConfig);
   if (config_path.empty()) {
-    return false;
-  }
-  if (!single_op.empty() && single_op == "1") {
-    MS_LOG(WARNING) << "Dump is not supported when task is not sink. Please set env GRAPH_OP_RUN to 0 to enable task "
-                       "sink, so that the data can be dumped.";
     return false;
   }
   MS_LOG(INFO) << "Dump config path is " << config_path;
@@ -96,10 +90,14 @@ void DumpJsonParser::Parse() {
     MS_LOG(EXCEPTION) << "Get dump config file failed";
   }
 
-  std::ifstream json_file(dump_config_file.value());
+  auto dump_file_realpath = Common::GetRealPath(dump_config_file.value());
+  if (!dump_file_realpath.has_value()) {
+    MS_LOG(EXCEPTION) << "Get real path failed in Parse.";
+  }
+  std::ifstream json_file(dump_file_realpath.value());
   if (!json_file.is_open()) {
     MS_LOG(EXCEPTION) << "Dump file:" << dump_config_file.value() << " open failed."
-                      << " Errno:" << errno;
+                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
   }
 
   nlohmann::json j;
@@ -123,34 +121,30 @@ void DumpJsonParser::Parse() {
   JudgeDumpEnabled();
 }
 
-void WriteJsonFile(const std::string &file_path, const std::ifstream &json_file) {
-  ChangeFileMode(file_path, S_IWUSR);
-  std::ofstream json_copy(file_path);
-  if (!json_copy.is_open()) {
-    MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
-  }
-  json_copy << json_file.rdbuf();
-  json_copy.close();
-  ChangeFileMode(file_path, S_IRUSR);
-}
-
-void DumpJsonParser::CopyDumpJsonToDir(uint32_t rank_id) {
+void DumpJsonParser::CopyJsonToDir(uint32_t rank_id) {
   this->Parse();
   if (!IsDumpEnabled()) {
     return;
   }
   auto dump_config_file = Common::GetConfigFile(kMindsporeDumpConfig);
   if (!dump_config_file.has_value()) {
-    MS_LOG(EXCEPTION) << "Get dump config file failed.";
+    MS_LOG(EXCEPTION) << "Get dump config file failed";
   }
   std::ifstream json_file(dump_config_file.value());
   if (async_dump_enabled_ || e2e_dump_enabled_) {
-    auto realpath =
-      Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/data_dump.json");
+    auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/data_dump.json");
     if (!realpath.has_value()) {
-      MS_LOG(ERROR) << "Get real path failed in CopyDumpJsonToDir.";
+      MS_LOG(ERROR) << "Get real path failed in CopyJsonDir.";
     } else {
-      WriteJsonFile(realpath.value(), json_file);
+      const std::string file_path = realpath.value();
+      ChangeFileMode(file_path, S_IWUSR);
+      std::ofstream json_copy(file_path);
+      if (!json_copy.is_open()) {
+        MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
+      }
+      json_copy << json_file.rdbuf();
+      json_copy.close();
+      ChangeFileMode(file_path, S_IRUSR);
     }
   }
 }
@@ -168,11 +162,19 @@ void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
     }
   }
   std::ifstream json_file(config_path);
-  auto realpath = Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/hccl.json");
+  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/hccl.json");
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyHcclJsonToDir.";
   } else {
-    WriteJsonFile(realpath.value(), json_file);
+    const std::string file_path = realpath.value();
+    ChangeFileMode(file_path, S_IWUSR);
+    std::ofstream json_copy(file_path);
+    if (!json_copy.is_open()) {
+      MS_LOG(EXCEPTION) << "Json file " << file_path << "open failed!";
+    }
+    json_copy << json_file.rdbuf();
+    json_copy.close();
+    ChangeFileMode(file_path, S_IRUSR);
   }
 }
 
@@ -180,7 +182,7 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
   if (!IsDumpEnabled()) {
     return;
   }
-  auto realpath = Common::CreatePrefixPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/config.json");
+  auto realpath = Common::GetRealPath(path_ + "/rank_" + std::to_string(rank_id) + "/.dump_metadata/config.json");
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed in CopyMSConfigJsonToDir.";
   } else {
@@ -210,16 +212,17 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     return false;
   }
 
-  auto file_path = Common::CreatePrefixPath(filename + ".npy");
-  if (!file_path.has_value()) {
-    MS_LOG(ERROR) << "CreatePrefixPath failed.";
+  auto realpath = Common::GetRealPath(filename + ".npy");
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed.";
     return false;
   }
-  const std::string file_path_str = file_path.value();
-  ChangeFileMode(file_path_str, S_IWUSR);
-  std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
+  const std::string file_path = realpath.value();
+  ChangeFileMode(file_path, S_IWUSR);
+  std::ofstream fd(file_path, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
-    MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
+    MS_LOG(EXCEPTION) << "Open file " << file_path << " failed."
+                      << " Errno:" << errno << " ErrInfo:" << strerror(errno);
   }
   std::string npy_header = GenerateNpyHeader(shape, type);
   if (!npy_header.empty()) {
@@ -227,10 +230,10 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
     if (fd.bad()) {
       fd.close();
-      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+      MS_LOG(EXCEPTION) << "Write mem to file " << file_path << " failed.";
     }
     fd.close();
-    ChangeFileMode(file_path_str, S_IRUSR);
+    ChangeFileMode(file_path, S_IRUSR);
   }
   return true;
 }
@@ -359,7 +362,6 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
 void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   CheckJsonStringType(content, kIteration);
   auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_enabled_ || async_dump_enabled_) {
     iteration_ = content;
     if (iteration_.empty() || (!std::all_of(iteration_.begin(), iteration_.end(), [](char c) {
@@ -374,49 +376,48 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
   }
 }
 
-bool IsIterInRange(uint32_t iteration, const std::string &range) {
-  if (range.empty()) {
-    return false;
-  }
-  const std::string dash = "-";
-  std::size_t range_idx = range.find(dash);
-  // no dash in range, compare the value directly
-  if (range_idx == std::string::npos) {
-    return iteration == std::stoul(range);
-  }
-  // make sure there is only one dash in range
-  if (range.find(dash, range_idx + 1) != std::string::npos) {
-    return false;
-  }
-  auto low_range_str = range.substr(0, range_idx);
-  auto high_range_str = range.substr(range_idx + 1);
-  if (low_range_str.empty() || high_range_str.empty()) {
-    return false;
-  }
-  uint32_t low_range = static_cast<uint32_t>(std::stoul(low_range_str));
-  uint32_t high_range = static_cast<uint32_t>(std::stoul(high_range_str));
-  return (low_range <= iteration) && (iteration <= high_range);
-}
-
 bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
   // bool DumpJsonParser::IsDumpIter(uint32_t iteration) --> checks if iteration should be dumped or not.
   if (iteration_ == "all") {
     return true;
   }
-  const std::string vertical_bar = "|";
-  std::size_t start = 0;
-  std::size_t end = iteration_.find(vertical_bar);
-  while (end != std::string::npos) {
-    std::string temp = iteration_.substr(start, end - start);
-    auto found = IsIterInRange(iteration, temp);
-    if (found) {
+  int start = 0;
+  int end = iteration_.find("|");
+  while (end != -1) {
+    std::string temp = iteration_.substr(IntToSize(start), IntToSize(end - start));
+    int range_idx = temp.find("-");
+    if (range_idx != -1) {
+      uint32_t low_range = std::stoul(temp.substr(0, IntToSize(range_idx)));
+      uint32_t high_range = std::stoul(temp.substr(IntToSize(range_idx + 1), -1));
+      if ((low_range <= iteration) && (iteration <= high_range)) {
+        return true;
+      }
+    } else if (iteration == std::stoul(temp)) {
       return true;
     }
     start = end + 1;
-    end = iteration_.find(vertical_bar, start);
+    end = iteration_.find("|", start);
   }
-  std::string temp = iteration_.substr(start);
-  return IsIterInRange(iteration, temp);
+  std::string temp = iteration_.substr(IntToSize(start), IntToSize(end - start));
+  int range_idx = temp.find("-");
+  if (range_idx != -1) {
+    uint32_t low_range = std::stoul(temp.substr(0, IntToSize(range_idx)));
+    uint32_t high_range = std::stoul(temp.substr((range_idx + 1), -1));
+    if ((low_range <= iteration) && (iteration <= high_range)) {
+      return true;
+    }
+  } else if (iteration == std::stoul(temp)) {
+    return true;
+  }
+  return false;
+}
+
+bool DumpJsonParser::IsSingleIter() {
+  // bool DumpJsonParser::IsSingleIter() --> checks if iteration in json dump file is single or not.
+  if (iteration_ != "all" && iteration_.find("-") == std::string::npos && iteration_.find("|") == std::string::npos) {
+    return true;
+  }
+  return false;
 }
 
 void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
@@ -582,13 +583,13 @@ bool DumpJsonParser::OutputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpOutputOnly;
 }
 
-void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph) {
+void DumpJsonParser::UpdateNeedDumpKernels(NotNull<const session::KernelGraph *> kernel_graph) {
   if (!async_dump_enabled_) {
     return;
   }
   MS_LOG(INFO) << "Update async dump kernel list for hccl";
   std::map<std::string, uint32_t> update_kernels;
-  for (const auto &kernel : kernel_graph.execution_order()) {
+  for (const auto &kernel : kernel_graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
         DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
@@ -596,7 +597,6 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
       for (size_t i = 0; i < input_size; ++i) {
         auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
-        MS_EXCEPTION_IF_NULL(input);
         if (input->isa<CNode>()) {
           MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << GetKernelNodeName(kernel)
                        << " Input:" << GetKernelNodeName(input);

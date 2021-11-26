@@ -15,7 +15,6 @@
  */
 
 #include "minddata/dataset/kernels/image/random_color_op.h"
-#include "minddata/dataset/kernels/image/image_utils.h"
 #include "minddata/dataset/core/cv_tensor.h"
 namespace mindspore {
 namespace dataset {
@@ -27,8 +26,7 @@ RandomColorOp::RandomColorOp(float t_lb, float t_ub) : rnd_(GetSeed()), dist_(t_
 Status RandomColorOp::Compute(const std::shared_ptr<Tensor> &in, std::shared_ptr<Tensor> *out) {
   IO_CHECK(in, out);
   if (in->Rank() != 3 || in->shape()[2] != 3) {
-    RETURN_STATUS_UNEXPECTED("RandomColor: image shape is not <H,W,C> or channel is not 3, got rank: " +
-                             std::to_string(in->Rank()) + ", and channel: " + std::to_string(in->shape()[2]));
+    RETURN_STATUS_UNEXPECTED("RandomColor: image shape is not <H,W,C> or channel is not 3.");
   }
   // 0.5 pixel precision assuming an 8 bit image
   const auto eps = 0.00195;
@@ -54,12 +52,8 @@ Status RandomColorOp::Compute(const std::shared_ptr<Tensor> &in, std::shared_ptr
     *out = std::static_pointer_cast<Tensor>(cvt_out);
     return Status::OK();
   }
-  try {
-    // return blended image. addWeighted takes care of overflow for uint8_t
-    cv::addWeighted(m1, t, cvt_out->mat(), 1 - t, 0, cvt_out->mat());
-  } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("RandomColorOp: cv::addWeighted " + std::string(e.what()));
-  }
+  // return blended image. addWeighted takes care of overflow for uint8_t
+  cv::addWeighted(m1, t, cvt_out->mat(), 1 - t, 0, cvt_out->mat());
   *out = std::static_pointer_cast<Tensor>(cvt_out);
   return Status::OK();
 }

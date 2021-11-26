@@ -30,15 +30,12 @@
 #define C2NUM 2
 #define C3NUM 3
 #define C4NUM 4
-#define C5NUM 5
 #define C6NUM 6
 #define C8NUM 8
 #define C12NUM 12
 #define C16NUM 16
-#define C20NUM 20
 #define C24NUM 24
 #define C32NUM 32
-#define C40NUM 40
 #define C64NUM 64
 #define TILE_NUM 8
 
@@ -101,10 +98,6 @@
 #define MAX_LEN 256
 #define FLT16_MAX 65504
 #define NNACL_NC4HW4 13
-#define kDefaulLiteMaxSpinCount 300000
-#define kDefaulLiteMinSpinCount 1
-#define kDefaulLiteIosSpinCount 1
-#define INPUT_MAX_NUM 10
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)
@@ -262,8 +255,6 @@ typedef struct OpParameter {
   int thread_num_;
   int quant_type_;
   bool is_train_session_;
-  bool is_zero_shape_;
-  void (*destroy_func_)(struct OpParameter *param);
 } OpParameter;
 
 typedef struct QuantArg {

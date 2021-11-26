@@ -25,7 +25,6 @@
 #include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
 #include "src/common/file_utils.h"
-#include "src/tensor.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -282,21 +281,13 @@ bool LiteModel::ModelVerify() const {
       MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
       return false;
     }
-    // check the input data type
-    if ((static_cast<const TypeId>(tensor->dataType()) <= kNumberTypeBegin ||
-         static_cast<const TypeId>(tensor->dataType()) >= kNumberTypeEnd) &&
-        static_cast<const TypeId>(tensor->dataType()) != kObjectTypeString) {
-      MS_LOG(ERROR) << "The data type is not supported to malloc.";
-      return false;
-    }
   }
 
-  if (std::any_of(output_indices_.begin(), output_indices_.end(),
+  if (std::any_of(this->output_indices_.begin(), this->output_indices_.end(),
                   [&all_tensors_size](const uint32_t &idx) { return idx >= all_tensors_size; })) {
     MS_LOG(ERROR) << "Graph output indices is beyond tensor_size.";
     return false;
   }
-
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 

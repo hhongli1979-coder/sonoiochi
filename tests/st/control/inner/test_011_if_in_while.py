@@ -22,7 +22,7 @@ from mindspore import context
 from mindspore.ops import functional as F
 from mindspore.common.parameter import Parameter
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
 
 
 class ForwardNet(nn.Cell):

@@ -30,15 +30,12 @@ class DSCallback:
         step_size (int, optional): The number of steps between the step_begin and step_end are called (Default=1).
 
     Examples:
-        >>> from mindspore.dataset import DSCallback
-        >>>
         >>> class PrintInfo(DSCallback):
-        ...     def ds_epoch_end(self, ds_run_context):
-        ...         print(cb_params.cur_epoch_num)
-        ...         print(cb_params.cur_step_num)
+        >>>     def ds_epoch_end(self, ds_run_context):
+        >>>         print(cb_params.cur_epoch_num)
+        >>>         print(cb_params.cur_step_num)
         >>>
-        >>> # dataset is an instance of Dataset object
-        >>> dataset = dataset.map(operations=op, callbacks=PrintInfo())
+        >>> data = data.map(operations=op, callbacks=PrintInfo())
     """
 
     @check_callback
@@ -71,7 +68,7 @@ class DSCallback:
 
     def ds_step_begin(self, ds_run_context):
         """
-        Called before each step start.
+        Called before n steps are started.
 
         Args:
             ds_run_context (RunContext): Include some information of the pipeline.
@@ -79,7 +76,7 @@ class DSCallback:
 
     def ds_step_end(self, ds_run_context):
         """
-        Called after each step finished.
+        Called after n steps are finished.
 
         Args:
             ds_run_context (RunContext): Include some information of the pipeline.
@@ -89,8 +86,7 @@ class DSCallback:
         """
         Creates a runtime (C++) object from the callback methods defined by the user.
 
-        Returns:
-            _c_dataengine.PyDSCallback.
+        Returns: _c_dataengine.PyDSCallback
         """
         c_cb = PyDSCallback(self.step_size)
         at_least_one = False
@@ -121,7 +117,7 @@ class DSCallback:
 
 class WaitedDSCallback(Callback, DSCallback):
     """
-    Abstract base class used to build a dataset callback class that is synchronized with the training callback.
+    Abstract base class used to build a dataset callback class that are synchronized with the training callback.
 
     This class can be used to execute a user defined logic right after the previous step or epoch.
     For example, one augmentation needs the loss from the previous trained epoch to update some of its parameters.
@@ -131,12 +127,9 @@ class WaitedDSCallback(Callback, DSCallback):
            will be equal to the batch size (Default=1).
 
     Examples:
-        >>> from mindspore.dataset import WaitedDSCallback
-        >>>
-        >>> my_cb = WaitedDSCallback(32)
-        >>> # dataset is an instance of Dataset object
-        >>> dataset = dataset.map(operations=AugOp(), callbacks=my_cb)
-        >>> dataset = dataset.batch(32)
+        >>> my_cb = MyWaitedCallback(32)
+        >>> data = data.map(operations=AugOp(), callbacks=my_cb)
+        >>> data = data.batch(32)
         >>> # define the model
         >>> model.train(epochs, data, callbacks=[my_cb])
     """
@@ -226,8 +219,7 @@ class WaitedDSCallback(Callback, DSCallback):
         """
         Creates a runtime (C++) object from the callback methods defined by the user. This method is internal.
 
-        Returns:
-            _c_dataengine.PyDSCallback.
+        Returns: _c_dataengine.PyDSCallback
         """
         c_cb = PyDSCallback(self.step_size)
         at_least_one = False
@@ -246,12 +238,6 @@ class WaitedDSCallback(Callback, DSCallback):
         return c_cb
 
     def end(self, run_context):
-        """
-        Internal method, release the wait if training is ended.
-
-        Args:
-          run_context: Include some information of the model.
-        """
         self.epoch_end(run_context)
         self.step_end(run_context)
         self.training_ended = True

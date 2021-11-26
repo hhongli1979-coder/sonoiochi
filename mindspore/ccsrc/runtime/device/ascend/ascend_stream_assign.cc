@@ -152,7 +152,6 @@ uint32_t GetHcomTaskNum(const CNodePtr &cnode) {
 }
 
 CNodePtr GetHcomAndOverflowMarker(const NotNull<KernelGraphPtr> &graph_ptr, vector<CNodePtr> *hcom_nodes) {
-  MS_EXCEPTION_IF_NULL(hcom_nodes);
   auto cnode_ptr_list = graph_ptr->execution_order();
   CNodePtr overflow_marker = nullptr;
   std::string kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
@@ -204,7 +203,6 @@ StreamActiveKind GetStreamKind(uint32_t cur_stream_id, uint32_t pre_stream_id, u
 
   return kInvalid;
 }
-
 void SetNodeStreamIDAttr(const NotNull<KernelGraphPtr> &graph_ptr) {
   auto exec_orders = graph_ptr->execution_order();
   for (auto node : exec_orders) {
@@ -213,51 +211,8 @@ void SetNodeStreamIDAttr(const NotNull<KernelGraphPtr> &graph_ptr) {
 }
 }  // namespace
 
-void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> &kernels) {
-  if (kernels.empty()) {
-    return;
-  }
-  if (stream_groups_.empty()) {
-    (void)stream_groups_.emplace_back(std::vector<uint32_t>{kDefaultStreamIndex});
-    (void)stream_groups_.emplace_back(std::vector<uint32_t>{kIndependentStreamIndex});
-    (void)stream_groups_.emplace_back(std::vector<uint32_t>{kWorldGroupStreamIndex});
-  }
-  group_stream_id_map_[kHcclWorldGroup] = kWorldGroupStreamIndex;
-  for (size_t i = 0; i < kernels.size(); ++i) {
-    auto &node = kernels[i];
-    if (AnfAlgo::IsCommunicationOp(node)) {
-      auto group = AnfAlgo::GetNodeAttr<std::string>(node, kAttrGroup);
-      auto iter = group_stream_id_map_.find(group);
-      if (iter == group_stream_id_map_.end()) {
-        auto id = SizeToUint(group_stream_id_map_.size()) + kWorldGroupStreamIndex;
-        group_stream_id_map_[group] = id;
-        AnfAlgo::SetStreamId(id, node.get());
-        (void)stream_groups_.emplace_back(std::vector<uint32_t>{id});
-      } else {
-        auto id = iter->second;
-        AnfAlgo::SetStreamId(id, node.get());
-      }
-    } else if (AnfAlgo::IsIndependentNode(node)) {
-      AnfAlgo::SetStreamId(kIndependentStreamIndex, node.get());
-    } else {
-      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-    }
-  }
-  for (size_t i = 1; i < kernels.size(); ++i) {
-    if (AnfAlgo::GetCNodeName(kernels[i - 1]) == kAtomicAddrCleanOpName) {
-      auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
-      AnfAlgo::SetStreamId(stream_id, kernels[i - 1].get());
-    }
-  }
-}
-
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
-  if (!IsTaskSink()) {
-    auto kernels = graph_ptr->execution_order();
-    AssignStreamForNonTaskSink(kernels);
-    return;
-  }
-  if (!graph_ptr->is_dynamic_shape()) {
+  if (IsTaskSink() && !graph_ptr->is_dynamic_shape()) {
     MS_LOG(INFO) << "Communication parallel mode: " << parallel::ParallelContext::GetInstance()->communi_parallel_mode()
                  << ".";
 
@@ -367,7 +322,6 @@ void AscendStreamAssign::ReorderIndependentOrders(const NotNull<KernelGraphPtr> 
 
 void AscendStreamAssign::CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr,
                                        vector<CNodePtr> *last_grad_and_status) {
-  MS_EXCEPTION_IF_NULL(last_grad_and_status);
   auto cnode_ptr_list = graph_ptr->execution_order();
   vector<CNodePtr> hcom_nodes;
   auto overflow_marker = GetHcomAndOverflowMarker(graph_ptr, &hcom_nodes);
@@ -422,8 +376,6 @@ CNodePtr AscendStreamAssign::GetCNodesNeededMoved(vector<CNodePtr> *moved_backwa
                                                   vector<CNodePtr> *moved_forward_cnodes,
                                                   const vector<CNodePtr> &last_grad_and_status,
                                                   const NotNull<KernelGraphPtr> &graph_ptr) {
-  MS_EXCEPTION_IF_NULL(moved_backward_cnodes);
-  MS_EXCEPTION_IF_NULL(moved_forward_cnodes);
   auto cnode_ptr_list = graph_ptr->execution_order();
   if (last_grad_and_status.size() != kLastGradAndStatusNum) {
     return nullptr;
@@ -666,15 +618,13 @@ void AscendStreamAssign::AssignAllNodesStream(const NotNull<KernelGraphPtr> &gra
     AssignIndependent(graph_ptr);
   }
   auto independent_stream_num = resource_manager.get_cur_stream_num() - common_stream_num - hcom_stream_num;
-  auto total_stream_num =
-    resource_manager.get_cur_stream_num() + Uint32tMulWithOverflowCheck(hcom_stream_num, kHcomSecondaryStreamNum);
+  auto total_stream_num = resource_manager.get_cur_stream_num() + hcom_stream_num * kHcomSecondaryStreamNum;
   MS_LOG(INFO) << "Total stream number: " << total_stream_num << ", common stream number: " << common_stream_num
                << ", hcom stream number: " << hcom_stream_num << "*" << (kHcomSecondaryStreamNum + 1)
                << ", independent stream number: " << independent_stream_num << ".";
 
   if (total_stream_num > kMaxStreamNum) {
-    MS_LOG(EXCEPTION) << "Total stream number " << total_stream_num << " exceeds the limit of " << kMaxStreamNum
-                      << ", search details information in mindspore's FAQ.";
+    MS_LOG(EXCEPTION) << "Total stream number " << total_stream_num << " exceeds the limit of " << kMaxStreamNum << ".";
   }
 
   MS_LOG(INFO) << "After stream assign, total stream nums:" << resource_manager.get_cur_stream_num();
@@ -777,7 +727,7 @@ uint32_t AscendStreamAssign::AssignHcomStreamId(const CNodePtr &cur_cnode_ptr, b
   } else {
     if (it->second <= kMaxTaskNumPerStream - task_num) {
       AnfAlgo::SetStreamId(it->first, cur_cnode_ptr.get());
-      it->second = Uint32tAddWithOverflowCheck(it->second, task_num);
+      it->second += task_num;
     } else {
       cur_hcom_stream_id = resource_manager.ApplyNewStream();
       AnfAlgo::SetStreamId(cur_hcom_stream_id, cur_cnode_ptr.get());
@@ -792,7 +742,6 @@ void AscendStreamAssign::AssignIndependent(const NotNull<KernelGraphPtr> &graph_
   std::map<uint32_t, std::vector<CNodePtr>> graph_nodes_map;
   for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
     CNodePtr cur_cnode_ptr = cnode_ptr_list[i];
-    MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
     if (AnfAlgo::GetStreamId(cur_cnode_ptr) != kInvalidStreamId) {
       continue;
     }
@@ -886,16 +835,18 @@ void AscendStreamAssign::InsertStreamActiveForParallel(const NotNull<KernelGraph
   for (const auto &graph_nodes : group_hcom_graph_map_) {
     for (const auto &item : graph_nodes.second) {
       MS_LOG(INFO) << "Graph id:" << item.first;
-      auto it = other_graph.find(item.first);
       if (item.first == root_graph_id) {
         if (loop_sink_) {
           hcom_streams.insert(item.second.begin(), item.second.end());
         }
-      } else if (it == other_graph.end()) {
-        other_graph[item.first] = item.second;
       } else {
-        for (const auto &stream : item.second) {
-          it->second.emplace(stream);
+        auto it = other_graph.find(item.first);
+        if (it == other_graph.end()) {
+          other_graph[item.first] = item.second;
+        } else {
+          for (const auto &stream : item.second) {
+            it->second.emplace(stream);
+          }
         }
       }
     }
@@ -908,16 +859,18 @@ void AscendStreamAssign::InsertStreamActiveForParallel(const NotNull<KernelGraph
   MS_LOG(INFO) << "Independent graph map size:" << independent_graph_map_.size();
   for (const auto &item : independent_graph_map_) {
     MS_LOG(DEBUG) << "Graph id:" << item.first;
-    auto it = other_graph.find(item.first);
     if (item.first == root_graph_id) {
       if (loop_sink_) {
         ActiveRootGraphIndependent(graph_ptr, item.second);
       }
-    } else if (it == other_graph.end()) {
-      other_graph[item.first] = item.second;
     } else {
-      for (const auto &stream : item.second) {
-        it->second.emplace(stream);
+      auto it = other_graph.find(item.first);
+      if (it == other_graph.end()) {
+        other_graph[item.first] = item.second;
+      } else {
+        for (const auto &stream : item.second) {
+          it->second.emplace(stream);
+        }
       }
     }
   }
@@ -1048,7 +1001,6 @@ void AscendStreamAssign::ActiveRootGraphIndependent(const NotNull<KernelGraphPtr
   independent_stream_activated_ = true;
   graph_ptr->set_execution_order(update_cnode_list);
 }
-
 void AscendStreamAssign::InsertStreamActiveForCommon(const NotNull<KernelGraphPtr> &graph_ptr) {
   MS_LOG(INFO) << "Start";
   GetProcessedStream(graph_ptr);
@@ -1223,8 +1175,6 @@ bool AscendStreamAssign::IsProcessedStream(uint32_t stream_id) {
 }
 
 bool AscendStreamAssign::IsAllOutGraphOut(const KernelGraphPtr &graph, const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_out_num = AnfAlgo::GetOutputTensorNum(cnode);
   auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
   std::set<int> output_index_set;
@@ -1287,7 +1237,6 @@ void AscendStreamAssign::InsertEventCommonDependHcom(const NotNull<KernelGraphPt
         }
 
         if (target == cnodes.end()) {
-          MS_EXCEPTION_IF_NULL(*(it - 1));
           MS_LOG(WARNING) << "Hcom node:" << (*(it - 1))->fullname_with_scope()
                           << ", can't find target for insert recv op, no insert send/recv";
           it = cnodes.erase(it);
@@ -1411,14 +1360,12 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
 }
 
 vector<CNodePtr> AscendStreamAssign::GetInputKernels(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
   vector<CNodePtr> input_cnodes;
   queue<CNodePtr> nop_nodes;
   auto inputs = cnode->inputs();
   for (size_t i = 1; i < inputs.size(); i++) {
     auto real_input = AnfAlgo::VisitKernel(inputs[i], 0);
     auto node = real_input.first;
-    MS_EXCEPTION_IF_NULL(node);
     if (opt::IsNopNode(node)) {
       nop_nodes.push(node->cast<CNodePtr>());
       while (!nop_nodes.empty()) {
@@ -1428,7 +1375,6 @@ vector<CNodePtr> AscendStreamAssign::GetInputKernels(const CNodePtr &cnode) {
         for (size_t j = 1; j < new_inputs.size(); j++) {
           auto new_real_input = AnfAlgo::VisitKernel(new_inputs[j], 0);
           auto new_node = new_real_input.first;
-          MS_EXCEPTION_IF_NULL(new_node);
           if (opt::IsNopNode(new_node)) {
             nop_nodes.push(new_node->cast<CNodePtr>());
           } else if (new_node->isa<CNode>()) {
@@ -1488,59 +1434,56 @@ void AscendStreamAssign::InsertEventHcomDependCommon(const NotNull<KernelGraphPt
   MS_LOG(INFO) << "After hcom depend common, total event nums:" << resource_manager.get_cur_event_num();
 }
 
-std::vector<std::pair<uint32_t, vector<size_t>>> AscendStreamAssign::GetStreamIDHcomMap(
-  const std::vector<CNodePtr> &cnode_ptr_list, const std::string &group, size_t graph_id) {
-  std::vector<std::pair<uint32_t, vector<size_t>>> stream_indices;
-  for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
-    auto cur_cnode = cnode_ptr_list[i];
-    if (!IsHcom(cur_cnode)) {
-      continue;
-    }
-
-    uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode);
-    auto group_name = GetHcomGroup(cur_cnode);
-    auto cur_graph_id = AnfAlgo::GetGraphId(cur_cnode.get());
-    MS_LOG(INFO) << "Hcom node name:" << AnfAlgo::GetCNodeName(cur_cnode) << "; group:" << group_name
-                 << "; stream id:" << cur_stream_id;
-    if (group_name != group || cur_graph_id != graph_id) {
-      continue;
-    }
-
-    bool exit = false;
-    for (auto &item : stream_indices) {
-      if (item.first == cur_stream_id) {
-        item.second.emplace_back(i);
-        exit = true;
-        break;
-      }
-    }
-    if (!exit) {
-      stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
-    }
-  }
-  return stream_indices;
-}
-
-void AscendStreamAssign::InsertEventHcomDependHcomAtSameGroup(
-  const NotNull<KernelGraphPtr> &graph_ptr, std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item) {
-  for (const auto &graph_item : group_item.second) {
-    auto stream_indices = GetStreamIDHcomMap(graph_ptr->execution_order(), group_item.first, graph_item.first);
-    constexpr size_t kStreamMax = 2;
-    if (stream_indices.size() < kStreamMax) {
-      MS_LOG(INFO) << "Group:" << group_item.first << ", Graph: " << graph_item.first
-                   << " different stream hcom size is less than 2, no need insert event between them";
-      continue;
-    }
-    InsertEventBetweenHcom(graph_ptr, stream_indices);
-  }
-}
-
 void AscendStreamAssign::InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr) {
   if (group_hcom_graph_map_.empty()) {
     return;
   }
   for (const auto &group_item : group_hcom_graph_map_) {
-    InsertEventHcomDependHcomAtSameGroup(graph_ptr, group_item);
+    auto group = group_item.first;
+    for (const auto &graph_item : group_item.second) {
+      auto graph_id = graph_item.first;
+      auto cnode_ptr_list = graph_ptr->execution_order();
+      std::vector<std::pair<uint32_t, vector<size_t>>> stream_indices;
+      for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
+        auto cur_cnode = cnode_ptr_list[i];
+        if (!IsHcom(cur_cnode)) {
+          continue;
+        }
+
+        uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode);
+        auto group_name = GetHcomGroup(cur_cnode);
+        auto cur_graph_id = AnfAlgo::GetGraphId(cur_cnode.get());
+        MS_LOG(INFO) << "Hcom node name:" << AnfAlgo::GetCNodeName(cur_cnode) << "; group:" << group_name
+                     << "; stream id:" << cur_stream_id;
+        if (group_name != group || cur_graph_id != graph_id) {
+          continue;
+        }
+
+        if (stream_indices.empty()) {
+          stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
+        } else {
+          bool exit = false;
+          for (auto &item : stream_indices) {
+            if (item.first == cur_stream_id) {
+              item.second.emplace_back(i);
+              exit = true;
+              break;
+            }
+          }
+          if (!exit) {
+            stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
+          }
+        }
+      }
+
+      constexpr size_t kStreamMax = 2;
+      if (stream_indices.size() < kStreamMax) {
+        MS_LOG(INFO) << "Group:" << group
+                     << "; different stream hcom size is less than 2, no need insert event between them";
+        continue;
+      }
+      InsertEventBetweenHcom(graph_ptr, stream_indices);
+    }
   }
 }
 
@@ -1550,9 +1493,6 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
   AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
   auto cnode_ptr_list = graph_ptr->execution_order();
   uint32_t cur_event_id = resource_manager.ApplyNewEvent();
-  if (hcom_index.empty()) {
-    MS_LOG(EXCEPTION) << "Hcom stream number is empty";
-  }
   size_t first_stream_last_index = hcom_index[0].second.back();
   size_t last_stream_first_index = hcom_index.back().second.front();
   MS_LOG(INFO) << "First stream last index:" << first_stream_last_index
@@ -1711,9 +1651,8 @@ void AscendStreamAssign::GetIndependentMaxTarget(const NotNull<KernelGraphPtr> &
       auto inputs = target_node->inputs();
       for (size_t m = 1; m < inputs.size(); m++) {
         auto input = inputs[m];
-        MS_EXCEPTION_IF_NULL(input);
         if (opt::IsNopNode(input)) {
-          auto cnode = input->cast<CNodePtr>();
+          CNodePtr cnode = input->cast<CNodePtr>();
           auto new_inputs = cnode->inputs();
           for (size_t k = 1; k < new_inputs.size(); k++) {
             auto new_real_input = AnfAlgo::VisitKernel(new_inputs[k], 0);
@@ -2034,7 +1973,6 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindTargetOp(vector<CNodePtr>::it
     auto inputs = (*begin)->inputs();
     for (size_t i = 1; i < inputs.size(); i++) {
       auto input = inputs[i];
-      MS_EXCEPTION_IF_NULL(input);
       if (opt::IsNopNode(input)) {
         if (IsNopNodeTarget(input, node, *begin, exclude_hcom)) {
           return begin;
@@ -2145,7 +2083,6 @@ bool AscendStreamAssign::IsVecExist(const std::vector<uint32_t> &group) {
 }
 
 void AscendStreamAssign::DFS(uint32_t start, std::vector<uint32_t> *group) {
-  MS_EXCEPTION_IF_NULL(group);
   auto it = stream_relations_.find(start);
   if (it == stream_relations_.end()) {
     if (!IsVecExist(*group)) {
@@ -2231,9 +2168,6 @@ void AscendStreamAssign::GetStreamActiveStreamRelation(const NotNull<KernelGraph
   }
 
   auto orders = graph_ptr->execution_order();
-  if (index >= orders.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index.";
-  }
   auto cur_cnode = orders[index];
   auto cur_stream_id = AnfAlgo::GetStreamId(cur_cnode);
   auto active_list = AnfAlgo::GetNodeAttr<vector<uint32_t>>(cur_cnode, kAttrActiveStreamList);
