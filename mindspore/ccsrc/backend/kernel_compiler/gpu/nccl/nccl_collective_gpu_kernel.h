@@ -52,9 +52,6 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
     switch (nccl_kernel_type_) {
       case NCCL_ALL_REDUCE: {
         LaunchAllReduce(inputs, outputs, stream_ptr);
@@ -89,12 +86,6 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     for (size_t i = 0; i < input_num; ++i) {
       auto shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, i);
-      is_null_input_ = CHECK_NULL_INPUT(shape);
-      if (is_null_input_) {
-        MS_LOG(WARNING) << "For 'NcclCollectiveGpuKernel', input is null";
-        InitSizeLists();
-        return true;
-      }
       size_t size = sizeof(T);
       for (size_t j = 0; j < shape.size(); j++) {
         size *= IntToSize(shape[j]);
@@ -105,12 +96,6 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
     }
     for (size_t i = 0; i < output_num; ++i) {
       auto shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, i);
-      is_null_input_ = CHECK_NULL_INPUT(shape);
-      if (is_null_input_) {
-        MS_LOG(WARNING) << "For 'NcclCollectiveGpuKernel', output is null";
-        InitSizeLists();
-        return true;
-      }
       size_t size = sizeof(T);
       for (size_t j = 0; j < shape.size(); j++) {
         size *= IntToSize(shape[j]);
@@ -122,9 +107,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
 
     group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
     MS_LOG(INFO) << AnfAlgo::GetCNodeName(kernel_node) << " for group " << group_name_;
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto comm_stream_attr = prim->GetAttr("stream_id");
+    auto comm_stream_attr = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stream_id");
     if (comm_stream_attr) {
       comm_stream_ = reinterpret_cast<cudaStream_t>(GetValue<uintptr_t>(comm_stream_attr));
       MS_EXCEPTION_IF_NULL(comm_stream_);
@@ -141,7 +124,6 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
     input_size_ = 0;
     output_size_ = 0;
     root_ = 0;
-    is_null_input_ = false;
     collective_handle_ = nullptr;
     comm_stream_ = nullptr;
     input_size_list_.clear();
@@ -219,9 +201,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
       nccl_kernel_type_ = iter->second;
     }
 
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto reduce_op = prim->GetAttr(kAttrOp);
+    auto reduce_op = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(kAttrOp);
     if (reduce_op) {
       std::string type = GetValue<std::string>(reduce_op);
       if (type == "sum") {
@@ -237,7 +217,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
       }
     }
 
-    auto root_rank = prim->GetAttr(kAttrRootRank);
+    auto root_rank = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(kAttrRootRank);
     if (root_rank) {
       root_ = static_cast<int>(GetValue<int64_t>(root_rank));
     }
@@ -259,7 +239,6 @@ class NcclCollectiveGpuKernel : public NcclGpuKernel {
   size_t input_size_;
   size_t output_size_;
   int root_;
-  bool is_null_input_;
   const void *collective_handle_;
   cudaStream_t comm_stream_;
 

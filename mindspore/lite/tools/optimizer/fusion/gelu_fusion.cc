@@ -24,11 +24,6 @@
 
 namespace mindspore {
 namespace opt {
-bool GeLUFusion::Init() const {
-  input_ = std::make_shared<Var>();
-  return input_ != nullptr;
-}
-
 CNodePtr GeLUFusion::CreateGeLUNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                     const EquivPtr &equiv) const {
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
@@ -41,9 +36,7 @@ CNodePtr GeLUFusion::CreateGeLUNode(const FuncGraphPtr &func_graph, const AnfNod
   auto gelu_cnode = func_graph->NewCNode(gelu_prim, {input_node});
   MS_CHECK_TRUE_RET(gelu_cnode != nullptr, nullptr);
   gelu_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_gelu");
-  if (node->abstract() != nullptr) {
-    gelu_cnode->set_abstract(node->abstract()->Clone());
-  }
+  gelu_cnode->set_abstract(node->abstract()->Clone());
   return gelu_cnode;
 }
 
@@ -77,9 +70,6 @@ const AnfNodePtr GeLUFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
     return nullptr;
   }
   if (!utils::isa<CNodePtr>(node)) {
-    return nullptr;
-  }
-  if (IsMarkedTrainOp(utils::cast<CNodePtr>(node))) {
     return nullptr;
   }
   if (!CheckPattern(equiv)) {

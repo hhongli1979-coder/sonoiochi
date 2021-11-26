@@ -34,7 +34,7 @@ int ZerosLikeCPUKernel::Init() {
 }
 
 int ZerosLikeCPUKernel::Run() {
-  auto output_data = static_cast<float *>(out_tensors_[0]->data());
+  auto output_data = static_cast<float *>(out_tensors_[0]->data_c());
   ApproximateZerosLike(output_data, in_tensors_[0]->ElementsNum(), sizeof(float));
   return RET_OK;
 }

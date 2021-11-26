@@ -13,9 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
-
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -23,9 +21,10 @@
 
 #include "minddata/dataset/callback/callback_param.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
 #include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/core/global_context.h"
+
+#include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/task_manager.h"
@@ -47,7 +46,7 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
 }
 
 // The number of threads consuming data from previous op's output Connector.
-int32_t MapOp::NumConsumers() const {
+int32_t MapOp::num_consumers() const {
   // When Performance Mode is on, there is only one thread consuming from the previous Connector.
   return 1;
 }
@@ -145,7 +144,7 @@ Status MapOp::operator()() {
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
 
   while (!new_row.eof()) {
-    if (op_current_repeats_ % GetOpNumRepeatsPerEpoch() == 0) {
+    if (op_current_repeats_ % op_num_repeats_per_epoch() == 0) {
       RETURN_IF_NOT_OK(callback_manager_.EpochBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
     }
     while (!new_row.eoe()) {
@@ -169,7 +168,7 @@ Status MapOp::operator()() {
     }
 
     // check whether this is the end of a real epoch (not all eoe signals end of epoch)
-    if ((op_current_repeats_ + 1) % GetOpNumRepeatsPerEpoch() == 0) {
+    if ((op_current_repeats_ + 1) % op_num_repeats_per_epoch() == 0) {
       RETURN_IF_NOT_OK(callback_manager_.EpochEnd(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
 
       ep_step = 0;
@@ -327,7 +326,7 @@ Status MapOp::ValidateInColumns(const std::unordered_map<std::string, int32_t> &
   for (const auto &inCol : in_columns_) {
     bool found = col_name_id_map.find(inCol) != col_name_id_map.end();
     if (!found) {
-      std::string err_msg = "Invalid parameter, input column name: " + inCol + " doesn't exist in the dataset columns.";
+      std::string err_msg = "input column name: " + inCol + " doesn't exist in the dataset columns.";
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
   }

@@ -34,8 +34,6 @@ inline const std::unordered_map<std::string, ValuePtr> kSideEffectPropagate = {
 
 constexpr auto kGetNext = "GetNext";
 constexpr auto kGather = "Gather";
-constexpr auto kCdist = "Cdist";
-constexpr auto kCdistGrad = "CdistGrad";
 // Arithmetic
 constexpr auto kScalarAdd = "ScalarAdd";
 constexpr auto kScalarSub = "ScalarSub";
@@ -64,7 +62,6 @@ constexpr auto kTile = "Tile";
 constexpr auto kBiasAddGrad = "BiasAddGrad";
 constexpr auto kCos = "Cos";
 constexpr auto kAbs = "Abs";
-constexpr auto kSquare = "Square";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -206,7 +203,6 @@ inline const PrimitivePtr kPrimCacheSwapTable = std::make_shared<Primitive>("Cac
 inline const PrimitivePtr kPrimDynamicAssign = std::make_shared<Primitive>("DynamicAssign");
 inline const PrimitivePtr kPrimPadAndShift = std::make_shared<Primitive>("PadAndShift");
 inline const PrimitivePtr kPrimSlice = std::make_shared<Primitive>("Slice");
-inline const PrimitivePtr kPrimSliceGrad = std::make_shared<Primitive>("SliceGrad");
 inline const PrimitivePtr kPrimSliceFusion = std::make_shared<Primitive>("SliceFusion");
 inline const PrimitivePtr kPrimTile = std::make_shared<Primitive>(kTile);
 inline const PrimitivePtr kPrimAddN = std::make_shared<Primitive>("AddN");
@@ -225,10 +221,6 @@ inline const PrimitivePtr kPrimDynamicGRUV2 = std::make_shared<Primitive>("Dynam
 inline const PrimitivePtr kPrimDynamicGRUV2Grad = std::make_shared<Primitive>("DynamicGRUV2Grad");
 inline const PrimitivePtr kPrimScatterAdd = std::make_shared<Primitive>("ScatterAdd");
 inline const PrimitivePtr kPrimScatterSub = std::make_shared<Primitive>("ScatterSub");
-inline const PrimitivePtr kPrimScatterMul = std::make_shared<Primitive>("ScatterMul");
-inline const PrimitivePtr kPrimScatterDiv = std::make_shared<Primitive>("ScatterDiv");
-inline const PrimitivePtr kPrimScatterMax = std::make_shared<Primitive>("ScatterMax");
-inline const PrimitivePtr kPrimScatterMin = std::make_shared<Primitive>("ScatterMin");
 inline const PrimitivePtr kPrimScatterUpdate = std::make_shared<Primitive>("ScatterUpdate");
 inline const PrimitivePtr kPrimTensorCopySlices = std::make_shared<Primitive>("TensorCopySlices");
 inline const PrimitivePtr kPrimMapUniform = std::make_shared<Primitive>("MapUniform");
@@ -300,7 +292,6 @@ inline const PrimitivePtr kPrimCTCLossV2Grad = std::make_shared<Primitive>("CTCL
 inline const PrimitivePtr kPrimCTCLoss = std::make_shared<Primitive>(kCTCLoss);
 inline const PrimitivePtr kPrimFullConnection = std::make_shared<Primitive>("FullConnection");
 inline const PrimitivePtr kPrimConv2DTranspose = std::make_shared<Primitive>(kConv2DTranspose);
-inline const PrimitivePtr kPrimConv3DTranspose = std::make_shared<Primitive>("Conv3DTranspose");
 inline const PrimitivePtr kPrimRoll = std::make_shared<Primitive>(kRoll);
 inline const PrimitivePtr kPrimGroupConv2DGradInput = std::make_shared<Primitive>("GroupConv2DGradInput");
 inline const PrimitivePtr kPrimBatchNorm = std::make_shared<Primitive>("BatchNorm");
@@ -404,7 +395,6 @@ inline const PrimitivePtr kPrimSoftShrinkGrad = std::make_shared<Primitive>("Sof
 inline const PrimitivePtr kPrimHShrink = std::make_shared<Primitive>("HShrink");
 inline const PrimitivePtr kPrimHShrinkGrad = std::make_shared<Primitive>("HShrinkGrad");
 inline const PrimitivePtr kPrimApplyAdagradDA = std::make_shared<Primitive>("ApplyAdagradDA");
-inline const PrimitivePtr kPrimSparseApplyRMSProp = std::make_shared<Primitive>("SparseApplyRMSProp");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
@@ -487,7 +477,7 @@ inline const PrimitivePtr kPrimFloor = std::make_shared<Primitive>("Floor");
 inline const PrimitivePtr kPrimDivNoNan = std::make_shared<Primitive>("DivNoNan");
 inline const PrimitivePtr kPrimMinimum = std::make_shared<Primitive>("Minimum");
 inline const PrimitivePtr kPrimMaximum = std::make_shared<Primitive>("Maximum");
-inline const PrimitivePtr kPrimSquare = std::make_shared<Primitive>(kSquare);
+inline const PrimitivePtr kPrimSquare = std::make_shared<Primitive>("Square");
 inline const PrimitivePtr kPrimCumSum = std::make_shared<Primitive>("CumSum");
 inline const PrimitivePtr kPrimCumProd = std::make_shared<Primitive>("CumProd");
 inline const PrimitivePtr kPrimSubscalar = std::make_shared<Primitive>("Subscalar");
@@ -520,8 +510,6 @@ inline const PrimitivePtr kPrimAtanGrad = std::make_shared<Primitive>("AtanGrad"
 inline const PrimitivePtr kPrimAsinhGrad = std::make_shared<Primitive>("AsinhGrad");
 inline const PrimitivePtr kPrimAcoshGrad = std::make_shared<Primitive>("AcoshGrad");
 inline const PrimitivePtr kPrimFloorMod = std::make_shared<Primitive>("FloorMod");
-inline const PrimitivePtr kPrimCdist = std::make_shared<Primitive>(kCdist);
-inline const PrimitivePtr kPrimCdistGrad = std::make_shared<Primitive>(kCdistGrad);
 inline const PrimitivePtr kPrimWhere = std::make_shared<Primitive>("Where");
 inline const PrimitivePtr kPrimIndexAdd = std::make_shared<Primitive>("IndexAdd");
 inline const PrimitivePtr kPrimIdentityMath = std::make_shared<Primitive>("Identity", kSideEffectPropagate);
@@ -557,12 +545,10 @@ inline const PrimitivePtr kPrimGenerateInverseIndex = std::make_shared<Primitive
 
 // Debug ops
 inline const PrimitivePtr kPrimAssert = std::make_shared<Primitive>("Assert");
-#ifndef ENABLE_SECURITY
 inline const PrimitivePtr kPrimScalarSummary = std::make_shared<Primitive>("ScalarSummary");
 inline const PrimitivePtr kPrimImageSummary = std::make_shared<Primitive>("ImageSummary");
 inline const PrimitivePtr kPrimTensorSummary = std::make_shared<Primitive>("TensorSummary");
 inline const PrimitivePtr kPrimHistogramSummary = std::make_shared<Primitive>("HistogramSummary");
-#endif
 inline const PrimitivePtr kPrimDebug = std::make_shared<Primitive>("Debug");
 
 // Dynamic shape testing
@@ -617,9 +603,6 @@ inline const PrimitivePtr kPrimMakeRefKey = std::make_shared<Primitive>("MakeRef
 inline const PrimitivePtr kPrimGetRefKey = std::make_shared<Primitive>("get_ref_key");
 inline const PrimitivePtr kPrimMakeRef = std::make_shared<Primitive>("make_ref");
 inline const PrimitivePtr kPrimGetRefValue = std::make_shared<Primitive>("get_ref_value");
-
-// Python interpreter runner
-inline const PrimitivePtr kPrimPyInterpret = std::make_shared<Primitive>("PyInterpret");
 
 // Other primitive not used by backend but used in core;
 inline const PrimitivePtr kPrimStateSetItem = std::make_shared<Primitive>("state_setitem");
@@ -715,9 +698,6 @@ inline const PrimitivePtr kPrimFakeBprop = std::make_shared<Primitive>("fake_bpr
 inline const PrimitivePtr kPrimBroadcastGradientArgs = std::make_shared<Primitive>("BroadcastGradientArgs");
 inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
   std::make_shared<Primitive>(kDynamicBroadcastGradientArgs);
-
-// Random
-inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
 
 class DoSignaturePrimitive : public Primitive {
  public:

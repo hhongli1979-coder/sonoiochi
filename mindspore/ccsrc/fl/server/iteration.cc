@@ -311,9 +311,7 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   ModelStore::GetInstance().Reset();
   if (metrics_ != nullptr) {
-    if (!metrics_->Clear()) {
-      MS_LOG(WARNING) << "Clear metrics fil failed.";
-    }
+    metrics_->Clear();
   }
 
   // Update the hyper-parameters on server and reinitialize rounds.
@@ -334,7 +332,7 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
   return true;
 }
 
-void Iteration::WaitAllRoundsFinish() const {
+void Iteration::WaitAllRoundsFinish() {
   while (running_round_num_.load() != 0) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kThreadSleepTime));
   }
@@ -628,9 +626,7 @@ void Iteration::EndLastIter() {
   lock.unlock();
 
   SetIterationCompleted();
-  if (!SummarizeIteration()) {
-    MS_LOG(WARNING) << "Summarizing iteration data failed.";
-  }
+  SummarizeIteration();
   iteration_num_++;
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   Server::GetInstance().CancelSafeMode();
@@ -671,10 +667,7 @@ bool Iteration::SummarizeIteration() {
     metrics_->set_iteration_time_cost(complete_timestamp_ - start_timestamp_);
   }
 
-  if (!metrics_->Summarize()) {
-    MS_LOG(ERROR) << "Summarizing metrics failed.";
-    return false;
-  }
+  metrics_->Summarize();
   return true;
 }
 

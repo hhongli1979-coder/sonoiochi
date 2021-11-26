@@ -63,10 +63,6 @@ int TrainSession::Init(InnerContext *context, const TrainCfg *train_cfg) {
     }
     cfg_ = *train_cfg;
   }
-  if (context == nullptr) {
-    MS_LOG(ERROR) << "context cannot be nullptr";
-    return RET_NULL_PTR;
-  }
   allocator_ = context->allocator;
   return lite::LiteSession::Init(context);
 }
@@ -298,13 +294,13 @@ void TrainSession::RestoreTensorData() {
     MS_ASSERT(restored_tensor != nullptr);
 
     bool own_data = restored_tensor->own_data();
-    if (origin_tensor->data() == nullptr) {
+    if (origin_tensor->data_c() == nullptr) {
       restored_tensor->FreeData();
     } else {
       origin_tensor->FreeData();
     }
     origin_tensor->set_data_type(restored_tensor->data_type());
-    origin_tensor->set_data(restored_tensor->data());
+    origin_tensor->set_data(restored_tensor->data_c());
     origin_tensor->set_own_data(own_data);
   }
 }
@@ -554,11 +550,10 @@ void TrainSession::CompileEvalOutputs() {
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
             auto index = TSFindTensor(tensors_, ms_tensor);
             if (index != tensors_.size()) {
+              eval_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
               if (!ms_tensor->tensor_name().empty()) {
-                eval_output_tensor_map_.insert(std::make_pair(ms_tensor->tensor_name(), ms_tensor));
                 eval_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
               } else {
-                eval_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
                 eval_output_tensor_names_.emplace_back(std::to_string(index));
               }
             }
@@ -567,9 +562,9 @@ void TrainSession::CompileEvalOutputs() {
       }
     }
   }
-  if (eval_output_node_map_.empty()) eval_output_node_map_ = orig_output_node_map_;
-  if (eval_output_tensor_map_.empty()) eval_output_tensor_map_ = orig_output_tensor_map_;
-  if (eval_output_tensor_names_.empty()) eval_output_tensor_names_ = orig_output_tensor_names_;
+  if (eval_output_node_map_.size() == 0) eval_output_node_map_ = orig_output_node_map_;
+  if (eval_output_tensor_map_.size() == 0) eval_output_tensor_map_ = orig_output_tensor_map_;
+  if (eval_output_tensor_names_.size() == 0) eval_output_tensor_names_ = orig_output_tensor_names_;
 }
 
 void TrainSession::CompileTrainOutputs() {
@@ -587,20 +582,19 @@ void TrainSession::CompileTrainOutputs() {
         train_output_node_map_[kernel->name()].emplace_back(ms_tensor);
         auto index = TSFindTensor(tensors_, ms_tensor);
         if (index != tensors_.size()) {
+          train_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
           if (!ms_tensor->tensor_name().empty()) {
-            train_output_tensor_map_.insert(std::make_pair(ms_tensor->tensor_name(), ms_tensor));
             train_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
           } else {
-            train_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
             train_output_tensor_names_.emplace_back(std::to_string(index));
           }
         }
       }
     }
   }
-  if (train_output_node_map_.empty()) train_output_node_map_ = orig_output_node_map_;
-  if (train_output_tensor_map_.empty()) train_output_tensor_map_ = orig_output_tensor_map_;
-  if (train_output_tensor_names_.empty()) train_output_tensor_names_ = orig_output_tensor_names_;
+  if (train_output_node_map_.size() == 0) train_output_node_map_ = orig_output_node_map_;
+  if (train_output_tensor_map_.size() == 0) train_output_tensor_map_ = orig_output_tensor_map_;
+  if (train_output_tensor_names_.size() == 0) train_output_tensor_names_ = orig_output_tensor_names_;
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
@@ -738,8 +732,7 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
       }
     }
     if (!found) {
-      MS_LOG(ERROR) << "Tensor " << param->tensor_name() << " with " << param->ElementsNum() << " elelmts and type "
-                    << param->data_type() << " is not a valid params tensor";
+      MS_LOG(ERROR) << "Tensor name " << param->tensor_name() << " is not a valid name.";
       return RET_ERROR;
     }
   }
@@ -747,17 +740,17 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
 }
 
 std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> gradients;
+  std::vector<tensor::MSTensor *> params;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto kernelGradint = optimizer->GetGradients();
       if (kernelGradint != nullptr) {
-        gradients.push_back(kernelGradint);
+        params.push_back(kernelGradint);
       }
     }
   }
-  return gradients;
+  return params;
 }
 
 int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
@@ -804,9 +797,6 @@ int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradient
         return ret;
       }
     }
-  }
-  for (size_t ix = 0; ix < current_gradients.size(); ix++) {
-    delete current_gradients[ix];
   }
   return RET_OK;
 }
@@ -1085,17 +1075,13 @@ int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &featu
 
 session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
                                                                 bool train_mode, const lite::TrainCfg *cfg) {
-  if (context == nullptr) {
-    MS_LOG(ERROR) << "context cannot be nullptr";
-    return nullptr;
-  }
   auto session = std::make_unique<lite::TrainSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
   if (context->allocator == nullptr) {
-    const_cast<lite::Context *>(context)->allocator = std::make_shared<StaticAllocator>();
+    const_cast<lite::Context *>(context)->allocator = std::shared_ptr<Allocator>(new (std::nothrow) StaticAllocator());
     if (context->allocator == nullptr) {
       MS_LOG(ERROR) << " cannot convert to static allocation";
     }

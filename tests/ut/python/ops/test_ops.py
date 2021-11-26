@@ -31,8 +31,6 @@ from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.nn.layer import normalization
-from mindspore._c_expression import security
-from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -965,7 +963,7 @@ def test_strided_slice_const():
             return out
 
     net = StridedSLiceConstNet()
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     x = Tensor(np.ones([6, 7, 8, 9, 10]), mstype.float32)
     ret = net(x)
     assert ret.shape == (0, 1, 7, 8, 9, 3, 1)
@@ -1027,19 +1025,6 @@ class ApplyAdagradDANet(nn.Cell):
     def construct(self, grad, lr, l1, l2, global_step):
         out = self.apply_adagrad_d_a(self.var, self.gradient_accumulator, self.gradient_squared_accumulator, grad,
                                      lr, l1, l2, global_step)
-        return out
-
-
-class SparseApplyRMSPropNet(nn.Cell):
-    def __init__(self, rho, momentum, epsilon, use_locking=False):
-        super(SparseApplyRMSPropNet, self).__init__()
-        self.sparse_apply_r_m_s_prop = P.SparseApplyRMSProp(rho, momentum, epsilon, use_locking)
-        self.var = Parameter(Tensor(np.array([[0.6, 0.3], [0.1, 0.5]]).astype(np.float32)), name="var")
-        self.ms = Parameter(Tensor(np.array([[0.2, 0.4], [0.1, 0.3]]).astype(np.float32)), name="ms")
-        self.mom = Parameter(Tensor(np.array([[0.3, 0.1], [0.3, 0.6]]).astype(np.float32)), name="mom")
-
-    def construct(self, lr, grad, indices):
-        out = self.sparse_apply_r_m_s_prop(self.var, self.ms, self.mom, lr, grad, indices)
         return out
 
 test_case_math_ops = [
@@ -1368,11 +1353,6 @@ test_case_math_ops = [
                                   clip_norm=1.0, use_norm=None),
         'desc_inputs': [],
         'skip': ['backward']}),
-    ('Cdist', {
-        'block': P.Cdist(p=2.0),
-        'desc_inputs': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32)),
-                        Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))],
-        'desc_bprop': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))]}),
     ('Embedding_1', {
         'block': Embedding(vocab_size=10, embedding_size=3),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
@@ -2300,12 +2280,6 @@ test_case_nn_ops = [
                         Tensor(0.001, mstype.float32),
                         Tensor(2, mstype.int32)],
         'skip': ['backward']}),
-    ('SparseApplyRMSProp', {
-        'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),
-        'desc_inputs': [Tensor(0.01, mstype.float32),
-                        Tensor(np.array([[0.3, 0.7], [0.1, 0.8]]).astype(np.float32)),
-                        Tensor(np.array([0, 1], dtype=np.int32))],
-        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
@@ -2873,6 +2847,16 @@ test_case_other_ops = [
         'block': P.IOU(),
         'desc_inputs': [Tensor(np.ones((256, 4), np.float16)), Tensor(np.ones((128, 4), np.float16))],
         'desc_bprop': [convert([128, 256], np.float16)]}),
+    ('Summary', {
+        'block': SummaryNet(),
+        'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
+                        Tensor(np.array([1.2]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('HistogramSummary', {
+        'block': HistogramSummaryNet(),
+        'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
+                        Tensor(np.array([1.2]).astype(np.float32))],
+        'skip': ['backward']}),
     ('PopulationCount', {
         'block': P.PopulationCount(),
         'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int16))],
@@ -2939,8 +2923,87 @@ test_case_quant_ops = [
         'skip': ['backward']}),
 ]
 
+test_case_quantum_ops = [
+    ('PQC', {
+        'block': P.PQC(n_qubits=3,
+                       encoder_params_names=['e0', 'e1', 'e2'],
+                       ansatz_params_names=['a', 'b', 'c'],
+                       gate_names=['RX', 'RX', 'RX', 'npg', 'npg',
+                                   'npg', 'RX', 'npg', 'npg', 'RZ',
+                                   'npg', 'npg', 'RY'],
+                       gate_matrix=[[[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.7071067811865475', '0.7071067811865475'],
+                                      ['0.7071067811865475', '-0.7071067811865475']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.7071067811865475', '0.7071067811865475'],
+                                      ['0.7071067811865475', '-0.7071067811865475']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.7071067811865475', '0.7071067811865475'],
+                                      ['0.7071067811865475', '-0.7071067811865475']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '1.0'], ['1.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '-0.0'], ['0.0', '0.0']],
+                                     [['0.0', '-1.0'], ['1.0', '0.0']]],
+                                    [[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '1.0'], ['1.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['1.0', '0.0'], ['0.0', '-1.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]],
+                                    [[['0.0', '0.0'], ['0.0', '0.0']],
+                                     [['0.0', '0.0'], ['0.0', '0.0']]]],
+                       gate_obj_qubits=[[0], [1], [2], [0], [1], [2],
+                                        [0], [1], [2], [1], [1], [0], [2]],
+                       gate_ctrl_qubits=[[], [], [], [], [], [], [], [], [], [], [2], [], []],
+                       gate_params_names=[['e0'], ['e1'], ['e2'], [], [], [], ['a'], [], [],
+                                          ['b'], [], [], ['c']],
+                       gate_coeff=[[1.0], [1.0], [1.0], [], [], [], [1.0], [], [], [1.0], [],
+                                   [], [1.0]],
+                       gate_requires_grad=[[True], [True], [True], [], [], [], [True], [], [],
+                                           [True], [], [], [True]],
+                       hams_pauli_coeff=[[1.0]],
+                       hams_pauli_word=[[['X', 'Y', 'Z']]],
+                       hams_pauli_qubit=[[[0, 1, 2]]],
+                       n_threads=1),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]]).astype(np.float32)),
+                        Tensor(np.array([2.0, 3.0, 4.0]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('Evolution', {
+        'block': P.Evolution(n_qubits=3,
+                             param_names=['a'],
+                             gate_names=['npg', 'npg', 'npg', 'RY'],
+                             gate_matrix=[[[['0.7071067811865475', '0.7071067811865475'],
+                                            ['0.7071067811865475', '-0.7071067811865475']],
+                                           [['0.0', '0.0'], ['0.0', '0.0']]],
+                                          [[['0.7071067811865475', '0.7071067811865475'],
+                                            ['0.7071067811865475', '-0.7071067811865475']],
+                                           [['0.0', '0.0'], ['0.0', '0.0']]],
+                                          [[['0.0', '1.0'], ['1.0', '0.0']],
+                                           [['0.0', '0.0'], ['0.0', '0.0']]],
+                                          [[['0.0', '0.0'], ['0.0', '0.0']],
+                                           [['0.0', '0.0'], ['0.0', '0.0']]]],
+                             gate_obj_qubits=[[0], [1], [0], [0]],
+                             gate_ctrl_qubits=[[], [], [1], []],
+                             gate_params_names=[[], [], [], ['a']],
+                             gate_coeff=[[], [], [], [1.0]],
+                             gate_requires_grad=[[], [], [], [True]],
+                             hams_pauli_coeff=[[1.0]],
+                             hams_pauli_word=[[['Z']]],
+                             hams_pauli_qubit=[[[0]]]),
+        'desc_inputs': [Tensor(np.array([0.5]).astype(np.float32))],
+        'skip': ['backward']}),
+]
+
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops]
+                   test_case_other_ops, test_case_quant_ops, test_case_quantum_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm
@@ -2962,38 +3025,6 @@ def test_exec():
 def test_backward_exec():
     context.set_context(mode=context.GRAPH_MODE)
     return test_backward_exec_case
-
-
-@security_off_wrap
-@non_graph_engine
-@mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config)
-def test_summary_ops():
-    if security.enable_security():
-        return []
-    test_cases_for_summary_ops = [
-        ('Summary', {
-            'block': SummaryNet(),
-            'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
-                            Tensor(np.array([1.2]).astype(np.float32))],
-            'skip': ['backward']}),
-        ('HistogramSummary', {
-            'block': HistogramSummaryNet(),
-            'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
-                            Tensor(np.array([1.2]).astype(np.float32))],
-            'skip': ['backward']}),
-    ]
-    context.set_context(mode=context.GRAPH_MODE)
-    return test_cases_for_summary_ops
-
-
-def test_summary_ops_security_on():
-    if security.enable_security():
-        with pytest.raises(ValueError) as exc:
-            SummaryNet()
-        assert str(exc.value) == 'The Summary is not supported, please without `-s on` and recompile source.'
-        with pytest.raises(ValueError) as exc:
-            HistogramSummaryNet()
-        assert str(exc.value) == 'The Summary is not supported, please without `-s on` and recompile source.'
 
 
 raise_set = [

@@ -20,6 +20,7 @@
 #include <exception>
 #include <set>
 #include "runtime/device/kernel_runtime_manager.h"
+#include "pipeline/pynative/pynative_profiling.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
@@ -136,7 +137,6 @@ void RunGraphTask::Run() {
     std::map<DeviceAddressPtr, DeviceAddressPtr> new_to_old_device_address;
     session_->UpdateOutputTensors(&outputs_, tensor_to_node_, &new_to_old_device_address);
   } catch (const std::exception &e) {
-    session_->ReportErrorMessage();
     ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
     MsException::Instance().SetException();
   }
@@ -153,13 +153,17 @@ void RunGraphTask::Run() {
 }
 
 void RunOpTask::Run() {
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
+  PynativeProfiler::SetForwardTimePoint("ForwardRunOpImpl", "End");
 }
 
 void RunOpsInGraphTask::Run() {
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "Start");
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
+  PynativeProfiler::SetBackwardTimePoint("BackwardRunOpsInGraphImpl", "End");
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -204,17 +208,11 @@ void Executor::WorkerLoop() {
       task = ready_tasks_.front();
       ready_tasks_.pop();
     }
-    MS_EXCEPTION_IF_NULL(task);
-    enum TaskType task_type = task->type_;
-    bool task_sync_flag = task->sync_run_;
-    if (task_type == kExit) {
+    if (task->type_ == kExit) {
       OnWorkerExit();
       return;
     }
     try {
-      if (task->session_ != nullptr) {
-        task->session_->SetThreadContext();
-      }
       task->Run();
       if (task->session_ != nullptr) {
         task->session_->ReportWarningMessage();
@@ -228,9 +226,9 @@ void Executor::WorkerLoop() {
     }
     {
       std::lock_guard<std::mutex> lock(done_task_mutex_);
-      (void)done_tasks_.emplace_back(std::move(task));
+      done_tasks_.emplace_back(task);
     }
-    if (task_type != kRunGraph || task_sync_flag) {
+    if (task->type_ != kRunGraph || task->sync_run_) {
       std::lock_guard<std::mutex> lock(task_mutex_);
       sync_run_task_finished_ = true;
       sync_cond_var_.notify_all();
@@ -407,9 +405,6 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
     return;
   }
   WaitLockedInputs(task);
-  for (auto &tensor_node : task->tensor_to_node_) {
-    tensor_node.first->SetNeedWait(true);
-  }
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
@@ -425,9 +420,6 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
                      std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                      const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(session);
-  MS_EXCEPTION_IF_NULL(input_tensors);
-  MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target == kGPUDevice) {

@@ -228,10 +228,9 @@ bool AtomicAddCheckerAscend::SuitableForAtomicAdd(const AnfNodePtr &node) {
   return false;
 }
 
-void AtomicCleanInsertter::CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input,
-                                                  bool bypass) {
+void AtomicCleanInsertter::CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input) {
   // Change kernel build info.
-  auto kernel_info = static_cast<device::KernelInfo *>(composite_node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(composite_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   const auto &origin_kernel_build_info = kernel_info->GetMutableSelectKernelBuildInfo();
   auto origin_inputs_format = origin_kernel_build_info->GetAllInputFormats();
@@ -245,7 +244,7 @@ void AtomicCleanInsertter::CorrectKernelBuildInfo(const AnfNodePtr &composite_no
   std::vector<std::string> new_outputs_format;
   std::vector<TypeId> new_outputs_type;
   for (size_t i = 0; i < origin_outputs_format.size(); ++i) {
-    if (bypass && real_output_num_ > 1 && i == reduce_real_output_index_) {
+    if (real_output_num_ > 1 && i == reduce_real_output_index_) {
       continue;
     }
     new_outputs_format.push_back(origin_outputs_format[i]);
@@ -519,12 +518,6 @@ void AtomicCleanInsertter::ProcessOriginCNodeUser(const KernelGraphPtr &main_gra
   }
 }
 
-void AtomicCleanInsertter::UpdateAtomicAddInfo(const AtomicAddInfo &atomic_add_info) {
-  atomic_add_node_ = atomic_add_info.atomic_add_node;
-  reduce_real_output_index_ = atomic_add_info.reduce_real_output_index;
-  real_output_num_ = atomic_add_info.real_output_num;
-}
-
 void AtomicCleanInsertter::InsertAtomicClean(const KernelGraphPtr &main_graph, const AnfNodePtr &anf_node,
                                              const FuncGraphManagerPtr &mng) {
   auto origin_composite_node = anf_node->cast<CNodePtr>();
@@ -585,10 +578,12 @@ bool AtomicCleanInsertter::Run(const FuncGraphPtr &func_graph) {
     if (!atomic_add_checker->Check(node) || !IsExistStructuralObstacle(kernel_graph, node, mng)) {
       continue;
     }
-    changed = true;
     auto atomic_add_info = atomic_add_checker->GetAtomicAddInfo();
-    UpdateAtomicAddInfo(atomic_add_info);
+    atomic_add_node_ = atomic_add_info.atomic_add_node;
+    reduce_real_output_index_ = atomic_add_info.reduce_real_output_index;
+    real_output_num_ = atomic_add_info.real_output_num;
     InsertAtomicClean(kernel_graph, node, mng);
+    changed = true;
   }
 
   if (changed) {

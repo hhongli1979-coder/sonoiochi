@@ -27,15 +27,14 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TensorListSetItem;
 namespace {
 constexpr int kNumInputSize = 3;
-constexpr int kNumInput2 = 2;
-}  // namespace
+}
 namespace mindspore::kernel {
 int TensorListSetItemCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), kNumInputSize);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_.at(0));
   CHECK_NULL_RETURN(in_tensors_.at(1));
-  CHECK_NULL_RETURN(in_tensors_.at(kNumInput2));
+  CHECK_NULL_RETURN(in_tensors_.at(2));
   CHECK_NULL_RETURN(out_tensors_.at(0));
   return RET_OK;
 }
@@ -76,7 +75,7 @@ int TensorListSetItemCPUKernel::Run() {
   }
 
   int dim0 = output0_->ElementsNum() - 1;
-  index_ = reinterpret_cast<int *>(in_tensors_[1]->data())[0];
+  index_ = reinterpret_cast<int *>(in_tensors_[1]->data_c())[0];
   if (index_ < 0 || index_ > dim0) {
     if (IncrementOutputSize(output0_->tensors().size()) != RET_OK) {
       MS_LOG(ERROR) << "Resizeoutput Error ,index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
@@ -130,7 +129,7 @@ int TensorListSetItemCPUKernel::Run() {
       MS_ASSERT(src != nullptr);
       // merge move data will delete tensors
       if (dst == nullptr) {
-        dst = lite::Tensor::CopyTensor(*src, src->data() != nullptr, ms_context_->allocator);
+        dst = lite::Tensor::CopyTensor(*src, src->data_c() != nullptr, ms_context_->allocator);
         auto &tensors = output0_->tensors();
         tensors.emplace_back(dst);
         continue;

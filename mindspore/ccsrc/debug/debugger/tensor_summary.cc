@@ -25,6 +25,7 @@
 
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"
+#include "offline_debug/offline_logger.h"
 #endif
 
 #ifdef ONLINE_DBG_MODE
@@ -83,17 +84,18 @@ double VarianceAndMeanCalculator::GetMean() const { return mean; }
 double VarianceAndMeanCalculator::GetVariance() const {
   if (count > 1) {
     return m2 / (count - 1);
+  } else {
+    return 0.0;
   }
-  return 0.0;
 }
 
 double VarianceAndMeanCalculator::GetStandardDeviation() { return sqrt(GetVariance()); }
 
 template <typename T>
-TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *const previous_tensor_ptr,
-                                uint32_t num_elements, uint32_t prev_num_elements)
-    : current_tensor_ptr_(reinterpret_cast<const T *>(current_tensor_ptr)),
-      prev_tensor_ptr_(reinterpret_cast<const T *>(previous_tensor_ptr)),
+TensorSummary<T>::TensorSummary(void *current_tensor_ptr, void *const previous_tensor_ptr, uint32_t num_elements,
+                                uint32_t prev_num_elements)
+    : current_tensor_ptr_(reinterpret_cast<T *>(current_tensor_ptr)),
+      prev_tensor_ptr_(reinterpret_cast<T *>(previous_tensor_ptr)),
       num_elements_(num_elements),
       prev_num_elements_(prev_num_elements),
       min_(std::numeric_limits<double>::max()),
@@ -123,15 +125,9 @@ void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoi
         MS_LOG(DEBUG) << "Current and previous tensor are not the same size.";
       }
     }
-    if (std::isinf(current_value)) {
-      inf_count_ += 1;
-    }
-    if (std::isnan(current_value)) {
-      nan_count_ += 1;
-    }
-    if (current_value == 0) {
-      zero_count_ += 1;
-    }
+    inf_count_ += std::isinf(current_value);
+    nan_count_ += std::isnan(current_value);
+    zero_count_ += (current_value == 0);
     max_ = std::max(max_, current_value);
     min_ = std::min(min_, current_value);
     if (mean_sd_cal_enabled_) {
@@ -144,11 +140,11 @@ void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoi
       range_count.second->ProcessElement(current_value);
     }
     for (auto &mean : means_) {
-      if (mean.first.compare("curr_prev_diff_mean") == 0) {
+      if (mean.first == "curr_prev_diff_mean") {
         mean.second->ProcessElement(std::abs(current_value - previous_value));
-      } else if (mean.first.compare("abs_prev_mean") == 0) {
+      } else if (mean.first == "abs_prev_mean") {
         mean.second->ProcessElement(std::abs(previous_value));
-      } else if (mean.first.compare("abs_current_mean") == 0) {
+      } else if (mean.first == "abs_current_mean") {
         mean.second->ProcessElement(std::abs(current_value));
       }
     }
@@ -170,12 +166,8 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
         neg_inf_count_ += 1;
       }
     }
-    if (current_value == 0) {
-      zero_count_ += 1;
-    }
-    if (std::isnan(current_value)) {
-      nan_count_ += 1;
-    }
+    zero_count_ += (current_value == 0);
+    nan_count_ += std::isnan(current_value);
     if (!(std::isnan(current_value) || std::isinf(current_value))) {
       // only considering tensor elements with value
       if (std::signbit(current_value) && !(current_value == 0)) {
@@ -188,7 +180,7 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
       sum_elements += current_value;
     }
   }
-  unsigned int value_count = zero_count_ + neg_zero_count_ + pos_zero_count_;
+  int value_count = zero_count_ + neg_zero_count_ + pos_zero_count_;
   avg_ = sum_elements / value_count;
 }
 
@@ -201,9 +193,9 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
   std::bitset<bit_size> error_code;
   CONDITION_TYPE type = wp.condition.type;
   // bit 0 denotes presence of nan
-  (void)error_code.set(0, nan_count_ > 0);
+  error_code.set(0, nan_count_ > 0);
   // bit 1 denotes presence of inf
-  (void)error_code.set(1, inf_count_ > 0);
+  error_code.set(1, inf_count_ > 0);
 
   if (type == CONDITION_TYPE::HAS_NAN) {
     error_code.reset();
@@ -253,35 +245,27 @@ double_t TensorSummary<T>::StatLookup(const std::string &parameter_name, const D
 
   if (param_type == "max") {
     return max_;
-  }
-  if (param_type == "min") {
+  } else if (param_type == "min") {
     return min_;
-  }
-  if (param_type == "max_min") {
+  } else if (param_type == "max_min") {
     return max_ - min_;
-  }
-  if (param_type == "mean") {
+  } else if (param_type == "mean") {
     return current_mean_variance_.GetMean();
-  }
-  if (param_type == "sd") {
+  } else if (param_type == "sd") {
     return current_mean_variance_.GetStandardDeviation();
-  }
-  if (param_type == "abs_mean") {
+  } else if (param_type == "abs_mean") {
     if (means_.find("abs_current_mean") != means_.end()) {
       return means_["abs_current_mean"]->GetMean();
     }
-  }
-  if (param_type == "abs_mean_update_ratio" && prev_tensor_ptr_) {
+  } else if (param_type == "abs_mean_update_ratio" && prev_tensor_ptr_) {
     if (means_.find("curr_prev_diff_mean") != means_.end() && means_.find("abs_prev_mean") != means_.end()) {
       return means_["curr_prev_diff_mean"]->GetMean() / (means_["abs_prev_mean"]->GetMean() + epsilon_);
     }
-  }
-  if (param_type == "range_percentage") {
+  } else if (param_type == "range_percentage") {
     if (range_counts_.find(wp.id) != range_counts_.end()) {
       return range_counts_[wp.id]->GetPercentInRange();
     }
-  }
-  if (param_type == "zero_percentage") {
+  } else if (param_type == "zero_percentage") {
     return GetZeroValPercent();
   }
   return std::numeric_limits<double_t>::quiet_NaN();
@@ -292,17 +276,13 @@ double_t TensorSummary<T>::StatLookup(const DebugServices::watchpoint_t &wp) {
   CONDITION_TYPE type = wp.condition.type;
   if (type == CONDITION_TYPE::MAX_LT || type == CONDITION_TYPE::MAX_GT) {
     return max_;
-  }
-  if (type == CONDITION_TYPE::MIN_LT || type == CONDITION_TYPE::MIN_GT) {
+  } else if (type == CONDITION_TYPE::MIN_LT || type == CONDITION_TYPE::MIN_GT) {
     return min_;
-  }
-  if (type == CONDITION_TYPE::MEAN_LT || type == CONDITION_TYPE::MEAN_GT) {
+  } else if (type == CONDITION_TYPE::MEAN_LT || type == CONDITION_TYPE::MEAN_GT) {
     return current_mean_variance_.GetMean();
-  }
-  if (type == CONDITION_TYPE::SD_LT || type == CONDITION_TYPE::SD_GT) {
+  } else if (type == CONDITION_TYPE::SD_LT || type == CONDITION_TYPE::SD_GT) {
     return current_mean_variance_.GetStandardDeviation();
-  }
-  if (type == CONDITION_TYPE::MAX_MIN_GT || type == CONDITION_TYPE::MAX_MIN_LT) {
+  } else if (type == CONDITION_TYPE::MAX_MIN_GT || type == CONDITION_TYPE::MAX_MIN_LT) {
     return max_ - min_;
   }
   return std::numeric_limits<double_t>::quiet_NaN();
@@ -339,10 +319,10 @@ void TensorSummary<T>::InitCalculators(const std::vector<DebugServices::watchpoi
         range_counts_[wp_id]->set_range_end_inclusive(wp.parameter_list[1].value);
       }
     } else if (wp.tensor_update_ratio_mean_enabled() && prev_tensor_ptr_) {
-      (void)means_.emplace("curr_prev_diff_mean", std::make_unique<MeanCalculator>());
-      (void)means_.emplace("abs_prev_mean", std::make_unique<MeanCalculator>());
+      means_.insert({"curr_prev_diff_mean", std::make_unique<MeanCalculator>()});
+      means_.insert({"abs_prev_mean", std::make_unique<MeanCalculator>()});
     } else if (wp.abs_mean_enabled()) {
-      (void)means_.emplace("abs_current_mean", std::make_unique<MeanCalculator>());
+      means_.insert({"abs_current_mean", std::make_unique<MeanCalculator>()});
     }
   }
 }

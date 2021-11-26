@@ -3,7 +3,7 @@ project(nnacl)
 set(NNACL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${NNACL_DIR}/..)
 
-if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND DEFINED ARCHS)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fstrict-aliasing \
         -ffunction-sections -fdata-sections -ffast-math -Wno-shorten-64-to-32")
@@ -36,7 +36,7 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/fp32_grad/*.c
 )
 
-if(MSLITE_ENABLE_STRING_KERNEL)
+if(MSLITE_STRING_KERNEL)
     file(GLOB KERNEL_SRC_INFER_STRING
             ${NNACL_DIR}/infer/string/*.c
             )
@@ -45,7 +45,7 @@ if(MSLITE_ENABLE_STRING_KERNEL)
             ${KERNEL_SRC_INFER_STRING}
             )
 endif()
-if(MSLITE_ENABLE_CONTROLFLOW)
+if(MSLITE_CONTROLFLOW_TENSORLIST)
     file(GLOB KERNEL_SRC_INFER_CONTROL_TENSORLIST
             ${NNACL_DIR}/infer/control/*.c
             )

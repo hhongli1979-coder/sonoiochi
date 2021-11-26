@@ -62,20 +62,17 @@ class _BatchNorm(Cell):
         super(_BatchNorm, self).__init__()
         validator.check_value_type('num_features', num_features, [int], self.cls_name)
         if num_features < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
+            raise ValueError("num_features must be at least 1")
 
         if momentum < 0 or momentum > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
-                             f"but got {momentum}.")
+            raise ValueError("momentum should be a number in range [0, 1], but got {}".format(momentum))
         self.input_dims = input_dims
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.cls_name}', the 'NHWC' format only support in GPU target, but got device "
-                             f"target {context.get_context('device_target')}.")
+            raise ValueError("NHWC format only support in GPU target.")
         self.use_batch_statistics = use_batch_statistics
         if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
-            raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' should be a boolean value or None,"
-                             f" but got {use_batch_statistics}.")
+            raise ValueError("use_batch_statistics should be a boolean value or None.")
         self.num_features = num_features
         self.eps = eps
         self.moving_mean = Parameter(initializer(
@@ -86,8 +83,7 @@ class _BatchNorm(Cell):
             gamma_init, num_features), name="gamma", requires_grad=affine)
         self.beta = Parameter(initializer(
             beta_init, num_features), name="beta", requires_grad=affine)
-        self.group_device_num = validator.check_positive_int(device_num_each_group, "device_num_each_group",
-                                                             self.cls_name)
+        self.group_device_num = validator.check_positive_int(device_num_each_group)
         self.process_groups = process_groups
         self.is_global = False
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
@@ -163,15 +159,11 @@ class _BatchNorm(Cell):
         raise NotImplementedError
 
     def list_group(self, world_rank, group_size):
-        """ Check whether world_rank and group_size  are valid. """
         if group_size > get_group_size():
-            raise ValueError(f"For '{self.cls_name}', the 'device_num_each_group' cannot be greater than "
-                             f"local rank size, but got 'device_num_each_group': {group_size}, "
-                             f"local rank size: {get_group_size()}.")
+            raise ValueError("group size can not be greater than local rank size, group size is {}, "
+                             "local_rank_size is {}".format(group_size, get_group_size()))
         if len(world_rank) % group_size != 0:
-            raise ValueError(f"For '{self.cls_name}', the dimension of device_list should be divisible by "
-                             f"'device_num_each_group', but got the length of device_list: {len(world_rank)}, "
-                             f"'device_num_each_group': {group_size}.")
+            raise ValueError("please make your group size correct.")
         world_rank_list = zip(*(iter(world_rank),) * group_size)
         group_list = [list(i) for i in world_rank_list]
         return group_list
@@ -179,10 +171,9 @@ class _BatchNorm(Cell):
     def _check_rank_ids(self, process_groups, rank_size):
         seen = set()
         for rid in itertools.chain(*process_groups):
-            validator.check_int_range(rid, 0, rank_size, Rel.INC_LEFT, "rank id in process_groups", self.cls_name)
+            validator.check_int_range(rid, 0, rank_size, Rel.INC_LEFT, "rank id in process_groups")
             if rid in seen:
-                raise ValueError(f"For '{self.cls_name}', rank id in 'process_groups' should not be duplicated, "
-                                 f"but got {process_groups}.")
+                raise ValueError("rank id in process_groups should not be duplicated.")
             seen.add(rid)
 
     def _create_global_groups(self):
@@ -206,7 +197,7 @@ class _BatchNorm(Cell):
                     management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
 
     def construct(self, x):
-        _shape_check_bn(self.shape(x), self.input_dims, self.cls_name)
+        _shape_check_bn(self.shape(x), self.input_dims)
         if self.use_batch_statistics is None:
             if self.training:
                 return self.bn_train(x,
@@ -240,33 +231,29 @@ class _BatchNorm(Cell):
 
 
 @constexpr
-def _channel_check(channel, num_channel, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+def _channel_check(channel, num_channel):
     if channel != num_channel:
-        raise ValueError(f"{msg_prefix} channel(the second dim of the input 'x') should be equal to num_channels, "
-                         f"but got channel: {channel}, num_channels: {num_channel}.")
+        raise ValueError("the input channel is not equal with num_channel")
 
 
 @constexpr
-def _shape_check(in_shape, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+def _shape_check(in_shape):
     if len(in_shape) != 4:
-        raise ValueError(f"{msg_prefix} in_shape must has 4 dims, but got the length of in_shape: {len(in_shape)}.")
+        raise ValueError("The input must has 4 dims.")
 
 
 @constexpr
-def _shape_check_bn(in_shape, in_dims, prim_name=None):
+def _shape_check_bn(in_shape, in_dims):
     """check input dims of batch norm."""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     dim = len(in_shape)
     if in_dims == '1d' and dim != 2:
-        raise ValueError(f"{msg_prefix} in_shape must have 2 dims, but got {len(in_shape)}.")
+        raise ValueError("The input must has 2 dims.")
     if in_dims == '2d' and dim != 4:
-        raise ValueError(f"{msg_prefix} in_shape must have 4 dims, but got {len(in_shape)}.")
+        raise ValueError("The input must has 4 dims.")
     if in_dims == '3d' and dim != 5:
-        raise ValueError(f"{msg_prefix} in_shape must have 5 dims, but got {len(in_shape)}.")
+        raise ValueError("The input must has 5 dims.")
     if in_dims == 'both' and dim != 2 and dim != 4:
-        raise ValueError(f"{msg_prefix} in_shape must have 2 dims or 4 dims, but got {len(in_shape)}.")
+        raise ValueError("The input must has 2 dims or 4 dims.")
 
 
 @constexpr
@@ -485,11 +472,9 @@ class BatchNorm2d(_BatchNorm):
 
 
 @constexpr
-def _check_3d_shape(input_shape, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+def _check_3d_shape(input_shape):
     if len(input_shape) != 5:
-        raise ValueError(f"{msg_prefix} input_shape must be 5-dimensional, but got the length of input_shape: "
-                         f"{len(input_shape)}.")
+        raise ValueError("For BatchNorm3d, input data must be 5-dimensional.")
 
 
 class BatchNorm3d(Cell):
@@ -585,7 +570,7 @@ class BatchNorm3d(Cell):
 
     def construct(self, input_x):
         x_shape = F.shape(input_x)
-        _check_3d_shape(x_shape, self.cls_name)
+        _check_3d_shape(x_shape)
         input_x = self.reshape(input_x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
         bn2d_out = self.bn2d(input_x)
         bn3d_out = self.reshape(bn2d_out, x_shape)
@@ -657,6 +642,7 @@ class GlobalBatchNorm(_BatchNorm):
         >>> from mindspore.context import ParallelMode
         >>> from mindspore import nn
         >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
@@ -698,11 +684,9 @@ class GlobalBatchNorm(_BatchNorm):
                                               use_batch_statistics,
                                               device_num_each_group,
                                               input_dims='both')
-        self.group_device_num = validator.check_positive_int(device_num_each_group, "device_num_each_group",
-                                                             self.cls_name)
+        self.group_device_num = validator.check_positive_int(device_num_each_group)
         if self.group_device_num <= 1:
-            raise ValueError(f"For '{self.cls_name}', the 'device_num_each_group' must be greater than 1, "
-                             f"but got {self.group_device_num}.")
+            raise ValueError("the number of group must be greater than 1.")
 
     def _check_data_dim(self, x):
         if x.dim == 0:
@@ -778,7 +762,7 @@ class SyncBatchNorm(_BatchNorm):
         >>> from mindspore.context import ParallelMode
         >>> from mindspore import Tensor
         >>> from mindspore import nn
-        >>> from mindspore import dtype as mstype
+        >>> from mindspore.common import dtype as mstype
         >>>
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
@@ -890,8 +874,8 @@ class LayerNorm(Cell):
         """Initialize LayerNorm."""
         super(LayerNorm, self).__init__()
         if not isinstance(normalized_shape, (tuple, list)):
-            raise TypeError(f"For '{self.cls_name}', the type of 'normalized_shape' should be tuple[int] or list[int], "
-                            f"but got {normalized_shape} and the type is {type(normalized_shape)}.")
+            raise TypeError("The type of 'normalized_shape' should be tuple[int] or list[int], but '{}' type is {}."
+                            .format(normalized_shape, type(normalized_shape)))
         self.normalized_shape = normalized_shape
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
@@ -1001,11 +985,10 @@ class InstanceNorm2d(Cell):
         args_input = {"gamma_init": gamma_init, "beta_init": beta_init}
         self.check_types_valid(args_input, 'InstanceNorm2d')
         if num_features < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
+            raise ValueError("num_features must be at least 1")
 
         if momentum < 0 or momentum > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
-                             f"but got {momentum}.")
+            raise ValueError("momentum should be a number in range [0, 1], but got {}".format(momentum))
         self.num_features = num_features
         self.eps = eps
         self.input_dims = '2d'
@@ -1024,7 +1007,7 @@ class InstanceNorm2d(Cell):
         raise NotImplementedError
 
     def construct(self, x):
-        _shape_check_bn(self.shape(x), self.input_dims, self.cls_name)
+        _shape_check_bn(self.shape(x), self.input_dims)
         return self.instance_bn(x,
                                 self.gamma,
                                 self.beta,
@@ -1039,11 +1022,10 @@ class InstanceNorm2d(Cell):
         for key, _ in args_dict.items():
             val = args_dict[key]
             if not isinstance(val, (Tensor, numbers.Number, str, Initializer)):
-                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be in "
-                                f"[Tensor, numbers.Number, str, Initializer], but got type {type(val).__name__}.")
+                raise TypeError(f"[{name}]Supported type for arg {key} is [Tensor, numbers.Number, str, Initializer],"
+                                f"but got {type(val)}")
             if isinstance(val, Tensor) and val.dtype != mstype.float32:
-                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be float32, "
-                                f"but got {val.dtype}.")
+                raise TypeError(f"[{name}]The type of arg {key} should be float32, but got {val.dtype}")
 
 
 class GroupNorm(Cell):
@@ -1105,13 +1087,12 @@ class GroupNorm(Cell):
     def __init__(self, num_groups, num_channels, eps=1e-05, affine=True, gamma_init='ones', beta_init='zeros'):
         """Initialize GroupNorm."""
         super(GroupNorm, self).__init__()
-        self.num_groups = validator.check_positive_int(num_groups, "num_groups", self.cls_name)
-        self.num_channels = validator.check_positive_int(num_channels, "num_channels", self.cls_name)
+        self.num_groups = validator.check_positive_int(num_groups)
+        self.num_channels = validator.check_positive_int(num_channels)
         if num_channels % num_groups != 0:
-            raise ValueError(f"For '{self.cls_name}', the 'num_channels' should be divided by 'num_groups', "
-                             f"but got 'num_channels': {num_channels}, 'num_groups': {num_groups}.")
+            raise ValueError("num_channels should be divided by num_groups")
         self.eps = validator.check_value_type('eps', eps, (float,), type(self).__name__)
-        self.affine = validator.check_bool(affine, arg_name="affine", prim_name=self.cls_name)
+        self.affine = validator.check_bool(affine)
 
         gamma = initializer(gamma_init, num_channels)
         beta = initializer(beta_init, num_channels)
@@ -1131,7 +1112,7 @@ class GroupNorm(Cell):
     def _cal_output(self, x):
         """calculate groupnorm output"""
         batch, channel, height, width = self.shape(x)
-        _channel_check(channel, self.num_channels, self.cls_name)
+        _channel_check(channel, self.num_channels)
         x = self.reshape(x, (batch, self.num_groups, -1))
         mean = self.reduce_mean(x, 2)
         var = self.reduce_sum(self.square(x - mean), 2) / (channel * height * width / self.num_groups)
@@ -1142,7 +1123,7 @@ class GroupNorm(Cell):
         return output
 
     def construct(self, x):
-        _shape_check(self.shape(x), self.cls_name)
+        _shape_check(self.shape(x))
         output = self._cal_output(x)
         return output
 

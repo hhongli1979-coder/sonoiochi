@@ -220,11 +220,16 @@ void ReduceInt8CPUKernel::ReduceMean4DCalQuantParam() {
 
 int ReduceInt8CPUKernel::CalculateQuantArgs() {
   lite::Tensor *input = in_tensors_.at(0);
-  CHECK_NULL_RETURN(input);
-  MS_CHECK_TRUE_MSG(!input->quant_params().empty(), RET_ERROR, "input quant_params is empty.");
   lite::Tensor *output = out_tensors_.at(0);
-  CHECK_NULL_RETURN(output);
-  MS_CHECK_TRUE_MSG(!output->quant_params().empty(), RET_ERROR, "output quant_params is empty.");
+  if (input == nullptr || input->quant_params().size() < 1) {
+    MS_LOG(ERROR) << "Reduce input tensor error.";
+    return RET_NULL_PTR;
+  }
+  if (output == nullptr || output->quant_params().size() < 1) {
+    MS_LOG(ERROR) << "Reduce output tensor error.";
+    return RET_NULL_PTR;
+  }
+
   quant_arg_.in_scale_ = input->quant_params().front().scale;
   quant_arg_.in_zp_ = input->quant_params().front().zeroPoint;
   quant_arg_.out_scale_ = output->quant_params().front().scale;
@@ -247,16 +252,12 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
     } else {
       for (auto i = 0; i < num_axes_; i++) {
         auto axis = axes_[i];
-        if (axis < 0) {
-          axis += in_tensors_.at(0)->shape().size();
-        }
-        if (axis < 0 || axis >= static_cast<int>(in_tensors_.at(0)->shape().size())) {
-          MS_LOG(ERROR) << axis << " axis is valid";
-          return RET_ERROR;
-        }
         double reciprocal = 1.0 / in_tensors_.at(0)->shape()[axis];
         QuantMulArg *qm = new (std::nothrow) QuantMulArg;
-        CHECK_NULL_RETURN(qm);
+        if (qm == nullptr) {
+          MS_LOG(ERROR) << "Reduce new QuantMulArg failed.";
+          return RET_NULL_PTR;
+        }
         QuantizeMultiplierSmallerThanOne(reciprocal, &qm->multiplier_, &shift);
         qm->left_shift_ = shift < 0 ? -shift : 0;
         qm->right_shift_ = shift > 0 ? shift : 0;
@@ -272,7 +273,10 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
     for (auto i = 0; i < num_axes_; i++) {
       int axis_size = in_tensors_.at(0)->shape()[axes_[i]];
       QuantMulArg *qm = new (std::nothrow) QuantMulArg;
-      CHECK_NULL_RETURN(qm);
+      if (qm == nullptr) {
+        MS_LOG(ERROR) << "ReduceProd new QuantMulArg failed.";
+        return RET_NULL_PTR;
+      }
       double prod_multiplier = pow(quant_arg_.in_scale_, axis_size - 1);
       QuantizeMultiplierSmallerThanOne(prod_multiplier, &qm->multiplier_, &shift);
       qm->left_shift_ = shift < 0 ? -shift : 0;
@@ -414,14 +418,14 @@ void ReduceInt8CPUKernel::GetQuantArgs(size_t i) {
 
 int ReduceInt8CPUKernel::Reduce4DExecute(int task_id) {
   auto input = in_tensors_.at(0);
-  auto in_data = reinterpret_cast<int8_t *>(input->data());
+  auto in_data = reinterpret_cast<int8_t *>(input->data_c());
   auto in_shape = input->shape();
   MS_ASSERT(in_shape.size() == 4);
   int n = in_shape.at(0);
   int h = in_shape.at(1);
   int w = in_shape.at(2);
   int c = in_shape.at(3);
-  auto output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
+  auto output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
   switch (pattern_) {
     case N:
       return ReduceMeanN(n, h, w, c, in_data, output_data, reduce_mean_quant_param_);
@@ -466,7 +470,7 @@ int ReduceInt8CPUKernel::Reduce4DExecute(int task_id) {
 
 int ReduceInt8CPUKernel::Fast4DReduceMeanHWImpl() {
   auto input = in_tensors_.at(0);
-  auto input_data = reinterpret_cast<int8_t *>(input->data());
+  auto input_data = reinterpret_cast<int8_t *>(input->data_c());
   nchw_in_data_ = reinterpret_cast<int8_t *>(ctx_->allocator->Malloc(input->ElementsNum()));
   if (nchw_in_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc nchw_in_data_ failed.";
@@ -506,7 +510,7 @@ int ReduceInt8CPUKernel::Run() {
   is_last_axis_ = false;
 
   auto input = in_tensors().at(0);
-  auto input_data = reinterpret_cast<int8_t *>(input->data());
+  auto input_data = reinterpret_cast<int8_t *>(input->data_c());
   if (input_data == nullptr) {
     FreeTmpBuffer();
     MS_LOG(ERROR) << "Input data of reduce int8 operator is null.";
@@ -556,19 +560,14 @@ int ReduceInt8CPUKernel::CallReduceUnit(int task_id) {
     MS_LOG(ERROR) << "Input data of reduce int8 operator is null.";
     return RET_NULL_PTR;
   }
-
+  if (dst_data_ == nullptr) {
+    MS_LOG(ERROR) << "Output data of reduce int8 operator is null.";
+    return RET_NULL_PTR;
+  }
   if (!is_last_axis_) {
-    if (dst_data_ == nullptr) {
-      MS_LOG(ERROR) << "Output data of reduce int8 operator is null.";
-      return RET_NULL_PTR;
-    }
     return reducer_(outer_size_, inner_size_, axis_size_, src_data_, dst_data_, &quant_arg_, task_id,
                     op_parameter_->thread_num_);
   } else {
-    if (last_dst_data_ == nullptr) {
-      MS_LOG(ERROR) << "Output data of reduce int8 operator is null.";
-      return RET_NULL_PTR;
-    }
     return last_reducer_(outer_size_, inner_size_, axis_size_, src_data_, last_dst_data_, &quant_arg_, task_id,
                          op_parameter_->thread_num_);
   }

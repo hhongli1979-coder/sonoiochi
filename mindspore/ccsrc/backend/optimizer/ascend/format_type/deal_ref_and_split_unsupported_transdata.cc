@@ -50,9 +50,9 @@ session::KernelWithIndex DealRefAndSpiltUnSupportedTransdata::FindRefOriginNode(
       }
     }
 
-    // deal special (trans,cast,reshape) op and nop-node
+    // deal special (trans,cast,reshape) op
     if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimTranspose->name() ||
-        op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName || opt::IsNopNode(cnode)) {
+        op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName) {
       AnfNodePtr next_node = cnode->input(1);
       return FindRefOriginNode(next_node);
     }
@@ -164,7 +164,6 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::MakeDependency(const CNodePtr &get
 }
 CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
   const FuncGraphPtr &func_graph, const CNodePtr &orig_cnode, const std::shared_ptr<kernel::OpInfo> &op_info) const {
-  MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto cnode = orig_cnode;
@@ -173,7 +172,6 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(kernel_graph);
     cnode = kernel_graph->NewCNode(orig_cnode);
-    MS_EXCEPTION_IF_NULL(cnode);
     cnode->set_inputs(orig_cnode->inputs());
     for (auto &update_state : update_states) {
       manager->SetEdge(update_state.first, update_state.second, cnode);
@@ -183,7 +181,7 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
   auto ref_infos = op_info->ref_infos();
   std::vector<AnfNodePtr> make_tuple_inputs;
   AbstractBasePtrList abstract_list;
-  (void)make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
   size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
     CNodePtr final_node = CreatTupleGetItemNode(func_graph, cnode, output_index);
@@ -230,7 +228,7 @@ void DealRefAndSpiltUnSupportedTransdata::DealBroadCastAsRef(const FuncGraphPtr 
   if (AnfAlgo::GetCNodeName(cnode) == kBroadcastOpName) {
     auto input_size = AnfAlgo::GetInputTensorNum(cnode);
     for (size_t i = 0; i < input_size; ++i) {
-      auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(cnode, i, true);
+      auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(cnode, i);
       auto input_node = input_node_with_index.first;
       MS_EXCEPTION_IF_NULL(input_node);
       MS_LOG(INFO) << "origin node:" << input_node->fullname_with_scope();
@@ -286,16 +284,13 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::SplitTransdataIfNotSupported(const
   // When input and output format are all special format
   // the node should be splited to two transdata connected by default format
   auto builder_info_to_default = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(kernel_info);
-  MS_EXCEPTION_IF_NULL(builder_info_to_default);
   auto builder_info_to_special_foramt = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(kernel_info);
-  MS_EXCEPTION_IF_NULL(builder_info_to_special_foramt);
   builder_info_to_default->SetOutputsFormat({kOpFormat_DEFAULT});
   builder_info_to_special_foramt->SetInputsFormat({kOpFormat_DEFAULT});
   std::vector<AnfNodePtr> next_trans_node_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::kPrimTransData->name())), cnode};
   MS_EXCEPTION_IF_NULL(func_graph);
   auto next_trans_node = func_graph->NewCNode(next_trans_node_inputs);
-  MS_EXCEPTION_IF_NULL(next_trans_node);
   next_trans_node->set_abstract(cnode->abstract());
   AnfAlgo::SetSelectKernelBuildInfo(builder_info_to_default->Build(), cnode.get());
   AnfAlgo::SetSelectKernelBuildInfo(builder_info_to_special_foramt->Build(), next_trans_node.get());

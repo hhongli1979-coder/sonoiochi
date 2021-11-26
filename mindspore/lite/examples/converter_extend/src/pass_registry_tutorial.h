@@ -17,20 +17,18 @@
 #ifndef MINDSPORE_LITE_EXAMPLES_CONVERTER_REGISTER_SRC_PASS_REGISTRY_TUTORIAL_H
 #define MINDSPORE_LITE_EXAMPLES_CONVERTER_REGISTER_SRC_PASS_REGISTRY_TUTORIAL_H
 
-#include "include/registry/pass_base.h"
+#include "include/pass.h"
 
 namespace mindspore {
 namespace opt {
-class PassTutorial : public registry::PassBase {
+class PassTutorial : public Pass {
  public:
-  PassTutorial() : PassBase("PassTutorial") {}
+  PassTutorial() : Pass("pass_tutorial") {}
 
-  ~PassTutorial() = default;
-
-  bool Execute(const api::FuncGraphPtr &func_graph) override;
+  bool Run(const FuncGraphPtr &func_graph) override;
 
  private:
-  AnfNodePtr CreateCustomOp(const api::FuncGraphPtr func_graph, const CNodePtr &cnode);
+  AnfNodePtr CreateCustomOp(const FuncGraphPtr func_graph, const CNodePtr &cnode);
 };
 }  // namespace opt
 }  // namespace mindspore

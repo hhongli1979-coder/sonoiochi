@@ -36,14 +36,15 @@ class DumpJsonParser {
   void Parse();
   static bool DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                          TypeId type);
-  void CopyDumpJsonToDir(uint32_t rank_id);
-  void CopyHcclJsonToDir(uint32_t rank_id);
-  void CopyMSCfgJsonToDir(uint32_t rank_id);
+  void CopyJsonToDir(uint32_t device_id);
+  void CopyHcclJsonToDir(uint32_t device_id);
+  void CopyMSCfgJsonToDir(uint32_t device_id);
   bool NeedDump(const std::string &op_full_name) const;
   void MatchKernel(const std::string &kernel_name);
   void PrintUnusedKernel();
   bool IsDumpIter(uint32_t iteration) const;
   bool DumpAllIter();
+  bool IsSingleIter();
 
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
@@ -51,6 +52,7 @@ class DumpJsonParser {
   std::string path() const { return path_; }
   std::string iteration_string() const { return iteration_; }
   std::string net_name() const { return net_name_; }
+  uint32_t input_output() const { return input_output_; }
   uint32_t op_debug_mode() const { return op_debug_mode_; }
   bool trans_flag() const { return trans_flag_; }
   uint32_t cur_dump_iter() const { return cur_dump_iter_; }
@@ -59,7 +61,7 @@ class DumpJsonParser {
   bool InputNeedDump() const;
   bool OutputNeedDump() const;
   std::string GetOpOverflowBinPath(uint32_t graph_id) const;
-  void UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph);
+  void UpdateNeedDumpKernels(NotNull<const session::KernelGraph *> kernel_graph);
 
   void ClearGraph() { graphs_.clear(); }
   void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }

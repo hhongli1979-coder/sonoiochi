@@ -335,7 +335,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
-        neg_trunc (bool): Whether the quantization algorithm uses negative truncation or not. Default: False.
+        neg_trunc (bool): Whether the quantization algorithm uses nagetive truncation or not. Default: False.
         mode (str): Optional quantization mode, currently only `DEFAULT`(QAT) and `LEARNED_SCALE` are supported.
             Default: ("DEFAULT")
     Inputs:
@@ -387,7 +387,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
                                                           num_channels=num_channels)
         Validator.check_value_type("min_init", min_init, [int, float, list], type(self).__name__)
         Validator.check_value_type("max_init", max_init, [int, float, list], type(self).__name__)
-        Validator.check_non_negative_int(quant_delay, 'quant_delay', self.cls_name)
+        Validator.check_non_negative_int(quant_delay, 'quant_delay')
         self.min_init = min_init
         self.max_init = max_init
         self.quant_dtype = quant_dtype
@@ -408,15 +408,13 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         min_array = self._get_init_array(self.min_init)
         max_array = self._get_init_array(self.max_init)
         if not np.greater(max_array, min_array).all():
-            raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
-                             f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
+            raise ValueError("`min_init` is not less than `max_init`, please reset the initial value.")
         if self.mode == "DEFAULT":
             self._default_init(min_array, max_array)
         elif self.mode == "LEARNED_SCALE":
             self._learned_scale_init(min_array, max_array)
         else:
-            raise ValueError(f"For '{self.cls_name}', only `DEFAULT` and `LEARNED_SCALE` mode are valid, but got "
-                             f"'mode': {self.mode}.")
+            raise ValueError("Invalid mode, currently only valid for `DEFAULT` and `LEARNED_SCALE` mode.")
 
     def reset(self, quant_dtype=QuantDtype.INT8, min_init=-6, max_init=6):
         r"""
@@ -435,14 +433,12 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
             min_array = self._get_init_array(self.min_init)
             max_array = self._get_init_array(self.max_init)
             if not np.greater(max_array, min_array).all():
-                raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
-                                 f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
-
+                raise ValueError("`min_init` is not less than `max_init`, please reset the initial value.")
             self.minq.set_data(Tensor(min_array))
             self.maxq.set_data(Tensor(max_array))
             self.quant_max.set_data(Tensor(np.array([self._quant_max]).astype(np.float32)))
         else:
-            raise ValueError(f"For '{self.cls_name}', only `LEARNED_SCALE` mode is valid, but got 'mode': {self.mode}.")
+            raise ValueError("The `reset` function is currently only valid for `LEARNED_SCALE` mode.")
 
     def _default_init(self, min_array, max_array):
         """
@@ -483,18 +479,16 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         Initialization of `LEARNED_SCALE` mode.
         """
         if not self.symmetric:
-            raise ValueError(f"For '{self.cls_name}', the 'LEARNED_SCALE' mode only support 'symmetric' quant, "
-                             f"but got 'symmetric': {self.symmetric}. Please set 'symmetric' to True.")
+            raise ValueError("The 'LEARNED_SCALE' mode only support symmetric quant, "
+                             "please set symmetric to True.")
         if self.neg_trunc:
             min_array = self._get_init_array(0)
             if self.narrow_range:
-                raise ValueError(f"For '{self.cls_name}', the 'LEARNED_SCALE' mode only support the combination of "
-                                 f"'neg_trunc=True and narrow_range=False' config scenario, but got 'narrow_range': "
-                                 f"{self.narrow_range}.")
+                raise ValueError("The 'LEARNED_SCALE' mode only support the combination of "
+                                 "neg_trunc=True and narrow_range=False config scenario.")
         elif not self.narrow_range:
-            raise ValueError(f"For '{self.cls_name}', the 'LEARNED_SCALE' mode only support 'narrow_range=True' "
-                             f"config, except for 'neg_trunc=True' scenario. But got 'narrow_range': "
-                             f"{self.narrow_range}.")
+            raise ValueError("The 'LEARNED_SCALE' mode only support narrow_range=True config, "
+                             "except for neg_trunc=True scenario.")
 
         self._calculate_quant_max()
 
@@ -520,12 +514,11 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         Convert the initial value to array.
         """
         if isinstance(init_date, list) and self.per_channel and len(init_date) != self.num_channels:
-            raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list should be equal to "
-                             f"'num_channels' for perchannel quant scenario, but got 'min_init/max_init': {init_date} "
-                             f"and num_channels: {self.num_channels}.")
+            raise ValueError("The length of the min_init/max_init list should be equal to num_channels for "
+                             "perchannel quant scenario, but get {}".format(len(init_date)))
         if isinstance(init_date, list) and not self.per_channel and len(init_date) != 1:
-            raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list should be 1 for "
-                             f"perlayer quant scenario, but got {len(init_date)}.")
+            raise ValueError("The length of the min_init/max_init list should be 1 for perlayer quant "
+                             "scenario, but get {}".format(len(init_date)))
 
         if isinstance(init_date, list):
             min_max_array = np.array(init_date).astype(np.float32)
@@ -584,7 +577,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
     operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
+    please refer to the implementation of subclass of class:`_Observer`, for example,
     :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
@@ -595,7 +588,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
         y=w_{q}\times x+b
 
     where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
-    subclass of `FakeQuantWithMinMaxObserver`, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
     `mu _{G}` and `var_{G}` represent the global mean and variance respectively.
 
     Args:
@@ -685,8 +678,8 @@ class Conv2dBnFoldQuantOneConv(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuantOneConv, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
@@ -697,8 +690,8 @@ class Conv2dBnFoldQuantOneConv(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
-                             f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
         if isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
@@ -708,13 +701,12 @@ class Conv2dBnFoldQuantOneConv(Cell):
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), but got "
-                            f"{type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
         self.eps = eps
         self.momentum = 1 - momentum
         self.has_bias = has_bias
-        self.fake = Validator.check_bool(fake, "fake", self.cls_name)
+        self.fake = Validator.check_bool(fake)
         self.quant_config = quant_config
         self.quant_dtype = quant_dtype
         data_format = 'NCHW'
@@ -741,7 +733,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
         self.bias_add = P.BiasAdd()
         self.bias = None
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # initialize BatchNorm Parameter
@@ -822,7 +814,7 @@ class Conv2dBnFoldQuant(Cell):
     2D convolution with Batch Normalization operation folded construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
+    please refer to the implementation of subclass of class:`_Observer`, for example,
     :class:`FakeQuantWithMinMaxObserver`.
 
     .. math::
@@ -832,7 +824,8 @@ class Conv2dBnFoldQuant(Cell):
 
         y_{out}= w_{q}\times x+\frac{b-E[y]}{\sqrt{Var[y]+\epsilon}}*\gamma +\beta
 
-    where :math:`quant` is the continuous execution of quant and dequant. Two convolution
+    where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`. Two convolution
     and Batch Normalization operation are used here, the purpose of the first convolution and Batch Normalization
     is to count the mean `E[y]` and variance `Var[y]` of current batch output for quantization.
 
@@ -926,8 +919,8 @@ class Conv2dBnFoldQuant(Cell):
                  freeze_bn=100000):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
@@ -938,8 +931,8 @@ class Conv2dBnFoldQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
-                             f"('valid', 'same', 'pad'), but got {pad_mode}.")
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
         if isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
@@ -949,14 +942,13 @@ class Conv2dBnFoldQuant(Cell):
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
-                            f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
         self.eps = eps
         self.momentum = momentum
         self.has_bias = has_bias
         self.freeze_bn = freeze_bn
-        self.fake = Validator.check_bool(fake, "fake", self.cls_name)
+        self.fake = Validator.check_bool(fake)
         self.quant_config = quant_config
         self.quant_dtype = quant_dtype
         self.is_gpu = context.get_context('device_target') == "GPU"
@@ -974,7 +966,7 @@ class Conv2dBnFoldQuant(Cell):
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
         self.bias_add = P.BiasAdd()
         self.bias = None
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # initialize BatchNorm Parameter
@@ -998,8 +990,7 @@ class Conv2dBnFoldQuant(Cell):
             self.batchnorm_fold2_train = Q.BatchNormFold2(freeze_bn=freeze_bn)
             self.batchnorm_fold2_infer = Q.BatchNormFold2(freeze_bn=0)
         else:
-            raise ValueError(f"For '{self.cls_name}', only the 'Ascend' and 'GPU' platforms"
-                             f" are supported, but got {context.get_context('device_target')}.")
+            raise ValueError("Unsupported platform: {}".format(context.get_context('device_target')))
         self.step = Parameter(initializer('normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
         self.one = Tensor(1, mstype.int32)
         self.assignadd = P.AssignAdd()
@@ -1055,8 +1046,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
     2D convolution and batchnorm without fold with fake quantized construct.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
-    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     .. math::
         y =x\times quant(w)+  b
@@ -1064,7 +1055,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
         y_{bn} =\frac{y-E[y] }{\sqrt{Var[y]+  \epsilon  } } *\gamma +  \beta
 
     where :math:`quant` is the continuous execution of quant and dequant, you can refer to the implementation of
-    class of `FakeQuantWithMinMaxObserver`, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
@@ -1137,8 +1128,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dBnWithoutFoldQuant."""
         super(Conv2dBnWithoutFoldQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.has_bias = has_bias
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
@@ -1150,8 +1141,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
-                             f"('valid', 'same', 'pad'), but got {pad_mode}.")
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dBnWithoutFoldQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
         if isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
@@ -1161,11 +1152,11 @@ class Conv2dBnWithoutFoldQuant(Cell):
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
-                            f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
+
         self.bias_add = P.BiasAdd()
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
@@ -1210,8 +1201,8 @@ class Conv2dQuant(Cell):
     2D convolution with fake quantized operation layer.
 
     This part is a more detailed overview of Conv2d operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
-    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
@@ -1281,8 +1272,8 @@ class Conv2dQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dQuant."""
         super(Conv2dQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.has_bias = has_bias
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
@@ -1294,8 +1285,8 @@ class Conv2dQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
-                             f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
+            raise ValueError('Attr \'pad_mode\' of \'Conv2dQuant\' Op passed '
+                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
         self.pad_mode = pad_mode
         if isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
@@ -1305,15 +1296,14 @@ class Conv2dQuant(Cell):
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
-            raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
-                            f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+            raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
+        self.group = Validator.check_positive_int(group)
 
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
 
         self.bias_add = P.BiasAdd()
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
@@ -1354,8 +1344,8 @@ class DenseQuant(Cell):
     The fully connected layer with fake quantized operation.
 
     This part is a more detailed overview of Dense operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
-    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         in_channels (int): The dimension of the input space.
@@ -1417,17 +1407,14 @@ class DenseQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize DenseQuant."""
         super(DenseQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
 
         if isinstance(weight_init, Tensor):
             if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
-                                 f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
+                raise ValueError("weight_init shape error")
 
         self.weight = Parameter(initializer(
             weight_init, [out_channels, in_channels]), name="weight")
@@ -1435,9 +1422,7 @@ class DenseQuant(Cell):
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
+                    raise ValueError("bias_init shape error")
 
             self.bias = Parameter(initializer(
                 bias_init, [out_channels]), name="bias")
@@ -1447,9 +1432,7 @@ class DenseQuant(Cell):
 
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
         if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
-            raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, "
-                            f"but got {activation}.")
-
+            raise TypeError("The activation must be str or Cell or Primitive,"" but got {}.".format(activation))
         self.activation_flag = self.activation is not None
         self.fake_quant_weight = quant_config.weight(ema=False,
                                                      channel_axis=0,
@@ -1493,7 +1476,7 @@ class ActQuant(_QuantActivation):
 
     Add the fake quantized operation to the end of activation operation, by which the output of activation
     operation will be truncated. For more details about Quantization, please refer to the implementation
-    of subclass of `FakeQuantWithMinMaxObserver`, :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    of subclass of class:`_Observer`, for example, class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         activation (Cell): Activation cell.
@@ -1544,7 +1527,7 @@ class ActQuant(_QuantActivation):
         act_class = activation.__class__
         act_list = [nn.ReLU, nn.ReLU6]
         self.act = Validator.check_isinstance("activation", activation, Cell)
-        self.fake_before = Validator.check_bool(fake_before, "fake_before", self.cls_name)
+        self.fake_before = Validator.check_bool(fake_before, "fake_before")
         if self.fake_before:
             self.fake_quant_act_before = quant_config.activation(min_init=-6,
                                                                  max_init=6,
@@ -1583,8 +1566,8 @@ class TensorAddQuant(Cell):
     Adds fake quantized operation after TensorAdd operation.
 
     This part is a more detailed overview of TensorAdd operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
-    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
@@ -1646,8 +1629,8 @@ class MulQuant(Cell):
     Adds fake quantized operation after `Mul` operation.
 
     This part is a more detailed overview of `Mul` operation. For more details about Quantization,
-    please refer to the implementation of class of `FakeQuantWithMinMaxObserver`,
-    :class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
+    please refer to the implementation of subclass of class:`_Observer`, for example,
+    class:`mindspore.nn.FakeQuantWithMinMaxObserver`.
 
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.

@@ -24,7 +24,6 @@
 #include "frontend/operator/composite/do_signature.h"
 #include "abstract/abstract_function.h"
 #include "abstract/utils.h"
-#include "utils/utils.h"
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
@@ -411,8 +410,8 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
 }
 
 namespace {
-const StringImmPtr kDeadNode = std::make_shared<StringImm>(kDeadNodeName);
-const StringImmPtr kPolyNode = std::make_shared<StringImm>(kPolyNodeName);
+const StringImmPtr kDeadNode = std::make_shared<StringImm>("Dead Node");
+const StringImmPtr kPolyNode = std::make_shared<StringImm>("Poly Node");
 
 inline bool CanSpecializeNode(const AnfNodePtr &node) {
   if (IsValueNode<FuncGraph>(node) || IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
@@ -517,10 +516,11 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   return BuildValueNode(v, abs);
 }
 
-inline AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &engine,
-                                                            const BaseFuncGraphEvaluatorPtr &evaluator,
-                                                            const AbstractBasePtrList &args_spec_list) {
+AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &engine,
+                                                     const BaseFuncGraphEvaluatorPtr &evaluator,
+                                                     const AbstractBasePtrList &args_spec_list) {
   AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
+  normalized_args_spec_list = evaluator->BroadenUndeterminedArgs(normalized_args_spec_list);
   FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
   MS_EXCEPTION_IF_NULL(evaluator->parent_context());
   AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
@@ -673,7 +673,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.begin(), inputs.begin() + SizeToInt(arg_start_index), inputs.end());
+    (void)args.insert(args.begin(), inputs.begin() + arg_start_index, inputs.end());
     func = inputs[1];
   }
   new_inputs = args;
@@ -886,7 +886,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
   }
 }
 
-inline AnfNodeConfigPtr FuncGraphSpecializer::MakeConfig(const AnfNodePtr &node) {
+AnfNodeConfigPtr FuncGraphSpecializer::MakeConfig(const AnfNodePtr &node) {
   return engine_->MakeConfig(node, context_, func_graph_);  // `func_graph_` is dummy here.
 }
 }  // namespace abstract

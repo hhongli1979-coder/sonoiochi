@@ -27,6 +27,7 @@
 #include "include/version.h"
 #include "src/common/utils.h"
 #include "src/delegate/npu/npu_converter_utils.h"
+#include "src/delegate/npu/npu_graph_utils.h"
 namespace mindspore {
 static std::set<mindspore::schema::PrimitiveType> npu_specific_weight_nodes = {
   schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_Conv2dTransposeFusion, schema::PrimitiveType_PadFusion,
@@ -159,7 +160,7 @@ int NPUSubGraph::BuildNPUInputOp() {
       auto in_tensor = op->inputs()[i];
       if (IsSubGraphInputTensor(in_tensor)) {
         auto tensor_name = "Input_" + std::to_string(count++) + '_' + op->name();
-        hiai::op::Data *data = nullptr;
+        hiai::op::Data *data;
         data = ConverterToNPUData(in_tensor, tensor_name);
         subgraph_input_ops_.push_back(*data);
         input_ops.push_back(data);

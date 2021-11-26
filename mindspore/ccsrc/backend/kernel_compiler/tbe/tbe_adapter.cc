@@ -36,6 +36,7 @@ namespace mindspore {
 namespace kernel {
 namespace tbe {
 namespace {
+
 constexpr int kInvalid = -1;
 constexpr int kFloat = 0;
 constexpr int kFloat16 = 1;
@@ -44,12 +45,6 @@ constexpr int kInt32 = 3;
 constexpr int kUint8 = 4;
 constexpr int kUint64 = 10;
 constexpr int kBool = 12;
-constexpr size_t kC0 = 16;
-constexpr size_t kShapeIndex0 = 0;
-constexpr size_t kShapeIndex1 = 1;
-constexpr size_t kShapeIndex2 = 2;
-constexpr size_t kShapeIndex3 = 3;
-constexpr size_t kShapeIndex4 = 4;
 int TypeStrToDstType(const std::string &type_str) {
   std::unordered_map<std::string, int> type_name_type_id_map = {
     {"Float", kFloat}, {"Float32", kFloat}, {"Float16", kFloat16}, {"Int8", kInt8},
@@ -62,6 +57,7 @@ int TypeStrToDstType(const std::string &type_str) {
   }
   return kInvalid;
 }
+
 }  // namespace
 std::unordered_set<std::string> TbeAdapter::input_order_adjusted_ops_ = {kConv2DBackpropInputOpName,
                                                                          kConv2DBackpropFilterOpName,
@@ -74,40 +70,15 @@ std::unordered_set<std::string> TbeAdapter::input_order_adjusted_ops_ = {kConv2D
                                                                          kMaximumGradOpName,
                                                                          kApplyCenteredRMSPropOpName};
 
-std::map<std::string, FAttrsPass> TbeAdapter::build_json_attr_pass_map_ = {{"Cast", TbeAdapter::CastAttrJsonPass}};
+std::map<std::string, FAttrsPass> TbeAdapter::build_json_attr_pass_map_ = {
+  // TODO(xxx): tbeadapter max and min
+  // {"MaximumGrad", TbeAdapter::MaximumGradAttrJsonPass},
+  // {"MinimumGrad", TbeAdapter::MinimumGradAttrJsonPass},
+  {"Cast", TbeAdapter::CastAttrJsonPass}};
 
-bool TbeAdapter::DynamicInputAdjusted(const std::shared_ptr<AnfNode> &anf_node,
-                                      std::vector<std::vector<nlohmann::json>> const &inputs_list,
-                                      nlohmann::json *inputs_json) {
-  if (!AnfAlgo::IsNodeDynamicShape(anf_node) && !AnfAlgo::IsDynamicShape(anf_node)) {
-    return false;
-  }
-  auto op_name = AnfAlgo::GetCNodeName(anf_node);
-  if (op_name == kConv2DBackpropInputOpName) {
-    // process dynamic Conv2DBackpropInput, tbe kernel input is x, input_size and dout
-    inputs_json->push_back(inputs_list[kIndex2]);
-    inputs_json->push_back(inputs_list[kIndex1]);
-    inputs_json->push_back(inputs_list[kIndex0]);
-    return true;
-  }
-  if (op_name == kConv2DBackpropFilterOpName) {
-    // process dynamic Conv2DBackpropFilter, tbe kernel input is filter_size, x and dout
-    inputs_json->push_back(inputs_list[kIndex1]);
-    inputs_json->push_back(inputs_list[kIndex2]);
-    inputs_json->push_back(inputs_list[kIndex0]);
-    return true;
-  }
-  return false;
-}
-
-void TbeAdapter::InputOrderPass(const std::shared_ptr<AnfNode> &anf_node,
-                                std::vector<std::vector<nlohmann::json>> const &inputs_list,
+void TbeAdapter::InputOrderPass(const std::string &op_name, std::vector<std::vector<nlohmann::json>> const &inputs_list,
                                 nlohmann::json *inputs_json) {
   MS_EXCEPTION_IF_NULL(inputs_json);
-  if (DynamicInputAdjusted(anf_node, inputs_list, inputs_json)) {
-    return;
-  }
-  auto op_name = AnfAlgo::GetCNodeName(anf_node);
   if (input_order_adjusted_ops_.find(op_name) == input_order_adjusted_ops_.end()) {
     (void)std::copy(inputs_list.begin(), inputs_list.end(), std::back_inserter((*inputs_json)));
   } else {
@@ -140,14 +111,9 @@ void TbeAdapter::InputOrderPass(const std::shared_ptr<AnfNode> &anf_node,
   }
 }
 
-void TbeAdapter::FusionInputOrderPass(const std::shared_ptr<AnfNode> &anf_node,
-                                      const std::vector<nlohmann::json> &inputs_list,
+void TbeAdapter::FusionInputOrderPass(const std::string &op_name, const std::vector<nlohmann::json> &inputs_list,
                                       std::vector<nlohmann::json> *inputs_json) {
   MS_EXCEPTION_IF_NULL(inputs_json);
-  if (DynamicInputAdjusted(anf_node, inputs_list, inputs_json)) {
-    return;
-  }
-  auto op_name = AnfAlgo::GetCNodeName(anf_node);
   if (input_order_adjusted_ops_.find(op_name) == input_order_adjusted_ops_.end()) {
     (void)std::copy(inputs_list.begin(), inputs_list.end(), std::back_inserter((*inputs_json)));
   } else {
@@ -318,17 +284,17 @@ void TbeAdapter::FusionDescJsonPass(const AnfNodePtr &node, nlohmann::json *outp
   std::vector<size_t> shape = (*output_desc)["shape"];
   if ((fusion_data_type == kFusionAddN || fusion_data_type == kFusionAdd) && shape.size() == kShape5dDims) {
     std::vector<size_t> spec_shape = {};
-    spec_shape.emplace_back(shape[kShapeIndex0]);
-    spec_shape.emplace_back(shape[kShapeIndex1]);
-    spec_shape.emplace_back(shape[kShapeIndex2] * shape[kShapeIndex3]);
-    spec_shape.emplace_back(shape[kShapeIndex4]);
+    spec_shape.emplace_back(shape[0]);
+    spec_shape.emplace_back(shape[1]);
+    spec_shape.emplace_back(shape[2] * shape[3]);
+    spec_shape.emplace_back(shape[4]);
     (*output_desc)["shape"] = spec_shape;
   } else if (fusion_data_type == kFusionReLUGradV2) {
     std::vector<size_t> spec_shape = {};
-    spec_shape.emplace_back(shape[kShapeIndex0]);
-    spec_shape.emplace_back(shape[kShapeIndex1]);
-    spec_shape.emplace_back(shape[kShapeIndex2] * shape[kShapeIndex3]);
-    spec_shape.emplace_back(kC0);
+    spec_shape.emplace_back(shape[0]);
+    spec_shape.emplace_back(shape[1]);
+    spec_shape.emplace_back(shape[2] * shape[3]);
+    spec_shape.emplace_back(16);
     (*output_desc)["shape"] = spec_shape;
     (*output_desc)["data_type"] = "bool";
   }
@@ -405,7 +371,7 @@ bool TbeAdapter::GetSpecDataInput(const FusionScopeInfo &fusion_scope_info,
         layer.emplace_back((*find_iter));
       }
     }
-    InputOrderPass<AnfNodePtr>(compute_node, layer, &reorder_layer);
+    InputOrderPass<AnfNodePtr>(op_name, layer, &reorder_layer);
     if (IsSpecialFusionComputeNode(compute_nodes)) {
       if (!GetSpecInputLayers(op_name, reorder_layer, spec_data_input)) {
         return false;
@@ -450,10 +416,9 @@ void TbeAdapter::CastAttrJsonPrePass(const AnfNodePtr &anf_node, std::vector<OpA
   auto dtype = type_element->ToString();
   auto dst_type_value = TypeStrToDstType(dtype);
   nlohmann::json attr_obj;
-  attr_obj[kJValue] = dst_type_value;
-  attr_obj[kJValid] = true;
-  attr_obj[kJDtype] = "int32";
-  attr_obj[kJName] = attr_name;
+  attr_obj["value"] = dst_type_value;
+  attr_obj["valid"] = true;
+  attr_obj["name"] = attr_name;
   attrs_json->push_back(attr_obj);
   op_info_attrs->clear();
 }
@@ -476,16 +441,14 @@ void TbeAdapter::LayerNormAttrJsonPost(const AnfNodePtr &anf_node, nlohmann::jso
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(attrs_json);
   if (AnfAlgo::GetCNodeName(anf_node) == parallel::LAYER_NORM) {
-    nlohmann::json new_attrs_json;
-    for (auto &json_item : *attrs_json) {
-      if (GetJsonValue<std::string>(json_item, kJName) == kAttrEpsilon) {
-        continue;
+    for (auto json_item = attrs_json->begin(); json_item < attrs_json->end(); json_item++) {
+      if (GetJsonValue<std::string>(*json_item, kJName) == kAttrEpsilon) {
+        json_item = attrs_json->erase(json_item);
       }
-      new_attrs_json.push_back(json_item);
     }
-    *attrs_json = new_attrs_json;
   }
 }
+
 }  // namespace tbe
 }  // namespace kernel
 }  // namespace mindspore

@@ -32,7 +32,7 @@ class MS_CORE_API LayerNormXBackprop : public PrimitiveC {
   LayerNormXBackprop() : PrimitiveC(prim::kPrimLayerNormXBackprop->name()) {}
   ~LayerNormXBackprop() = default;
   MS_DECLARE_PARENT(LayerNormXBackprop, PrimitiveC);
-  void Init() const {}
+  void Init() {}
 };
 
 AbstractBasePtr LayerNormXBackpropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

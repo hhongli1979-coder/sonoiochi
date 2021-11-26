@@ -21,14 +21,10 @@ from shutil import disk_usage
 import numpy as np
 
 from mindspore.train.summary.enums import PluginEnum, WriterPluginEnum
-from mindspore import log as logger
 
 from .._utils import _make_directory
+from ..._c_expression import EventWriter_
 from ._summary_adapter import package_init_event
-from ..._c_expression import security
-if not security.enable_security():
-    from ..._c_expression import EventWriter_
-
 
 FREE_DISK_SPACE_TIMES = 32
 FILE_MODE = 0o400
@@ -45,7 +41,7 @@ class BaseWriter:
         """Write some metadata etc."""
 
     @property
-    def writer(self):
+    def writer(self) -> EventWriter_:
         """Get the writer."""
         if self._writer is not None:
             return self._writer
@@ -84,7 +80,7 @@ class BaseWriter:
         try:
             os.chmod(self._filepath, FILE_MODE)
         except FileNotFoundError:
-            logger.debug("The summary file %r has been removed.", self._filepath)
+            pass
         if self._writer is not None:
             self._writer.Shut()
 

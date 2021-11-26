@@ -94,8 +94,8 @@ void *OpenCLAllocator::CreateBuffer(size_t size, void *data, size_t flags, cl::B
   return host_ptr;
 }
 
-int OpenCLAllocator::CreateImage2D(size_t size, const ImageSize &img_size, void *data, size_t flags, bool is_map,
-                                   cl::Buffer **buffer, cl::Image2D **image, void **host_ptr) {
+void *OpenCLAllocator::CreateImage2D(size_t size, const ImageSize &img_size, void *data, size_t flags, bool is_map,
+                                     cl::Buffer **buffer, cl::Image2D **image) {
   cl_int ret = CL_SUCCESS;
   MS_ASSERT(buffer);
   MS_ASSERT(image);
@@ -114,7 +114,7 @@ int OpenCLAllocator::CreateImage2D(size_t size, const ImageSize &img_size, void 
     delete *buffer;
     *buffer = nullptr;
     MS_LOG(ERROR) << "Create OpenCL Image2D failed! (ERROR CODE: " << mindspore::kernel::CLErrorCode(ret) << ")";
-    return RET_ERROR;
+    return nullptr;
   }
   if (ret != CL_SUCCESS) {
     delete *buffer;
@@ -122,28 +122,28 @@ int OpenCLAllocator::CreateImage2D(size_t size, const ImageSize &img_size, void 
     *buffer = nullptr;
     *image = nullptr;
     MS_LOG(ERROR) << "Create OpenCL Image2D  (ERROR CODE: " << mindspore::kernel::CLErrorCode(ret) << ")";
-    return RET_ERROR;
+    return nullptr;
   }
   MS_LOG(DEBUG) << "Malloc a new Image2D, width=" << img_size.width << ", height=" << img_size.height;
-
+  void *host_ptr = nullptr;
   if (is_map) {
     std::vector<size_t> region{img_size.width, img_size.height, 1};
-    *host_ptr = ocl_runtime_->MapBuffer(**image, true, CL_MAP_READ | CL_MAP_WRITE, region);
-    if (*host_ptr == nullptr) {
+    host_ptr = ocl_runtime_->MapBuffer(**image, true, CL_MAP_READ | CL_MAP_WRITE, region);
+    if (host_ptr == nullptr) {
       delete *buffer;
       delete *image;
       *buffer = nullptr;
       *image = nullptr;
-      MS_LOG(ERROR) << "Map image failed, can not found image :" << *image << ", host_ptr=" << *host_ptr;
-      return RET_ERROR;
+      MS_LOG(ERROR) << "Map image failed, can not found image :" << *image << ", host_ptr=" << host_ptr;
+      return nullptr;
     }
     cl::Memory *mem = *image;
-    ret = ocl_runtime_->UnmapBuffer(*mem, *host_ptr);
+    ret = ocl_runtime_->UnmapBuffer(*mem, host_ptr);
     if (ret != CL_SUCCESS) {
       MS_LOG(WARNING) << "UnmapBuffer failed.";
     }
   }
-  return RET_OK;
+  return host_ptr;
 }
 
 int OpenCLAllocator::GetImgDtypeSize(const ImageSize &img_size) {
@@ -163,34 +163,6 @@ int OpenCLAllocator::GetImgDtypeSize(const ImageSize &img_size) {
   uint32_t image_alignment = ocl_runtime_->GetImagePitchAlignment();
   size_t size = UP_ROUND(img_size.width, image_alignment) * img_size.height * C4NUM * dtype_size;
   return size;
-}
-
-void *OpenCLAllocator::Malloc(size_t weight, size_t height, DataType type) {
-  ImageSize img_size = {weight, height};
-  switch (type) {
-    case DataType::kNumberTypeFloat32:
-      img_size.dtype = CL_FLOAT;
-      break;
-    case DataType::kNumberTypeFloat16:
-      img_size.dtype = CL_HALF_FLOAT;
-      break;
-    case DataType::kNumberTypeInt8:
-      img_size.dtype = CL_SIGNED_INT8;
-      break;
-    case DataType::kNumberTypeUInt8:
-      img_size.dtype = CL_UNSIGNED_INT8;
-      break;
-    case DataType::kNumberTypeInt32:
-      img_size.dtype = CL_SIGNED_INT32;
-      break;
-    case DataType::kNumberTypeUInt32:
-      img_size.dtype = CL_UNSIGNED_INT32;
-      break;
-    default:
-      MS_LOG(ERROR) << "Unsupported type " << static_cast<TypeId>(type);
-      return nullptr;
-  }
-  return _Malloc(MemType::IMG, nullptr, 0, img_size);
 }
 
 void *OpenCLAllocator::_Malloc(MemType mem_type, void *data, size_t size, const ImageSize &img_size) {
@@ -236,8 +208,9 @@ void *OpenCLAllocator::_Malloc(MemType mem_type, void *data, size_t size, const 
         UNLOCK_AND_RETURN_NULL(host_ptr == nullptr, nullptr);
       }
       if (mem_type == MemType::IMG) {
-        auto ret = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image, &host_ptr);
-        UNLOCK_AND_RETURN_NULL(ret != RET_OK, nullptr);
+        void *host_ptr_im = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image);
+        UNLOCK_AND_RETURN_NULL(data != nullptr && host_ptr_im == nullptr, nullptr);
+        host_ptr = (data != nullptr) ? host_ptr_im : host_ptr;
       }
     }
   }
@@ -294,7 +267,7 @@ void OpenCLAllocator::Free(void *buf) {
     return;
   }
   UnLock();
-  MS_LOG(WARNING) << "Host ptr has freed";
+  MS_LOG(WARNING) << "Host ptr " << buf << " has freed";
 }
 int OpenCLAllocator::RefCount(void *buf) {
   if (buf == nullptr) {
@@ -372,25 +345,17 @@ size_t OpenCLAllocator::total_size() {
   return totalSize;
 }
 
-cl::Image2D *OpenCLAllocator::GetImage(void *buffer) {
+void *OpenCLAllocator::GetImage(void *buffer) {
   auto it = allocated_list_.find(buffer);
   if (it != allocated_list_.end()) {
-    if (it->second->mem_type_ != MemType::IMG) {
-      return nullptr;
-    }
-    return reinterpret_cast<cl::Image2D *>(it->second->image_ptr_);
+    return it->second->image_ptr_;
   }
   return nullptr;
 }
 
-void *OpenCLAllocator::GetOpenclMemPtr(void *buffer, MemType *type, bool force_buffer) {
+void *OpenCLAllocator::GetBuffer(void *buffer) {
   auto it = allocated_list_.find(buffer);
   if (it != allocated_list_.end()) {
-    if ((it->second->mem_type_ == MemType::IMG) && !force_buffer) {
-      *type = MemType::IMG;
-      return it->second->image_ptr_;
-    }
-    *type = MemType::BUF;
     return it->second->device_ptr_;
   }
   return nullptr;
@@ -465,14 +430,14 @@ void *OpenCLAllocator::MapBuffer(void *host_ptr, int flags, void *command_queue,
 
   if (it->second->map_flags_) {
     UnLock();
-    MS_LOG(WARNING) << "Host ptr has mapped";
+    MS_LOG(WARNING) << "Host ptr " << host_ptr << " has mapped";
     return host_ptr;
   }
   MemBuf *mem_buf = it->second;
   MS_ASSERT(mem_buf);
   if (mem_buf->mem_type_ == MemType::SHARED) {
     UnLock();
-    MS_LOG(WARNING) << "Host ptr no need map";
+    MS_LOG(WARNING) << "Host ptr " << host_ptr << " no need map";
     return host_ptr;
   }
 
@@ -522,7 +487,7 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
                                                                                       : it->second->image_ptr_);
     return ocl_runtime_->UnmapBuffer(*mem, it->second->host_ptr_, static_cast<cl::CommandQueue *>(command_queue));
   } else {
-    MS_LOG(WARNING) << "Host ptr do not mapped";
+    MS_LOG(WARNING) << "Host ptr " << host_ptr << " do not mapped";
     return RET_OK;
   }
 }

@@ -28,11 +28,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
@@ -44,9 +42,7 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #endif
 
@@ -89,18 +85,6 @@ PYBIND_REGISTER(Cifar100Node, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(CityscapesNode, 2, ([](const py::module *m) {
-                  (void)py::class_<CityscapesNode, DatasetNode, std::shared_ptr<CityscapesNode>>(
-                    *m, "CityscapesNode", "to create a CityscapesNode")
-                    .def(py::init([](std::string dataset_dir, std::string usage, std::string quality_mode,
-                                     std::string task, bool decode, const py::handle &sampler) {
-                      auto cityscapes = std::make_shared<CityscapesNode>(dataset_dir, usage, quality_mode, task, decode,
-                                                                         toSamplerObj(sampler), nullptr);
-                      THROW_IF_ERROR(cityscapes->ValidateParams());
-                      return cityscapes;
-                    }));
-                }));
-
 PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                   (void)py::class_<CLUENode, DatasetNode, std::shared_ptr<CLUENode>>(*m, "CLUENode",
                                                                                      "to create a CLUENode")
@@ -118,7 +102,7 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                   (void)py::class_<CocoNode, DatasetNode, std::shared_ptr<CocoNode>>(*m, "CocoNode",
                                                                                      "to create a CocoNode")
                     .def(py::init([](std::string dataset_dir, std::string annotation_file, std::string task,
-                                     bool decode, const py::handle &sampler, bool extra_metadata) {
+                                     bool decode, py::handle sampler, bool extra_metadata) {
                       std::shared_ptr<CocoNode> coco = std::make_shared<CocoNode>(
                         dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(coco->ValidateParams());
@@ -139,22 +123,10 @@ PYBIND_REGISTER(CSVNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(DIV2KNode, 2, ([](const py::module *m) {
-                  (void)py::class_<DIV2KNode, DatasetNode, std::shared_ptr<DIV2KNode>>(*m, "DIV2KNode",
-                                                                                       "to create a DIV2KNode")
-                    .def(py::init([](std::string dataset_dir, std::string usage, std::string downgrade, int32_t scale,
-                                     bool decode, py::handle sampler) {
-                      auto div2k = std::make_shared<DIV2KNode>(dataset_dir, usage, downgrade, scale, decode,
-                                                               toSamplerObj(sampler), nullptr);
-                      THROW_IF_ERROR(div2k->ValidateParams());
-                      return div2k;
-                    }));
-                }));
-
 PYBIND_REGISTER(
   FlickrNode, 2, ([](const py::module *m) {
     (void)py::class_<FlickrNode, DatasetNode, std::shared_ptr<FlickrNode>>(*m, "FlickrNode", "to create a FlickrNode")
-      .def(py::init([](std::string dataset_dir, std::string annotation_file, bool decode, const py::handle &sampler) {
+      .def(py::init([](std::string dataset_dir, std::string annotation_file, bool decode, py::handle sampler) {
         auto flickr =
           std::make_shared<FlickrNode>(dataset_dir, annotation_file, decode, toSamplerObj(sampler), nullptr);
         THROW_IF_ERROR(flickr->ValidateParams());
@@ -165,19 +137,18 @@ PYBIND_REGISTER(
 PYBIND_REGISTER(GeneratorNode, 2, ([](const py::module *m) {
                   (void)py::class_<GeneratorNode, DatasetNode, std::shared_ptr<GeneratorNode>>(
                     *m, "GeneratorNode", "to create a GeneratorNode")
-                    .def(py::init([](py::function generator_function, const std::vector<std::string> &column_names,
-                                     const std::vector<DataType> &column_types, int64_t dataset_len, py::handle sampler,
-                                     uint32_t num_parallel_workers) {
-                      auto gen =
-                        std::make_shared<GeneratorNode>(generator_function, column_names, column_types, dataset_len,
-                                                        toSamplerObj(sampler), num_parallel_workers);
-                      THROW_IF_ERROR(gen->ValidateParams());
-                      return gen;
-                    }))
+                    .def(
+                      py::init([](py::function generator_function, const std::vector<std::string> &column_names,
+                                  const std::vector<DataType> &column_types, int64_t dataset_len, py::handle sampler) {
+                        auto gen = std::make_shared<GeneratorNode>(generator_function, column_names, column_types,
+                                                                   dataset_len, toSamplerObj(sampler));
+                        THROW_IF_ERROR(gen->ValidateParams());
+                        return gen;
+                      }))
                     .def(py::init([](py::function generator_function, const std::shared_ptr<SchemaObj> schema,
-                                     int64_t dataset_len, py::handle sampler, uint32_t num_parallel_workers) {
-                      auto gen = std::make_shared<GeneratorNode>(generator_function, schema, dataset_len,
-                                                                 toSamplerObj(sampler), num_parallel_workers);
+                                     int64_t dataset_len, py::handle sampler) {
+                      auto gen =
+                        std::make_shared<GeneratorNode>(generator_function, schema, dataset_len, toSamplerObj(sampler));
                       THROW_IF_ERROR(gen->ValidateParams());
                       return gen;
                     }));
@@ -214,7 +185,7 @@ PYBIND_REGISTER(MindDataNode, 2, ([](const py::module *m) {
                   (void)py::class_<MindDataNode, DatasetNode, std::shared_ptr<MindDataNode>>(*m, "MindDataNode",
                                                                                              "to create a MindDataNode")
                     .def(py::init([](std::string dataset_file, py::list columns_list, py::handle sampler,
-                                     const py::dict &padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
+                                     py::dict padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
                       nlohmann::json padded_sample_json;
                       std::map<std::string, std::string> sample_bytes;
                       THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
@@ -226,7 +197,7 @@ PYBIND_REGISTER(MindDataNode, 2, ([](const py::module *m) {
                       return minddata;
                     }))
                     .def(py::init([](py::list dataset_file, py::list columns_list, py::handle sampler,
-                                     const py::dict &padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
+                                     py::dict padded_sample, int64_t num_padded, ShuffleMode shuffle_mode) {
                       nlohmann::json padded_sample_json;
                       std::map<std::string, std::string> sample_bytes;
                       THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
@@ -266,16 +237,6 @@ PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(SBUNode, 2, ([](const py::module *m) {
-                  (void)py::class_<SBUNode, DatasetNode, std::shared_ptr<SBUNode>>(*m, "SBUNode",
-                                                                                   "to create an SBUNode")
-                    .def(py::init([](std::string dataset_dir, bool decode, const py::handle &sampler) {
-                      auto sbu = std::make_shared<SBUNode>(dataset_dir, decode, toSamplerObj(sampler), nullptr);
-                      THROW_IF_ERROR(sbu->ValidateParams());
-                      return sbu;
-                    }));
-                }));
-
 PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
                   (void)py::class_<TextFileNode, DatasetNode, std::shared_ptr<TextFileNode>>(*m, "TextFileNode",
                                                                                              "to create a TextFileNode")
@@ -312,23 +273,10 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(USPSNode, 2, ([](const py::module *m) {
-                  (void)py::class_<USPSNode, DatasetNode, std::shared_ptr<USPSNode>>(*m, "USPSNode",
-                                                                                     "to create an USPSNode")
-                    .def(py::init([](std::string dataset_dir, std::string usage, int32_t num_samples, int32_t shuffle,
-                                     int32_t num_shards, int32_t shard_id) {
-                      auto usps = std::make_shared<USPSNode>(dataset_dir, usage, num_samples, toShuffleMode(shuffle),
-                                                             num_shards, shard_id, nullptr);
-                      THROW_IF_ERROR(usps->ValidateParams());
-                      return usps;
-                    }));
-                }));
-
 PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                   (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(*m, "VOCNode", "to create a VOCNode")
                     .def(py::init([](std::string dataset_dir, std::string task, std::string usage,
-                                     const py::dict &class_indexing, bool decode, const py::handle &sampler,
-                                     bool extra_metadata) {
+                                     py::dict class_indexing, bool decode, py::handle sampler, bool extra_metadata) {
                       std::shared_ptr<VOCNode> voc =
                         std::make_shared<VOCNode>(dataset_dir, task, usage, toStringMap(class_indexing), decode,
                                                   toSamplerObj(sampler), nullptr, extra_metadata);

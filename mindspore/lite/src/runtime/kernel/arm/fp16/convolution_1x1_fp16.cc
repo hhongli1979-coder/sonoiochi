@@ -84,31 +84,29 @@ int Convolution1x1FP16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = weight_tensor->Channel();
   auto output_channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0, RET_ERROR);
+
   size_t size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
-      CHECK_LESS_RETURN(MAX_MALLOC_SIZE, size);
       packed_weight_ = malloc(size);
       if (packed_weight_ == nullptr) {
         MS_LOG(ERROR) << "Conv1x1 Malloc packed_weight_ error!";
         return RET_ERROR;
       }
     }
-    memset(packed_weight_, 0, size);
+    memset(reinterpret_cast<char *>(packed_weight_), 0, size);
   }
 
   if (in_tensors_.size() == kInputSize2) {
     size = UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
     if (bias_data_ == nullptr) {
-      CHECK_LESS_RETURN(MAX_MALLOC_SIZE, size);
       bias_data_ = malloc(size);
       if (bias_data_ == nullptr) {
         MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
         return RET_ERROR;
       }
     }
-    memset(bias_data_, 0, size);
+    memset(reinterpret_cast<char *>(bias_data_), 0, size);
   }
   return RET_OK;
 }
@@ -117,7 +115,7 @@ void Convolution1x1FP16CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = weight_tensor->Channel();
   auto output_channel = weight_tensor->Batch();
-  void *weight_origin = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *weight_origin = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(weight_origin != nullptr);
 #ifdef ENABLE_ARM64
   if (out_tensors_.front()->format() == NC4HW4) {
@@ -136,6 +134,7 @@ void Convolution1x1FP16CPUKernel::PackWeight() {
 int Convolution1x1FP16CPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  UpdateOriginWeightAndBias();
 #ifdef ENABLE_ARM64
   if (out_tensors_.front()->format() == NC4HW4) {
     row_tile_ = C16NUM;
@@ -276,8 +275,8 @@ static int Convolution1x1Fp16RunHw(void *cdata, int task_id, float lhs_scale, fl
 }
 
 int Convolution1x1FP16CPUKernel::Run() {
-  auto input_data = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
-  auto output_data = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
+  auto input_data = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
+  auto output_data = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
   MS_ASSERT(input_data != nullptr);
   MS_ASSERT(output_data != nullptr);
   if (input_data == nullptr || output_data == nullptr) {
@@ -331,4 +330,5 @@ int Convolution1x1FP16CPUKernel::Run() {
   pack_input_ = nullptr;
   return RET_OK;
 }
+
 }  // namespace mindspore::kernel

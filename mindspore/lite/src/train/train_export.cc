@@ -33,42 +33,42 @@ namespace lite {
 namespace {
 constexpr static int kFmkVal = 3;
 constexpr static int kTransformTensorDim = 4;
-std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensor_idx) {
-  std::vector<size_t> post_node_idx;
+std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx) {
+  std::vector<size_t> postNodeIdx;
   for (size_t i = 0; i < graphT.nodes.size(); i++) {
-    auto &old_node = graphT.nodes.at(i);
-    if (old_node == nullptr) {
+    auto &oldNode = graphT.nodes.at(i);
+    if (oldNode == nullptr) {
       continue;
     }
-    auto input_indexes = old_node->inputIndex;
-    if (IsContain<uint32_t>(input_indexes, tensor_idx)) {
-      post_node_idx.emplace_back(i);
+    auto inputIndexes = oldNode->inputIndex;
+    if (IsContain<uint32_t>(inputIndexes, tensorIdx)) {
+      postNodeIdx.emplace_back(i);
     }
   }
-  return post_node_idx;
+  return postNodeIdx;
 }
 
 std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const schema::CNodeT &node,
-                                     const int output_index_idx = -1) {
-  std::vector<uint32_t> output_indexes;
-  if (output_index_idx == -1) {
-    output_indexes = node.outputIndex;
+                                     const int outputIndexIdx = -1) {
+  std::vector<uint32_t> outputIndexes;
+  if (outputIndexIdx == -1) {
+    outputIndexes = node.outputIndex;
   } else {
-    output_indexes.emplace_back(node.outputIndex.at(output_index_idx));
+    outputIndexes.emplace_back(node.outputIndex.at(outputIndexIdx));
   }
-  std::set<size_t> output_node_idx;
-  for (uint32_t outputIdx : output_indexes) {
-    auto linked_post_idx = GetLinkedPostIdx(graphT, outputIdx);
-    output_node_idx.insert(linked_post_idx.begin(), linked_post_idx.end());
+  std::set<size_t> outputNodeIdx;
+  for (uint32_t outputIdx : outputIndexes) {
+    auto linkedPostIdx = GetLinkedPostIdx(graphT, outputIdx);
+    outputNodeIdx.insert(linkedPostIdx.begin(), linkedPostIdx.end());
   }
   std::vector<size_t> ret;
-  ret.insert(ret.end(), output_node_idx.begin(), output_node_idx.end());
+  ret.insert(ret.end(), outputNodeIdx.begin(), outputNodeIdx.end());
   return ret;
 }
 }  // namespace
 
 std::vector<uint8_t> TrainExport::CreateData(const lite::Tensor *tensor) {
-  uint8_t *tensor_data = reinterpret_cast<uint8_t *>(tensor->data());
+  uint8_t *tensor_data = reinterpret_cast<uint8_t *>(tensor->data_c());
   auto size = tensor->Size();
   std::vector<uint8_t> data(tensor_data, tensor_data + size);
   return data;
@@ -122,11 +122,11 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
 
   STATUS ret = RET_OK;
   if (channels == kPerTensor) {
-    ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
+    ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data_c()), src_tensor->ElementsNum(),
                                   &(quant_params), quant_max, quant_min, bit_num, false, &data);
   } else {
     bool channel_at_first = (src_tensor->shape().at(0) == channels);
-    ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
+    ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data_c()), src_tensor->ElementsNum(),
                                     schema::QuantType_WeightQuant, &(quant_params), quant_max, quant_min, bit_num,
                                     false, &data, channels, channel_at_first);
   }

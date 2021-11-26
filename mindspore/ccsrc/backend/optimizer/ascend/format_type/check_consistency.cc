@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "utils/utils.h"
-#include "common/trans.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/common_utils.h"
 
@@ -34,24 +33,13 @@ bool CheckFormatForConsistency(const CNodePtr &node, const size_t input_index) {
   string pre_output_format = AnfAlgo::GetOutputFormat(prev_node.first, prev_node.second);
   string selected_input_format = AnfAlgo::GetInputFormat(node, input_index);
   if (pre_output_format == selected_input_format) {
-    if (selected_input_format == kOpFormat_FRAC_Z &&
-        (prev_node.first->isa<CNode>() || prev_node.first->isa<Parameter>())) {
-      auto pre_groups = trans::GetAttrGroups(prev_node.first, prev_node.second);
-      auto cur_groups = trans::GetAttrGroups(node, input_index);
-      if (pre_groups != cur_groups) {
-        MS_LOG(ERROR) << "Found inconsistent format! input format " << input_index << ": " << pre_output_format
-                      << " with groups " << pre_groups << ", selected input format: " << selected_input_format
-                      << " with groups " << cur_groups;
-        return false;
-      }
-    }
     return true;
   }
   auto input_origin_shape = AnfAlgo::GetOutputInferShape(prev_node.first, prev_node.second);
   if (pre_output_format == kOpFormat_DEFAULT || selected_input_format == kOpFormat_DEFAULT) {
     string checking_format = (pre_output_format == kOpFormat_DEFAULT) ? selected_input_format : pre_output_format;
     // when input shape size is 1D, default format and NC1HWC0 are compatible
-    if (input_origin_shape.size() == 1 && input_origin_shape[0] % kCubeSize == 0) {
+    if (input_origin_shape.size() == 1) {
       return true;
     }
     if (kDefaultCompatibleFormat.find(checking_format) != kDefaultCompatibleFormat.end()) {
@@ -91,7 +79,6 @@ const AnfNodePtr CheckConsistency::Process(const FuncGraphPtr &, const AnfNodePt
   }
 
   CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
   size_t in_num = AnfAlgo::GetInputTensorNum(cnode);
   for (size_t i = 0; i < in_num; ++i) {
     if (!CheckFormatForConsistency(cnode, i) || !CheckDataTypeForConsistency(cnode, i)) {

@@ -197,7 +197,6 @@ class PynativeAdjoint {
                   FuncGraphType fg_type = kBackwardPropagate)
       : tape_(tape), op_args_(op_args), out_(out), fg_(fg), fg_type_(fg_type) {}
 
-  ~PynativeAdjoint() = default;
   AnfNodePtrList &users() { return users_; }
   const ValuePtrList &op_args() const { return op_args_; }
   const ValuePtr &out() const { return out_; }
@@ -366,12 +365,10 @@ FuncGraphPtr KPynativeCellImpl::Finish(const AnfNodePtrList &weights, bool grad_
   SetOutput(weights, grad_inputs, grad_weights);
   // Replace Parameter of primal funcgraph  with parameter of tape_;
   ReplacePrimalParameter(weights, has_sens_arg);
-#ifdef ENABLE_DUMP_IR
   auto save_graphs_flg = MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs_flg) {
     DumpIR("before_final_opt.ir", tape_);
   }
-#endif
   return tape_;
 }
 

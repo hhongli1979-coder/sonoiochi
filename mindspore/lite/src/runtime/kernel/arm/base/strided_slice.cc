@@ -26,14 +26,10 @@ using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_StridedSlice;
 
-namespace {
-constexpr int kNumInputSize = 2;
-constexpr int kNumOutputSize = 1;
-}  // namespace
 namespace mindspore::kernel {
 int StridedSliceCPUKernel::Init() {
-  CHECK_LESS_RETURN(in_tensors_.size(), kNumInputSize);
-  CHECK_LESS_RETURN(out_tensors_.size(), kNumOutputSize);
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(out_tensors_[0]);
@@ -175,9 +171,9 @@ int StridedSliceCPUKernel::FastRun() {
       MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
       return RET_ERROR;
   }
-  input_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.front()->data());
+  input_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.front()->data_c());
   CHECK_NULL_RETURN(input_ptr_);
-  output_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.front()->data());
+  output_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.front()->data_c());
   CHECK_NULL_RETURN(output_ptr_);
   if (input_ptr_ == nullptr || output_ptr_ == nullptr) {
     return RET_NULL_PTR;
@@ -210,9 +206,9 @@ int StridedSliceCPUKernel::NormalRun() {
       return RET_ERROR;
   }
   auto output = out_tensors_.at(0);
-  CHECK_NULL_RETURN(input->data());
-  CHECK_NULL_RETURN(output->data());
-  auto ret = DoStridedSlice(input->data(), output->data(), param_);
+  CHECK_NULL_RETURN(input->data_c());
+  CHECK_NULL_RETURN(output->data_c());
+  auto ret = DoStridedSlice(input->data_c(), output->data_c(), param_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSlice error error_code[" << ret << "]";
     return RET_ERROR;

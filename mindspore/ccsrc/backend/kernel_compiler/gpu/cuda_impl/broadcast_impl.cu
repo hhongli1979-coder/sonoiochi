@@ -23,36 +23,36 @@
 // Basic function
 template <typename T>
 struct GreaterFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs > rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs > rhs ? true : false; }
 };
 
 template <typename T>
 struct LessFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs < rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs < rhs ? true : false; }
 };
 
 template <typename T>
 struct EqualFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs == rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs == rhs ? true : false; }
 };
 
 template <>
 struct EqualFunc<half> {
   __device__ __host__ __forceinline__ bool operator()(const half &lhs, const half &rhs) {
-    return std::abs(__half2float(lhs) - __half2float(rhs)) < 1e-9;
+    return std::abs(__half2float(lhs) - __half2float(rhs)) < 1e-9 ? true : false;
   }
 };
 
 template <>
 struct EqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
-    return std::abs(lhs - rhs) < 1e-9;
+    return std::abs(lhs - rhs) < 1e-9 ? true : false;
   }
 };
 
 template <typename T>
 struct GreaterEqualFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs >= rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs >= rhs ? true : false; }
 };
 
 template <>
@@ -60,20 +60,20 @@ struct GreaterEqualFunc<half> {
   __device__ __host__ __forceinline__ bool operator()(const half &lhs, const half &rhs) {
     return std::abs(__half2float(lhs) - __half2float(rhs)) < 1e-9
              ? true
-             : (__half2float(lhs) > __half2float(rhs));
+             : (__half2float(lhs) > __half2float(rhs) ? true : false);
   }
 };
 
 template <>
 struct GreaterEqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
-    return std::abs(lhs - rhs) < 1e-9 ? true : (lhs > rhs);
+    return std::abs(lhs - rhs) < 1e-9 ? true : (lhs > rhs ? true : false);
   }
 };
 
 template <typename T>
 struct LessEqualFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs <= rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs <= rhs ? true : false; }
 };
 
 template <>
@@ -81,33 +81,33 @@ struct LessEqualFunc<half> {
   __device__ __host__ __forceinline__ bool operator()(const half &lhs, const half &rhs) {
     return std::abs(__half2float(lhs) - __half2float(rhs)) < 1e-9
              ? true
-             : (__half2float(lhs) < __half2float(rhs));
+             : (__half2float(lhs) < __half2float(rhs) ? true : false);
   }
 };
 
 template <>
 struct LessEqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
-    return std::abs(lhs - rhs) < 1e-9 ? true : (lhs < rhs);
+    return std::abs(lhs - rhs) < 1e-9 ? true : (lhs < rhs ? true : false);
   }
 };
 
 template <typename T>
 struct NotEqualFunc {
-  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs != rhs; }
+  __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs == rhs ? false : true; }
 };
 
 template <>
 struct NotEqualFunc<half> {
   __device__ __host__ __forceinline__ bool operator()(const half &lhs, const half &rhs) {
-    return std::abs(__half2float(lhs) - __half2float(rhs)) >= 1e-9;
+    return std::abs(__half2float(lhs) - __half2float(rhs)) < 1e-9 ? false : true;
   }
 };
 
 template <>
 struct NotEqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
-    return std::abs(lhs - rhs) >= 1e-9;
+    return std::abs(lhs - rhs) < 1e-9 ? false : true;
   }
 };
 
@@ -252,30 +252,6 @@ struct FloorDivFunc {
     return floorf(static_cast<float>(lhs) / static_cast<float>(rhs));
   }
 };
-template <>
-struct FloorDivFunc<int64_t> {
-  __device__ __host__ __forceinline__ int64_t operator()(const int64_t &lhs, const int64_t &rhs) {
-    return floor(static_cast<double>(lhs) / static_cast<double>(rhs));
-  }
-};
-template <>
-struct FloorDivFunc<int32_t> {
-  __device__ __host__ __forceinline__ int32_t operator()(const int32_t &lhs, const int32_t &rhs) {
-    return floor(static_cast<double>(lhs) / static_cast<double>(rhs));
-  }
-};
-template <>
-struct FloorDivFunc<uint64_t> {
-  __device__ __host__ __forceinline__ int64_t operator()(const uint64_t &lhs, const uint64_t &rhs) {
-    return floor(static_cast<double>(lhs) / static_cast<double>(rhs));
-  }
-};
-template <>
-struct FloorDivFunc<uint32_t> {
-  __device__ __host__ __forceinline__ uint32_t operator()(const uint32_t &lhs, const uint32_t &rhs) {
-    return floor(static_cast<double>(lhs) / static_cast<double>(rhs));
-  }
-};
 
 template <>
 struct FloorDivFunc<half> {
@@ -378,27 +354,9 @@ struct FloorModFunc<half2> {
 // error. I realize the specializations are exactly the same, but I found
 // no good alternative.
 template <>
-struct FloorModFunc<int32_t> {
-  __device__ __host__ __forceinline__ int32_t operator()(const int32_t &lhs, const int32_t &rhs) {
-    int32_t res = lhs - floor(static_cast<double>(lhs) / static_cast<double>(rhs)) * rhs;
-    res = (res > 1e-9) && ((res < 0.0) != (rhs < 0.0)) ? res + rhs : res;
-    return res;
-  }
-};
-
-template <>
-struct FloorModFunc<int64_t> {
-  __device__ __host__ __forceinline__ int64_t operator()(const int64_t &lhs, const int64_t &rhs) {
-    int64_t res = lhs - floor(static_cast<double>(lhs) / static_cast<double>(rhs)) * rhs;
-    res = (res > 1e-9) && ((res < 0.0) != (rhs < 0.0)) ? res + rhs : res;
-    return res;
-  }
-};
-
-template <>
 struct FloorModFunc<uint32_t> {
-  __device__ __host__ __forceinline__ int32_t operator()(const uint32_t &lhs, const uint32_t &rhs) {
-    int32_t res = lhs - floor(static_cast<double>(lhs) / static_cast<double>(rhs)) * rhs;
+  __device__ __host__ __forceinline__ int32_t operator()(const int32_t &lhs, const int32_t &rhs) {
+    int32_t res = lhs - floorf(lhs / rhs) * rhs;
     res = (res > 1e-9) && ((res < 0.0) != (rhs < 0.0)) ? res + rhs : res;
     return res;
   }
@@ -406,8 +364,8 @@ struct FloorModFunc<uint32_t> {
 
 template <>
 struct FloorModFunc<uint64_t> {
-  __device__ __host__ __forceinline__ int64_t operator()(const uint64_t &lhs, const uint64_t &rhs) {
-    int64_t res = lhs - floor(static_cast<double>(lhs) / static_cast<double>(rhs)) * rhs;
+  __device__ __host__ __forceinline__ int64_t operator()(const int64_t &lhs, const int64_t &rhs) {
+    int64_t res = lhs - floorf(lhs / rhs) * rhs;
     res = (res > 1e-9) && ((res < 0.0) != (rhs < 0.0)) ? res + rhs : res;
     return res;
   }

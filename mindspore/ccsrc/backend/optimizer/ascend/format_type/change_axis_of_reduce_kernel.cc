@@ -38,7 +38,6 @@ const int64_t kAxisDim = 4;
 const std::map<std::string, ConvertFunction> kReduceConvertMap = {{kOpFormat_FRAC_Z, ConvertReduceAttrFraczAnd6HD},
                                                                   {kOpFormat_C1HWNCoC0, ConvertReduceAttrFraczAnd6HD}};
 void SafeCheckFunction(const CNodePtr &cnode, const std::vector<int64_t> &reduce_axis) {
-  MS_EXCEPTION_IF_NULL(cnode);
   if (reduce_axis.empty()) {
     MS_LOG(EXCEPTION) << "The node " << cnode->DebugString() << "'s reduce axis got a empty vector";
   }
@@ -57,16 +56,12 @@ void DynamicAttrUpdate(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto primitive = AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
-  auto input_names_ptr = primitive->GetAttr(kAttrInputNames);
-  MS_EXCEPTION_IF_NULL(input_names_ptr);
-  auto input_names_vec = GetValue<std::vector<std::string>>(input_names_ptr);
-  const size_t axes_index = 1;
-  input_names_vec[axes_index] = kAttrAxes;
-  AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(input_names_vec), node);
+  auto axis_attr = primitive->GetAttr(kAttrAxis);
+  AnfAlgo::SetNodeAttr(kAttrAxes, axis_attr, node);
+  AnfAlgo::EraseNodeAttr(kAttrAxis, node);
 }
 
 void ConvertReduceAttrFraczAnd6HD(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
   auto axis = kernel::GetReduceAttrAxis(cnode);
   std::vector<int64_t> convert_axis;
   SafeCheckFunction(cnode, axis);

@@ -28,7 +28,6 @@ using AbstractTensor = mindspore::abstract::AbstractTensor;
 using AbstractTensorPtr = mindspore::abstract::AbstractTensorPtr;
 using CheckSupportFun = bool (*)(const CNodePtr &cnode);
 
-constexpr char kAttrSorted[] = "sorted";
 constexpr char kAttrStrides[] = "strides";
 constexpr char kAttrShrinkAxisMask[] = "shrink_axis_mask";
 
@@ -45,10 +44,8 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
     auto shrink_axis_mask = static_cast<int>(AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrShrinkAxisMask));
     AnfNodePtr input = cnode->input(1);
     int input_dims = 0;
-    MS_EXCEPTION_IF_NULL(input);
     if (input->isa<ValueNode>()) {
       ValuePtr input_value = input->cast<ValueNodePtr>()->value();
-      MS_EXCEPTION_IF_NULL(input_value);
       if (!input_value->isa<Tensor>()) {
         MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value should be a tensor, but got "
                           << input_value->ToString();
@@ -56,7 +53,6 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
       input_dims = SizeToInt(input_value->cast<TensorPtr>()->shape().size());
     } else if (input->isa<CNode>() || input->isa<Parameter>()) {
       AbstractBasePtr input_abstract = input->abstract();
-      MS_EXCEPTION_IF_NULL(input_abstract);
       if (!input_abstract->isa<AbstractTensor>()) {
         MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value should be a tensor, but got "
                           << input_abstract->ToString();
@@ -74,18 +70,10 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
   return true;
 }
 
-static bool CheckTopK(const CNodePtr &cnode) {
-  if (AnfAlgo::HasNodeAttr(kAttrSorted, cnode)) {
-    auto sorted = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrSorted);
-    return sorted;
-  }
-  MS_LOG(EXCEPTION) << "For 'TopK', it should be have attribute 'sorted'.";
-}
-
 bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  static std::map<std::string, CheckSupportFun> tbe_property_checker = {
-    {kStridedSliceOpName, CheckStridedSlice}, {kStridedSliceGradOpName, CheckStridedSlice}, {kTopKOpName, CheckTopK}};
+  static std::map<std::string, CheckSupportFun> tbe_property_checker = {{kStridedSliceOpName, CheckStridedSlice},
+                                                                        {kStridedSliceGradOpName, CheckStridedSlice}};
   auto cnode_type = AnfAlgo::GetCNodeName(cnode);
   auto find_iter = tbe_property_checker.find(cnode_type);
   if (find_iter != tbe_property_checker.end()) {

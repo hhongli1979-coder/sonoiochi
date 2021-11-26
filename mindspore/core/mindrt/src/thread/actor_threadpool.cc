@@ -32,7 +32,7 @@ void ActorWorker::RunWithSpin() {
   SetAffinity();
 #if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
   static std::atomic_int index = {0};
-  (void)pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
+  pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
 #endif
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
@@ -41,7 +41,7 @@ void ActorWorker::RunWithSpin() {
     } else {
       YieldAndDeactive();
     }
-    if (spin_count_ > max_spin_count_) {
+    if (spin_count_ >= max_spin_count_) {
       WaitUntilActive();
       spin_count_ = 0;
     }
@@ -58,15 +58,11 @@ bool ActorWorker::RunQueueActorTask() {
   return true;
 }
 
-bool ActorWorker::ActorActive() {
+bool ActorWorker::Active() {
   if (status_ != kThreadIdle) {
     return false;
   }
-  {
-    std::lock_guard<std::mutex> _l(mutex_);
-    active_num_++;
-    status_ = kThreadBusy;
-  }
+  status_ = kThreadBusy;
   cond_var_.notify_one();
   return true;
 }
@@ -74,7 +70,6 @@ bool ActorWorker::ActorActive() {
 ActorThreadPool::~ActorThreadPool() {
   // wait until actor queue is empty
   bool terminate = false;
-  int count = 0;
   do {
     {
 #ifdef USE_HQUEUE
@@ -85,12 +80,9 @@ ActorThreadPool::~ActorThreadPool() {
 #endif
     }
     if (!terminate) {
-      for (auto &worker : workers_) {
-        worker->Active();
-      }
       std::this_thread::yield();
     }
-  } while (!terminate && count++ < kMaxCount);
+  } while (!terminate);
   for (auto &worker : workers_) {
     delete worker;
     worker = nullptr;
@@ -132,7 +124,7 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
   // active one idle actor thread if exist
   for (size_t i = 0; i < actor_thread_num_; ++i) {
     auto worker = reinterpret_cast<ActorWorker *>(workers_[i]);
-    if (worker->ActorActive()) {
+    if (worker->Active()) {
       break;
     }
   }
@@ -140,7 +132,7 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
 
 int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list) {
 #ifdef USE_HQUEUE
-  if (actor_queue_.Init(MAX_READY_ACTOR_NR) != true) {
+  if (actor_queue_.Init(MAX_READY_ACTOR_NR) != THREAD_OK) {
     THREAD_ERROR("init actor queue failed.");
     return THREAD_ERROR;
   }

@@ -36,21 +36,6 @@
 namespace mindspore {
 namespace session {
 using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
-using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
-struct KernelWithIndexCmp {
-  bool operator()(const KernelWithIndex &key1, const KernelWithIndex &key2) const {
-    if (key1.first != key2.first) {
-      return key1.first < key2.first;
-    }
-    if (key1.second != key2.second) {
-      return key1.second < key2.second;
-    }
-    return false;
-  }
-};
-
-using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
-
 class KernelGraph : public FuncGraph {
  public:
   KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
@@ -176,10 +161,8 @@ class KernelGraph : public FuncGraph {
   bool executable() const { return executable_; }
   // set executable of graph
   void set_executable(bool executable) { executable_ = executable; }
-#ifndef ENABLE_SECURITY
   // set summary_node of graph
   void set_summary_node_exist(bool summary_node_exist) { summary_node_exist_ = summary_node_exist; }
-#endif
   // check whether exist summary node in graph
   bool summary_node_exist() const { return summary_node_exist_; }
   // set invalid inputs for control sink
@@ -277,21 +260,8 @@ class KernelGraph : public FuncGraph {
   void SetOptimizerFlag();
   void SetInputNodes();
   const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
-  void SetInputTensors(const std::vector<tensor::TensorPtr> &input_tensors) { input_tensors_ = input_tensors; }
-  const std::vector<tensor::TensorPtr> &input_tensors() const { return input_tensors_; }
-
-  void SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) { output_node_to_tensor_ = node_to_tensor; }
-
-  tensor::TensorPtr GetNodeOutputTensor(const session::KernelWithIndex &output_index) const {
-    auto iter = output_node_to_tensor_.find(output_index);
-    if (iter != output_node_to_tensor_.end()) {
-      return utils::cast<tensor::TensorPtr>(iter->second);
-    }
-    return nullptr;
-  }
-
   bool has_optimizer() const { return has_optimizer_; }
-  bool IsUpdatedParameter(const ParameterPtr &param) const {
+  bool IsUpdatedParameter(const ParameterPtr &param) {
     if (updated_parameters_.find(param) != updated_parameters_.end()) {
       return true;
     }
@@ -375,8 +345,6 @@ class KernelGraph : public FuncGraph {
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
   bool is_need_gil() { return is_need_gil_; }
 
-  bool IsDatasetGraph() const;
-
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -389,14 +357,14 @@ class KernelGraph : public FuncGraph {
   // add node depend edge by data edge
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
-  AnfNodePtr TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value);
+  AnfNodePtr TransValueNodeTuple(const AbstractBasePtr abstract, const ValuePtr &value);
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
   AnfNodePtr CreatTupleGetItemNode(const AnfNodePtr &node, size_t output_idx);
   std::vector<CNodePtr> SortStartLabelAndEndGoto();
   // checkout whether loop exist in graph
   void CheckLoop();
-  uint32_t GetLoopNum(const std::map<AnfNodePtr, size_t> &none_zero_nodes);
+  uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
   void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
 
   // members
@@ -460,8 +428,6 @@ class KernelGraph : public FuncGraph {
   std::map<AnfNodePtr, AnfNodePtr> edge_to_;
   std::stack<AnfNodePtr> loop_nodes_;
   std::vector<AnfNodePtr> input_nodes_;
-  std::vector<tensor::TensorPtr> input_tensors_;
-  KernelMapTensor output_node_to_tensor_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
   std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
   // The send/recv pairs inserted for allreduce, the key is allreduce kernel, the first of pair is send node, the second

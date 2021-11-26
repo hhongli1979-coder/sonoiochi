@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "nnacl/fp32/strided_slice_fp32.h"
@@ -35,9 +36,9 @@ class TensorCopySlicesCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  TypeId data_type_{kTypeUnknown};
-  size_t offset_{0};
-  size_t copy_size_{0};
+  TypeId data_type_;
+  size_t offset_;
+  size_t copy_size_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> update_shape_;
   std::vector<int64_t> output_shape_;

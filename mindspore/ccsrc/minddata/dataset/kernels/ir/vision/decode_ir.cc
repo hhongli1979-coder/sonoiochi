@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
+
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 
 #include "minddata/dataset/kernels/image/decode_op.h"
@@ -43,6 +45,7 @@ Status DecodeOperation::from_json(nlohmann::json op_params, std::shared_ptr<Tens
   *operation = std::make_shared<vision::DecodeOperation>(rgb);
   return Status::OK();
 }
+
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

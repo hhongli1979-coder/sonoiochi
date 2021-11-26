@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "tools/converter/quantizer/quant_helper/conv_quant_type_determiner.h"
+#include "tools/converter/quantizer/quant_helper/conv_quant_param_propogator.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "mindspore/core/ir/dtype/type_id.h"

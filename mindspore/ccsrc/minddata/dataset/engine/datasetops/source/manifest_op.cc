@@ -13,21 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 
 #include <algorithm>
 #include <fstream>
+#include <iomanip>
 #include <set>
 #include <nlohmann/json.hpp>
 
+#include "debug/common.h"
+#include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
-#include "utils/file_utils.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -109,7 +109,7 @@ void ManifestOp::Print(std::ostream &out, bool show_all) const {
 Status ManifestOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty() || image_labelname_.empty()) {
     if (image_labelname_.empty()) {
-      RETURN_STATUS_UNEXPECTED("Invalid data, no image found in dataset.");
+      RETURN_STATUS_UNEXPECTED("No image found in dataset. Try iterate dataset to check if read images success.");
     } else {
       RETURN_STATUS_UNEXPECTED(
         "[Internal ERROR] Map for containing image-index pair is nullptr or has been set in other place,"
@@ -136,10 +136,10 @@ Status ManifestOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids)
 // {"source": "/path/to/image1.jpg", "usage":"train", annotation": ...}
 // {"source": "/path/to/image2.jpg", "usage":"eval", "annotation": ...}
 Status ManifestOp::ParseManifestFile() {
-  auto realpath = FileUtils::GetRealPath(file_.data());
+  auto realpath = Common::GetRealPath(file_);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << file_;
-    RETURN_STATUS_UNEXPECTED("Invalid data, get real path failed, path=" + file_);
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_);
   }
 
   std::ifstream file_handle(realpath.value());
@@ -209,10 +209,10 @@ Status ManifestOp::ParseManifestFile() {
 
 // Only support JPEG/PNG/GIF/BMP
 Status ManifestOp::CheckImageType(const std::string &file_name, bool *valid) {
-  auto realpath = FileUtils::GetRealPath(file_name.data());
+  auto realpath = Common::GetRealPath(file_name);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << file_name;
-    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + file_name);
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_name;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_name);
   }
 
   std::ifstream file_handle;
@@ -258,15 +258,12 @@ Status ManifestOp::CountDatasetInfo() {
   num_rows_ = static_cast<int64_t>(image_labelname_.size());
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, ManifestDataset API can't read the data file (interface mismatch or no data found). "
-      "Check file path: " +
-      file_);
+      "Invalid data, data file may not be suitable to read with ManifestDataset API. Check file path: " + file_);
   }
   return Status::OK();
 }
 
 Status ManifestOp::CountTotalRows(int64_t *count) {
-  RETURN_UNEXPECTED_IF_NULL(count);
   *count = 0;
   RETURN_IF_NOT_OK(ParseManifestFile());
   *count = static_cast<int64_t>(image_labelname_.size());
@@ -287,7 +284,6 @@ Status ManifestOp::ComputeColMap() {
 
 // Get number of classes
 Status ManifestOp::GetNumClasses(int64_t *num_classes) {
-  RETURN_UNEXPECTED_IF_NULL(num_classes);
   if (num_classes_ > 0) {
     *num_classes = num_classes_;
     return Status::OK();
@@ -301,7 +297,6 @@ Status ManifestOp::GetNumClasses(int64_t *num_classes) {
 }
 
 Status ManifestOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
-  RETURN_UNEXPECTED_IF_NULL(output_class_indexing);
   if ((*output_class_indexing).empty()) {
     RETURN_IF_NOT_OK(ParseManifestFile());
     RETURN_IF_NOT_OK(CountDatasetInfo());

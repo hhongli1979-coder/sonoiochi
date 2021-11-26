@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/kernels/image/random_crop_and_resize_with_bbox_op.h"
-
+#include <random>
 #include <utility>
 
+#include "minddata/dataset/util/status.h"
 #include "minddata/dataset/kernels/image/bounding_box.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
-#include "minddata/dataset/util/status.h"
+#include "minddata/dataset/kernels/image/random_crop_and_resize_with_bbox_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -28,8 +28,8 @@ namespace dataset {
 Status RandomCropAndResizeWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   RETURN_IF_NOT_OK(BoundingBox::ValidateBoundingBoxes(input));
-  RETURN_IF_NOT_OK(ValidateImageRank("RandomCropAndResizeWithBBox", input[0]->shape().Size()));
-
+  CHECK_FAIL_RETURN_UNEXPECTED(input[0]->shape().Size() >= 2,
+                               "RandomCropAndResizeWithBBox: image shape is not <H,W,C> or <H,W>.");
   const int output_count = 2;
   output->resize(output_count);
   (*output)[1] = std::move(input[1]);  // move boxes over to output

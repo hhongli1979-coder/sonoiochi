@@ -52,11 +52,9 @@ class MatmulDDSInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferAsLossDivisor() override { return SUCCESS; }
   Status ComputeReplaceGraph(const CNodePtr &cnode);
-  Status CheckStrategys(const Strategys &stras);
 
  private:
   Dimensions input_strategy_;
-  Shape dev_matrix_shape_origin_;
   int64_t batch_size_ = 0;
   int64_t num_heads_ = 0;
 };

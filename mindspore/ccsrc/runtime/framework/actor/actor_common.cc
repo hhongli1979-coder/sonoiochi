@@ -16,12 +16,11 @@
 
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/device_tensor_store.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
-bool ActorDispatcher::is_multi_thread_execution_ = true;
-
 void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t *max_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
   MS_EXCEPTION_IF_NULL(OMP_thread_num);
@@ -33,8 +32,13 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *OMP_thread_num, size_t 
   const size_t kActorThreadMinNum = 2;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
-  *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
+  // The pyNative mode is the step execution strategy, so only need the kActorThreadMinNum.
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    *actor_thread_num = kActorThreadMinNum;
+  } else {
+    *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
+    *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
+  }
 
   const size_t kOMPThreadMaxNum = 8;
   *OMP_thread_num = cpu_core_num < kOMPThreadMaxNum ? cpu_core_num : kOMPThreadMaxNum;
@@ -79,7 +83,7 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
   bool is_host = ((front_node == nullptr) || host_parameters.empty() ||
                   find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
 
-  // Judge whether node is internal parameter.
+  //  Judge whether node is internal parameter.
   const auto &internal_front_node = graph->GetFrontNodeByInternalParameter(node);
   if (internal_front_node.first == nullptr && is_host) {
     return true;
@@ -105,7 +109,7 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
 
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!AnfAlgo::IsRealCNodeKernel(node)) {
+  if (!node->isa<CNode>()) {
     return false;
   }
 
@@ -137,10 +141,12 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
 
 bool IsGatherActor(const AnfNodePtr &front_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor) {
-  MS_EXCEPTION_IF_NULL(front_node);
   if (front_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>())) &&
-      (front_node->func_graph() != nullptr) && (actor_name_to_actor.count(front_node->func_graph()->ToString()) > 0)) {
-    return true;
+      front_node->func_graph() != nullptr) {
+    const auto &func_graph = front_node->func_graph();
+    if (func_graph != nullptr && actor_name_to_actor.find(func_graph->ToString()) != actor_name_to_actor.end()) {
+      return true;
+    }
   }
   return false;
 }
@@ -167,51 +173,6 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
                   << ", dst device type: " << dst_device_tensor->DeviceType();
     return false;
   }
-}
-
-void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  if (is_max_ref_count) {
-    device_tensor->set_original_ref_count(SIZE_MAX);
-  } else {
-    device_tensor->IncreaseOriginalRefCount();
-  }
-  device_tensor->ResetRefCount();
-}
-
-void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_idx, false);
-  UpdateRefCount(device_tensor.get(), is_max_ref_count);
-}
-
-AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(backend_node);
-  MS_EXCEPTION_IF_NULL(graph);
-
-  // Internal parameter ---> front node.
-  auto front_node_with_index = graph->GetFrontNodeByInternalParameter(backend_node);
-  if (front_node_with_index.first != nullptr) {
-    return front_node_with_index.first;
-  }
-
-  auto front_node = graph->GetFrontAnfByBackendAnf(backend_node);
-  // PyNative forward graph does not has front node, using backend node instead.
-  if (front_node == nullptr) {
-    front_node = backend_node;
-  }
-  return front_node;
-}
-
-KernelWithIndex FetchFrontNodeWithIndexByGraphOutput(const KernelWithIndex &output_with_index,
-                                                     const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto front_node_with_index = graph->GetFrontNodeWithIndexByGraphOutput(output_with_index);
-  // PyNative forward graph does not has front node, using backend node instead.
-  if (front_node_with_index.first == nullptr) {
-    front_node_with_index = output_with_index;
-  }
-  return front_node_with_index;
 }
 }  // namespace runtime
 }  // namespace mindspore

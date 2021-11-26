@@ -306,14 +306,7 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
   if (iter->second == "format") {
     ValuePtr format = prim->GetAttr("format");
     MS_EXCEPTION_IF_NULL(format);
-    if (format->isa<Int64Imm>()) {
-      bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &format);
-      if (converted) {
-        return GetValue<std::string>(format);
-      }
-    } else {
-      return GetValue<std::string>(format);
-    }
+    return GetValue<std::string>(format);
   }
   return iter->second;
 }

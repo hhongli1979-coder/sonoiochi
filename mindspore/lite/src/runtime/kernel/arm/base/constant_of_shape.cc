@@ -71,12 +71,7 @@ int ConstantOfShapeCPUKernel::Run() {
   CHECK_NULL_RETURN(output);
   param_->data_type_ = output->data_type();
   param_->element_size_ = output->ElementsNum();
-  if (param_->element_size_ == 0) {
-    MS_LOG(WARNING) << "ConstantOfShape's output element number is 0, it will output a tensor without any data.";
-    return RET_OK;
-  }
-  MS_CHECK_GT(param_->element_size_, 0, RET_ERROR);
-  output_ptr_ = output->data();
+  output_ptr_ = output->data_c();
   CHECK_NULL_RETURN(output_ptr_);
 
   int thread_count = MSMIN(op_parameter_->thread_num_, param_->element_size_);
@@ -95,7 +90,6 @@ int ConstantOfShapeCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ConstantOfShape, LiteKernelCreator<ConstantOfShapeCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_ConstantOfShape, LiteKernelCreator<ConstantOfShapeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_ConstantOfShape, LiteKernelCreator<ConstantOfShapeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt64, PrimitiveType_ConstantOfShape, LiteKernelCreator<ConstantOfShapeCPUKernel>)
 }  // namespace mindspore::kernel

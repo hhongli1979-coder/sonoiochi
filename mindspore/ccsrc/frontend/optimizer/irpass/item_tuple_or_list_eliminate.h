@@ -364,29 +364,23 @@ class TupleListGetSetitemEliminator : public AnfVisitor {
 // {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
 class TupleListGetitemDependReorder : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &opt, const AnfNodePtr &node) override {
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
     AnfVisitor::Match(prim::kPrimListGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
     if (x_ == nullptr) {
       return nullptr;
     }
-    auto mgr = opt->manager();
-    MS_EXCEPTION_IF_NULL(mgr);
+
     auto depend = node->cast<CNodePtr>()->input(1);
-    auto depend_cnode = depend->cast<CNodePtr>();
-    auto fg = node->func_graph();
     // Avoid generating redundant depend nodes.
-    if (ExistUpdateStateUser(mgr, depend)) {
-      auto inputs = node->cast<CNodePtr>()->inputs();
-      inputs[1] = depend_cnode->input(1);
-      auto new_node = fg->NewCNode(inputs);
-      new_node->set_abstract(node->abstract());
-      return new_node;
+    if (ExistUpdateStateUser(depend)) {
+      return nullptr;
     }
 
+    auto fg = node->func_graph();
     auto item_node = NewCNode({NewValueNode(prim::kPrimTupleGetItem), x_, c_}, fg);
-    auto depend_node = NewCNode({depend_cnode->input(0), item_node, y_}, fg);
+    auto depend_node = NewCNode({NewValueNode(prim::kPrimDepend), item_node, y_}, fg);
     auto abs = x_->abstract();
     if (abs == nullptr) {
       return depend_node;
@@ -411,19 +405,20 @@ class TupleListGetitemDependReorder : public AnfVisitor {
     return depend_node;
   }
 
-  bool ExistUpdateStateUser(const FuncGraphManagerPtr &mgr, const AnfNodePtr &depend) {
+  bool ExistUpdateStateUser(const AnfNodePtr &depend) {
     if (!IsPrimitiveCNode(y_, prim::kPrimUpdateState)) {
       return false;
     }
+    auto fg = depend->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto mgr = fg->manager();
+    MS_EXCEPTION_IF_NULL(mgr);
     auto &node_users = mgr->node_users();
     auto iter = node_users.find(depend);
     if (iter == node_users.end()) {
       return false;
     }
     auto &users = iter->second;
-    if (users.size() <= 1) {
-      return false;
-    }
     bool has_updatestate_user = std::any_of(users.begin(), users.end(), [](const auto &user) {
       return IsPrimitiveCNode(user.first, prim::kPrimUpdateState);
     });

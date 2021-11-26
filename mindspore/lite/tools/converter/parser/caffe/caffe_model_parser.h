@@ -21,7 +21,7 @@
 #include <memory>
 #include <set>
 #include <unordered_map>
-#include "include/registry/model_parser.h"
+#include "tools/converter/model_parser.h"
 #include "include/registry/model_parser_registry.h"
 #include "proto/caffe.pb.h"
 #include "ops/primitive_c.h"
@@ -34,7 +34,7 @@ class CaffeModelParser : public converter::ModelParser {
 
   ~CaffeModelParser() override;
 
-  api::FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
+  FuncGraphPtr Parse(const converter::ConverterParameters &flag) override;
 
  private:
   STATUS InitOriginModel(const std::string &model_file, const std::string &weight_file);

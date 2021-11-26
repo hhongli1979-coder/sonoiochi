@@ -15,6 +15,8 @@
  */
 
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
+
+#include <dlfcn.h>
 #include <vector>
 #include "hccl/hcom.h"
 #include "common/opskernel/ge_task_info.h"
