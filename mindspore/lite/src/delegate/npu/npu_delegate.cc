@@ -169,9 +169,108 @@ Status NPUDelegate::Init() {
   return mindspore::kSuccess;
 }
 
+std::vector<KernelIter> NPUDelegate::FindLinkedFrontKernelIters(DelegateModel *model, KernelIter it) {
+  std::vector<KernelIter> in_iters;
+  std::vector<mindspore::MSTensor> in_tensors = (*it)->inputs();
+  for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator() /*it + 1*/; iter++) {
+    std::vector<mindspore::MSTensor> out_tensors = (*iter)->outputs();
+    for (auto out_tensor : out_tensors) {
+      if (std::find(in_tensors.begin(), in_tensors.end(), out_tensor) != in_tensors.end()) {
+        in_iters.push_back(iter);
+        break;
+      }
+    }
+  }
+
+  return in_iters;
+}
+
+std::vector<KernelIter> NPUDelegate::FindLinkedBackKernelIters(DelegateModel *model, KernelIter it) {
+  std::vector<KernelIter> out_iters;
+  std::vector<mindspore::MSTensor> out_tensors = (*it)->outputs();
+  for (KernelIter iter = model->BeginKernelIterator() /*it + 1*/; iter != model->EndKernelIterator(); iter++) {
+    std::vector<mindspore::MSTensor> in_tensors = (*iter)->inputs();
+    for (auto in_tensor : in_tensors) {
+      if (std::find(out_tensors.begin(), out_tensors.end(), in_tensor) != out_tensors.end()) {
+        out_iters.push_back(iter);
+        break;
+      }
+    }
+  }
+
+  return out_iters;
+}
+
+KernelIter NPUDelegate::FindSubgraphKernels(int recursive_num, DelegateModel *model, KernelIter it,
+                                            std::map<KernelIter, KernelIter> &iters_map, std::vector<NPUOp *> &npu_ops,
+                                            std::vector<KernelIter> &linked_kernel_iters) {
+  KernelIter end_iter = it;
+  KernelIter linked_next_iter = ++it;
+  for (; it != model->EndKernelIterator(); it++) {
+    auto front_linked_iters = FindLinkedFrontKernelIters(model, it);
+    if (front_linked_iters.size() > 1 && recursive_num != 1) {
+      end_iter = it - 1;
+      break;
+    }
+
+    auto back_linked_iters = FindLinkedBackKernelIters(model, it);
+    if (back_linked_iters.size() > 1) {
+      end_iter = FindSubgraphKernels(1, model, it, iters_map, npu_ops, back_linked_iters);
+      break;
+    } else {
+      kernel::Kernel *kernel = *it;
+      auto npu_op = GetOP(kernel, model->GetPrimitive(kernel));
+      if (npu_op != nullptr) {
+        npu_ops.push_back(npu_op);
+        end_iter = it;
+      } else {
+        break;
+      }
+    }
+  }
+
+  auto iter = std::find(linked_kernel_iters.begin(), linked_kernel_iters.end(), linked_next_iter);
+  linked_kernel_iters.erase(iter);
+  for (auto next_iter : linked_kernel_iters) {
+    if (next_iter <= end_iter + 1) {
+      continue;
+    }
+    KernelIter iter1 = next_iter;
+    KernelIter iter2 = next_iter;
+    for (; next_iter != model->EndKernelIterator(); next_iter++) {
+      auto front_linked_iters = FindLinkedFrontKernelIters(model, next_iter);
+      if (front_linked_iters.size() > 1) {
+        iter2 = --next_iter;
+        break;
+      }
+      kernel::Kernel *kernel = *next_iter;
+      auto npu_op = GetOP(kernel, model->GetPrimitive(kernel));
+      if (npu_op != nullptr) {
+        auto back_linked_iters = FindLinkedBackKernelIters(model, next_iter);
+        if (back_linked_iters.size() > 1) {
+          iter2 = FindSubgraphKernels(++recursive_num, model, next_iter, iters_map, npu_ops, back_linked_iters);
+          break;
+        } else {
+          npu_ops.push_back(npu_op);
+          iter2 = next_iter;
+        }
+      } else {
+        iter2 = --next_iter;
+        break;
+      }
+    }
+    if (iter1 <= iter2) {
+      iters_map[iter1] = iter2;
+    }
+  }
+
+  return end_iter;
+}
+
 Status NPUDelegate::Build(DelegateModel *model) {
   KernelIter from, end;
   std::vector<NPUOp *> npu_ops;
+  std::map<KernelIter, KernelIter> kernel_iter_map;
   int graph_index = 0;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
     kernel::Kernel *kernel = *iter;
@@ -181,8 +280,16 @@ Status NPUDelegate::Build(DelegateModel *model) {
       if (npu_ops.size() == 0) {
         from = iter;
       }
+
+      auto linked_kernel_iters = FindLinkedBackKernelIters(model, iter);
+      if (linked_kernel_iters.size() > 1) {
+        int recursive_count = 1;
+        end = FindSubgraphKernels(recursive_count, model, iter, kernel_iter_map, npu_ops, linked_kernel_iters);
+        iter = end;
+      } else {
+        end = iter;
+      }
       npu_ops.push_back(npu_op);
-      end = iter;
     } else {
       if (npu_ops.size() > 0) {
         // It should be guaranteed that the npu graph output format is NHWC. Thus, if the last NPU op is a Nhwc2Nchw
@@ -194,21 +301,29 @@ Status NPUDelegate::Build(DelegateModel *model) {
           last_op = nullptr;
           end -= 1;
         }
-      }
-      if (npu_ops.size() > 0) {
-        auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, from, end);
+
+        auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, kernel_iter_map);
         if (npu_graph_kernel == nullptr) {
           MS_LOG(ERROR) << "Create NPU Graph failed.";
           return mindspore::kLiteNullptr;
         }
+
+        for (auto riter = kernel_iter_map.rbegin(); riter != kernel_iter_map.rend(); ++riter) {
+          iter = model->Replace(riter->first, riter->second + 1, nullptr);
+        }
+        kernel_iter_map.clear();
         npu_graph_kernel->set_name("NpuGraph" + std::to_string(graph_index++));
         iter = model->Replace(from, end + 1, npu_graph_kernel);
+        from = iter;
+        end = iter;
         npu_ops.clear();
       }
     }
   }
   if (npu_ops.size() > 0) {
-    auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, from, end);
+    std::map<KernelIter, KernelIter> tail_iter_map;
+    tail_iter_map[from] = end;
+    auto npu_graph_kernel = CreateNPUGraph(npu_ops, model, tail_iter_map);
     if (npu_graph_kernel == nullptr) {
       MS_LOG(ERROR) << "Create NPU Graph failed.";
       return mindspore::kLiteNullptr;
@@ -269,8 +384,8 @@ NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primi
   return npu_op;
 }
 
-std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                                 KernelIter end) {
+std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model,
+                                                 std::map<KernelIter, KernelIter> &kernel_iter_map) {
   auto out_tensors = lite::GetGraphOutTensors(ops);
   std::vector<mindspore::MSTensor> all_out_tensors;
   for (auto op : ops) {
@@ -281,8 +396,19 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops
     }
   }
 
+  auto in_subgraph_range = [&](KernelIter itr) -> bool {
+    for (auto map_it : kernel_iter_map) {
+      KernelIter start_it = map_it.first;
+      KernelIter end_it = map_it.second;
+      if (itr >= start_it && itr <= end_it) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
-    if (iter >= from && iter <= end) {
+    if (in_subgraph_range(iter)) {
       continue;
     }
     // The input of other kernels is the output of the current subgraph kernel.
@@ -296,10 +422,10 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops
   return out_tensors;
 }
 
-kernel::Kernel *NPUDelegate::CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
-                                            KernelIter end) {
+kernel::Kernel *NPUDelegate::CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model,
+                                            std::map<KernelIter, KernelIter> &kernel_iter_map) {
   auto in_tensors = lite::GetGraphInTensors(ops);
-  auto out_tensors = GraphOutTensors(ops, model, from, end);
+  auto out_tensors = GraphOutTensors(ops, model, kernel_iter_map);
   auto graph_kernel = new (std::nothrow) NPUGraph(ops, npu_manager_, in_tensors, out_tensors);
   if (graph_kernel == nullptr) {
     MS_LOG(DEBUG) << "New NPU Graph failed.";
