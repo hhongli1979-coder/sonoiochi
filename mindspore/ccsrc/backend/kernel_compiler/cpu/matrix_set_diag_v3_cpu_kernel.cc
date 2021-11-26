@@ -39,7 +39,6 @@ void MatrixSetDiagV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
 
   align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
-  MS_EXCEPTION_IF_NULL(align);
   if(!(align == "" || align == "RIGHT_LEFT" || align == "RIGHT_RIGHT" ||
 		align == "LEFT_LEFT" || align == "LEFT_RIGHT")){
     MS_LOG(EXCEPTION) <<"Attr 'align' of 'MatrixSetDiagV3' is not in: 'LEFT_RIGHT', "
