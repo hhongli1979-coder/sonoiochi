@@ -89,6 +89,10 @@ void ResetMindRTEnable(const ResourcePtr &res) {
     return;
   }
 
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == true) {
+    return;
+  }
+
   auto func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph != nullptr && func_graph->manager() != nullptr) {
