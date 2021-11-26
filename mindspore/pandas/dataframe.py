@@ -1,7 +1,8 @@
+import numpy as np
 import pandas
 import inspect
 import numpy as np
-from pandas._libs.lib import no_default
+from pandas._libs.lib import no_default, is_list_like
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
@@ -22,6 +23,9 @@ class DataFrame(object):
     def columns(self):
         return self.backend_frame.columns_from_partitions()
 
+    @property
+    def shape(self):
+        return len(self.index), len(self.columns)
 
     def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         if axis is None:
@@ -289,3 +293,44 @@ class DataFrame(object):
         def wrapper(df):
             return df.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
         return wrapper
+
+    def duplicated(self, subset=None, keep="first"):
+        import hashlib
+        df = self._getitem_column_array(subset) if subset is not None else self
+        if len(df.columns) > 1:
+            hashed = df.apply(
+                lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
+            ).to_frame()
+        else:
+            hashed = df.backend_frame.to_pandas()
+        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep)).squeeze(axis=1)
+        # remove Series name which was assigned automatically by .apply
+        duplicates.name = None
+        return duplicates
+
+    def drop_duplicates(
+            self, subset=None, keep="first", inplace=False, ignore_index=False
+    ):
+        if subset is not None:
+            if is_list_like(subset):
+                if not isinstance(subset, list):
+                    subset = list(subset)
+            else:
+                subset = [subset]
+            duplicates = self.duplicated(keep=keep, subset=subset)
+        else:
+            duplicates = self.duplicated(keep=keep)
+        indices = duplicates.values.nonzero()[0]
+        masked_dataframe = qc.drop(self, index=indices)
+        return masked_dataframe
+
+    # TODO: temp api, will be combined with other api, e.g. __getitem__
+    def _getitem_column_array(self, columns=None):
+        if any(k not in self.columns for k in columns):
+            raise KeyError(
+                "{} not index".format(
+                    str([k for k in columns if k not in self.columns]).replace(",", "")
+                )
+            )
+        output_dataframe = qc._getitem_column_array(self, columns=columns)
+        return output_dataframe
