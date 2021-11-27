@@ -33,9 +33,7 @@ constexpr auto kNameBinaryCrossEntropy = "BinaryCrossEntropy";
 class BinaryCrossEntropy : public PrimitiveC {
  public:
   /// \brief Constructor.
-  BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) {
-    InitIOName({"x","y","weight"},
-               {"output"});
+  BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) { InitIOName({"x", "y", "weight"}, {"output"}); }
   }
   /// \brief Destructor.
   ~BinaryCrossEntropy() = default;
