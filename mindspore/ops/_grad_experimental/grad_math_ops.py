@@ -159,3 +159,39 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+@bprop_getters.register(P.Igamma)
+def get_bprop_igamma(self):
+    """Grad definition for `Igamma` operation."""
+    shape_ = P.Shape()
+    # broadcast_gradient_args_ = F.broadcast_gradient_args()
+    igammagrada = P.IgammaGradA()
+    lgamma = math.LGamma()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    broadcast_gradient_args = _inner_ops.DynamicBroadcastGradientArgs()
+    def bprop(a, x, out, dout):
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+        if ra != () and rx!= ():
+            return (reshape_(reduce_sum_(partial_a * dout, ra)), sa),
+                reshape_(reduce_sum_(partial_x * dout, rx), sx))
+        else:
+            return (reshape_(partial_a * dout, sa),
+                reshape_(partial_x * dout, sx))
+
+    return bprop
+
+@bprop_getters.register(P.Igammac)
+def get_bprop_igamma(self):
+    """Grad definition for `Igamma` operation."""
+    def bprop(a, x, out, dout):
+        igamma_grad_a, igamma_grad_x = get_bprop_igamma(a, x, out, dout)
+        return (-igamma_grad_a, -igamma_grad_x)
+
+    return bprop
