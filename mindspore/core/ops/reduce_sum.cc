@@ -86,6 +86,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto input_shape = shape_ptr->shape();
   auto input_min_shape = shape_ptr->min_shape();
   auto input_max_shape = shape_ptr->max_shape();
+  std::cout<<"input_shape"<<input_shape<<std::endl
+           <<"input_min_shape"<<input_min_shape<<std::endl
+           <<"input_max_shape"<<input_min_shape<<std::endl;
   auto keep_dimis_value_ptr = primitive->GetAttr(kKeepDims);
   MS_EXCEPTION_IF_NULL(keep_dimis_value_ptr);
   if (!keep_dimis_value_ptr->isa<BoolImm>()) {
@@ -106,6 +109,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
       input_args[1]->BuildValue()->isa<AnyValue>()) {
     auto axis_tensor = input_args[1]->cast<abstract::AbstractTensorPtr>();
     auto axis_shape = axis_tensor->shape()->shape();
+    std::cout<<axis_shape.size()<<", "<<axis_shape[0]<<std::endl;
     if (axis_shape.size() == 1 && axis_shape[0] == -1 && !keep_dims) {
       out_shape.push_back(-2);
       out_min_shape = input_min_shape;
