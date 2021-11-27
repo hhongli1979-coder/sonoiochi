@@ -95,6 +95,9 @@ const std::vector<AbstractBasePtr> &input_args) {
     auto k_val = GetValue<std::vector<int64_t>>(k_value_ptr);
     size_t k_val_size = k_val.size();
 
+    std::vector<int64_t> out_shape;
+    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+
     int64_t mm = x_shape[rank-2];
     int64_t nn = x_shape[rank-1];
     int64_t max_diag_len = 0;
