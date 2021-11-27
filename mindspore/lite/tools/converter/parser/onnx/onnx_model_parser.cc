@@ -38,6 +38,7 @@
 #include "tools/converter/parser/unify_format.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "src/common/file_utils.h"
 
 using mindspore::converter::kFmkTypeOnnx;
 namespace mindspore {
@@ -176,7 +177,8 @@ STATUS BuildReturnNode(const FuncGraphPtr &anf_graph, const std::vector<AnfNodeP
   return RET_OK;
 }
 
-STATUS BuildParameterNode(const ParameterPtr &parameter_node, const onnx::TensorProto &tensor) {
+STATUS BuildParameterNode(const ParameterPtr &parameter_node, const onnx::TensorProto &tensor,
+                          std::string external_tensor_data_file = "") {
   MS_ASSERT(parameter_node != nullptr);
   auto data_type = OnnxNodeParser::GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(tensor.data_type()));
   if (data_type == kTypeUnknown) {
@@ -197,7 +199,7 @@ STATUS BuildParameterNode(const ParameterPtr &parameter_node, const onnx::Tensor
   std::vector<int> shape;
   std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape),
                  [](const int64_t &value) { return static_cast<int>(value); });
-  auto status = OnnxNodeParser::CopyOnnxTensorData(tensor, tensor_info);
+  auto status = OnnxNodeParser::CopyOnnxTensorData(tensor, tensor_info, external_tensor_data_file);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "copy data failed.";
     return status;
@@ -261,12 +263,17 @@ STATUS BuildOpOutputs(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_
 }
 
 STATUS ConvertConstTensors(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
-                           std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map) {
+                           std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::string model_path) {
   MS_ASSERT(func_graph_ptr != nullptr && anf_nodes_map != nullptr);
   for (const auto &onnx_const_value : onnx_graph.initializer()) {
     auto parameter = func_graph_ptr->add_parameter();
     MS_CHECK_TRUE_MSG(parameter != nullptr, RET_NULL_PTR, "create parameter return nullptr");
-    auto status = BuildParameterNode(parameter, onnx_const_value);
+    std::string external_tensor_data_file = "";
+    if (onnx_const_value.data_location() == onnx::TensorProto_DataLocation_EXTERNAL) {
+      auto dir = GetDirectory(model_path);
+      external_tensor_data_file = dir + onnx_const_value.name();
+    }
+    auto status = BuildParameterNode(parameter, onnx_const_value, external_tensor_data_file);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "parameter node build failed.";
       return status;
@@ -544,11 +551,11 @@ STATUS CheckOnnxModel(const onnx::GraphProto &onnx_graph) {
 }  // namespace
 
 api::FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) {
-  auto model_file = flag.model_file;
+  this->model_file_ = flag.model_file;
   NotSupportOp::GetInstance()->set_fmk_type("ONNX");
   res_graph_ = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_MSG(res_graph_ != nullptr, nullptr, "create FuncGraph failed");
-  auto status = InitOriginModel(model_file);
+  auto status = InitOriginModel(this->model_file_);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "init origin model failed.";
@@ -629,7 +636,7 @@ STATUS OnnxModelParser::ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, con
     MS_LOG(ERROR) << "input onnx model error: " << status;
     return status;
   }
-  status = ConvertConstTensors(onnx_graph, anf_graph, anf_nodes_map);
+  status = ConvertConstTensors(onnx_graph, anf_graph, anf_nodes_map, this->model_file_);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "convert const nodes failed.";

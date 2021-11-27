@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include "nnacl/op_base.h"
+#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 namespace lite {
@@ -54,7 +55,7 @@ mindspore::PadMode OnnxNodeParser::GetOnnxPadMode(const onnx::AttributeProto &on
 }
 
 STATUS OnnxNodeParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor,
-                                          const tensor::TensorPtr &tensor_info) {
+                                          const tensor::TensorPtr &tensor_info, std::string external_tensor_data_file) {
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "tensor_info is nullptr.";
     return RET_NULL_PTR;
@@ -65,20 +66,53 @@ STATUS OnnxNodeParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_te
     MS_LOG(ERROR) << "data count overflow";
     return RET_ERROR;
   }
-  size_t data_size = 0;
-  auto data_type = GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_const_tensor.data_type()));
-  const void *onnx_data = GetOnnxRawData(onnx_const_tensor, data_type, data_count, &data_size);
-  if (data_size == 0) {
+  if (data_count == 0) {
     return RET_OK;
   }
-  if (onnx_data == nullptr) {
-    MS_LOG(ERROR) << "origin data in onnx model is nullptr";
-    return RET_MEMORY_FAILED;
+  auto data_type = GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_const_tensor.data_type()));
+  size_t data_size = GetTensorDataSize(data_type, data_count);
+  if (data_size == 0 || data_size >= INT64_MAX) {
+    MS_LOG(ERROR) << "tensor data size is zero or more than INT64_MAX.";
+    return RET_ERROR;
   }
   auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
-  if (memcpy_s(tensor_data, tensor_info->data().nbytes(), onnx_data, data_size) != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed";
-    return RET_ERROR;
+  if (onnx_const_tensor.data_location() == onnx::TensorProto_DataLocation_EXTERNAL) {
+    FILE *fp = fopen(external_tensor_data_file.c_str(), "r");
+    if (fp == nullptr) {
+      MS_LOG(ERROR) << "open onnx tensor data file fialed.";
+      return RET_ERROR;
+    }
+    uint8_t *onnx_data = reinterpret_cast<uint8_t *>(malloc(data_size));
+    if (onnx_data == nullptr) {
+      MS_LOG(ERROR) << "malloc filed.";
+      fclose(fp);
+      return RET_ERROR;
+    }
+    auto read_size = fread(onnx_data, data_size / data_count, data_size, fp);
+    if (read_size != data_count) {
+      fclose(fp);
+      free(onnx_data);
+      MS_LOG(ERROR) << "read onnx tensor data file fialed.";
+      return RET_ERROR;
+    }
+    if (common::huge_memcpy_s(tensor_data, tensor_info->data().nbytes(), onnx_data, data_size) != EOK) {
+      MS_LOG(ERROR) << "huge_memcpy_s failed.";
+      fclose(fp);
+      free(onnx_data);
+      return RET_ERROR;
+    }
+    fclose(fp);
+    free(onnx_data);
+  } else {
+    const void *onnx_data = GetOnnxRawData(onnx_const_tensor, data_type);
+    if (onnx_data == nullptr) {
+      MS_LOG(ERROR) << "origin data in onnx model is nullptr";
+      return RET_MEMORY_FAILED;
+    }
+    if (memcpy_s(tensor_data, tensor_info->data().nbytes(), onnx_data, data_size) != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -173,17 +207,57 @@ size_t OnnxNodeParser::GetOnnxElementNum(const onnx::TensorProto &onnx_tensor, b
   return data_count;
 }
 
-const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_tensor, TypeId data_type,
-                                           size_t data_count, size_t *data_size) {
-  MS_ASSERT(data_size != nullptr);
-  const void *onnx_data = nullptr;
+size_t OnnxNodeParser::GetTensorDataSize(TypeId data_type, size_t data_count) {
+  size_t data_size = 0;
   switch (data_type) {
     case kNumberTypeFloat32:
       if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(float), SIZE_MAX)) {
         MS_LOG(ERROR) << "data_size overflow";
-        return nullptr;
+        return data_size;
       }
-      *data_size = data_count * sizeof(float);
+      data_size = data_count * sizeof(float);
+      break;
+    case kNumberTypeFloat64:
+      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(double), SIZE_MAX)) {
+        MS_LOG(ERROR) << "data_size overflow";
+        return data_size;
+      }
+      data_size = data_count * sizeof(double);
+      break;
+    case kNumberTypeInt32:
+      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(int), SIZE_MAX)) {
+        MS_LOG(ERROR) << "data_size overflow";
+        return data_size;
+      }
+      data_size = data_count * sizeof(int);
+      break;
+    case kNumberTypeInt64:
+      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(int64_t), SIZE_MAX)) {
+        MS_LOG(ERROR) << "data_size overflow";
+        return data_size;
+      }
+      data_size = data_count * sizeof(int64_t);
+      break;
+    case kNumberTypeUInt8:
+    case kNumberTypeInt8:
+    case kNumberTypeBool:
+      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(uint8_t), SIZE_MAX)) {
+        MS_LOG(ERROR) << "data_size overflow";
+        return data_size;
+      }
+      data_size = data_count * sizeof(uint8_t);
+      break;
+    default:
+      MS_LOG(ERROR) << "unsupported data type " << data_type;
+      return data_size;
+  }
+  return data_size;
+}
+
+const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_tensor, TypeId data_type) {
+  const void *onnx_data = nullptr;
+  switch (data_type) {
+    case kNumberTypeFloat32:
       if (onnx_const_tensor.float_data_size() == 0) {
         onnx_data = onnx_const_tensor.raw_data().data();
       } else {
@@ -191,11 +265,6 @@ const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_t
       }
       break;
     case kNumberTypeFloat64:
-      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(double), SIZE_MAX)) {
-        MS_LOG(ERROR) << "data_size overflow";
-        return nullptr;
-      }
-      *data_size = data_count * sizeof(double);
       if (onnx_const_tensor.double_data_size() == 0) {
         onnx_data = onnx_const_tensor.raw_data().data();
       } else {
@@ -203,11 +272,6 @@ const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_t
       }
       break;
     case kNumberTypeInt32:
-      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(int), SIZE_MAX)) {
-        MS_LOG(ERROR) << "data_size overflow";
-        return nullptr;
-      }
-      *data_size = data_count * sizeof(int);
       if (onnx_const_tensor.int32_data_size() == 0) {
         onnx_data = onnx_const_tensor.raw_data().data();
       } else {
@@ -215,11 +279,6 @@ const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_t
       }
       break;
     case kNumberTypeInt64:
-      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(int64_t), SIZE_MAX)) {
-        MS_LOG(ERROR) << "data_size overflow";
-        return nullptr;
-      }
-      *data_size = data_count * sizeof(int64_t);
       if (onnx_const_tensor.int64_data_size() == 0) {
         onnx_data = onnx_const_tensor.raw_data().data();
       } else {
@@ -229,11 +288,6 @@ const void *OnnxNodeParser::GetOnnxRawData(const onnx::TensorProto &onnx_const_t
     case kNumberTypeUInt8:
     case kNumberTypeInt8:
     case kNumberTypeBool:
-      if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(uint8_t), SIZE_MAX)) {
-        MS_LOG(ERROR) << "data_size overflow";
-        return nullptr;
-      }
-      *data_size = data_count * sizeof(uint8_t);
       onnx_data = onnx_const_tensor.raw_data().data();
       break;
     default:
