@@ -112,7 +112,10 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_compile_cache_dep_files", &GraphExecutorPy::set_compile_cache_dep_files,
          py::arg("compile_cache_dep_files") = py::list(), "Set the compilation cache dependent files.")
     .def("set_weights_values", &GraphExecutorPy::set_weights_values, py::arg("weights") = py::dict(),
-         "Set values of weights.");
+         "Set values of weights.")
+    .def("get_optimize_graph_proto", &GraphExecutorPy::GetOptimizeGraphProto, py::arg("phase") = py::str(""),
+         "Get the optimize graph proto string.")
+    .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.");
 
   (void)py::class_<EnvInstance, std::shared_ptr<EnvInstance>>(m, "EnvInstance_").def(py::init());
 
@@ -208,9 +211,6 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set whether to integrated save weight shard when enable parallel optimizer.")
     .def("get_optimizer_weight_shard_aggregated_save", &ParallelContext::optimizer_weight_shard_aggregated_save,
          "Get whether to integrated save weight shard when enable parallel optimizer.")
-    .def("set_sharding_propagation", &ParallelContext::set_sharding_propagation,
-         "Set sharding strategy propagation value.")
-    .def("get_sharding_propagation", &ParallelContext::sharding_propagation, "Get sharding strategy propagation value.")
     .def("set_enable_alltoall", &ParallelContext::set_enable_all2all, "Set the enabling AllToAll value.")
     .def("get_enable_alltoall", &ParallelContext::enable_all2all, "Get the enabling AllToAll value.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");

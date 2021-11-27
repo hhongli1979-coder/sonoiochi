@@ -27,6 +27,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/base_ref_py.h"
+#include "pybind_api/pybind_patch.h"
 #include "utils/callbacks.h"
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
@@ -1160,6 +1161,18 @@ void MindRTBackend::LazyExecuteTaskCallback() {
 
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
     MS_LOG(DEBUG) << "End";
+  } catch (const py::type_error &ex) {
+    op_lazy_builder.Reset();
+    throw py::type_error(ex);
+  } catch (const py::value_error &ex) {
+    op_lazy_builder.Reset();
+    throw py::value_error(ex);
+  } catch (const py::index_error &ex) {
+    op_lazy_builder.Reset();
+    throw py::index_error(ex);
+  } catch (const py::name_error &ex) {
+    op_lazy_builder.Reset();
+    throw py::name_error(ex);
   } catch (const std::exception &ex) {
     op_lazy_builder.Reset();
     throw(std::runtime_error(ex.what()));
@@ -1183,9 +1196,16 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
 
   auto device_context = graph_compiler_info->device_contexts_.front();
   auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
+  // Disable lazy build when:
+  // 1. Execute Dynamic shape operator. The output shape depends on the calculation result of the operator.
+  // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
+  // 3. Not in nn.Cell construct.
   bool lazy_build_disabled = graph_compiler_info->need_erase_ ||
                              (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build;
   if (lazy_build_disabled) {
+    if (!op_lazy_builder.QueueEmpty()) {
+      op_lazy_builder.ExecuteRemainingTasks();
+    }
     if (!single_op_cache_hit) {
       CompileSingleOpGraph(graph, device_context, graph_compiler_info);
     }

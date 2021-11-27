@@ -162,15 +162,15 @@ class ConfusionMatrixMetric(Metric):
         skip_channel (bool): Whether to skip the measurement calculation on the first channel of the predicted output.
                              Default: True.
         metric_name (str): Names of supported metrics , users can also set the industry common aliases for them.  Choose
-                            from: ["sensitivity", "specificity", "precision", "negative predictive value", "miss rate",
+                           from: ["sensitivity", "specificity", "precision", "negative predictive value", "miss rate",
                            "fall out", "false discovery rate", "false omission rate", "prevalence threshold",
                            "threat score", "accuracy", "balanced accuracy", "f1 score",
                            "matthews correlation coefficient", "fowlkes mallows index", "informedness", "markedness"].
         calculation_method (bool): If true, the measurement for each sample will be calculated first.
-                                   If not, the confusion matrix of all samples will be accumulated first.
-                                   As for classification task, 'calculation_method' should be False. Default: False.
+                           If not, the confusion matrix of all samples will be accumulated first.
+                           As for classification task, 'calculation_method' should be False. Default: False.
         decrease (str): The reduction method on data batch. `decrease` takes effect only when calculation_method
-                            is True. Default: "mean". Choose from:
+                        is True. Default: "mean". Choose from:
                         ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"].
 
     Supported Platforms:
@@ -259,7 +259,8 @@ class ConfusionMatrixMetric(Metric):
         if self.calculation_method is True:
             if self._class_num == 0:
                 raise RuntimeError("The 'ConfusionMatrixMetric' can not be calculated, because the number of samples "
-                                   "is 0, please check whether your inputs(predicted value, true value) are correct.")
+                                   "is 0, please check whether your inputs(predicted value, true value) are empty, or "
+                                   "has called update method before calling eval method.")
 
             return self._total_num / self._class_num
 
@@ -589,7 +590,8 @@ def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     if input_dim == 1:
         confusion_matrix = np.expand_dims(confusion_matrix, 0)
     if confusion_matrix.shape[-1] != 4:
-        raise ValueError("The size of the last dimension of confusion_matrix should be 4.")
+        raise ValueError(f"The size of the last dimension of confusion_matrix should be 4, "
+                         f"but got {confusion_matrix.shape[-1]}.")
 
     tp = confusion_matrix[..., 0]
     fp = confusion_matrix[..., 1]

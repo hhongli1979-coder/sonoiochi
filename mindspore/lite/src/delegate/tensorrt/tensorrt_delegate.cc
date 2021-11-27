@@ -120,7 +120,7 @@ Status TensorRTDelegate::Init() {
   };
   unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape, schema::PrimitiveType_ReduceScatter,
                             schema::PrimitiveType_AllGather};
-  unsupport_resize_op_list_ = {};
+  unsupport_resize_op_list_ = {schema::PrimitiveType_StridedSlice};
   int ret = lite::SetCudaDevice(device_info_);
   if (ret != RET_OK) {
     return mindspore::kLiteError;
@@ -147,7 +147,7 @@ Status TensorRTDelegate::Init() {
   return mindspore::kSuccess;
 }
 
-Status TensorRTDelegate::Build(DelegateModel *model) {
+Status TensorRTDelegate::Build(DelegateModel<schema::Primitive> *model) {
   int ret = lite::SetCudaDevice(device_info_);
   if (ret != RET_OK) {
     return mindspore::kLiteError;
@@ -229,8 +229,9 @@ TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schem
   }
 }
 
-TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops, DelegateModel *model,
-                                                        KernelIter from, KernelIter end) {
+TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops,
+                                                        DelegateModel<schema::Primitive> *model, KernelIter from,
+                                                        KernelIter end) {
   auto in_tensors = GraphInTensors<TensorRTOp>(ops, model, from, end);
   auto out_tensors = GraphOutTensors<TensorRTOp>(ops, model, from, end);
   auto *tensorrt_graph = new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_,

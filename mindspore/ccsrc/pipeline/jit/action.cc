@@ -1019,10 +1019,10 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
   if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
     MS_LOG(EXCEPTION) << "The input arguments is not compatible with the function graph which has been exported before."
                       << "Please check the args is same with export.\n"
-                      << "The export input argument size : " << func_args.size() << "\n"
-                      << "The load input argument size : " << broaded_args.size() << "\n"
-                      << "Export input args info:" << abstract::ArgsToString(func_args) << "\n"
-                      << "The input args info:" << abstract::ArgsToString(broaded_args);
+                      << "The export input argument size: " << func_args.size() << "\n"
+                      << "The load input argument size: " << broaded_args.size() << "\n"
+                      << "Export input args info: " << abstract::ArgsToString(func_args) << "\n"
+                      << "The input args info: " << abstract::ArgsToString(broaded_args);
   }
 
   // suppose that there is not KeywordArgument for the top graph
@@ -1117,7 +1117,7 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
 
   auto multi_graphs = parallel::CostModelContext::GetInstance()->is_multi_subgraphs();
-  if (!multi_graphs) {
+  if (!multi_graphs && pipeline::GraphExecutorPy::GetInstance()->jit_config()["jit_level"] != "o0") {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 
