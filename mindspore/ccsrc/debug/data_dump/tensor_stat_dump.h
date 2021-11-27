@@ -21,6 +21,7 @@
 #include <fstream>
 
 #include "utils/ms_utils.h"
+#include "debug/tensor_data.h"
 
 namespace mindspore {
 class Debugger;
@@ -31,13 +32,6 @@ class CsvWriter {
     return instance;
   }
 
- private:
-  const std::string kSeparator = ",";
-  const std::string kEndLine = "\n";
-  std::ofstream file_;
-  std::string file_path_str_ = "";
-
- public:
   CsvWriter() = default;
   ~CsvWriter();
   DISABLE_COPY_AND_ASSIGN(CsvWriter)
@@ -45,25 +39,35 @@ class CsvWriter {
   void CloseFile();
   template <typename T>
   void WriteToCsv(const T &val, bool end_line = false);
+
+ private:
+  const std::string kSeparator = ",";
+  const std::string kEndLine = "\n";
+  std::ofstream file_;
+  std::string file_path_str_ = "";
 };
 
 class TensorStatDump {
+ public:
+  TensorStatDump(const std::string &op_type, const std::string &op_name, const std::string &task_id,
+                 const std::string &stream_id, const std::string &timestamp, bool input, size_t slot);
+  TensorStatDump(const std::string &op_type, const std::string &op_name, const std::string &task_id,
+                 const std::string &stream_id, const std::string &timestamp, const std::string &io, size_t slot);
+  bool DumpTensorStatsToFile(const std::string &dump_path, const std::string &original_kernel_name,
+                             const Debugger *debugger);
+  bool DumpTensorStatsToFile(const std::string &dump_path, std::shared_ptr<TensorData> data);
+
+ private:
   static const char CSV_HEADER[];
   static const char CSV_FILE_NAME[];
 
-  const std::string &original_kernel_name_;
   const std::string &op_type_;
   const std::string &op_name_;
-  uint32_t task_id_;
-  uint32_t stream_id_;
-  uint64_t timestamp_;
+  const std::string &task_id_;
+  const std::string &stream_id_;
+  const std::string &timestamp_;
   std::string io_;
-  size_t slot_;
-
- public:
-  TensorStatDump(const std::string &original_kernel_name, const std::string &op_type, const std::string &op_name,
-                 uint32_t task_id, uint32_t stream_id, uint64_t timestamp, bool input, size_t slot);
-  void DumpTensorStatsToFile(const std::string &dump_path, const Debugger *debugger);
+  const size_t slot_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_

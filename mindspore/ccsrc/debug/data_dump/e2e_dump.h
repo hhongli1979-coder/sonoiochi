@@ -81,10 +81,12 @@ class E2eDump {
   static void DumpParametersAndConst(const session::KernelGraph *graph, const std::string &dump_path,
                                      const Debugger *debugger);
 
-  static void DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
-                               const device::DeviceAddress &addr, const ShapeVector &int_shapes,
-                               const TypeId &host_type, const TypeId &device_type, bool trans_flag, size_t slot,
-                               const Debugger *debugger);
+  static void DumpGPUMemToFile(const std::string &dump_path, const std::string &original_kernel_name,
+                               const std::string &op_type, const std::string &op_name, uint32_t task_id,
+                               uint32_t stream_id, uint64_t timestamp, bool input, size_t slot,
+                               const std::string &file_path, const device::DeviceAddress &addr,
+                               const ShapeVector &int_shapes, const TypeId &host_type, const TypeId &device_type,
+                               bool trans_flag, const Debugger *debugger);
   static bool IsDeviceTargetGPU();
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger);
@@ -95,7 +97,8 @@ class E2eDump {
   static nlohmann::json ParseOverflowInfo(char *data_ptr);
 
   template <typename T>
-  static bool ConvertFormatForTensorAndDump(std::string dump_path, const T &tensor, char *data_ptr);
+  static bool ConvertFormatForTensorAndDump(const std::string &dump_path, const T &tensor, char *data_ptr,
+                                            const std::string &io, uint32_t slot);
 #endif
 
   inline static unsigned int starting_graph_id = INT32_MAX;
