@@ -156,7 +156,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
   num_cols = num_cols_data[0];
 
   // padding_value
-  size_t padding_value_num = static_cast<size_t>(inputs[3]->size / sizeof(T));
+  size_t padding_value_num = static_cast<size_t>(inputs[4]->size / sizeof(T));
   if(!(padding_value_num == 1)){
     MS_LOG(EXCEPTION) <<"padding_value must have only one element, received "<< padding_value_num<<" elements. ";
   }
