@@ -384,7 +384,8 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   // Not support change the flag during the process is alive.
   static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
   static const auto use_fallback = (support_fallback != "0");
-  if (use_fallback) {
+  bool is_pynative_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (use_fallback && !is_pynative_mode) {
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;

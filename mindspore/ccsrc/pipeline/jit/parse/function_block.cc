@@ -30,6 +30,7 @@
 #include "utils/info.h"
 #include "debug/trace.h"
 #include "utils/utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -78,6 +79,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
   static const auto use_fallback = (parser_.support_fallback() != "0");
 
   auto [iter, is_new_name] = assigned_vars_.emplace(var_name, std::make_pair(node, false));
+  bool is_pynative_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
   if (!is_new_name) {
     // If a cnode variable with same name already existed but not used,
     // add it as an isolate node. for example:
@@ -97,11 +99,11 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
       AddIsolatedNode(hidden_node);
     }
     iter->second = std::make_pair(node, false);
-    if (use_fallback) {
+    if (use_fallback && !is_pynative_mode) {
       UpdateLocalPyParam(var_name, node);
     }
   } else {
-    if (use_fallback) {
+    if (use_fallback && !is_pynative_mode) {
       AddLocalPyParam(var_name, node);
     }
   }
@@ -134,7 +136,8 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
       // The fallback feature is enabled in default.
       // Not support change the flag during the process is alive.
       static const auto use_fallback = (parser_.support_fallback() != "0");
-      if (use_fallback) {
+      bool is_pynative_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+      if (use_fallback && !is_pynative_mode) {
         MS_LOG(DEBUG) << "Update global params of block: " << ToString()
                       << ", with previous block: " << block->ToString() << ",\nCurrent: " << py::str(global_py_params())
                       << "\nInsert: " << py::str(block->global_py_params());
@@ -269,7 +272,8 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
   static const auto use_fallback = (parser_.support_fallback() != "0");
-  if (!use_fallback) {
+  bool is_pynative_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (!use_fallback || is_pynative_mode) {
     py::tuple namespace_info = ast->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value);
     return HandleNamespaceInfo(namespace_info);
   } else {
