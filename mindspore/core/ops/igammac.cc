@@ -29,13 +29,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr IgammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto a_shape = input_args[kInputIndex0]->BuildShape();
-  auto x_shape = input_args[kInputIndex1]->BuildShape();
   auto a_shapetrack = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
-  if (*a_shape != *x_shape) {
-    MS_EXCEPTION(ValueError) << primitive->name() << " evaluator arg a shape " << a_shape->ToString()
-                             << " are not consistent with x shape " << x_shape->ToString();
-  }
   return std::make_shared<abstract::Shape>(a_shapetrack);
 }
 TypePtr IgammaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
