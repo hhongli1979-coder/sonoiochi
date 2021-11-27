@@ -34,8 +34,8 @@ class BinaryCrossEntropy : public PrimitiveC {
  public:
   /// \brief Constructor.
   BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) {
-    InitIOName({"x","y","weight"}, 
-               {"output"}); 
+    InitIOName({"x","y","weight"},
+               {"output"});
   }
   /// \brief Destructor.
   ~BinaryCrossEntropy() = default;
@@ -52,7 +52,7 @@ class BinaryCrossEntropy : public PrimitiveC {
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
 
-using PrimBinaryCrossEntropy = std::shared_ptr<BinaryCrossEntropy>; 
+using PrimBinaryCrossEntropy = std::shared_ptr<BinaryCrossEntropy>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_H_
