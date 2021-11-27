@@ -118,7 +118,7 @@ MS_REG_CPU_KERNEL_T(MatrixDiagPartV3,
                     KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
                         .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddInputAttr(kNumberTypeFloat64)
                         .AddOutputAttr(kNumberTypeFloat64),
                     MatrixDiagPartV3CPUKernel, double);
 
