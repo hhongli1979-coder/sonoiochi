@@ -48,8 +48,8 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto diagonal_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto diagonal_rank = diagonal_shape.size();
 
-  if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
-      !input_args[1]->BuildValue()->isa<None>()) {
+  if (input_args[2]->isa<abstract::AbstractTensor>() && !input_args[2]->BuildValue()->isa<AnyValue>() &&
+      !input_args[2]->BuildValue()->isa<None>()) {
       auto k = input_args[2]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(k);
       auto k_value_ptr = k->BuildValue();
