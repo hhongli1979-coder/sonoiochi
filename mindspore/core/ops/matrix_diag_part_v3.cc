@@ -37,6 +37,7 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
+  const int64_t zero = 0;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
@@ -104,12 +105,12 @@ const std::vector<AbstractBasePtr> &input_args) {
 
     if(k_val_size == 1 || k_val[0] == k_val[1])
     {
-      max_diag_len = std::min(mm + std::min(k_val[0], 0), nn + std::min(-k_val[0], 0));
+      max_diag_len = std::min(mm + std::min(k_val[0], zero), nn + std::min(-k_val[0], zero));
       out_shape.push_back(max_diag_len);
     }
     else
     {
-      max_diag_len = std::min(mm + std::min(k_val[1], 0), nn + std::min(-k_val[0], 0));
+      max_diag_len = std::min(mm + std::min(k_val[1], zero), nn + std::min(-k_val[0], zero));
       out_shape.push_back(k_val[1]-k_val[0]+1);
       out_shape.push_back(max_diag_len);
     }
