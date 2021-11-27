@@ -34,7 +34,6 @@ class BinaryCrossEntropy : public PrimitiveC {
  public:
   /// \brief Constructor.
   BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) { InitIOName({"x", "y", "weight"}, {"output"}); }
-  }
   /// \brief Destructor.
   ~BinaryCrossEntropy() = default;
   MS_DECLARE_PARENT(BinaryCrossEntropy, PrimitiveC);
