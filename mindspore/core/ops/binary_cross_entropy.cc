@@ -31,25 +31,24 @@ namespace ops {
 namespace {
 abstract::ShapePtr BinaryCrossEntroyInferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) {
-  
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 3;
   auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  auto weight_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
-  auto a1 =input_args[0]->BuildShape();
-  auto a2 =input_args[1]->BuildShape();
-  auto a3 =input_args[2]->BuildShape();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  auto weight_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  auto a1 =input_args[kInputIndex0]->BuildShape();
+  auto a2 =input_args[kInputIndex1]->BuildShape();
+  auto a3 =input_args[kInputIndex2]->BuildShape();
   auto x_shape_ptr = a1->cast<abstract::ShapePtr>();
   auto y_shape_ptr = a2->cast<abstract::ShapePtr>();
   auto weight_shape_ptr = a3->cast<abstract::ShapePtr>();
   if(!x_shape_ptr->IsDynamic()&&!y_shape_ptr->IsDynamic())
-  CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "y shape", y_shape, prim_name, ValueError);
+    CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "y shape", y_shape, prim_name, ValueError);
   if (weight_shape.size()>0) {
     if(!y_shape_ptr->IsDynamic()&&!weight_shape_ptr->IsDynamic())
-    CheckAndConvertUtils::Check("y shape", y_shape, kEqual, "weight shape", weight_shape, prim_name, ValueError);
+      CheckAndConvertUtils::Check("y shape", y_shape, kEqual, "weight shape", weight_shape, prim_name, ValueError);
   }
   auto out_shape = x_shape;
   int64_t reduction;
@@ -67,15 +66,15 @@ TypePtr BinaryCrossEntroyInferType(const PrimitivePtr &prim, const std::vector<A
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<std::string, TypePtr> types1,types2;
-  types1.emplace("x", input_args[0]->BuildType());
-  types1.emplace("y", input_args[1]->BuildType());
+  types1.emplace("x", input_args[kInputIndex0]->BuildType());
+  types1.emplace("y", input_args[kInputIndex1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types1, valid_types, prim_name);
-  if (input_args[2]->BuildType() != nullptr) {
-    types2.emplace("x", input_args[0]->BuildType());
-    types2.emplace("weight", input_args[2]->BuildType());
+  if (input_args[kInputIndex2]->BuildType() != nullptr) {
+    types2.emplace("x", input_args[kInputIndex0]->BuildType());
+    types2.emplace("weight", input_args[kInputIndex2]->BuildType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types2, valid_types, prim_name);
   }
-  return input_args[0]->BuildType();
+  return input_args[kInputIndex0]->BuildType();
 }
 }  // namespace
 
@@ -97,6 +96,5 @@ AbstractBasePtr BinaryCrossEntropyInfer(const abstract::AnalysisEnginePtr &, con
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BinaryCrossEntropy, prim::kPrimBinaryCrossEntropy, BinaryCrossEntropyInfer, nullptr, true);
-
 }  // namespace ops
 }  // namespace mindspore
