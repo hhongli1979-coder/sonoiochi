@@ -161,9 +161,14 @@ class CallInfoFinder {
   }
 
  private:
+  struct SearchRecursiveContext {
+    const KernelGraphPtr &start_caller;
+    CallSite *start_site;
+    std::set<KernelGraphPtr> visited;
+    std::vector<KernelGraphPtr> call_path;
+  };
   CallInfoFinder(const KernelGraphPtr &kg, AscendAutoMonadContext *context) : kernel_graph_(kg), context_(*context) {}
   ~CallInfoFinder() = default;
-
   void Run();
   // Find all call sites.
   void FindCallSites();
@@ -193,12 +198,6 @@ class CallInfoFinder {
   CallBranch GetSwitchBranch(const CNodePtr &cnode, size_t index);
   static AnfNodePtr GetRealNode(const AnfNodePtr &node);
 
-  struct SearchRecursiveContext {
-    const KernelGraphPtr &start_caller;
-    CallSite *start_site;
-    std::set<KernelGraphPtr> visited;
-    std::vector<KernelGraphPtr> call_path;
-  };
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
 };
@@ -227,37 +226,7 @@ class AscendAutoMonadConverter {
         need_stackops_(call_info->recursive) {}
   ~AscendAutoMonadConverter() = default;
 
-  void Run() {
-    // Create an stack
-    InitStack();
-    // Setup entry label if found.
-    SetupEntryLabel();
-
-    // Handle call sites.
-    for (auto &call_site : call_info_.call_sites) {
-      HandleCallSite(&call_site);
-    }
-    // Handle return points.
-    HandleReturnPoints();
-    // Let output depend on monad.
-    if (monad_) {
-      MakeMonadDepend();
-    }
-    // Handle recursive call.
-    kernel_graph_->SetExecOrderByDefault();
-    if (call_info_.recursive) {
-      const auto &nodes = kernel_graph_->execution_order();
-      AnfAlgo::SetNodeAttr(kAttrRecursiveStart, prim::kValueOne, *nodes.begin());
-      AnfAlgo::SetNodeAttr(kAttrRecursiveEnd, prim::kValueOne, *nodes.rbegin());
-    }
-    for (auto &call_site : call_info_.call_sites) {
-      if (need_stackops_ && call_site.recursive) {
-        MS_LOG(INFO) << "graph:" << kernel_graph_->ToString() << ", loop call_site:" << call_site.cnode->DebugString();
-        InsertStackOps(call_site);
-      }
-    }
-  }
-
+  void Run();
   // Set iteration end points for Profiling.
   static void SetIterEndAttrForTopGraph(AscendAutoMonadContext *context, const KernelGraphPtr &kg);
   // Set Attr to the iter-end points.
@@ -265,7 +234,6 @@ class AscendAutoMonadConverter {
   // Find all iteration end points recursively.
   static void FindProfilingEndPoints(AscendAutoMonadContext *context, const KernelGraphPtr &kg,
                                      std::set<KernelGraphPtr> *memo);
-
   // Create a Stack for StackOps if needed.
   void InitStack();
   // Insert StackOps for call_site in the recursive graph.
@@ -280,7 +248,6 @@ class AscendAutoMonadConverter {
   void InsertStackPush(const KernelGraphPtr &kg, const CNodePtr &jump_node, const std::vector<CNodePtr> &stack_pushs);
   // Ensure StackPop is next to the jump_node.
   void KeepOrderForStackPop(const KernelGraphPtr &kg, const CNodePtr &pop, const CNodePtr &jump_node);
-
   void HandleCallSite(CallSite *call_site);
   // Assign label indexes to label parameters for a call site.
   void AssignLabelIndexes(const CallSite *call_site);

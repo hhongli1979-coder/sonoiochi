@@ -194,6 +194,8 @@ bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractB
   return *shape1 == *shape2;
 }
 
+}  // namespace
+
 // Create or get a parameter from pool with the given abstract.
 AnfNodePtr ParameterPool::GetParameter(const abstract::AbstractBasePtr &abs) {
   // Find parameter in pool by the given abstract.
@@ -516,6 +518,38 @@ static AnfNodePtr CallInfoFinder::GetRealNode(const AnfNodePtr &node) {
 // AscendAutoMonadConverter convert control flow to monad form
 // for a kernel graph and its children graphs recursively.
 //
+
+void AscendAutoMonadConverter::Run() {
+  // Create an stack
+  InitStack();
+  // Setup entry label if found.
+  SetupEntryLabel();
+
+  // Handle call sites.
+  for (auto &call_site : call_info_.call_sites) {
+    HandleCallSite(&call_site);
+  }
+  // Handle return points.
+  HandleReturnPoints();
+  // Let output depend on monad.
+  if (monad_) {
+    MakeMonadDepend();
+  }
+  // Handle recursive call.
+  kernel_graph_->SetExecOrderByDefault();
+  if (call_info_.recursive) {
+    const auto &nodes = kernel_graph_->execution_order();
+    AnfAlgo::SetNodeAttr(kAttrRecursiveStart, prim::kValueOne, *nodes.begin());
+    AnfAlgo::SetNodeAttr(kAttrRecursiveEnd, prim::kValueOne, *nodes.rbegin());
+  }
+  for (auto &call_site : call_info_.call_sites) {
+    if (need_stackops_ && call_site.recursive) {
+      MS_LOG(INFO) << "graph:" << kernel_graph_->ToString() << ", loop call_site:" << call_site.cnode->DebugString();
+      InsertStackOps(call_site);
+    }
+  }
+}
+
 // Set iteration end points for Profiling.
 static void AscendAutoMonadConverter::SetIterEndAttrForTopGraph(AscendAutoMonadContext *context,
                                                                 const KernelGraphPtr &kg) {
@@ -1274,6 +1308,10 @@ void ExecuteOrderGenerator::AppendGraphOrder(std::vector<CNodePtr> *execution_or
   execution_order->insert(execution_order->end(), order.begin(), order.end());
 }
 
+bool ExecuteOrderGenerator::HasSubGraphs(const CNodePtr &cnode) {
+  return (cnode && AnfAlgo::HasNodeAttr(kAttrChildGraph, cnode));
+}
+
 std::vector<KernelGraphPtr> ExecuteOrderGenerator::GetSubGraphs(const CNodePtr &cnode) {
   return AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cnode, kAttrChildGraph);
 }
@@ -1562,7 +1600,6 @@ void ExecuteOrderGenerator::EraseLabel() {
   }
   graph_->set_execution_order(std::move(exec_order));
 }
-}  // namespace
 
 void AscendAutoMonad::Run() {
   MS_LOG(DEBUG) << "Ascend auto-monad start.";
