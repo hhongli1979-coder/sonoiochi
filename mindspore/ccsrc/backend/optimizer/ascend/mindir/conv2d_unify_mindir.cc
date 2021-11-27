@@ -57,11 +57,11 @@ bool NeedUpdate(const CNodePtr &conv2d, std::vector<size_t> in_shape, std::vecto
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(data_format_ptr, &data_format);
   if (!result || data_format != Format::NCHW) {
-    MS_LOG(EXCEPTION) << "Conv2D only supports NCHW when group > 1, trace: " << trace::DumpSourceLines(conv2d);
+    MS_LOG(EXCEPTION) << "Conv2D only supports NCHW when group > 1" << trace::DumpSourceLines(conv2d);
   }
   if (in_shape.size() != kConv2DAxisNum || out_shape.size() != kConv2DAxisNum) {
     MS_LOG(EXCEPTION) << "Conv2D's input and output should have 4 axis, but got input axis num: " << in_shape.size()
-                      << "output axis num: " << out_shape.size() << ". trace: " << trace::DumpSourceLines(conv2d);
+                      << "output axis num: " << out_shape.size() << trace::DumpSourceLines(conv2d);
   }
   auto in_channel = in_shape[kDim1];
   auto out_channel = out_shape[kDim1];
@@ -115,7 +115,7 @@ CNodePtr CreateTranspose(const FuncGraphPtr &graph, const CNodePtr &conv2d, cons
     auto out_shape = AnfAlgo::GetOutputInferShape(input_node, 0);
     if (out_shape.size() != kConv2DAxisNum) {
       MS_LOG(EXCEPTION) << "Conv2D's output axis number should be " << kConv2DAxisNum << ", but got "
-                        << out_shape.size() << ". trace: " << trace::DumpSourceLines(conv2d);
+                        << out_shape.size() << trace::DumpSourceLines(conv2d);
     }
     std::swap(out_shape[kDim0], out_shape[kDim1]);
     auto shapes = {out_shape};
@@ -270,8 +270,7 @@ const AnfNodePtr Conv2DBackpropInputUnifyMindIR::Process(const FuncGraphPtr &gra
   // In pynative mode, input_sizes input will be convert to attr if Conv2DBackpropInput is a forward op.
   if (input_size != kConv2DBackpropInputNum && input_size != kConv2DBackpropInputNum - 1) {
     MS_LOG(EXCEPTION) << "Conv2DBackpropInput's input number should be " << kConv2DBackpropInputNum << " or "
-                      << (kConv2DBackpropInputNum - 1) << ", but got " << input_size
-                      << ". trace: " << trace::DumpSourceLines(node);
+                      << (kConv2DBackpropInputNum - 1) << ", but got " << input_size << trace::DumpSourceLines(node);
   }
   auto transpose = CreateTranspose(graph, conv2d_backin, conv2d_backin->input(kIndex2), true, *this);
   auto depth_conv_backin = CreateDepthwiseConv2DBackpropInput(graph, conv2d_backin, transpose);
