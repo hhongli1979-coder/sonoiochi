@@ -1,4 +1,6 @@
 import numpy as np
+import pandas
+
 import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
@@ -128,3 +130,90 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.mask(rows_index=index_numeric_indices,
                                                    columns_index=columns_numeric_indices)
         return mpd.DataFrame(frame)
+
+    @classmethod
+    def merge(cls, **kwargs):
+        left = kwargs.pop('left')
+        left_index = kwargs.get('left_index')
+        right_index = kwargs.get('right_index')
+        how = kwargs.get('how')
+        left_on = kwargs.get('left_on')
+
+        def sort_result(backend_frame, order='lex'):
+            pandas_frame = backend_frame.to_pandas()
+
+            if order == 'lex':
+                pandas_frame.sort_values(
+                    ignore_index=True,
+                    kind="mergesort",
+                    by=left_on,
+                    inplace=True
+                )
+            elif order == 'inner':
+                # TODO: Directly call left.loc when our Indexing module is ready
+                key = left.backend_frame.to_pandas().loc[:, left_on]
+                key.drop_duplicates(inplace=True)
+                key.reset_index(inplace=True, drop=True)
+                lkey = {v: k for k, v in key.to_dict().items()}
+                pandas_frame.sort_values(
+                    ignore_index=True,
+                    kind="mergesort",
+                    by=left_on,
+                    inplace=True,
+                    key=lambda x: x.map(lkey)
+                )
+            return pandas_frame
+
+        if left_index or right_index or how in ['outer', 'cross']:
+            return cls.default_to_pandas(left, cls.merge, **kwargs)
+
+        right = kwargs.pop('right')
+        sort = kwargs.pop('sort')
+
+        if how in ['left', 'inner']:
+            apply_func = ff.merge(right, **kwargs)
+            frame = left.backend_frame.apply_on_axis(apply_func, axis=1)
+        else:
+            apply_func = ff.merge(left, **kwargs)
+            frame = right.backend_frame.apply_on_axis(apply_func, axis=1)
+
+        if sort:
+            pandas_frame = sort_result(frame)
+        else:
+            if how == 'inner':
+                pandas_frame = sort_result(frame, order='inner')
+            else:
+                pandas_frame = frame.to_pandas()
+                pandas_frame.reset_index(inplace=True, drop=True)
+
+        return mpd.DataFrame(pandas_frame)
+
+    @classmethod
+    def create_backend_frame(cls, data):
+        frame = BaseIO.create_backend_frame(data)
+        return frame
+
+    @classmethod
+    def default_to_pandas(cls, df, func, *args, **kwargs):
+        pandas_df = df.backend_frame.to_pandas()
+        func_name = getattr(func, "__name__", str(func))
+
+        list_args = list(args)
+        for i, arg in enumerate(list_args):
+            if hasattr(arg, "backend_frame"):
+                list_args[i] = arg.backend_frame.to_pandas()
+        args = tuple(list_args)
+
+        for param_name, param in kwargs.items():
+            if hasattr(param, "backend_frame"):
+                kwargs[param_name] = param.backend_frame.to_pandas()
+
+        try:
+            result = getattr(pandas_df, func_name)(*args, **kwargs)
+        except AttributeError:
+            raise RuntimeError(f"{func_name} not supported")
+
+        if isinstance(result, pandas.DataFrame):
+            return mpd.DataFrame(result)
+        return result
+

@@ -10,10 +10,10 @@ from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 class DataFrame(object):
     def __init__(self, backend_frame=None):
-        if backend_frame is None:
-            self.backend_frame = BaseFrame.create()
-        else:
+        if isinstance(backend_frame, BaseFrame):
             self.backend_frame = backend_frame
+        else:
+            self.backend_frame = qc.create_backend_frame(backend_frame)
 
     @property
     def index(self):
@@ -334,3 +334,42 @@ class DataFrame(object):
             )
         output_dataframe = qc._getitem_column_array(self, columns=columns)
         return output_dataframe
+
+    def merge(
+        self,
+        right,
+        how='inner',
+        on=None,
+        left_on=None,
+        right_on=None,
+        left_index=False,
+        right_index=False,
+        sort=False,
+        suffixes=('_x', '_y'),
+        copy=True,
+        indicator=False,
+        validate=None
+    ):
+        # TODO: Support named Series
+        if not isinstance(right, DataFrame):
+            raise TypeError(f"Can only merge DataFrame objects, a {type(right)} was passed")
+
+        if how not in ['left', 'inner', 'outer', 'right', 'cross']:
+            raise TypeError(f"Unknown type of merge {how}, should be in {{'left', 'inner', 'outer', 'right', 'cross'}}")
+
+        return qc.merge(
+            left=self,
+            right=right,
+            how=how,
+            on=on,
+            left_on=left_on,
+            right_on=right_on,
+            left_index=left_index,
+            right_index=right_index,
+            sort=sort,
+            suffixes=suffixes,
+            copy=copy,
+            indicator=indicator,
+            validate=validate
+        )
+

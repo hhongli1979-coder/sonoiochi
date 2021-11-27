@@ -76,6 +76,26 @@ def test_gb():
     #TESTUTIL.compare(test_gb_cumsum)
     #TESTUTIL.compare(test_gb_median)
 
+def test_merge():
+
+    def test_merge_left(df):
+        left, right = df
+        return left.merge(right, how="left", left_on="lkey", right_on="rkey")
+    def test_merge_inner(df):
+        left, right = df
+        return left.merge(right, how="inner", left_on="lkey", right_on="rkey")
+    def test_merge_right(df):
+        left, right = df
+        return left.merge(right, how="right", left_on="lkey", right_on="rkey")
+    def test_merge_outer(df):
+        left, right = df
+        return left.merge(right, how="outer", left_on="lkey", right_on="rkey")
+
+    TESTUTIL.compare(test_merge_left, create_fn=TESTUTIL.create_df_merge)
+    TESTUTIL.compare(test_merge_inner, create_fn=TESTUTIL.create_df_merge)
+    TESTUTIL.compare(test_merge_right, create_fn=TESTUTIL.create_df_merge)
+    TESTUTIL.compare(test_merge_outer, create_fn=TESTUTIL.create_df_merge)
+
 
 if __name__ == "__main__":
     import argparse
@@ -95,3 +115,4 @@ if __name__ == "__main__":
     test_mean()
     test_fillna()
     test_gb()
+    test_merge()

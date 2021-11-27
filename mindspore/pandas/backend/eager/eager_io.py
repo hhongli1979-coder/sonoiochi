@@ -43,3 +43,20 @@ def from_numpy2(input_array):
         ]
     )
     return EagerFrame(output_partitions)
+
+
+def from_pandas(pandas_df):
+    partition = Partition(pandas_df, (0, 0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
+    output_frame = EagerFrame(np.array([[partition]]))  # single partition
+
+    # TODO: add code to figure out repartition shape
+    output_frame = output_frame.repartition(mpd.config.partition_shape)
+    return output_frame
+
+
+def create_backend_frame(data):
+    if isinstance(data, np.ndarray):
+        return from_numpy(data)
+    else:
+        pandas_df = pandas.DataFrame(data)
+        return from_pandas(pandas_df)

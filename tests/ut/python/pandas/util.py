@@ -54,6 +54,18 @@ class TestUtil:
         data = np.random.randint(min_val, max_val, size=(rows, columns))
         df = module.DataFrame(data)
         return df
+    def create_df_merge(self, module, rows=96, seed=921):
+        import random
+        random.seed(seed)
+        index = [f"row{i}" for i in range(50)] * 3
+        lkey = random.sample(index, k=rows)
+        rkey = random.sample(index, k=rows)
+        pdf1 = pd.DataFrame({'lkey': lkey,
+                             'value': range(rows)})
+        pdf2 = pd.DataFrame({'rkey': rkey,
+                             'value': range(rows)})
+        df = (module.DataFrame(pdf1), module.DataFrame(pdf2))
+        return df
 
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
