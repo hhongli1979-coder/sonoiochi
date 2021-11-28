@@ -90,7 +90,7 @@ const std::vector<AbstractBasePtr> &input_args) {
     std::vector<int64_t> out_shape;
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
-    for (int64_t i = 0; i < rank; i++) {
+    for (int64_t i = 0; i < rank-2; i++) {
       infer_shape_min.push_back(input_min_shape[i]);
       infer_shape_max.push_back(input_max_shape[i]);
     }
