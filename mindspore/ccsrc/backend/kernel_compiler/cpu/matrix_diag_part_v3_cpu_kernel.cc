@@ -49,13 +49,17 @@ void MatrixDiagPartV3CPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
 
-  align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
-  if(!(align == "" || align == "RIGHT_LEFT" || align == "RIGHT_RIGHT" ||
-		align == "LEFT_LEFT" || align == "LEFT_RIGHT")){
-    MS_LOG(EXCEPTION) <<"Attr 'align' of 'MatrixDiagPartV3' is not in: 'LEFT_RIGHT', "
-	                    "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
+  if (AnfAlgo::HasNodeAttr("align", kernel_node)) {
+    align = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
+    if(!(align == "" || align == "RIGHT_LEFT" || align == "RIGHT_RIGHT" ||
+		 align == "LEFT_LEFT" || align == "LEFT_RIGHT")){
+      MS_LOG(EXCEPTION) <<"Attr 'align' of 'MatrixDiagPartV3' is not in: 'LEFT_RIGHT', "
+	                      "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
+    }
+    if (align == "") align = "RIGHT_LEFT";
+  } else{
+    align = "RIGHT_LEFT";
   }
-  if (align == "") align = "RIGHT_LEFT";
 
   auto padding_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 2);
   input_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);

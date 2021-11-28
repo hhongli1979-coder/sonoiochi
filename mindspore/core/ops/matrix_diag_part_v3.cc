@@ -48,7 +48,7 @@ const std::vector<AbstractBasePtr> &input_args) {
   CheckAndConvertUtils::CheckInteger("x_rank", rank, kGreaterEqual, 2, prim_name);
 
   if (input_args[1]->isa<abstract::AbstractTensor>()) {
-    if(input_args[1]->isa<tensor::Tensor>()){
+    if(input_args[1]->BuildValue()->isa<tensor::Tensor>()){
       auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(k);
       auto k_value_ptr = k->BuildValue();
