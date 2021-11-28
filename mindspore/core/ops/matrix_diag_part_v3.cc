@@ -86,6 +86,7 @@ const std::vector<AbstractBasePtr> &input_args) {
     }
 
     std::vector<int64_t> out_shape;
+    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
     out_shape.push_back(-2);
     return std::make_shared<abstract::Shape>(out_shape);
 
