@@ -32,16 +32,8 @@ class GPUTensorArray : public TensorArray {
       : TensorArray(name, dtype, shapes) {}
   ~GPUTensorArray() override = default;
 
-  // Check the dtype and shape of the input data. Used in Write().
-  bool CheckValue(const TypeId &dtype, const std::vector<size_t> &shape);
-  // Check the index in valid range. Used in Read().
-  bool CheckReadIndexLogical(const int64_t index);
-
   // Add tensor to the TensorArray and increase the size.
   bool Write(const int64_t index, const mindspore::kernel::AddressPtr &dev_value) override;
-
-  // Function Read() can get the tensors in the scope of tensors_.
-  mindspore::kernel::AddressPtr Read(const int64_t index) override;
 
   // FreeTensorArray() will free the memory in TensorArray.
   void Free() override;
