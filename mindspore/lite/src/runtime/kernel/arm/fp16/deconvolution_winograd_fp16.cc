@@ -155,13 +155,13 @@ int DeConvWinogradFp16CPUKernel::InitParameter() {
         return RET_NULL_PTR;
       }
       unit.tmp_buffer_ = malloc(deconv_param_->thread_num_ * unit.winograd_.kh_ * unit.winograd_.kw_ *
-                                deconv_param_->oc_div_ * DECONV_WINOGRAD_DEFAULT_TILE * C4NUM * sizeof(float16_t));
+                                deconv_param_->oc_div_ * DECONV_WINOGRAD_DEFAULT_TILE * C8NUM * sizeof(float16_t));
       if (unit.tmp_buffer_ == nullptr) {
         return RET_NULL_PTR;
       }
     } else {
       unit.tmp_buffer_ = malloc(deconv_param_->thread_num_ * deconv_param_->oc_div_ * unit.w_size_ * unit.h_size_ *
-                                DECONV_WINOGRAD_DEFAULT_TILE * C4NUM * sizeof(float16_t));
+                                DECONV_WINOGRAD_DEFAULT_TILE * C8NUM * sizeof(float16_t));
       if (unit.tmp_buffer_ == nullptr) {
         return RET_NULL_PTR;
       }
@@ -176,7 +176,7 @@ int DeConvWinogradFp16CPUKernel::DoDeconv(int task_id) {
     float16_t *tile_in = tile_input_ + task_id * DECONV_WINOGRAD_DEFAULT_UNIT * DECONV_WINOGRAD_DEFAULT_UNIT *
                                          DECONV_WINOGRAD_DEFAULT_TILE * deconv_param_->ic_up_;
     int size = deconv_param_->out_tile_w_ * deconv_param_->out_tile_h_ * DECONV_WINOGRAD_DEFAULT_TILE *
-               deconv_param_->oc_div_ * C4NUM;
+               deconv_param_->oc_div_ * C8NUM;
     float16_t *tile_out = tile_output_ + task_id * size;
     memset(tile_out, 0, size * sizeof(float16_t));
 
@@ -186,12 +186,12 @@ int DeConvWinogradFp16CPUKernel::DoDeconv(int task_id) {
 
     DeconvWgFp16(nhwc_input_, tile_in, tile_out, start_index, calculate_count, conv_param_, deconv_param_, task_id);
 
-    std::unique_lock<std::mutex> merge_lock(nc4hw4_mutex_);
-    nc4hw4_cond_var_.wait(merge_lock, [&] { return tile_index == completed_index_ + 1; });
+    std::unique_lock<std::mutex> merge_lock(nc8hw8_mutex_);
+    nc8hw8_cond_var_.wait(merge_lock, [&] { return tile_index == completed_index_ + 1; });
 
-    DeconvWgPostFp16(tile_out, nc4hw4_output_, conv_param_, deconv_param_, calculate_count, tile_index);
+    DeconvWgPostFp16(tile_out, nc8hw8_output_, conv_param_, deconv_param_, calculate_count, tile_index);
     completed_index_++;
-    nc4hw4_cond_var_.notify_all();
+    nc8hw8_cond_var_.notify_all();
   }
   return RET_OK;
 }
@@ -203,10 +203,10 @@ int DeConvWinogradFp16CPUKernel::DeDeconvPost(int task_id) {
     return RET_OK;
   }
 
-  PostConvFuncFp16C4(nc4hw4_output_ + task_id * thread_stride_hw_ * C4NUM,
-                     nhwc_output_ + task_id * thread_stride_hw_ * conv_param_->output_channel_,
-                     reinterpret_cast<float16_t *>(bias_data_), conv_param_->output_channel_, current_plane,
-                     deconv_param_->output_plane_, conv_param_->act_type_);
+  WinogradPostConvFuncFp16C8(nc8hw8_output_ + task_id * thread_stride_hw_ * C8NUM,
+                             nhwc_output_ + task_id * thread_stride_hw_ * conv_param_->output_channel_,
+                             reinterpret_cast<float16_t *>(bias_data_), conv_param_->output_channel_, current_plane,
+                             deconv_param_->output_plane_, conv_param_->act_type_);
   return RET_OK;
 }
 
@@ -241,10 +241,10 @@ int DeConvWinogradFp16CPUKernel::InitComputeParam() {
   conv_param_->kernel_h_ = weight_tensor->Height();
 
   deconv_param_->kernel_plane_ = conv_param_->kernel_w_ * conv_param_->kernel_h_;
-  deconv_param_->ic_div_ = UP_DIV(conv_param_->input_channel_, C4NUM);
-  deconv_param_->oc_div_ = UP_DIV(conv_param_->output_channel_, C4NUM);
-  deconv_param_->ic_up_ = deconv_param_->ic_div_ * C4NUM;
-  deconv_param_->oc_up_ = deconv_param_->oc_div_ * C4NUM;
+  deconv_param_->ic_div_ = UP_DIV(conv_param_->input_channel_, C8NUM);
+  deconv_param_->oc_div_ = UP_DIV(conv_param_->output_channel_, C8NUM);
+  deconv_param_->ic_up_ = deconv_param_->ic_div_ * C8NUM;
+  deconv_param_->oc_up_ = deconv_param_->oc_div_ * C8NUM;
 
   deconv_param_->compute_size_ = 0;
   for (int si_h = 0; si_h < conv_param_->stride_h_; si_h++) {
@@ -419,9 +419,9 @@ int DeConvWinogradFp16CPUKernel::Prepare() {
 
 int DeConvWinogradFp16CPUKernel::InitRunBuf() {
   int size = deconv_param_->oc_up_ * deconv_param_->output_plane_;
-  nc4hw4_output_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(size * sizeof(float16_t)));
-  if (nc4hw4_output_ == nullptr) {
-    MS_LOG(ERROR) << "de conv wg Malloc nc4hw4_output_ error!";
+  nc8hw8_output_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(size * sizeof(float16_t)));
+  if (nc8hw8_output_ == nullptr) {
+    MS_LOG(ERROR) << "de conv wg Malloc nc8hw8_output_ error!";
     return RET_MEMORY_FAILED;
   }
 
@@ -436,9 +436,9 @@ int DeConvWinogradFp16CPUKernel::InitRunBuf() {
 }
 
 void DeConvWinogradFp16CPUKernel::FreeRunBuf() {
-  if (nc4hw4_output_ != nullptr) {
-    ctx_->allocator->Free(nc4hw4_output_);
-    nc4hw4_output_ = nullptr;
+  if (nc8hw8_output_ != nullptr) {
+    ctx_->allocator->Free(nc8hw8_output_);
+    nc8hw8_output_ = nullptr;
   }
 
   if (tile_output_ != nullptr) {
@@ -484,7 +484,7 @@ int DeConvWinogradFp16CPUKernel::Run() {
     nhwc_input_ = input_ptr + batch_index * deconv_param_->input_plane_ * conv_param_->input_channel_;
     nhwc_output_ = output_ptr + batch_index * deconv_param_->output_plane_ * conv_param_->output_channel_;
 
-    ::memset(nc4hw4_output_, 0, deconv_param_->output_plane_ * deconv_param_->oc_div_ * C4NUM * sizeof(float16_t));
+    ::memset(nc8hw8_output_, 0, deconv_param_->output_plane_ * deconv_param_->oc_div_ * C8NUM * sizeof(float16_t));
     completed_index_ = -1;
     auto ret = ParallelLaunch(this->ms_context_, DeConvWgFp16Run, this, deconv_param_->thread_num_);
     if (ret != RET_OK) {

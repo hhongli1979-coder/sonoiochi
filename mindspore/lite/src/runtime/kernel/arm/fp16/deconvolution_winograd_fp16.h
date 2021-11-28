@@ -49,12 +49,12 @@ class DeConvWinogradFp16CPUKernel : public ConvolutionBaseCPUKernel {
   void FreeRunBuf();
 
   DeConvParam *deconv_param_ = nullptr;
-  std::mutex nc4hw4_mutex_;
-  std::condition_variable nc4hw4_cond_var_;
+  std::mutex nc8hw8_mutex_;
+  std::condition_variable nc8hw8_cond_var_;
   int completed_index_ = -1;
   float16_t *nhwc_input_ = nullptr;
   float16_t *nhwc_output_ = nullptr;
-  float16_t *nc4hw4_output_ = nullptr;
+  float16_t *nc8hw8_output_ = nullptr;
   float16_t *tile_input_ = nullptr;
   float16_t *tile_output_ = nullptr;
   int thread_num_hw_ = 0;
