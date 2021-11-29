@@ -37,7 +37,6 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
-  const int64_t zero = 1;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
@@ -88,6 +87,9 @@ const std::vector<AbstractBasePtr> &input_args) {
     auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
     auto input_min_shape = shape_ptr->min_shape();
     auto input_max_shape = shape_ptr->max_shape();
+    auto tmp =  input_min_shape.size();
+    CheckAndConvertUtils::CheckInteger("tmp", SizeToLong(tmp), kEqual, rank, prim_name);
+
 
     std::vector<int64_t> out_shape;
     std::vector<int64_t> infer_shape_min;
@@ -102,34 +104,8 @@ const std::vector<AbstractBasePtr> &input_args) {
     infer_shape_min.push_back(0);
     infer_shape_max.push_back(MAX_LEN);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
-
-  } else if(input_args[1]->isa<abstract::AbstractTuple>()){
-    auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(k);
-    auto k_value_ptr = k->BuildValue();
-    MS_EXCEPTION_IF_NULL(k_value_ptr);
-    auto k_val = GetValue<std::vector<int64_t>>(k_value_ptr);
-    size_t k_val_size = k_val.size();
-
-    std::vector<int64_t> out_shape;
-    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-
-    int64_t max_diag_len = 0;
-
-    if(k_val_size == 1 || k_val[0] == k_val[1])
-    {
-      max_diag_len = std::min(row + std::min(k_val[0], zero), col + std::min(-k_val[0], zero));
-      out_shape.push_back(max_diag_len);
-    }
-    else
-    {
-      max_diag_len = std::min(row + std::min(k_val[1], zero), col + std::min(-k_val[0], zero));
-      out_shape.push_back(k_val[1]-k_val[0]+1);
-      out_shape.push_back(max_diag_len);
-    }
-    return std::make_shared<abstract::Shape>(out_shape);
   }
-  MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor or tuple.";
+  MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor.";
 }
 
 TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
