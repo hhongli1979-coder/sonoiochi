@@ -29,6 +29,11 @@
 #include "include/api/cell.h"
 #include "include/api/cfg.h"
 #include "include/api/dual_abi_helper.h"
+#ifdef ENABLE_OPENGL_TEXTURE
+#include "EGL/egl.h"
+#include "GLES3/gl3.h"
+#include "GLES3/gl32.h"
+#endif
 
 namespace mindspore {
 class ModelImpl;
@@ -181,12 +186,25 @@ class MS_API Model {
   /// \return The vector of output MSTensor.
   inline std::vector<MSTensor> GetOutputsByNodeName(const std::string &node_name);
 
+#ifdef ENABLE_OPENGL_TEXTURE
+  /// \brief Bind GLTexture2D object to cl Memory.
+  ///
+  /// \param[in] inputGlTexture The input GLTexture id for Model.
+  /// \param[in] outputGLTexture The output GLTexture id for Model.
+  ///
+  /// \return Status of operation.
+
+  Status BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                               std::map<std::string, GLuint> *outputGLTexture);
+#endif
+
   /// \brief Inference model.
   ///
   /// \param[in] device_type Device type，options are kGPU, kAscend910, etc.
   /// \param[in] model_type The type of model file, options are ModelType::kMindIR, ModelType::kOM.
   ///
   /// \return Is supported or not.
+
   static bool CheckModelSupport(enum DeviceType device_type, ModelType model_type);
 
   Status SetTrainMode(bool train);
@@ -254,9 +272,7 @@ std::vector<MSTensor> Model::GetOutputsByNodeName(const std::string &node_name) 
   return GetOutputsByNodeName(StringToChar(node_name));
 }
 
-Status Model::LoadConfig(const std::string &config_path) {
-  return LoadConfig(StringToChar(config_path));
-}
+Status Model::LoadConfig(const std::string &config_path) { return LoadConfig(StringToChar(config_path)); }
 
 Status Model::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
   std::pair<std::vector<char>, std::vector<char>> config_pair = {StringToChar(config.first),
