@@ -90,8 +90,8 @@ const std::vector<AbstractBasePtr> &input_args) {
     auto input_max_shape = shape_ptr->max_shape();
 
     std::vector<int64_t> out_shape;
-    ShapeVector infer_shape_min;
-    ShapeVector infer_shape_max;
+    std::vector<int64_t> infer_shape_min;
+    std::vector<int64_t> infer_shape_max;
     (void)out_shape.insert(infer_shape_min.end(), input_min_shape.begin(), input_min_shape.end()-2);
     (void)out_shape.insert(infer_shape_max.end(), input_max_shape.begin(), input_max_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
