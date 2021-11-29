@@ -179,6 +179,7 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     # Run on gpu
     echo "start Run gpu ..."
     Run_gpu
+    Print_Benchmark_Result $run_benchmark_result_file
     Run_gpu_status=$?
     # Run_gpu_PID=$!
     # sleep 1
