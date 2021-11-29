@@ -595,6 +595,7 @@ inline const PrimitivePtr kPrimIgammac = std::make_shared<Primitive>("Igammac");
 inline const PrimitivePtr kPrimIgammaGradA = std::make_shared<Primitive>("IgammaGradA");
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
+inline const PrimitivePtr kPrimUnroll = std::make_shared<Primitive>("Unroll");
 inline const PrimitivePtr kPrimSwitch = std::make_shared<Primitive>("Switch");
 inline const PrimitivePtr kPrimSwitchLayer = std::make_shared<Primitive>("switch_layer");
 inline const PrimitivePtr kPrimAssign = std::make_shared<Primitive>("Assign");
