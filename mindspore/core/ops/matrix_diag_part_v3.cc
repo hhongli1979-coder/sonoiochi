@@ -85,10 +85,24 @@ const std::vector<AbstractBasePtr> &input_args) {
       return std::make_shared<abstract::Shape>(out_shape);
     }
 
+    auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+    auto input_min_shape = shape_ptr->min_shape();
+    auto input_max_shape = shape_ptr->max_shape();
+
     std::vector<int64_t> out_shape;
+    ShapeVector infer_shape_min;
+    ShapeVector infer_shape_max;
+    (void)out_shape.insert(infer_shape_min.end(), input_min_shape.begin(), input_min_shape.end()-2);
+    (void)out_shape.insert(infer_shape_max.end(), input_max_shape.begin(), input_max_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-    out_shape.push_back(-2);
-    return std::make_shared<abstract::Shape>(out_shape);
+    out_shape.push_back(-1);
+    out_shape.push_back(-1);
+    infer_shape_min.push_back(0);
+    infer_shape_max.push_back(MAX_LEN);
+    infer_shape_min.push_back(0);
+    infer_shape_max.push_back(MAX_LEN);
+    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+
 
   } else if(input_args[1]->isa<abstract::AbstractTuple>()){
     auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
