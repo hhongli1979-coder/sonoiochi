@@ -20,12 +20,14 @@
 #include <array>
 #include <cmath>
 #include <iostream>
-#include <limits>
 #include <map>
 #include <string>
 #include <tuple>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#define VALUE 1
+#define DERIVATIVE 2
+#define SAMPLE_DERIVATIVE 3
 namespace mindspore {
 constexpr size_t kInputNum = 2;
 constexpr size_t kOutputNum = 1;
@@ -40,18 +42,22 @@ class IgammaGradACPUKernel : public CPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
-
+ private:
+  std::vector<size_t> a_shape;
+  std::vector<size_t> x_shape;
+  std::vector<size_t> z_shape;
+  CNodeWeakPtr node_wpt_;
 };
 
-MS_REG_CPU_KERNEL_T_S(
+MS_REG_CPU_KERNEL_T(
   IgammaGradA,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  IgammaGradACPUKernel, float32, float32);
+  IgammaGradACPUKernel, float);
 
-MS_REG_CPU_KERNEL_T_S(
+MS_REG_CPU_KERNEL_T(
   IgammaGradA,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  IgammaGradACPUKernel, float32, float32);
+  IgammaGradACPUKernel, double);
 
 }  // namespace kernel
 }  // namespace mindspore
