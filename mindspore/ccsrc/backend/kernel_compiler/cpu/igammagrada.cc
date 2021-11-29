@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/igamma.h"
+#include "backend/kernel_compiler/cpu/igammagrada.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace {
@@ -408,53 +408,6 @@ T IgammaSingle(const T &a, const T &x) {
 }
 
 template <typename T>
-void Igamma(T *a, T *x, T *output, int size) {
-  for (int i = 0; i < size; i++) {
-    *(output + i) = IgammaSingle<T>(*(a + i), *(x + i));
-  }
-}
-
-template <typename T>
-T IgammacSingle(const T &a, const T &x) {
-  T out_of_range = (x <= 0) || (a <= 0);
-  T use_igamma = (x < 1) || (x < a);
-  T ax = a * std::log(x) - x - Lgamma<double>(a);
-  T underflow = (ax < -std::log(std::numeric_limits<T>::max()));
-
-  T enabled = !(out_of_range || underflow);
-
-  ax = std::exp(ax);
-  T output = use_igamma
-                 ? 1 - IgammaSeries<T>(ax, x, a, (enabled && use_igamma), VALUE)
-                 : IgammacContinuedFraction<T>(ax, x, a, enabled && !use_igamma,
-                                               VALUE);
-
-  output = out_of_range ? 1 : output;
-
-  output = x < 0 || a <= 0 || std::isnan(x) || (std::isinf(x) && (x > 0)) ||
-                   std::isnan(a)
-               ? std::numeric_limits<T>::quiet_NaN()
-               : output;
-  output = std::isinf(x) && x > 0 && a > 0 ? 0 : output;
-
-  return output;
-}
-
-template <typename T>
-void Igammac(T *a, T *x, T *output, int size) {
-  for (int i = 0; i < size; i++) {
-    *(output + i) = IgammacSingle<T>(*(a + i), *(x + 1));
-  }
-}
-
-template <typename T>
-void IgammaGradA(T *a, T *x, T *output, int size) {
-  for (int i = 0; i < size; i++) {
-    *(output + i) = IgammaGradASingle<T>(*(a + i), *(x + i));
-  }
-}
-
-template <typename T>
 T IgammaGradASingle(const T &a, const T &x) {
   T is_nan = std::isnan(a) || std::isnan(x);
   T x_is_zero = (x == 0);
@@ -482,13 +435,20 @@ T IgammaGradASingle(const T &a, const T &x) {
 }
 
 template <typename T>
-void IgammaGradACPUKernel<I, O>::InitKernel(const CNodePtr &kernel_node) {
+void IgammaGradA(T *a, T *x, T *output, int size) {
+  for (int i = 0; i < size; i++) {
+    *(output + i) = IgammaGradASingle<T>(*(a + i), *(x + i));
+  }
+}
+
+template <typename T>
+void IgammaGradACPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   node_wpt_ = kernel_node;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
-  auto a_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
+  a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  z_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   CHECK_KERNEL_INPUTS_NUM(input_num, kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(output_num, kOutputNum, kernel_name_);
@@ -504,7 +464,7 @@ bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   int64_t data_num = get_element_num(z_shape);
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
   BroadcastIterator iter(a_shape, x_shape, output_shape);
-  auto shard_igamma = [&](size_t start, size_t end) {
+  auto shard_igammagrada = [&](size_t start, size_t end) {
     iter.SetPos(start);  
     auto cur_output = z_data_addr + start;
     for (size_t i = start; i < end; i++) {
@@ -515,6 +475,7 @@ bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
       iter.GenNextPos();
     }
   };
+  ParallelLaunchAutoSearch(shard_igammagrada, data_num, this, &parallel_search_info_);
   return true;
 }
 }  // namespace kernel
