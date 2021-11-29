@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 100000;
+const int64_t MAX_LEN = 100;
 abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -60,6 +60,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
       int k_val_size =
         std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
+      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", k_val_size, kIncludeBoth, {com_num3, 2}, prim_name);
 
       std::vector<int64_t> out_shape;
       (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
@@ -88,8 +89,8 @@ const std::vector<AbstractBasePtr> &input_args) {
     auto input_max_shape = shape_ptr->max_shape();
 
     std::vector<int64_t> out_shape;
-    ShapeVector infer_shape_min;
-    ShapeVector infer_shape_max;
+    std::vector<int64_t> infer_shape_min;
+    std::vector<int64_t> infer_shape_max;
     (void)out_shape.insert(infer_shape_min.end(), input_min_shape.begin(), input_min_shape.end()-2);
     (void)out_shape.insert(infer_shape_max.end(), input_max_shape.begin(), input_max_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
@@ -100,7 +101,6 @@ const std::vector<AbstractBasePtr> &input_args) {
     infer_shape_min.push_back(0);
     infer_shape_max.push_back(MAX_LEN);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
-
   }
   MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor.";
 }
