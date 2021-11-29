@@ -39,34 +39,25 @@ constexpr auto kRejectedClientNum = "rejectedClientNum";
 constexpr auto kMetricsAuc = "metricsAuc";
 constexpr auto kMetricsLoss = "metricsLoss";
 constexpr auto kIterExecutionTime = "iterationExecutionTime";
+constexpr auto kMetrics = "metrics";
 
 const std::map<InstanceState, std::string> kInstanceStateName = {
   {InstanceState::kRunning, "running"}, {InstanceState::kDisable, "disable"}, {InstanceState::kFinish, "finish"}};
 
-template <typename T>
-inline T JsonGetKeyWithException(const nlohmann::json &json, const std::string &key) {
-  if (!json.contains(key)) {
-    MS_LOG(EXCEPTION) << "The key " << key << "does not exist in json " << json.dump();
-  }
-  return json[key].get<T>();
-}
-
-constexpr auto kMetrics = "metrics";
-
 class IterationMetrics {
  public:
   explicit IterationMetrics(const std::string &config_file)
-      : config_file_path_(config_file),
-        config_(nullptr),
-        fl_name_(""),
-        fl_iteration_num_(0),
-        cur_iteration_num_(0),
-        instance_state_(InstanceState::kFinish),
-        loss_(0.0),
-        accuracy_(0.0),
-        joined_client_num_(0),
-        rejected_client_num_(0),
-        iteration_time_cost_(0) {}
+    : config_file_path_(config_file),
+      config_(nullptr),
+      fl_name_(""),
+      fl_iteration_num_(0),
+      cur_iteration_num_(0),
+      instance_state_(InstanceState::kFinish),
+      loss_(0.0),
+      accuracy_(0.0),
+      joined_client_num_(0),
+      rejected_client_num_(0),
+      iteration_time_cost_(0) {}
   ~IterationMetrics() = default;
 
   bool Initialize();

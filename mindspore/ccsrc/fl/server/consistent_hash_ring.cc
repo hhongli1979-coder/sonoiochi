@@ -23,10 +23,10 @@ bool ConsistentHashRing::Insert(uint32_t rank) {
   for (uint32_t i = 0; i < virtual_node_num_; i++) {
     std::string physical_node_hash_key = std::to_string(rank) + "#" + std::to_string(i);
     size_t hash_value = std::hash<std::string>()(physical_node_hash_key);
-    MS_LOG(DEBUG) << "Insert virtual node " << physical_node_hash_key << " for node " << rank << ", hash value is "
-                  << hash_value;
+    MS_LOG(DEBUG) << "Insert virtual node " << physical_node_hash_key << " for node " << rank
+                  <<", hash value is " << hash_value;
     if (ring_.count(hash_value) != 0) {
-      MS_LOG(INFO) << "Virtual node " << physical_node_hash_key << " is already mapped to the ring.";
+      MS_LOG(WARNING) << "Virtual node " << physical_node_hash_key << " is already mapped to the ring.";
       continue;
     }
     ring_[hash_value] = rank;
@@ -37,7 +37,7 @@ bool ConsistentHashRing::Insert(uint32_t rank) {
 bool ConsistentHashRing::Erase(uint32_t rank) {
   for (auto iterator = ring_.begin(); iterator != ring_.end();) {
     if (iterator->second == rank) {
-      iterator = ring_.erase(iterator);
+      (void)ring_.erase(iterator++);
     } else {
       ++iterator;
     }
