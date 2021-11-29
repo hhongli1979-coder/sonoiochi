@@ -30,14 +30,13 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 1000000;
+const int64_t MAX_LEN = 100000;
 abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
-  const int64_t zero = 0;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
@@ -84,16 +83,17 @@ const std::vector<AbstractBasePtr> &input_args) {
 
       return std::make_shared<abstract::Shape>(out_shape);
     }
-
     auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
     auto input_min_shape = shape_ptr->min_shape();
     auto input_max_shape = shape_ptr->max_shape();
 
     std::vector<int64_t> out_shape;
-    std::vector<int64_t> infer_shape_min;
-    std::vector<int64_t> infer_shape_max;
-    (void)out_shape.insert(infer_shape_min.end(), input_min_shape.begin(), input_min_shape.end()-2);
-    (void)out_shape.insert(infer_shape_max.end(), input_max_shape.begin(), input_max_shape.end()-2);
+    ShapeVector infer_shape_min;
+    ShapeVector infer_shape_max;
+    for (int64_t i = 0; i < rank-2; i++) {
+      infer_shape_min.push_back(input_min_shape[i]);
+      infer_shape_max.push_back(input_max_shape[i]);
+    }
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
     out_shape.push_back(-1);
     out_shape.push_back(-1);
@@ -103,34 +103,8 @@ const std::vector<AbstractBasePtr> &input_args) {
     infer_shape_max.push_back(MAX_LEN);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
 
-
-  } else if(input_args[1]->isa<abstract::AbstractTuple>()){
-    auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(k);
-    auto k_value_ptr = k->BuildValue();
-    MS_EXCEPTION_IF_NULL(k_value_ptr);
-    auto k_val = GetValue<std::vector<int64_t>>(k_value_ptr);
-    size_t k_val_size = k_val.size();
-
-    std::vector<int64_t> out_shape;
-    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-
-    int64_t max_diag_len = 0;
-
-    if(k_val_size == 1 || k_val[0] == k_val[1])
-    {
-      max_diag_len = std::min(row + std::min(k_val[0], zero), col + std::min(-k_val[0], zero));
-      out_shape.push_back(max_diag_len);
-    }
-    else
-    {
-      max_diag_len = std::min(row + std::min(k_val[1], zero), col + std::min(-k_val[0], zero));
-      out_shape.push_back(k_val[1]-k_val[0]+1);
-      out_shape.push_back(max_diag_len);
-    }
-    return std::make_shared<abstract::Shape>(out_shape);
   }
-  MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor or tuple.";
+  MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor.";
 }
 
 TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
