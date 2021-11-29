@@ -89,6 +89,26 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_device_num()
 
+    def set_fusion_threshold_mb(self, fusion_threshold):
+        """
+        Set fusion threshold for auto parallel.
+
+        Args:
+            fusion_threshold (int): The fusion threshold.
+
+        Raises:
+            ValueError: If the fusion threshold is not in [0, +inf].
+        """
+        self.check_context_handle()
+        if fusion_threshold < 0:
+            raise ValueError("fusion threshold must be larger than 0, but got {}".format(fusion_threshold))
+        self._context_handle.set_fusion_threshold_mb(fusion_threshold)
+
+    def fusion_threshold_mb(self):
+        """Get device num."""
+        self.check_context_handle()
+        return self._context_handle.fusion_threshold_mb()
+
     def set_global_rank(self, global_rank):
         """
         Set global rank for auto parallel.
@@ -690,6 +710,7 @@ _set_auto_parallel_context_func_map = {
     "communi_parallel_mode": auto_parallel_context().set_communi_parallel_mode,
     "optimizer_weight_shard_size": auto_parallel_context().set_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save,
+    "fusion_threshold": auto_parallel_context().set_fusion_threshold_mb,
     "enable_alltoall": auto_parallel_context().set_enable_alltoall}
 
 
@@ -713,7 +734,8 @@ _get_auto_parallel_context_func_map = {
     "communi_parallel_mode": auto_parallel_context().get_communi_parallel_mode,
     "optimizer_weight_shard_size": auto_parallel_context().get_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
-    "enable_alltoall": auto_parallel_context().get_enable_alltoall}
+    "enable_alltoall": auto_parallel_context().get_enable_alltoall,
+    "fusion_threshold": auto_parallel_context().fusion_threshold_mb}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
@@ -722,7 +744,8 @@ _get_auto_parallel_context_func_map = {
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  grad_accumulation_step=int, all_reduce_fusion_config=list, group_ckpt_save_file=str,
                  communi_parallel_mode=str, optimizer_weight_shard_size=int,
-                 optimizer_weight_shard_aggregated_save=bool, enable_alltoall=bool)
+                 optimizer_weight_shard_aggregated_save=bool, enable_alltoall=bool,
+                 fusion_threshold=int)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -793,6 +816,7 @@ def _set_auto_parallel_context(**kwargs):
                                     search the desired strategies. Default: False.
         enable_alltoall (bool): Set the value of enabling AllToAll. If False, AllGather and Split are used to
                                 circumvent AllToAll. Default: False.
+        fusion_threshold (int): Set the allreduce threshold.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -839,5 +863,6 @@ def _reset_auto_parallel_context():
     - search_mode: dynamic_programming
     - pipeline_stages: 0
     - gradient_accumulation_shard: True
+    - fusion_threshold: 0
     """
     auto_parallel_context().reset()
