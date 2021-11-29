@@ -81,6 +81,24 @@ def get_bprop_index_lerp(self):
     return bprop
 
 
+@bprop_getters.register(P.SparseReduceSum)
+def get_bprop_sparse_reduce_sum(self):
+    """Grad definition for `SparseReduceSum` operation."""
+    reshape = P.Reshape()
+    cast = P.Cast()
+    dtype = P.DType()
+    gather_nd = P.GatherNd()
+
+    def bprop(x_indices, x_values, x_shape, reduction_axes, out, dout):
+        output_shape_kept_dims = reduced_shape(x_shape, reduction_axes)
+        out_grad_reshaped = reshape(dout, output_shape_kept_dims)
+        scale = div(x_shape  cast(output_shape_kept_dims, dtype(x_shape)))
+        return zeros_like(x_indices), gather_nd(out_grad_reshaped, div(x_indices, scale)),
+               zeros_like(x_shape), zeros_like(reduction_axes)
+
+    return bprop
+
+
 @bprop_getters.register(P.LpNorm)
 def get_bprop_lp_norm(self):
     """Grad definition for `LpNorm` operation."""
