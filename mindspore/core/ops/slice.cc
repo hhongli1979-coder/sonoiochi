@@ -27,70 +27,135 @@
 namespace mindspore {
 namespace ops {
 namespace {
+
+// Define the operator output Shape inference function in the anonymous space
 abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 3, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
-  auto input_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
-  std::vector<std::vector<int64_t>> input_values;
-  // get begin and size value
-  for (size_t i = 1; i <= 2; ++i) {
-    std::vector<int64_t> tmp_input;
-    auto input_value = input_args[i]->BuildValue();
-    if (input_value->isa<tensor::Tensor>()) {
-      tmp_input = CheckAndConvertUtils::CheckTensorIntValue("slice args value", input_value, prim_name);
+
+  // 1. Check whether the number of input parameters is greater than or equal to 3
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           prim_name);
+
+  // 2. Get the input shapes pointer
+  // Convert the input shape_values of to C++ basic type
+  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+  auto x_shape_v = x_shape->shape();
+
+  auto begin = input_args[1]->cast<abstract::AbstractTuplePtr>();
+  auto size = input_args[2]->cast<abstract::AbstractTuplePtr>();
+
+  auto begin_v = GetValue<ShapeVector>(begin->BuildValue());
+  auto size_v = GetValue<ShapeVector>(size->BuildValue());
+
+  if (begin_v.empty() || size_v.empty()) {
+    ShapeVector output_shape, max_shape, min_shape;
+    if (size_v.empty()) {
     } else {
-      tmp_input = CheckAndConvertUtils::CheckAttrTupleInt("slice args value", input_value, prim_name);
+      int64_t size_shp_len = size_v.size();
+      for (int64_t i = 0; i < size_shp_len; i++) {
+        output_shape.push_back(-1);
+      }
+      ShapeVector x_max_shape = x_shape->max_shape();
+      ShapeVector x_min_shape = x_shape->min_shape();
+      if (!x_max_shape.empty()) {
+        x_max_shape = x_max_shape;
+        x_min_shape = x_min_shape;
+      } else {
+        x_max_shape = x_shape_v;
+        x_min_shape = x_shape_v;
+      }
+      return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
     }
-    (void)input_values.emplace_back(tmp_input);
   }
 
-  auto begin_v = input_values[0];
-  auto size_v = input_values[1];
-  auto rank = input_shape.size();
-  if (begin_v.size() != rank || size_v.size() != rank) {
-    MS_LOG(EXCEPTION) << "For Slice, the shape of input|begin|size must be equal.";
+  // 2. Check whether the entered begin_v and size_v are None, if they are None, an error will be reported
+  MS_EXCEPTION_IF_NULL(input_args[1]->BuildValue());
+  MS_EXCEPTION_IF_NULL(input_args[2]->BuildValue());
+
+  // 3. Check if the parameter is tuple or list.
+  if (!input_args[1]->isa<abstract::AbstractTuple>() && !input_args[1]->isa<abstract::AbstractList>()) {
+    MS_EXCEPTION(TypeError) << "For `Slice`, the type of `input begin` should be one of ['tuple', 'list'].";
+  }
+  if (!input_args[2]->isa<abstract::AbstractTuple>() && !input_args[2]->isa<abstract::AbstractList>()) {
+    MS_EXCEPTION(TypeError) << "For `Slice`, the type of `input size` should be one of ['tuple', 'list'].";
   }
 
-  for (size_t i = 0; i < size_v.size(); ++i) {
-    if (size_v[i] == -1) {
-      size_v[i] = input_shape[i] - begin_v[i];
-    }
+  // Convert the input values to C++ basic types
+  // ShapeVector begin_v = CheckAndConvertUtils::CheckAttrIntOrTupleInt("begin value",
+  // input_args[1]->BuildValue(),prim_name); ShapeVector size_v = CheckAndConvertUtils::CheckAttrIntOrTupleInt("size
+  // value", input_args[2]->BuildValue(), prim_name);
+
+  // Get the input lengths
+  int64_t x_shp_len = x_shape_v.size();
+  int64_t begin_shp_len = begin_v.size();
+  int64_t size_shp_len = size_v.size();
+
+  // Check whether the length of `begin` and `size` is equal to `x`
+  (void)CheckAndConvertUtils::CheckInteger("the len of begin", begin_shp_len, kEqual, x_shp_len, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("the len of size", size_shp_len, kEqual, x_shp_len, prim_name);
+
+  // 3. Check according to the infershape logic on the python side
+  if (x_shape_v.end() == find(x_shape_v.begin(), x_shape_v.end(), -1)) {
+    // for (int64_t i = 0; i < x_shp_len; i++) {
+    //   std::string index = std::to_string(i);
+    //   // If size[i] is -1, all remaining elements in dimension i are included in the slice.
+    //   // This is equivalent to setting size[i] = inputx.shape(i)? begin[i].
+    //   if (size_v[i] == -1) {
+    //     size_v[i] = x_shape_v[i] - begin_v[i];
+    //   }
+    //   // Check whether each element of size_v is positive
+    //   (void)CheckAndConvertUtils::CheckInteger("input size[" + index + "]", size_v[i], kGreaterThan, 0, prim_name);
+    //   // Check whether each element of begin_v is a non-negative number
+    //   (void)CheckAndConvertUtils::CheckInteger("input begin[" + index + "]", begin_v[i], kGreaterEqual, 0, prim_name);
+    //   // The shape sliced from begin cannot be larger than the original shape
+    //   if (x_shape_v[i] < begin_v[i] + size_v[i]) {
+    //     int64_t y = begin_v[i] + size_v[i];
+    //     MS_LOG(ERROR) << "For '" << prim_name << "'the sliced shape can not be greater than origin shape, but got "
+    //                   << "sliced shape is " << y << ", and origin shape is [" << x_shape_v << "].";
+    //   }
+    // }
   }
-  if (max_shape.empty() && min_shape.empty()) {
-    return std::make_shared<abstract::Shape>(size_v);
-  }
-  return std::make_shared<abstract::Shape>(size_v, min_shape, max_shape);
+
+  // return output shape
+  return std::make_shared<abstract::Shape>(size_v);
 }
 
+// Define operator output Type inference function in anonymous space
 TypePtr SliceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  (void)CheckAndConvertUtils::CheckInteger("slice_prim_infer", input_args.size(), kEqual, 3, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x_type_map = input_args[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(x_type_map);
-  auto x_dtype = x_type_map->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(x_dtype);
-  std::set<TypePtr> template_types = {kTensorType};
-  return CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
-}
-}  // namespace
 
+  // 1. Check whether the number of input parameters is greater than or equal to 3
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           prim_name);
+
+  // 2. Get the input type pointer
+  auto x_type = input_args[0]->BuildType();
+  auto begin_type = input_args[1]->BuildType();
+  auto size_type = input_args[2]->BuildType();
+
+  // Return the output type
+  return x_type;
+}
+
+}  // namespace
+// Implement out-of-class operator inference functions
 AbstractBasePtr SliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(SliceInferShape(primitive, input_args), SliceInferType(primitive, input_args));
+  MS_EXCEPTION_IF_NULL(primitive);
+
+  // 1. inferType
+  auto infer_type = SliceInferType(primitive, input_args);
+  // 2. inferShape
+  auto infer_shape = SliceInferShape(primitive, input_args);
+
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
-REGISTER_PRIMITIVE_C(kNameSlice, Slice);
+// REGISTER_PRIMITIVE_C(kNameSlice, Slice);
+REGISTER_PRIMITIVE_EVAL_IMPL(Slice, prim::kPrimSlice, SliceInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

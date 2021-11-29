@@ -2827,7 +2827,8 @@ class Unstack(PrimitiveWithInfer):
         return out
 
 
-class Slice(PrimitiveWithInfer):
+# class Slice(PrimitiveWithInfer):
+class Slice(Primitive):
     """
     Slices a tensor in the specified shape.
 
@@ -2882,50 +2883,51 @@ class Slice(PrimitiveWithInfer):
         """Initialize slice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'size'], outputs=['output'])
 
-    def __infer__(self, x, begin, size):
-        x_shape = x['shape']
-        x_shp_len = len(x_shape)
-        begin_v, size_v = begin['value'], size['value']
-        if begin_v is None or size_v is None:
-            # if size_v is not None and begin_v is None, it should be also a dynamic output shape.
-            if size_v is None:
-                if size['shape'][0] < 0:
-                    raise ValueError(f"For '{self.name}', the size shape haven't support dynamic yet.")
-                out_shape = [-1] * size['shape'][0]
-            else:
-                out_shape = [-1] * len(size_v)
-            if 'max_shape' in x:
-                max_shape = x['max_shape']
-                min_shape = x['min_shape']
-            else:
-                min_shape = x['shape']
-                max_shape = x['shape']
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': min_shape,
-                    'max_shape': max_shape}
-        validator.check_valid_input('begin', begin['value'], self.name)
-        validator.check_valid_input('size', size['value'], self.name)
-        validator.check_value_type("input begin", begin_v, [tuple, list], self.name)
-        validator.check_value_type("input size", size_v, [tuple, list], self.name)
-        for key, value in zip(('begin', 'size'), (begin_v, size_v)):
-            validator.check(f'len of {key}', len(value),
-                            'len x\'s dim', x_shp_len)
-        size_v = list(size_v)
-        if -1 not in x_shape:
-            for i in range(x_shp_len):
-                if size_v[i] == -1:
-                    size_v[i] = x_shape[i] - begin_v[i]
-                validator.check_positive_int(size_v[i], f'input size[{i}]')
-                validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
-                if x_shape[i] < begin_v[i] + size_v[i]:
-                    y = begin_v[i] + size_v[i]
-                    raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
-                                     f"but got sliced shape is {y}, and origin shape is {x_shape}.")
-        return {'shape': size_v,
-                'dtype': x['dtype'],
-                'value': None}
+    # def __infer__(self, x, begin, size):
+        # pass
+        # x_shape = x['shape']
+        # x_shp_len = len(x_shape)
+        # begin_v, size_v = begin['value'], size['value']
+        # if begin_v is None or size_v is None:
+        #     # if size_v is not None and begin_v is None, it should be also a dynamic output shape.
+        #     if size_v is None:
+        #         if size['shape'][0] < 0:
+        #             raise ValueError(f"For '{self.name}', the size shape haven't support dynamic yet.")
+        #         out_shape = [-1] * size['shape'][0]
+        #     else:
+        #         out_shape = [-1] * len(size_v)
+        #     if 'max_shape' in x:
+        #         max_shape = x['max_shape']
+        #         min_shape = x['min_shape']
+        #     else:
+        #         min_shape = x['shape']
+        #         max_shape = x['shape']
+        #     return {'shape': out_shape,
+        #             'dtype': x['dtype'],
+        #             'value': None,
+        #             'min_shape': min_shape,
+        #             'max_shape': max_shape}
+        # validator.check_valid_input('begin', begin['value'], self.name)
+        # validator.check_valid_input('size', size['value'], self.name)
+        # validator.check_value_type("input begin", begin_v, [tuple, list], self.name)
+        # validator.check_value_type("input size", size_v, [tuple, list], self.name)
+        # for key, value in zip(('begin', 'size'), (begin_v, size_v)):
+        #     validator.check(f'len of {key}', len(value),
+        #                     'len x\'s dim', x_shp_len)
+        # size_v = list(size_v)
+        # if -1 not in x_shape:
+        #     for i in range(x_shp_len):
+        #         if size_v[i] == -1:
+        #             size_v[i] = x_shape[i] - begin_v[i]
+        #         validator.check_positive_int(size_v[i], f'input size[{i}]')
+        #         validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
+        #         if x_shape[i] < begin_v[i] + size_v[i]:
+        #             y = begin_v[i] + size_v[i]
+        #             raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
+        #                              f"but got sliced shape is {y}, and origin shape is {x_shape}.")
+        # return {'shape': size_v,
+        #         'dtype': x['dtype'],
+        #         'value': None}
 
 
 class ReverseV2(PrimitiveWithInfer):

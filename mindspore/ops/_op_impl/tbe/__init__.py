@@ -213,6 +213,7 @@ from .maximum_grad import _maximum_grad_tbe
 from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
+from .slice_ds import _slice_ds_tbe
 from .sign import _sign_tbe
 from .greater import _greater_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
