@@ -85,7 +85,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto in_shape = shape_map[kShape];
   auto max_shape = shape_map[kMaxShape];
   auto min_shape = shape_map[kMinShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr("format")));
+  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
