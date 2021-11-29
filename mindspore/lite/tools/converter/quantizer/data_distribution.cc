@@ -206,6 +206,7 @@ double DataDistribution::GetScale() {
 // Support for asymmetry in the future
 int32_t DataDistribution::GetZeroPoint() {
   int zero_point = std::round(quant_min_ - encode_min_ / scale_);
+  MS_LOG(ERROR) << zero_point;
   return zero_point;
 }
 }  // namespace mindspore::lite::quant
