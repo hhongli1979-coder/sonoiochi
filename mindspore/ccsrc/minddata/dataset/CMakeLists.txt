@@ -74,9 +74,7 @@ add_subdirectory(core)
 add_subdirectory(kernels)
 add_subdirectory(engine)
 add_subdirectory(api)
-if(NOT APPLE)
-    add_subdirectory(audio)
-endif()
+add_subdirectory(audio)
 add_subdirectory(text)
 add_subdirectory(callback)
 add_subdirectory(plugin)
@@ -96,11 +94,9 @@ if(NOT APPLE)
 endif()
 add_dependencies(engine core)
 add_dependencies(callback core)
-if(NOT APPLE)
-    add_dependencies(audio-kernels core)
-    add_dependencies(audio-ir core)
-    add_dependencies(audio-ir-kernels core)
-endif()
+add_dependencies(audio-kernels core)
+add_dependencies(audio-ir core)
+add_dependencies(audio-ir-kernels core)
 add_dependencies(text core)
 add_dependencies(text-kernels core)
 add_dependencies(text-ir core)
@@ -178,11 +174,14 @@ set(submodules
 if(NOT APPLE)
     set(submodules
             ${submodules}
-            $<TARGET_OBJECTS:engine-gnn>
-            $<TARGET_OBJECTS:audio-kernels>
-            $<TARGET_OBJECTS:audio-ir>
-            $<TARGET_OBJECTS:audio-ir-kernels>)
+            $<TARGET_OBJECTS:engine-gnn>)
 endif()
+
+set(submodules
+        ${submodules}
+        $<TARGET_OBJECTS:audio-kernels>
+        $<TARGET_OBJECTS:audio-ir>
+        $<TARGET_OBJECTS:audio-ir-kernels>)
 
 if(ENABLE_ACL)
     set(submodules
