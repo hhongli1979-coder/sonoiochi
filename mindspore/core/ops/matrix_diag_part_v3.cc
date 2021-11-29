@@ -71,11 +71,8 @@ const std::vector<AbstractBasePtr> &input_args) {
       {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         max_diag_len = std::min(row + std::min(k_val[0], 0), col + std::min(-k_val[0], 0));
-        out_shape.push_back(1);
         out_shape.push_back(max_diag_len);
-      }
-      else
-      {
+      } else {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row, col}, prim_name);
         if(!(k_val[0] <= k_val[1])){
