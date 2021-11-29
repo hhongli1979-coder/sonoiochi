@@ -37,6 +37,7 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   const int64_t com_num3 = 1;
+  const int64_t zero = 1;
 
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
