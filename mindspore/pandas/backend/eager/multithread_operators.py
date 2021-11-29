@@ -1,9 +1,15 @@
 import concurrent.futures
+from sys import path
 import numpy as np
 import pandas
 
 from .partition import Partition
 from .partition_operators import mask, groupby_reduce
+
+from multiprocessing import Process, Array
+from ctypes import c_bool
+
+from math import ceil
 
 def map(partitions, map_func):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -35,8 +41,8 @@ def repartition(partitions, output_shape):
 
     if input_shape == (1,1):
         df = partitions[0,0].get()
-        part_row_size = max(1, round(len(df) / output_shape[0]))
-        part_col_size = max(1, round(len(df.columns) / output_shape[1]))
+        part_row_size = max(1, ceil(len(df) / output_shape[0]))
+        part_col_size = max(1, ceil(len(df.columns) / output_shape[1]))
         output_partitions = np.ndarray(output_shape, dtype=object)
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future_parts = {}
@@ -129,3 +135,99 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
             output_part = future.result()
             output_partitions[output_part.coord] = output_part
     return output_partitions
+
+def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
+  '''
+  create row_part from small parts and then call pandas.to_csv() on the row_part.
+  '''
+  
+  if i > 0:
+    kwargs["header"] = False
+    kwargs["mode"] = 'a'
+  
+  mode = kwargs.get("mode", 'w')
+  
+  # create row_part
+  row_parts_to_concat = [x.data for x in row_parts if x is not None]
+  
+  if len(row_parts_to_concat) == 0:
+    # no partition to concat (all are None), csv is just empty string. If path_or_buf is True, there is no point in writing empty string to file.
+    return ""
+  else:
+    # concat partitions; axis=1 because we want to concat horizontally (since we want to make a big row_part from all partitions in the same row).
+    concatted_row_parts = pandas.concat(row_parts_to_concat, axis=1)
+  
+  # call pandas's to_csv() on the row_part - output will be string
+  csv_str = concatted_row_parts.to_csv(path_or_buf=None, **kwargs)
+  
+  if path_or_buf is None:
+    # if path_or_buf is None, output has to be str, so return
+    return csv_str
+  else:
+    # write to file; Array "a" is used to synchronize diff processes writing to the same file
+    if i == 0:
+      # this is first proc, so it has to write first
+      with open(path_or_buf, mode) as f:
+        f.write(csv_str)
+    else:
+      # for all procs with numbers > 0 (i.e., second proc onwards) have to wait until previous proc has already written to file
+      while a[i-1] is False:
+        pass
+      # previous proc has written to file (bec a[i-1] is True), so now we can write
+      with open(path_or_buf, mode) as f:
+        f.write(csv_str)
+    # proc is done writing, so indicate this to all procs after current proc.
+    a[i] = True
+
+def to_csv(parts, path_or_buf, **kwargs):
+  '''
+  optimized version of pandas's to_csv()
+  
+  Uses multiprocessing
+  
+  Not supported:
+    chunksize
+    storage_options
+  '''
+  
+  if path_or_buf is None:
+    # return string
+    
+    csv_strs = [None for _ in range(len(parts))]
+    a = None # for syntactic reasons
+    
+    with concurrent.futures.ProcessPoolExecutor() as executor:
+      future_parts = {}
+      # num of procs will be same as number of row_partitions
+      for i in range(len(parts)):
+        
+        future_parts[executor.submit(to_csv_row, a, i, parts[i], path_or_buf, **kwargs)] = i
+      
+      for future in concurrent.futures.as_completed(future_parts):
+        index = future_parts[future]
+        csv_strs[index] = future.result() # get output; output will be string
+      
+      # join strings to get final csv_str
+      csv_str = "".join([x for x in csv_strs])
+      return csv_str
+  
+  else:
+    # since path_or_buf is not None, we have to write to file
+    
+    a = Array(c_bool, len(parts)) # for synchronizing multiple processes writing to the same file. Proc 'i' only writes when Proc 'i-1' has finished writing (indicated by a[i-1] = True). 'a'[0..len(a)-1] will be False by default.
+    processes = [None for _ in range(len(parts))]
+    
+    for i in range(len(parts)):
+      
+      processes[i] = Process(target=to_csv_row, args=(a, i, parts[i], path_or_buf), kwargs=kwargs)
+      processes[i].start()
+    
+    # wait for all procs to finish.
+    for i in range(len(processes)):
+      processes[i].join()
+    
+    return None
+
+
+
+

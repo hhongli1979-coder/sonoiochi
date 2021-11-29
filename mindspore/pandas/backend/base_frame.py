@@ -29,3 +29,7 @@ class BaseFrame(ABC):
     @abstractmethod
     def to_numpy(self):
         pass
+
+    @abstractmethod
+    def to_csv(self, path_or_buf=None, **kwargs):
+        pass
