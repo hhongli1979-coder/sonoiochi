@@ -43,6 +43,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   } else {
     MS_LOG(EXCEPTION) << "origin_input_size must be a tuple for" << op_name;
   }
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  if (min_shape.size() != 0 && max_shape.size() != 0) {
+    std::vector<int64_t> origin_input_size_min(origin_input_size.size(), 1);
+    std::vector<int64_t> origin_input_size_max = origin_input_size;
+    return std::make_shared<abstract::Shape>(origin_input_size, origin_input_size_min, origin_input_size_max);
+  }
   return std::make_shared<abstract::Shape>(origin_input_size);
 }
 
