@@ -79,10 +79,9 @@ class MS_CORE_API AvgPool : public PrimitiveC {
   /// \return round_mode.
   RoundMode get_round_mode() const;
 };
-
+}  // namespace ops
 AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
-}  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_AVG_POOL_H_

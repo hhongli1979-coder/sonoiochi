@@ -81,13 +81,18 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+  auto in_shape = shape_map[kShape];
+  auto max_shape = shape_map[kMaxShape];
+  auto min_shape = shape_map[kMinShape];
+  auto format = Format(GetValue<int64_t>(primitive->GetAttr("format")));
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
   if (format == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
+    max_shape = {max_shape[0], max_shape[3], max_shape[1], max_shape[2]};
+    min_shape = {min_shape[0], min_shape[3], min_shape[1], min_shape[2]};
   }
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   auto pad_mode = PadMode(GetValue<int64_t>(primitive->GetAttr(kPadMode)));
@@ -95,6 +100,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
   auto in_w = in_shape[3];
+  auto max_batch = max_shape[0];
+  auto max_channel = max_shape[1];
+  auto max_in_h = max_shape[2];
+  auto max_in_w = max_shape[3];
+  auto min_batch = min_shape[0];
+  auto min_channel = min_shape[1];
+  auto min_in_h = min_shape[2];
+  auto min_in_w = min_shape[3];
   auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
   (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);
@@ -110,18 +123,34 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto stride_w = strides[3];
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
+  int64_t max_out_h = abstract::Shape::SHP_ANY;
+  int64_t max_out_w = abstract::Shape::SHP_ANY;
+  int64_t min_out_h = abstract::Shape::SHP_ANY;
+  int64_t min_out_w = abstract::Shape::SHP_ANY;
   if (pad_mode == VALID) {
     out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
+    max_out_h = static_cast<int64_t>(std::ceil((max_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
+    max_out_w = static_cast<int64_t>(std::ceil((max_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
+    min_out_h = static_cast<int64_t>(std::ceil((min_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
+    min_out_w = static_cast<int64_t>(std::ceil((min_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
   } else if (pad_mode == SAME) {
     out_h = static_cast<int64_t>(std::ceil(in_h / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
+    max_out_h = static_cast<int64_t>(std::ceil(max_in_h / static_cast<float>(stride_h)));
+    max_out_w = static_cast<int64_t>(std::ceil(max_in_w / static_cast<float>(stride_w)));
+    min_out_h = static_cast<int64_t>(std::ceil(min_in_h / static_cast<float>(stride_h)));
+    min_out_w = static_cast<int64_t>(std::ceil(min_in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
+  std::vector<int64_t> max_out_shape = {max_batch, max_channel, max_out_h, max_out_w};
+  std::vector<int64_t> min_out_shape = {min_batch, min_channel, min_out_h, min_out_w};
   if (format == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
+    max_out_shape = {max_batch, max_out_h, max_out_w, channel};
+    min_out_shape = {min_batch, min_out_h, min_out_w, channel};
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::Shape>(out_shape, max_out_shape, min_out_shape);
 }
 
 TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) { return input_args[0]->BuildType(); }
@@ -131,9 +160,9 @@ AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args)->shape());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(input_args));
 }
-REGISTER_PRIMITIVE_C(kNameAvgPool, AvgPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
