@@ -55,6 +55,7 @@ typedef struct ConvParameter {
   int output_padding_w_;
   int output_padding_h_;
   int out_format_;
+  float alpha_;
 } ConvParameter;
 
 typedef struct SlidingWindowParam {
