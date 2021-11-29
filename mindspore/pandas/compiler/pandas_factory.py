@@ -102,3 +102,16 @@ class ReduceSum:
                 count_val = count_val.sum(axis=self.axis)
             sum_val = sum_val.where(count_val >= self.min_count)
         return sum_val
+
+
+class Merge:
+    def __init__(self, other, **kwargs):
+        self.kwargs = kwargs
+        self.how = kwargs.get('how')
+        self.other = other.backend_frame.to_pandas()
+
+    def __call__(self, df):
+        if self.how in ['inner', 'left']:
+            return pandas.merge(left=df, right=self.other, **self.kwargs)
+        elif self.how == 'right':
+            return pandas.merge(left=self.other, right=df, **self.kwargs)
