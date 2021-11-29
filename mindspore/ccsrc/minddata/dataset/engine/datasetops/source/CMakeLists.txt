@@ -19,6 +19,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     flickr_op.cc
     image_folder_op.cc
     io_block.cc
+    kinetics700_op.cc
     lj_speech_op.cc
     mappable_leaf_op.cc
     mnist_op.cc
@@ -30,6 +31,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     sbu_op.cc
     text_file_op.cc
     usps_op.cc
+    video_clips.cc
     yes_no_op.cc
     )
 
