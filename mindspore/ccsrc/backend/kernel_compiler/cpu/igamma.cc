@@ -15,7 +15,11 @@
  */
 #include "backend/kernel_compiler/cpu/igamma.h"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "utils/ms_utils.h"
+#include "backend/kernel_compiler/cpu/nnacl/errorcode.h"
 
+namespace mindspore {
+namespace kernel {
 namespace {
 /**
  * Coefficients for the Lanczos approximation of the gamma function. The
@@ -39,8 +43,6 @@ constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
 constexpr int64_t kYOneElement = 2;
 }  //namespace
-namespace mindspore {
-namespace kernel {
 
 size_t get_element_num(const std::vector<size_t> &shape) {
   size_t size = 1;
@@ -448,13 +450,6 @@ void Igammac(T *a, T *x, T *output, int size) {
 }
 
 template <typename T>
-void IgammaGradA(T *a, T *x, T *output, int size) {
-  for (int i = 0; i < size; i++) {
-    *(output + i) = IgammaGradASingle<T>(*(a + i), *(x + i));
-  }
-}
-
-template <typename T>
 T IgammaGradASingle(const T &a, const T &x) {
   T is_nan = std::isnan(a) || std::isnan(x);
   T x_is_zero = (x == 0);
@@ -482,13 +477,20 @@ T IgammaGradASingle(const T &a, const T &x) {
 }
 
 template <typename T>
-void IgammaCPUKernel<I, O>::InitKernel(const CNodePtr &kernel_node) {
+void IgammaGradA(T *a, T *x, T *output, int size) {
+  for (int i = 0; i < size; i++) {
+    *(output + i) = IgammaGradASingle<T>(*(a + i), *(x + i));
+  }
+}
+
+template <typename T>
+void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   node_wpt_ = kernel_node;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
-  auto a_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
+  a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  z_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   CHECK_KERNEL_INPUTS_NUM(input_num, kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(output_num, kOutputNum, kernel_name_);
@@ -499,6 +501,9 @@ bool BcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vect
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
+  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
+  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
   int64_t data_num = get_element_num(z_shape);
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
   BroadcastIterator iter(a_shape, x_shape, output_shape);
@@ -513,8 +518,8 @@ bool BcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vect
       iter.GenNextPos();
     }
   } else {
-    iter.SetPos(start);
     auto shard_igamma = [&](size_t start, size_t end) {
+      iter.SetPos(start);
       auto cur_output = z_data_addr + start;
       for (size_t i = start; i < end; i++) {
         T *a_index = a_data_addr + iter.GetInputPosA();  // i-th value of input0
@@ -524,6 +529,7 @@ bool BcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vect
         iter.GenNextPos();
       }
     };
+    ParallelLaunchAutoSearch(shard_igamma, data_num, this, &parallel_search_info_);
   }
   return true;
 }
@@ -558,7 +564,7 @@ void SpecialCompute(int64_t type, int64_t start, int64_t end,
       }
       break;
     }
-    case YOneElement: {
+    case kYOneElement: {
       auto cur_input1 = input1 + start;
       for (int64_t i = start; i < end; ++i) {
         *output = IgammaSingle<T>(*cur_input1, *input2);
@@ -574,20 +580,24 @@ void SpecialCompute(int64_t type, int64_t start, int64_t end,
 
 template <typename T>
 bool NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
+  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
+  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
+  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
   auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
   auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
   auto out0 = reinterpret_cast<T *>(outputs[0]->addr);
-  int64_t in0_elements_nums = get_element_num(in0);
-  int64_t in1_elements_nums = get_element_num(in1);
-  int64_t data_num = get_element_num(out0);
+  int64_t in0_elements_nums = get_element_num(a_shape);
+  int64_t in1_elements_nums = get_element_num(x_shape);
+  int64_t data_num = get_element_num(z_shape);
   int64_t type =
-   in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement;
+   in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
   if (data_num < kParallelDataNums) {
-    SpecialCompute<T>(type, 0, data_num, in0, in1, out);
+    SpecialCompute<T>(type, 0, data_num, in0, in1, out0);
   } else {
     auto shard_igamma = [&](int64_t start, int64_t end) {
-      SpecialCompute<T>(type, start, end, in0, in1, out + start);
+      SpecialCompute<T>(type, start, end, in0, in1, out0 + start);
     };
+    ParallelLaunchAutoSearch(shard_igamma, data_num, this, &parallel_search_info_);
   }
   return true;
 }
@@ -596,12 +606,8 @@ template <typename T>
 bool IgammaCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
-  auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
-  auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  int64_t in0_elements_nums = get_element_num(a_data_addr);
-  int64_t in1_elements_nums = get_element_num(x_data_addr);
-  int64_t data_num = get_element_num(z_data_addr);
+  int64_t in0_elements_nums = get_element_num(a_shape);
+  int64_t in1_elements_nums = get_element_num(x_shape);
   bool isNeedBcast = (a_shape == x_shape) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
   if (isNeedBcast) {
     return NoBcastCompute<T>(inputs, outputs);
