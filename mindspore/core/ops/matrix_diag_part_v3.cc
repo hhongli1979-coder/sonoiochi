@@ -79,7 +79,7 @@ const std::vector<AbstractBasePtr> &input_args) {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row, col}, prim_name);
         if(!(k_val[0] <= k_val[1])){
-          MS_EXCEPTION(ValueError) << "For " << prim_name <<"k[0] must not be greater than k[1].";
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
         }
         max_diag_len = std::min(row + std::min(k_val[1], 0), col + std::min(-k_val[0], 0));
         out_shape.push_back(k_val[1]-k_val[0]+1);
@@ -97,11 +97,11 @@ const std::vector<AbstractBasePtr> &input_args) {
       infer_shape_max.push_back(MAX_LEN);
     }
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-    out_shape.push_back(-1);
+    out_shape.push_back(-2);
     out_shape.push_back(-1);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
-  MS_EXCEPTION(TypeError) << "For MatrixDiagPartV3, input k must be tensor.";
+  MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
 }
 
 TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
