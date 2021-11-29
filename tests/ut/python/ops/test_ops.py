@@ -1598,6 +1598,10 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7],
                                         [1, 3, 7, 9]]).astype(np.float32))]}),
+    ('SparseReduceSum', {
+        'block': P.SparseReduceSum(),
+        'desc_inputs': [[[0, 1], [0, 2], [1, 2]], [1, 2, 4], [2, 3], [1]],
+        'desc_bprop': [[2]]}),
     ('ReduceSum_3', {
         'block': P.ReduceSum(),
         'desc_const': [0],
