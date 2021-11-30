@@ -36,11 +36,9 @@ const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
-  const int64_t com_num = 1;
-
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
-  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {com_num, 2}, prim_name);
+  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {1, 2}, prim_name);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto rank = SizeToLong(x_shape.size());
@@ -60,7 +58,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
       int k_val_size =
         std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
-      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", k_val_size, kIncludeBoth, {com_num, 2}, prim_name);
+      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", k_val_size, kIncludeBoth, {1, 2}, prim_name);
 
       std::vector<int64_t> out_shape;
       (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);

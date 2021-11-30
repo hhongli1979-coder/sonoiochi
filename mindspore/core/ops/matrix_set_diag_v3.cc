@@ -35,11 +35,9 @@ const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
-  const int64_t com_num3 = 1;
-
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
-  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {com_num3, 2}, prim_name);
+  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {1, 2}, prim_name);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto rank = SizeToLong(x_shape.size());
@@ -48,8 +46,11 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto diagonal_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto diagonal_rank = diagonal_shape.size();
 
-  if (input_args[2]->isa<abstract::AbstractTensor>() && !input_args[2]->BuildValue()->isa<AnyValue>() &&
-      !input_args[2]->BuildValue()->isa<None>()) {
+  if (input_args[2]->isa<abstract::AbstractTensor>()) {
+    if(input_args[2]->BuildValue()->isa<tensor::Tensor>()){
+      int64_t row = x_shape[rank - 2];
+      int64_t col = x_shape[rank - 1];
+      
       auto k = input_args[2]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(k);
       auto k_value_ptr = k->BuildValue();
@@ -59,15 +60,45 @@ const std::vector<AbstractBasePtr> &input_args) {
       auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
       int k_val_size =
         std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
+      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", k_val_size, kIncludeBoth, {1, 2}, prim_name);
+
+      int64_t max_diag_len = 0;
+      CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kGreaterEqual, 1, prim_name);
+      int64_t last_shape_diagonal = diagonal_shape[diagonal_rank-1];
 
       if(k_val_size == 1 || k_val[0] == k_val[1])
       {
-        CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank-1, prim_name);
+        CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
+        if(SizeToLong(diagonal_rank) != rank - 1){
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", diagonal rank don't match input rank.";
+        }
+        max_diag_len = std::min(row + std::min(k_val[0], 0), col + std::min(-k_val[0], 0));
+      } else {
+        CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
+        CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row, col}, prim_name);
+        if(!(k_val[0] <= k_val[1])){
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
+        }
+        if(SizeToLong(diagonal_rank) != rank){
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", diagonal rank don't match input rank.";
+        }
+        max_diag_len = std::min(row + std::min(k_val[1], 0), col + std::min(-k_val[0], 0));
+        int64_t in_row_diagonal = diagonal_shape[diagonal_rank-2];
+        int64_t num_diags = k_val[1] - k_val[0] + 1;
+        if(num_diags != in_row_diagonal){
+          MS_EXCEPTION(ValueError) << "For " << prim_name
+            <<", diagonal.shape[-2] is not equal to num_diags calculated by k[1] - k[0] + 1.";
+        }
       }
-      else
-      {
-        CheckAndConvertUtils::CheckInteger("diagonal_rank", SizeToLong(diagonal_rank), kEqual, rank, prim_name);
+      if(max_diag_len != last_shape_diagonal){
+        MS_EXCEPTION(ValueError) << "For " << prim_name
+                                 <<", diagonal.shape[:-1] is not equal to "
+                                 <<"the longest diagonal determined by k and input(x).";
       }
+
+    }
+  } else {
+    MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
   }
 
   return std::make_shared<abstract::Shape>(x_shape);
