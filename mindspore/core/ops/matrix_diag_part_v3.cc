@@ -30,7 +30,6 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 10;
 abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -91,11 +90,14 @@ const std::vector<AbstractBasePtr> &input_args) {
     std::vector<int64_t> infer_shape_max;
     for (int64_t i = 0; i < rank; i++) {
       infer_shape_min.push_back(0);
-      infer_shape_max.push_back(MAX_LEN);
     }
+    (void)out_shape.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+    auto maxShape = *max_element(x_shape.begin(), x_shape.end());
     out_shape.push_back(-2);
     out_shape.push_back(-1);
+    infer_shape_max.push_back(maxShape);
+    infer_shape_max.push_back(maxShape);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
