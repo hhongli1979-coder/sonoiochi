@@ -104,19 +104,11 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
     std::this_thread::yield();
   }
 
-#ifdef __APPLE__
-  std::shared_ptr<unsigned char> message(new unsigned char[size], std::default_delete<unsigned char[]>());
-#else
-  std::shared_ptr<unsigned char[]> message;
-  std::unique_ptr<unsigned char[]> message_addr = std::make_unique<unsigned char[]>(size);
-  MS_EXCEPTION_IF_NULL(message_addr);
-  message = std::move(message_addr);
-#endif
-  MS_EXCEPTION_IF_NULL(message);
+  std::vector<unsigned char> message(size);
 
   uint64_t src_size = size;
   uint64_t dst_size = size;
-  int ret = memcpy_s(message.get(), dst_size, data, src_size);
+  int ret = memcpy_s(message.data(), dst_size, data, src_size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
     return false;

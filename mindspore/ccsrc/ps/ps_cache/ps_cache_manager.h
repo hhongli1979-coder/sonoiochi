@@ -49,11 +49,7 @@ struct HashTableInfo {
   size_t embedding_size{0};
   size_t vocab_size{0};
   Address device_address{nullptr, 0};
-#ifdef __APPLE__
-  std::shared_ptr<float> host_address{nullptr};
-#else
-  std::shared_ptr<float[]> host_address{nullptr};
-#endif
+  std::vector<float> host_address;
   ParamInitInfo param_init_info_;
 };
 
@@ -163,9 +159,9 @@ class PsCacheManager {
   bool HashSwapDeviceOut(int *swap_out_index, std::vector<float> *swap_out_data, const HashTableInfo &hash_info);
   bool HashSwapDeviceIn(const int *swap_in_ids, const int *swap_in_index, const HashTableInfo &hash_info, size_t key);
   bool HashSwapHostToDevice(const HashTableInfo &hash_info);
-  bool HashSwapDeviceToHost(const HashTableInfo &hash_info);
+  bool HashSwapDeviceToHost(HashTableInfo *hash_info);
   bool HashSwapHostToServer(size_t key, const HashTableInfo &hash_info);
-  bool HashSwapServerToHost(size_t key, const HashTableInfo &hash_info);
+  bool HashSwapServerToHost(size_t key, HashTableInfo *hash_info);
   bool InsertHostHashTable(size_t embedding_size, size_t insert_indices_size, const int *insert_indices,
                            const float *insert_data, float *hash_table_addr);
   bool LookUpHostHashTable(size_t embedding_size, size_t indices_lens, const float *hash_table_addr,

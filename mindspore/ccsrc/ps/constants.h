@@ -193,11 +193,7 @@ const std::map<std::string, size_t> kCiphers = {
   {"DHE-RSA-CHACHA20-POLY1305", 15},    {"DHE-PSK-AES128-CCM", 16},           {"DHE-PSK-AES256-CCM", 17},
   {"ECDHE-ECDSA-AES128-CCM", 18},       {"ECDHE-ECDSA-AES256-CCM", 19},       {"ECDHE-ECDSA-CHACHA20-POLY1305", 20}};
 
-#ifdef __APPLE__
-using DataPtr = std::shared_ptr<unsigned char>;
-#else
-using DataPtr = std::shared_ptr<unsigned char[]>;
-#endif
+using DataPtr = std::vector<unsigned char>;
 using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
 using Key = size_t;
 using Keys = std::vector<Key>;
