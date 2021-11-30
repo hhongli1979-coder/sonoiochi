@@ -245,7 +245,7 @@ void KernelGraph::SetExecOrderByDefault() {
         execution_order_.push_back(node->cast<CNodePtr>());
       }
       // delay execute comm ops that need optimize
-      bool is_fused_comm = AnfAlgo::IsFusedCommunicationOp(node);
+      bool is_fused_comm = AnfAlgo::IsCommunicationOp(node);
       bool optimize_comm = false;
       if (is_fused_comm && optimized_comm_group.empty()) {
         auto node_group = GetNodeGroup(node);
@@ -261,6 +261,10 @@ void KernelGraph::SetExecOrderByDefault() {
         }
         delay_comm_stack.push(node);
       } else if (is_fused_comm) {
+        if (delay_comm_stack.size() > 1) {
+          EnqueueActiveNodes(delay_comm_stack.front(), &communication_descendants, &visited_nodes, false);
+          delay_comm_stack.pop();
+        }
         delay_comm_stack.push(node);
       } else if (is_communication_descendant) {
         EnqueueActiveNodes(node, &communication_descendants, &visited_nodes);
