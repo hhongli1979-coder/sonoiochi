@@ -28,67 +28,7 @@ namespace mindspore::opt {
 namespace {
 constexpr size_t kFcOutputShapeSize = 2;
 
-int CalFcCnodeNewParameters(const CNodePtr &scale_node, const CNodePtr &fc_node) {
-  auto scale_weight_node = scale_node->input(kInputSizeTwo);
-  std::shared_ptr<tensor::Tensor> scale_weight_tensor = GetTensorInfo(scale_weight_node);
-  MS_CHECK_TRUE_RET(scale_weight_tensor != nullptr, RET_ERROR);
-  if (scale_weight_tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "only support float32 data type";
-    return RET_ERROR;
-  }
-  std::vector<int64_t> scale_weight_shape = scale_weight_tensor->shape();
-  MS_CHECK_TRUE_RET(scale_weight_shape.size() > 1, RET_ERROR);
-  auto scale_weight_data = reinterpret_cast<float *>(scale_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(scale_weight_data != nullptr, RET_ERROR);
-
-  auto scale_bias_node = scale_node->input(kInputSizeThree);
-  std::shared_ptr<tensor::Tensor> scale_bias_tensor = GetTensorInfo(scale_bias_node);
-  if (scale_weight_tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "only support float32 data type";
-    return RET_ERROR;
-  }
-  std::vector<int64_t> scale_bias_shape = scale_bias_tensor->shape();
-  MS_CHECK_TRUE_RET(scale_bias_shape.size() == 1, RET_ERROR);
-  auto scale_bias_data = reinterpret_cast<float *>(scale_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(scale_bias_data != nullptr, RET_ERROR);
-
-  auto fc_bias_node = fc_node->input(kInputSizeThree);
-  std::shared_ptr<tensor::Tensor> fc_bias_tensor = GetTensorInfo(fc_bias_node);
-  if (fc_bias_tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "only support float32 data type";
-    return RET_ERROR;
-  }
-  std::vector<int64_t> fc_bias_shape = fc_bias_tensor->shape();
-  MS_CHECK_TRUE_RET(fc_bias_shape.size() == 1, RET_ERROR);
-  auto fc_bias_data = reinterpret_cast<float *>(fc_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(fc_bias_data != nullptr, RET_ERROR);
-
-  size_t elem_size = fc_bias_shape[0];
-  for (size_t i = 0; i < elem_size; ++i) {
-    fc_bias_data[i] = fc_bias_data[i] * scale_weight_data[i] + scale_bias_data[i];
-  }
-
-  auto fc_weight_node = fc_node->input(kInputSizeTwo);
-  std::shared_ptr<tensor::Tensor> fc_weight_tensor = GetTensorInfo(fc_weight_node);
-  std::vector<int64_t> fc_weight_shape = fc_weight_tensor->shape();
-  auto fc_weight_data = reinterpret_cast<float *>(fc_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(fc_weight_data != nullptr, RET_ERROR);
-
-  size_t row = fc_weight_shape[0];
-  size_t col = fc_weight_shape[1];
-  for (size_t i = 0; i < row; ++i) {
-    for (size_t j = 0; j < col; ++j) {
-      fc_weight_data[i * col + j] = fc_weight_data[i * col + j] * scale_weight_data[i];
-    }
-  }
-
-  auto scale_prim = GetValueNode<std::shared_ptr<ops::ScaleFusion>>(scale_node->input(0));
-  if (scale_prim->GetAttr(ops::kActivationType) != nullptr) {
-    auto fc_prim = GetValueNode<std::shared_ptr<ops::FullConnection>>(fc_node->input(0));
-    fc_prim->set_activation_type(scale_prim->get_activation_type());
-  }
-  return RET_OK;
-}
+int CalFcCnodeNewParameters(const CNodePtr &scale_node, const CNodePtr &fc_node) { return RET_OK; }
 
 bool IsPrimitiveProper(const CNodePtr &scale_cnode, const CNodePtr &fc_cnode) {
   auto scale_prim = GetValueNode<std::shared_ptr<ops::ScaleFusion>>(scale_cnode->input(0));
@@ -139,6 +79,122 @@ bool IsPrimitiveProper(const CNodePtr &scale_cnode, const CNodePtr &fc_cnode) {
 }
 }  // namespace
 
+int CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNodePtr &curr_cnode, const CNodePtr &prev_cnode) {
+  if (curr_cnode->size() <= kInputIndexThree && prev_cnode->size() <= kInputIndexThree) {
+    return RET_OK;
+  }
+
+  auto scale_weight_node = curr_cnode->input(kInputSizeTwo);
+  std::shared_ptr<tensor::Tensor> scale_weight_tensor = GetTensorInfo(scale_weight_node);
+  MS_CHECK_TRUE_RET(scale_weight_tensor != nullptr, RET_ERROR);
+  if (scale_weight_tensor->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "only support float32 data type";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> scale_weight_shape = scale_weight_tensor->shape();
+  MS_CHECK_TRUE_RET(scale_weight_shape.size() > 1, RET_ERROR);
+  auto scale_weight_data = reinterpret_cast<float *>(scale_weight_tensor->data_c());
+  MS_CHECK_TRUE_RET(scale_weight_data != nullptr, RET_ERROR);
+
+  std::shared_ptr<tensor::Tensor> scale_bias_tensor = nullptr;
+  float *scale_bias_data = nullptr;
+  if (curr_cnode->size() >= kInputIndexThree) {
+    auto scale_bias_node = curr_cnode->input(kInputSizeThree);
+    scale_bias_tensor = GetTensorInfo(scale_bias_node);
+    if (scale_bias_tensor->data_type() != kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "only support float32 data type";
+      return RET_ERROR;
+    }
+    std::vector<int64_t> scale_bias_shape = scale_bias_tensor->shape();
+    MS_CHECK_TRUE_RET(scale_bias_shape.size() == 1, RET_ERROR);
+    scale_bias_data = reinterpret_cast<float *>(scale_bias_tensor->data_c());
+    MS_CHECK_TRUE_RET(scale_bias_data != nullptr, RET_ERROR);
+  }
+
+  std::shared_ptr<tensor::Tensor> fc_bias_tensor = nullptr;
+  float *fc_bias_data = nullptr;
+  if (prev_cnode->size() <= kInputIndexThree) {
+    auto new_bias_node = func_graph->add_parameter();
+    std::vector<int64_t> shape_vector(scale_weight_shape[0]);
+    auto tensor_info = lite::CreateTensorInfo(nullptr, 0, shape_vector, scale_weight_tensor->data_type());
+    MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_ERROR);
+    fc_bias_data = reinterpret_cast<float *>(tensor_info->data_c());
+    MS_CHECK_TRUE_RET(fc_bias_data != nullptr, RET_ERROR);
+    if (EOK != memcpy_s(fc_bias_data, scale_weight_shape[0] * sizeof(float), scale_bias_data,
+                        scale_weight_shape[0] * sizeof(float))) {
+      MS_LOG(ERROR) << "memcpy_s data failed";
+      return RET_ERROR;
+    }
+    auto status = lite::InitParameterFromTensorInfo(new_bias_node, tensor_info);
+    MS_CHECK_TRUE_RET(status != RET_OK, RET_ERROR);
+    auto bias_abstr = curr_cnode->input(kInputIndexThree)->abstract();
+    MS_CHECK_TRUE_RET(bias_abstr != nullptr, RET_ERROR);
+    new_bias_node->set_abstract(bias_abstr->Clone());
+    prev_cnode->set_input(kInputIndexThree, new_bias_node);
+    return RET_OK;
+  } else {
+    auto fc_bias_node = prev_cnode->input(kInputSizeThree);
+    fc_bias_tensor = GetTensorInfo(fc_bias_node);
+    if (fc_bias_tensor->data_type() != kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "only support float32 data type";
+      return RET_ERROR;
+    }
+    std::vector<int64_t> fc_bias_shape = fc_bias_tensor->shape();
+    MS_CHECK_TRUE_RET(fc_bias_shape.size() == 1, RET_ERROR);
+    fc_bias_data = reinterpret_cast<float *>(fc_bias_tensor->data_c());
+    MS_CHECK_TRUE_RET(fc_bias_data != nullptr, RET_ERROR);
+  }
+
+  size_t elem_size = scale_weight_shape[0];
+  for (size_t i = 0; i < elem_size; ++i) {
+    fc_bias_data[i] = fc_bias_data[i] * scale_weight_data[i];
+    if (scale_bias_data != nullptr) {
+      fc_bias_data[i] += scale_bias_data[i];
+    }
+  }
+  return RET_OK;
+}
+
+int CalNewCnodeScale(const CNodePtr &curr_cnode, const CNodePtr &prev_cnode) {
+  auto scale_weight_node = curr_cnode->input(kInputSizeTwo);
+  std::shared_ptr<tensor::Tensor> scale_weight_tensor = GetTensorInfo(scale_weight_node);
+  MS_CHECK_TRUE_RET(scale_weight_tensor != nullptr, RET_ERROR);
+  if (scale_weight_tensor->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "only support float32 data type";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> scale_weight_shape = scale_weight_tensor->shape();
+  MS_CHECK_TRUE_RET(scale_weight_shape.size() > 1, RET_ERROR);
+  auto scale_weight_data = reinterpret_cast<float *>(scale_weight_tensor->data_c());
+  MS_CHECK_TRUE_RET(scale_weight_data != nullptr, RET_ERROR);
+
+  auto fc_weight_node = prev_cnode->input(kInputSizeTwo);
+  std::shared_ptr<tensor::Tensor> fc_weight_tensor = GetTensorInfo(fc_weight_node);
+  if (fc_weight_tensor->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "only support float32 data type";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> fc_weight_shape = fc_weight_tensor->shape();
+  MS_CHECK_TRUE_RET(fc_weight_shape.size() > 1, RET_ERROR);
+  auto fc_weight_data = reinterpret_cast<float *>(fc_weight_tensor->data_c());
+  MS_CHECK_TRUE_RET(fc_weight_data != nullptr, RET_ERROR);
+
+  size_t row = fc_weight_shape[0];
+  size_t col = fc_weight_shape[1];
+  for (size_t i = 0; i < row; ++i) {
+    for (size_t j = 0; j < col; ++j) {
+      fc_weight_data[i * col + j] = fc_weight_data[i * col + j] * scale_weight_data[i];
+    }
+  }
+
+  auto scale_prim = GetValueNode<std::shared_ptr<ops::ScaleFusion>>(curr_cnode->input(0));
+  if (scale_prim->GetAttr(ops::kActivationType) != nullptr) {
+    auto fc_prim = GetValueNode<std::shared_ptr<ops::FullConnection>>(prev_cnode->input(0));
+    fc_prim->set_activation_type(scale_prim->get_activation_type());
+  }
+  return RET_OK;
+}
+
 const BaseRef FullConnectedScaleFusion::DefinePattern() const {
   auto is_fc = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
   MS_CHECK_TRUE_RET(is_fc != nullptr, {});
@@ -157,30 +213,36 @@ const AnfNodePtr FullConnectedScaleFusion::Process(const FuncGraphPtr &func_grap
     return nullptr;
   }
 
-  auto scale_cnode = node->cast<CNodePtr>();
-  if (scale_cnode == nullptr || scale_cnode->size() < kInputSizeThree) {
+  auto curr_cnode = node->cast<CNodePtr>();
+  if (curr_cnode == nullptr || curr_cnode->size() < kInputSizeThree) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(scale_cnode)) {
+  if (IsMarkedTrainOp(curr_cnode)) {
     return nullptr;
   }
 
-  auto fc_node = scale_cnode->input(1);
-  auto fc_cnode = fc_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(fc_cnode != nullptr, nullptr);
-  if (IsMultiOutputTensors(func_graph, fc_cnode) || !IsPrimitiveProper(scale_cnode, fc_cnode)) {
+  auto prev_node = curr_cnode->input(1);
+  auto prev_cnode = prev_node->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(prev_cnode != nullptr, nullptr);
+  if (IsMultiOutputTensors(func_graph, prev_cnode) || !IsPrimitiveProper(curr_cnode, prev_cnode)) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(scale_cnode)) {
+  if (IsMarkedTrainOp(curr_cnode)) {
     return nullptr;
   }
-  auto ret = CalFcCnodeNewParameters(scale_cnode, fc_cnode);
-  if (ret == RET_OK) {
-    // delete prev_fc_cnode
-    auto manager = func_graph->manager();
-    (void)manager->Replace(scale_cnode, fc_cnode);
-    MS_LOG(INFO) << fc_cnode->fullname_with_scope() << " fusion success";
+
+  if (CalNewCnodeBias(func_graph, curr_cnode, prev_cnode) != RET_OK ||
+      CalNewCnodeScale(curr_cnode, prev_cnode) != RET_OK) {
+    MS_LOG(ERROR) << curr_cnode->fullname_with_scope() << " failed to fusion with "
+                  << prev_cnode->fullname_with_scope();
+    return nullptr;
   }
+
+  // delete prev_fc_cnode
+  auto manager = func_graph->manager();
+  (void)manager->Replace(curr_cnode, prev_cnode);
+  MS_LOG(INFO) << curr_cnode->fullname_with_scope() << " fusion success";
+
   return nullptr;
 }
 }  // namespace mindspore::opt
