@@ -91,7 +91,7 @@ const std::vector<AbstractBasePtr> &input_args) {
     for (int64_t i = 0; i < rank; i++) {
       infer_shape_min.push_back(0);
     }
-    (void)out_shape.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
+    (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
 
     out_shape.push_back(-2);
