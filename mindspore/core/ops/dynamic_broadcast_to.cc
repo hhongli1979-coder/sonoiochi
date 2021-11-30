@@ -44,7 +44,6 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     std::vector<int64_t> output_shape;
     std::vector<int64_t> max_shape;
     std::vector<int64_t> min_shape;
-
     if (y_shape->IsDynamic()) {
       // max shape unknown
       output_shape.push_back(-2);
