@@ -95,12 +95,10 @@ const std::vector<AbstractBasePtr> &input_args) {
                                  <<", diagonal.shape[:-1] is not equal to "
                                  <<"the longest diagonal determined by k and input(x).";
       }
-
     }
   } else {
     MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
   }
-
   return std::make_shared<abstract::Shape>(x_shape);
 }
 

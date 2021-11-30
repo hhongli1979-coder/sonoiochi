@@ -136,7 +136,6 @@ const std::vector<AbstractBasePtr> &input_args) {
       }
       out_shape.push_back(row_val);
       out_shape.push_back(col_val);
-
       return std::make_shared<abstract::Shape>(out_shape);
     }
     ShapeVector out_shape = {-2};
