@@ -126,3 +126,21 @@ class CumSum:
 
     def __call__(self, df):
         return pandas.DataFrame.cumsum(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
+
+
+class Apply:
+    def __init__(self, func, **outer_kwargs):
+        self.func = func
+        self.axis = outer_kwargs.get('axis')
+        self.raw = outer_kwargs.get('raw')
+        self.result_type = outer_kwargs.get('result_type')
+        self.args = outer_kwargs.get('args')
+        self.kwargs = outer_kwargs.get('kwargs')
+
+    def __call__(self, df):
+        return df.apply(self.func,
+                        axis=self.axis,
+                        raw=self.raw,
+                        result_type=self.result_type,
+                        args=self.args,
+                        **self.kwargs)

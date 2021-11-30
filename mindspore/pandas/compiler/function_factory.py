@@ -48,3 +48,6 @@ class FunctionFactory:
     def cumsum(cls, axis=0, skipna=True, *args, **kwargs):
         return cls.ff_.CumSum(axis=axis, skipna=skipna, *args, **kwargs)
 
+    @classmethod
+    def apply(cls, func, **kwargs):
+        return cls.ff_.Apply(func, **kwargs)

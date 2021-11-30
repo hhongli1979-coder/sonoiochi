@@ -105,6 +105,37 @@ def test_merge():
     TESTUTIL.compare(test_merge_right, create_fn=TESTUTIL.create_df_merge)
     TESTUTIL.compare(test_merge_outer, create_fn=TESTUTIL.create_df_merge)
 
+def test_apply():
+
+    def test_numpy_universal(df):
+        return df.apply(np.sqrt)
+    def test_numpy_reduce_0(df):
+        return df.apply(np.sum, axis=0)
+    def test_numpy_reduce_1(df):
+        return df.apply(np.sum, axis=1)
+    def test_lambda_listlike(df):
+        return df.apply(lambda x: [1, 2], axis=1)
+    def test_result_type_expand(df):
+        return df.apply(lambda x: [1, 2], axis=1, result_type="expand")
+    def test_lambda_series_with_index(df):
+        return df.apply(lambda x: pd.Series([1, 2], index=['foo', 'bar']), axis=1)
+    def test_string_function(df):
+        return df.apply("sum", axis=0)
+    def test_list_function(df):
+        return df.apply(["cumsum", np.sqrt], axis=0)
+    def test_dict_function(df):
+        return df.apply({'A': ["cumsum", np.sqrt],
+                         'B': [np.sin, np.cos]}, axis=0)
+
+    TESTUTIL.compare(test_numpy_universal, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_numpy_reduce_0, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_numpy_reduce_1, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_lambda_listlike, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_result_type_expand, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_apply)
 
 if __name__ == "__main__":
     import argparse
@@ -126,4 +157,4 @@ if __name__ == "__main__":
     test_gb()
     test_merge()
     test_cumsum()
-
+    test_apply()

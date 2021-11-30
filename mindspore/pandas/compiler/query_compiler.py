@@ -189,14 +189,25 @@ class QueryCompiler:
         return mpd.DataFrame(pandas_frame)
 
     @classmethod
-    def create_backend_frame(cls, data):
-        frame = BaseIO.create_backend_frame(data)
+    def create_backend_frame(cls, data, index, columns):
+        frame = BaseIO.create_backend_frame(data, index, columns)
         return frame
 
     @classmethod
-    def default_to_pandas(cls, df, func, *args, **kwargs):
+    def default_to_pandas(cls, df, df_method, *args, **kwargs):
+        """Default the API call to pandas
+        Args:
+            df: mindspore.pandas.DataFrame
+            df_method: callable, the API that is called
+            args: tuple, parameters passed to df_method
+            kwargs: dict, keyword parameters passed to df_method
+        Returns:
+            result: mindspore.pandas.DataFrame
+        Raises:
+            AttributeError: when there is no corresponding API found in pandas
+        """
         pandas_df = df.backend_frame.to_pandas()
-        func_name = getattr(func, "__name__", str(func))
+        func_name = getattr(df_method, "__name__", str(df_method))
 
         list_args = list(args)
         for i, arg in enumerate(list_args):
@@ -213,12 +224,63 @@ class QueryCompiler:
         except AttributeError:
             raise RuntimeError(f"{func_name} not supported")
 
-        if isinstance(result, pandas.DataFrame):
-            return mpd.DataFrame(result)
-        return result
+        return mpd.DataFrame(result)
 
     @classmethod
     def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cumsum(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
         return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def apply(cls, df, **kwargs):
+        axis = kwargs.get('axis')
+        func = kwargs.get('func')
+
+        if isinstance(func, dict):
+            return cls.default_to_pandas(df, df_method=cls.apply, **kwargs)
+
+        kwargs.pop('func')
+        validated_func = cls._validate_and_get_func(func)
+        wrapped_func = ff.apply(validated_func, **kwargs)
+        result = df.backend_frame.apply_on_axis(wrapped_func, axis=axis)
+        return mpd.DataFrame(result)
+
+    @classmethod
+    def _validate_and_get_func(cls, func):
+        """Validate func type and get function reference if a string is given"""
+        if isinstance(func, str):
+            return cls._validate_string_func(func)
+
+        elif isinstance(func, list):
+            return cls._validate_list_func(func)
+
+        elif callable(func):
+            return func
+
+        else:
+            raise TypeError(f"function type {type(func)} not supported")
+
+    @classmethod
+    def _validate_string_func(cls, func):
+        # Try get function by name from pandas.DataFrame
+        f = getattr(pandas.DataFrame, func, None)
+        if f is not None:
+            return f
+
+        # Try get function by name from numpy
+        f = getattr(np, func, None)
+        if f is not None:
+            return f
+
+        # Unknown function name
+        raise AttributeError(f"{func} is not a valid function")
+
+    @classmethod
+    def _validate_list_func(cls, func):
+        for i, fn in enumerate(func):
+            if isinstance(fn, str):
+                func[i] = cls._validate_string_func(fn)
+            elif not callable(fn):
+                raise TypeError(f"function type {type(fn)} not supported, should be a str or callable object")
+        return func
