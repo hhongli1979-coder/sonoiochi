@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 import os
+import subprocess
+import time
 import pytest
 
 from mindspore import log as logger
@@ -65,8 +67,18 @@ def test_resnet50_cifar10_gpu():
     utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "train.py"))
     dataset_path = os.path.join(utils.data_root, "cifar-10-batches-bin")
     config_path = os.path.join(cur_model_path, "config", "resnet50_cifar10_config.yaml")
+    for i in range(100):
+        sub = subprocess.Popen(args="nvidia-smi | grep Default | awk '{print $13}' | awk -F'%' '{print $1}'",
+                               shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               universal_newlines=True)
+        stdout, _ = sub.communicate()
+        print("index:", i, ",GPU memory usage:", stdout.split("\n"))
+        data = list(map(int, stdout.split("\n")[:-1]))
+        if sum(data) != 0:
+            time.sleep(1)
+        else:
+            break
     os.system("nvidia-smi")
-    os.system("fuser -v /dev/nvidia*")
     exec_network_shell = "cd resnet/scripts; sh run_distribute_train_gpu.sh {} {}" \
         .format(dataset_path, config_path)
     logger.warning("cmd [{}] is running...".format(exec_network_shell))
