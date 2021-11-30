@@ -95,7 +95,6 @@ const std::vector<AbstractBasePtr> &input_args) {
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
     auto maxShape = *max_element(x_shape.begin(), x_shape.end());
     out_shape.push_back(-2);
-    out_shape.push_back(-1);
     infer_shape_max.push_back(maxShape);
     infer_shape_max.push_back(maxShape);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
