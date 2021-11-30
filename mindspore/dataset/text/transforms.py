@@ -345,6 +345,7 @@ class SentencePieceTokenizer(TextTensorOperation):
         >>> tokenizer = text.SentencePieceTokenizer(vocab, out_type=SPieceTokenizerOutType.STRING)
         >>> text_file_dataset = text_file_dataset.map(operations=tokenizer)
     """
+
     @check_sentence_piece_tokenizer
     def __init__(self, mode, out_type):
         self.mode = mode
@@ -419,6 +420,36 @@ class ToNumber(TextTensorOperation):
 
     def parse(self):
         return cde.ToNumberOperation(self.data_type)
+
+
+class ToVectors(TextTensorOperation):
+    """
+    Look up a token into vectors according to the input vector table.
+
+    Args:
+        vectors (Vectors): A vectors object.
+        unk_init (callable, optional): Callable object used to initialize out-of-vectors token
+            (default=None, initialize to zero vectors).
+        lower_case_backup (bool, optional): Whether to look up the token in the lower case. If False, each token in the
+            original case will be looked up; if True, each token in the original case will be looked up first, if not
+            found in the keys of the property stoi, the token in the lower case will be looked up (default=False).
+
+    Examples:
+        >>> # Load vectors from file
+        >>> vectors = text.Vectors.from_file("/path/to/vectors/file")
+        >>> # Use ToVectors operator to map tokens to vectors
+        >>> to_vectors = text.ToVectors(vectors)
+        >>> text_file_dataset = text_file_dataset.map(operations=[to_vectors])
+    """
+
+    @check_to_vectors
+    def __init__(self, vectors, unk_init=None, lower_case_backup=False):
+        self.vectors = vectors
+        self.unk_init = (lambda dim: [0] * dim) if unk_init is None else unk_init
+        self.lower_case_backup = lower_case_backup
+
+    def parse(self):
+        return cde.ToVectorsOperation(self.vectors, self.unk_init, self.lower_case_backup)
 
 
 class TruncateSequencePair(TextTensorOperation):
