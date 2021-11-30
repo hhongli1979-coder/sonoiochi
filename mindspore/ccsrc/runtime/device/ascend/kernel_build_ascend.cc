@@ -133,6 +133,11 @@ bool KernelBuild(const std::vector<CNodePtr> &kernels) {
   return device::ascend::KernelBuildParallelCompile(kernels);
 }
 
+bool KernelReBuild(const std::vector<CNodePtr> &kernels) {
+  TbeUtils::LoadCache();
+  return device::ascend::KernelBuildParallelCompile(kernels);
+}
+
 namespace {
 bool IsAtomicNode(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);

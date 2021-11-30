@@ -60,6 +60,8 @@ class TbeUtils {
 
   static void GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag);
 
+  static void GetCompileInfo(const nlohmann::json &js, std::string *compile_info);
+
   static bool CheckOfflineTune();
 
   static KernelPackPtr SearchCache(const std::string &kernel_name, const bool is_akg = false,
@@ -80,7 +82,7 @@ class KernelManager {
  public:
   static uintptr_t GenFuncStub(const KernelPack &kernel_pack, bool force_reload, uint32_t *block_dim,
                                const bool dynamic_flag = false, void **handle = nullptr,
-                               std::string *origin_key = nullptr);
+                               std::string *origin_key = nullptr, std::string *op_compile_info = nullptr);
   static std::string GetStubFuncName(const KernelPackPtr &kernel_pack);
 
  private:

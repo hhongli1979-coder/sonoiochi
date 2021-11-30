@@ -419,7 +419,6 @@ void TbeKernelCompileManager::SaveSucceedTaskCompileResult(int task_id, const st
   } else {
     auto task_info = task_map_[task_id];
     auto json_name = task_info.json_name;
-    TbeUtils::UpdateCache(json_name);
     if (task_info.is_dynamic) {
       bool save_flag = true;
       MS_LOG(INFO) << "Save compile info to json file for op: " << json_name << ", compile_info:" << compile_info;
@@ -428,6 +427,7 @@ void TbeKernelCompileManager::SaveSucceedTaskCompileResult(int task_id, const st
         MS_LOG(EXCEPTION) << "Save json file failed, op: " << json_name << ", compile_info:" << compile_info;
       }
     }
+    TbeUtils::UpdateCache(json_name);
   }
 }
 
@@ -550,8 +550,12 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
       MS_EXCEPTION_IF_NULL(bin_map);
       kernel_pack = bin_map->SearchInFile(json_name);
       if (kernel_pack == nullptr) {
-        MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << json_name
+        if (op_generalize_fail_.count(node)) {
+          kernel_pack = std::make_shared<KernelPack>();
+        } else {
+          MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << json_name
                           << trace::DumpSourceLines(node);
+        }
       }
     }
     auto kernel_info_json = kernel_pack->kernel_json_info();
@@ -665,6 +669,9 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     full_name_to_json_name_[full_name] = json_name;
     // save all task io size info for gen kernel mod
     SaveIOSizeInfo(kernel_json, json_name);
+    if (op_generalize_fail_.count(node)) {
+      continue;
+    }
     if (job_type == kCompile || job_type == kTune) {
       if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
         continue;  // same op no need build
@@ -819,15 +826,26 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const std::vector<CNodePtr
 void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
   MS_EXCEPTION_IF_NULL(node);
   std::string job_type = kSyncCompile;
+  bool generalized_success = true;
   OpGeneralizedInfo generalized_res;
   if(!TbeOpGeneralize(node, generalized_res)){
+    op_generalize_fail_.insert(node);
     MS_LOG(WARNING) << "Op generalized Failed. [" << node->fullname_with_scope() << "]"; 
-    return;
+    generalized_success = false;
+    // return;
+  } else {
+    if (op_generalize_fail_.count(node)) {
+      op_generalize_fail_.erase(node);
+    }
+  }
+  if (!generalized_success) {
+    // TODO(hhf) : wait for verify
+    return TbeSingleOpCompile({node});
   }
   auto json_creator = std::make_shared<GeneralizeTbeJsonCreator>();
-  auto full_name = node->fullname_with_scope();
-  MS_EXCEPTION_IF_NULL(json_creator);    
+  MS_EXCEPTION_IF_NULL(json_creator);
   json_creator->SetGeneralizedInfo(generalized_res);
+  auto full_name = node->fullname_with_scope();
   nlohmann::json kernel_json;
   nlohmann::json build_json;
   if ((full_name_to_json_name_.find(full_name) != full_name_to_json_name_.end()) &&
@@ -845,7 +863,7 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
   auto json_name = json_creator->GetJsonName();
   full_name_to_json_name_[full_name] = json_name;
     // save all task io size info for gen kernel mod
-  //SaveIOSizeInfo(kernel_json, json_name);
+  SaveIOSizeInfo(kernel_json, json_name);
   if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
     return;  // same op no need build
   }
@@ -869,12 +887,13 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
 
   auto json_obj = TurnStrToJson(build_result);
   if (GetJsonValue<std::string>(json_obj, kStatus) == kSuccess){
-    SaveSucceedTaskCompileResult(task_id, build_result, job_type);
+    auto compile_result = GetJsonValue<std::string>(json_obj, kResult);
+    SaveSucceedTaskCompileResult(task_id, compile_result, job_type);
   } 
   // print message of build
   PrintCompileResult(json_obj);
   //Query(kCompile);
-  //GenKernelMod({node});
+  GenKernelMod({node});
   return;
 }
 

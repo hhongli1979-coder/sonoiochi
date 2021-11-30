@@ -337,6 +337,12 @@ def generalize_shape_and_range(job: TbeJob):
     build_type = "fuzzily_build"
     op_module_name = compute_op_info["module_name"]
     if is_generalize_func_register_from_c(op_type, op_module_name):
+        # TODO (hhf) : for test
+        # for input_ in inputs:
+        #     for shape_dim in input_["ori_shape"]:
+        #         if shape_dim == -1:
+        #             job.error("generalize_func only support static shape!")
+        #             return False
         res = generalize_shape_and_range_from_c((inputs, outputs, attrs), op_type, op_module_name, build_type)
         job.result = res
     else: 
@@ -480,7 +486,7 @@ def build_single_op_sync(job: TbeJob):
     res = build_single_op_from_c(op_module_name, op_func_name, op_type, "build", unknown_shape,
                             (inputs, outputs, attrs), int64_mode, dynamic_compile_static, unknown_shape, options,
                             op_pattern, auto_tiling_mode, device_id, json.dumps(fuzz_build_info))
-    job.result = res
+    job.result = res["pattern"]
     return True
     
 def build_single_pre_op(job: TbeJob):

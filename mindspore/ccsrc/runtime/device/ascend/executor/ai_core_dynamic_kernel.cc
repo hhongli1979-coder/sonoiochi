@@ -30,6 +30,7 @@
 #include "common/trans.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "acl/acl_rt.h"
+#include "runtime/device/ascend/kernel_build_ascend.h"
 
 namespace mindspore {
 namespace device {
@@ -126,10 +127,13 @@ void AiCoreDynamicKernel::ParseCompileJson() {
 
 void AiCoreDynamicKernel::Initialize() {
   DynamicKernel::Initialize();
-  ParseCompileJson();
+  MS_LOG(INFO) << "op_compile_info_: " << op_compile_info_;
 }
 
 void AiCoreDynamicKernel::UpdateArgs() {
+  if (NeedRecompile()) {
+    Recompile();
+  }
   ComputeTiling();
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -221,6 +225,20 @@ bool AiCoreDynamicKernel::CopyTilingToDevice() {
 }
 
 void AiCoreDynamicKernel::PostExecute() {}
+
+void AiCoreDynamicKernel::Recompile() {
+  std::vector<CNodePtr> compile_node = {cnode_ptr_.lock()};
+  KernelReBuild(compile_node);
+  ParseCompileJson();
+}
+
+bool AiCoreDynamicKernel::NeedRecompile() {
+  if (handle_ == nullptr) {
+    return true;
+  }
+  return false;
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

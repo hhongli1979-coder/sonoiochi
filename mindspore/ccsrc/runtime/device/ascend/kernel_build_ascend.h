@@ -32,6 +32,8 @@ using CleanOpsMap = std::map<CNodePtr, std::vector<CNodePtr>>;
  */
 bool KernelBuild(const std::vector<CNodePtr> &kernels);
 
+bool KernelReBuild(const std::vector<CNodePtr> &kernels);
+
 /**
  * @brief insert atomic
  */

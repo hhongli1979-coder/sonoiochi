@@ -23,6 +23,7 @@
 #include "utils/convert_utils.h"
 #include "utils/system/sha256.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_utils.h"
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -203,6 +204,7 @@ void KernelPack::ParseKernelJson(const nlohmann::json &js) {
     }
   }
   kernel_json_info_.sha256 = js["sha256"];
+  tbe::TbeUtils::GetCompileInfo(js, &kernel_json_info_.op_compile_info);
 }
 
 bool KernelPack::LoadKernelMeta(const std::string &json_f) {
