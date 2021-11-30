@@ -95,11 +95,11 @@ const std::vector<AbstractBasePtr> &input_args) {
                                  <<", diagonal.shape[:-1] is not equal to "
                                  <<"the longest diagonal determined by k and input(x).";
       }
+      return std::make_shared<abstract::Shape>(x_shape);
     }
-  } else {
-    MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
+    return std::make_shared<abstract::Shape>(x_shape);
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
 }
 
 TypePtr MatrixSetDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
