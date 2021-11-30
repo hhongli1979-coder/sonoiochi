@@ -87,7 +87,7 @@ const std::vector<AbstractBasePtr> &input_args) {
 
       //calculate out_shape
       std::vector<int64_t> out_shape;
-      int64_t max_diag_len = x_shape[x_rank - 1];
+      int64_t max_diag_len = x_shape[rank - 1];
       int64_t min_num_rows = max_diag_len;
       int64_t min_num_cols = max_diag_len;
       if(k_val_size == 1 || k_val[0] == k_val[1])
