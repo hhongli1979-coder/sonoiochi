@@ -81,6 +81,7 @@ const std::vector<AbstractBasePtr> &input_args) {
         out_shape.push_back(k_val[1]-k_val[0]+1);
         out_shape.push_back(max_diag_len);
       }
+
       return std::make_shared<abstract::Shape>(out_shape);
     }
 
