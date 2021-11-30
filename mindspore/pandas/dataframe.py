@@ -9,11 +9,11 @@ from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 
 class DataFrame(object):
-    def __init__(self, backend_frame=None):
+    def __init__(self, backend_frame, index=None, columns=None):
         if isinstance(backend_frame, BaseFrame):
             self.backend_frame = backend_frame
         else:
-            self.backend_frame = qc.create_backend_frame(backend_frame)
+            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
 
     @property
     def index(self):
@@ -94,67 +94,20 @@ class DataFrame(object):
                 result = df_method(**kwargs)
             return result
         else:
-            validated_func = self._validate_and_get_func(func)
-            wrapped_func = self._wrap_apply_func(
-                func=validated_func,
-                axis=axis,
-                raw=raw,
-                result_type=result_type,
-                args=args,
-                **kwargs
-            )
-            result = self.backend_frame.apply_on_axis(wrapped_func, axis=axis)
+            outer_kwargs = dict()
+            outer_kwargs['func'] = func
+            outer_kwargs['axis'] = axis
+            outer_kwargs['raw'] = raw
+            outer_kwargs['result_type'] = result_type
+            outer_kwargs['args'] = args
+            outer_kwargs['kwargs'] = kwargs
 
-            if isinstance(result, pandas.Series):
-                return result
+            result = qc.apply(self, **outer_kwargs)
 
-            return DataFrame(result)
-
-    # print result for debugging
-    def show(self):
-        print(self.backend_frame.to_pandas())
+            return result
 
     def _get_axis_number(self, axis):
         return pandas.DataFrame._get_axis_number(axis)
-
-    def _validate_and_get_func(self, func):
-        """Validate func type and get function reference if a string is given"""
-        if isinstance(func, str):
-            return self._validate_string_func(func)
-
-        elif isinstance(func, list):
-            return self._validate_list_func(func)
-
-        elif isinstance(func, dict):
-            raise NotImplementedError(f"dict type is not supported")
-
-        elif callable(func):
-            return func
-
-        else:
-            raise TypeError(f"function type {type(func)} not supported")
-
-    def _validate_string_func(self, func):
-        # Try get function by name from pandas.DataFrame
-        f = getattr(pandas.DataFrame, func, None)
-        if f is not None:
-            return f
-
-        # Try get function by name from numpy
-        f = getattr(np, func, None)
-        if f is not None:
-            return f
-
-        # Unknown function name
-        raise AttributeError(f"{func} is not a valid function for {type(self)} object")
-
-    def _validate_list_func(self, func):
-        for i, fn in enumerate(func):
-            if isinstance(fn, str):
-                func[i] = self._validate_string_func(fn)
-            elif not callable(fn):
-                raise TypeError(f"function type {type(fn)} not supported, should be a str or callable object")
-        return func
 
     def to_numpy(self):
         return self.backend_frame.to_numpy()
@@ -318,11 +271,6 @@ class DataFrame(object):
 
         masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
         return masked_dataframe
-
-    def _wrap_apply_func(self, func, axis, raw, result_type, args, **kwargs):
-        def wrapper(df):
-            return df.apply(func, axis=axis, raw=raw, result_type=result_type, args=args, **kwargs)
-        return wrapper
 
     def duplicated(self, subset=None, keep="first"):
         import hashlib

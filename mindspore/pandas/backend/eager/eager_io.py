@@ -54,9 +54,9 @@ def from_pandas(pandas_df):
     return output_frame
 
 
-def create_backend_frame(data):
+def create_backend_frame(data, index, columns):
     if isinstance(data, np.ndarray):
         return from_numpy(data)
     else:
-        pandas_df = pandas.DataFrame(data)
+        pandas_df = pandas.DataFrame(data, index=index, columns=columns)
         return from_pandas(pandas_df)

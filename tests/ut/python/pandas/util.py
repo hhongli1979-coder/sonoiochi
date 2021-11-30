@@ -66,6 +66,14 @@ class TestUtil:
                              'value': range(rows)})
         df = (module.DataFrame(pdf1), module.DataFrame(pdf2))
         return df
+    def create_df_apply(self, module):
+        df = module.DataFrame([[1, 2, 3, 4],
+                               [2, 4, 6, 8],
+                               [3, 6, 9, 12],
+                               [4, 8, 12, 16],
+                               [5, 10, 15, 20],
+                               [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
+        return df
 
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
