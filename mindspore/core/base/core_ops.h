@@ -98,6 +98,7 @@ constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kDynamicReshape = "DynamicReshape";
+constexpr auto kDynamicSpaceToBatch = "DynamicSpaceToBatch";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -255,6 +256,7 @@ inline const PrimitivePtr kPrimSpaceToBatchND = std::make_shared<Primitive>("Spa
 inline const PrimitivePtr kPrimBatchToSpaceND = std::make_shared<Primitive>("BatchToSpaceND");
 inline const PrimitivePtr kPrimDepthToSpace = std::make_shared<Primitive>("DepthToSpace");
 inline const PrimitivePtr kPrimBatchToSpace = std::make_shared<Primitive>("BatchToSpace");
+inline const PrimitivePtr kPrimDynamicSpaceToBatch = std::make_shared<Primitive>(kDynamicSpaceToBatch);
 inline const PrimitivePtr kPrimSpaceToBatch = std::make_shared<Primitive>("SpaceToBatch");
 inline const PrimitivePtr kPrimScatterNd = std::make_shared<Primitive>("ScatterNd");
 inline const PrimitivePtr kPrimConstantOfShape = std::make_shared<Primitive>("ConstantOfShape");
