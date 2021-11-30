@@ -98,6 +98,8 @@ constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kDynamicReshape = "DynamicReshape";
+constexpr auto kSparseSegmentMean = "SparseSegmentMean";
+constexpr auto kSparseSegmentMeanGrad = "SparseSegmentMeanGrad";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -193,6 +195,8 @@ inline const PrimitivePtr kPrimGather = std::make_shared<Primitive>("Gather");
 inline const PrimitivePtr kPrimGatherND = std::make_shared<Primitive>("GatherND");
 inline const PrimitivePtr kPrimSparseGatherV2 = std::make_shared<Primitive>("SparseGatherV2");
 inline const PrimitivePtr kPrimSparseToDense = std::make_shared<Primitive>("SparseToDense");
+inline const PrimitivePtr kPrimSparseSegmentMean = std::make_shared<Primitive>("SparseSegmentMean");
+inline const PrimitivePtr kPrimSparseSegmentMeanGrad = std::make_shared<Primitive>("SparseSegmentMeanGrad");
 inline const PrimitivePtr kPrimShape = std::make_shared<Primitive>("Shape");
 inline const PrimitivePtr kPrimStridedSlice = std::make_shared<Primitive>(kStridedSlice);
 inline const PrimitivePtr kPrimStridedSliceGrad = std::make_shared<Primitive>(kStridedSliceGrad);
@@ -499,7 +503,6 @@ inline const PrimitivePtr kPrimAdd = std::make_shared<Primitive>(kAdd);
 inline const PrimitivePtr kPrimMatMul = std::make_shared<Primitive>("MatMul");
 inline const PrimitivePtr kPrimMatrixDiag = std::make_shared<Primitive>("MatrixDiag");
 inline const PrimitivePtr kPrimBatchMatMul = std::make_shared<Primitive>("BatchMatMul");
-inline const PrimitivePtr kPrimBatchMatMulV2 = std::make_shared<Primitive>("BatchMatMulV2");
 inline const PrimitivePtr kPrimMaximumGrad = std::make_shared<Primitive>("MaximumGrad");
 inline const PrimitivePtr kPrimMinimumGrad = std::make_shared<Primitive>("MinimumGrad");
 inline const PrimitivePtr kPrimReduce = std::make_shared<Primitive>("Reduce");
