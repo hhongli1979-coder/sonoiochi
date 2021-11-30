@@ -365,8 +365,6 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     CreateKernel(graph->execution_order());
     AllocateGraphMemory(NOT_NULL(graph));
     LoadModel(NOT_NULL(graph));
-    MS_LOG(INFO) << "PreprocessBeforeRunGraph success.";
-    return;
   }
   AssignOutputNopNodeDeviceAddress(graph);
   MS_LOG(INFO) << "PreprocessBeforeRunGraph success.";
@@ -381,6 +379,10 @@ void AscendDeviceContext::AssignOutputNopNodeDeviceAddress(const KernelGraphPtr 
     }
 
     if (!opt::IsNopNode(output)) {
+      continue;
+    }
+
+    if (!AnfAlgo::IsNeedSkipNopOpAddr(output)) {
       continue;
     }
 
