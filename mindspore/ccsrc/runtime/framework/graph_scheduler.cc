@@ -708,6 +708,12 @@ std::vector<SuperKernelActorPtr> GraphScheduler::BuildSuperKernelActor(const Gra
     if (!graph->is_executing_sink()) {
       continue;
     }
+    const auto &cnodes = graph->execution_order();
+    if (cnodes.empty()) {
+      MS_LOG(DEBUG) << "graph: " << graph->ToString()
+                    << " has no real kernels, do not build SuperKernelActor for empty graph";
+      continue;
+    }
 
     if (graph->execution_order().empty()) {
       MS_LOG(INFO) << "The graph " << graph->graph_id() << " is an empty graph and skips building.";
