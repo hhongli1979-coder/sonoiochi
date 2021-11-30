@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,10 @@
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/text/vocab.h"
-#include "minddata/dataset/text/sentence_piece_vocab.h"
 #include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/text/sentence_piece_vocab.h"
+#include "minddata/dataset/text/vectors.h"
+#include "minddata/dataset/text/vocab.h"
 
 namespace mindspore {
 namespace dataset {
@@ -86,6 +87,16 @@ PYBIND_REGISTER(SentencePieceModel, 0, ([](const py::module *m) {
                     .value("DE_SENTENCE_PIECE_CHAR", SentencePieceModel::kChar)
                     .value("DE_SENTENCE_PIECE_WORD", SentencePieceModel::kWord)
                     .export_values();
+                }));
+
+PYBIND_REGISTER(Vectors, 0, ([](const py::module *m) {
+                  (void)py::class_<Vectors, std::shared_ptr<Vectors>>(*m, "Vectors")
+                    .def(py::init<>())
+                    .def_static("from_file", [](const std::string &path, int32_t max_vectors) {
+                      std::shared_ptr<Vectors> vectors;
+                      THROW_IF_ERROR(Vectors::BuildFromFile(path, max_vectors, &vectors));
+                      return vectors;
+                    });
                 }));
 
 }  // namespace dataset
