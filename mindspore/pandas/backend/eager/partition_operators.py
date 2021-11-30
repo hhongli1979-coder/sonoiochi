@@ -51,7 +51,7 @@ def to_pandas(partitions):
     output_df = pandas.concat(row_dfs)
     return output_df
 
-def axis_partition(partitions, axis, apply_func=None):
+def axis_partition(partitions, axis, apply_func=None, **kwargs):
     """Perform repartitioning along given axis
 
     Args:
@@ -71,8 +71,9 @@ def axis_partition(partitions, axis, apply_func=None):
             coord = (0, j)
             data_r, data_c = data.shape
             if apply_func is not None:
-                data = apply_func(data)
-            output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+                output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c).apply(apply_func=apply_func, **kwargs)
+            else:
+                output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
     elif axis == 1:
         output_parts = np.ndarray((num_rows, 1), dtype=object)
         for i in range(num_rows):
@@ -80,8 +81,9 @@ def axis_partition(partitions, axis, apply_func=None):
             coord = (i, 0)
             data_r, data_c = data.shape
             if apply_func is not None:
-                data = apply_func(data)
-            output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+                output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c).apply(apply_func=apply_func, **kwargs)
+            else:
+                output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
 
@@ -211,3 +213,8 @@ def groupby_reduce(partitions, axis, reduce_func):
         ]
     )
     return output_partitions if axis==1 else output_partitions.T
+
+
+def fold(partitions, fold_func, axis=0):
+    output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
+    return output_partitions

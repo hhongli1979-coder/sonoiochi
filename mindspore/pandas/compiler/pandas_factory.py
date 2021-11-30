@@ -115,3 +115,14 @@ class Merge:
             return pandas.merge(left=df, right=self.other, **self.kwargs)
         elif self.how == 'right':
             return pandas.merge(left=self.other, right=df, **self.kwargs)
+
+
+class CumSum:
+    def __init__(self, axis=0, skipna=True, *args, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.cumsum(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)

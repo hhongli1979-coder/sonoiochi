@@ -43,6 +43,15 @@ def test_mean():
         return df
     TESTUTIL.compare(test_mean_fn)
 
+def test_cumsum():
+    """
+    Test cumsum
+    """
+    def test_cumsum(df):
+        df = df.cumsum(axis=0)
+        return df
+    TESTUTIL.compare(test_cumsum)
+
 def test_gb():
 
     def test_gb_only(df):
@@ -116,3 +125,5 @@ if __name__ == "__main__":
     test_fillna()
     test_gb()
     test_merge()
+    test_cumsum()
+
