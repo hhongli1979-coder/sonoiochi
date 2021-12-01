@@ -104,20 +104,20 @@ For installation using `pip`, take `CPU` and `Ubuntu-x86` build version as an ex
     import mindspore.nn as nn
     from mindspore import Tensor
     from mindspore.ops import operations as P
-
+    
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-
+    
     class Mul(nn.Cell):
         def __init__(self):
             super(Mul, self).__init__()
             self.mul = P.Mul()
-
+    
         def construct(self, x, y):
             return self.mul(x, y)
-
+    
     x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
     y = Tensor(np.array([4.0, 5.0, 6.0]).astype(np.float32))
-
+    
     mul = Mul()
     print(mul(x, y))
     ```
@@ -173,7 +173,7 @@ currently the containerized build options are supported as follows:
     DISTRIBUTION=$(. /etc/os-release; echo $ID$VERSION_ID)
     curl -s -L https://nvidia.github.io/nvidia-docker/gpgkey | apt-key add -
     curl -s -L https://nvidia.github.io/nvidia-docker/$DISTRIBUTION/nvidia-docker.list | tee /etc/apt/sources.list.d/nvidia-docker.list
-
+    
     sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit nvidia-docker2
     sudo systemctl restart docker
     ```
@@ -213,9 +213,9 @@ currently the containerized build options are supported as follows:
     import mindspore.context as context
     from mindspore import Tensor
     from mindspore.ops import functional as F
-
+    
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-
+    
     x = Tensor(np.ones([1,3,3,4]).astype(np.float32))
     y = Tensor(np.ones([1,3,3,4]).astype(np.float32))
     print(F.tensor_add(x, y))
@@ -225,11 +225,11 @@ currently the containerized build options are supported as follows:
     [[[ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.]],
-
+    
     [[ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.]],
-
+    
     [[ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.],
     [ 2.  2.  2.  2.]]]
@@ -297,7 +297,7 @@ Project stable branches will be in one of the following states:
 
 ## Release Notes
 
-The release notes, see our [RELEASE](https://gitee.com/mindspore/mindspore/blob/master/RELEASE.md).
+The release notes, see our [RELEASE](https://gitee.com/mindspore/mindspore/blob/master/RELEASE.md). Begin my mindspore!
 
 ## License
 
