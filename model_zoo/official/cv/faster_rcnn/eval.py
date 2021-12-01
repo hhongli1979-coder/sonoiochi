@@ -35,13 +35,17 @@ context.set_context(mode=context.GRAPH_MODE, device_target=config.device_target,
 
 if config.backbone in ("resnet_v1.5_50", "resnet_v1_101", "resnet_v1_152"):
     from src.FasterRcnn.faster_rcnn_resnet import Faster_Rcnn_Resnet
+    net = Faster_Rcnn_Resnet(config)
 elif config.backbone == "resnet_v1_50":
     from src.FasterRcnn.faster_rcnn_resnet50v1 import Faster_Rcnn_Resnet
+    net = Faster_Rcnn_Resnet(config)
+elif config.backbone == 'inception_resnet_v2':
+    from src.FasterRcnn.faster_rcnn_inceptionresnetv2 import Faster_Rcnn_InceptionResnetV2
+    net = Faster_Rcnn_InceptionResnetV2(config)
 
 def fasterrcnn_eval(dataset_path, ckpt_path, ann_file):
     """FasterRcnn evaluation."""
     ds = create_fasterrcnn_dataset(config, dataset_path, batch_size=config.test_batch_size, is_training=False)
-    net = Faster_Rcnn_Resnet(config)
     param_dict = load_checkpoint(ckpt_path)
     if config.device_target == "GPU":
         for key, value in param_dict.items():
