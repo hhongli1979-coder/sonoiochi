@@ -33,36 +33,60 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   if (device_infos.size() != 1) {
     return;
   }
-  auto ascend310_info = device_infos[0]->Cast<Ascend310DeviceInfo>();
-  if (ascend310_info == nullptr) {
-    return;
-  }
 
-  insert_op_cfg_path_ = ascend310_info->GetInsertOpConfigPath();
-  input_format_ = ascend310_info->GetInputFormat();
-  input_shape_map_ = ascend310_info->GetInputShapeMap();
-  auto out_type = ascend310_info->GetOutputType();
-  auto iter = kSupportedDtypeOptionMap.find(out_type);
-  if (out_type == DataType::kTypeUnknown) {
-    // do nothing
-  } else if (iter == kSupportedDtypeOptionMap.end()) {
-    MS_LOG(INFO) << "Unsupported output type " << out_type << ", use FP32 as default.";
-  } else {
-    output_type_ = iter->second;
-  }
-  dynamic_batch_size_ = ascend310_info->GetDynamicBatchSize();
-  dynamic_image_size_ = ascend310_info->GetDynamicImageSize();
-  precision_mode_ = ascend310_info->GetPrecisionMode();
-  op_select_impl_mode_ = ascend310_info->GetOpSelectImplMode();
-  fusion_switch_cfg_path_ = ascend310_info->GetFusionSwitchConfigPath();
-  device_id_ = ascend310_info->GetDeviceID();
-  buffer_optimize_mode_ = ascend310_info->GetBufferOptimizeMode();
   const char *soc_name = aclrtGetSocName();
   if (soc_name == nullptr) {
-    MS_LOG(WARNING) << "Get soc version failed.";
-    return;
+   MS_LOG(WARNING) << "Get soc version failed.";
+   return;
   }
   soc_version_ = soc_name;
+
+  if (device_infos[0]->GetDeviceType() == kAscend310) {
+    auto ascend310_info = device_infos[0]->Cast<Ascend310DeviceInfo>();
+    if (ascend310_info == nullptr) { return; }
+    insert_op_cfg_path_ = ascend310_info->GetInsertOpConfigPath();
+    input_format_ = ascend310_info->GetInputFormat();
+    input_shape_map_ = ascend310_info->GetInputShapeMap();
+    auto out_type = ascend310_info->GetOutputType();
+    auto iter = kSupportedDtypeOptionMap.find(out_type);
+    if (out_type == DataType::kTypeUnknown) {
+      // do nothing
+    } else if (iter == kSupportedDtypeOptionMap.end()) {
+      MS_LOG(INFO) << "Unsupported output type " << out_type << ", use FP32 as default.";
+    } else {
+      output_type_ = iter->second;
+    }
+    dynamic_batch_size_ = ascend310_info->GetDynamicBatchSize();
+    dynamic_image_size_ = ascend310_info->GetDynamicImageSize();
+    precision_mode_ = ascend310_info->GetPrecisionMode();
+    op_select_impl_mode_ = ascend310_info->GetOpSelectImplMode();
+    fusion_switch_cfg_path_ = ascend310_info->GetFusionSwitchConfigPath();
+    device_id_ = ascend310_info->GetDeviceID();
+    buffer_optimize_mode_ = ascend310_info->GetBufferOptimizeMode();
+  }
+  if (device_infos[0]->GetDeviceType() == kAscend710) {
+    auto ascend710_info = device_infos[0]->Cast<Ascend710DeviceInfo>();
+    if (ascend710_info == nullptr) { return; }
+    insert_op_cfg_path_ = ascend710_info->GetInsertOpConfigPath();
+    input_format_ = ascend710_info->GetInputFormat();
+    input_shape_map_ = ascend710_info->GetInputShapeMap();
+    auto out_type = ascend710_info->GetOutputType();
+    auto iter = kSupportedDtypeOptionMap.find(out_type);
+    if (out_type == DataType::kTypeUnknown) {
+      // do nothing
+    } else if (iter == kSupportedDtypeOptionMap.end()) {
+      MS_LOG(INFO) << "Unsupported output type " << out_type << ", use FP32 as default.";
+    } else {
+      output_type_ = iter->second;
+    }
+    dynamic_batch_size_ = ascend710_info->GetDynamicBatchSize();
+    dynamic_image_size_ = ascend710_info->GetDynamicImageSize();
+    precision_mode_ = ascend710_info->GetPrecisionMode();
+    op_select_impl_mode_ = ascend710_info->GetOpSelectImplMode();
+    fusion_switch_cfg_path_ = ascend710_info->GetFusionSwitchConfigPath();
+    device_id_ = ascend710_info->GetDeviceID();
+    buffer_optimize_mode_ = ascend710_info->GetBufferOptimizeMode();
+  }
 }
 
 void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
