@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ps {
 namespace server {
+#ifdef _WIN32
 static int64_t replayAttackTimeDiff;
-#ifndef _WIN32
 X509 *CertVerify::readCertFromFile(const std::string &certPath) {
   BIO *bio = BIO_new_file(certPath.c_str(), "r");
   X509 *certObj = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
@@ -604,27 +604,27 @@ bool CertVerify::verifyCertAndSign(const std::string &flID, const std::string &t
 }
 #else
 bool CertVerify::verifyTimeStamp(const std::string &flID, const std::string &timeStamp) const {
-  MS_LOG(WARNNING) << "verifyTimeStamp in win32 platform.";
+  MS_LOG(WARNING) << "verifyTimeStamp in win32 platform.";
   return false;
 }
-void CertVerify::sha256Hash(const std::string &src, uint8_t *hash, const int len) const {
-  MS_LOG(WARNNING) << "sha256Hash in win32 platform.";
+void CertVerify::sha256Hash(const uint8_t *src, const int src_len, uint8_t *hash, const int len) const {
+  MS_LOG(WARNING) << "sha256Hash in win32 platform.";
 }
 bool CertVerify::verifyRSAKey(const std::string &keyAttestation, const uint8_t *srcData, const uint8_t *signData,
                               int srcDataLen) {
-  MS_LOG(WARNNING) << "verifyRSAKey in win32 platform.";
+  MS_LOG(WARNING) << "verifyRSAKey in win32 platform.";
   return false;
 }
 bool CertVerify::initRootCertAndCRL(const std::string rootFirstCaFilePath, const std::string rootSecondCaFilePath,
                                     const std::string equipCrlPath, const uint64_t replay_attack_time_diff) {
-  MS_LOG(WARNNING) << "initRootCertAndCRL in win32 platform.";
+  MS_LOG(WARNING) << "initRootCertAndCRL in win32 platform.";
   return false;
 }
 bool CertVerify::verifyCertAndSign(const std::string &flID, const std::string &timeStamp, const unsigned char *signData,
                                    const std::string &keyAttestation, const std::string &equipCert,
                                    const std::string &equipCACert, const std::string &rootFirstCAPath,
                                    const std::string &rootSecondCAPath, const std::string &equipCrlPath) {
-  MS_LOG(WARNNING) << "verifyCertAndSign in win32 platform.";
+  MS_LOG(WARNING) << "verifyCertAndSign in win32 platform.";
   return false;
 }
 #endif

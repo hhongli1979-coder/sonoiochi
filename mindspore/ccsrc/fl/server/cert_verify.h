@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_FL_SERVER_CERT_VERIFY_H
 
 #include <assert.h>
-#ifndef _WIN32
+#ifdef _WIN32
 #include <openssl/evp.h>
 #include <openssl/rsa.h>
 #include <openssl/x509v3.h>
@@ -56,7 +56,7 @@ class CertVerify {
   // verify valid of time stamp of request
   bool verifyTimeStamp(const std::string &flID, const std::string &timeStamp) const;
 
-#ifndef _WIN32
+#ifdef _WIN32
 
  private:
   // read certificate from file path
