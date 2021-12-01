@@ -14,24 +14,14 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/cpu/eigen/solve_triangular_cpu_kernel.h"
-#include <Eigen/Dense>
+#include "backend/kernel_compiler/cpu/openblas/solve_triangular_cpu_kernel.h"
 #include <vector>
 #include <string>
 #include <type_traits>
+#include "openblas/cblas.h"
+#include "openblas/lapack.h"
 namespace mindspore {
 namespace kernel {
-using Eigen::ColMajor;
-using Eigen::Dynamic;
-using Eigen::Lower;
-using Eigen::Map;
-using Eigen::MatrixBase;
-using Eigen::RowMajor;
-using Eigen::UnitLower;
-using Eigen::UnitUpper;
-using Eigen::Upper;
-template <typename T, int Major>
-using Matrix = Eigen::Matrix<T, Dynamic, Dynamic, Major>;
 constexpr auto kSolveTriangularInputsNum = 2;
 constexpr auto kSolveTriangularOutputsNum = 1;
 constexpr auto kAVectorxDimNum = 1;
@@ -41,8 +31,7 @@ void SolveTriangularCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   auto A_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   auto b_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
 
-  CHECK_KERNEL_INPUTS_NUM(A_shape.size(), kAMatrixDimNum, kernel_name_);
-  if (A_shape[kDim0] != A_shape[kDim1]) {
+  if (A_shape.size() != kAMatrixDimNum || A_shape[kDim0] != A_shape[kDim1]) {
     MS_LOG(EXCEPTION) << "wrong array shape, A should be a squre matrix, but got [" << A_shape[kDim0] << " X "
                       << A_shape[kDim1] << "]";
   }
@@ -60,34 +49,27 @@ void SolveTriangularCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   } else {
     n_ = b_shape[kDim1];
   }
-  lower_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
-  unit_diagonal_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, UNIT_DIAGONAL);
+  auto lower = AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
+  if (lower) {
+    uplo_ = CblasLower;
+  } else {
+    uplo_ = CblasUpper;
+  }
+
+  auto unit_diagonal = AnfAlgo::GetNodeAttr<bool>(kernel_node, UNIT_DIAGONAL);
+  if (unit_diagonal) {
+    diag_ = CblasUnit;
+  } else {
+    diag_ = CblasNonUnit;
+  }
+
   const std::string trans = AnfAlgo::GetNodeAttr<std::string>(kernel_node, TRANS);
   if (trans == "N") {
-    trans_ = false;
+    transa_ = CblasNoTrans;
   } else if (trans == "T") {
-    trans_ = true;
+    transa_ = CblasTrans;
   } else {
     MS_LOG(EXCEPTION) << "trans should be in [N, T], but got [" << trans << "]";
-  }
-}
-
-template <typename Derived_A, typename Derived_b, typename T>
-inline void solve(const MatrixBase<Derived_A> &A, const MatrixBase<Derived_b> &b, T *output_addr, int m, int n,
-                  bool lower, bool unit_diagonal) {
-  Map<Matrix<T, RowMajor>> output(output_addr, m, n);
-  if (unit_diagonal) {
-    if (lower) {
-      output.noalias() = A.template triangularView<UnitLower>().solve(b);
-    } else {
-      output.noalias() = A.template triangularView<UnitUpper>().solve(b);
-    }
-  } else {
-    if (lower) {
-      output.noalias() = A.template triangularView<Lower>().solve(b);
-    } else {
-      output.noalias() = A.template triangularView<Upper>().solve(b);
-    }
   }
 }
 
@@ -102,14 +84,20 @@ bool SolveTriangularCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs,
   auto b_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
-  Map<Matrix<T, RowMajor>> b(b_addr, m_, n_);
+  if (inputs[1]->size != outputs[0]->size) {
+    MS_LOG(EXCEPTION) << "the size of matrix b mismatch output size. should be b_size == output_size, but got b_size="
+                      << inputs[1]->size << " output_size= " << outputs[0]->size << ".";
+  }
 
-  if (trans_) {
-    Map<Matrix<T, ColMajor>> A(A_addr, m_, m_);
-    solve(A, b, output_addr, m_, n_, !lower_, unit_diagonal_);
+  if (memcpy_s(output_addr, outputs[0]->size, b_addr, inputs[1]->size) != EOK) {
+    MS_LOG(ERROR) << "memcpy error: ih_bd_weight to hh_fd_weight";
+    return false;
+  }
+
+  if constexpr (std::is_same_v<T, float>) {
+    cblas_strsm(order_, side_, uplo_, transa_, diag_, m_, n_, alpha_, A_addr, m_, output_addr, n_);
   } else {
-    Map<Matrix<T, RowMajor>> A(A_addr, m_, m_);
-    solve(A, b, output_addr, m_, n_, lower_, unit_diagonal_);
+    cblas_dtrsm(order_, side_, uplo_, transa_, diag_, m_, n_, alpha_, A_addr, m_, output_addr, n_);
   }
 
   return true;
