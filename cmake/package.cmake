@@ -159,6 +159,9 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    install(FILES ${openblas_LIBPATH}/libopenblas.so.0.3
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopenblas.so.0 COMPONENT mindspore)
+    install(FILES ${REAL_FORTRAN_PATH} DESTINATION ${INSTALL_LIB_DIR} RENAME libgfortran.so COMPONENT mindspore)
 endif()
 
 if(ENABLE_MPI)
