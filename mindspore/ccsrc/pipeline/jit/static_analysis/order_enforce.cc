@@ -22,6 +22,7 @@
 #include <utility>
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
+#include "utils/utils.h"
 #include "base/core_ops.h"
 
 namespace mindspore::pipeline {
@@ -35,6 +36,15 @@ class OrderEnforcer {
   ~OrderEnforcer() = default;
 
   void Run() {
+    // Insert add for load nodes whose refkey appears more than once.
+    std::vector<CNodePtr> need_insert_nodes = GetNeedInsertAddLoads();
+    for (auto &node : need_insert_nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        continue;
+      }
+      InsertAddForLoad(node->cast<CNodePtr>());
+    }
+
     auto nodes = MakeTopoSortMap();
     for (auto &node : nodes) {
       if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
@@ -339,6 +349,71 @@ class OrderEnforcer {
       // Search for Load nodes only.
       return IsPrimitiveCNode(user_node, prim::kPrimLoad);
     });
+  }
+
+  void InsertAddForLoad(const CNodePtr &load) {
+    auto prim = std::make_shared<Primitive>(prim::kPrimAdd->name());
+    prim->set_attr("load_add", MakeValue(true));
+    auto add_prim = NewValueNode(prim);
+    auto tensor_zero = std::make_shared<tensor::Tensor>(int64_t(0), kInt32);
+    auto zero_node = NewValueNode(tensor_zero);
+    zero_node->set_abstract(load->abstract());
+    std::vector<AnfNodePtr> add_inputs{add_prim, load, zero_node};
+    CNodePtr add_node = func_graph_->NewCNode(add_inputs);
+    MS_EXCEPTION_IF_NULL(load->abstract());
+    add_node->set_abstract(load->abstract());
+    manager_->Replace(load, add_node);
+    MS_LOG(DEBUG) << "Replace add node:" << add_node->DebugString() << " for load:" << load->DebugString();
+    // Find load user update_states, push add_node into update_state inputs.
+    std::vector<AnfNodePtr> update_states = FindUpdateStateUsers(load);
+    for (auto &update_state : update_states) {
+      manager_->AddEdge(update_state, add_node);
+    }
+  }
+
+  std::string GetRefKey(const AnfNodePtr &node) {
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+        return GetRefKey(node->cast<CNodePtr>()->input(1));
+      }
+      return "";
+    }
+    auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+    if (abs_ref == nullptr) {
+      return "";
+    }
+    auto ref_key = abs_ref->ref_key_value();
+    if (ref_key == nullptr) {
+      return "";
+    }
+    return ref_key->name();
+  }
+
+  std::vector<CNodePtr> GetNeedInsertAddLoads() {
+    std::vector<CNodePtr> need_insert_nodes;
+    auto check_nodes = TopoSort(func_graph_->get_return());
+    std::map<std::string, std::vector<CNodePtr>> refkey_loads;
+    for (auto &node : check_nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        continue;
+      }
+      auto load = node->cast<CNodePtr>();
+      auto refkey = GetRefKey(load->input(1));
+      if (refkey == "") {
+        MS_LOG(WARNING) << "Load without ref key:" << load->DebugString();
+        continue;
+      }
+      (void)refkey_loads[refkey].emplace_back(load);
+    }
+    for (auto &refkey_load : refkey_loads) {
+      auto &loads = refkey_load.second;
+      if (loads.size() > 1) {
+        (void)std::transform(loads.begin(), loads.end(), std::back_inserter(need_insert_nodes),
+                             [](const CNodePtr &load) { return load; });
+      }
+    }
+    return need_insert_nodes;
   }
 
   const FuncGraphPtr &func_graph_;
