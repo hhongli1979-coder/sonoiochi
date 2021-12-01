@@ -161,7 +161,7 @@ class KernelRuntime {
   void SyncNodeOutputTensor(const std::shared_ptr<MemScheduler> &mem_scheduler, const KernelWithIndex &output,
                             const session::KernelGraph &graph);
 
-  void AssignCommunicationMem(const session::KernelGraph &graph);
+  void AddCommunicationMemInfo(const session::KernelGraph &graph, const std::shared_ptr<MemScheduler> &mem_scheduler);
   bool LaunchKernelMod(const session::KernelGraph &graph, bool mock = false);
   void LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &run_events,
                          const AnfNodePtr &node) const;

@@ -72,6 +72,13 @@ void MemScheduler::ClearTempMem() {
   swap_host_ptr_.clear();
 }
 
+void MemScheduler::AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+        const std::vector<size_t> &align_size_list,
+        const std::vector<const void *> &address_key_list) {
+  MS_EXCEPTION_IF_NULL(continuous_mem_info_manager_);
+  continuous_mem_info_manager_->AddContinuousMemInfo(is_input, compute_index, total_size, align_size_list, address_key_list);
+}
+
 void MemScheduler::SetMemPriority(const void *key, MemPriority priority) { mem_priority_[key] = priority; }
 
 void MemScheduler::Record(const void *key, const MemEventType &event_type, size_t mem_size) {
@@ -123,6 +130,7 @@ bool MemScheduler::PreCompute(void *stream) {
   }
   MS_EXCEPTION_IF_NULL(mem_handler_);
   auto &events = strategy_->GetPreComputeEvents(current_step_);
+  bool continuous_mem_allocated = false;
   for (auto &event : events) {
     MS_EXCEPTION_IF_NULL(event);
     MS_LOG(DEBUG) << "Pre compute " << current_step_ << ": " << event->key << " v " << event->type;
@@ -134,7 +142,32 @@ bool MemScheduler::PreCompute(void *stream) {
         mem_result_[event->key] = iter->second;
         continue;
       }
-      auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      void *device_ptr;
+      if (continuous_mem_info_manager_->IsContinuousMem(event->key)) {
+        const auto &continuous_mem_info = continuous_mem_info_manager_->GetContinuousMemInfo(event->key);
+        auto &device_ptr_list = continuous_mem_info->device_ptr_list_;
+        const size_t index = (continuous_mem_info->address_key_index_map_)[event->key];
+        if (!continuous_mem_allocated &&
+            continuous_mem_info_manager_->NeedMallocContinuousMem(continuous_mem_info, current_step_)) {
+          if (device_ptr_list[index] != nullptr) {
+            MS_LOG(EXCEPTION) << "Device memory is allocated before first continuous memory alloc event, event key: "
+                              << event->key << ", continuous memory used index: " << continuous_mem_info->compute_index_;
+          }
+          device_ptr_list = mem_handler_->MallocContinuousMemFromMemPool(continuous_mem_info->total_size_,
+                                                                         continuous_mem_info->align_size_list_);
+          if (device_ptr_list[index] == nullptr) {
+            return false;
+          }
+          continuous_mem_allocated = true;
+        }
+        if (device_ptr_list[index] == nullptr) {
+          device_ptr = mem_handler_->MallocDevice(event->mem_size);
+        } else {
+          device_ptr = device_ptr_list[index];
+        }
+      } else {
+        device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      }
       if (device_ptr == nullptr) {
         return false;
       }
@@ -155,11 +188,38 @@ bool MemScheduler::PreCompute(void *stream) {
         host_ptr = swap_host_ptr_[event->key];
         from_init = false;
       }
-      auto device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      if (host_ptr == nullptr) {
+        continue;
+      }
+      void *device_ptr;
+      if (continuous_mem_info_manager_->IsContinuousMem(event->key)) {
+        const auto &continuous_mem_info = continuous_mem_info_manager_->GetContinuousMemInfo(event->key);
+        auto &device_ptr_list = continuous_mem_info->device_ptr_list_;
+        const size_t index = (continuous_mem_info->address_key_index_map_)[event->key];
+        if (!continuous_mem_allocated &&
+            continuous_mem_info_manager_->NeedMallocContinuousMem(continuous_mem_info, current_step_)) {
+          if (device_ptr_list[index] != nullptr) {
+            MS_LOG(EXCEPTION) << "Device memory is allocated before first continuous memory alloc event, event key: "
+                              << event->key << ", continuous memory used index: " << continuous_mem_info->compute_index_;
+          }
+          device_ptr_list = mem_handler_->MallocContinuousMemFromMemPool(continuous_mem_info->total_size_,
+                                                                         continuous_mem_info->align_size_list_);
+          if (device_ptr_list[index] == nullptr) {
+            return false;
+          }
+          continuous_mem_allocated = false;
+        }
+        if (device_ptr_list[index] == nullptr) {
+          device_ptr = mem_handler_->MallocDevice(event->mem_size);
+        } else {
+          device_ptr = device_ptr_list[index];
+        }
+      } else {
+        device_ptr = mem_handler_->MallocDevice(event->mem_size);
+      }
       if (device_ptr == nullptr) {
         return false;
       }
-      MS_EXCEPTION_IF_NULL(host_ptr);
       mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
       mem_result_[event->key] = device_ptr;
       if (mem_priority_[event->key] == kMemPriorityHigh) {
@@ -199,6 +259,12 @@ bool MemScheduler::PostCompute(void *stream) {
       }
       mem_handler_->FreeDevice(ptr);
       (void)mem_result_.erase(event->key);
+      if (continuous_mem_info_manager_->IsContinuousMem(event->key)) {
+        const auto &continuous_mem_info = continuous_mem_info_manager_->GetContinuousMemInfo(event->key);
+        auto &device_ptr_list = continuous_mem_info->device_ptr_list_;
+        const size_t index = (continuous_mem_info->address_key_index_map_)[event->key];
+        device_ptr_list[index] = nullptr;
+      }
     } else if (event->type == kSwapOut) {
       auto device_ptr = mem_result_[event->key];
       if (device_ptr == nullptr) {
@@ -213,6 +279,12 @@ bool MemScheduler::PostCompute(void *stream) {
       mem_handler_->SwapOut(device_ptr, host_ptr, event->mem_size, stream);
       mem_handler_->FreeDevice(device_ptr);
       (void)mem_result_.erase(event->key);
+      if (continuous_mem_info_manager_->IsContinuousMem(event->key)) {
+        const auto &continuous_mem_info = continuous_mem_info_manager_->GetContinuousMemInfo(event->key);
+        auto &device_ptr_list = continuous_mem_info->device_ptr_list_;
+        const size_t index = (continuous_mem_info->address_key_index_map_)[event->key];
+        device_ptr_list[index] = nullptr;
+      }
       if (mem_priority_[event->key] == kMemPriorityHigh) {
         high_priority_device_ptr_.erase(event->key);
       }
@@ -227,7 +299,7 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
   MS_EXCEPTION_IF_NULL(mem_handler_);
 
   if (strategy_ == nullptr) {
-    strategy_ = std::make_shared<MemOffloadStrategy>(mem_priority_, mem_events_, total_step_);
+    strategy_ = std::make_shared<MemOffloadStrategy>(mem_priority_, mem_events_, total_step_, continuous_mem_info_manager_);
     compute_time_.resize(total_step_);
   }
 
