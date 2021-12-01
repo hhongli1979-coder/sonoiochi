@@ -23,6 +23,7 @@ namespace ps {
 namespace core {
 SchedulerNode::~SchedulerNode() {
   MS_LOG(INFO) << "Stop scheduler node!";
+  MS_LOG(INFO) << "2222!";
   if (!Stop()) {
     MS_LOG(WARNING) << "Scheduler node stop failed.";
   }
