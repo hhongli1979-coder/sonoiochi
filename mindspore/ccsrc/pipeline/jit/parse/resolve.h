@@ -115,14 +115,19 @@ class PyObjectWrapper : public Named {
 // InterpretedObject class wrappers interpreted python object.
 class InterpretedObject final : public PyObjectWrapper {
  public:
-  explicit InterpretedObject(const py::object &obj, const std::string &name = "null")
-      : PyObjectWrapper(obj, "InterpretedObject: '" + name + "'") {}
+  explicit InterpretedObject(const py::object &obj, const std::string &name = "null", const std::string &script = "")
+      : PyObjectWrapper(obj, "InterpretedObject: '" + name + "'"), script_(script) {}
   ~InterpretedObject() override = default;
   MS_DECLARE_PARENT(InterpretedObject, PyObjectWrapper);
   abstract::AbstractBasePtr ToAbstract() override {
     return std::make_shared<abstract::AbstractScalar>(shared_from_base<InterpretedObject>(),
                                                       std::make_shared<External>());
   }
+  std::string script() { return script_; }
+
+ private:
+  // The script that needs to be interpreted.
+  std::string script_;
 };
 using InterpretedObjectPtr = std::shared_ptr<InterpretedObject>;
 

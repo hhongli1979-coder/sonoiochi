@@ -1335,7 +1335,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     }
 
     ValuePtr converted_val = nullptr;
-    bool converted = parse::ConvertData(obj, &converted_val, true);
+    bool converted = parse::ConvertData(obj, &converted_val, true, nullptr, script_obj->script());
     if (!converted) {
       MS_LOG(EXCEPTION) << "Convert the python object failed";
     }
