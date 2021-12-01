@@ -375,7 +375,7 @@ set(MINDSPORE_RPATH ${ORIGIN_PATH}/lib:${MINDSPORE_RPATH})
 set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    target_link_libraries(mindspore mindspore::pybind11_module)
+    target_link_libraries(mindspore mindspore::pybind11_module mindspore::openblas)
     target_link_libraries(mindspore mindspore_gvar)
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_core -Wl,--no-whole-archive)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -387,7 +387,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(_c_expression PRIVATE mindspore_gvar)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore proto_input mindspore::protobuf
+        target_link_libraries(mindspore proto_input mindspore::protobuf mindspore::openblas
             mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::eigen mindspore::json)
         target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
         if(${ENABLE_IBVERBS} STREQUAL "ON")
