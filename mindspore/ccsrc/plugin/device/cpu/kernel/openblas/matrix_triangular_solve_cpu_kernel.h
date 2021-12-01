@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_
 
 #include <vector>
 #include <utility>
+#include "openblas/cblas.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -50,14 +51,17 @@ class MatrixTriangularSolveCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, MatrixTriangularSolveFunc>> func_list_;
   MatrixTriangularSolveFunc kernel_func_;
 
-  size_t m_{0};
-  size_t n_{0};
+  int m_{0};
+  int n_{0};
   size_t batch_{1};
-  bool lower_{false};
-  bool trans_{false};
-  bool unit_diagonal_{false};
+  // cblas API
+  const CBLAS_ORDER order_{CblasRowMajor};
+  const CBLAS_SIDE side_{CblasLeft};
+  CBLAS_UPLO uplo_{CblasUpper};
+  CBLAS_TRANSPOSE transa_{CblasNoTrans};
+  CBLAS_DIAG diag_{CblasNonUnit};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATRIX_TRIANGULAR_SOLVE_CPU_KERNEL_H_

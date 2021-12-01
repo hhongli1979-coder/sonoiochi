@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/eigen/eigh_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/openblas/eigh_cpu_kernel.h"
 #include <algorithm>
 #include <tuple>
 #include <type_traits>
-#include "plugin/device/cpu/kernel/eigen/eigen_common_utils.h"
-#include "Eigen/Eigenvalues"
+#include "openblas/lapacke.h"
 #include "utils/ms_utils.h"
+#include "nnacl/base/transpose_base.h"
+#include "nnacl/fp32/transpose_fp32.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,12 +29,15 @@ namespace {
 constexpr size_t kInputsNum = 1;
 constexpr size_t kOutputsNum = 2;
 }  // namespace
-
 void EighCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   compute_eigen_vectors_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, C_EIEH_VECTOR);
-  lower_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
+  bool lower = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
+
+  uplo_c_ = lower ? 'L' : 'U';
+  job_z_ = compute_eigen_vectors_ ? 'V' : 'N';
+
   auto A_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (A_shape.size() != kShape2dDims) {
     MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name_ << "', a must be 2D, but got [" << A_shape.size()
@@ -57,59 +61,36 @@ void EighCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-void SolveSelfAdjointMatrix(const Map<MatrixSquare<T>> &A, Map<MatrixSquare<T>> *output, bool compute_eigen_vectors,
-                            size_t m, T *output_v_addr = nullptr) {
-  Eigen::SelfAdjointEigenSolver<MatrixSquare<T>> solver(
-    A, compute_eigen_vectors ? Eigen::ComputeEigenvectors : Eigen::EigenvaluesOnly);
-  output->noalias() = solver.eigenvalues();
-  if (compute_eigen_vectors && output_v_addr != nullptr) {
-    Map<MatrixSquare<T>> outputv(output_v_addr, m, m);
-    outputv.noalias() = solver.eigenvectors();
-  }
-}
-
-template <typename T>
-void SolveComplexMatrix(const Map<MatrixSquare<T>> &A, Map<MatrixSquare<T>> *output, bool compute_eigen_vectors,
-                        size_t m, T *output_v_addr = nullptr) {
-  Eigen::ComplexEigenSolver<MatrixSquare<T>> solver(A, compute_eigen_vectors);
-  output->noalias() = solver.eigenvalues();
-  if (compute_eigen_vectors && output_v_addr != nullptr) {
-    Map<MatrixSquare<T>> outputv(output_v_addr, m, m);
-    outputv.noalias() = solver.eigenvectors();
-  }
-}
-
-template <typename T>
 void EighCpuKernelMod::InitIOFunc(const CNodePtr &kernel_node) {
   DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
-  (void)workspace_size_list_.emplace_back(m_ * m_ * sizeof(T));
+  if (!compute_eigen_vectors_) {
+    (void)workspace_size_list_.emplace_back(m_ * m_ * sizeof(T));
+  }
+}
+
+template <typename T>
+void Real2Complex(const T *in_real, T *out_complex, const int m) {
+  for (int i = 0; i < m; ++i) {
+    const int real_index = i;
+    const int complex_index = i * 2;
+    out_complex[complex_index] = in_real[real_index];
+  }
 }
 
 template <typename T>
 bool EighCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
-  auto A_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  // is the Matrix a symmetric matrix(true lower triangle, false upper triangle)
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  T *a_Work_dir = reinterpret_cast<T *>(workspace[0]->addr);
-  Map<MatrixSquare<T>> A(A_addr, m_, m_);
-  Map<MatrixSquare<T>> A_(a_Work_dir, m_, m_);
-  Map<MatrixSquare<T>> output(output_addr, m_, 1);
-  // selfadjoint matrix
-  if (lower_) {
-    A_ = A.template selfadjointView<Lower>();
-  } else {
-    A_ = A.template selfadjointView<Upper>();
-  }
-  T *output_v_addr = nullptr;
-  if (compute_eigen_vectors_) {
-    output_v_addr = reinterpret_cast<T *>(outputs[1]->addr);
-  }
-  if constexpr (std::is_same<T, float>::value || std::is_same<T, double>::value) {
-    SolveSelfAdjointMatrix(A_, &output, compute_eigen_vectors_, m_, output_v_addr);
-  } else {
-    SolveComplexMatrix(A_, &output, compute_eigen_vectors_, m_, output_v_addr);
+  // if eigen vectors are needed to be calculated, use output as buffer directly.
+  AddressPtr inout_space = compute_eigen_vectors_ ? outputs[1] : workspace[0];
+  auto a_in_out = reinterpret_cast<T *>(inout_space->addr);
+
+  memcpy_s(a_in_out, inout_space->size, inputs[0]->addr, inputs[0]->size);
+  if constexpr (std::is_same_v<T, float>) {
+    LAPACKE_ssyevd(LAPACK_ROW_MAJOR, job_z_, uplo_c_, m_, a_in_out, m_, output_addr);
+  } else if constexpr (std::is_same_v<T, double>) {
+    LAPACKE_dsyevd(LAPACK_ROW_MAJOR, job_z_, uplo_c_, m_, a_in_out, m_, output_addr);
   }
   return true;
 }
@@ -120,24 +101,11 @@ std::vector<std::tuple<KernelAttr, EighCpuKernelMod::EighFunc, EighCpuKernelMod:
      &EighCpuKernelMod::LaunchKernel<float>, &EighCpuKernelMod::InitIOFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
      &EighCpuKernelMod::LaunchKernel<double>, &EighCpuKernelMod::InitIOFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-     &EighCpuKernelMod::LaunchKernel<float_complex>, &EighCpuKernelMod::InitIOFunc<float_complex>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-     &EighCpuKernelMod::LaunchKernel<double_complex>, &EighCpuKernelMod::InitIOFunc<double_complex>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &EighCpuKernelMod::LaunchKernel<float>, &EighCpuKernelMod::InitIOFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
      &EighCpuKernelMod::LaunchKernel<double>, &EighCpuKernelMod::InitIOFunc<double>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddOutputAttr(kNumberTypeComplex64)
-       .AddOutputAttr(kNumberTypeComplex64),
-     &EighCpuKernelMod::LaunchKernel<float_complex>, &EighCpuKernelMod::InitIOFunc<float_complex>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddOutputAttr(kNumberTypeComplex128)
-       .AddOutputAttr(kNumberTypeComplex128),
-     &EighCpuKernelMod::LaunchKernel<double_complex>, &EighCpuKernelMod::InitIOFunc<double_complex>}};
+};
 
 std::vector<KernelAttr> EighCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

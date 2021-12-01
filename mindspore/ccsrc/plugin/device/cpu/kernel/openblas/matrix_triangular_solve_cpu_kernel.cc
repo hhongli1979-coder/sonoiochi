@@ -14,30 +14,17 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/eigen/matrix_triangular_solve_cpu_kernel.h"
-#include <Eigen/Dense>
-#include <algorithm>
+#include "plugin/device/cpu/kernel/openblas/matrix_triangular_solve_cpu_kernel.h"
 #include <vector>
 #include <string>
-#include <utility>
-
+#include <algorithm>
+#include <type_traits>
+#include "openblas/cblas.h"
+#include "openblas/lapack.h"
 namespace mindspore {
 namespace kernel {
-using Eigen::ColMajor;
-using Eigen::Dynamic;
-using Eigen::Lower;
-using Eigen::Map;
-using Eigen::MatrixBase;
-using Eigen::RowMajor;
-using Eigen::UnitLower;
-using Eigen::UnitUpper;
-using Eigen::Upper;
-template <typename T, int Major>
-using Matrix = Eigen::Matrix<T, Dynamic, Dynamic, Major>;
 constexpr auto kSolveTriangularInputsNum = 2;
 constexpr auto kSolveTriangularOutputsNum = 1;
-constexpr auto kAVectorxDimNum = 1;
-constexpr auto kAMatrixDimNum = 2;
 constexpr size_t kRowIndex = 2;
 constexpr size_t kColIndex = 1;
 void MatrixTriangularSolveCpuKernelMod::InitShape(const CNodePtr &kernel_node) {
@@ -65,21 +52,24 @@ void MatrixTriangularSolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
   InitShape(kernel_node);
   if (common::AnfAlgo::HasNodeAttr(ADJOINT, kernel_node)) {
     // MatrixTriangularSolve attribute
-    trans_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJOINT);
+    bool trans = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJOINT);
+    transa_ = trans ? CblasNoTrans : CblasTrans;
     if (common::AnfAlgo::HasNodeAttr(TRANS, kernel_node)) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
                         << "', the attribute 'adjoint' and 'trans' could not exist at the same time.";
     }
   } else {
-    lower_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
-    unit_diagonal_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, UNIT_DIAGONAL);
+    auto lower = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
+    uplo_ = lower ? CblasLower : CblasUpper;
+    auto unit_diagonal = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, UNIT_DIAGONAL);
+    diag_ = unit_diagonal ? CblasUnit : CblasNonUnit;
     const std::string trans = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, TRANS);
     if (trans == "N") {
-      trans_ = false;
+      transa_ = CblasNoTrans;
     } else if (trans == "T") {
-      trans_ = true;
+      transa_ = CblasTrans;
     } else if (trans == "C") {
-      trans_ = true;
+      transa_ = CblasTrans;
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'trans' must be in ['N', 'T', 'C'], but got [" << trans
                         << "].";
@@ -94,25 +84,6 @@ void MatrixTriangularSolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
   kernel_func_ = func_list_[index].second;
 }
 
-template <typename Derived_a, typename Derived_b, typename T>
-inline void solve(const MatrixBase<Derived_a> &a, const MatrixBase<Derived_b> &b, T *output_addr, int m, int n,
-                  bool lower, bool unit_diagonal) {
-  Map<Matrix<T, RowMajor>> output(output_addr, m, n);
-  if (unit_diagonal) {
-    if (lower) {
-      output.noalias() = a.template triangularView<UnitLower>().solve(b);
-    } else {
-      output.noalias() = a.template triangularView<UnitUpper>().solve(b);
-    }
-  } else {
-    if (lower) {
-      output.noalias() = a.template triangularView<Lower>().solve(b);
-    } else {
-      output.noalias() = a.template triangularView<Upper>().solve(b);
-    }
-  }
-}
-
 template <typename T>
 bool MatrixTriangularSolveCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                      const std::vector<AddressPtr> &,
@@ -124,22 +95,29 @@ bool MatrixTriangularSolveCpuKernelMod::LaunchKernel(const std::vector<AddressPt
   auto b_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
+  if (inputs[1]->size != outputs[0]->size) {
+    MS_LOG(EXCEPTION) << "the size of matrix b mismatch output size. should be b_size == output_size, but got b_size="
+                      << inputs[1]->size << " output_size= " << outputs[0]->size << ".";
+  }
+
+  if (memcpy_s(output_addr, outputs[0]->size, b_addr, inputs[1]->size) != EOK) {
+    MS_LOG(ERROR) << "memcpy error: ih_bd_weight to hh_fd_weight";
+    return false;
+  }
+
   size_t a_batch_size = m_ * m_;
-  size_t b_batch_size = m_ * n_;
   size_t output_batch_size = m_ * n_;
+
+  const T alpha = 1;
 
   for (size_t i = 0; i < batch_; ++i) {
     T *a_batch_addr = a_addr + i * a_batch_size;
-    T *b_batch_addr = b_addr + i * b_batch_size;
     T *output_batch_addr = output_addr + i * output_batch_size;
 
-    Map<Matrix<T, RowMajor>> b(b_batch_addr, m_, n_);
-    if (trans_) {
-      Map<Matrix<T, ColMajor>> a(a_batch_addr, m_, m_);
-      solve(a, b, output_batch_addr, m_, n_, !lower_, unit_diagonal_);
+    if constexpr (std::is_same_v<T, float>) {
+      cblas_strsm(order_, side_, uplo_, transa_, diag_, m_, n_, alpha, a_batch_addr, m_, output_batch_addr, n_);
     } else {
-      Map<Matrix<T, RowMajor>> a(a_batch_addr, m_, m_);
-      solve(a, b, output_batch_addr, m_, n_, lower_, unit_diagonal_);
+      cblas_dtrsm(order_, side_, uplo_, transa_, diag_, m_, n_, alpha, a_batch_addr, m_, output_batch_addr, n_);
     }
   }
 

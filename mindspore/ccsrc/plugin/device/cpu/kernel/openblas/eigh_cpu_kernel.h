@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIGH_CPU_KERNEL_H
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIGH_CPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_EIGH_CPU_KERNEL_H
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_EIGH_CPU_KERNEL_H
 
 #include <vector>
 #include <complex>
@@ -25,9 +25,6 @@
 
 namespace mindspore {
 namespace kernel {
-
-using float_complex = std::complex<float>;
-using double_complex = std::complex<double>;
 class EighCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   EighCpuKernelMod() = default;
@@ -60,12 +57,13 @@ class EighCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   EighFunc kernel_func_;
   EighInitFunc init_io_func_;
 
-  size_t m_{1};
-  bool compute_eigen_vectors_{false};
-  bool lower_{true};
+  int m_{1};
+  char uplo_c_{false};
+  char job_z_{true};
+  bool compute_eigen_vectors_{true};
   TypeId dtype_{kNumberTypeFloat32};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_EIGH_CPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_EIGH_CPU_KERNEL_H

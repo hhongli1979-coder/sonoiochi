@@ -36,7 +36,9 @@ class MatMulCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(ERROR) << "Call before unc_obj_->RunFunc";
     return func_obj_->RunFunc(inputs, workspace, outputs);
+    MS_LOG(ERROR) << "Call after unc_obj_->RunFunc";
   }
 
  protected:

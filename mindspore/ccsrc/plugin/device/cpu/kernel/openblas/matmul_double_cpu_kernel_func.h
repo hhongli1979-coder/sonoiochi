@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_OPENBLAS_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_OPENBLAS_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
 
 #include <string>
 #include <vector>
+#include "openblas/cblas.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
@@ -33,17 +34,20 @@ class MatmulDoubleCpuKernelFunc : public DeprecatedCpuKernelFunc {
                const std::vector<AddressPtr> &outputs) override;
 
  private:
-  size_t a_row_{0};
-  size_t b_row_{0};
-  size_t out_row_{0};
-  size_t a_col_{0};
-  size_t b_col_{0};
-  size_t out_col_{0};
-  bool trans_a_{false};
-  bool trans_b_{false};
+  const CBLAS_ORDER order_{CblasRowMajor};
+  CBLAS_TRANSPOSE trans_a_{CblasNoTrans};
+  CBLAS_TRANSPOSE trans_b_{CblasNoTrans};
+  blasint M_{0};
+  blasint N_{0};
+  blasint K_{0};
+  const double alpha_{1};
+  const double beta_{0};
+  blasint lda_{0};
+  blasint ldb_{0};
+  blasint ldc_{0};
   std::string kernel_name_;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_OPENBLAS_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
