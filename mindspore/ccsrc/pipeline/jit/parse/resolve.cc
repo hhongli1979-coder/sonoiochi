@@ -25,6 +25,7 @@
 #include "pipeline/jit/parse/parse.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "utils/any.h"
+#include "utils/ms_context.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass.h"
@@ -61,7 +62,8 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   // Not support change the flag during the process is alive.
   static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
   static const auto use_fallback = (support_fallback != "0");
-  if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
+  bool is_pynative_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (use_fallback && !IsSupportedCreateInstanceType(obj()) && !is_pynative_mode) {
     return abs_scalar;
   }
   AbstractBasePtrList args_spec_list = {abs_scalar};

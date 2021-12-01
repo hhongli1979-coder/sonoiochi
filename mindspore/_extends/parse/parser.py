@@ -26,7 +26,7 @@ from textwrap import dedent
 
 import asttokens
 
-from mindspore import Tensor
+from mindspore import Tensor, context
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
@@ -262,7 +262,7 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
     else:
         # Raise a proper error if not using Fallback feature.
-        if support_fallback_ != '0':
+        if support_fallback_ != '0' and context.get_context("mode") != context.PYNATIVE_MODE:
             obj_type = RESOLVE_TYPE_INVALID
         else:
             # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
