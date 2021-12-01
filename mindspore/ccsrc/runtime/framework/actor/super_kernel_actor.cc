@@ -82,7 +82,19 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     std::string error_info = "Launch graph exception, graph id: " + std::to_string(graph_->graph_id());
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
-
+  for (auto item : refnode_addr_map_) {
+    const auto &input_node = item.first;
+    auto formal_param_addr = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+    auto device_address = item.second;
+    MS_LOG(INFO) << "The input ref_node: " << input_node->DebugString()
+                 << " need copy back, from address: " << formal_param_addr->GetPtr()
+                 << " to address: " << device_address->GetPtr() << ".";
+    if (!device_address->SyncDeviceToDevice(trans::GetRuntimePaddingShape(input_node, 0), formal_param_addr->GetSize(),
+                                            formal_param_addr->type_id(), formal_param_addr->GetPtr(),
+                                            formal_param_addr->format())) {
+      MS_LOG(EXCEPTION) << "Sync device to device failed.";
+    }
+  }
   PostRun(context);
 }
 
@@ -125,6 +137,9 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
                                             input_device_tensor->GetPtr(), input_device_tensor->format())) {
       MS_LOG(ERROR) << "Sync device to device failed.";
       return false;
+    }
+    if (HasAbstractRef(input_node) && refnode_addr_map_.count(input_node) == 0) {
+      refnode_addr_map_[input_node] = input_device_tensor;
     }
   }
 
