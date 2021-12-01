@@ -20,7 +20,7 @@ log_uniform_candidate_sampler_op_info = AiCPURegOp("LogUniformCandidateSampler")
     .input(0, "true_classes", "required") \
     .output(0, "sampled_candidates", "required") \
     .output(1, "true_expected_count", "required") \
-    .output(2, "true_expected_count", "required") \
+    .output(2, "sampled_expected_count", "required") \
     .attr("num_true", "int") \
     .attr("num_sampled", "int") \
     .attr("unique", "bool") \
