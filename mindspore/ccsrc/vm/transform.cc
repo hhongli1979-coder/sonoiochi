@@ -619,7 +619,7 @@ void SetMindRTEnable() {
       return;
     }
 
-    if ((common::GetEnv(kGraphOpRun) == "1" || common::GetEnv(kEnableMemScheduler) == "1") && target == kAscendDevice) {
+    if ((common::GetEnv(kEnableMemScheduler) == "1") && target == kAscendDevice) {
       return;
     }
   } else {

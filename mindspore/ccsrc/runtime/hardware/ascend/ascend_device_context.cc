@@ -367,6 +367,8 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     LoadModel(NOT_NULL(graph));
     MS_LOG(INFO) << "PreprocessBeforeRunGraph success.";
     return;
+  } else {
+    GenKernelEvents(NOT_NULL(graph));
   }
   AssignOutputNopNodeDeviceAddress(graph);
   MS_LOG(INFO) << "PreprocessBeforeRunGraph success.";
@@ -452,6 +454,13 @@ void AscendDeviceContext::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
   }
+  MS_LOG(INFO) << "Finish!";
+}
+
+void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const {
+  MS_LOG(INFO) << "Start GenKernelEvents for graph " << root_graph->graph_id();
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  runtime_instance_->GenKernelEvents(*root_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -579,9 +588,6 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
     return false;
   }
 
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-
   std::vector<AddressPtr> real_inputs;
   auto input_num = AnfAlgo::GetInputTensorNum(kernel);
   if (input_num != inputs.size()) {
@@ -599,11 +605,29 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   }
 
   std::lock_guard<std::mutex> locker(launch_mutex_);
-  auto ret = kernel_mod->Launch(real_inputs, workspace, outputs, compute_stream_);
+
+  std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_pre_run_events;
+  std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_post_run_events;
+  auto graph_kernel_events_map = runtime_instance_->get_graph_kernel_events_map();
+  auto graph_id = AnfAlgo::GetGraphId(kernel.get());
+  auto events_iter = graph_kernel_events_map.find(graph_id);
+  if (events_iter != graph_kernel_events_map.end()) {
+    kernel_pre_run_events = events_iter->second.first;
+    kernel_post_run_events = events_iter->second.second;
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto stream = kernel_mod->GetStream();
+  MS_EXCEPTION_IF_NULL(stream);
+
+  runtime_instance_->LaunchKernelEvent(kernel_pre_run_events, kernel);
+  auto ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
     return false;
   }
+  runtime_instance_->LaunchKernelEvent(kernel_post_run_events, kernel);
 
   // Sync running.
   auto ms_context = MsContext::GetInstance();

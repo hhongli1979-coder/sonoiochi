@@ -43,7 +43,9 @@ using TensorPtr = std::shared_ptr<Tensor>;
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::AddressPtrList;
 using mindspore::kernel::KernelLaunchInfo;
-
+using GraphKernelEventsMap =
+  std::map<uint32_t, std::pair<std::map<mindspore::AnfNodePtr, std::vector<std::function<void()>>>,
+                               std::map<mindspore::AnfNodePtr, std::vector<std::function<void()>>>>>;
 namespace mindspore {
 #ifndef ENABLE_DEBUGGER
 class Debugger;
@@ -95,7 +97,7 @@ class KernelRuntime {
   void set_device_id(uint32_t device_id) { device_id_ = device_id; }
   uint32_t device_id() { return device_id_; }
   static bool UseMemScheduler();
-
+  GraphKernelEventsMap get_graph_kernel_events_map() { return graph_kernel_events_map_; }
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
@@ -124,6 +126,8 @@ class KernelRuntime {
   std::shared_ptr<MemoryManager> GetMemoryManager() { return mem_manager_; }
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
   void AssignDynamicMemory(const session::KernelGraph &graph);
+  void LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &run_events,
+                         const AnfNodePtr &node) const;
 
  protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -162,8 +166,6 @@ class KernelRuntime {
 
   void AssignCommunicationMem(const session::KernelGraph &graph);
   bool LaunchKernelMod(const session::KernelGraph &graph, bool mock = false);
-  void LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &run_events,
-                         const AnfNodePtr &node) const;
   void DebugStreamSync(const CNodePtr &kernel);
   static void GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
                                      const std::shared_ptr<MemScheduler> &mem_schedule = nullptr);
