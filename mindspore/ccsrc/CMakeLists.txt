@@ -457,7 +457,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 endif()
 
 if(ENABLE_CPU)
-    target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
+    target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn nnacl mindspore::openblas)
 endif()
 
 if(ENABLE_MINDDATA)

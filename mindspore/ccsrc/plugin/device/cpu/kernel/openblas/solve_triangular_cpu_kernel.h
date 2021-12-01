@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_SOLVE_TRIANGULAR_CPU_KERNEL_H_
 
 #include <vector>
+
+#include "openblas/cblas.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 
@@ -34,14 +36,15 @@ class SolveTriangularCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  void InitShape(const CNodePtr &kernel_node);
-
-  size_t m_{0};
-  size_t n_{0};
-  size_t batch_{1};
-  bool lower_{false};
-  bool trans_{false};
-  bool unit_diagonal_{false};
+  int m_{0};
+  int n_{0};
+  // cblas API
+  const CBLAS_ORDER order_{CblasRowMajor};
+  const CBLAS_SIDE side_{CblasLeft};
+  CBLAS_UPLO uplo_{CblasUpper};
+  CBLAS_TRANSPOSE transa_{CblasNoTrans};
+  CBLAS_DIAG diag_{CblasNonUnit};
+  const T alpha_{1};
 };
 
 MS_REG_CPU_KERNEL_T(

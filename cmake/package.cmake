@@ -159,6 +159,9 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    install(FILES ${openblas_LIBPATH}/libopenblas.so DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+    install(FILES ${openblas_LIBPATH}/libopenblas.so.0 DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+    install(FILES ${openblas_LIBPATH}/libopenblas.so.0.3 DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
 endif()
 
 if(ENABLE_MPI)
