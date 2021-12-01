@@ -33,6 +33,41 @@ char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size
   flag->outputDataType = kTypeUnknown;
   flag->saveFP16 = false;
   flag->trainModel = false;
+  flag->device = "Ascend710";
+
+  Converter cvt;
+  auto meta_graph = cvt.Convert(flag, model_buf, buf_size);
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "Convert failed.";
+    return nullptr;
+  }
+
+  void *lite_buf = nullptr;
+  meta_graph->version = Version();
+  auto status = TransferMetaGraph(*meta_graph, &lite_buf, size);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Transfer model failed.";
+    delete meta_graph;
+    return nullptr;
+  }
+
+  delete meta_graph;
+  return reinterpret_cast<char *>(lite_buf);
+}
+
+char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size, session::LiteSession *session) {
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "Invalid input model buffer.";
+    return nullptr;
+  }
+
+  auto flag = std::make_unique<converter::Flags>();
+  flag->fmk = converter::kFmkTypeMs;
+  flag->inputDataType = kTypeUnknown;
+  flag->outputDataType = kTypeUnknown;
+  flag->saveFP16 = false;
+  flag->trainModel = false;
+  flag->device = session->context_.data_.device_info_list[0].GetDeviceType();
 
   Converter cvt;
   auto meta_graph = cvt.Convert(flag, model_buf, buf_size);

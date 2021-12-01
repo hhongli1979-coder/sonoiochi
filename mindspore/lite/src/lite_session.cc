@@ -1466,6 +1466,36 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
 }
 
 mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
+                                                        size_t *size, mindspore::ModelType model_type,
+                                                        session::LiteSession *session) {
+  if (model_type == mindspore::ModelType::kMindIR_Opt) {
+    *size = buf_size;
+    *lite_buf = const_cast<char *>(model_buf);
+    return mindspore::ModelType::kMindIR_Opt;
+  }
+
+  if (model_type != mindspore::ModelType::kMindIR) {
+    return mindspore::ModelType::kUnknownType;
+  }
+
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
+  auto version_verify = lite::LiteModel::VersionVerify(&verify);
+  if (version_verify != SCHEMA_INVALID) {
+    MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
+    *size = buf_size;
+    *lite_buf = const_cast<char *>(model_buf);
+    return mindspore::ModelType::kMindIR_Opt;
+  }
+
+#ifdef RUNTIME_CONVERT
+  *lite_buf = RuntimeConvert(model_buf, buf_size, size, session);
+#else
+  MS_LOG(ERROR) << "Please enable runtime convert.";
+#endif
+  return mindspore::ModelType::kMindIR;
+}
+
+mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
                                                         size_t *size, mindspore::ModelType model_type) {
   if (model_type == mindspore::ModelType::kMindIR_Opt) {
     *size = buf_size;
@@ -1494,6 +1524,28 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
   return mindspore::ModelType::kMindIR;
 }
 
+
+const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type,
+                                               size_t *size, session::LiteSession *session) {
+  size_t buf_size;
+  auto model_buf = lite::ReadFile(file.c_str(), &buf_size);
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "The model path is invalid";
+    return model_buf;
+  }
+
+  char *lite_buf = nullptr;
+  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, size, model_type, session);
+  if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
+    return nullptr;
+  }
+  if (buf_model_type == mindspore::ModelType::kMindIR) {
+    free(model_buf);
+    model_buf = nullptr;
+  }
+  return lite_buf;
+}
+
 const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size) {
   size_t buf_size;
   auto model_buf = lite::ReadFile(file.c_str(), &buf_size);
@@ -1518,7 +1570,7 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::Mode
                                           const size_t &buf_size, session::LiteSession *session) {
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
+  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type, session);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
@@ -1547,7 +1599,7 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::Mode
 int lite::LiteSession::CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
                                            session::LiteSession *session) {
   size_t model_size;
-  auto model_buf = LoadModelByPath(model_path, model_type, &model_size);
+  auto model_buf = LoadModelByPath(model_path, model_type, &model_size, session);
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;

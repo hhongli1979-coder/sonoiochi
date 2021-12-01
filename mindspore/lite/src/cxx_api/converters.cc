@@ -80,9 +80,18 @@ Status AddNpuDevice(lite::InnerContext *l_context, DeviceInfoContext *device) {
 Status AddAscend310Device(lite::InnerContext *l_context, DeviceInfoContext *device) {
   lite::DeviceInfo device_info = {0};
   auto ascend310_context = device->Cast<Ascend310DeviceInfo>();
-  device_info.ascend310_device_info_ = {ascend310_context->GetDeviceID(), ascend310_context->GetDynamicBatchSize(),
+  device_info.ascend_device_info_ = {ascend310_context->GetDeviceID(), ascend310_context->GetDynamicBatchSize(),
                                         ascend310_context->GetDynamicImageSize()};
   l_context->device_list_.push_back({lite::DT_ASCEND310, device_info});
+  return kSuccess;
+}
+
+Status AddAscend710Device(lite::InnerContext *l_context, DeviceInfoContext *device) {
+  lite::DeviceInfo device_info = {0};
+  auto ascend710_context = device->Cast<Ascend710DeviceInfo>();
+  device_info.ascend_device_info_ = {ascend710_context->GetDeviceID(), ascend710_context->GetDynamicBatchSize(),
+                                         ascend710_context->GetDynamicImageSize()};
+  l_context->device_list_.push_back({lite::DT_ASCEND710, device_info});
   return kSuccess;
 }
 
@@ -117,6 +126,8 @@ Status A2L_ConvertContext(Context *a_context, lite::InnerContext *l_context) {
       error_code = AddNpuDevice(l_context, device.get());
     } else if (device->GetDeviceType() == kAscend310) {
       error_code = AddAscend310Device(l_context, device.get());
+    } else if (device->GetDeviceType() == kAscend710) {
+      error_code = AddAscend710Device(l_context, device.get());
     } else {
       MS_LOG(ERROR) << "Invalid device.";
       return kLiteInputParamInvalid;

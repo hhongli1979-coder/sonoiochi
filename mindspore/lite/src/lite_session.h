@@ -57,9 +57,16 @@ class LiteSession : public session::LiteSession {
                                 session::LiteSession *session);
   static int CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
                                  session::LiteSession *session);
+
   static mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
                                               size_t *size, mindspore::ModelType model_type);
+  static mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
+                                              size_t *size, mindspore::ModelType model_type,
+                                              session::LiteSession *session);
+
   static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size);
+  static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type,
+                                     size_t *size, session::LiteSession *session);
 
   virtual int Init(InnerContext *context);
 

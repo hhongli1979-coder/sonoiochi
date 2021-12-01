@@ -96,14 +96,31 @@ std::shared_ptr<mindspore::Ascend310DeviceInfo> Ascend310DeviceInfoFromAscend310
   }
   auto ascend310_info = std::make_shared<mindspore::Ascend310DeviceInfo>();
   MS_CHECK_TRUE_RET(ascend310_info != nullptr, nullptr);
-  ascend310_info->SetDeviceID(ascend310_context.device_info_.ascend310_device_info_.device_id_);
-  std::string batch_size = ascend310_context.device_info_.ascend310_device_info_.batch_size_;
+  ascend310_info->SetDeviceID(ascend310_context.device_info_.ascend_device_info_.device_id_);
+  std::string batch_size = ascend310_context.device_info_.ascend_device_info_.batch_size_;
   if (!batch_size.empty()) {
     auto val = GetBatchSize(batch_size);
     ascend310_info->SetDynamicBatchSize(val);
   }
-  ascend310_info->SetDynamicImageSize(ascend310_context.device_info_.ascend310_device_info_.image_size_);
+  ascend310_info->SetDynamicImageSize(ascend310_context.device_info_.ascend_device_info_.image_size_);
   return ascend310_info;
+}
+
+std::shared_ptr<mindspore::Ascend710DeviceInfo> Ascend710DeviceInfoFromAscend710DeviceContext(
+  const lite::DeviceContext &ascend710_context) {
+  if (ascend710_context.device_type_ != DT_ASCEND710) {
+    MS_LOG(ERROR) << "Function input parameter is not ascend710 context.";
+    return nullptr;
+  }
+  auto ascend710_info = std::make_shared<mindspore::Ascend710DeviceInfo>();
+  MS_CHECK_TRUE_RET(ascend710_info != nullptr, nullptr);
+  ascend710_info->SetDeviceID(ascend710_context.device_info_.ascend_device_info_.device_id_);
+  std::string batch_size = ascend710_context.device_info_.ascend_device_info_.batch_size_;
+  if (!batch_size.empty()) {
+    auto val = GetBatchSize(batch_size);
+    ascend710_info->SetDynamicBatchSize(val);
+  }
+  return ascend710_info;
 }
 }  // namespace
 
@@ -126,7 +143,8 @@ mindspore::Context *MSContextFromContext(const lite::Context *context) {
     transfer_funcs = {{DT_CPU, CPUDeviceInfoFromCPUDeviceContext},
                       {DT_GPU, GPUDeviceInfoFromGPUDeviceContext},
                       {DT_NPU, NPUDeviceInfoFromNPUDeviceContext},
-                      {DT_ASCEND310, Ascend310DeviceInfoFromAscend310DeviceContext}};
+                      {DT_ASCEND310, Ascend310DeviceInfoFromAscend310DeviceContext},
+                      {DT_ASCEND710, Ascend710DeviceInfoFromAscend710DeviceContext}};
   for (auto &device_context : context->device_list_) {
     auto device_type = device_context.device_type_;
     if (transfer_funcs.find(device_type) == transfer_funcs.end()) {

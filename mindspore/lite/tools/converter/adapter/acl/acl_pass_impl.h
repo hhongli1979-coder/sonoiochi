@@ -64,6 +64,8 @@ class AclPassImpl {
   std::shared_ptr<mindspore::Context> CreateModelContext();
   void SetAclModelInitOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info);
   void SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceInfo> &ascend310_info);
+  void SetAclModelInitOptions(const std::shared_ptr<Ascend710DeviceInfo> &ascend710_info);
+  void SetAclModelBuildOptions(const std::shared_ptr<Ascend710DeviceInfo> &ascend710_info);
   std::string AdjustCnodeName(const PrimitivePtr &prim);
   bool IsDynamicInput();
 
