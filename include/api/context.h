@@ -427,6 +427,10 @@ class MS_API Ascend310DeviceInfo : public DeviceInfoContext {
   std::vector<char> GetBufferOptimizeModeChar() const;
 };
 
+/// \brief Derived from DeviceInfoContext, The configuration of the model running on the Ascend310. This option is
+/// invalid for MindSpore Lite.
+class MS_API Ascend710DeviceInfo : public Ascend310DeviceInfo {};
+
 void Ascend310DeviceInfo::SetInsertOpConfigPath(const std::string &cfg_path) {
   SetInsertOpConfigPath(StringToChar(cfg_path));
 }
