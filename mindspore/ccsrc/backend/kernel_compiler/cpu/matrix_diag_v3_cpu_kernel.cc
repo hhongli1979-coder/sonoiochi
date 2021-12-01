@@ -174,7 +174,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
 	return false;
   }
   const int64_t num_diags = upper_diag_index - lower_diag_index + 1; //对角线条数
-  const int64_t max_diag_len = SizeToInt(diagonal_shape[diag_rank - 1]);
+  const int64_t max_diag_len = SizeToLong(diagonal_shape[diag_rank - 1]);
   const int32_t min_num_rows = max_diag_len - std::min(upper_diag_index, 0);
   const int32_t min_num_cols = max_diag_len + std::max(lower_diag_index, 0);
   if (num_rows != -1 && num_rows < min_num_rows) {
@@ -215,7 +215,7 @@ const std::vector<kernel::AddressPtr> &outputs) {
   int64_t diag_elements_in_batch = num_diags * max_diag_len;
   int64_t diag_batch_base_index = 0 * diag_elements_in_batch;
   size_t num_element = static_cast<size_t>(outputs[0]->size / sizeof(T));
-  int64_t num_batches = (SizeToInt(num_element)) / (num_rows*num_cols);
+  int64_t num_batches = (SizeToLong(num_element)) / (num_rows*num_cols);
   int64_t elem = 0;
 
   for (int64_t batch = 0; batch < num_batches ; ++batch) {

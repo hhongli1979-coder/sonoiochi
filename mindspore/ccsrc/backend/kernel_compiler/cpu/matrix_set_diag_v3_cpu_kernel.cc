@@ -157,8 +157,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
   if (input_size < kParallelDataNum) {
     if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
       for (size_t elem = 0; elem < input_numelements; ++elem) {
-        int64_t t = SizeToInt(elem % (input_rows * input_columns));
-        int64_t index = SizeToInt(elem / (input_rows * input_columns));
+        int64_t t = SizeToLong(elem % (input_rows * input_columns));
+        int64_t index = SizeToLong(elem / (input_rows * input_columns));
         int64_t m = t / input_columns;
         int64_t n = t % input_columns;
         int64_t x = n - std::max(k_upper, zero);
@@ -169,8 +169,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
       }
     } else {
       for (size_t elem = 0; elem < input_numelements; ++elem) {
-        int64_t t = SizeToInt(elem % (input_rows * input_columns));
-        int64_t index = SizeToInt(elem / (input_rows * input_columns));
+        int64_t t = SizeToLong(elem % (input_rows * input_columns));
+        int64_t index = SizeToLong(elem / (input_rows * input_columns));
         int64_t m = t / input_columns;
         int64_t n = t % input_columns;
         int64_t d = n - m;
@@ -195,8 +195,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
                  max_diag_len, diagonal_rows, diagonal_columns, zero, k_len](size_t start, size_t end) {
       if (k_len == 1 || (k_len == 2 && k_lower == k_upper)) {
         for (size_t elem = start; elem < end; ++elem) {
-          int64_t t = SizeToInt(elem % (input_rows * input_columns));
-          int64_t index = SizeToInt(elem / (input_rows * input_columns));
+          int64_t t = SizeToLong(elem % (input_rows * input_columns));
+          int64_t index = SizeToLong(elem / (input_rows * input_columns));
           int64_t m = t / input_columns;
           int64_t n = t % input_columns;
           int64_t x = n - std::max(k_upper, zero);
@@ -207,8 +207,8 @@ const std::vector<kernel::AddressPtr> &outputs) {
         }
       } else {
         for (size_t elem = start; elem < end; ++elem) {
-          int64_t t = SizeToInt(elem % (input_rows * input_columns));
-          int64_t index = SizeToInt(elem / (input_rows * input_columns));
+          int64_t t = SizeToLong(elem % (input_rows * input_columns));
+          int64_t index = SizeToLong(elem / (input_rows * input_columns));
           int64_t m = t / input_columns;
           int64_t n = t % input_columns;
           int64_t d = n - m;

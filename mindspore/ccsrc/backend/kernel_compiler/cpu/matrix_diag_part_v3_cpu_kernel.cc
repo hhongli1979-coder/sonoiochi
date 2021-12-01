@@ -143,12 +143,12 @@ const std::vector<kernel::AddressPtr> &outputs) {
     MS_LOG(EXCEPTION) <<"input x dims must >=2 while got "<<input_dims<<".";
 	return false;
   }
-  int64_t num_cols = SizeToInt(x_shape[input_dims - 1]);
-  int64_t num_rows = SizeToInt(x_shape[input_dims - 2]);
+  int64_t num_cols = SizeToLong(x_shape[input_dims - 1]);
+  int64_t num_rows = SizeToLong(x_shape[input_dims - 2]);
   auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
   MS_EXCEPTION_IF_NULL(input_data);
   size_t input_numelements = static_cast<size_t>(inputs[0]->size / sizeof(T));
-  int64_t num_array = (SizeToInt(input_numelements)) / (num_rows * num_cols);
+  int64_t num_array = (SizeToLong(input_numelements)) / (num_rows * num_cols);
 
   bool left_align_superdiagonal = true;
   bool left_align_subdiagonal = true;
