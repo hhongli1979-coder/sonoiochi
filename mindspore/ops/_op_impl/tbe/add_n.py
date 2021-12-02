@@ -23,7 +23,7 @@ add_n_op_info = TBERegOp("AddN") \
     .compute_cost(10) \
     .kernel_name("add_n") \
     .partial_flag(True) \
-    .attr("n", "required", "int", "all") \
+    .attr("N", "required", "int", "all") \
     .input(0, "x", False, "dynamic", "all") \
     .output(0, "y", False, "required", "all") \
     .op_pattern("broadcast") \

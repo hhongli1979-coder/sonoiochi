@@ -392,7 +392,7 @@ REG_ADPT_DESC(ReciprocalGrad, kNameReciprocalGrad, ADPT_DESC(ReciprocalGrad))
 // AddN
 INPUT_MAP(AddN) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(AddN) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(AddN) = {{"n", ATTR_DESC(N, AnyTraits<int64_t>())}};
+ATTR_MAP(AddN) = {{"N", ATTR_DESC(N, AnyTraits<int64_t>())}};
 OUTPUT_MAP(AddN) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AddN, kNameAddN, ADPT_DESC(AddN))
 

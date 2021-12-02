@@ -69,7 +69,7 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
                            const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAddNOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat32) {
+  if (dtype_ == kNumberTypeUInt8) {
     SetArgumentHandle(DNNL_ARG_SRC_0, inputs[0]->addr);
     SetArgumentHandle(DNNL_ARG_SRC_1, inputs[1]->addr);
     SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
@@ -80,7 +80,10 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
       SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
       ExecutePrimitive();
     }
-  } else if (dtype_ == kNumberTypeInt32) {
+  } else if (dtype_ == kNumberTypeUInt16 || dtype_ == kNumberTypeUInt32 || dtype_ == kNumberTypeUInt64 ||
+             dtype_ == kNumberTypeInt8 || dtype_ == kNumberTypeInt16 || dtype_ == kNumberTypeInt32 ||
+             dtype_ == kNumberTypeInt64 || dtype_ == kNumberTypeFloat16 || dtype_ == kNumberTypeFloat32 ||
+             dtype_ == kNumberTypeFloat64) {
     size_t elements_num = outputs[0]->size / sizeof(int);
     const auto input_0 = reinterpret_cast<int *>(inputs[0]->addr);
     const auto input_1 = reinterpret_cast<int *>(inputs[1]->addr);
@@ -105,7 +108,9 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
       CPUKernelUtils::ParallelFor(task, elements_num);
     }
   } else {
-    MS_LOG(EXCEPTION) << "AddN only support float32, float64 and int32, but got " << TypeIdToType(dtype_)->ToString();
+    MS_LOG(EXCEPTION) << "AddN only support uint8, unit16, unit32, unit64, int8, int16, int32, int64, float16, float32 "
+                         "and float64, but got "
+                      << TypeIdToType(dtype_)->ToString();
   }
   return true;
 }
