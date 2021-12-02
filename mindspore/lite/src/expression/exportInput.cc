@@ -16,17 +16,16 @@
 
 #include "src/expression/exportInput.h"
 #include "src/expression/ops.h"
-
 namespace mindspore {
 namespace lite {
 
-void ExportInput::MakeEntry(EXPR *expr) {
+void ExportInput::MakeEntry(Net *net, EXPR *expr) {
   InputM *input = static_cast<InputM *>(expr->node());
-  auto id = common_->meta_graph()->allTensors.size();
+  auto id = net->session()->meta_graph()->allTensors.size();
   auto in_tensor = CreateTensor(expr->name() + std::to_string(id + 1), mindspore::lite::NodeType_CNode,
                                 kNumberTypeFloat32, input->dims());
-  common_->UpdateOutput(expr->id());
-  common_->meta_graph()->allTensors.emplace_back(std::move(in_tensor));
+  net->session()->UpdateOutput(expr);
+  net->session()->meta_graph()->allTensors.emplace_back(std::move(in_tensor));
 }
 }  // namespace lite
 }  // namespace mindspore

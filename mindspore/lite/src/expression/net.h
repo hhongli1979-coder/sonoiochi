@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
 #include "src/expression/node.h"
+#include <stack>
 #include "src/expression/ops.h"
 #include "inner/model_generated.h"
 
@@ -28,10 +29,12 @@ namespace lite {
   PushOp(_name);                                                                \
   _name->RenameOps(_name->name())
 
+class ExportSession;
+
 class Net : public Node {
  public:
   Net() = default;
-  Net(std::string name) : Node(name) {}  
+  Net(std::string name) : Node(name) {}
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
     auto x = construct(inputs);
@@ -42,22 +45,32 @@ class Net : public Node {
   std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) { return nullptr; }
   void PrintDot() { EXPR::PrintDot(output_); }
   void PushOp(Node *n) { ops_.push_back(n); }
-  void PushOutput(EXPR *e) {output_.push_back(e);}
-  void PushInput(EXPR *e) {input_.push_back(e);}
+  void PushOutput(EXPR *e) { output_.push_back(e); }
+  void PushInput(EXPR *e) { input_.push_back(e); }
+  ExportSession *session() { return session_; }
+  std::vector<Node *> Sort();
+  int BuildGrad();
   mindspore::schema::MetaGraphT *MakeMs();
-  std::vector<EXPR *> add(std::vector<EXPR *> input) {
+  schema::MetaGraph *meta_graph() { return meta_graph_; }
+  std::vector<EXPR *> add(const std::vector<EXPR *> &input) {
     auto _add = NN::Add();
-    _add->set_name(name() +"/add-" + std::to_string(idx));
+    _add->set_name(name() + "/add-" + std::to_string(idx));
     idx++;
     ops_.push_back(_add);
     return (*_add)(input);
   }
   virtual ~Net();
+
  private:
   std::vector<Node *> ops_;
-  std::vector<EXPR *> output_;
-  std::vector<EXPR *> input_;
+  std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
+  std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
+  std::vector<EXPR *> output_;                  // network output expression
+  std::vector<EXPR *> input_;                   // network input expression
   int idx = 0;
+  schema::MetaGraph *meta_graph_;
+  ExportSession *session_;
+  void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);
 };
 
 }  // namespace lite

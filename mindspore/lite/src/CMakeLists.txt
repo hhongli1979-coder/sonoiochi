@@ -251,7 +251,6 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/params.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/topological.cc
   )
 
 set(LITE_SRC

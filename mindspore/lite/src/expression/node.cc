@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 
 std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
-  expr_.params_ = inputs;
+  expr_.set_params(inputs);
   expr_.set_node(this);
   std::vector<EXPR *> res = {&expr_};
   return res;

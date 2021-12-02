@@ -32,7 +32,7 @@ int main(int argc, char *argv[]) {
   EXPR *input = inputM->create("input");
   if (argc == 1) {
     auto net = std::make_unique<Lenet>("Lenet");
-    auto x = ForwardExpression(net.get(), {input});
+    auto x = Forwarxpression(net.get(), {input});
     net->PrintDot();
     auto ms_graph = net->MakeMs();
     std::vector<EXPR *> inputs = {input, label};

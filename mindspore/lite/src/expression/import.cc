@@ -91,7 +91,8 @@ Net *Import::ImportMs(std::string file_name) {
   infile.open(file_name, std::ios::binary | std::ios::in);
   if (!infile.good()) {
     MS_LOG(ERROR) << "cannot read " << file_name << std::endl;
-    return nullptr;;
+    return nullptr;
+    ;
   }
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
@@ -108,20 +109,18 @@ Net *Import::ImportMs(std::string file_name) {
   } else {
     MS_LOG(INFO) << "verify pass file: " << file_name << "(" << length << ")\n";
   }
-  buffer_= data_ptr.get();
+  buffer_ = data_ptr.get();
   auto metaGraph = schema::GetMetaGraph(data_ptr.release());
   return ImportMs(metaGraph);
 }
 
 Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
-  
   if (metaGraph == nullptr) {
     MS_LOG(ERROR) << "null input";
     return nullptr;
   }
   std::string NetName = "Network";
-  if (metaGraph->name() != nullptr)
-    NetName = metaGraph->name()->str();
+  if (metaGraph->name() != nullptr) NetName = metaGraph->name()->str();
   auto net = std::make_unique<Net>(NetName);
   Node *node;
   std::unordered_map<int, EXPR *> outputs;

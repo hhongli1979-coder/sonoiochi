@@ -20,6 +20,7 @@
 #include <vector>
 #include <list>
 #include <memory>
+#include <map>
 #include <functional>
 
 namespace mindspore {
@@ -29,28 +30,26 @@ class Node;
 
 class EXPR {
  public:
-  EXPR() {
-    id_ = id_idx_;
-    id_idx_++;
-  }
   static void PrintDot(std::vector<EXPR *> vec);
   static void Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n);
+  static void CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<EXPR *>> &outmap);
+  static void Clear(std::vector<EXPR *> vec);
   // static void Delete(std::vector<EXPR *> vec);
   void Travers(std::function<bool(EXPR *e, EXPR *itr)> cb);
-  int id() { return id_; }
   std::string name();
-  std::vector<EXPR *> params_;
-  static int ItemCount() { return id_idx_; }
+  EXPR *GetInput(int idx) { return params_.at(idx); }
   void set_node(Node *node) { node_ = node; }
   Node *node() { return node_; }
+  bool visited = false;
+  void set_params(std::vector<EXPR *> params) { params_ = params; }
+  void set_params(int idx, EXPR *expr) { params_[idx] = expr; }
+  std::vector<EXPR *> params() { return params_; }
 
  private:
   void Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete);
   // void Delete(std::list<EXPR *> &to_delete);
-  static int id_idx_;
+  std::vector<EXPR *> params_;
   Node *node_;
-  int id_;
-  bool visited = false;
   void Clear();
 };
 }  // namespace lite

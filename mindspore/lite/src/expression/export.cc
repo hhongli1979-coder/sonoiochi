@@ -18,7 +18,6 @@
 #include "src/expression/exportConv.h"
 #include "src/expression/exportInput.h"
 #include "src/expression/exportAct.h"
-#include "src/expression/topological.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"
 #include "tools/common/node_util.h"
@@ -29,24 +28,11 @@ namespace mindspore {
 namespace lite {
 
 constexpr static int kFmkVal = 3;
+std::map<schema::PrimitiveType, Export *> Export::ExportReg_;
 
-std::vector<int> Export::Sort(std::vector<EXPR *> vec) {
-  int max = EXPR::ItemCount();
-  graph_ = new TGraph(max);
-  for (auto expr : vec) {
-    common_->vertex_[expr->id()] = expr;
-    expr->Travers([&](EXPR *e, EXPR *itr) {
-      graph_->addEdge(itr->id(), e->id());
-      common_->vertex_[itr->id()] = itr;
-      return true;
-    });
-  }
-  return graph_->topologicalSort();
-}
-int Export::Init(const std::string model_name, std::string version) {
-  auto &meta_graph = common()->meta_graph();
-  meta_graph = new (std::nothrow) mindspore::schema::MetaGraphT();
-  if (meta_graph == nullptr) {
+int ExportSession::Init(const std::string model_name, std::string version) {
+  meta_graph_ = new (std::nothrow) mindspore::schema::MetaGraphT();
+  if (meta_graph_ == nullptr) {
     MS_LOG(ERROR) << "cannot allocate meta_graph";
     return RET_ERROR;
   }
@@ -56,10 +42,10 @@ int Export::Init(const std::string model_name, std::string version) {
     return RET_ERROR;
   }
   sub_graph->name = model_name + "_subgraph";
-  meta_graph->subGraph.emplace_back(std::move(sub_graph));
-  meta_graph->fmkType = kFmkVal;
-  meta_graph->name = model_name;
-  meta_graph->version = version;
+  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
+  meta_graph_->fmkType = kFmkVal;
+  meta_graph_->name = model_name;
+  meta_graph_->version = version;
   return RET_OK;
 }
 
@@ -94,39 +80,10 @@ std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string nam
   return tensorT;
 }
 
-mindspore::schema::MetaGraphT *Export::MakeMs(std::vector<EXPR *> outs) {
-  Init("name", "1.1.0");  // TODO take name from network
-  auto res = Sort(outs);
-  for (auto idx : res) {
-    auto e = common_->vertex_[idx];
-    std::cout << e->id() << " " << e->name() << std::endl;
-    for (auto i : graph_->GetOutputs(idx)) {
-      common_->UpdateInput(i, idx);
-    }
-    switch (e->node()->primitive()) {
-      case OP_INPUT: {
-        ExportInput exin(this);
-        exin.MakeEntry(e);
-        break;
-      }
-      case OP_CONV: {
-        ExportConv exconv(this);
-        exconv.MakeEntry(e);
-        break;
-      }
-      case OP_ACT: {
-        ExportAct exact(this);
-        exact.MakeEntry(e);
-        break;
-      }
-      case OP_DENSE:
-      case OP_ADD:
-      case OP_SOFTMAXCE:
-        break;
-    }
-  }
-  Clean();
-  return common_->meta_graph();
+Export *Export::Get(schema::PrimitiveType type) {
+  auto exp = ExportReg_.find(type);
+  if (exp == ExportReg_.end()) return nullptr;
+  return exp->second;
 }
 
 }  // namespace lite

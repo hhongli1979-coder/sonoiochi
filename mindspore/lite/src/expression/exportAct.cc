@@ -21,10 +21,8 @@
 namespace mindspore {
 namespace lite {
 
-
 std::unique_ptr<mindspore::schema::CNodeT> ExportAct::CreateNode(Node *node, std::vector<uint32_t> inputIndex,
-                                                        std::vector<uint32_t> outputIndex) {
-
+                                                                 std::vector<uint32_t> outputIndex) {
   ActM *act = static_cast<ActM *>(node);
   auto CNode = std::make_unique<schema::CNodeT>();
   CNode->primitive = std::make_unique<schema::PrimitiveT>();
@@ -38,33 +36,31 @@ std::unique_ptr<mindspore::schema::CNodeT> ExportAct::CreateNode(Node *node, std
   return CNode;
 }
 
-void ExportAct::MakeEntry(EXPR *expr) {
-  
+void ExportAct::MakeEntry(Net *net, EXPR *expr) {
   // ReluM *relu = static_cast<ReluM *>(expr->node_);
   std::vector<uint32_t> input_idx;
   // create node input
-  int input_id = common_->GetInput(expr->id(),0);
-  uint32_t tensor_id = common_->GetOutput(input_id);
+  EXPR *input = expr->GetInput(0);
+  uint32_t tensor_id = net->session()->GetOutput(input, 0);
   input_idx.push_back(tensor_id);
-  auto id = common_->meta_graph()->allTensors.size();
+  auto id = net->session()->meta_graph()->allTensors.size();
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id)};
   // create node
   auto cnode = CreateNode(expr->node(), input_idx, output_idx);
-  auto ims_tensor = ConvertTensor(*common_->meta_graph()->allTensors.at(tensor_id));
+  auto ims_tensor = ConvertTensor(*net->session()->meta_graph()->allTensors.at(tensor_id));
   std::vector<mindspore::lite::Tensor *> inputs = {ims_tensor.get()};
-  auto out_ms_tensor =std::make_unique<mindspore::lite::Tensor>();
+  auto out_ms_tensor = std::make_unique<mindspore::lite::Tensor>();
   std::vector<mindspore::lite::Tensor *> outputs = {out_ms_tensor.get()};
   NodeInferShpae(*cnode, inputs, &outputs);
   // create out tensor
   auto odims = outputs[0]->shape();
-  auto otensor =
-    CreateTensor(std::to_string(id), mindspore::lite::NodeType_CNode, kNumberTypeFloat32, odims);
+  auto otensor = CreateTensor(std::to_string(id), mindspore::lite::NodeType_CNode, kNumberTypeFloat32, odims);
   // push all tensors
-  common_->UpdateOutput(expr->id());
-  common_->meta_graph()->allTensors.emplace_back(std::move(otensor));
+  net->session()->UpdateOutput(expr);
+  net->session()->meta_graph()->allTensors.emplace_back(std::move(otensor));
   // add node
-  common_->meta_graph()->nodes.emplace_back(std::move(cnode));
+  net->session()->meta_graph()->nodes.emplace_back(std::move(cnode));
 }
-
-}
-}
+static ExportRegister<ExportAct> reg(schema::PrimitiveType_Activation);
+}  // namespace lite
+}  // namespace mindspore

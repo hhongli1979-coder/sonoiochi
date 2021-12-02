@@ -14,94 +14,71 @@
  * limitations under the License.
  */
 
-
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_
 
 #include <vector>
 #include <memory>
 #include "src/expression/expr.h"
+#include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include "src/expression/topological.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
 
-
-
 namespace mindspore {
- namespace lite { 
+namespace lite {
 
-class CommonData {
+class ExportSession {
  public:
-  explicit CommonData(int n) {
-    input_list_.resize(n);
-    output_tensors_.resize(n,0);
-    vertex_.resize(n,nullptr);
-  }
-  ~CommonData() {
-    std::cout << "call destructor " << std::endl;
-  }
-  int GetInput(int id, int num) {
-    return input_list_.at(id).at(num);
-  }  
-  void UpdateInput(int id, int num) {
-    input_list_[id].push_back(num);
-  }
-  void UpdateOutput(int id) {
-     output_tensors_[id] = meta_graph_->allTensors.size();
-  }
-  int GetOutput(int id) { return output_tensors_[id];} 
-  std::vector<EXPR *> vertex_;  // inputs for specific node_id
-  mindspore::schema::MetaGraphT *& meta_graph() {return meta_graph_;}
-  private:
-  std::vector<int> output_tensors_;
-  std::vector<std::vector<int>> input_list_; // input per node (expr)
-  mindspore::schema::MetaGraphT *meta_graph_ = nullptr;  
+  ~ExportSession() { std::cout << "call destructor " << std::endl; }
+  int Init(const std::string model_name, std::string version);
+  void UpdateOutput(EXPR *expr) { output_tensors_[expr].push_back(meta_graph_->allTensors.size()); }
+  int GetOutput(EXPR *expr, int num) { return output_tensors_[expr].at(num); }
+  schema::MetaGraphT *&meta_graph() { return meta_graph_; }
+
+ private:
+  schema::MetaGraphT *meta_graph_;
+  std::map<EXPR *, std::vector<int>> output_tensors_;  // output tensors per EXPR
 };
 
 class Export {
  public:
-  Export() {
-    common_ = std::make_shared<CommonData>(EXPR::ItemCount());
-  }
-  explicit Export(std::shared_ptr<CommonData> common): common_(common) {}
-  
-  void Clean() {
-    for (auto v :common_->vertex_) {delete v;}
-  }
-  mindspore::schema::MetaGraphT *MakeMs(std::vector<EXPR *> outs);
-  std::shared_ptr<CommonData> common() { return common_;}
-  virtual ~Export() {
-    if (graph_ != nullptr) {
-      delete graph_;
-      graph_ = nullptr;
-    }
-  }
-  virtual void MakeEntry(EXPR *expr) {}
+  virtual void MakeEntry(Net *net, EXPR *expr) {}
+  static void ExportReg(schema::PrimitiveType type, Export *exp) { ExportReg_[type] = exp; }
+  static Export *Get(schema::PrimitiveType type);
 
  protected:
-  std::shared_ptr<CommonData> common_;
   std::vector<uint8_t> ConvertData(std::vector<float> vec) {
     uint8_t *bin_data = reinterpret_cast<uint8_t *>(vec.data());
-    size_t size = vec.size()*sizeof(float) / sizeof(uint8_t);
-    std::vector<uint8_t> res(bin_data,bin_data+size);
+    size_t size = vec.size() * sizeof(float) / sizeof(uint8_t);
+    std::vector<uint8_t> res(bin_data, bin_data + size);
     return res;
   }
-  
+
   virtual std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
                                                                 std::vector<uint32_t> outputIndex) {
     return std::unique_ptr<mindspore::schema::CNodeT>();
   }
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
-                                                           const std::vector<int32_t> dims, std::vector<uint8_t> data={});
+                                                           const std::vector<int32_t> dims,
+                                                           std::vector<uint8_t> data = {});
   std::unique_ptr<mindspore::lite::Tensor> ConvertTensor(const schema::TensorT &src_tensor);
+
  private:
-  TGraph *graph_;
-  int Init(std::string name, std::string version);
-  std::vector<int> Sort(std::vector<EXPR *> vec);
+  static std::map<schema::PrimitiveType, Export *> ExportReg_;
 };
 
-}
-}  // namespace
+template <class T>
+class ExportRegister {
+  public:
+  ExportRegister() = delete;
+  ExportRegister(schema::PrimitiveType type) {
+    auto t = new T;
+    Export::ExportReg(type, t);
+  }
+};
+
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORT_H_

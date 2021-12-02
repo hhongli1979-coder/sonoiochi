@@ -27,10 +27,10 @@ namespace lite {
 ConvM::ConvM(const ConvConfig &cfg) {
   void *op_param = malloc(sizeof(ConvParameter));
   if (op_param == nullptr) {
-  MS_LOG(ERROR) << " cannot allocate ConvParameter";
-  return;
+    MS_LOG(ERROR) << " cannot allocate ConvParameter";
+    return;
   }
-  SetOpParam(op_param); 
+  SetOpParam(op_param);
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_);
   conv_param->input_channel_ = cfg.in_channel_;
   conv_param->output_channel_ = cfg.out_channel_;
@@ -54,6 +54,24 @@ void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors)
   auto data = value_tensors.at(0)->data();
   weight_.Copy(data->data(), data->size());
 }
+
+#if 0
+ void CovM::Grad(const std::vector<EXPR *> &input) {
+   // 
+   yt = input[0];
+   auto weight_grad = Grad::ConvGradWeight(opParam_,weight_);
+   auto input_grad = Grad::ConvGradInput(opParam_);
+   auto dx = (*input_grad)({yt});
+   auto dw = (*weight_grad)({yt[0],input[0]});
+   std::vector<EXPR *> res = {dx};
+   for (auto &itr:param_) itr->Grad(dx);
+ }
+
+void AddM:Grad(const std::vector<EXPR *> & input) {
+
+}
+#endif
+
 namespace NN {
 Node *Input(const std::vector<int> dims) {
   auto i = new InputM(dims);

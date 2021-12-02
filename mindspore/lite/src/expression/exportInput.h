@@ -23,8 +23,7 @@ namespace mindspore {
 namespace lite {
 class ExportInput : public Export {
  public:
-  explicit ExportInput(Export *exp) { this->common_ = exp->common(); }
-  void MakeEntry(EXPR *expr) override;
+  void MakeEntry(Net *net, EXPR *expr) override;
 };
 }  // namespace lite
 }  // namespace mindspore

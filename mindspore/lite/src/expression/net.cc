@@ -24,11 +24,6 @@ void Net::RenameOps(std::string name) {
   for (auto itr : ops_) itr->set_name(name + "/" + itr->name());
 }
 
-mindspore::schema::MetaGraphT *Net::MakeMs() {
-  Export exp;
-  return exp.MakeMs(output_);
-}
-
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
   if (!output_.empty()) {
     if (input_.size() != inputs.size()) {
@@ -42,8 +37,69 @@ std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
   return output_;
 }
 
+void Net::TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack) {
+  v->visited = true;
+  for (auto e : outmap_[v])
+    if (!e->visited) TopoSortUtil(e, stack);
+  stack.push(v);
+}
+
+std::vector<Node *> Net::Sort() {
+  std::stack<EXPR *> stack;
+  outmap_.clear();
+  EXPR::CreateOutputMap(output_, outmap_);
+  for (auto &itr : outmap_) {
+    EXPR *e = itr.first;
+    if (!e->visited) TopoSortUtil(e, stack);
+  }
+  std::vector<Node *> res;
+  while (stack.empty() == false) {
+    res.push_back(stack.top()->node());
+    stack.pop();
+  }
+  EXPR::Clear(output_);
+  return res;
+}
+
+mindspore::schema::MetaGraphT *Net::MakeMs() {
+  session_ = new ExportSession;
+  session_->Init("name", "1.1.0");  // TODO take name from network
+  auto nodes = Sort();
+  for (auto node : nodes) {
+    std::cout << node->name() << std::endl;
+    auto exporter = Export::Get(node->primitive());
+    exporter->MakeEntry(this, node->expr());
+  }
+  auto res = session_->meta_graph();
+  delete session_;
+  session_ = nullptr;
+  return res;
+}
+
+int Net::BuildGrad() {
+  auto NetOrder = Sort();
+  std::map<EXPR *, EXPR *> backprop;
+  for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
+    Node *node = *itr;
+    EXPR *grad = nullptr;
+    for (auto input : node->inputs()) {
+      for (auto output : outmap_[node->expr()]) {
+        if (grad == nullptr) {
+          grad = backprop[output];
+        } else {
+          std::vector<EXPR *> vec = {grad, backprop[output]};
+          grad = add(vec).front();
+        }
+        backprop[input] = grad;
+      }
+    }
+    node->BuildGrads(grad);
+  }
+  return RET_OK;
+}
+
 Net::~Net() {
-  for (auto &itr:ops_) delete itr;
+  for (auto &itr : ops_) delete itr;
   ops_.clear();
   // EXPR::Delete(output_);
   output_.clear();

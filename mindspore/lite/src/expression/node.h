@@ -29,19 +29,6 @@
 namespace mindspore {
 namespace lite {
 
-enum OPS {
-  OP_INPUT,
-  OP_CONV,
-  OP_ACT,
-  OP_DENSE,
-  OP_ADD,
-  OP_SOFTMAXCE,
-  OP_MAXPOOL,
-  OP_TRANSPOSE,
-  OP_BIASADD,
-  OP_RESHAPE
-};
-
 class Node {
  public:
   Node(const std::string name) : name_(name) {}
@@ -57,13 +44,13 @@ class Node {
     return x;
   }
 
-  void set_primitive(int primitive) { primitive_ = primitive; }
-  int primitive() { return primitive_; }
+  void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive; }
+  schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::vector<EXPR *> construct(const std::initializer_list<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
-  virtual void RenameOps(std::string name){}
+  virtual void RenameOps(std::string name) {}
   size_t Load(std::string file_name, size_t offset = 0);
   std::vector<Params *> params() { return params_; }
   // Params weight_;
@@ -72,13 +59,17 @@ class Node {
   void SetOpParam(void *opParam) { opParam_ = reinterpret_cast<OpParameter *>(opParam); }
   virtual Params weight() { return *params_.at(0); }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
+  EXPR *expr() { return &expr_; }
+  std::vector<EXPR *> inputs() { return expr_.params(); }
+  void BuildGrads(EXPR *expr) {}
+
  protected:
   std::vector<Params *> params_;
   OpParameter *opParam_ = nullptr;
 
  private:
   std::string name_;
-  int primitive_;
+  schema::PrimitiveType primitive_;
   Params param_;
   EXPR expr_;
 };

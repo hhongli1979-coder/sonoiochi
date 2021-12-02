@@ -22,17 +22,14 @@ namespace mindspore {
 namespace lite {
 
 class ExportAct : public Export {
-public:
-  explicit ExportAct(Export *exp) :Export(exp->common()) {}
-  void MakeEntry(EXPR *expr) override;
+ public:
+  void MakeEntry(Net *net, EXPR *expr) override;
 
  private:
   std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
                                                         std::vector<uint32_t> outputIndex) override;
 };
 
-}}
-#endif // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTACT_H_
-
-
-
+}  // namespace lite
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTACT_H_

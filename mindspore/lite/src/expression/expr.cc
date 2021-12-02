@@ -20,11 +20,7 @@
 
 namespace mindspore {
 namespace lite {
-
-int EXPR::id_idx_ = 0;
-
 std::string EXPR::name() { return node_->name(); }
-
 void EXPR::Travers(std::function<bool(EXPR *e, EXPR *itr)> cb) {
   if (!visited) {
     visited = true;
@@ -41,8 +37,8 @@ void EXPR::Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete) {
     visited = true;
     for (auto &itr : params_)
       if (itr == old) {
-       to_delete.push_back(itr->node());
-       itr = n;
+        to_delete.push_back(itr->node());
+        itr = n;
       }
     for (auto &itr : params_) itr->Replace(old, n, to_delete);
   }
@@ -55,7 +51,7 @@ void EXPR::Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector
       e->Replace(old.at(i), n.at(i), to_delete);
     }
   }
-  for (auto &itr:to_delete) delete itr;
+  for (auto &itr : to_delete) delete itr;
   for (auto e : vec) e->Clear();
 }
 
@@ -84,6 +80,20 @@ void EXPR::Clear() {
   for (auto &itr : params_) itr->Clear();
 }
 
+void EXPR::Clear(std::vector<EXPR *> vec) {
+  for (auto e : vec) e->Clear();
+}
+
+void EXPR::CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<EXPR *>> &outmap) {
+  for (auto e : vec) {
+    e->Travers([&](EXPR *e, EXPR *itr) {
+      outmap[itr].push_back(e);
+      return true;
+    });
+  }
+  Clear(vec);
+}
+
 void EXPR::PrintDot(std::vector<EXPR *> vec) {
   // std::unordered_map<std::string> lables;
   std::cout << "digraph \"expr\" { " << std::endl;
@@ -95,7 +105,7 @@ void EXPR::PrintDot(std::vector<EXPR *> vec) {
     });
   }
   std::cout << "}" << std::endl;
-  for (auto e : vec) e->Clear();
+  Clear(vec);
 }
 }  // namespace lite
 }  // namespace mindspore

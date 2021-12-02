@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
 
+#include "src/expression/net.h"
 #include "src/expression/export.h"
 namespace mindspore {
 namespace lite {
 class ExportConv : public Export {
  public:
-  explicit ExportConv(Export *exp) :Export(exp->common()) {}
-  void MakeEntry(EXPR *expr) override;
+  void MakeEntry(Net *net, EXPR *expr) override;
 
  private:
   std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,

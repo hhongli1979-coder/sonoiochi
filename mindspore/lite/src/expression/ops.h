@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 class InputM : public Node {
  public:
-  InputM(const std::vector<int> dims) : dims_(dims) { set_primitive(OP_INPUT); }
+  InputM(const std::vector<int> dims) : dims_(dims) { set_primitive(schema::PrimitiveType_NONE); }
   std::vector<int> dims() { return dims_; }
 
  private:
@@ -39,9 +39,10 @@ class ConvM : public Node {
   Params weight() { return weight_; }
   std::string weight_init() { return weight_init_; }
   void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
+
  private:
   void Init() {
-    set_primitive(OP_CONV);
+    set_primitive(schema::PrimitiveType_Conv2DFusion);
     params_ = {&weight_};
   }
   std::string weight_init_;
@@ -55,7 +56,7 @@ class ActM : public Node {
   schema::ActivationType type_;
 
  private:
-  void Init() { set_primitive(OP_ACT); }
+  void Init() { set_primitive(schema::PrimitiveType_Activation); }
 };
 class DenseM : public Node {
  public:
@@ -65,7 +66,7 @@ class DenseM : public Node {
 
  private:
   void Init() {
-    set_primitive(OP_DENSE);
+    set_primitive(schema::PrimitiveType_MatMul);
     params_.push_back(&weight_);
   }
   Params weight_;
@@ -75,27 +76,27 @@ class DenseM : public Node {
 
 class SoftmaxCrossEntropyM : public Node {
  public:
-  SoftmaxCrossEntropyM() { set_primitive(OP_SOFTMAXCE); }
+  SoftmaxCrossEntropyM() { set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits); }
 };
 
 class MaxPoolM : public Node {
  public:
-  MaxPoolM() { set_primitive(OP_MAXPOOL); }
+  MaxPoolM() { set_primitive(schema::PrimitiveType_MaxPoolFusion); }
 };
 
 class TransposeM : public Node {
  public:
-  TransposeM() { set_primitive(OP_TRANSPOSE); }
+  TransposeM() { set_primitive(schema::PrimitiveType_Transpose); }
 };
 
 class BiasAddM : public Node {
  public:
-  BiasAddM() { set_primitive(OP_BIASADD); }
+  BiasAddM() { set_primitive(schema::PrimitiveType_BiasAdd); }
 };
 
 class ReshapeM : public Node {
  public:
-  ReshapeM() { set_primitive(OP_RESHAPE); }
+  ReshapeM() { set_primitive(schema::PrimitiveType_Reshape); }
   Params shape;
 };
 
