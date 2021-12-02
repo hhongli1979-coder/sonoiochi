@@ -75,7 +75,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kUnsortedSegmentMax, ShapeVec{2}},
                                                         {kMatrixDiagV3, ShapeVec{1, 2, 3}},
                                                         {kMatrixDiagPartV3, ShapeVec{1}},
-                                                        {kMatrixSetDiagV3, ShapeVec{2}},
+                                                        {kMatrixSetDiagV3, ShapeVec{0, 1, 2}},
                                                         {kGather, ShapeVec{2}},
                                                         {kGatherV2, ShapeVec{2}},
                                                         {kDynamicShape, ShapeVec{0}},
