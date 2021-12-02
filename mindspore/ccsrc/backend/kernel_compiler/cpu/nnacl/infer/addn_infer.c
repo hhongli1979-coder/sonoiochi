@@ -48,8 +48,17 @@ int AddnInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
 
   // make sure all elements have the same size or 1 (broadcasting) in all dimensions
   for (size_t i = 1; i < inputs_size; ++i) {
-    if ((inputs[i]->shape_size_ != max_dims) && (GetElementNum(inputs[i]) != GetElementNum(inputs[max_dims_idx]))) {
-      return NNACL_ERR;
+    if (inputs[i]->shape_size_ != max_dims) {
+      if ((GetElementNum(inputs[i]) != GetElementNum(inputs[max_dims_idx]))) {
+        return NNACL_ERR;
+      }
+    } else {
+      for (size_t j = 0; j < max_dims; j++) {
+        if (inputs[i]->shape_[j] != inputs[max_dims_idx]->shape_[j] && inputs[i]->shape_[j] != 1 &&
+            inputs[max_dims_idx]->shape_[j] != 1) {
+          return NNACL_ERR;
+        }
+      }
     }
   }
 

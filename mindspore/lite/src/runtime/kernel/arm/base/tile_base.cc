@@ -53,6 +53,10 @@ int TileCPUKernel::ReSize() {
     }
     auto input1_addr = reinterpret_cast<int *>(in_tensors_[1]->data());
     for (int i = 0; i < in_tensors_[1]->ElementsNum(); ++i) {
+      if (input1_addr[i] <= 0) {
+        MS_LOG(ERROR) << "Tile's input1 data mast be greater than 0.";
+        return RET_ERROR;
+      }
       tile_parameter_->dims_[i] = i;
       tile_parameter_->multiples_[i] = input1_addr[i];
     }

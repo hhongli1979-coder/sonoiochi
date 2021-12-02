@@ -37,7 +37,7 @@ int CropBaseCPUKernel::ReSize() {
   size_t input_dim = input_shape_.size();
   crop_para_->in_shape_ = input_shape_.data();
   crop_para_->out_shape_ = output_shape_.data();
-  MS_ASSERT(input_dim <= CROP_OFFSET_MAX_SIZE);
+  MS_CHECK_TRUE_MSG(input_dim <= CROP_OFFSET_MAX_SIZE, RET_ERROR, "The input_dim is invalid.");
   crop_para_->input_dim_ = input_dim;
   if (PadOffset(input_dim, crop_para_) != RET_OK) {
     MS_LOG(ERROR) << "Pad offset failed.";
