@@ -41,24 +41,27 @@ def repartition(partitions, output_shape):
 
     if input_shape == (1,1):
         df = partitions[0,0].get()
-        part_row_size = max(1, ceil(len(df) / output_shape[0]))
-        part_col_size = max(1, ceil(len(df.columns) / output_shape[1]))
-        output_partitions = np.ndarray(output_shape, dtype=object)
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future_parts = {}
-            for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
-                for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1])):
-                    future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p,q)
-
-            for future in concurrent.futures.as_completed(future_parts):
-                input_coord = future_parts[future]
-                output_part = future.result()
-                output_partitions[output_part.coord] = output_part
-
-        return output_partitions
     else:
-        print('Repartition not supported')
-        return None
+        df = to_pandas(partitions)
+    part_row_size = max(1, ceil(len(df) / output_shape[0]))
+    part_col_size = max(1, ceil(len(df.columns) / output_shape[1]))
+    n_rows = len(df) // part_row_size if len(df) % part_row_size == 0 else len(df) // part_row_size + 1
+    n_cols = len(df.columns) // part_col_size if len(df.columns) % part_col_size == 0 \
+        else len(df.columns) // part_col_size + 1
+    output_partitions = np.ndarray((n_rows, n_cols), dtype=object)
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {}
+        for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
+            for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1])):
+                future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p,q)
+
+        for future in concurrent.futures.as_completed(future_parts):
+            input_coord = future_parts[future]
+            output_part = future.result()
+            output_partitions[output_part.coord] = output_part
+
+    return output_partitions
+
 
 def to_pandas(partitions):
     row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
