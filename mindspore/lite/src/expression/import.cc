@@ -55,7 +55,7 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
       auto OpNode = new DenseM();
       OpNode->SetOpParam(param);
       auto data = value_tensors.at(0)->data();
-      OpNode->weight().Copy(data->data(), data->size());
+      OpNode->weight()->Copy(data->data(), data->size());
       node = OpNode;
     } break;
     case mindspore::schema::PrimitiveType_MaxPoolFusion: {

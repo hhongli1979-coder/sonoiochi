@@ -22,7 +22,7 @@
 #include <iostream>
 #include <memory>
 #include "inner/model_generated.h"
-#include "src/expression/params.h"
+#include "src/expression/param.h"
 #include "src/expression/expr.h"
 #include "nnacl/op_base.h"
 
@@ -52,25 +52,24 @@ class Node {
   void set_name(std::string name) { name_ = name; }
   virtual void RenameOps(std::string name) {}
   size_t Load(std::string file_name, size_t offset = 0);
-  std::vector<Params *> params() { return params_; }
+  std::vector<Param *> params() { return params_; }
   // Params weight_;
   const OpParameter *OpParam() { return opParam_; }
   void SetOpParam(OpParameter *opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_ = reinterpret_cast<OpParameter *>(opParam); }
-  virtual Params weight() { return *params_.at(0); }
+  virtual Param *weight() { return nullptr; }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
   EXPR *expr() { return &expr_; }
   std::vector<EXPR *> inputs() { return expr_.params(); }
   void BuildGrads(EXPR *expr) {}
 
  protected:
-  std::vector<Params *> params_;
+  std::vector<Param *> params_;
   OpParameter *opParam_ = nullptr;
 
  private:
   std::string name_;
   schema::PrimitiveType primitive_;
-  Params param_;
   EXPR expr_;
 };
 }  // namespace lite

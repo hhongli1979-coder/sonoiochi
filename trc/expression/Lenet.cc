@@ -20,7 +20,7 @@ Lenet::Lenet(std::string name) : Net(name) {
   conv_relu4_ = new ConvRelu(cfg);
   fc1_ = NN::Dense(800, 500);
   fc2_ = NN::Dense(500, 800, true);
-  fc1_->weight().Load("linear1_weight.bin");
+  fc1_->weight()->Load("linear1_weight.bin");
   fc2_->Load("linear2.bin");
   auto offset = conv_relu1_->Load("conv_relu.bin");
   offset += conv_relu2_->Load("conv_relu.bin", offset);

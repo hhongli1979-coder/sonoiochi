@@ -32,7 +32,7 @@ int main(int argc, char *argv[]) {
   EXPR *input = inputM->create("input");
   if (argc == 1) {
     auto net = std::make_unique<Lenet>("Lenet");
-    auto x = Forwarxpression(net.get(), {input});
+    auto x = ForwardExpression(net.get(), {input});
     net->PrintDot();
     auto ms_graph = net->MakeMs();
     std::vector<EXPR *> inputs = {input, label};
@@ -42,6 +42,9 @@ int main(int argc, char *argv[]) {
     auto netloss = new NetWithLoss(argv[1]);
     auto x = (*netloss)({input, label});
     netloss->PrintDot();
+    
+    netloss->BuildGrad();
+    netloss->PrintDot();    
     delete netloss;
   }
   return 0;

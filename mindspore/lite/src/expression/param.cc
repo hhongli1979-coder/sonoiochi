@@ -1,4 +1,4 @@
-#include "src/expression/params.h"
+#include "src/expression/param.h"
 #include <random>
 #include <algorithm>
 #include "include/errorcode.h"
@@ -8,7 +8,7 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore {
 namespace lite {
-int Params::Fill(size_t size, Mode mode) {
+int Param::Fill(size_t size, Mode mode) {
   std::default_random_engine engine{static_cast<unsigned int>(0)};
   std::vector<float> data(size);
   switch (mode) {
@@ -35,7 +35,7 @@ int Params::Fill(size_t size, Mode mode) {
   return RET_OK;
 }
 
-Params::Mode Params::String2Enum(std::string mode) {
+Param::Mode Param::String2Enum(std::string mode) {
   std::transform(mode.begin(), mode.end(), mode.begin(), ::tolower);
   if (mode == "normal") return NORMAL;
   if (mode == "uniform") return UNIFORM;

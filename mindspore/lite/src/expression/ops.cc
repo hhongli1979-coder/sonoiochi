@@ -16,7 +16,7 @@
  */
 
 #include "src/expression/ops.h"
-#include "src/expression/params.h"
+#include "src/expression/param.h"
 #include "src/expression/cfg.h"
 #include "nnacl/conv_parameter.h"
 #include "src/common/log.h"
@@ -84,8 +84,8 @@ Node *Conv(const ConvConfig &cfg) {
   // fill weight
   size_t size =
     conv_param->output_channel_ * conv_param->input_channel_ * conv_param->kernel_h_ * conv_param->kernel_w_;
-  Params::Mode mode = Params::String2Enum(c->weight_init());
-  c->weight().Fill(size, mode);
+  Param::Mode mode = Param::String2Enum(c->weight_init());
+  c->weight()->Fill(size, mode);
   return c;
 }
 
@@ -109,7 +109,7 @@ Node *SoftmaxCrossEntropy() {
   return s;
 }
 // TODO
-Node *Adam(std::vector<Params *> params, float lr) { return nullptr; }
+Node *Adam(Param *param, float lr) { return nullptr; }
 
 };  // namespace NN
 

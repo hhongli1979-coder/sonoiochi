@@ -8,13 +8,12 @@
 namespace mindspore {
 namespace lite {
 
-class Params {
+class Param {
  public:
   enum Mode { NORMAL, UNIFORM, ONES, ZEROS, NOT_SUPPORTED };
-  std::vector<uint8_t> data_;
   int Fill(size_t size, Mode type);
   static Mode String2Enum(std::string);
-
+  std::vector<uint8_t> data() {return data_;}
   size_t Load(std::string file_name, size_t offset = 0) { return data_.size() * sizeof(float); }
   size_t Load(std::ifstream &s, int offset = 0) { return data_.size() * sizeof(float); }
   template <typename T>
@@ -26,6 +25,8 @@ template <typename T>
   void Copy(const std::vector<T> data) {
     Copy<T>(data.data(), data.size());
   }
+  private:
+  std::vector<uint8_t> data_;
 };
 
 }  // namespace expression
