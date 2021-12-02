@@ -20,13 +20,44 @@
 #include <fstream>
 #include <cstring>
 #include <memory>
+#include <future>
+#include <chrono>
+#include <functional>
+#include <vector>
+#include <thread>
 #include "include/api/model.h"
 #include "include/api/context.h"
 #include "include/api/status.h"
 #include "include/api/types.h"
 namespace {
 constexpr int kNumPrintOfOutData = 50;
+std::vector<mindspore::Model *> models;
+std::vector<std::vector<mindspore::MSTensor> > inputs_v;
+std::vector<std::vector<mindspore::MSTensor> > outputs_v;
+
+const int USEC = 1000000;
+const int MSEC = 1000;
+uint64_t GetTimeUs() {
+#ifdef SUPPORT_MSVC
+  const int sec_to_us = 1000000;
+  LARGE_INTEGER cur_time, frequency;
+  QueryPerformanceCounter(&cur_time);
+  QueryPerformanceFrequency(&frequency);
+  uint64_t sec = cur_time.QuadPart / frequency.QuadPart;
+  uint64_t usec = (cur_time.QuadPart % frequency.QuadPart) * sec_to_us / frequency.QuadPart;
+  return sec * sec_to_us + usec;
+#else
+  struct timespec ts = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+    return 0;
+  }
+  // USECS_IN_SEC *NSECS_IN_USEC;
+  auto ret_val = static_cast<uint64_t>((ts.tv_sec * USEC) + (ts.tv_nsec / MSEC));
+  return ret_val;
+#endif
 }
+
+}  // namespace
 std::string RealPath(const char *path) {
   const size_t max = 4096;
   if (path == nullptr) {
@@ -108,15 +139,10 @@ int GenerateInputDataWithRandom(std::vector<mindspore::MSTensor> inputs) {
   return mindspore::kSuccess;
 }
 
-int QuickStart(int argc, const char **argv) {
-  if (argc < 2) {
-    std::cerr << "Model file must be provided.\n";
-    return -1;
-  }
+int CreateModel(std::string model_path) {
   // Read model file.
-  auto model_path = RealPath(argv[1]);
   if (model_path.empty()) {
-    std::cerr << "Model path " << argv[1] << " is invalid.";
+    std::cerr << "Model path " << model_path << " is invalid.";
     return -1;
   }
   size_t size = 0;
@@ -157,6 +183,7 @@ int QuickStart(int argc, const char **argv) {
     std::cerr << "Build model error " << build_ret << std::endl;
     return -1;
   }
+  models.emplace_back(model);
 
   // Get Input
   auto inputs = model->GetInputs();
@@ -167,31 +194,74 @@ int QuickStart(int argc, const char **argv) {
     std::cerr << "Generate Random Input Data failed." << std::endl;
     return -1;
   }
+  inputs_v.emplace_back(inputs);
+
   // Get Output
   auto outputs = model->GetOutputs();
+  outputs_v.emplace_back(outputs);
+  return 0;
+}
 
-  // Model Predict
-  auto predict_ret = model->Predict(inputs, &outputs);
-  if (predict_ret != mindspore::kSuccess) {
-    delete model;
-    std::cerr << "Predict error " << predict_ret << std::endl;
+void MyModelImpl(mindspore::Model *model, std::vector<mindspore::MSTensor> &inputs,
+                 std::vector<mindspore::MSTensor> &outputs, std::promise<int> &promiseObj) {
+  auto ret = model->Predict(inputs, &outputs);
+  promiseObj.set_value(int(ret));
+}
+
+int QuickStart(int argc, const char **argv) {
+  if (argc < 4) {
+    std::cerr << "[Model file] and [loop count] and [parallel count] must be provided.\n";
     return -1;
   }
-
-  // Print Output Tensor Data.
-  for (auto tensor : outputs) {
-    std::cout << "tensor name is:" << tensor.Name() << " tensor size is:" << tensor.DataSize()
-              << " tensor elements num is:" << tensor.ElementNum() << std::endl;
-    auto out_data = reinterpret_cast<const float *>(tensor.Data().get());
-    std::cout << "output data is:";
-    for (int i = 0; i < tensor.ElementNum() && i <= 50; i++) {
-      std::cout << out_data[i] << " ";
+  int paralleCount;
+  int loopCount;
+  sscanf(argv[3], "%d", &paralleCount);
+  sscanf(argv[2], "%d", &loopCount);
+  for (int i = 0; i < paralleCount; ++i) {
+    auto ret = CreateModel(RealPath(argv[1]));
+    if (ret != mindspore::kSuccess) {
+      std::cerr << "create model:" << i << " error " << ret << std::endl;
+      return -1;
     }
-    std::cout << std::endl;
   }
-
+  std::vector<float> times;
+  for (int i = 0; i < loopCount; ++i) {
+    auto start_time = GetTimeUs();
+    // Model Predict
+    std::vector<std::promise<int> > promises;
+    std::vector<std::future<int> > futures;
+    for (int j = 0; j < paralleCount; ++j) {
+      promises.push_back(std::promise<int> ());
+      futures.push_back(std::future<int> (promises[j].get_future()));
+    }
+    std::vector<std::thread> th;
+    for (int j = 0; j < paralleCount; ++j) {
+      th.push_back(
+        std::thread(MyModelImpl, models[j], std::ref(inputs_v[j]), std::ref(outputs_v[j]), std::ref(promises[j])));
+    }
+    for (int j = 0; j < paralleCount; ++j) {
+      th[j].join();
+    }
+    bool success = true;
+    for (int j = 0; j < paralleCount; ++j) {
+      if (futures[j].get() != 0) {
+        success = false;
+        std::cout << "failed in thread [" << j << "] in loopCount [" << i << std::endl;
+      }
+    }
+    if (!success) {
+      std::cout << "error in loopCount [" << i << "]" << std::endl;
+      return -1;
+    }
+    auto end_time = GetTimeUs();
+    auto res = (end_time - start_time) / 1000.0f;
+    times.push_back(res);
+    std::cout << i << "th predict time is [" << res << "]ms" << std::endl;
+  }
+  sort(times.begin(), times.end());
+  std::cout << "P95 predict time is " << times[loopCount * 0.95] << std::endl;
   // Delete model.
-  delete model;
+  for (auto &model : models) delete model;
   return mindspore::kSuccess;
 }
 
