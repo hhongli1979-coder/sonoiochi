@@ -13,9 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/igammac.h"
+#include "backend/kernel_compiler/cpu/igamma.h"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "utils/ms_utils.h"
+#include "backend/kernel_compiler/cpu/nnacl/errorcode.h"
 
+namespace mindspore {
+namespace kernel {
 namespace {
 /**
  * Coefficients for the Lanczos approximation of the gamma function. The
@@ -34,14 +38,10 @@ static constexpr std::array<double, 8> kLanczosCoefficients = {
     12.507343278686904814458936853,     -0.13857109526572011689554707,
     9.984369578019570859563e-6,         1.50563273514931155834e-7};
 double log_lanczos_gamma_plus_one_half = std::log(kLanczosGamma + 0.5);
-constexpr int64_t kParallelDataNums = 128;
+constexpr int64_t kParallelDataNums = 256;
 constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
 constexpr int64_t kYOneElement = 2;
-}  //namespace
-namespace mindspore {
-namespace kernel {
-
 size_t get_element_num(const std::vector<size_t> &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
@@ -49,6 +49,9 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   }
   return size;
 }
+}  //namespace
+
+
 
 /** Compute the Lgamma function using Lanczos' approximation from "A Precision
  * Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
@@ -414,41 +417,9 @@ void Igamma(T *a, T *x, T *output, int size) {
   }
 }
 
-template <typename T>
-T IgammacSingle(const T &a, const T &x) {
-  T out_of_range = (x <= 0) || (a <= 0);
-  T use_igamma = (x < 1) || (x < a);
-  T ax = a * std::log(x) - x - Lgamma<double>(a);
-  T underflow = (ax < -std::log(std::numeric_limits<T>::max()));
-
-  T enabled = !(out_of_range || underflow);
-
-  ax = std::exp(ax);
-  T output = use_igamma
-                 ? 1 - IgammaSeries<T>(ax, x, a, (enabled && use_igamma), VALUE)
-                 : IgammacContinuedFraction<T>(ax, x, a, enabled && !use_igamma,
-                                               VALUE);
-
-  output = out_of_range ? 1 : output;
-
-  output = x < 0 || a <= 0 || std::isnan(x) || (std::isinf(x) && (x > 0)) ||
-                   std::isnan(a)
-               ? std::numeric_limits<T>::quiet_NaN()
-               : output;
-  output = std::isinf(x) && x > 0 && a > 0 ? 0 : output;
-
-  return output;
-}
 
 template <typename T>
-void Igammac(T *a, T *x, T *output, int size) {
-  for (int i = 0; i < size; i++) {
-    *(output + i) = IgammacSingle<T>(*(a + i), *(x + 1));
-  }
-}
-
-template <typename T>
-void IgammacCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   node_wpt_ = kernel_node;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
@@ -461,27 +432,123 @@ void IgammacCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammacCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
+//  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
+//  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
+//  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
   int64_t data_num = get_element_num(z_shape);
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
   BroadcastIterator iter(a_shape, x_shape, output_shape);
-  auto shard_igammac = [&](size_t start, size_t end) {
-    iter.SetPos(start);  
-    auto cur_output = z_data_addr + start;
-    for (size_t i = start; i < end; i++) {
+  if (data_num < kParallelDataNums) {
+    iter.SetPos(0);
+    auto cur_output = z_data_addr;
+    for (int64_t i = 0; i < data_num; i++) {
       T *a_index = a_data_addr + iter.GetInputPosA();  // i-th value of input0
       T *x_index = x_data_addr + iter.GetInputPosB();  // i-th value of input1
-      *cur_output = IgammacSingle<T>(*a_index, *x_index);
+      *cur_output = IgammaSingle<T>(*a_index, *x_index);
       cur_output = cur_output + 1;
       iter.GenNextPos();
     }
-  };
-  ParallelLaunchAutoSearch(shard_igammac, data_num, this, &parallel_search_info_);
+  } else {
+    auto shard_igamma = [&](size_t start, size_t end) {
+      iter.SetPos(start);
+      auto cur_output = z_data_addr + start;
+      for (size_t i = start; i < end; i++) {
+        T *a_index = a_data_addr + iter.GetInputPosA();  // i-th value of input0
+        T *x_index = x_data_addr + iter.GetInputPosB();  // i-th value of input1
+        *cur_output = IgammaSingle<T>(*a_index, *x_index);
+        cur_output = cur_output + 1;
+        iter.GenNextPos();
+      }
+    };
+    ParallelLaunchAutoSearch(shard_igamma, data_num, this, &parallel_search_info_);
+  }
+  return true;
+}
+
+/* special compute is used in the following situations.
+ * 1. the shapes of input1 and input2 are the same
+ * 2. input1 is a 1D tensor with only one element or input1 is scalar
+ * 3. input2 is a 1D tensor with only one element or input2 is scalar
+ * 4. the shapes of input1 and input2 are different
+ **/
+template <typename T>
+void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end,
+                    const T *input1, const T *input2, T *output) {
+  switch (type) {
+    case kSameShape: {
+      auto cur_input1 = input1 + start;
+      auto cur_input2 = input2 + start;
+      for (int64_t i = start; i < end; ++i) {
+        *output = IgammaSingle<T>(*cur_input1, *cur_input2);
+        output = output + 1;
+        cur_input1 = cur_input1 + 1;
+        cur_input2 = cur_input2 + 1;
+      }
+      break;
+    }
+    case kXOneElement: {
+      auto cur_input2 = input2 + start;
+      for (int64_t i = start; i < end; ++i) {
+        *output = IgammaSingle<T>(*input1, *cur_input2);
+        output = output + 1;
+        cur_input2 = cur_input2 + 1;
+      }
+      break;
+    }
+    case kYOneElement: {
+      auto cur_input1 = input1 + start;
+      for (int64_t i = start; i < end; ++i) {
+        *output = IgammaSingle<T>(*cur_input1, *input2);
+        output = output + 1;
+        cur_input1 = cur_input1 + 1;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+template <typename T>
+bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
+//  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
+//  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
+//  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
+  auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
+  auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
+  auto out0 = reinterpret_cast<T *>(outputs[0]->addr);
+  int64_t in0_elements_nums = get_element_num(a_shape);
+  int64_t in1_elements_nums = get_element_num(x_shape);
+  int64_t data_num = get_element_num(z_shape);
+  int64_t type =
+   in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
+  if (data_num < kParallelDataNums) {
+    SpecialCompute(type, 0, data_num, in0, in1, out0);
+  } else {
+    auto shard_igamma = [&](int64_t start, int64_t end) {
+      SpecialCompute(type, start, end, in0, in1, out0 + start);
+    };
+    ParallelLaunchAutoSearch(shard_igamma, data_num, this, &parallel_search_info_);
+  }
+  return true;
+}
+
+template <typename T>
+bool IgammaCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
+  int64_t in0_elements_nums = get_element_num(a_shape);
+  int64_t in1_elements_nums = get_element_num(x_shape);
+  bool isNeedBcast = (a_shape == x_shape) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
+  if (isNeedBcast) {
+    return NoBcastCompute(inputs, outputs);
+  } else {
+    return BcastCompute(inputs, outputs);
+  }
   return true;
 }
 }  // namespace kernel
