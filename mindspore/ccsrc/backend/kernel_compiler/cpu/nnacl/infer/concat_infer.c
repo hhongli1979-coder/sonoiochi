@@ -65,7 +65,11 @@ int ConcatInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   for (size_t i = 1; i < inputs_size; ++i) {
     size_t input_i_shape_size = inputs[i]->shape_size_;
     if (input_i_shape_size != input0_shape_size) {
-      return NNACL_PARAM_INVALID;
+      if (input_i_shape_size != 0) {
+        return NNACL_PARAM_INVALID;
+      } else {
+        continue;
+      }
     }
     int shape_tmp[MAX_SHAPE_SIZE] = {0};
     size_t shape_tmp_size = 0;

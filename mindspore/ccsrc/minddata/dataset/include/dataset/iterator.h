@@ -45,7 +45,7 @@ using MSTensorMapChar = std::map<std::vector<char>, mindspore::MSTensor>;
 using MSTensorVec = std::vector<mindspore::MSTensor>;
 
 // Abstract class for iterating over the dataset.
-class MS_API Iterator {
+class Iterator {
  public:
   /// \brief Constructor.
   Iterator();
@@ -132,7 +132,7 @@ class MS_API Iterator {
   IteratorConsumer *consumer_;
 };
 
-class MS_API PullIterator : public Iterator {
+class PullIterator : public Iterator {
  public:
   /// \brief Constructor.
   PullIterator();
