@@ -421,7 +421,7 @@ void AscendDeviceContext::AssignOutputNopNodeDeviceAddress(const KernelGraphPtr 
       continue;
     }
 
-    if (AnfAlgo::OutputAddrExist(output, 0)) {
+    if (!AnfAlgo::IsNeedSkipNopOpAddr(output)) {
       continue;
     }
 
