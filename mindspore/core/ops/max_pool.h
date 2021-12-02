@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMaxPool = "MaxPool";
 /// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPool for more details.
-class MS_CORE_API MaxPool : public PrimitiveC {
+class MaxPool : public PrimitiveC {
  public:
   /// \brief Constructor.
   MaxPool() : PrimitiveC(kNameMaxPool) { InitIOName({"x"}, {"output"}); }

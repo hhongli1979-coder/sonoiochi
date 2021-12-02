@@ -240,14 +240,14 @@ def get_bprop_max_pool_grad_grad_grad(self):
 @bprop_getters.register(P.MaxPool)
 def get_bprop_max_pool_grad(self):
     """Grad definition for `MaxPool` operation."""
-    maxpool_grad = G.MaxPoolGrad(
+    maxpoolgrad_ = G.MaxPoolGrad(
         kernel_size=self.kernel_size,
         strides=self.strides,
         pad_mode=self.pad_mode,
         data_format=self.format)
 
     def bprop(x, out, dout):
-        dx = maxpool_grad(x, out, dout)
+        dx = maxpoolgrad_(x, out, dout)
         return (dx,)
 
     return bprop

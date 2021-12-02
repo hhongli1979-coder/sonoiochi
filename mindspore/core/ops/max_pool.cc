@@ -92,8 +92,21 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
 
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
+  if (format == NHWC) {
+    std::vector<int64_t> ksize_NHWC = {kernel_size[0], kernel_size[2], kernel_size[3], kernel_size[1]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NHWC));
+  } else if (format == NCHW) {
+    std::vector<int64_t> ksize_NCHW = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NCHW));
+  }
   auto pad_mode_value = (primitive->GetAttr(kPadMode));
   auto pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  if (pad_mode == VALID) {
+    (void)primitive->AddAttr("padding", MakeValue("VALID"));
+  } else if (pad_mode == SAME) {
+    (void)primitive->AddAttr("padding", MakeValue("SAME"));
+  }
+
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];

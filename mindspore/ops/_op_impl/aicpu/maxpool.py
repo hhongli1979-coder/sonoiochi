@@ -23,8 +23,8 @@ maxpool_op_info = AiCPURegOp("MaxPool") \
     .output(0, "y", "required") \
     .attr("ksize", "listInt") \
     .attr("strides", "listInt") \
-    .attr("padding", "string") \
-    .attr("data_format", "string", "NHWC") \
+    .attr("padding", "str") \
+    .attr("data_format", "str", "NHWC") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
     .dtype_format(DataType.F64_Default, DataType.F64_Default) \
