@@ -40,11 +40,11 @@ void BucketizeCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 bool BucketizeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> & /* workspace */,
                                   const std::vector<kernel::AddressPtr> &outputs) {
-
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
   
-  if(dtype_ != kNumberTypeInt32 && dtype_ != kNumberTypeInt64 && dtype_ != kNumberTypeFloat32 && dtype_ != kNumberTypeFloat64) {
+  if(dtype_ != kNumberTypeInt32 && dtype_ != kNumberTypeInt64 &&
+    dtype_ != kNumberTypeFloat32 && dtype_ != kNumberTypeFloat64) {
     MS_LOG(EXCEPTION) << "Input data type must int32 or int64 or float32 or float64, but got data type " << dtype_;
     return false;
   }
@@ -81,7 +81,6 @@ bool BucketizeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   return true;
 }
 
-
 // """modify BucketizeCompute"""
 template <typename T>
 uint32_t BucketizeCPUKernel::BucketizeCompute(const std::vector<AddressPtr> &inputs,
@@ -94,7 +93,6 @@ uint32_t BucketizeCPUKernel::BucketizeCompute(const std::vector<AddressPtr> &inp
     data_num *= input_shape_[i];
   }
 
-
   std::vector<float> boundaries_data = boundaries;
   std::sort(boundaries_data.begin(), boundaries_data.end());
 
@@ -102,8 +100,6 @@ uint32_t BucketizeCPUKernel::BucketizeCompute(const std::vector<AddressPtr> &inp
     uint32_t min_core_num = 1;
     uint32_t max_core_num =
     std::max(min_core_num, (uint32_t)sysconf(_SC_NPROCESSORS_ONLN) - 2);
-    
-
   if (data_num <= kParallelDataNumSameShapeMid) {
     max_core_num = std::min(max_core_num, 4U);   // up to 4 cpu cores
   }
@@ -129,6 +125,5 @@ uint32_t BucketizeCPUKernel::BucketizeCompute(const std::vector<AddressPtr> &inp
   }
   return true;
 }
-  
 }  // namespace kernel
 }  // namespace mindspore

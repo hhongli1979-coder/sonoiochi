@@ -51,7 +51,6 @@ MS_REG_CPU_KERNEL(Bucketize, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOu
 
 MS_REG_CPU_KERNEL(Bucketize, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
                   BucketizeCPUKernel);
-
 }  // namespace kernel
 }  // namespace mindspore
 #endif
