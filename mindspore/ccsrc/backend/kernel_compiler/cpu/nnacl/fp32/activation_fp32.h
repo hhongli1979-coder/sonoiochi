@@ -26,6 +26,7 @@ typedef struct ActivationParameter {
   float alpha_;
   float min_val_;
   float max_val_;
+  bool approximate_;
 } ActivationParameter;
 
 #ifdef __cplusplus
@@ -34,16 +35,26 @@ extern "C" {
 int Fp32Relu(const float *src, int length, float *dst);
 int Int32Relu(const int32_t *src, int length, int32_t *dst);
 int Fp32Relu6(const float *src, int length, float *dst);
-int LRelu(const float *src, int length, float *dst, float alpha);
 int Sigmoid(const float *src, int length, float *dst);
 int Tanh(const float *src, int length, float *dst);
 int HSigmoid(const float *src, int length, float *dst);
 int Swish(const float *src, int length, float *dst);
 int HSwish(const float *src, int length, float *dst);
-int HardTanh(const float *src, int length, float *dst, float min_val, float max_val);
-int Gelu(const float *src, int length, float *dst, bool approximate);
 int Softplus(const float *src, int length, float *dst);
-int Elu(const float *src, int length, float *dst, float alpha);
+
+int ReluWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int Int32ReluWithParam(const int32_t *src, int length, int32_t *dst, ActivationParameter *param);
+int Relu6WithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int LReluWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int SigmoidWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int TanhWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int HSigmoidWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int SwishWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int HSwishWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int HardTanhWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int GeluWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int SoftplusWithParam(const float *src, int length, float *dst, ActivationParameter *param);
+int EluWithParam(const float *src, int length, float *dst, ActivationParameter *param);
 
 float TanhOpt(float src);
 #ifdef __cplusplus

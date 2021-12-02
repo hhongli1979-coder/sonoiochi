@@ -39,11 +39,19 @@ int Fp32Relu(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
+int ReluWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Fp32Relu(src, length, dst);
+}
+
 int Int32Relu(const int32_t *src, int length, int32_t *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src[i] > 0 ? src[i] : 0;
   }
   return NNACL_OK;
+}
+
+int Int32ReluWithParam(const int32_t *src, int length, int32_t *dst, ActivationParameter *param) {
+  return Int32Relu(src, length, dst);
 }
 
 int Fp32Relu6(const float *src, int length, float *dst) {
@@ -78,12 +86,16 @@ int Fp32Relu6(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
-int LRelu(const float *src, int length, float *dst, float alpha) {
+int Relu6WithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Fp32Relu6(src, length, dst);
+}
+
+int LReluWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
   int i = 0;
 #if defined(ENABLE_AVX)
   for (; i <= length - 8; i += 8) {
     MS_FLOAT32X8 src_tmp = MS_LD256_F32(src + i);
-    MS_FLOAT32X8 mul_tmp = MS_MUL256_N_F32(src_tmp, alpha);
+    MS_FLOAT32X8 mul_tmp = MS_MUL256_N_F32(src_tmp, param->alpha_);
     MS_FLOAT32X8 mask = MS_CMP256_F32(src_tmp, MS_MOV256_F32(0.0f), 30);
     MS_ST256_F32(dst + i, MS_BLEND256_F32(mul_tmp, src_tmp, mask));
   }
@@ -92,7 +104,7 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
   for (; i <= length - 4; i += 4) {
     MS_FLOAT32X4 src_tmp = MS_LDQ_F32(src + i);
-    MS_FLOAT32X4 mul_tmp = MS_MULQ_N_F32(src_tmp, alpha);
+    MS_FLOAT32X4 mul_tmp = MS_MULQ_N_F32(src_tmp, param->alpha_);
 #ifdef ENABLE_ARM
     MS_UINT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
 #else
@@ -102,7 +114,7 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
   }
 #endif
   for (; i < length; ++i) {
-    dst[i] = src[i] > 0 ? src[i] : (src[i] * alpha);
+    dst[i] = src[i] > 0 ? src[i] : (src[i] * param->alpha_);
   }
   return NNACL_OK;
 }
@@ -128,6 +140,10 @@ int Sigmoid(const float *src, int length, float *dst) {
     dst[i] = 1.0f / (1.0f + dst[i]);
   }
   return NNACL_OK;
+}
+
+int SigmoidWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Sigmoid(src, length, dst);
 }
 
 float TanhOpt(float src) {
@@ -164,6 +180,10 @@ int Tanh(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
+int TanhWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Tanh(src, length, dst);
+}
+
 int Swish(const float *src, int length, float *dst) {
   int ret = Sigmoid(src, length, dst);
   if (ret != NNACL_OK) {
@@ -193,6 +213,10 @@ int Swish(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
+int SwishWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Swish(src, length, dst);
+}
+
 int HSwish(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     float in = src[i];
@@ -200,6 +224,10 @@ int HSwish(const float *src, int length, float *dst) {
     dst[i] = in * relu6 / 6;
   }
   return NNACL_OK;
+}
+
+int HSwishWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return HSwish(src, length, dst);
 }
 
 int HSigmoid(const float *src, int length, float *dst) {
@@ -210,33 +238,37 @@ int HSigmoid(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
-int HardTanh(const float *src, int length, float *dst, float min_val, float max_val) {
-  if (max_val <= min_val) {
+int HSigmoidWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return HSigmoid(src, length, dst);
+}
+
+int HardTanhWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  if (param->max_val_ <= param->min_val_) {
     return NNACL_ERR;
   }
   int i = 0;
-  if (min_val == FLT_MIN) {
+  if (param->min_val_ == FLT_MIN) {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] > max_val ? max_val : src[i];
+      dst[i] = src[i] > param->max_val_ ? param->max_val_ : src[i];
     }
-  } else if (max_val == FLT_MAX) {
+  } else if (param->max_val_ == FLT_MAX) {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] < min_val ? min_val : src[i];
+      dst[i] = src[i] < param->min_val_ ? param->min_val_ : src[i];
     }
   } else {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] < min_val ? min_val : (src[i] > max_val ? max_val : src[i]);
+      dst[i] = src[i] < param->min_val_ ? param->min_val_ : (src[i] > param->max_val_ ? param->max_val_ : src[i]);
     }
   }
   return NNACL_OK;
 }
 
-int Gelu(const float *src, int length, float *dst, bool approximate) {
+int GeluWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
   if (src == NULL || dst == NULL) {
     return NNACL_ERR;
   }
   int i = 0;
-  if (approximate) {
+  if (param->approximate_) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #if defined(ENABLE_AVX)
     MS_FLOAT32X8 para1 = MS_MOV256_F32(0.79788456080287f);
@@ -299,7 +331,11 @@ int Softplus(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
-int Elu(const float *src, int length, float *dst, float alpha) {
+int SoftplusWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
+  return Softplus(src, length, dst);
+}
+
+int EluWithParam(const float *src, int length, float *dst, ActivationParameter *param) {
   int i = 0;
 #if defined(ENABLE_ARM)
   MS_FLOAT32X4 one = MS_MOVQ_F32(1.0f);
@@ -311,13 +347,13 @@ int Elu(const float *src, int length, float *dst, float alpha) {
     exp_tmp[2] = exp(src_tmp[2]);
     exp_tmp[3] = exp(src_tmp[3]);
     exp_tmp = MS_SUBQ_F32(exp_tmp, one);  // exp(x) - 1
-    MS_FLOAT32X4 elu_tmp = MS_MULQ_N_F32(exp_tmp, alpha);
+    MS_FLOAT32X4 elu_tmp = MS_MULQ_N_F32(exp_tmp, param->alpha_);
     MS_UINT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
     MS_STQ_F32(dst + i, MS_BLENDQ_F32(elu_tmp, src_tmp, mask));
   }
 #endif
   for (; i < length; ++i) {
-    dst[i] = src[i] > 0 ? src[i] : (expm1(src[i]) * alpha);
+    dst[i] = src[i] > 0 ? src[i] : (expm1(src[i]) * param->alpha_);
   }
   return NNACL_OK;
 }

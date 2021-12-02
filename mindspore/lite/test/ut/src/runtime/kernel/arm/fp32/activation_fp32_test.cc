@@ -51,7 +51,9 @@ TEST_F(TestActivationFp32, Relu6Fp32) {
 TEST_F(TestActivationFp32, LReluFp32) {
   float input[8] = {-3, -2, -1, 0, 1, 5, 6, 7};
   float output[8] = {0};
-  LRelu(input, 8, output, 0.01);
+  ActivationParameter param;
+  param.alpha_ = 0.01;
+  LReluWithParam(input, 8, output, &param);
   float expect[8] = {-0.03, -0.02, -0.01, 0, 1, 5, 6, 7};
   for (int i = 0; i < 8; ++i) {
     ASSERT_EQ(output[i], expect[i]);

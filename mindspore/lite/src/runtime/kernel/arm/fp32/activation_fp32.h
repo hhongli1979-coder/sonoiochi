@@ -24,13 +24,24 @@
 namespace mindspore::kernel {
 class ActivationCPUKernel : public InnerKernel {
  public:
+  typedef int (*ActivationFun)(const float *src, int length, float *dst, ActivationParameter *param);
+  typedef int (*ActivationFunInt)(const int32_t *src, int length, int32_t *dst, ActivationParameter *param);
+#ifdef ENABLE_FP16
+  typedef int (*ActivationFunFp16)(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+#endif
+  typedef struct {
+    int act_type_;
+    ActivationFun func_;
+    ActivationFunInt int_func_;
+#ifdef ENABLE_FP16
+    ActivationFunFp16 fp16_func_;
+#endif
+  } ACTIVATION_FUNC_INFO;
+
   ActivationCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
                       const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(param, inputs, outputs, ctx), thread_count_(op_parameter_->thread_num_) {
-    type_ = (reinterpret_cast<ActivationParameter *>(param))->type_;
-    alpha_ = (reinterpret_cast<ActivationParameter *>(param))->alpha_;
-    min_val_ = (reinterpret_cast<ActivationParameter *>(param))->min_val_;
-    max_val_ = (reinterpret_cast<ActivationParameter *>(param))->max_val_;
+      : InnerKernel(param, inputs, outputs, ctx) {
+    param_ = reinterpret_cast<ActivationParameter *>(param);
   }
   ~ActivationCPUKernel() override = default;
 
@@ -40,15 +51,12 @@ class ActivationCPUKernel : public InnerKernel {
   int DoActivation(int task_id);
 
  private:
-  int DoActivationFp32(int task_id);
-  int DoActivationInt32(int task_id);
-
- private:
-  int thread_count_;
-  int type_;
-  float alpha_;
-  float min_val_;
-  float max_val_;
+  ActivationParameter *param_;
+  ActivationFun act_fun_ = nullptr;
+  ActivationFunInt int_act_fun_ = nullptr;
+#ifdef ENABLE_FP16
+  ActivationFunFp16 fp16_act_fun_ = nullptr;
+#endif
 };
 }  // namespace mindspore::kernel
 
