@@ -37,6 +37,7 @@
 #include "src/common/utils.h"
 #include "ir/dtype/type_id.h"
 #include "schema/model_generated.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
 enum MS_API InDataType { kImage = 0, kBinary = 1 };
@@ -128,6 +129,9 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::accuracy_threshold_, "accuracyThreshold", "Threshold of accuracy", 0.5);
     AddFlag(&BenchmarkFlags::resize_dims_in_, "inputShapes",
             "Shape of input data, the format should be NHWC. e.g. 1,32,32,32:1,1,32,32,1", "");
+#ifdef ENABLE_OPENGL_TEXTURE
+    AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
+#endif
   }
 
   ~BenchmarkFlags() override = default;
@@ -150,6 +154,9 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   int loop_count_ = 10;
   int num_threads_ = 2;
   bool enable_fp16_ = false;
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool enable_gl_texture_ = false;
+#endif
   bool enable_parallel_ = false;
   int warm_up_loop_count_ = 3;
   // MarkAccuracy
@@ -178,7 +185,7 @@ class MS_API BenchmarkBase {
   virtual int RunBenchmark() = 0;
 
  protected:
-  int LoadInput();
+  virtual int LoadInput();
 
   virtual int GenerateInputData() = 0;
 
@@ -273,7 +280,6 @@ class MS_API BenchmarkBase {
         sum_a += static_cast<double>(msTensorData[j]) * static_cast<double>(msTensorData[j]);
         sum_b += static_cast<double>(calibTensor->data.at(j)) * static_cast<double>(calibTensor->data.at(j));
       }
-      std::cout << std::endl;
       GetCosError(sum_a, sum_b, dot_sum, cos_sim);
       std::cout << "Mean cosine distance of node/tensor " << nodeName << " : " << *cos_sim * 100 << "%" << std::endl;
       return RET_OK;

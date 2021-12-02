@@ -43,6 +43,51 @@ constexpr float kNumUsPerMs = 1000.;
 constexpr auto kBenchmarkInputNames = "MSLITE_BENCH_INPUT_NAMES";
 }  // namespace
 
+int Benchmark::LoadInput() {
+#ifdef ENABLE_OPENGL_TEXTURE
+  if (flags_->enable_gl_texture_ == true) {
+    if (lite::Benchmark::LoadGLTexture() != RET_OK) {
+      MS_LOG(ERROR) << "Generate input GLTexture error";
+      return RET_ERROR;
+    }
+    std::cout << "load GLTexture successfully" << std::endl;
+  } else {
+    if (flags_->in_data_file_.empty()) {
+      auto status = GenerateInputData();
+      if (status != 0) {
+        std::cerr << "Generate input data error " << status << std::endl;
+        MS_LOG(ERROR) << "Generate input data error " << status;
+        return status;
+      }
+    } else {
+      auto status = ReadInputFile();
+      if (status != 0) {
+        std::cerr << "ReadInputFile error, " << status << std::endl;
+        MS_LOG(ERROR) << "ReadInputFile error, " << status;
+        return status;
+      }
+    }
+  }
+#else
+  if (flags_->in_data_file_.empty()) {
+    auto status = GenerateInputData();
+    if (status != 0) {
+      std::cerr << "Generate input data error " << status << std::endl;
+      MS_LOG(ERROR) << "Generate input data error " << status;
+      return status;
+    }
+  } else {
+    auto status = ReadInputFile();
+    if (status != 0) {
+      std::cerr << "ReadInputFile error, " << status << std::endl;
+      MS_LOG(ERROR) << "ReadInputFile error, " << status;
+      return status;
+    }
+  }
+#endif
+  return RET_OK;
+}
+
 int Benchmark::GenerateInputData() {
   for (auto tensor : ms_inputs_) {
     MS_ASSERT(tensor != nullptr);
@@ -65,6 +110,168 @@ int Benchmark::GenerateInputData() {
   }
   return RET_OK;
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+int Benchmark::GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture,
+                                 std::map<std::string, GLuint> *outputGLTexture) {
+  for (auto tensor : ms_inputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto len = tensor->Size() / sizeof(float);
+    float *input_data = new float[len];
+    int status = GenerateRandomData(tensor->Size(), input_data, tensor->data_type());
+    auto imageID = 0;
+    if (tensor->shape().size() < DIMENSION_2D) {
+      MS_LOG(ERROR) << "the tensor shape is not support";
+      return RET_ERROR;
+    } else if (tensor->shape().size() == DIMENSION_2D) {
+      imageID = glRuntime.CopyHostToDeviceTexture(input_data, tensor->shape()[0], tensor->shape()[1], 1);
+    } else {
+      imageID = glRuntime.CopyHostToDeviceTexture(input_data, tensor->shape()[kNHWC_H], tensor->shape()[kNHWC_W],
+                                                  tensor->shape()[kNHWC_C]);
+    }
+    delete[] input_data;
+    if (imageID != 0) {
+      inputGlTexture->insert(std::pair<std::string, GLuint>(tensor->tensor_name(), imageID));
+    } else {
+      MS_LOG(ERROR) << "glMemPool CopyHostToDeviceTexture failed";
+    }
+    if (status != RET_OK) {
+      std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
+      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
+      return status;
+    }
+  }
+  for (const auto &[name, tensor] : ms_outputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto len = tensor->Size() / sizeof(float);
+    float *output_data = new float[len];
+    for (int i = 0; i < tensor->Size(); i++) {
+      output_data[i] = 0;
+    }
+    auto imageID = 0;
+    if (tensor->shape().size() < DIMENSION_2D) {
+      MS_LOG(ERROR) << "the tensor shape is not support";
+      return RET_ERROR;
+    } else if (tensor->shape().size() == DIMENSION_2D) {
+      imageID = glRuntime.CopyHostToDeviceTexture(output_data, tensor->shape()[0], tensor->shape()[1], 1);
+    } else {
+      imageID = glRuntime.CopyHostToDeviceTexture(output_data, tensor->shape()[kNHWC_H], tensor->shape()[kNHWC_W],
+                                                  tensor->shape()[kNHWC_C]);
+    }
+    delete[] output_data;
+    if (imageID != 0) {
+      outputGLTexture->insert(std::pair<std::string, GLuint>(name, imageID));
+    } else {
+      MS_LOG(ERROR) << "glMemPool CopyHostToDeviceTexture failed";
+    }
+  }
+  return RET_OK;
+}
+
+int Benchmark::LoadGLTexture() {
+  std::map<std::string, GLuint> inputGlTexture;
+  std::map<std::string, GLuint> outputGLTexture;
+
+  if (flags_->in_data_file_.empty()) {
+    auto status = GenerateGLTexture(&inputGlTexture, &outputGLTexture);
+    if (status != 0) {
+      std::cerr << "Generate input GLTexture error " << status << std::endl;
+      MS_LOG(ERROR) << "Generate input GLTexture error " << status;
+      return status;
+    }
+  } else {
+    auto status = ReadGLTextureFile(&inputGlTexture, &outputGLTexture);
+    if (status != 0) {
+      std::cerr << "ReadGLTextureFile error, " << status << std::endl;
+      MS_LOG(ERROR) << "ReadGLTextureFile error, " << status;
+      return status;
+    }
+  }
+  auto status = session_->BindGLTexture2DMemory(inputGlTexture, &outputGLTexture);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "BindGLTexture2DMemory failed";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int Benchmark::ReadGLTextureFile(std::map<std::string, GLuint> *inputGlTexture,
+                                 std::map<std::string, GLuint> *outputGLTexture) {
+  if (ms_inputs_.empty()) {
+    return RET_OK;
+  }
+  if (this->flags_->in_data_type_ == kImage) {
+    MS_LOG(ERROR) << "Not supported image input";
+    return RET_ERROR;
+  } else {
+    for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
+      auto cur_tensor = ms_inputs_.at(i);
+      MS_ASSERT(cur_tensor != nullptr);
+      size_t size;
+      char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
+      if (bin_buf == nullptr) {
+        MS_LOG(ERROR) << "ReadFile return nullptr";
+        return RET_ERROR;
+      }
+      auto tensor_data_size = cur_tensor->Size();
+      if (size != tensor_data_size) {
+        std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+                  << std::endl;
+        MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size;
+        delete[] bin_buf;
+        return RET_ERROR;
+      }
+
+      auto len = cur_tensor->Size() / sizeof(float);
+      float *input_data = new float[len];
+      memcpy(input_data, bin_buf, tensor_data_size);
+      auto imageID = 0;
+      if (cur_tensor->shape().size() < DIMENSION_2D) {
+        MS_LOG(ERROR) << "the tensor shape is not support";
+        return RET_ERROR;
+      } else if (cur_tensor->shape().size() == DIMENSION_2D) {
+        imageID = glRuntime.CopyHostToDeviceTexture(input_data, cur_tensor->shape()[0], cur_tensor->shape()[1], 1);
+      } else {
+        imageID = glRuntime.CopyHostToDeviceTexture(input_data, cur_tensor->shape()[kNHWC_H],
+                                                    cur_tensor->shape()[kNHWC_W], cur_tensor->shape()[kNHWC_C]);
+      }
+      if (imageID != 0) {
+        inputGlTexture->insert(std::pair<std::string, GLuint>(cur_tensor->tensor_name(), imageID));
+      } else {
+        MS_LOG(ERROR) << "glMemPool CopyHostToDeviceTexture failed";
+      }
+      delete[] input_data;
+      delete[] bin_buf;
+    }
+  }
+
+  for (const auto &[name, tensor] : ms_outputs_) {
+    MS_ASSERT(tensor != nullptr);
+    auto len = tensor->Size() / sizeof(float);
+    float *output_data = new float[len];
+    for (int i = 0; i < len; i++) {
+      output_data[i] = 0;
+    }
+    auto imageID = 0;
+    if (tensor->shape().size() < DIMENSION_2D) {
+      MS_LOG(ERROR) << "the tensor shape is not support";
+      return RET_ERROR;
+    } else if (tensor->shape().size() == DIMENSION_2D) {
+      imageID = glRuntime.CopyHostToDeviceTexture(output_data, tensor->shape()[0], tensor->shape()[1], 1);
+    } else {
+      imageID = glRuntime.CopyHostToDeviceTexture(output_data, tensor->shape()[kNHWC_H], tensor->shape()[kNHWC_W],
+                                                  tensor->shape()[kNHWC_C]);
+    }
+    if (imageID != 0) {
+      outputGLTexture->insert(std::pair<std::string, GLuint>(name, imageID));
+    } else {
+      MS_LOG(ERROR) << "glMemPool CopyHostToDeviceTexture failed";
+    }
+    delete[] output_data;
+  }
+  return RET_OK;
+}
+#endif
 
 int Benchmark::ReadInputFile() {
   if (ms_inputs_.empty()) {
@@ -165,6 +372,11 @@ void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
   if (flags_->device_ == "GPU") {
     DeviceContext gpu_device_ctx{DT_GPU, {false}};
     gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+#ifdef ENABLE_OPENGL_TEXTURE
+    if (flags_->enable_gl_texture_) {
+      gpu_device_ctx.device_info_.gpu_device_info_.enable_gl_texture_ = true;
+    }
+#endif
     context->device_list_.push_back(gpu_device_ctx);
   }
 
@@ -199,7 +411,27 @@ int Benchmark::CompareOutput() {
       std::vector<std::string> output_strings = MSTensorToStrings(tensor);
       ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
     } else {
+#ifdef ENABLE_OPENGL_TEXTURE
+      if (flags_->enable_gl_texture_) {
+        auto *gltexture_id = reinterpret_cast<GLuint *>(tensor->data());
+        float *hostptr = reinterpret_cast<float *>(glRuntime.CopyDeviceTextureToHost(*gltexture_id));
+        if (hostptr == nullptr) {
+          MS_LOG(ERROR) << "CopyDeviceTextureToHost failed";
+          return RET_ERROR;
+        }
+        auto *new_tensor = new (std::nothrow) lite::Tensor(kNumberTypeFloat, tensor->shape());
+        new_tensor->set_data(hostptr);
+        if (new_tensor->MutableData() == nullptr) {
+          MS_LOG(ERROR) << "CopyDeviceTextureToHost failed";
+          return RET_ERROR;
+        }
+        ret = CompareDataGetTotalBiasAndSize(tensor_name, new_tensor, &total_bias, &total_size);
+      } else {
+        ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
+      }
+#else
       ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
+#endif
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Error in CompareData";
@@ -356,8 +588,21 @@ int Benchmark::MarkPerformance() {
 int Benchmark::MarkAccuracy() {
   MS_LOG(INFO) << "MarkAccuracy";
   std::cout << "MarkAccuracy" << std::endl;
-
-  auto status = PrintInputData();
+  int status = 0;
+#ifdef ENABLE_OPENGL_TEXTURE
+  if (flags_->enable_gl_texture_) {
+    for (auto in_tensor : ms_inputs_) {
+      auto *input = reinterpret_cast<GLuint *>(in_tensor->data());
+      float *hostptr = reinterpret_cast<float *>(glRuntime.CopyDeviceTextureToHost(*input));
+      size_t print_num = 20;
+      glRuntime.PrintImage2DData(hostptr, 1, 1, print_num);
+    }
+  } else {
+    status = PrintInputData();
+  }
+#else
+  status = PrintInputData();
+#endif
   if (status != RET_OK) {
     MS_LOG(ERROR) << "PrintInputData error " << status;
     std::cerr << "PrintInputData error " << status << std::endl;
@@ -422,7 +667,6 @@ int Benchmark::PrintInputData() {
       MS_LOG(ERROR) << "in_data is nullptr.";
       return RET_ERROR;
     }
-
     for (size_t j = 0; j < print_num; j++) {
       if (tensor_data_type == TypeId::kNumberTypeFloat32 || tensor_data_type == TypeId::kNumberTypeFloat) {
         std::cout << static_cast<const float *>(in_data)[j] << " ";
@@ -450,7 +694,11 @@ int Benchmark::RunBenchmark() {
   auto start_prepare_time = GetTimeUs();
   // Load graph
   std::string model_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
-
+#ifdef ENABLE_OPENGL_TEXTURE
+  if (flags_->enable_gl_texture_) {
+    glRuntime.Init();
+  }
+#endif
   MS_LOG(INFO) << "start reading model file";
   std::cout << "start reading model file" << std::endl;
   size_t size = 0;
@@ -473,9 +721,7 @@ int Benchmark::RunBenchmark() {
     std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-
   (void)InitContext(context);
-
   session_ = session::LiteSession::CreateSession(context.get());
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
@@ -499,28 +745,25 @@ int Benchmark::RunBenchmark() {
   if (model != nullptr && !flags_->dump_tensor_data_) {
     model->Free();
   }
-
   ms_inputs_ = session_->GetInputs();
+  ms_outputs_ = session_->GetOutputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms";
   std::cout << "PrepareTime = " << static_cast<float>(end_prepare_time - start_prepare_time) / kNumUsPerMs << " ms"
             << std::endl;
-
   // Check input names
   if (CheckInputNames() != RET_OK) {
     MS_LOG(ERROR) << "Check input names failed.";
     return RET_ERROR;
   }
-
   // Load input
   MS_LOG(INFO) << "start generate input data";
-  auto status = LoadInput();
-  if (status != 0) {
+  if (LoadInput() != 0) {
     MS_LOG(ERROR) << "Generate input data error";
-    return status;
+    return RET_ERROR;
   }
   if (!flags_->benchmark_data_file_.empty()) {
-    status = MarkAccuracy();
+    auto status = MarkAccuracy();
     for (auto &data : benchmark_data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -534,7 +777,7 @@ int Benchmark::RunBenchmark() {
       return status;
     }
   } else {
-    status = MarkPerformance();
+    auto status = MarkPerformance();
     if (status != 0) {
       MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
       std::cout << "Run MarkPerformance error: " << status << std::endl;

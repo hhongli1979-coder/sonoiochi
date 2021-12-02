@@ -38,6 +38,7 @@ enum class DataType : int {
   kNumberTypeFloat16 = 42,
   kNumberTypeFloat32 = 43,
   kNumberTypeFloat64 = 44,
+  kNumberTypeGLUInt = 45,
   kNumberTypeEnd = 46,
   // add new enum here
   kInvalidType = INT32_MAX,

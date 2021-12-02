@@ -211,6 +211,7 @@ inline size_t DataTypeSize(TypeId type) {
       return sizeof(double);
     case kNumberTypeFloat:
     case kNumberTypeFloat32:
+    case kNumberTypeGLUInt:
       return sizeof(float);
     case kNumberTypeInt8:
       return sizeof(int8_t);
