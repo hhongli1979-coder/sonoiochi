@@ -79,9 +79,14 @@ void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
     for (const auto &partial_arrow : partial_iter->second) {
       MS_EXCEPTION_IF_NULL(partial_arrow);
       if (IntToSize(partial_arrow->from_output_index_) >= input_partials_.size()) {
+<<<<<<< HEAD
+        MS_LOG(ERROR) << "Invalid partial input:" << partial_arrow->from_output_index_
+                      << " current:" << input_partials_.size() << " for actor:" << GetAID();
+=======
         std::string error_info = "Invalid partial input:" + std::to_string(partial_arrow->from_output_index_) +
                                  " current:" + std::to_string(input_partials_.size()) + " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       auto output_partial = input_partials_[partial_arrow->from_output_index_];
       MS_EXCEPTION_IF_NULL(output_partial->func_graph_);

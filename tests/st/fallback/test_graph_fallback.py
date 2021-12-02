@@ -134,6 +134,8 @@ def test_list_insert():
         x.insert(1, 2)
         return Tensor(x)
     assert np.all(list_insert().asnumpy() == np.array([1, 2, 3, 4]))
+<<<<<<< HEAD
+=======
 
 
 @ms_function
@@ -160,3 +162,4 @@ def test_np_fallback_func_tensor_index():
     output = np_fallback_func_tensor_index(x)
     output_expect = Tensor(6, mstype.float32)
     assert output == output_expect
+>>>>>>> upstream/master

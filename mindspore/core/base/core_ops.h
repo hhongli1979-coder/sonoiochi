@@ -20,15 +20,15 @@
 #include <iostream>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "utils/flags.h"
-#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace prim {
 inline const ValuePtr kValueOne = std::make_shared<Int64Imm>(1);
-inline const mindspore::HashMap<std::string, ValuePtr> kSideEffectPropagate = {
+inline const std::unordered_map<std::string, ValuePtr> kSideEffectPropagate = {
   {mindspore::GRAPH_FLAG_SIDE_EFFECT_PROPAGATE, kValueOne},
 };
 
@@ -174,7 +174,6 @@ inline const PrimitivePtr kPrimStackPop = std::make_shared<Primitive>("StackPop"
 
 // Arrays
 inline const PrimitivePtr kPrimDynamicBroadcastTo = std::make_shared<Primitive>(kDynamicBroadcastTo);
-inline const PrimitivePtr kPrimCummin = std::make_shared<Primitive>("Cummin");
 inline const PrimitivePtr kPrimBroadcastTo = std::make_shared<Primitive>("BroadcastTo");
 inline const PrimitivePtr kPrimScalarToArray = std::make_shared<Primitive>("scalar_to_array");
 inline const PrimitivePtr kPrimTopK = std::make_shared<Primitive>("TopK");
@@ -296,9 +295,12 @@ inline const PrimitivePtr kPrimTanh = std::make_shared<Primitive>(kTanh);
 inline const PrimitivePtr kPrimAsinh = std::make_shared<Primitive>("Asinh");
 inline const PrimitivePtr kPrimAcosh = std::make_shared<Primitive>("Acosh");
 inline const PrimitivePtr kPrimAtanh = std::make_shared<Primitive>("Atanh");
+<<<<<<< HEAD
+=======
 inline const PrimitivePtr kPrimApplyGradientDescent = std::make_shared<Primitive>("ApplyGradientDescent");
 inline const PrimitivePtr kPrimBesselI0e = std::make_shared<Primitive>("BesselI0e");
 inline const PrimitivePtr kPrimBesselI1e = std::make_shared<Primitive>("BesselI1e");
+>>>>>>> upstream/master
 inline const PrimitivePtr kPrimTanhGrad = std::make_shared<Primitive>("TanhGrad");
 inline const PrimitivePtr kPrimPooling = std::make_shared<Primitive>("Pooling");
 inline const PrimitivePtr kPrimPoolingGrad = std::make_shared<Primitive>("PoolingGrad");
@@ -502,7 +504,6 @@ inline const PrimitivePtr kPrimMatMul = std::make_shared<Primitive>("MatMul");
 inline const PrimitivePtr kPrimMatMulV2 = std::make_shared<Primitive>("MatMulV2");
 inline const PrimitivePtr kPrimMatrixDiag = std::make_shared<Primitive>("MatrixDiag");
 inline const PrimitivePtr kPrimBatchMatMul = std::make_shared<Primitive>("BatchMatMul");
-inline const PrimitivePtr kPrimBatchMatMulV2 = std::make_shared<Primitive>("BatchMatMulV2");
 inline const PrimitivePtr kPrimMaximumGrad = std::make_shared<Primitive>("MaximumGrad");
 inline const PrimitivePtr kPrimMinimumGrad = std::make_shared<Primitive>("MinimumGrad");
 inline const PrimitivePtr kPrimReduce = std::make_shared<Primitive>("Reduce");
@@ -572,6 +573,8 @@ inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite"
 inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
 inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
 inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
+inline const PrimitivePtr kPrimBucketize = std::make_shared<Primitive>("Bucketize");
+
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
@@ -765,9 +768,6 @@ inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
-
-// RL Ops
-inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");
 
 class DoSignaturePrimitive : public Primitive {
  public:

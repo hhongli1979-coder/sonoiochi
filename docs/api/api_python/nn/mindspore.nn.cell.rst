@@ -12,8 +12,13 @@
 
     **参数：**
 
+<<<<<<< HEAD
+    - **auto_prefix** (`Cell`) – 递归地生成作用域。默认值：True。
+    - **flags** (`dict`) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+=======
     - **auto_prefix** (Cell) – 递归地生成作用域。默认值：True。
     - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+>>>>>>> upstream/master
 
     **支持平台**：
 
@@ -39,7 +44,11 @@
  
         **参数：**
  
+<<<<<<< HEAD
+        **flags** (`dict`) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+=======
         **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+>>>>>>> upstream/master
 
     .. py:method:: add_flags_recursive(**flags)
 
@@ -47,6 +56,9 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **flags** (`dict`) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+=======
         **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
 
    .. py:method:: auto_parallel_compile_and_run()
@@ -61,6 +73,7 @@
         :property:
 
       获取自定义反向传播调试功能是否已启用。
+>>>>>>> upstream/master
 
     .. py:method:: cast_inputs(inputs, dst_type)
 
@@ -68,8 +81,13 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        - **inputs** (`tuple[Tensor]`) - 输入。
+        - **dst_type** (`mindspore.dtype`) - 指定的数据类型。
+=======
         - **inputs** (tuple[Tensor]) - 输入。
         - **dst_type** (mindspore.dtype) - 指定的数据类型。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -83,7 +101,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **param** (`Parameter`) – Parameter类型，需要被转换类型的输入参数。
+=======
         **param** (Parameter) – Parameter类型，需要被转换类型的输入参数。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -103,8 +125,13 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        - **cell** (`str`) – 需要进行迭代的Cell。默认值：None。
+        - **name_prefix** (`str`) – 作用域。默认值：''。
+=======
         - **cell** (str) – 需要进行迭代的Cell。默认值：None。
         - **name_prefix** (str) – 作用域。默认值：''。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -128,7 +155,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **inputs** (`tuple`) – Cell的输入。
+=======
         **inputs** (tuple) – Cell的输入。
+>>>>>>> upstream/master
 
     .. py:method:: compile_and_run(*inputs)
 
@@ -136,7 +167,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **inputs** (`tuple`) – Cell的输入。
+=======
         **inputs** (tuple) – Cell的输入。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -178,7 +213,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **expand** (`bool`) – 如果为True，则递归地获取当前Cell和所有子Cell的parameter。否则，只生成当前Cell的子Cell的parameter。默认值：True。
+=======
         **expand** (bool) – 如果为True，则递归地获取当前Cell和所有子Cell的parameter。否则，只生成当前Cell的子Cell的parameter。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -199,6 +238,8 @@
 
         String类型，网络的作用域。
 
+<<<<<<< HEAD
+=======
 .. py:method:: infer_param_pipeline_stage()
 
     推导Cell中当前 `pipeline_stage` 的参数。
@@ -216,14 +257,20 @@
     **RuntimeError** – 如果参数不属于任何stage。
 
 
+>>>>>>> upstream/master
     .. py:method:: insert_child_to_cell(child_name, child_cell)
 
         将一个给定名称的子Cell添加到当前Cell。
 
         **参数：**
 
+<<<<<<< HEAD
+        - **child_name** (`str`) – 子Cell名称。
+        - **child_cell** (`Cell`) – 要插入的子Cell。
+=======
         - **child_name** (str) – 子Cell名称。
         - **child_cell** (Cell) – 要插入的子Cell。
+>>>>>>> upstream/master
 
         **异常：**
 
@@ -238,15 +285,23 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        - **param_name** (`str`) – 参数名称。
+        - **param** (`Parameter`) – 要插入到Cell的参数。
+        - **check_name** (`bool`) – 是否对 `param_name` 中的"."进行检查。默认值：True。
+=======
         - **param_name** (str) – 参数名称。
         - **param** (Parameter) – 要插入到Cell的参数。
         - **check_name** (bool) – 是否对 `param_name` 中的"."进行检查。默认值：True。
+>>>>>>> upstream/master
 
         **异常：**
 
         - **KeyError** – 如果参数名称为空或包含"."。
         - **TypeError** – 如果参数的类型不是Parameter。
 
+<<<<<<< HEAD
+=======
    .. py:method:: load_parameter_slice(params)
 
         根据并行策略获取Tensor分片并替换原始参数。
@@ -258,6 +313,7 @@
         **params** (dict) – 用于初始化数据图的参数字典。
 
 
+>>>>>>> upstream/master
     .. py:method:: name_cells()
 
         递归地获取一个Cell中所有子Cell的迭代器。
@@ -268,6 +324,8 @@
 
         Dict[String, Cell]，Cell中的所有子Cell及其名称。
 
+<<<<<<< HEAD
+=======
     .. py:method:: param_prefix
         :property:
 
@@ -278,6 +336,7 @@
 
       `parameter_layout_dict` 表示一个参数的张量layout，这种张量layout是由分片策略和分布式算子信息推断出来的。
 
+>>>>>>> upstream/master
     .. py:method:: parameters_and_names(name_prefix='', expand=True)
 
         返回Cell中parameter的迭代器。
@@ -301,6 +360,12 @@
         ...     if m[0]:
         ...         names.append(m[0])
 
+<<<<<<< HEAD
+    .. py:method:: param_prefix
+        :property:
+
+        当前Cell的子Cell的参数名前缀。
+=======
     .. py:method:: parameters_broadcast_dict(recurse=True)
 
         获取这个Cell的参数广播字典。
@@ -312,6 +377,7 @@
         **返回：**
 
         OrderedDict, 返回参数广播字典。
+>>>>>>> upstream/master
 
     .. py:method:: parameters_dict(recurse=True)
 
@@ -319,12 +385,18 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **recurse** (`bool`) – 是否递归得包含所有子Cell的parameter。默认值：True。
+=======
         **recurse** (bool) – 是否递归得包含所有子Cell的parameter。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
         OrderedDict类型，返回参数字典。
 
+<<<<<<< HEAD
+=======
     .. py:method:: recompute(**kwargs)
 
         设置Cell重计算。Cell中的所有算子将被设置为重计算。如果一个算子的计算结果被输出到一些反向节点来进行梯度计算，且被设置成重计算，那么我们会在反向传播中重新计算它，而不去存储在前向传播中的中间激活层的计算结果。
@@ -351,18 +423,22 @@
 
         **fn** (function) – 以梯度作为输入的hook函数。
 
+>>>>>>> upstream/master
     .. py:method:: remove_redundant_parameters()
 
         删除冗余参数。
 
         这个接口通常不需要显式调用。
 
+<<<<<<< HEAD
+=======
     .. py:method:: set_auto_parallel()
 
         将Cell设置为自动并行模式。
 
         .. note:: 如果一个Cell需要使用自动并行或半自动并行模式来进行训练、评估或预测，则该Cell需要调用此接口。
 
+>>>>>>> upstream/master
     .. py:method:: set_comm_fusion(fusion_type, recurse=True)
 
         为Cell中的参数设置融合类型。请参考 :class:`mindspore.Parameter.comm_fusion` 的描述。
@@ -371,8 +447,13 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        - **fusion_type** (`int`) – Parameter的 `comm_fusion` 属性的设置值。
+        - **recurse** (`bool`) – 是否递归地设置子Cell的可训练参数。默认值：True。
+=======
         - **fusion_type** (int) – Parameter的 `comm_fusion` 属性的设置值。
         - **recurse** (bool) – 是否递归地设置子Cell的可训练参数。默认值：True。
+>>>>>>> upstream/master
 
     .. py:method:: set_grad(requires_grad=True)
 
@@ -380,12 +461,18 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **requires_grad** (`bool`) – 指定网络是否需要梯度，如果为True，PyNative模式下Cell将构建反向网络。默认值：True。
+=======
         **requires_grad** (bool) – 指定网络是否需要梯度，如果为True，PyNative模式下Cell将构建反向网络。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
         Cell类型，Cell本身。
 
+<<<<<<< HEAD
+=======
     .. py:method:: set_parallel_input_with_inputs(*inputs)
 
         通过并行策略对输入张量进行切分。
@@ -415,6 +502,7 @@
          - **recurse** (bool) – 是否设置子网络的可训练参数。默认值：True。
          - **init_in_server** (bool) – 是否在服务器上初始化由参数服务器更新的可训练参数。默认值：False。
 
+>>>>>>> upstream/master
     .. py:method:: set_train(mode=True)
 
         将Cell设置为训练模式。
@@ -423,7 +511,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **mode** (`bool`) – 指定模型是否为训练模式。默认值：True。
+=======
         **mode** (bool) – 指定模型是否为训练模式。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -439,7 +531,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **dst_type** (`mindspore.dtype`) – Cell转换为 `dst_type` 类型运行。 `dst_type` 可以是 `mindspore.dtype.float16` 或者  `mindspore.dtype.float32` 。
+=======
         **dst_type** (mindspore.dtype) – Cell转换为 `dst_type` 类型运行。 `dst_type` 可以是 `mindspore.dtype.float16` 或者  `mindspore.dtype.float32` 。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -457,7 +553,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **recurse** (`bool`) – 是否递归地包含当前Cell的所有子Cell的可训练参数。默认值：True。
+=======
         **recurse** (bool) – 是否递归地包含当前Cell的所有子Cell的可训练参数。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -471,7 +571,11 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        **recurse** (`bool`) – 是否递归地包含当前Cell的所有子Cell的不可训练参数。默认值：True。
+=======
         **recurse** (bool) – 是否递归地包含当前Cell的所有子Cell的不可训练参数。默认值：True。
+>>>>>>> upstream/master
 
         **返回：**
 
@@ -499,5 +603,10 @@
 
         **参数：**
 
+<<<<<<< HEAD
+        - **prefix** (`str`) – 前缀字符串。默认值：''。
+        - **recurse** (`bool`) – 是否递归地包含所有子Cell的参数。默认值：True。
+=======
         - **prefix** (str) – 前缀字符串。默认值：''。
         - **recurse** (bool) – 是否递归地包含所有子Cell的参数。默认值：True。
+>>>>>>> upstream/master

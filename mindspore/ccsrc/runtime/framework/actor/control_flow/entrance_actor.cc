@@ -38,6 +38,7 @@ void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
     Run(context);
   }
 }
+<<<<<<< HEAD
 
 void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID real_parameter_with_branch_id,
                                                    OpContext<DeviceTensor> *const context) {
@@ -45,6 +46,15 @@ void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID r
   auto &sequential_num = context->sequential_num_;
   real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
 
+=======
+
+void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID real_parameter_with_branch_id,
+                                                   OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
+
+>>>>>>> upstream/master
   auto is_run = CheckRunningCondition(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
                 << ") receive the input op data with branch id and check running condition:" << is_run
@@ -106,6 +116,15 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
 
     // Collect the device tensors.
     if (device_tensors.size() + partials.size() != formal_parameters_.size()) {
+<<<<<<< HEAD
+      MS_LOG(ERROR) << "Invalid input num, need:" << formal_parameters_.size()
+                    << " device tensor num:" << device_tensors.size() << " partial num:" << partials.size();
+    }
+    for (const auto &device_tensor : device_tensors) {
+      if (device_tensor.first >= input_device_tensors_.size()) {
+        MS_LOG(ERROR) << "Invalid device tensor index:" << device_tensor.first
+                      << " vector size:" << input_device_tensors_.size() << " for actor:" << GetAID();
+=======
       std::string error_info = "Invalid input num, need:" + std::to_string(formal_parameters_.size()) +
                                " device tensor num:" + std::to_string(device_tensors.size()) +
                                " partial num:" + std::to_string(partials.size());
@@ -117,6 +136,7 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
                                  " vector size:" + std::to_string(input_device_tensors_.size()) +
                                  " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       input_device_tensors_[device_tensor.first] = device_tensor.second;
     }
@@ -124,9 +144,14 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
     // Collect the partials.
     for (const auto &partial : partials) {
       if (partial.first >= input_partials_.size()) {
+<<<<<<< HEAD
+        MS_LOG(ERROR) << "Invalid partial index:" << partial.first << " vector size:" << partials.size()
+                      << " for actor:" << GetAID();
+=======
         std::string error_info = "Invalid partial index:" + std::to_string(partial.first) +
                                  " vector size:" + std::to_string(partials.size()) + " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       input_partials_[partial.first] = partial.second;
     }
@@ -139,8 +164,12 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
     }
     const auto &data = input_device_tensors_[i];
     if (data == nullptr) {
+<<<<<<< HEAD
+      MS_LOG(ERROR) << "Input data index:" << i << " for actor:" << GetAID() << " is empty!";
+=======
       std::string error_info = "Input data index:" + std::to_string(i) + " for actor:" + GetAID().Name() + " is empty!";
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
     }
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);

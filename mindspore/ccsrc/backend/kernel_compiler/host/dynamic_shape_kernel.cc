@@ -17,7 +17,10 @@
 #include "backend/kernel_compiler/host/dynamic_shape_kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/trace_base.h"
+<<<<<<< HEAD
+=======
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
+>>>>>>> upstream/master
 
 namespace mindspore {
 namespace kernel {

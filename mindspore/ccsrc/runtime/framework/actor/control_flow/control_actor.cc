@@ -164,10 +164,15 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
     for (const auto &input_partial : partial_iter->second) {
       MS_EXCEPTION_IF_NULL(input_partial.second->func_graph_);
       if (input_partial.first >= input_partials_.size()) {
+<<<<<<< HEAD
+        MS_LOG(ERROR) << "Invalid partial index:" << input_partial.first << " vector size:" << input_partials_.size()
+                      << " for actor:" << GetAID();
+=======
         std::string error_info = "Invalid partial index:" + std::to_string(input_partial.first) +
                                  " vector size:" + std::to_string(input_partials_.size()) +
                                  " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       input_partials_[input_partial.first] = input_partial.second;
     }
@@ -175,10 +180,15 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
   // Fetch input partial from local partial.
   for (const auto &local_partial : local_partials_) {
     if (local_partial.first >= input_partials_.size()) {
+<<<<<<< HEAD
+      MS_LOG(ERROR) << "Invalid partial index:" << local_partial.first << " vector size:" << input_partials_.size()
+                    << " for actor:" << GetAID();
+=======
       std::string error_info = "Invalid partial index:" + std::to_string(local_partial.first) +
                                " vector size:" + std::to_string(input_partials_.size()) +
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
     }
     MS_EXCEPTION_IF_NULL(local_partial.second);
     *(input_partials_[local_partial.first]) = *(local_partial.second);
@@ -227,9 +237,14 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
   for (const auto &partial_arrow : output_partial_arrows_) {
     MS_EXCEPTION_IF_NULL(partial_arrow);
     if (IntToSize(partial_arrow->from_output_index_) >= input_partials_.size()) {
+<<<<<<< HEAD
+      MS_LOG(ERROR) << "Invalid partial input:" << partial_arrow->from_output_index_
+                    << " current:" << input_partials_.size() << " for actor:" << GetAID();
+=======
       std::string error_info = "Invalid partial input:" + std::to_string(partial_arrow->from_output_index_) +
                                " current:" + std::to_string(input_partials_.size()) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
     }
     auto output_partial = input_partials_[partial_arrow->from_output_index_];
     MS_EXCEPTION_IF_NULL(output_partial->func_graph_);

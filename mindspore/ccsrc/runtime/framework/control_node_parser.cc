@@ -159,6 +159,8 @@ std::set<FuncGraphPtr> GetFuncGraphbyCallNode(const AnfNodePtr &node, std::stack
   return func_graphs;
 }
 
+<<<<<<< HEAD
+=======
 // Fetch real input node in maketuple.
 KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   const auto &node = node_with_index.first;
@@ -194,6 +196,7 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   return {};
 }
 
+>>>>>>> upstream/master
 // Get all the real parameters corresponding to node.
 void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIndex> *real_parameters,
                               std::set<KernelWithIndex> *invalid_call_nodes,
@@ -223,10 +226,21 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     }
   } else if (AnfAlgo::CheckPrimitiveType(node_with_index.first, prim::kPrimMakeTuple)) {
     // If node is a maketuple node, the real parameters are its total inputs.
+<<<<<<< HEAD
+    const auto &make_tuple_cnode = node_with_index.first->cast<CNodePtr>();
+    const auto &make_tuple_inputs = make_tuple_cnode->inputs();
+    if (make_tuple_inputs.size() - kMakeTupleInputStartPos <= node_with_index.second) {
+      MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second
+                        << "for tuple node:" << node_with_index.first->DebugString();
+    }
+    FetchRealParameterByNode({make_tuple_inputs[node_with_index.second + kMakeTupleInputStartPos], 0}, real_parameters,
+                             invalid_call_nodes, call_node_to_func_graphs);
+=======
     const auto &real_input = FetchRealInputNode(node_with_index);
     MS_LOG(DEBUG) << "Real input node:" << real_input.first->DebugString() << " index:" << real_input.second
                   << " for tuple node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
     FetchRealParameterByNode(real_input, real_parameters, invalid_call_nodes, call_node_to_func_graphs);
+>>>>>>> upstream/master
   } else if (AnfAlgo::CheckPrimitiveType(node.first, prim::kPrimSwitch)) {
     // If node is a switch node, the real parameters are its both true and false branches.
     const auto cnode = node_with_index.first->cast<CNodePtr>();
@@ -940,6 +954,21 @@ void ControlNodeParser::ParseDeviceContextForReturnNode(const DeviceContext *def
 
 void ControlNodeParser::FetchFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
+<<<<<<< HEAD
+    if (graph->execution_order().empty()) {
+      continue;
+    }
+
+    for (auto &kernel : graph->execution_order()) {
+      auto front_node = graph->GetFrontAnfByBackendAnf(kernel);
+      if (front_node != nullptr) {
+        front_node_to_kernel_graph_[front_node] = graph;
+      }
+    }
+    const auto &graph_outputs = graph->graph_output_map();
+    for (const auto &backend_to_front : graph_outputs) {
+      front_node_to_kernel_graph_[backend_to_front.second.first] = graph;
+=======
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->execution_order().empty()) {
       continue;
@@ -947,6 +976,7 @@ void ControlNodeParser::FetchFrontNodeToKernelGraph(const std::vector<KernelGrap
     const auto &front_to_backend_nodes = graph->front_backend_anf_map();
     for (const auto &front_to_backend_node : front_to_backend_nodes) {
       front_node_to_kernel_graph_[front_to_backend_node.first] = graph;
+>>>>>>> upstream/master
     }
   }
 }

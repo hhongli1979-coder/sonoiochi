@@ -7,9 +7,15 @@ Tensor
 .. cnmsautosummary::
     :toctree: mindspore
 
+<<<<<<< HEAD
+    mindspore.Tensor
+    mindspore.RowTensor
+    mindspore.SparseTensor
+=======
     mindspore.RowTensor
     mindspore.SparseTensor
     mindspore.Tensor
+>>>>>>> upstream/master
 
 Parameter
 ---------
@@ -44,6 +50,8 @@ JIT
     :toctree: mindspore
 
     mindspore.ms_function
+<<<<<<< HEAD
+=======
 
 Dataset Helper
 ---------------
@@ -63,3 +71,4 @@ Loss Scale Manager
     mindspore.DynamicLossScaleManager
     mindspore.FixedLossScaleManager
     mindspore.LossScaleManager
+>>>>>>> upstream/master
