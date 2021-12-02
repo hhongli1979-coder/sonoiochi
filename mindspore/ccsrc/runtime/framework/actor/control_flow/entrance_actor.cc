@@ -38,6 +38,7 @@ void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
     Run(context);
   }
 }
+<<<<<<< HEAD
 
 void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID real_parameter_with_branch_id,
                                                    OpContext<DeviceTensor> *const context) {
@@ -45,6 +46,15 @@ void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID r
   auto &sequential_num = context->sequential_num_;
   real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
 
+=======
+
+void EntranceActor::RunOpRealParameterWithBranchID(OpRealParameterWithBranchID real_parameter_with_branch_id,
+                                                   OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
+  real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
+
+>>>>>>> upstream/master
   auto is_run = CheckRunningCondition(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
                 << ") receive the input op data with branch id and check running condition:" << is_run
@@ -78,18 +88,26 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
   // There are two kinds of run conditions for entrance actor:
   // 1.Data comes from the data source actor, it is in the form of data arrow.
   const auto &data_iter = input_op_datas_.find(sequential_num);
-  if (data_iter != input_op_datas_.end()) {
+  const auto &control_iter = input_op_controls_.find(sequential_num);
+  if (data_iter != input_op_datas_.end() || control_iter != input_op_controls_.end()) {
+    // If the data comes from the data source actor, use the default branch id.
+    output_branch_id_ = 0;
+
+    if (data_iter == input_op_datas_.end()) {
+      return;
+    }
+
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
       if (IntToSize(input_data->index_) >= input_device_tensors_.size()) {
-        MS_LOG(ERROR) << "The input index is out of range, need:" << input_data->index_
-                      << " current:" << input_device_tensors_.size() << " for actor:" << GetAID();
+        std::string error_info = "The input index is out of range, need:" + std::to_string(input_data->index_) +
+                                 " current:" + std::to_string(input_device_tensors_.size()) +
+                                 " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
       input_device_tensors_[input_data->index_] = input_data->data_;
     }
-    // If the data comes from the data source actor, use the default branch id.
-    output_branch_id_ = 0;
   } else {
     // 2.Data comes from the gather actor, it is in the form of data with branch id.
     output_branch_id_ = real_parameters_with_branch_id_[sequential_num].front().branch_id_;
@@ -98,6 +116,7 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
 
     // Collect the device tensors.
     if (device_tensors.size() + partials.size() != formal_parameters_.size()) {
+<<<<<<< HEAD
       MS_LOG(ERROR) << "Invalid input num, need:" << formal_parameters_.size()
                     << " device tensor num:" << device_tensors.size() << " partial num:" << partials.size();
     }
@@ -105,6 +124,19 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
       if (device_tensor.first >= input_device_tensors_.size()) {
         MS_LOG(ERROR) << "Invalid device tensor index:" << device_tensor.first
                       << " vector size:" << input_device_tensors_.size() << " for actor:" << GetAID();
+=======
+      std::string error_info = "Invalid input num, need:" + std::to_string(formal_parameters_.size()) +
+                               " device tensor num:" + std::to_string(device_tensors.size()) +
+                               " partial num:" + std::to_string(partials.size());
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+    for (const auto &device_tensor : device_tensors) {
+      if (device_tensor.first >= input_device_tensors_.size()) {
+        std::string error_info = "Invalid device tensor index:" + std::to_string(device_tensor.first) +
+                                 " vector size:" + std::to_string(input_device_tensors_.size()) +
+                                 " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       input_device_tensors_[device_tensor.first] = device_tensor.second;
     }
@@ -112,8 +144,14 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
     // Collect the partials.
     for (const auto &partial : partials) {
       if (partial.first >= input_partials_.size()) {
+<<<<<<< HEAD
         MS_LOG(ERROR) << "Invalid partial index:" << partial.first << " vector size:" << partials.size()
                       << " for actor:" << GetAID();
+=======
+        std::string error_info = "Invalid partial index:" + std::to_string(partial.first) +
+                                 " vector size:" + std::to_string(partials.size()) + " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
       }
       input_partials_[partial.first] = partial.second;
     }
@@ -126,7 +164,12 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
     }
     const auto &data = input_device_tensors_[i];
     if (data == nullptr) {
+<<<<<<< HEAD
       MS_LOG(ERROR) << "Input data index:" << i << " for actor:" << GetAID() << " is empty!";
+=======
+      std::string error_info = "Input data index:" + std::to_string(i) + " for actor:" + GetAID().Name() + " is empty!";
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+>>>>>>> upstream/master
     }
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);
