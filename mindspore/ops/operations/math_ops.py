@@ -5406,6 +5406,57 @@ class Erfinv(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
+class SparseReduceSum(Primitive):
+    """
+    Computes the sum of elements across dimensions of a SparseTensor.
+
+    Args:
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
+
+    Inputs:
+         - **x_indices** (Tensor) - A Tensor of type int64. 2-D. 
+           N x R matrix with the indices of non-empty values in a SparseTensor, possibly not in canonical ordering.
+         - **x_values** (Tensor) - A Tensor. 1-D. N non-empty values corresponding to input_indices.
+         - **x_shape** (Tensor) - The dimensions to reduce. Default: (), reduce all dimensions.
+           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+         - **reduction_axes** (Tensor) - The dimensions to reduce. Default: (), reduce all dimensions.
+           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+
+    Outputs:
+        Tensor, has the same dtype as the `x`.
+
+        - If axis is (), and keep_dims is False,
+          the output is a 0-D tensor representing the sum of all elements in the input tensor.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `x` is not a Tensor.
+        ValueError: If `axis` is None.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> op = ops.ReduceSum(keep_dims=True)
+        >>> output = op(x, 1)
+        >>> output.shape
+        (3, 1, 5, 6)
+        >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
+        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
+        ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        """Initialize SparseReduceSum"""
+        self.init_prim_io_names(inputs=['x_indices', 'x_values', 'x_shape', 'reduction_axes'], outputs=['y'])
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
+
+
 class Conj(PrimitiveWithInfer):
     """
     Returns a Tensor that is the real part of the input.
