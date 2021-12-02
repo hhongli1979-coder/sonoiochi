@@ -66,7 +66,7 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
   if (actor->output_data_arrows().size() != actor->output_data_nodes().size()) {
     MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output nodes, arrow num:"
                       << actor->output_data_arrows().size() << " node num:" << actor->output_data_nodes().size()
-                      << " for actor:" << actor->GetAID();
+                      << " for actor:" << actor->GetAID().Name();
   }
   if (actor->output_data_arrows().size() > 0) {
     ofs << "\t\toutput_data_arrows:" << actor->output_data_arrows().size() << "\n ";
@@ -186,10 +186,10 @@ void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
   if (local_partials.size() > 0) {
     ofs << "\t\t\tlocal partial num:" << local_partials.size() << "\n ";
     for (const auto &local_partial : local_partials) {
-      MS_EXCEPTION_IF_NULL(local_partial.second.first);
+      MS_EXCEPTION_IF_NULL(local_partial.second->func_graph_);
       ofs << "\t\t\t\tlocal partial index:" << local_partial.first
-          << "\tgraph:" << local_partial.second.first->ToString()
-          << "\tparameter num:" << local_partial.second.second.size() << "\n";
+          << "\tgraph:" << local_partial.second->func_graph_->ToString()
+          << "\tparameter num:" << local_partial.second->device_tensors_.size() << "\n";
     }
   }
 
@@ -255,6 +255,13 @@ void DumpEntranceActor(const EntranceActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
   DumpControlActor(actor, ofs);
+
+  if (actor->loop_body_input_control_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_loop_body_control_arrow_actors:" << actor->loop_body_input_control_arrow_aids().size() << "\n ";
+    for (const auto &loop_body_input_control_arrow_aid : actor->loop_body_input_control_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << loop_body_input_control_arrow_aid.Name() << "\n";
+    }
+  }
 }
 
 void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
@@ -376,6 +383,9 @@ void DumpLoopCountActor(const LoopCountActorPtr &actor, std::ofstream &ofs) {
   DumpAbstractActor(actor.get(), ofs);
 
   ofs << "\t\t\tto_data_prepare_actor:" << actor->data_prepare_aid().Name() << "\n";
+  for (auto &entrance_aid : actor->entrance_aids()) {
+    ofs << "\t\t\tto_entrance_actor:" << entrance_aid.Name() << "\n";
+  }
 }
 
 void DumpOutputActor(const OutputActorPtr &actor, std::ofstream &ofs) {

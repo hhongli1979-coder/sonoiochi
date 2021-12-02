@@ -3207,7 +3207,7 @@ class Xlogy(_MathBinaryOp):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
 
 
-class Acosh(PrimitiveWithInfer):
+class Acosh(Primitive):
     r"""
     Computes inverse hyperbolic cosine of the inputs element-wise.
 
@@ -3228,6 +3228,7 @@ class Acosh(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3246,13 +3247,7 @@ class Acosh(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Acosh"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
 class Cosh(PrimitiveWithInfer):
@@ -4996,7 +4991,7 @@ class BitwiseXor(_BitwiseBinaryOp):
     """
 
 
-class BesselI0e(PrimitiveWithInfer):
+class BesselI0e(Primitive):
     r"""
     Computes BesselI0e of input element-wise.
 
@@ -5017,6 +5012,7 @@ class BesselI0e(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend``
@@ -5032,13 +5028,7 @@ class BesselI0e(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselI0e"""
-
-    def infer_shape(self, x):
-        return x
-
-    def infer_dtype(self, x):
-        validator.check_tensor_dtype_valid('x', x, mstype.number_type, self.name)
-        return x
+        self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
 class BesselI1e(Primitive):

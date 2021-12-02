@@ -82,23 +82,28 @@ void StackActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<Dev
     // The outputs of call nodes are placed directly in the input data.
     input_op_datas_[context->sequential_num_].emplace_back(input_data);
   }
-  if (CheckRunningCondition(context)) {
+
+  auto is_run = CheckRunningCondition(context);
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
+  if (is_run) {
     Run(context);
   }
 }
 
-void StackActor::RunOpPartial(FuncGraph *func_graph, std::vector<DeviceTensor *> input_data, size_t position,
-                              OpContext<DeviceTensor> *const context) {
+void StackActor::RunOpPartial(OpPartialPtr partial, size_t position, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(func_graph);
   // The parameters from the inside of the subgraph need to be put into the stack.
   if (IntToSize(position) < input_parameter_data_num_ + device_tensor_store_keys_.size() +
                               input_parameter_partial_num_ + local_device_tensors_.size()) {
-    input_parameter_partial_[context->sequential_num_][position].push(OpPartial(func_graph, input_data));
+    input_parameter_partial_[context->sequential_num_][position].push(partial);
   } else {
-    input_op_partials_[context->sequential_num_].emplace_back(position, OpPartial(func_graph, input_data));
+    input_op_partials_[context->sequential_num_].emplace_back(position, partial);
   }
-  if (CheckRunningCondition(context)) {
+
+  auto is_run = CheckRunningCondition(context);
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+                << ") receive the input op partial and check running condition:" << is_run;
+  if (is_run) {
     Run(context);
   }
 }
@@ -161,7 +166,8 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
 
     auto iter = input_branch_ids_.find(context->sequential_num_);
     if (iter == input_branch_ids_.end() || iter->second.empty()) {
-      MS_LOG(ERROR) << "There is no branch id for actor:" << GetAID();
+      MS_LOG(ERROR) << "There is no branch id for actor:" << GetAID().Name();
+      return false;
     }
     size_t branch_id_size = iter->second.size();
     if (std::any_of(data_iter->second.begin(), data_iter->second.end(),
@@ -181,7 +187,8 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
 
     auto iter = input_branch_ids_.find(context->sequential_num_);
     if (iter == input_branch_ids_.end() || iter->second.empty()) {
-      MS_LOG(ERROR) << "There is no branch id for actor:" << GetAID();
+      MS_LOG(ERROR) << "There is no branch id for actor:" << GetAID().Name();
+      return false;
     }
     size_t branch_id_size = iter->second.size();
     if (std::any_of(partial_iter->second.begin(), partial_iter->second.end(),
@@ -197,13 +204,15 @@ void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (input_parameter_data_num_ != 0) {
     const auto &data_iter = input_parameter_data_.find(context->sequential_num_);
     if (data_iter == input_parameter_data_.end()) {
-      MS_LOG(ERROR) << "Invalid input for actor:" << GetAID();
+      std::string error_info = "Invalid input for actor:" + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     for (const auto &one_stack : data_iter->second) {
       if (one_stack.first >= input_parameter_data_num_ + device_tensor_store_keys_.size() +
                                local_device_tensors_.size() + input_parameter_partial_num_) {
-        MS_LOG(ERROR) << "Invalid input index:" << one_stack.first << " need:" << input_parameter_data_num_
-                      << " for actor:" << GetAID();
+        std::string error_info = "Invalid input index:" + std::to_string(one_stack.first) +
+                                 " need:" + std::to_string(input_parameter_data_num_) + " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       input_device_tensors_[one_stack.first] = one_stack.second.top();
     }
@@ -212,13 +221,16 @@ void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (input_parameter_partial_num_ != 0) {
     const auto &partial_iter = input_parameter_partial_.find(context->sequential_num_);
     if (partial_iter == input_parameter_partial_.end()) {
-      MS_LOG(ERROR) << "Invalid input for actor:" << GetAID();
+      std::string error_info = "Invalid input for actor:" + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     for (const auto &one_stack : partial_iter->second) {
       if (one_stack.first >= input_parameter_data_num_ + device_tensor_store_keys_.size() +
                                local_device_tensors_.size() + input_parameter_partial_num_) {
-        MS_LOG(ERROR) << "Invalid input index:" << one_stack.first << " need:" << input_parameter_partial_
-                      << " for actor:" << GetAID();
+        std::string error_info = "Invalid input index:" + std::to_string(one_stack.first) +
+                                 " need:" + std::to_string(input_parameter_partial_num_) +
+                                 " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       input_partials_[one_stack.first] = one_stack.second.top();
     }
@@ -234,11 +246,13 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
     const auto &data_iter = input_parameter_data_.find(context->sequential_num_);
     if (data_iter == input_parameter_data_.end()) {
       MS_LOG(ERROR) << "Invalid input for actor:" << GetAID();
+      return;
     }
 
     for (auto &one_stack : data_iter->second) {
       if (one_stack.second.empty()) {
         MS_LOG(ERROR) << "Input index:" << one_stack.first << " is null in actor:" << GetAID();
+        return;
       }
       one_stack.second.pop();
     }
@@ -248,11 +262,13 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
     const auto &partial_iter = input_parameter_partial_.find(context->sequential_num_);
     if (partial_iter == input_parameter_partial_.end()) {
       MS_LOG(ERROR) << "Invalid input for actor:" << GetAID();
+      return;
     }
 
     for (auto &one_stack : partial_iter->second) {
       if (one_stack.second.empty()) {
         MS_LOG(ERROR) << "Input index:" << one_stack.first << " is null in actor:" << GetAID();
+        return;
       }
       one_stack.second.pop();
     }

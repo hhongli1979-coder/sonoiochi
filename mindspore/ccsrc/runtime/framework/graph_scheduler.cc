@@ -215,6 +215,11 @@ void GraphScheduler::Clear() {
   ClearAllActors();
 }
 
+void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  control_node_scheduler_.ClearActorData(actor_set->control_actors_.get());
+}
+
 using DataArrowLinkFunc = void (GraphScheduler::*)(AbstractActor *const, AbstractActor *const, const KernelWithIndex &,
                                                    const KernelWithIndex &, const KernelGraphPtr &);
 static std::map<KernelTransformType, DataArrowLinkFunc> kKernelTypeToLinkFunc;
@@ -423,9 +428,10 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
     return;
   }
 
-  if ((actor_set->copy_actors_.size() > 0) || (actor_set->super_kernel_actors_.size() > 0) ||
-      (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum) ||
-      (actor_set->loop_count_actor_->loop_count() > 1)) {
+  // The constraint condition of not supporting the single thread execution.
+  if ((actor_set->control_actors_ != nullptr) || (actor_set->copy_actors_.size() > 0) ||
+      (actor_set->super_kernel_actors_.size() > 0) || (actor_set->loop_count_actor_->loop_count() > 1) ||
+      (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
     return;
   }
 

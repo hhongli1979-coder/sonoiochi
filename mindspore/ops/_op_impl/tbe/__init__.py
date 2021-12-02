@@ -25,7 +25,9 @@ from .abs_grad_ds import _abs_grad_ds_tbe
 from .acos import _acos_tbe
 from .acos_grad import _acos_grad_tbe
 from .acosh import _acosh_tbe
+from .acosh_ds import _acosh_ds_tbe
 from .acosh_grad import _acosh_grad_tbe
+from .acosh_grad_ds import _acosh_grad_ds_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
 from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .add_n import _add_n_tbe
@@ -331,6 +333,7 @@ from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe
 from .bessel_i0e import _bessel_i0e_tbe
+from .bessel_i0e_ds import _bessel_i0e_ds_tbe
 from .bessel_i1e import _bessel_i1e_tbe
 from .bessel_i1e_ds import _bessel_i1e_ds_tbe
 from .batch_to_space_nd import _batch_to_space_nd_tbe

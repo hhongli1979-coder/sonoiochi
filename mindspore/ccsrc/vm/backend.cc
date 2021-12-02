@@ -720,9 +720,12 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
                      size_t index, std::vector<tensor::TensorPtr> *input_tensor) {
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
   const size_t position = iter - parameters.begin();
+  // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
+  // and there is no need to input a tensor.
   if (position >= args.size()) {
-    MS_LOG(EXCEPTION) << "Position out of args range, position value is " << position << " and args size is "
-                      << args.size() << ".";
+    MS_LOG(INFO) << "Position out of args range, position value is " << position << " and args size is " << args.size()
+                 << ".";
+    return;
   }
   auto value_tuple = utils::cast<ValueTuplePtr>(args[position]);
   MS_EXCEPTION_IF_NULL(value_tuple);
@@ -879,6 +882,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     size_t output_position = 0;
     ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
   }
+  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
@@ -966,6 +970,13 @@ void MindRTBackend::SetDebuggerInit() {
 void MindRTBackend::SyncLazyTasks() const { runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks(); }
 
 void MindRTBackend::ClearOpBuilderResource() const { runtime::OpLazyBuilder::GetInstance().Reset(); }
+
+void MindRTBackend::SyncStream() {
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  (void)device_context->SyncStream();
+}
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);

@@ -44,14 +44,13 @@ mindspore.Tensor
 
         返回转置后的张量。
 
-
     .. py:method:: abs()
 
         返回每个元素的绝对值。
 
         **返回：**
 
-        张量， 含有每个元素的绝对值。
+        张量，含有每个元素的绝对值。
 
         **支持平台：**
 
@@ -64,7 +63,6 @@ mindspore.Tensor
         >>> output = a.abs()
         >>> print(output)
         [1.1 2.1]
-
 
     .. py:method:: all(axis=(), keep_dims=False)
 
@@ -149,7 +147,6 @@ mindspore.Tensor
         **返回：**
 
         Tensor，与输入的张量具有相同的数据类型。
-
 
     .. py:method:: mean(axis=(), keep_dims=False)
 

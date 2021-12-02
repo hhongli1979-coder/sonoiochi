@@ -25,28 +25,6 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-bool GPUTensorArray::CheckValue(const TypeId &dtype, const std::vector<size_t> &shape) {
-  MS_LOG(DEBUG) << "Check the data shape and type for " << name_;
-  if (dtype != dtype_->type_id()) {
-    MS_LOG(ERROR) << "Invalid data type " << TypeIdLabel(dtype) << " for " << name_ << ", the origin type is "
-                  << TypeIdLabel(dtype_->type_id());
-    return false;
-  }
-  if (shape != shapes_) {
-    MS_LOG(ERROR) << "Invalid data shape " << shape << " for " << name_ << ", the origin shape is " << shapes_;
-    return false;
-  }
-  return true;
-}
-
-bool GPUTensorArray::CheckReadIndexLogical(const int64_t index) {
-  if (LongToSize(index) >= valid_size_) {
-    MS_LOG(ERROR) << "Index " << index << " out of range " << valid_size_ << ", " << name_;
-    return false;
-  }
-  return true;
-}
-
 // Add tensor to the TensorArray and increase the size.
 // Cast 1: is_dynamic = False and index > max_size_, error.
 // Case 2: index > valid_size, fill the rest dev_value with zeros, and set valid_size to index + 1.
@@ -73,7 +51,6 @@ bool GPUTensorArray::Write(const int64_t index, const mindspore::kernel::Address
       tensors_.push_back(create_dev);
     }
     tensors_.push_back(dev_value);
-    // FillZeros(valid_size_, index);
     for (size_t i = valid_size_; i < LongToSize(index); i++) {
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemsetAsync(tensors_[i]->addr, 0, tensors_[i]->size),
                                          "failed to set cuda memory with zeros.")
@@ -89,16 +66,6 @@ bool GPUTensorArray::Write(const int64_t index, const mindspore::kernel::Address
   }
   return true;
 }
-
-// Function Read() can get the tensors in the scope of tensors_.
-mindspore::kernel::AddressPtr GPUTensorArray::Read(const int64_t index) {
-  if (LongToSize(index) >= tensors_.size()) {
-    MS_LOG(EXCEPTION) << "Index " << index << " out of range " << tensors_.size() << ", " << name_;
-  }
-  MS_LOG(DEBUG) << "Read tensor index = " << index << ", addr = " << tensors_[LongToSize(index)]->addr;
-  return tensors_[LongToSize(index)];
-}
-
 // Free() will free the memory in TensorArray.
 void GPUTensorArray::Free() {
   MS_LOG(DEBUG) << "Free device memory for " << name_;
