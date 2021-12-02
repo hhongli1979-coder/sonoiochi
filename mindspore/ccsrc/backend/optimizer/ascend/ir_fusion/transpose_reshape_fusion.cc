@@ -47,6 +47,7 @@ const BaseRef TransposeReshapeFusion::DefinePattern() const {
 
 const AnfNodePtr TransposeReshapeFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                  const EquivPtr &equiv) const {
+  return nullptr;
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
 
