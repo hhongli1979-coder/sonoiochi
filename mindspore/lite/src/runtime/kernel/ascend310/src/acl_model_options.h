@@ -22,8 +22,8 @@
 namespace mindspore::kernel {
 namespace acl {
 typedef struct AclModelOptions {
-  int32_t device_id;
-  std::string dump_cfg_path;
+  int32_t device_id_;
+  std::string dump_cfg_path_;
 } AclModelOptions;
 
 }  // namespace acl

@@ -80,9 +80,7 @@ std::string TbeUtils::GetBankPath() {
       save_path = real_path;
       return save_path;
     }
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'TUNE_BANK_PATH', the path is " << save_path
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
+    MS_LOG(EXCEPTION) << "Invalid env TUNE_BANK_PATH, path : " << save_path;
   }
   return "";
 }
@@ -96,9 +94,7 @@ std::string TbeUtils::GetTuneDumpPath() {
       save_path = real_path;
       return save_path;
     }
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'TUNE_DUMP_PATH', the path is " << save_path
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
+    MS_LOG(EXCEPTION) << "Invalid env kTUNE_DUMP_PATH, path : " << save_path;
   }
   return "";
 }
@@ -111,20 +107,13 @@ std::string TbeUtils::GetOpDebugPath() {
   auto old_build = common::GetEnv("MS_OLD_BUILD_PROCESS");
   std::string config_path;
   if (!Common::CommonFuncForConfigPath("./", common::GetEnv(kCOMPILER_CACHE_PATH), &config_path)) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'MS_COMPILER_CACHE_PATH', the path is "
-                      << common::GetEnv(kCOMPILER_CACHE_PATH)
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
-  }
-  if (config_path.empty()) {
-    MS_LOG(EXCEPTION) << "config path is empty.";
+    MS_LOG(EXCEPTION) << "Invalid env " << kCOMPILER_CACHE_PATH << " : " << common::GetEnv(kCOMPILER_CACHE_PATH);
   }
   if (!old_build.empty()) {
     if (config_path[config_path.length() - 1] == '/') {
       debug_path = config_path;
-    } else {
-      debug_path = config_path + "/";
     }
+    debug_path = config_path + "/";
     return debug_path;
   } else {
     std::string rank_id_str = common::GetEnv(kRankID);
@@ -134,9 +123,8 @@ std::string TbeUtils::GetOpDebugPath() {
     }
     if (config_path[config_path.length() - 1] == '/') {
       debug_path = config_path + "rank_" + rank_id_str + "/";
-    } else {
-      debug_path = config_path + "/" + "rank_" + rank_id_str + "/";
     }
+    debug_path = config_path + "/" + "rank_" + rank_id_str + "/";
     return debug_path;
   }
 }
@@ -181,15 +169,11 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   std::string config_path;
   if (!Common::CommonFuncForConfigPath("", common::GetEnv("OP_BANK_PATH"), &config_path)) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'OP_BANK_PATH', the path is " << common::GetEnv("OP_BANK_PATH")
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
+    MS_LOG(EXCEPTION) << "Invalid env OP_BANK_PATH : " << common::GetEnv("OP_BANK_PATH");
   }
   soc_info_json["op_bank_path"] = config_path;
   if (!Common::CommonFuncForConfigPath("", common::GetEnv("MDL_BANK_PATH"), &config_path)) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'MDL_BANK_PATH', the path is " << common::GetEnv("MDL_BANK_PATH")
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
+    MS_LOG(EXCEPTION) << "Invalid env MDL_BANK_PATH : " << common::GetEnv("MDL_BANK_PATH");
   }
   soc_info_json["mdl_bank_path"] = config_path;
   return soc_info_json;
@@ -198,7 +182,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
 void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
-  auto realpath = Common::CreatePrefixPath(path);
+  auto realpath = Common::GetRealPath(path);
   if (!realpath.has_value()) {
     MS_LOG(WARNING) << "Get real path failed, invalid path: " << realpath.value();
     return;
@@ -248,13 +232,10 @@ KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::s
 
 int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buffer, void **module, const string &magic,
                                   const bool dynamic_flag) {
-  static std::map<string, uint32_t> magic_maps = {{"RT_DEV_BINARY_MAGIC_PLAIN", RT_DEV_BINARY_MAGIC_PLAIN},
+  static std::map<string, uint32_t> magic_maps = {{"RT_DEV_BINARY_MAGIC_ELF", RT_DEV_BINARY_MAGIC_ELF},
+                                                  {"RT_DEV_BINARY_MAGIC_PLAIN", RT_DEV_BINARY_MAGIC_PLAIN},
                                                   {"RT_DEV_BINARY_MAGIC_PLAIN_AICPU", RT_DEV_BINARY_MAGIC_PLAIN_AICPU},
-                                                  {"RT_DEV_BINARY_MAGIC_PLAIN_AIVEC", RT_DEV_BINARY_MAGIC_PLAIN_AIVEC},
-                                                  {"RT_DEV_BINARY_MAGIC_ELF", RT_DEV_BINARY_MAGIC_ELF},
-                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICPU", RT_DEV_BINARY_MAGIC_ELF_AICPU},
-                                                  {"RT_DEV_BINARY_MAGIC_ELF_AIVEC", RT_DEV_BINARY_MAGIC_ELF_AIVEC},
-                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICUBE", RT_DEV_BINARY_MAGIC_ELF_AICUBE}};
+                                                  {"RT_DEV_BINARY_MAGIC_ELF_AICPU", RT_DEV_BINARY_MAGIC_ELF_AICPU}};
   // object for device register.
   rtDevBinary_t dev_bin;
   dev_bin.data = kernel_buffer.contents;
@@ -277,7 +258,6 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
 uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel_pack, bool force_reload,
                                      uint32_t *block_dim, const bool dynamic_flag, void **handle,
                                      std::string *origin_key) {
-  MS_EXCEPTION_IF_NULL(block_dim);
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr.";
@@ -361,9 +341,6 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
     if (suffix != kJsonSuffix) {
       continue;
     }
-    if (cce_json.find("loc") != std::string::npos) {
-      continue;
-    }
     auto sp = cce_json.rfind('/');
     if (sp != std::string::npos) {
       continue;
@@ -405,17 +382,12 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   std::ifstream file(path.c_str());
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &read_new_json)) {
-    MS_LOG(EXCEPTION) << "Parse compile info error :" << ori_file;
+    MS_LOG(EXCEPTION) << "Parse compile info error.";
   }
-  auto build_res_str = GetJsonValue<std::string>(read_new_json, kBuildRes);
-  nlohmann::json build_res_json;
-  if (!ParseJson(build_res_str, &build_res_json)) {
-    MS_LOG(EXCEPTION) << "Parse build result for " << node->fullname_with_scope() << " error :" << build_res_str;
-  }
-  *compile_info = build_res_json.dump();
+  *compile_info = read_new_json[kBuildRes].dump();
   file.close();
   file.clear();
-  MS_LOG(INFO) << "Get compile info from json file success :" << *compile_info;
+  MS_LOG(INFO) << "Get compile info from json file success";
 }
 
 void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
@@ -435,7 +407,11 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   }
   file.close();
   file.clear();
-  save_new_json[kBuildRes] = build_res;
+  if (build_res.empty()) {
+    save_new_json[kBuildRes] = build_res;
+  } else {
+    save_new_json[kBuildRes] = nlohmann::json::parse(build_res);
+  }
   std::ofstream file_write;
   file_write.open(path);
   if (!file_write.is_open()) {
@@ -459,8 +435,7 @@ bool TbeUtils::CheckOfflineTune() {
       offline_tune[j] = tolower(offline_tune[j]);
     }
     if (!(offline_tune == "true" || offline_tune == "false")) {
-      MS_LOG(ERROR) << "Invalid environment variable 'ENABLE_TUNE_DUMP', it should be 'true' or 'false', but got "
-                    << offline_tune;
+      MS_LOG(EXCEPTION) << "The value of ENABLE_TUNE_DUMP must be 'true' or 'false'";
     }
     offline = (offline_tune == "true");
   }

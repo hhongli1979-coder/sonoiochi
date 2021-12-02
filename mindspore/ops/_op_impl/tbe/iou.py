@@ -23,8 +23,7 @@ iou_op_info = TBERegOp("IOU") \
     .compute_cost(10) \
     .kernel_name("iou") \
     .partial_flag(True) \
-    .attr("mode", "optional", "str", "all", "iou") \
-    .attr("eps", "optional", "float", "all", "1.0") \
+    .attr("mode", "required", "str", "all") \
     .input(0, "bboxes", False, "required", "all") \
     .input(1, "gtboxes", False, "required", "all") \
     .output(0, "overlap", False, "required", "all") \

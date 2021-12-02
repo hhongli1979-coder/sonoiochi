@@ -15,11 +15,13 @@
  */
 #include "backend/optimizer/common/optimizer.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <utility>
+#include <initializer_list>
 
 #include "backend/optimizer/common/pass_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -85,6 +87,7 @@ void GraphOptimizer::AddPassManager(const PassManagerPtr &pass_manager) {
 FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_only_once) {
   MS_EXCEPTION_IF_NULL(func_graph);
   run_only_once_ = (pass_managers_.size() == 1) ? true : run_only_once;
+  // Performance risk by creating new manager each time
   // cppcheck-suppress *
   auto manager = Manage(func_graph, true);
 

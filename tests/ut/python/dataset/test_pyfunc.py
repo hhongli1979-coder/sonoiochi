@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 import mindspore.dataset as ds
-import mindspore.dataset.engine.iterators as it
 from mindspore import log as logger
 
 DATA_DIR = ["../data/dataset/testPyfuncMap/data.data"]
@@ -189,9 +188,6 @@ def test_case_7():
     """
     logger.info("Test 1-1 PyFunc Multiprocess: lambda x : x + x")
 
-    mem_original = ds.config.get_enable_shared_mem()
-    ds.config.set_enable_shared_mem(False)
-
     # apply dataset operations
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
 
@@ -205,16 +201,12 @@ def test_case_7():
         np.testing.assert_array_equal(item["out"], golden)
         i = i + 4
 
-    ds.config.set_enable_shared_mem(mem_original)
 
 def test_case_8():
     """
     Test PyFunc
     """
     logger.info("Test Multiprocess n-m PyFunc : lambda x, y : (x , x + 1, x + y)")
-
-    mem_original = ds.config.get_enable_shared_mem()
-    ds.config.set_enable_shared_mem(False)
 
     col = ["col0", "col1"]
 
@@ -237,16 +229,12 @@ def test_case_8():
         np.testing.assert_array_equal(item["out2"], golden)
         i = i + 4
 
-    ds.config.set_enable_shared_mem(mem_original)
 
 def test_case_9():
     """
     Test PyFunc
     """
     logger.info("Test multiple 1-1 PyFunc Multiprocess: lambda x : x + x")
-
-    mem_original = ds.config.get_enable_shared_mem()
-    ds.config.set_enable_shared_mem(False)
 
     # apply dataset operations
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
@@ -261,7 +249,6 @@ def test_case_9():
         np.testing.assert_array_equal(item["out"], golden)
         i = i + 4
 
-    ds.config.set_enable_shared_mem(mem_original)
 
 def test_case_10():
     """
@@ -269,14 +256,11 @@ def test_case_10():
     """
     logger.info("Test multiple map with multiprocess: lambda x : x + x")
 
-    mem_original = ds.config.get_enable_shared_mem()
-    ds.config.set_enable_shared_mem(False)
-
     # apply dataset operations
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
 
     data1 = data1.map(operations=[(lambda x: x * 10)], input_columns="col0",
-                      output_columns="out", num_parallel_workers=4)
+                      output_columns="out", num_parallel_workers=4, python_multiprocessing=True)
     data1 = data1.map(operations=[(lambda x: x + x), (lambda x: x + 1), (lambda x: x + 2)], input_columns="out",
                       output_columns="out", num_parallel_workers=4, python_multiprocessing=True)
 
@@ -287,17 +271,12 @@ def test_case_10():
         np.testing.assert_array_equal(item["out"], golden)
         i = i + 4
 
-    ds.config.set_enable_shared_mem(mem_original)
 
 def test_pyfunc_implicit_compose():
     """
     Test Implicit Compose with pyfunc
     """
     logger.info("Test n-m PyFunc : lambda x, y : (x , x + 1, x + y)")
-
-    # Sometimes there are some ITERATORS left in ITERATORS_LIST when run all UTs together,
-    # and cause core dump and blocking in this UT. Add cleanup() here to fix it.
-    it._cleanup()  # pylint: disable=W0212
 
     col = ["col0", "col1"]
 
@@ -322,10 +301,6 @@ def test_pyfunc_implicit_compose():
 def test_pyfunc_exception():
     logger.info("Test PyFunc Exception Throw: lambda x : raise Exception()")
 
-    # Sometimes there are some ITERATORS left in ITERATORS_LIST when run all UTs together,
-    # and cause core dump and blocking in this UT. Add cleanup() here to fix it.
-    it._cleanup()  # pylint: disable=W0212
-
     def pyfunc(x):
         raise Exception("Pyfunc Throw")
 
@@ -342,10 +317,6 @@ def test_pyfunc_exception():
 def skip_test_pyfunc_Exception_multiprocess():
     logger.info("Test Multiprocess PyFunc Exception Throw: lambda x : raise Exception()")
 
-    # Sometimes there are some ITERATORS left in ITERATORS_LIST when run all UTs together,
-    # and cause core dump and blocking in this UT. Add cleanup() here to fix it.
-    it._cleanup()  # pylint: disable=W0212
-
     def pyfunc(x):
         raise Exception("MP Pyfunc Throw")
 
@@ -357,27 +328,6 @@ def skip_test_pyfunc_Exception_multiprocess():
         for _ in data1:
             pass
         assert "MP Pyfunc Throw" in str(info.value)
-
-
-def test_func_with_yield_manifest_dataset_01():
-    def pass_func(_):
-        for i in range(10):
-            yield (np.array([i]),)
-
-    # Sometimes there are some ITERATORS left in ITERATORS_LIST when run all UTs together,
-    # and cause core dump and blocking in this UT. Add cleanup() here to fix it.
-    it._cleanup()  # pylint: disable=W0212
-
-    DATA_FILE = "../data/dataset/testManifestData/test.manifest"
-    data = ds.ManifestDataset(DATA_FILE)
-    data = data.map(operations=pass_func, input_columns=["image"], num_parallel_workers=1, python_multiprocessing=True,
-                    max_rowsize=1)
-    num_iter = 0
-    try:
-        for _ in data.create_dict_iterator(output_numpy=True):
-            num_iter += 1
-    except RuntimeError as e:
-        assert "Can not pickle <class 'generator'> object, " in str(e)
 
 
 if __name__ == "__main__":
@@ -395,4 +345,3 @@ if __name__ == "__main__":
     test_pyfunc_implicit_compose()
     test_pyfunc_exception()
     skip_test_pyfunc_exception_multiprocess()
-    test_func_with_yield_manifest_dataset_01()

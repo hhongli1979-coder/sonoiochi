@@ -143,16 +143,6 @@ def get_bprop_shape(self):
     return bprop
 
 
-@bprop_getters.register(P.DynamicShape)
-def get_bprop_dynamicshape(self):
-    """Generate bprop for Shape"""
-
-    def bprop(x, out, dout):
-        return (zeros_like(x),)
-
-    return bprop
-
-
 @bprop_getters.register(P.Split)
 def get_bprop_split(self):
     """Generate bprop for Split"""
@@ -348,11 +338,11 @@ def get_bprop_concat(self):
             if is_uniform:
                 dx_tuple = P.Split(axis, input_nums)(dout)
                 for _, i in enumerate(dx_tuple):
-                    dx = dx + [i]
+                    dx = dx + [i,]
             else:
                 for i in range(input_nums):
                     slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
-                    dx = dx + [slice_out]
+                    dx = dx + [slice_out,]
         else:
             dx = ()
             if is_uniform:
@@ -447,14 +437,12 @@ def get_bprop_gather_d(self):
 
     return bprop
 
-
 @bprop_getters.register(G.GatherDGrad)
 def get_bprop_gather_d_grad(self):
     """Generate bprop for GatherDGrad"""
     op = P.Gather()
     dim = self.dim
     x_shp = self.out_shape
-
     def bprop(index, x, out, dout):
         index_shp = shape_op(index)
         dim_before_axis = 1
@@ -656,10 +644,7 @@ def get_bprop_strided_slice(self):
                                     self.shrink_axis_mask)
 
     def bprop(x, begin, end, strides, out, dout):
-        x_shape = shape_op(x)
-        if -1 in x_shape:
-            x_shape = dyn_shape_op(x)
-        dx = input_grad(dout, x_shape, begin, end, strides)
+        dx = input_grad(dout, shape_op(x), begin, end, strides)
         return dx, zeros_like(begin), zeros_like(end), zeros_like(strides)
 
     return bprop

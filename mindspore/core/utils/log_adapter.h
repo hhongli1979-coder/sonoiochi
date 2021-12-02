@@ -137,6 +137,7 @@ enum SubModuleId : int {
   SM_LITE,               // LITE
   SM_ARMOUR,             // ARMOUR
   SM_HCCL_ADPT,          // Hccl Adapter
+  SM_MINDQUANTUM,        // MindQuantum
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
   SM_GE,                 // GraphEngine
   NUM_SUBMODUES          // number of submodules
@@ -151,26 +152,6 @@ MS_EXPORT const std::string GetSubModuleName(SubModuleId module_id);
 MS_EXPORT std::string GetTimeString();
 
 MS_EXPORT extern int g_ms_submodule_log_levels[];
-
-#if defined(_WIN32) || defined(_WIN64)
-MS_EXPORT extern enum MsLogLevel this_thread_max_log_level;
-#define MS_LOG_TRY_CATCH_SCOPE
-#else
-MS_EXPORT extern thread_local enum MsLogLevel this_thread_max_log_level;
-class TryCatchGuard {
- public:
-  TryCatchGuard() {
-    origin_log_level_ = this_thread_max_log_level;
-    this_thread_max_log_level = MsLogLevel::WARNING;
-  }
-
-  ~TryCatchGuard() { this_thread_max_log_level = origin_log_level_; }
-
- private:
-  enum MsLogLevel origin_log_level_;
-};
-#define MS_LOG_TRY_CATCH_SCOPE mindspore::TryCatchGuard mindspore_log_try_catch_guard
-#endif
 
 class LogWriter {
  public:
@@ -211,8 +192,7 @@ class LogWriter {
                        excp_type) ^                                                                                    \
     mindspore::LogStream()
 
-#define IS_OUTPUT_ON(level) \
-  ((level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] && (level) <= mindspore::this_thread_max_log_level)
+#define IS_OUTPUT_ON(level) ((level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID])
 
 #define MS_LOG(level) MS_LOG_##level
 
@@ -230,13 +210,6 @@ class LogWriter {
     if ((ptr) == nullptr) {                                          \
       MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
     }                                                                \
-  } while (0)
-
-#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
-  do {                                                                 \
-    if (!(condition)) {                                                \
-      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
-    }                                                                  \
   } while (0)
 
 #define MS_EXCEPTION_IF_ZERO(name, value)                   \

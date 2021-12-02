@@ -21,11 +21,12 @@ import mindspore.dataset as ds
 import mindspore.dataset.vision.c_transforms as CV
 import mindspore.nn as nn
 from mindspore import context
-import mindspore.ops as ops
+from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from mindspore.nn.probability.dpn import VAE
 from mindspore.nn.probability.infer import ELBO, SVI
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU")
 IMAGE_SHAPE = (-1, 1, 32, 32)
 image_path = os.path.join('/home/workspace/mindspore_dataset/mnist', "train")
 
@@ -50,7 +51,7 @@ class Decoder(nn.Cell):
         self.fc1 = nn.Dense(400, 1024)
         self.relu = nn.ReLU()
         self.sigmoid = nn.Sigmoid()
-        self.reshape = ops.Reshape()
+        self.reshape = P.Reshape()
 
     def construct(self, z):
         z = self.fc1(z)
@@ -92,9 +93,9 @@ class VaeGan(nn.Cell):
         self.D = Discriminator()
         self.dense = nn.Dense(20, 400)
         self.vae = VAE(self.E, self.G, 400, 20)
-        self.shape = ops.Shape()
-        self.normal = ops.normal
-        self.to_tensor = ops.ScalarToArray()
+        self.shape = P.Shape()
+        self.normal = C.normal
+        self.to_tensor = P.ScalarToArray()
 
     def construct(self, x):
         recon_x, x, mu, std = self.vae(x)
@@ -110,7 +111,7 @@ class VaeGan(nn.Cell):
 class VaeGanLoss(ELBO):
     def __init__(self):
         super(VaeGanLoss, self).__init__()
-        self.zeros = ops.ZerosLike()
+        self.zeros = P.ZerosLike()
         self.mse = nn.MSELoss(reduction='sum')
 
     def construct(self, data, label):

@@ -156,8 +156,8 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   CHECK_NULL_RETURN(input_tensor);
   CHECK_NULL_RETURN(output_tensor);
 
-  auto input_addr = reinterpret_cast<float *>(input_tensor->data());
-  auto output_addr = reinterpret_cast<float *>(output_tensor->data());
+  auto input_addr = reinterpret_cast<float *>(input_tensor->data_c());
+  auto output_addr = reinterpret_cast<float *>(output_tensor->data_c());
   CHECK_NULL_RETURN(input_addr);
   CHECK_NULL_RETURN(output_addr);
 
@@ -169,7 +169,6 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   }
 
   if (!need_align_) {
-    MS_CHECK_GT(output_tensor->ElementsNum(), 0, RET_ERROR);
     memset(output_addr, 0, output_tensor->ElementsNum() * sizeof(float));
     packed_output_ = output_addr;
   }
@@ -192,14 +191,13 @@ int DeconvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
   int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
   int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
     }
   }
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, C4NUM * OC4 * sizeof(float));
+
   bias_data_ = malloc(C4NUM * OC4 * sizeof(float));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -212,7 +210,7 @@ int DeconvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
 
 void DeconvolutionDepthwiseCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = IsTrainable() ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = IsTrainable() ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNCHWToNC4HW4Fp32(reinterpret_cast<float *>(origin_weight), reinterpret_cast<float *>(packed_weight_), 1,
                        weight_tensor->Height() * weight_tensor->Width(), weight_tensor->Batch());

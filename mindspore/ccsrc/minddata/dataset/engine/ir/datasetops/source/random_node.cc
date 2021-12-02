@@ -16,6 +16,11 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/random.h"
@@ -105,8 +110,8 @@ Status RandomNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops
 
   std::shared_ptr<RandomDataOp> op;
   op = std::make_shared<RandomDataOp>(num_workers_, connector_que_size_, total_rows_, std::move(data_schema_));
-  op->SetTotalRepeats(GetTotalRepeats());
-  op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  op->set_total_repeats(GetTotalRepeats());
+  op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(op);
 
   return Status::OK();

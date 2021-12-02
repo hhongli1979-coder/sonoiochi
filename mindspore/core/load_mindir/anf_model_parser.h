@@ -33,7 +33,6 @@ class MSANFModelParser {
   MSANFModelParser() : producer_name_(""), model_version_(""), ir_version_("") {}
   ~MSANFModelParser() = default;
 
-  static void LoadTensorMapClear() { load_tensor_map_.clear(); }
   FuncGraphPtr Parse(const mind_ir::ModelProto &model_proto);
   bool MSANFParseModelConfigureInfo(const mind_ir::ModelProto &model_proto);
 
@@ -59,18 +58,16 @@ class MSANFModelParser {
   void ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
                                    std::unordered_map<std::string, ValuePtr> *multi_value_map);
   ValuePtr ParseAttrInScalarForm(const mind_ir::AttributeProto &attr_proto, int index);
-  ValuePtr ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto) const;
+  ValuePtr ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
   AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
-  bool CheckCNodePrim(CNodePtr cnode_ptr);
-  void SetEmptyTensorProtoCNodeAbstract(CNodePtr cnode_ptr, const std::string &node_type);
   void SetCNodeAbastract(const mind_ir::NodeProto &node_proto, CNodePtr cnode_ptr);
   bool ObtainValueNodeInTensorForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
   bool ObtainValueNodeInTupleTensorForm(const string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   bool GetAttrValueForValueNode(const std::string &value_node_name, const mind_ir::AttributeProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
-  bool ObtainValueNodeInNoneForm(const std::string &value_node_name);
+  bool ObtainValueNodeInNoneForm(const std::string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   bool ObtainValueNodeInMonadForm(const std::string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(
     const mind_ir::AttributeProto &attr_proto);
@@ -82,7 +79,7 @@ class MSANFModelParser {
   bool is_lite_ = false;
   bool inc_load_ = false;
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
-  static std::map<std::string, tensor::TensorPtr> load_tensor_map_;
+  std::map<std::string, tensor::TensorPtr> load_tensor_map_;
 };
 }  // namespace mindspore
 

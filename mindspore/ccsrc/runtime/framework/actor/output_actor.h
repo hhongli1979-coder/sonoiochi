@@ -40,12 +40,13 @@ using mindspore::tensor::TensorPtr;
 // The output actor is used to receive the output result of actor which represents the graph output.
 class OutputActor : public AbstractActor {
  public:
-  OutputActor(std::string name, size_t loop_count, size_t outputs_num)
+  OutputActor(std::string name, size_t loop_count, size_t outputs_num, bool need_loop_count)
       : AbstractActor(name, KernelTransformType::kOutputActor, nullptr),
         loop_count_(loop_count),
         current_count_(0),
         outputs_num_(outputs_num),
-        current_outputs_num_(0) {
+        current_outputs_num_(0),
+        need_loop_count_(need_loop_count) {
     outputs_.resize(outputs_num);
     output_nodes_.resize(outputs_num);
     device_contexts_.resize(outputs_num);
@@ -80,6 +81,7 @@ class OutputActor : public AbstractActor {
   std::vector<KernelWithIndex> output_nodes_;
   size_t outputs_num_;
   size_t current_outputs_num_;
+  bool need_loop_count_;
 };
 
 using OutputActorPtr = std::shared_ptr<OutputActor>;

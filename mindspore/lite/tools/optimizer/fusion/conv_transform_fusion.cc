@@ -21,7 +21,6 @@
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
-#include "nnacl/op_base.h"
 
 namespace mindspore::opt {
 namespace {
@@ -29,7 +28,7 @@ constexpr size_t kConvWeightIndex = 2;
 constexpr size_t kConvBiasIndex = 3;
 constexpr size_t kConvNoBiasLen = 3;
 constexpr size_t kConvWithBiasLen = 4;
-int64_t GetOutChannels(const CNodePtr &conv_node) {
+int GetOutChannels(const CNodePtr &conv_node) {
   MS_ASSERT(conv_node != nullptr);
   auto value_node = conv_node->input(0);
   MS_ASSERT(value_node != nullptr);
@@ -66,7 +65,7 @@ void GenerateNewWeightConv2D(float *dst_weight, const float *conv_weight, const 
 }
 
 void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weight,
-                                      const tensor::TensorPtr &weight_tensor, int64_t group, int kernel_num) {
+                                      const tensor::TensorPtr &weight_tensor, int group, int kernel_num) {
   MS_ASSERT(dst_weight != nullptr && scale_weight != nullptr && weight_tensor != nullptr);
   if (group <= 0 || kernel_num <= 0) {
     return;
@@ -74,10 +73,10 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   MS_ASSERT(weight_tensor->data_c() != nullptr);
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
   auto cin_group = weight_tensor->shape()[0] / group;
-  int64_t area_size = weight_tensor->shape()[kInputIndexTwo] * weight_tensor->shape()[kInputIndexTwo];
-  for (int64_t k = 0; k < cin_group; ++k) {
-    for (int64_t j = 0; j < area_size; j++) {
-      for (int64_t i = 0; i < kernel_num; ++i) {
+  int area_size = weight_tensor->shape()[kInputIndexTwo] * weight_tensor->shape()[kInputIndexTwo];
+  for (int k = 0; k < cin_group; ++k) {
+    for (int j = 0; j < area_size; j++) {
+      for (int i = 0; i < kernel_num; ++i) {
         dst_weight[i + j * kernel_num + k * area_size * kernel_num] =
           weight_data[i + j * kernel_num + k * area_size * kernel_num] * scale_weight[i];
       }
@@ -96,20 +95,15 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   if (transform_node == nullptr || transform_node->size() < kInputSizeTwo) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(transform_node)) {
-    return nullptr;
-  }
 
   auto pre_node = transform_node->input(1);
   auto conv_node = pre_node->cast<CNodePtr>();
   if (conv_node == nullptr || IsMultiOutputTensors(func_graph, conv_node) || IsVariableWeightConv(conv_node)) {
     return nullptr;
   }
-  if (IsMarkedTrainOp(conv_node)) {
-    return nullptr;
-  }
+
   auto abstr = transform_node->abstract();
-  int kernel_nums = static_cast<int>(GetOutChannels(conv_node));
+  int kernel_nums = GetOutChannels(conv_node);
   if (kernel_nums <= 0) {
     MS_LOG(INFO) << "Unsupported conv node, " << conv_node->DebugString();
     return node;
@@ -125,57 +119,45 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
     delete[] trans_scale;
     return nullptr;
   }
-  if (GenTransParam(transform_node, kernel_nums, trans_scale, trans_bias) != lite::RET_OK) {
-    MS_LOG(DEBUG) << "cannot do fusion.";
-    delete[] trans_bias;
-    delete[] trans_scale;
-    return nullptr;
-  }
-  if (GenNewConvTensor(func_graph, conv_node, kernel_nums, trans_scale, trans_bias) != lite::RET_OK) {
-    MS_LOG(WARNING) << "generate a new weight tensor failed.";
-    delete[] trans_bias;
-    delete[] trans_scale;
-    return nullptr;
-  }
+  GenTransParam(transform_node, kernel_nums, trans_scale, trans_bias);
+  GenNewConvTensor(func_graph, conv_node, kernel_nums, trans_scale, trans_bias);
   delete[] trans_bias;
   delete[] trans_scale;
   pre_node->set_abstract(abstr);
   return pre_node;
 }
 
-int ConvTransformFusion::GenTransParam(const CNodePtr &transform_node, int kernel_nums, float *trans_scale,
-                                       float *trans_bias) const {
+void ConvTransformFusion::GenTransParam(const CNodePtr &transform_node, int kernel_nums, float *trans_scale,
+                                        float *trans_bias) const {
   MS_ASSERT(transform_node != nullptr);
   if (trans_scale == nullptr) {
     MS_LOG(ERROR) << "new transScale failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return lite::RET_NULL_PTR;
+    return;
   }
   if (trans_bias == nullptr) {
     MS_LOG(ERROR) << "new transBias failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return lite::RET_NULL_PTR;
+    return;
   }
   if (memset_s(trans_scale, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float)) != EOK) {
     MS_LOG(ERROR) << "memset transScale failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-    return lite::RET_ERROR;
+    return;
   }
   if (memset_s(trans_bias, kernel_nums * sizeof(float), 0, kernel_nums * sizeof(float)) != EOK) {
     MS_LOG(ERROR) << "memset transBias failed";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-    return lite::RET_ERROR;
+    return;
   }
 
-  return InitTransParam(transform_node, kernel_nums, trans_scale, trans_bias);
+  InitTransParam(transform_node, kernel_nums, trans_scale, trans_bias);
 }
 
-int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, int kernel_num,
-                                          const float *trans_scale, const float *trans_bias) const {
+void ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, int kernel_num,
+                                           const float *trans_scale, const float *trans_bias) const {
   MS_ASSERT(func_graph != nullptr && conv_node != nullptr);
   MS_ASSERT(trans_scale != nullptr && trans_bias != nullptr);
-  auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_NULL_PTR, "manager is nullptr.");
   AnfNodePtr conv_weight_node = nullptr;
   AnfNodePtr conv_bias_node = nullptr;
   if (conv_node->inputs().size() == kConvNoBiasLen) {
@@ -185,36 +167,32 @@ int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const 
     conv_bias_node = conv_node->input(kConvBiasIndex);
   } else {
     MS_LOG(ERROR) << "conv node:" << conv_node->DebugString() << "inputs size must 3 or 4";
-    return lite::RET_ERROR;
+    return;
   }
-  MS_CHECK_TRUE_RET(conv_weight_node != nullptr, lite::RET_ERROR);
   if (!conv_weight_node->isa<Parameter>()) {
     MS_LOG(ERROR) << "scale weight node not parameter node";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
-    return lite::RET_ERROR;
+    return;
   }
   if (conv_bias_node != nullptr && !conv_bias_node->isa<Parameter>()) {
     MS_LOG(ERROR) << "scale bias node not parameter node";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
-    return lite::RET_ERROR;
+    return;
   }
   auto conv_weight_param = conv_weight_node->cast<ParameterPtr>()->default_param();
   auto weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(conv_weight_param);
   if (kernel_num <= 0) {
     MS_LOG(ERROR) << "kernel num less than 0";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
-    return lite::RET_ERROR;
+    return;
   }
   auto new_weight_tensor = lite::CreateTensorInfo(weight_tensor->data_c(), weight_tensor->DataSize() * sizeof(float),
                                                   weight_tensor->shape(), weight_tensor->data_type());
   if (new_weight_tensor == nullptr) {
     MS_LOG(ERROR) << "create tensor info failed.";
-    return lite::RET_ERROR;
+    return;
   }
-  if (CalNewWeightTensor(conv_node, new_weight_tensor, kernel_num, trans_scale) != lite::RET_OK) {
-    MS_LOG(WARNING) << "generate a new weight tensor failed.";
-    return lite::RET_ERROR;
-  }
+  CalNewWeightTensor(conv_node, new_weight_tensor, kernel_num, trans_scale);
   float *bias_data = nullptr;
   // conv has bias,bias_flag true
   bool bias_flag = false;
@@ -227,65 +205,52 @@ int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const 
     bias_data = new (std::nothrow) float[kernel_num];
     if (bias_data == nullptr) {
       MS_LOG(ERROR) << "tensor_data is nullptr";
-      return lite::RET_ERROR;
+      return;
     }
     if (memset_s(bias_data, kernel_num * sizeof(float), 0, kernel_num * sizeof(float)) != EOK) {
       delete[] bias_data;
-      return lite::RET_ERROR;
+      return;
     }
   }
-  if (CalNewBiasTensor(bias_data, kernel_num, bias_flag, trans_scale, trans_bias) != lite::RET_OK) {
-    MS_LOG(ERROR) << "generate a new bias failed.";
-    if (!bias_flag) {
-      delete[] bias_data;
-    }
-    return lite::RET_ERROR;
-  }
+  CalNewBiasTensor(bias_data, kernel_num, bias_flag, trans_scale, trans_bias);
   if (!bias_flag) {
     auto bias_node = AddNewBiasNode(bias_data, func_graph, kernel_num, weight_tensor->data_type());
     delete[] bias_data;
-    bias_data = nullptr;
-    if (bias_node == nullptr) {
-      MS_LOG(ERROR) << "generate a new bias node failed.";
-      return lite::RET_ERROR;
-    }
     bias_node->set_name(conv_node->fullname_with_scope() + "_bias");
-    manager->AddEdge(conv_node, bias_node);
+    conv_node->add_input(bias_node);
   }
   auto new_weight_paramter = func_graph->add_parameter();
   if (new_weight_paramter == nullptr) {
     MS_LOG(ERROR) << "new_weight_paramter is nullptr";
-    return lite::RET_ERROR;
+    return;
   }
   new_weight_paramter->set_default_param(new_weight_tensor);
   new_weight_paramter->set_abstract(conv_weight_node->abstract());
   new_weight_paramter->set_name(conv_node->fullname_with_scope() + conv_weight_node->fullname_with_scope());
-  manager->SetEdge(conv_node, kConvWeightIndex, new_weight_paramter);
-  return lite::RET_OK;
+  conv_node->set_input(kConvWeightIndex, new_weight_paramter);
 }
 
-int ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const tensor::TensorPtr &weight_tensor,
-                                            int kernel_num, const float *trans_scale) const {
+void ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const tensor::TensorPtr &weight_tensor,
+                                             int kernel_num, const float *trans_scale) const {
   MS_ASSERT(conv_node != nullptr);
-  MS_ASSERT(weight_tensor != nullptr);
+  MS_ASSERT(weight_data != nullptr);
   MS_ASSERT(trans_scale != nullptr);
   if (weight_tensor->shape().size() > kInputSizeFour) {
     MS_LOG(ERROR) << "weight tensor shape error";
-    return lite::RET_ERROR;
+    return;
   }
   auto weight_shape_size = weight_tensor->DataSize();
-  MS_CHECK_TRUE_RET(weight_shape_size > 0, lite::RET_ERROR);
   auto tmp_weight_data = new (std::nothrow) float[weight_shape_size];
   if (tmp_weight_data == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-    return lite::RET_ERROR;
+    return;
   }
   auto data_size = weight_shape_size * sizeof(float);
   if (memset_s(tmp_weight_data, data_size, 0, data_size) != EOK) {
     MS_LOG(ERROR) << "memset newWeightData failed";
     delete[] tmp_weight_data;
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-    return lite::RET_ERROR;
+    return;
   }
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
   auto conv_prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
@@ -300,18 +265,16 @@ int ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const ten
     auto group = conv_primc->GetAttr(ops::kGroup) == nullptr ? 1 : conv_primc->get_group();
     GenerateNewWeightConv2DTranspose(tmp_weight_data, trans_scale, weight_tensor, group, kernel_num);
   }
-  auto ret = memcpy_s(weight_data, weight_tensor->Size(), tmp_weight_data, data_size);
+  auto ret = memcpy_s(weight_data, data_size, tmp_weight_data, data_size);
   delete[] tmp_weight_data;
   if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy error: " << ret;
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-    return lite::RET_ERROR;
   }
-  return lite::RET_OK;
 }
 
-int ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_num, bool bias_flag, const float *trans_scale,
-                                          const float *trans_bias) const {
+void ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_num, bool bias_flag, const float *trans_scale,
+                                           const float *trans_bias) {
   MS_ASSERT(bias_data != nullptr);
   MS_ASSERT(trans_bias != nullptr);
   MS_ASSERT(trans_scale != nullptr);
@@ -319,14 +282,13 @@ int ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_num, bool
     auto tmp_bias_data = new (std::nothrow) float[kernel_num];
     if (tmp_bias_data == nullptr) {
       MS_LOG(ERROR) << "tensor_data is nullptr";
-      lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-      return lite::RET_NULL_PTR;
+      return;
     }
     if (memset_s(tmp_bias_data, kernel_num * sizeof(float), 0, kernel_num * sizeof(float)) != EOK) {
       MS_LOG(ERROR) << "memset bias data failed";
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
       delete[] tmp_bias_data;
-      return lite::RET_MEMORY_FAILED;
+      return;
     }
     for (int i = 0; i < kernel_num; i++) {
       tmp_bias_data[i] = bias_data[i] * trans_scale[i] + trans_bias[i];
@@ -337,22 +299,20 @@ int ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_num, bool
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-      return lite::RET_MEMORY_FAILED;
+      return;
     }
   } else {
     if (memset_s(bias_data, kernel_num * sizeof(float), 0, kernel_num * sizeof(float)) != EOK) {
       MS_LOG(ERROR) << "memset bias data failed";
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-      return lite::RET_MEMORY_FAILED;
+      return;
     }
     auto ret = memcpy_s(bias_data, kernel_num * sizeof(float), trans_bias, kernel_num * sizeof(float));
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
-      return lite::RET_MEMORY_FAILED;
     }
   }
-  return lite::RET_OK;
 }
 
 bool ConvTransformFusion::IsVariableWeightConv(const CNodePtr &conv_node) const {

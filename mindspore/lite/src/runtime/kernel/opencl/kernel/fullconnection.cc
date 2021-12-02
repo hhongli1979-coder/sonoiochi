@@ -37,23 +37,23 @@ namespace mindspore::kernel {
 int FullConnectionOpenCLKernel::CheckSpecs() {
   if ((in_tensors_.size() != INPUT_TENSOR_SIZE_2 && in_tensors_.size() != INPUT_TENSOR_SIZE_3) ||
       out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
   auto param = reinterpret_cast<MatMulParameter *>(op_parameter_);
   if (param->a_transpose_) {
-    MS_LOG(WARNING) << "fullconnection only support a_transpose_=false yet.";
+    MS_LOG(ERROR) << "fullconnection only support a_transpose_=false yet.";
     return RET_ERROR;
   }
   auto out_gpu_info = GpuTensorInfo(out_tensors_[0]);
   if (out_gpu_info.H != 1 || out_gpu_info.W != 1) {
-    MS_LOG(WARNING) << "fullconnection only support 2d output shape or 4d output but H=W=1";
+    MS_LOG(ERROR) << "fullconnection only support 2d output shape or 4d output but H=W=1";
     return RET_ERROR;
   }
   // for fusion: ActivationType_TANH
   if (param->act_type_ != ActType_No && param->act_type_ != ActType_Relu && param->act_type_ != ActType_Relu6 &&
       static_cast<schema::ActivationType>(param->act_type_) != ActivationType_TANH) {
-    MS_LOG(WARNING) << "Unsupported activation type " << param->act_type_;
+    MS_LOG(ERROR) << "Unsupported activation type " << param->act_type_;
     return RET_ERROR;
   }
   N_ = out_gpu_info.N;
@@ -61,26 +61,26 @@ int FullConnectionOpenCLKernel::CheckSpecs() {
   auto intensor_shape = GpuTensorInfo(in_tensors_[0]);
   int input_nhw = intensor_shape.N * intensor_shape.H * intensor_shape.W;
   if (input_nhw < N_) {
-    MS_LOG(WARNING) << "Unsupported fullconnection shape";
+    MS_LOG(ERROR) << "Unsupported fullconnection shape";
   }
   if (!in_tensors_.at(kWeightIndex)->IsConst()) {
     weight_var_ = true;
     if (!param->b_transpose_) {
-      MS_LOG(WARNING) << "If fullconnection input weight is not constant, b_transpose_ should be true.";
+      MS_LOG(ERROR) << "If fullconnection input weight is not constant, b_transpose_ should be true.";
       return RET_ERROR;
     }
     if (in_tensors_.at(kWeightIndex)->shape().size() != DIMENSION_2D) {
-      MS_LOG(WARNING) << "If fullconnection input weight is not constant, it should be 2d.";
+      MS_LOG(ERROR) << "If fullconnection input weight is not constant, it should be 2d.";
       return RET_ERROR;
     }
     if (intensor_shape.C != in_tensors_.at(kWeightIndex)->shape()[1]) {
-      MS_LOG(WARNING)
+      MS_LOG(ERROR)
         << "If fullconnection input weight is not constant, input channel should equal to weight in_channel.";
       return RET_ERROR;
     }
   }
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && !in_tensors_.at(2)->IsConst()) {
-    MS_LOG(WARNING) << "FullConnection don't support non-constant bias yet.";
+    MS_LOG(ERROR) << "FullConnection don't support non-constant bias yet.";
     return RET_ERROR;
   }
   CI_remainder_ = input_nhw / N_;
@@ -152,7 +152,7 @@ int FullConnectionOpenCLKernel::InitFilter() {
   auto padWeightFp32 = reinterpret_cast<float *>(padWeight_);
   auto padWeightFp16 = reinterpret_cast<float16_t *>(padWeight_);
   memset(padWeight_, 0x00, nhw_remainder * intensor_shape.Slice * co4 * C4NUM * C4NUM * dtype_size);
-  void *src_data = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data() : stored_weight_;
+  void *src_data = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data_c() : stored_weight_;
   MS_ASSERT(src_data);
   auto originWeightFp32 = reinterpret_cast<float *>(src_data);
   auto originWeightFp16 = reinterpret_cast<float16_t *>(src_data);
@@ -228,7 +228,7 @@ int FullConnectionOpenCLKernel::InitBias() {
   }
   memset(bias_, 0x00, co4 * C4NUM * dtype_size);
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
-    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data() : stored_bias_;
+    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
     MS_ASSERT(src_data);
     if (in_tensors_[kBiasIndex]->data_type() == kNumberTypeFloat32 && enable_fp16_) {
       for (int i = 0; i < CO_; i++) {
@@ -260,7 +260,7 @@ void FullConnectionOpenCLKernel::SetGlobalLocal() {
 
 int FullConnectionOpenCLKernel::SetConstArgs() {
   if (!weight_var_) {
-    if (ocl_runtime_->SetKernelArg(kernel_, 2, padWeight_, true) != CL_SUCCESS) {
+    if (ocl_runtime_->SetKernelArg(kernel_, 2, padWeight_, lite::opencl::MemType::BUF) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
     }
@@ -319,16 +319,16 @@ int FullConnectionOpenCLKernel::StoreConstData() {
 int FullConnectionOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_count = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, in_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, out_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
   if (weight_var_) {
-    if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, in_tensors_[1]->data()) != CL_SUCCESS) {
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_count++, in_tensors_[1]->data_c()) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
     }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "nnacl/errorcode.h"
 #include "nnacl/fp32/rmsprop_fp32.h"
 #include "utils/ms_utils.h"
@@ -21,22 +20,17 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr size_t kCenteredRMSPropInputsNum = 9;
-constexpr size_t kRMSPropInputsNum = 5;
-}  // namespace
-
 template <typename T>
 void RMSPropCPUKernel<T>::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, T *moment, T *gradients,
                                                    float *learning_rate) {
   std::function<void(size_t, size_t)> task;
   if (dtype_ == kNumberTypeFloat32) {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
-      (void)RMSPropUnuseCenterFp32(variable, mean_square, moment, gradients, momentum_, learning_rate[0], decay_,
-                                   epsilon_, start, end);
+    task = [&](size_t start, size_t end) {
+      RMSPropUnuseCenterFp32(variable, mean_square, moment, gradients, momentum_, learning_rate[0], decay_, epsilon_,
+                             start, end);
     };
   } else {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+    task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
         moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
@@ -54,8 +48,8 @@ void RMSPropCPUKernel<T>::LaunchRMSPropUseCenter(T *variable, T *mean_square, T 
   std::function<void(size_t, size_t)> task;
   if (dtype_ == kNumberTypeFloat32) {
     task = [&](size_t start, size_t end) {
-      (void)RMSPropUseCenterFp32(variable, mean_square, moment, gradients, mean_gradients, momentum[0],
-                                 learning_rate[0], decay[0], epsilon[0], start, end);
+      RMSPropUseCenterFp32(variable, mean_square, moment, gradients, mean_gradients, momentum[0], learning_rate[0],
+                           decay[0], epsilon[0], start, end);
     };
   } else {
     task = [&](size_t start, size_t end) {
@@ -75,8 +69,6 @@ void RMSPropCPUKernel<T>::LaunchRMSPropUseCenter(T *variable, T *mean_square, T 
 
 template <typename T>
 void RMSPropCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto node_name = AnfAlgo::GetCNodeName(kernel_node);
   if (node_name == "ApplyCenteredRMSProp") {
     use_center_ = true;
@@ -96,9 +88,8 @@ void RMSPropCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename T>
 bool RMSPropCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                 const std::vector<kernel::AddressPtr> &) {
+                                 const std::vector<kernel::AddressPtr> &outputs) {
   if (!use_center_) {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRMSPropInputsNum, kernel_name_);
     float *variable = reinterpret_cast<float *>(inputs[0]->addr);
     float *mean_square = reinterpret_cast<float *>(inputs[1]->addr);
     float *moment = reinterpret_cast<float *>(inputs[2]->addr);
@@ -109,7 +100,6 @@ bool RMSPropCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, 
     MS_LOG(INFO) << "RMSPropCPUKernel lens:" << lens << " size_:" << size_;
     LaunchRMSPropUnuseCenter(variable, mean_square, moment, gradients, learning_rate);
   } else {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCenteredRMSPropInputsNum, kernel_name_);
     T *variable = reinterpret_cast<float *>(inputs[0]->addr);
     T *mean_gradients = reinterpret_cast<float *>(inputs[1]->addr);
     T *mean_square = reinterpret_cast<float *>(inputs[2]->addr);

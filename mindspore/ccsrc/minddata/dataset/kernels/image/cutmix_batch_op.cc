@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/kernels/image/cutmix_batch_op.h"
-
-#include <limits>
 #include <string>
 #include <utility>
-
 #include "minddata/dataset/core/cv_tensor.h"
-#include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/kernels/image/cutmix_batch_op.h"
+#include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
 
@@ -32,11 +29,11 @@ namespace dataset {
 constexpr size_t kMinLabelShapeSize = 2;
 constexpr size_t kMaxLabelShapeSize = 3;
 constexpr size_t kExpectedImageShapeSize = 4;
-constexpr size_t kDimensionOne = 1;
-constexpr size_t kDimensionTwo = 2;
-constexpr size_t kDimensionThree = 3;
-constexpr int64_t kValueOne = 1;
-constexpr int64_t kValueThree = 3;
+constexpr size_t dimension_one = 1;
+constexpr size_t dimension_two = 2;
+constexpr size_t dimension_three = 3;
+constexpr int64_t value_one = 1;
+constexpr int64_t value_three = 3;
 
 CutMixBatchOp::CutMixBatchOp(ImageBatchFormat image_batch_format, float alpha, float prob)
     : image_batch_format_(image_batch_format), alpha_(alpha), prob_(prob) {
@@ -63,9 +60,7 @@ void CutMixBatchOp::GetCropBox(int height, int width, float lam, int *x, int *y,
 
 Status CutMixBatchOp::ValidateCutMixBatch(const TensorRow &input) {
   if (input.size() < kMinLabelShapeSize) {
-    RETURN_STATUS_UNEXPECTED(
-      "CutMixBatch: invalid input, size of input should be 2 (including image and label), but got: " +
-      std::to_string(input.size()));
+    RETURN_STATUS_UNEXPECTED("CutMixBatch: invalid input, both image and label columns are required.");
   }
   std::vector<int64_t> image_shape = input.at(0)->shape().AsVector();
   std::vector<int64_t> label_shape = input.at(1)->shape().AsVector();
@@ -73,33 +68,26 @@ Status CutMixBatchOp::ValidateCutMixBatch(const TensorRow &input) {
   // Check inputs
   if (image_shape.size() != kExpectedImageShapeSize || image_shape[0] != label_shape[0]) {
     RETURN_STATUS_UNEXPECTED(
-      "CutMixBatch: please make sure images are <H,W,C> or <C,H,W> format, and batched before calling CutMixBatch.");
+      "CutMixBatch: please make sure images are HWC or CHW "
+      "and batched before calling CutMixBatch.");
   }
   if (!input.at(1)->type().IsInt()) {
-    RETURN_STATUS_UNEXPECTED(
-      "CutMixBatch: Wrong labels type. The second column (labels) must only include int types, but got:" +
-      input.at(1)->type().ToString());
+    RETURN_STATUS_UNEXPECTED("CutMixBatch: Wrong labels type. The second column (labels) must only include int types.");
   }
   if (label_shape.size() != kMinLabelShapeSize && label_shape.size() != kMaxLabelShapeSize) {
     RETURN_STATUS_UNEXPECTED(
       "CutMixBatch: wrong labels shape. "
       "The second column (labels) must have a shape of NC or NLC where N is the batch size, "
       "L is the number of labels in each row, and C is the number of classes. "
-      "labels must be in one-hot format and in a batch, but got rank: " +
-      std::to_string(label_shape.size()));
+      "labels must be in one-hot format and in a batch.");
   }
-  std::string shape_info = "(";
-  for (auto i : image_shape) {
-    shape_info = shape_info + std::to_string(i) + ", ";
-  }
-  shape_info.replace(shape_info.end() - 1, shape_info.end(), ")");
-  if ((image_shape[kDimensionOne] != kValueOne && image_shape[kDimensionOne] != kValueThree) &&
+  if ((image_shape[dimension_one] != value_one && image_shape[dimension_one] != value_three) &&
       image_batch_format_ == ImageBatchFormat::kNCHW) {
-    RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the <N,C,H,W> format, got shape: " + shape_info);
+    RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the NCHW format.");
   }
-  if ((image_shape[kDimensionThree] != kValueOne && image_shape[kDimensionThree] != kValueThree) &&
+  if ((image_shape[dimension_three] != value_one && image_shape[dimension_three] != value_three) &&
       image_batch_format_ == ImageBatchFormat::kNHWC) {
-    RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the <N,H,W,C> format, got shape: " + shape_info);
+    RETURN_STATUS_UNEXPECTED("CutMixBatch: image doesn't match the NHWC format.");
   }
 
   return Status::OK();
@@ -116,22 +104,22 @@ Status CutMixBatchOp::ComputeImage(const TensorRow &input, const int64_t rand_in
 
   RETURN_IF_NOT_OK(input.at(0)->StartAddrOfIndex({rand_indx_i, 0, 0, 0}, &start_addr_of_index, &remaining));
   RETURN_IF_NOT_OK(Tensor::CreateFromMemory(
-    TensorShape({image_shape[kDimensionOne], image_shape[kDimensionTwo], image_shape[kDimensionThree]}),
+    TensorShape({image_shape[dimension_one], image_shape[dimension_two], image_shape[dimension_three]}),
     input.at(0)->type(), start_addr_of_index, &rand_image));
 
   // Compute image
   if (image_batch_format_ == ImageBatchFormat::kNHWC) {
     // NHWC Format
-    GetCropBox(static_cast<int32_t>(image_shape[kDimensionOne]), static_cast<int32_t>(image_shape[kDimensionTwo]), lam,
+    GetCropBox(static_cast<int32_t>(image_shape[dimension_one]), static_cast<int32_t>(image_shape[dimension_two]), lam,
                &x, &y, &crop_width, &crop_height);
     std::shared_ptr<Tensor> cropped;
     RETURN_IF_NOT_OK(Crop(rand_image, &cropped, x, y, crop_width, crop_height));
     RETURN_IF_NOT_OK(MaskWithTensor(cropped, image_i, x, y, crop_width, crop_height, ImageFormat::HWC));
-    *label_lam = kValueOne - (crop_width * crop_height /
-                              static_cast<float>(image_shape[kDimensionOne] * image_shape[kDimensionTwo]));
+    *label_lam = value_one - (crop_width * crop_height /
+                              static_cast<float>(image_shape[dimension_one] * image_shape[dimension_two]));
   } else {
     // NCHW Format
-    GetCropBox(static_cast<int32_t>(image_shape[kDimensionTwo]), static_cast<int32_t>(image_shape[kDimensionThree]),
+    GetCropBox(static_cast<int32_t>(image_shape[dimension_two]), static_cast<int32_t>(image_shape[dimension_three]),
                lam, &x, &y, &crop_width, &crop_height);
     std::vector<std::shared_ptr<Tensor>> channels;          // A vector holding channels of the CHW image
     std::vector<std::shared_ptr<Tensor>> cropped_channels;  // A vector holding the channels of the cropped CHW
@@ -147,8 +135,8 @@ Status CutMixBatchOp::ComputeImage(const TensorRow &input, const int64_t rand_in
     RETURN_IF_NOT_OK(TensorVectorToBatchTensor(cropped_channels, &cropped));
 
     RETURN_IF_NOT_OK(MaskWithTensor(cropped, image_i, x, y, crop_width, crop_height, ImageFormat::CHW));
-    *label_lam = kValueOne - (crop_width * crop_height /
-                              static_cast<float>(image_shape[kDimensionTwo] * image_shape[kDimensionThree]));
+    *label_lam = value_one - (crop_width * crop_height /
+                              static_cast<float>(image_shape[dimension_two] * image_shape[dimension_three]));
   }
 
   return Status::OK();
@@ -196,9 +184,8 @@ Status CutMixBatchOp::Compute(const TensorRow &input, TensorRow *output) {
 
   // Calculate random labels
   std::vector<int64_t> rand_indx;
-  CHECK_FAIL_RETURN_UNEXPECTED(
-    images.size() <= static_cast<size_t>(std::numeric_limits<int64_t>::max()),
-    "The size of \"images\" must not be more than \"INT64_MAX\", but got: " + std::to_string(images.size()));
+  CHECK_FAIL_RETURN_UNEXPECTED(images.size() <= static_cast<size_t>(std::numeric_limits<int64_t>::max()),
+                               "The size of \"images\" must not be more than \"INT64_MAX\".");
   for (int64_t idx = 0; idx < static_cast<int64_t>(images.size()); idx++) rand_indx.push_back(idx);
   std::shuffle(rand_indx.begin(), rand_indx.end(), rnd_);
   std::gamma_distribution<float> gamma_distribution(alpha_, 1);
@@ -207,8 +194,8 @@ Status CutMixBatchOp::Compute(const TensorRow &input, TensorRow *output) {
   // Tensor holding the output labels
   std::shared_ptr<Tensor> out_labels;
   RETURN_IF_NOT_OK(TypeCast(std::move(input.at(1)), &out_labels, DataType(DataType::DE_FLOAT32)));
-  int64_t row_labels = label_shape.size() == kValueThree ? label_shape[kDimensionOne] : kValueOne;
-  int64_t num_classes = label_shape.size() == kValueThree ? label_shape[kDimensionTwo] : label_shape[kDimensionOne];
+  int64_t row_labels = label_shape.size() == value_three ? label_shape[dimension_one] : value_one;
+  int64_t num_classes = label_shape.size() == value_three ? label_shape[dimension_two] : label_shape[dimension_one];
 
   // Compute labels and images
   for (size_t i = 0; i < static_cast<size_t>(image_shape[0]); i++) {
@@ -217,9 +204,6 @@ Status CutMixBatchOp::Compute(const TensorRow &input, TensorRow *output) {
     // then x = x1 / (x1+x2) is a random variable from Beta(a1, a2)
     float x1 = gamma_distribution(rnd_);
     float x2 = gamma_distribution(rnd_);
-    CHECK_FAIL_RETURN_UNEXPECTED((std::numeric_limits<float_t>::max() - x1) > x2,
-                                 "CutMixBatchOp: gamma_distribution x1 and x2 are too large, got x1: " +
-                                   std::to_string(x1) + ", x2:" + std::to_string(x2));
     float lam = x1 / (x1 + x2);
     double random_number = uniform_distribution(rnd_);
     if (random_number < prob_) {

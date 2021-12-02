@@ -24,8 +24,7 @@
 #endif
 #include "utils/log_adapter.h"
 
-#define KEY_LEN 32
-#define SALT_LEN 32
+#define KEK_KEY_LEN 32
 #define ITERATION 10000
 
 namespace mindspore {
@@ -48,8 +47,8 @@ class PrivateKey {
   ~PrivateKey();
   int Exchange(PublicKey *peerPublicKey, int key_len, const unsigned char *salt, int salt_len,
                unsigned char *exchangeKey);
-  int GetPrivateBytes(size_t *len, unsigned char *priKeyBytes) const;
-  int GetPublicBytes(size_t *len, unsigned char *pubKeyBytes) const;
+  int GetPrivateBytes(size_t *len, unsigned char *priKeyBytes);
+  int GetPublicBytes(size_t *len, unsigned char *pubKeyBytes);
   EVP_PKEY *evpPrivKey;
 };
 #endif
@@ -58,8 +57,8 @@ class KeyAgreement {
  public:
   static PrivateKey *GeneratePrivKey();
   static PublicKey *GeneratePubKey(PrivateKey *privKey);
-  static PrivateKey *FromPrivateBytes(const unsigned char *data, size_t len);
-  static PublicKey *FromPublicBytes(const unsigned char *data, size_t len);
+  static PrivateKey *FromPrivateBytes(unsigned char *data, int len);
+  static PublicKey *FromPublicBytes(unsigned char *data, int len);
   static int ComputeSharedKey(PrivateKey *privKey, PublicKey *peerPublicKey, int key_len, const unsigned char *salt,
                               int salt_len, unsigned char *exchangeKey);
 };

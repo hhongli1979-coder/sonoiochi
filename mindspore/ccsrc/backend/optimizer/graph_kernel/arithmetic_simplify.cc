@@ -87,7 +87,8 @@ class PatternTree {
 
  protected:
   // set attributes for certain pattern node if needed;
-  virtual std::unordered_map<PatternNodePtr, graphkernel::DAttrs> SetAttributes(const graphkernel::NodePtr &) {
+  virtual std::unordered_map<PatternNodePtr, graphkernel::DAttrs> SetAttributes(
+    const graphkernel::NodePtr &origin_root) {
     auto right_pattern = std::make_shared<PatternNodePtrList>();
     DfsTraverse(right_pattern, rhs_root_);
     std::unordered_map<PatternNodePtr, graphkernel::DAttrs> attrs_map;
@@ -388,12 +389,12 @@ class ExtraReduce1PatternTree : public PatternTree {
       auto second_axis = GetValue<std::vector<int64_t>>(origin_root->attrs().find("axis")->second);
       std::set<int64_t> st(first_axis.begin(), first_axis.end());
       std::unordered_map<int64_t, int64_t> mp;
-      int64_t shift = 0;
-      for (int64_t n = 0; n < SizeToLong(first_reduce->inputs()[0]->shape.size()); n++) {
+      size_t shift = 0;
+      for (size_t n = 0; n < first_reduce->inputs()[0]->shape.size(); n++) {
         if (st.find(n) != st.end()) {
           shift++;
         } else {
-          mp[n - shift] = n;
+          mp[SizeToLong(n - shift)] = n;
         }
       }
       std::for_each(first_axis.begin(), first_axis.end(), [&axis_set](auto &i) { axis_set.insert(i); });
@@ -525,10 +526,7 @@ static std::vector<Expression> expressions = {
   // reduce2
   {58, "ReduceSum(Neg(A))=Neg(ReduceSum(A))", EXPR_PATTERN(ExtraReduce2PatternTree)},
   {59, "ReduceSum(RealDiv(A,const1))=RealDiv(ReduceSum(A),const1)", EXPR_PATTERN(ExtraReduce2PatternTree)},
-  {60, "ReduceSum(Mul(A,const1))=Mul(ReduceSum(A),const1)", EXPR_PATTERN(ExtraReduce2PatternTree)},
-  {61, "CReal(Complex(A,B))=A", EXPR_PATTERN(PatternTree)},
-  {62, "CImag(Complex(A,B))=B", EXPR_PATTERN(PatternTree)},
-};
+  {60, "ReduceSum(Mul(A,const1))=Mul(ReduceSum(A),const1)", EXPR_PATTERN(ExtraReduce2PatternTree)}};
 
 std::unordered_map<std::string, std::vector<PatternTreePtr>> GetExpressions() {
   const auto &flags = context::GraphKernelFlags::GetInstance();
@@ -572,8 +570,7 @@ bool ArithmeticSimplify::DoArithmeticTrans(const graphkernel::LiteGraphPtr &lite
         // match a pattern;if return is empty,then fails to match
         matched_nodes = p->MatchGraph(*iter, para_to_ref, const_to_ref);
         if (!matched_nodes.empty()) {
-          auto right_root_type = PatternNodeType(p->rhs_root()->op());
-          if (right_root_type == graphkernel::NType::Primitive && OutsideRely(matched_nodes, *iter)) {
+          if (OutsideRely(matched_nodes, *iter)) {
             continue;
           }
           // if no outside rely,then this is a successful match

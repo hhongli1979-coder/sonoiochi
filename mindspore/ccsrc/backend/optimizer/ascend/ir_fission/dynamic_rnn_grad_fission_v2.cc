@@ -465,20 +465,6 @@ AnfNodePtr CreateDwReduceSum(const FuncGraphPtr &func_graph, const CNodePtr &dyn
   return reduce_sum;
 }
 
-AnfNodePtr CreateDwReshape(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode,
-                           const AnfNodePtr &batch_matmul) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  // Create node
-  std::vector<AnfNodePtr> reshape_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReshape->name())),
-                                            batch_matmul};
-  auto reshape = func_graph->NewCNode(reshape_inputs);
-  // Set infer data type and shape
-  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(dynamic_rnn_grad_cnode, 0)},
-                                      {AnfAlgo::GetOutputInferShape(dynamic_rnn_grad_cnode, 0)}, reshape.get());
-  AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reshape);
-  return reshape;
-}
-
 AnfNodePtr CreateValueNode(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode) {
   auto origin_input7 = dynamic_rnn_grad_cnode->input(kIndex8);
   auto origin_input7_shape = AnfAlgo::GetOutputInferShape(origin_input7, 0);
@@ -558,16 +544,15 @@ const AnfNodePtr DynamicRnnGradFissionV2::Process(const FuncGraphPtr &func_graph
   std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   if (t_size != 1) {
     auto dw_reduce_sum = CreateDwReduceSum(func_graph, dynamic_rnn_grad_cnode, batch_matmul);
-    (void)make_tuple_inputs.emplace_back(dw_reduce_sum);
+    make_tuple_inputs.emplace_back(dw_reduce_sum);
   } else {
-    auto dw_reshape = CreateDwReshape(func_graph, dynamic_rnn_grad_cnode, batch_matmul);
-    (void)make_tuple_inputs.emplace_back(dw_reshape);
+    make_tuple_inputs.emplace_back(batch_matmul);
   }
 
   auto value_node = CreateValueNode(func_graph, dynamic_rnn_grad_cnode);
   // create reduce_sum_2
   auto db_reduce_sum = CreateDbReduceSum(func_graph, dynamic_rnn_grad_cnode, lstm_input_grad, value_node);
-  (void)make_tuple_inputs.emplace_back(db_reduce_sum);
+  make_tuple_inputs.emplace_back(db_reduce_sum);
   make_tuple_inputs.insert(make_tuple_inputs.end(), new_outputs.begin(), new_outputs.end());
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
   return make_tuple;

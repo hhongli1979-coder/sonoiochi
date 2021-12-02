@@ -15,10 +15,8 @@
 """
 log module
 """
-import warnings
 import sys
 import os
-import re
 import stat
 import time
 import logging
@@ -51,19 +49,18 @@ _logger_def_level = '2'
 
 # Log level name and level mapping
 _name_to_level = {
-    'DEBUG': 10,
-    'INFO': 20,
-    'WARNING': 30,
     'ERROR': 40,
+    'WARNING': 30,
+    'INFO': 20,
+    'DEBUG': 10,
 }
 
 # GLog level and level name
 _gloglevel_to_name = {
-    '0': 'DEBUG',
-    '1': 'INFO',
-    '2': 'WARNING',
     '3': 'ERROR',
-    '4': 'ERROR',
+    '2': 'WARNING',
+    '1': 'INFO',
+    '0': 'DEBUG',
 }
 
 # The mapping of logger configurations to glog configurations
@@ -213,11 +210,6 @@ def error(msg, *args, **kwargs):
     _get_logger().error(msg, *args, **kwargs)
 
 
-def exception(msg, *args, **kwargs):
-    """Log a message with severity 'EXCEPTION' on the MindSpore logger."""
-    _get_logger().exception(msg, *args, **kwargs)
-
-
 def warning(msg, *args, **kwargs):
     """Log a message with severity 'WARNING' on the MindSpore logger."""
     _get_logger().warning(msg, *args, **kwargs)
@@ -228,15 +220,13 @@ def get_level():
     Get the logger level.
 
     Returns:
-        str, the Log level includes 4(EXCEPTION), 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
+        str, the Log level includes 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).
 
     Examples:
         >>> import os
         >>> os.environ['GLOG_v'] = '0'
         >>> from mindspore import log as logger
-        >>> level = logger.get_level()
-        >>> print(level)
-        '0'
+        >>> logger.get_level()
     """
     # level and glog level mapping dictionary
     level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))
@@ -270,41 +260,6 @@ def _get_env_config():
         if value:
             config_dict[key] = value.strip()
     return config_dict
-
-
-def _check_directory_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
-    """Check whether directory is legitimate."""
-    if not isinstance(target, str):
-        raise ValueError("Args directory {} must be string, please check it".format(target))
-    if reg is None:
-        reg = r"^[\/0-9a-zA-Z\_\-\.\:\\]+$"
-    if re.match(reg, target, flag) is None:
-        prim_name = f'in `{prim_name}`' if prim_name else ""
-        raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
-            target, prim_name, reg, flag))
-
-
-def _make_directory(path: str):
-
-    """Make directory."""
-    if path is None or not isinstance(path, str) or path.strip() == "":
-        raise TypeError("Input path '{}' is invalid type".format(path))
-
-    path = os.path.realpath(path)
-    _check_directory_by_regular(path)
-    if os.path.exists(path):
-        real_path = path
-    else:
-        try:
-            permissions = os.R_OK | os.W_OK | os.X_OK
-            os.umask(permissions << 3 | permissions)
-            mode = permissions << 6
-            os.makedirs(path, mode=mode, exist_ok=True)
-            real_path = path
-        except PermissionError:
-            raise TypeError("No write permission on the directory `{path}`.")
-    return real_path
-
 
 def _verify_config(kwargs):
 
@@ -347,7 +302,9 @@ def _verify_config(kwargs):
         if console == _std_off and file_path is not None:
             file_real_path = os.path.realpath(file_path)
             if not os.path.exists(file_real_path):
-                _make_directory(file_real_path)
+                raise ValueError(f'The file path does not exist.'
+                                 f'{_confmap_dict["filepath"]}:{file_path}')
+
         # Check the input value of maxBytes
         max_bytes = kwargs.get('maxBytes', None)
         if console == _std_off and max_bytes is not None:
@@ -375,8 +332,7 @@ def _verify_level(level):
     # Check the value of input level
     if level_name not in _name_to_level:
         raise ValueError(f'Incorrect log level:{level}, Please check the configuration of GLOG_v or '
-                         'GLOG_stderrthreshold, desired log level: 4-EXCEPTION, 3-ERROR, 2-WARNING, '
-                         '1-INFO, 0-DEBUG')
+                         f'GLOG_stderrthreshold, desired log level :{_gloglevel_to_name}')
 
 
 def get_log_config():
@@ -395,10 +351,7 @@ def get_log_config():
         >>> os.environ['logger_backupCount'] = '10'
         >>> os.environ['GLOG_stderrthreshold'] = '2'
         >>> from mindspore import log as logger
-        >>> config= logger.get_log_config()
-        >>> print(config)
-        {'GLOG_v': '1', 'GLOG_logtostderr': '0', 'GLOG_log_dir': '/var/log',
-         'logger_maxBytes': '5242880', 'logger_backupCount': '10', 'GLOG_stderrthreshold': '2'}
+        >>> logger.get_log_config()
     """
     logger = _get_logger()
     handler = logger.handlers[0]
@@ -487,8 +440,8 @@ def _get_rank_id():
     gpu_rank_id = os.getenv('OMPI_COMM_WORLD_RANK')
     rank = '0'
     if rank_id and gpu_rank_id:
-        warnings.warn("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
-                      "we will use RANK_ID to get rank id by default.")
+        logger.warning("Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,"
+                       "RANK_ID will be used.")
     if rank_id:
         rank = rank_id
     elif gpu_rank_id:

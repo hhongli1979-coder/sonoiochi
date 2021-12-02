@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,13 +30,7 @@ template <typename T>
 class MirrorPadGpuFwdKernel : public GpuKernel {
  public:
   MirrorPadGpuFwdKernel()
-      : num_input_(0),
-        num_paddings_(0),
-        mode_(0),
-        is_null_input_(false),
-        input_size_(1),
-        output_size_(1),
-        workspace_size_(0) {}
+      : num_input_(0), num_paddings_(0), mode_(0), input_size_(1), output_size_(1), workspace_size_(0) {}
   ~MirrorPadGpuFwdKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -45,9 +39,6 @@ class MirrorPadGpuFwdKernel : public GpuKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
     T *input = GetDeviceAddress<T>(inputs, 0);
     int64_t *paddings = GetDeviceAddress<int64_t>(inputs, 1);
     T *output = GetDeviceAddress<T>(outputs, 0);
@@ -72,9 +63,7 @@ class MirrorPadGpuFwdKernel : public GpuKernel {
       MS_LOG(ERROR) << "Output number is " << output_num << ", but Pad needs 1 output.";
       return false;
     }
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    string mode = GetValue<string>(prim->GetAttr("mode"));
+    string mode = GetValue<string>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("mode"));
     if (mode == "REFLECT") {
       mode_ = 0;  // reflected mirroring
     } else {
@@ -82,26 +71,14 @@ class MirrorPadGpuFwdKernel : public GpuKernel {
     }
 
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(padding_shape) || CHECK_NULL_INPUT(output_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'MirrorPadGpuKernel', input or output is null.";
-      InitSizeLists();
-      return true;
-    }
-    // shape adjustment -> from 2d/3d to 4d to standardize
+    // shape adjustement -> from 2d/3d to 4d to standardize
     if (input_shape.size() == 4) {
     } else if (input_shape.size() == 3) {
       auto it = input_shape.begin();
-      (void)input_shape.insert(it, 1);  // batch padding
+      input_shape.insert(it, 1);  // batch padding
     } else if (input_shape.size() == 2) {
       auto it = input_shape.begin();
-      (void)input_shape.insert(it, 2, 1);  // channel padding
-    }
-    if (input_shape.size() < 4) {
-      MS_LOG(EXCEPTION) << "For 'MirrorPadGpuKernel', the rank of input should be greater than or equal to 4, "
-                        << "but got the rank of input: " << input_shape.size();
+      input_shape.insert(it, 2, 1);  // channel padding
     }
 
     for (auto in_shape : input_shape) {
@@ -110,16 +87,12 @@ class MirrorPadGpuFwdKernel : public GpuKernel {
     }
     num_input_ = input_size_;
     input_size_ *= sizeof(T);
-
+    auto padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     num_paddings_ = padding_shape[0];
     input_size_ += 2 * num_paddings_ * sizeof(int64_t);
 
     output_size_ = sizeof(T);
-
-    if (output_shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "For 'MirrorPadGpuKernel', the rank of output should be greater than or equal to 2, "
-                        << "but got the rank of output: " << output_shape.size();
-    }
+    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     for (auto x : output_shape) {
       output_size_ *= x;
       output_shape_.push_back(x);
@@ -155,7 +128,6 @@ class MirrorPadGpuFwdKernel : public GpuKernel {
   size_t num_input_;
   int num_paddings_;
   int mode_;
-  bool is_null_input_;
   std::vector<int> input_shape_;   // dims of the input data
   std::vector<int> output_shape_;  // dims of the output data
   // default

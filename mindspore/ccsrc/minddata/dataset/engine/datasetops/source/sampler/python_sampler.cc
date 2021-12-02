@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "minddata/dataset/engine/datasetops/source/sampler/python_sampler.h"
 
-#include <utility>
+#include <memory>
 
 namespace mindspore {
 namespace dataset {
@@ -27,7 +26,6 @@ PythonSamplerRT::PythonSamplerRT(int64_t num_samples, py::object py_sampler_inst
       py_sampler_instance(std::move(py_sampler_instance)) {}
 
 Status PythonSamplerRT::GetNextSample(TensorRow *out) {
-  RETURN_UNEXPECTED_IF_NULL(out);
   if (need_to_reset_) {
     (*out) = TensorRow(TensorRow::kFlagEOE);
   } else {

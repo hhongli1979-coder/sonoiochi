@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#include "utils/file_utils.h"
+#include "debug/common.h"
 #include "proto/example.pb.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
@@ -43,9 +43,9 @@ namespace dataset {
 const int64_t kTFRecordFileLimit = 0x140000000;
 
 bool TFReaderOp::ValidateFirstRowCrc(const std::string &filename) {
-  auto realpath = FileUtils::GetRealPath(filename.data());
+  auto realpath = Common::GetRealPath(filename);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << filename;
+    MS_LOG(ERROR) << "Get real path failed, path=" << filename;
     return false;
   }
 
@@ -167,9 +167,7 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
     }
     std::string file_list = ss.str();
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, TFRecordDataset API can't read the data file (interface mismatch or no data under the file). "
-      "Check file path." +
-      file_list);
+      "Invalid data, data file may not be suitable to read with TFRecordDataset API. Check file path." + file_list);
   }
   return Status::OK();
 }
@@ -271,10 +269,10 @@ Status TFReaderOp::FillIOBlockNoShuffle() {
 
 // Reads a tf_file file and loads the data into multiple TensorRows.
 Status TFReaderOp::LoadFile(const std::string &filename, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
-  auto realpath = FileUtils::GetRealPath(filename.data());
+  auto realpath = Common::GetRealPath(filename);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << filename;
-    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + filename);
+    MS_LOG(ERROR) << "Get real path failed, path=" << filename;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + filename);
   }
 
   std::ifstream reader;
@@ -453,7 +451,7 @@ Status TFReaderOp::LoadBytesList(const ColDescriptor &current_col, const dataeng
       pad_size = new_pad_size;
     } else {
       if (cur_shape.known() && cur_shape.NumOfElements() != max_size) {
-        std::string err_msg = "Invalid data, shape in schema's column '" + current_col.Name() + "' is incorrect." +
+        std::string err_msg = "Shape in schema's column '" + current_col.Name() + "' is incorrect." +
                               "\nshape received: " + cur_shape.ToString() +
                               "\ntotal elements in shape received: " + std::to_string(cur_shape.NumOfElements()) +
                               "\nexpected total elements in shape: " + std::to_string(max_size);
@@ -555,10 +553,10 @@ Status TFReaderOp::LoadIntList(const ColDescriptor &current_col, const dataengin
 }
 
 Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::string> columns_to_load) {
-  auto realpath = FileUtils::GetRealPath(tf_file.data());
+  auto realpath = Common::GetRealPath(tf_file);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << tf_file;
-    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + tf_file);
+    MS_LOG(ERROR) << "Get real path failed, path=" << tf_file;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + tf_file);
   }
 
   std::ifstream reader;
@@ -630,7 +628,6 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
 
 Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std::string> &filenames, int64_t threads,
                                   bool estimate) {
-  RETURN_UNEXPECTED_IF_NULL(out_total_rows);
   try {
     if (threads > filenames.size()) {
       threads = filenames.size();
@@ -638,9 +635,6 @@ Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std
 
     std::vector<std::future<int64_t>> async_results;
 
-    if (threads == 0) {
-      RETURN_STATUS_UNEXPECTED("Invalid data, the threads of TFReader should be greater than zero, but got zero.");
-    }
     int64_t chunk_size = filenames.size() / threads;
     int64_t remainder = filenames.size() % threads;
 
@@ -688,9 +682,9 @@ Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std
 int64_t TFReaderOp::CountTotalRowsSectioned(const std::vector<std::string> &filenames, int64_t begin, int64_t end) {
   int64_t rows_read = 0;
   for (int i = begin; i < end; i++) {
-    auto realpath = FileUtils::GetRealPath(filenames[i].data());
+    auto realpath = Common::GetRealPath(filenames[i]);
     if (!realpath.has_value()) {
-      MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << filenames[i];
+      MS_LOG(ERROR) << "Get real path failed, path=" << filenames[i];
       continue;
     }
 

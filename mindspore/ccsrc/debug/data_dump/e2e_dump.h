@@ -35,10 +35,7 @@ class E2eDump {
  public:
   E2eDump() = default;
   ~E2eDump() = default;
-  static void DumpSetup(const session::KernelGraph *graph);
-
-  static void UpdateIterGPUDump();
-
+  static void DumpSetup(const session::KernelGraph *graph, uint32_t rank_id);
   static void DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger = nullptr);
 
   static bool DumpParametersAndConstData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger);
@@ -56,6 +53,10 @@ class E2eDump {
                              std::string *kernel_name, const Debugger *debugger);
 
   static bool DumpDirExists(const std::string &dump_path);
+
+  static bool MoveDumpFiles(const std::string &first_dir, const std::string &second_dir);
+
+  static bool DeleteDirContents(const std::string &dir_path);
 
  private:
   static void DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
@@ -76,9 +77,6 @@ class E2eDump {
   static bool IsDeviceTargetGPU();
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, std::map<std::string, size_t> *const_map, const Debugger *debugger);
-
-  static void UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_mode);
-
   inline static unsigned int starting_graph_id = INT32_MAX;
 };
 }  // namespace mindspore

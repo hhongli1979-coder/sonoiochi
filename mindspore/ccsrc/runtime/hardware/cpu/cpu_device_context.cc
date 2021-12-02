@@ -30,22 +30,12 @@
 #include "backend/optimizer/pass/replace_node_by_proxy.h"
 #include "backend/optimizer/pass/erase_visit_attr.h"
 #include "profiler/device/cpu/cpu_profiling.h"
-#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
-#endif
-#ifdef PLATFORM_86
-#include <pmmintrin.h>
-#endif
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 using mindspore::kernel::KernelBuildInfo;
-
-#ifdef PLATFORM_86
-// Whether need set the flush zero mode in the kernel launch.
-static bool flush_zero_mode_enable{false};
-#endif
 
 void CPUDeviceContext::Initialize() {
   if (initialized_) {
@@ -60,7 +50,7 @@ void CPUDeviceContext::Initialize() {
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
-  json_parser.CopyDumpJsonToDir(rank_id);
+  json_parser.CopyJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
 #endif
 
@@ -122,7 +112,6 @@ void CPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
 }
 
 void CPUDeviceContext::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOpCPU>("insert_format_transform_op_cpu"));
@@ -192,14 +181,6 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
       MS_LOG(EXCEPTION) << "Build cpu operator[" << node->fullname_with_scope() << "] failed";
     }
 
-#ifdef PLATFORM_86
-    // Some CPU kernels need set the flush zero mode to improve performance.
-    if (!flush_zero_mode_enable &&
-        (kOpNeedSetFlushZeroModeList.find(kernel_name) != kOpNeedSetFlushZeroModeList.end())) {
-      flush_zero_mode_enable = true;
-    }
-#endif
-
     cpu_kernel->Init(node);
     AnfAlgo::SetKernelMod(cpu_kernel, node.get());
   }
@@ -207,7 +188,6 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 
 namespace {
 void ProcessCast(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast_cpu"));
@@ -220,7 +200,6 @@ void ProcessCast(const KernelGraphPtr &graph) {
 }  // namespace
 
 void CPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
   ProcessCast(graph);
 
   // Remove reorder after PS feature finish adapting push/pull in auto_monad.
@@ -241,26 +220,18 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   auto cpu_kernel_mod = dynamic_cast<kernel::CPUKernel *>(kernel_mod);
   MS_EXCEPTION_IF_NULL(cpu_kernel_mod);
 
-#ifdef PLATFORM_86
-  // Some CPU kernels need set the flush zero mode to improve performance.
-  if (flush_zero_mode_enable) {
-    _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
-    _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-  }
-#endif
-
   // Some CPU kernels can't initialize kernel and launch kernel in different thread, so reinitialize the kernels before
   // launch.
   if (kOpNotSupportMultiThreadExecList.find(AnfAlgo::GetCNodeName(kernel)) != kOpNotSupportMultiThreadExecList.end()) {
     cpu_kernel_mod->InitKernel(kernel);
   }
-#ifndef ENABLE_SECURITY
+
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag()) {
     return LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
-#endif
+
   return DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
 }
 

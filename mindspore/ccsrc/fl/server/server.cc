@@ -64,7 +64,7 @@ void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const s
   use_http_ = use_http;
   http_port_ = http_port;
   executor_threshold_ = executor_threshold;
-  (void)signal(SIGTERM, SignalHandler);
+  signal(SIGTERM, SignalHandler);
   return;
 }
 
@@ -165,8 +165,8 @@ void Server::InitCluster() {
 bool Server::InitCommunicatorWithServer() {
   MS_EXCEPTION_IF_NULL(task_executor_);
   MS_EXCEPTION_IF_NULL(server_node_);
-  communicator_with_server_ = server_node_->GetOrCreateTcpComm(scheduler_ip_, static_cast<int16_t>(scheduler_port_),
-                                                               worker_num_, server_num_, task_executor_);
+  communicator_with_server_ =
+    server_node_->GetOrCreateTcpComm(scheduler_ip_, scheduler_port_, worker_num_, server_num_, task_executor_);
   MS_EXCEPTION_IF_NULL(communicator_with_server_);
   g_communicator_with_server = communicator_with_server_;
   return true;
@@ -213,24 +213,53 @@ void Server::InitIteration() {
 #ifdef ENABLE_ARMOUR
   std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
   if (encrypt_type == ps::kPWEncryptType) {
-    cipher_exchange_keys_cnt_ = cipher_config_.exchange_keys_threshold;
-    cipher_get_keys_cnt_ = cipher_config_.get_keys_threshold;
-    cipher_share_secrets_cnt_ = cipher_config_.share_secrets_threshold;
-    cipher_get_secrets_cnt_ = cipher_config_.get_secrets_threshold;
-    cipher_get_clientlist_cnt_ = cipher_config_.client_list_threshold;
-    cipher_reconstruct_secrets_up_cnt_ = cipher_config_.reconstruct_secrets_threshold;
-    cipher_reconstruct_secrets_down_cnt_ = cipher_config_.reconstruct_secrets_threshold - 1;
+    cipher_initial_client_cnt_ = rounds_config_[0].threshold_count;
+    cipher_exchange_secrets_cnt_ = cipher_initial_client_cnt_ * 1.0;
+    cipher_share_secrets_cnt_ = cipher_initial_client_cnt_ * cipher_config_.share_secrets_ratio;
+    cipher_get_clientlist_cnt_ = rounds_config_[1].threshold_count;
+    cipher_reconstruct_secrets_up_cnt_ = rounds_config_[1].threshold_count;
+    cipher_reconstruct_secrets_down_cnt_ = cipher_config_.reconstruct_secrets_threshold;
     cipher_time_window_ = cipher_config_.cipher_time_window;
 
     MS_LOG(INFO) << "Initializing cipher:";
-    MS_LOG(INFO) << " cipher_exchange_keys_cnt_: " << cipher_exchange_keys_cnt_
-                 << " cipher_get_keys_cnt_: " << cipher_get_keys_cnt_
+    MS_LOG(INFO) << " cipher_initial_client_cnt_: " << cipher_initial_client_cnt_
+                 << " cipher_exchange_secrets_cnt_: " << cipher_exchange_secrets_cnt_
                  << " cipher_share_secrets_cnt_: " << cipher_share_secrets_cnt_;
-    MS_LOG(INFO) << " cipher_get_secrets_cnt_: " << cipher_get_secrets_cnt_
-                 << " cipher_get_clientlist_cnt_: " << cipher_get_clientlist_cnt_
+    MS_LOG(INFO) << " cipher_get_clientlist_cnt_: " << cipher_get_clientlist_cnt_
                  << " cipher_reconstruct_secrets_up_cnt_: " << cipher_reconstruct_secrets_up_cnt_
-                 << " cipher_reconstruct_secrets_down_cnt_: " << cipher_reconstruct_secrets_down_cnt_
-                 << " cipher_time_window_: " << cipher_time_window_;
+                 << " cipher_time_window_: " << cipher_time_window_
+                 << " cipher_reconstruct_secrets_down_cnt_: " << cipher_reconstruct_secrets_down_cnt_;
+
+    std::shared_ptr<Round> exchange_keys_round =
+      std::make_shared<Round>("exchangeKeys", true, cipher_time_window_, true, cipher_exchange_secrets_cnt_);
+    MS_EXCEPTION_IF_NULL(exchange_keys_round);
+    iteration_->AddRound(exchange_keys_round);
+
+    std::shared_ptr<Round> get_keys_round =
+      std::make_shared<Round>("getKeys", true, cipher_time_window_, true, cipher_exchange_secrets_cnt_);
+    MS_EXCEPTION_IF_NULL(get_keys_round);
+    iteration_->AddRound(get_keys_round);
+
+    std::shared_ptr<Round> share_secrets_round =
+      std::make_shared<Round>("shareSecrets", true, cipher_time_window_, true, cipher_share_secrets_cnt_);
+    MS_EXCEPTION_IF_NULL(share_secrets_round);
+    iteration_->AddRound(share_secrets_round);
+
+    std::shared_ptr<Round> get_secrets_round =
+      std::make_shared<Round>("getSecrets", true, cipher_time_window_, true, cipher_share_secrets_cnt_);
+    MS_EXCEPTION_IF_NULL(get_secrets_round);
+    iteration_->AddRound(get_secrets_round);
+
+    std::shared_ptr<Round> get_clientlist_round =
+      std::make_shared<Round>("getClientList", true, cipher_time_window_, true, cipher_get_clientlist_cnt_);
+    MS_EXCEPTION_IF_NULL(get_clientlist_round);
+    iteration_->AddRound(get_clientlist_round);
+
+    std::shared_ptr<Round> reconstruct_secrets_round = std::make_shared<Round>(
+      "reconstructSecrets", true, cipher_time_window_, true, cipher_reconstruct_secrets_up_cnt_);
+    MS_EXCEPTION_IF_NULL(reconstruct_secrets_round);
+    iteration_->AddRound(reconstruct_secrets_round);
+    MS_LOG(INFO) << "Cipher rounds has been added.";
   }
 #endif
 
@@ -245,18 +274,38 @@ void Server::InitIteration() {
 void Server::InitCipher() {
 #ifdef ENABLE_ARMOUR
   cipher_init_ = &armour::CipherInit::GetInstance();
+
   int cipher_t = SizeToInt(cipher_reconstruct_secrets_down_cnt_);
   unsigned char cipher_p[SECRET_MAX_LEN] = {0};
   const int cipher_g = 1;
+  unsigned char cipher_prime[PRIME_MAX_LEN] = {0};
   float dp_eps = ps::PSContext::instance()->dp_eps();
   float dp_delta = ps::PSContext::instance()->dp_delta();
   float dp_norm_clip = ps::PSContext::instance()->dp_norm_clip();
   std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
 
+  BIGNUM *prim = BN_new();
+  if (prim == nullptr) {
+    MS_LOG(EXCEPTION) << "new bn failed";
+  }
+
+  mindspore::armour::GetPrime(prim);
+
+  MS_LOG(INFO) << "prime" << BN_bn2hex(prim);
+  (void)BN_bn2bin(prim, reinterpret_cast<uint8_t *>(cipher_prime));
+  if (prim != nullptr) {
+    BN_clear_free(prim);
+  }
+
   mindspore::armour::CipherPublicPara param;
   param.g = cipher_g;
   param.t = cipher_t;
-  int ret = memcpy_s(param.p, SECRET_MAX_LEN, cipher_p, sizeof(cipher_p));
+  int ret = memcpy_s(param.p, SECRET_MAX_LEN, cipher_p, SECRET_MAX_LEN);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
+    return;
+  }
+  ret = memcpy_s(param.prime, PRIME_MAX_LEN, cipher_prime, PRIME_MAX_LEN);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
     return;
@@ -265,25 +314,9 @@ void Server::InitCipher() {
   param.dp_eps = dp_eps;
   param.dp_norm_clip = dp_norm_clip;
   param.encrypt_type = encrypt_type;
-
-  BIGNUM *prim = BN_new();
-  if (prim == NULL) {
-    MS_LOG(EXCEPTION) << "new bn failed.";
-    ret = -1;
-  } else {
-    ret = mindspore::armour::GetPrime(prim);
-  }
-  if (ret == 0) {
-    (void)BN_bn2bin(prim, reinterpret_cast<uint8_t *>(param.prime));
-  } else {
-    MS_LOG(EXCEPTION) << "Get prime failed.";
-  }
-  if (prim != NULL) {
-    BN_clear_free(prim);
-  }
-
-  (void)cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,
-                           cipher_get_secrets_cnt_, cipher_get_clientlist_cnt_, cipher_reconstruct_secrets_up_cnt_);
+  cipher_init_->Init(param, 0, cipher_initial_client_cnt_, cipher_exchange_secrets_cnt_, cipher_share_secrets_cnt_,
+                     cipher_get_clientlist_cnt_, cipher_reconstruct_secrets_down_cnt_,
+                     cipher_reconstruct_secrets_up_cnt_);
 #endif
 }
 
@@ -551,7 +584,6 @@ void Server::HandleNewInstanceRequest(const std::shared_ptr<ps::core::MessageHan
   auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
   MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
 
-  MS_ERROR_IF_NULL_WO_RET_VAL(message->data());
   std::string hyper_params_str(static_cast<const char *>(message->data()), message->len());
   nlohmann::json new_instance_json;
   nlohmann::json response;

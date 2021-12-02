@@ -14,13 +14,26 @@
  * limitations under the License.
  */
 
+#include <fstream>
+#include <memory>
+#include <vector>
+#include <utility>
 #include <set>
 #include <string>
-#include <utility>
 #include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
 
 namespace mindspore {
 namespace dataset {
+namespace {
+void CopyFileToObs(const std::string &file) {
+  std::string cmd = "python3 -c \"import moxing; moxing.file.copy(" + file + ", s3://yuhy/sfsdata/" + file + ")\"";
+  MS_LOG(ERROR) << "CMD: " << cmd;
+  auto ret = system(cmd.c_str());
+  if (ret != 0) {
+    MS_LOG(ERROR) << "========== upload failed, file: " << file << ", ret: " << ret;
+  }
+}
+}
 
 // Constructor
 CpuMapJob::CpuMapJob() = default;
@@ -33,7 +46,6 @@ CpuMapJob::~CpuMapJob() = default;
 
 // A function to execute a cpu map job
 Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
-  RETURN_UNEXPECTED_IF_NULL(out);
   int32_t num_rows = in.size();
   for (int32_t row = 0; row < num_rows; row++) {
     TensorRow input_row = in[row];
@@ -42,7 +54,51 @@ Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
       // Call compute function for cpu
       Status rc = ops_[i]->Compute(input_row, &result_row);
       if (rc.IsError()) {
-        RETURN_IF_NOT_OK(RebuildMapErrorMsg(input_row, i, &rc));
+        std::string err_msg = "";
+        std::string op_name = ops_[i]->Name();
+        // Need to remove the suffix "Op" which length is 2
+        std::string abbr_op_name = op_name.substr(0, op_name.length() - 2);
+        err_msg += "map operation: [" + abbr_op_name + "] failed. ";
+        if (input_row.getPath().size() > 0 && !input_row.getPath()[0].empty()) {
+          err_msg += "The corresponding data files: " + input_row.getPath()[0];
+          if (input_row.getPath().size() > 1) {
+            std::set<std::string> path_set;
+            path_set.insert(input_row.getPath()[0]);
+
+	    // hhh-test map fail, dump file
+            std::ofstream handle;
+            handle.open(input_row.getPath()[0] + ".bk", std::ios::binary | std::ios::out);
+            CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump in map Failed to open file: " + input_row.getPath()[0]);
+            handle.write(reinterpret_cast<const char *>(input_row.at(0)->GetBuffer()), input_row.at(0)->SizeInBytes());
+            handle.close();
+            CopyFileToObs(input_row.getPath()[0]);
+            CopyFileToObs(input_row.getPath()[0] + ".bk");
+
+            for (auto j = 1; j < input_row.getPath().size(); j++) {
+              if (!input_row.getPath()[j].empty() && path_set.find(input_row.getPath()[j]) == path_set.end()) {
+                err_msg += ", " + input_row.getPath()[j];
+                path_set.insert(input_row.getPath()[j]);
+
+                // hhh-test map fail, dump file
+                std::ofstream handle;
+                handle.open(input_row.getPath()[j] + ".bk", std::ios::binary | std::ios::out);
+                CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump in map 2222 Failed to open file: " + input_row.getPath()[j]);
+                handle.write(reinterpret_cast<const char *>(input_row.at(j)->GetBuffer()), input_row.at(j)->SizeInBytes());
+                handle.close();
+                CopyFileToObs(input_row.getPath()[j]);
+                CopyFileToObs(input_row.getPath()[j] + ".bk");
+              }
+            }
+          }
+          err_msg += ". ";
+        }
+        std::string tensor_err_msg = rc.GetErrDescription();
+        if (rc.GetLineOfCode() < 0) {
+          err_msg += "Error description:\n";
+        }
+        err_msg += tensor_err_msg;
+        rc.SetErrDescription(err_msg);
+        RETURN_IF_NOT_OK(rc);
       }
 
       // Assign result_row to to_process for the next TensorOp processing, except for the last TensorOp in the list.
@@ -55,33 +111,5 @@ Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
   return Status::OK();
 }
 
-Status CpuMapJob::RebuildMapErrorMsg(const TensorRow &input_row, const size_t &i, Status *rc) {
-  std::string err_msg = "";
-  std::string op_name = ops_[i]->Name();
-  // Need to remove the suffix "Op" which length is 2
-  std::string abbr_op_name = op_name.substr(0, op_name.length() - 2);
-  err_msg += "map operation: [" + abbr_op_name + "] failed. ";
-  if (input_row.getPath().size() > 0 && !input_row.getPath()[0].empty()) {
-    err_msg += "The corresponding data files: " + input_row.getPath()[0];
-    if (input_row.getPath().size() > 1) {
-      std::set<std::string> path_set;
-      path_set.insert(input_row.getPath()[0]);
-      for (auto j = 1; j < input_row.getPath().size(); j++) {
-        if (!input_row.getPath()[j].empty() && path_set.find(input_row.getPath()[j]) == path_set.end()) {
-          err_msg += ", " + input_row.getPath()[j];
-          path_set.insert(input_row.getPath()[j]);
-        }
-      }
-    }
-    err_msg += ". ";
-  }
-  std::string tensor_err_msg = rc->GetErrDescription();
-  if (rc->GetLineOfCode() < 0) {
-    err_msg += "Error description:\n";
-  }
-  err_msg += tensor_err_msg;
-  rc->SetErrDescription(err_msg);
-  return *rc;
-}
 }  // namespace dataset
 }  // namespace mindspore

@@ -18,75 +18,69 @@
 
 namespace mindspore {
 namespace armour {
-AESEncrypt::AESEncrypt(const uint8_t *key, int key_len, const uint8_t *ivec, int ivec_len, const AES_MODE mode) {
-  priv_key_ = key;
-  priv_key_len_ = key_len;
-  ivec_ = ivec;
-  ivec_len_ = ivec_len;
-  aes_mode_ = mode;
+
+#define KEY_STEP_MAX 32
+#define KEY_STEP_MIN 16
+#define PAD_SIZE 5
+
+AESEncrypt::AESEncrypt(const unsigned char *key, int key_len, unsigned char *ivec, int ivec_len, const AES_MODE mode) {
+  privKey = key;
+  privKeyLen = key_len;
+  iVec = ivec;
+  iVecLen = ivec_len;
+  aesMode = mode;
 }
 
 AESEncrypt::~AESEncrypt() {}
 
 #if defined(_WIN32)
-int AESEncrypt::EncryptData(const uint8_t *data, const int len, uint8_t *encrypt_data, int *encrypt_len) {
+int AESEncrypt::EncryptData(const unsigned char *data, const int len, unsigned char *encrypt_data, int *encrypt_len) {
   MS_LOG(ERROR) << "Unsupported feature in Windows platform.";
   return -1;
 }
 
-int AESEncrypt::DecryptData(const uint8_t *encrypt_data, const int encrypt_len, uint8_t *data, int *len) {
+int AESEncrypt::DecryptData(const unsigned char *encrypt_data, const int encrypt_len, unsigned char *data, int *len) {
   MS_LOG(ERROR) << "Unsupported feature in Windows platform.";
   return -1;
 }
 
 #else
-int AESEncrypt::EncryptData(const uint8_t *data, const int len, uint8_t *encrypt_data, int *encrypt_len) const {
+int AESEncrypt::EncryptData(const unsigned char *data, const int len, unsigned char *encrypt_data, int *encrypt_len) {
   int ret;
-  if (priv_key_ == nullptr || ivec_ == nullptr) {
-    MS_LOG(ERROR) << "private key or init vector is invalid.";
+  if (privKeyLen != KEY_STEP_MIN && privKeyLen != KEY_STEP_MAX) {
+    MS_LOG(ERROR) << "key length must be 16 or 32!";
     return -1;
   }
-  if (priv_key_len_ != KEY_LENGTH_16 && priv_key_len_ != KEY_LENGTH_32) {
-    MS_LOG(ERROR) << "key length is invalid.";
+  if (iVecLen != INIT_VEC_SIZE) {
+    MS_LOG(ERROR) << "initial vector size must be 16!";
     return -1;
   }
-  if (ivec_len_ != AES_IV_SIZE) {
-    MS_LOG(ERROR) << "initial vector size is invalid.";
-    return -1;
+  if (aesMode == AES_CBC || aesMode == AES_CTR) {
+    ret = evp_aes_encrypt(data, len, privKey, iVec, encrypt_data, encrypt_len);
+  } else {
+    MS_LOG(ERROR) << "Please use CBC mode or CTR mode, the other modes are not supported!";
+    ret = -1;
   }
-  if (data == nullptr || len <= 0 || encrypt_data == nullptr || encrypt_len == nullptr) {
-    MS_LOG(ERROR) << "input data is invalid.";
-    return -1;
-  }
-  ret = evp_aes_encrypt(data, len, priv_key_, ivec_, encrypt_data, encrypt_len);
   if (ret != 0) {
     return -1;
   }
   return 0;
 }
 
-int AESEncrypt::DecryptData(const uint8_t *encrypt_data, const int encrypt_len, uint8_t *data, int *len) const {
+int AESEncrypt::DecryptData(const unsigned char *encrypt_data, const int encrypt_len, unsigned char *data, int *len) {
   int ret = 0;
-  if (priv_key_ == nullptr || ivec_ == nullptr) {
-    MS_LOG(ERROR) << "private key or init vector is invalid.";
+  if (privKeyLen != KEY_STEP_MIN && privKeyLen != KEY_STEP_MAX) {
+    MS_LOG(ERROR) << "key length must be 16 or 32!";
     return -1;
   }
-  if (priv_key_len_ != KEY_LENGTH_16 && priv_key_len_ != KEY_LENGTH_32) {
-    MS_LOG(ERROR) << "key length is invalid.";
+  if (iVecLen != INIT_VEC_SIZE) {
+    MS_LOG(ERROR) << "initial vector size must be 16!";
     return -1;
   }
-  if (ivec_len_ != AES_IV_SIZE) {
-    MS_LOG(ERROR) << "initial vector size is invalid.";
-    return -1;
-  }
-  if (data == nullptr || encrypt_len <= 0 || encrypt_data == nullptr || len == nullptr) {
-    MS_LOG(ERROR) << "input data is invalid.";
-    return -1;
-  }
-  if (aes_mode_ == AES_CBC || aes_mode_ == AES_CTR) {
-    ret = evp_aes_decrypt(encrypt_data, encrypt_len, priv_key_, ivec_, data, len);
+  if (aesMode == AES_CBC || aesMode == AES_CTR) {
+    ret = evp_aes_decrypt(encrypt_data, encrypt_len, privKey, iVec, data, len);
   } else {
-    MS_LOG(ERROR) << "This encryption mode is not supported!";
+    MS_LOG(ERROR) << "Please use CBC mode or CTR mode, the other modes are not supported!";
   }
   if (ret != 1) {
     return -1;
@@ -94,20 +88,17 @@ int AESEncrypt::DecryptData(const uint8_t *encrypt_data, const int encrypt_len, 
   return 0;
 }
 
-int AESEncrypt::evp_aes_encrypt(const uint8_t *data, const int len, const uint8_t *key, const uint8_t *ivec,
-                                uint8_t *encrypt_data, int *encrypt_len) const {
+int AESEncrypt::evp_aes_encrypt(const unsigned char *data, const int len, const unsigned char *key, unsigned char *ivec,
+                                unsigned char *encrypt_data, int *encrypt_len) {
   EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-  if (ctx == NULL) {
-    return -1;
-  }
   int out_len;
-  int ret;
-  if (aes_mode_ == AES_CBC) {
-    switch (priv_key_len_) {
-      case KEY_LENGTH_16:
+  int ret = 0;
+  if (aesMode == AES_CBC) {
+    switch (privKeyLen) {
+      case 16:
         ret = EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, ivec);
         break;
-      case KEY_LENGTH_32:
+      case 32:
         ret = EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), NULL, key, ivec);
         break;
       default:
@@ -115,16 +106,17 @@ int AESEncrypt::evp_aes_encrypt(const uint8_t *data, const int len, const uint8_
         ret = -1;
     }
     if (ret != 1) {
-      EVP_CIPHER_CTX_free(ctx);
+      MS_LOG(ERROR) << "EVP_EncryptInit_ex CBC fail!";
       return -1;
     }
-    EVP_CIPHER_CTX_set_padding(ctx, EVP_PADDING_PKCS7);
-  } else if (aes_mode_ == AES_CTR) {
-    switch (priv_key_len_) {
-      case KEY_LENGTH_16:
+    EVP_CIPHER_CTX_set_key_length(ctx, EVP_MAX_KEY_LENGTH);
+    EVP_CIPHER_CTX_set_padding(ctx, PAD_SIZE);
+  } else if (aesMode == AES_CTR) {
+    switch (privKeyLen) {
+      case 16:
         ret = EVP_EncryptInit_ex(ctx, EVP_aes_128_ctr(), NULL, key, ivec);
         break;
-      case KEY_LENGTH_32:
+      case 32:
         ret = EVP_EncryptInit_ex(ctx, EVP_aes_256_ctr(), NULL, key, ivec);
         break;
       default:
@@ -132,23 +124,22 @@ int AESEncrypt::evp_aes_encrypt(const uint8_t *data, const int len, const uint8_
         ret = -1;
     }
     if (ret != 1) {
-      EVP_CIPHER_CTX_free(ctx);
+      MS_LOG(ERROR) << "EVP_EncryptInit_ex CTR fail!";
       return -1;
     }
   } else {
-    MS_LOG(ERROR) << "Unsupported encryption mode";
-    EVP_CIPHER_CTX_free(ctx);
+    MS_LOG(ERROR) << "Unsupported AES mode";
     return -1;
   }
   ret = EVP_EncryptUpdate(ctx, encrypt_data, &out_len, data, len);
   if (ret != 1) {
-    EVP_CIPHER_CTX_free(ctx);
+    MS_LOG(ERROR) << "EVP_EncryptUpdate fail!";
     return -1;
   }
   *encrypt_len = out_len;
   ret = EVP_EncryptFinal_ex(ctx, encrypt_data + *encrypt_len, &out_len);
   if (ret != 1) {
-    EVP_CIPHER_CTX_free(ctx);
+    MS_LOG(ERROR) << "EVP_EncryptFinal_ex fail!";
     return -1;
   }
   *encrypt_len += out_len;
@@ -156,20 +147,17 @@ int AESEncrypt::evp_aes_encrypt(const uint8_t *data, const int len, const uint8_
   return 0;
 }
 
-int AESEncrypt::evp_aes_decrypt(const uint8_t *encrypt_data, const int len, const uint8_t *key, const uint8_t *ivec,
-                                uint8_t *decrypt_data, int *decrypt_len) const {
+int AESEncrypt::evp_aes_decrypt(const unsigned char *encrypt_data, const int len, const unsigned char *key,
+                                unsigned char *ivec, unsigned char *decrypt_data, int *decrypt_len) {
   EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-  if (ctx == NULL) {
-    return -1;
-  }
   int out_len;
-  int ret;
-  if (aes_mode_ == AES_CBC) {
-    switch (priv_key_len_) {
-      case KEY_LENGTH_16:
+  int ret = 0;
+  if (aesMode == AES_CBC) {
+    switch (privKeyLen) {
+      case 16:
         ret = EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, ivec);
         break;
-      case KEY_LENGTH_32:
+      case 32:
         ret = EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), NULL, key, ivec);
         break;
       default:
@@ -177,46 +165,43 @@ int AESEncrypt::evp_aes_decrypt(const uint8_t *encrypt_data, const int len, cons
         ret = -1;
     }
     if (ret != 1) {
-      EVP_CIPHER_CTX_free(ctx);
       return -1;
     }
-  } else if (aes_mode_ == AES_CTR) {
-    switch (priv_key_len_) {
-      case KEY_LENGTH_16:
+    EVP_CIPHER_CTX_set_key_length(ctx, EVP_MAX_KEY_LENGTH);
+  } else if (aesMode == AES_CTR) {
+    switch (privKeyLen) {
+      case 16:
         ret = EVP_DecryptInit_ex(ctx, EVP_aes_128_ctr(), NULL, key, ivec);
         break;
-      case KEY_LENGTH_32:
+      case 32:
         ret = EVP_DecryptInit_ex(ctx, EVP_aes_256_ctr(), NULL, key, ivec);
         break;
       default:
         MS_LOG(ERROR) << "key length is incorrect!";
         ret = -1;
     }
-    if (ret != 1) {
-      EVP_CIPHER_CTX_free(ctx);
-      return -1;
-    }
   } else {
-    MS_LOG(ERROR) << "Unsupported encryption mode";
-    EVP_CIPHER_CTX_free(ctx);
-    return -1;
+    ret = -1;
   }
 
+  if (ret != 1) {
+    return -1;
+  }
   ret = EVP_DecryptUpdate(ctx, decrypt_data, &out_len, encrypt_data, len);
   if (ret != 1) {
-    EVP_CIPHER_CTX_free(ctx);
     return -1;
   }
   *decrypt_len = out_len;
   ret = EVP_DecryptFinal_ex(ctx, decrypt_data + *decrypt_len, &out_len);
   if (ret != 1) {
-    EVP_CIPHER_CTX_free(ctx);
     return -1;
   }
   *decrypt_len += out_len;
   EVP_CIPHER_CTX_free(ctx);
+
   return 0;
 }
 #endif
+
 }  // namespace armour
 }  // namespace mindspore

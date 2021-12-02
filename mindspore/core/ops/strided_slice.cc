@@ -42,16 +42,6 @@ std::vector<int64_t> TenToTwo(int64_t num) {
   return output;
 }
 
-int64_t get_stride_with_not_zero(int64_t start_pos, int64_t end_pos, int64_t strides) {
-  int64_t slicing_length = 0;
-  if (strides != 0) {
-    slicing_length = 1 + (end_pos + 1 - start_pos) / strides;
-  } else {
-    MS_EXCEPTION(ValueError) << "the strides must be non-zero but got " << strides;
-  }
-  return slicing_length;
-}
-
 void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t> &x_shape,
                         const std::vector<int64_t> &begin_v, const std::vector<int64_t> &end_v,
                         const std::vector<int64_t> &strides_v, std::vector<int64_t> *infer_shape, size_t i, size_t j,
@@ -66,6 +56,7 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
   size_t slice_len = begin_v.size();
   std::vector<int64_t> begin_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kBeginMask)));
   std::vector<int64_t> end_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kEndMask)));
+  std::vector<int64_t> ellipsis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kEllipsisMask)));
   std::vector<int64_t> new_axis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kNewAxisMask)));
   std::vector<int64_t> shrink_axis_pos = TenToTwo(GetValue<int64_t>(primitive->GetAttr(kShrinkAxisMask)));
   (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(new_axis_pos.size()), kGreaterEqual,
@@ -79,7 +70,7 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
   }
 
   size_t ellipsis_occupied_dims = x_rank - i - (slice_len - (j + 1)) + num;
-  (void)infer_shape->insert(infer_shape->end(), x_shape.begin() + SizeToInt(i),
+  (void)infer_shape->insert(infer_shape->end(), x_shape.begin() + i,
                             x_shape.begin() + SizeToLong(i + ellipsis_occupied_dims));
   j += 1;
   i += ellipsis_occupied_dims;
@@ -326,7 +317,7 @@ int64_t StridedSlice::compute_slicing_length(int64_t start_pos, int64_t end_pos,
       if (start_pos <= end_pos) {
         slicing_length = 0;
       } else {
-        slicing_length = get_stride_with_not_zero(start_pos, end_pos, strides);
+        slicing_length = 1 + (end_pos + 1 - start_pos) / strides;
       }
     }
   }

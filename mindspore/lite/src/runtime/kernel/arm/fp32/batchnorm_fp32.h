@@ -43,7 +43,7 @@ class BatchnormCPUKernel : public InnerKernel {
   virtual int RestoreDefaultMomentum();
 
  protected:
-  int FillParam();
+  void FillParam();
   void FreeMeanAndVariance();
   void *mean_ = nullptr;
   void *variance_ = nullptr;

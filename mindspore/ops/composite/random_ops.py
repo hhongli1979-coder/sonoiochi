@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Operations for random number generators."""
+
 from mindspore.ops.primitive import constexpr
 from .. import operations as P
 from .. import functional as F
@@ -149,7 +150,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
           If dtype is int32, only one number is allowed.
         seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers,
           must be non-negative. Default: None, which will be treated as 0.
-        dtype (mindspore.dtype): Type of the Uniform distribution. If it is int32, it generates numbers from discrete
+        dtype (mindspore.dtype): type of the Uniform distribution. If it is int32, it generates numbers from discrete
           uniform distribution; if it is float32, it generates numbers from continuous uniform distribution. It only
           supports these two data types. Default: mindspore.float32.
 
@@ -161,7 +162,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     Raises:
         TypeError: If `shape` is not tuple.
         TypeError: If 'minval' or 'maxval' is neither int32 nor float32
-            and dtype of 'minval' is not the same as 'maxval'.
+            and dtype of 'minval' is not the same as 'maxval'
         TypeError: If `seed` is not an int.
         TypeError: If 'dtype' is neither int32 nor float32.
 
@@ -252,8 +253,10 @@ def gamma(shape, alpha, beta, seed=None):
         >>> print(output)
         [[[ 2.2132034  5.8855834]]
          [ 3.3981476  7.5805717]
+
         [[ 3.3981476  7.5805717]]
          [ 3.7190282 19.941492]
+
         [[ 2.9512358  2.5969937]]
          [ 3.786061   5.160872 ]]]
         >>> # case 4: beta_shape is (2, 1), the output is different.
@@ -265,8 +268,10 @@ def gamma(shape, alpha, beta, seed=None):
         >>> print(output)
         [[[ 5.6085486  7.8280783]]
          [ 15.97684  16.116285]
+
         [[ 1.8347423  1.713663]]
          [ 3.2434065 15.667398]
+
         [[ 4.2922077  7.3365674]]
          [ 5.3876944  13.159832 ]]]
     """
@@ -383,10 +388,7 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
     seed1, seed2 = _get_seed(seed, "multinomial")
     if not replacement:
         if shape(inputs)[-1] < num_sample:
-            const_utils.raise_value_error("For 'multinomial', the 'num_sample' must be less than "
-                                          "the last dimension of input without 'replacement', "
-                                          "but got 'num_sample': {} and "
-                                          "'replacement': {}".format(num_sample, replacement))
+            const_utils.raise_value_error("num_sample must be less than shape(input)[-1] without replacement")
         n_dist = 1
         if len(shape(inputs)) > 1:
             n_dist = shape(inputs)[-2]

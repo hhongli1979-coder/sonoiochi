@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-void InstanceManager::NewInstanceAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &,
+void InstanceManager::NewInstanceAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager,
                                        const std::string &body, const uint64_t &request_id, const NodeInfo &node_info) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(node_);
@@ -38,7 +38,7 @@ void InstanceManager::NewInstanceAsync(const std::shared_ptr<TcpClient> &client,
   MS_LOG(INFO) << "The scheduler is sending new instance to workers and servers!";
 }
 
-void InstanceManager::QueryInstanceAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &,
+void InstanceManager::QueryInstanceAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager,
                                          const uint64_t &request_id, const NodeInfo &node_info) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(node_);
@@ -58,7 +58,7 @@ void InstanceManager::QueryInstanceAsync(const std::shared_ptr<TcpClient> &clien
   MS_LOG(INFO) << "The scheduler is sending query instance to workers and servers!";
 }
 
-void InstanceManager::EnableFLSAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &,
+void InstanceManager::EnableFLSAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager,
                                      const uint64_t &request_id, const NodeInfo &node_info) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(node_);
@@ -78,7 +78,7 @@ void InstanceManager::EnableFLSAsync(const std::shared_ptr<TcpClient> &client, c
   MS_LOG(INFO) << "The scheduler is sending query instance to workers and servers!";
 }
 
-void InstanceManager::DisableFLSAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &,
+void InstanceManager::DisableFLSAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager,
                                       const uint64_t &request_id, const NodeInfo &node_info) {
   MS_EXCEPTION_IF_NULL(client);
   MS_EXCEPTION_IF_NULL(node_);

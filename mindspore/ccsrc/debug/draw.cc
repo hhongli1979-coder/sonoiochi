@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include "debug/draw.h"
 
+#include <algorithm>
 #include <iostream>
 #include <iterator>
 #include <vector>
@@ -28,6 +29,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "ir/tensor.h"
+#include "pipeline/jit/base.h"
 
 namespace mindspore {
 // namespace to support debug utils
@@ -187,10 +189,9 @@ void Draw(const std::string &filename, const FuncGraphPtr &func_graph) {
   const std::string filename_with_suffix =
     (filename.rfind(dot_suffix) != (filename.size() - dot_suffix.size())) ? (filename + dot_suffix) : filename;
   const std::string filepath = GetSaveGraphsPathName(Common::AddId(filename_with_suffix, dot_suffix));
-  auto real_filepath = Common::CreatePrefixPath(filepath);
+  auto real_filepath = Common::GetRealPath(filepath);
   if (!real_filepath.has_value()) {
-    MS_LOG(ERROR) << "The export ir path: " << filepath << " is illegal.";
-    return;
+    MS_LOG(EXCEPTION) << "The export ir path: " << filepath << " is not illegal.";
   }
   DrawByOpt(real_filepath.value(), func_graph, false);
 }
@@ -198,10 +199,9 @@ void Draw(const std::string &filename, const FuncGraphPtr &func_graph) {
 void DrawUserFuncGraph(const std::string &filename, const FuncGraphPtr &func_graph) {
   const std::string dot_suffix = ".dot";
   const std::string filepath = GetSaveGraphsPathName(Common::AddId(filename, dot_suffix));
-  auto real_filepath = Common::CreatePrefixPath(filepath);
+  auto real_filepath = Common::GetRealPath(filepath);
   if (!real_filepath.has_value()) {
-    MS_LOG(ERROR) << "The export ir path: " << filepath << " is illegal.";
-    return;
+    MS_LOG(EXCEPTION) << "The export ir path: " << filepath << " is not illegal.";
   }
   DrawByOpt(real_filepath.value(), func_graph, true);
 }
@@ -339,7 +339,7 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
     }
     buffer_ << "</td></tr>";
     count++;
-    // Wrap the text.
+    // wrap the text.
     if (count % 10 == 0) {
       buffer_ << "\n";
     }
@@ -386,8 +386,7 @@ static std::string ReplaceAll(std::string str, const std::string &from, const st
   size_t start_pos = 0;
   while ((start_pos = str.find(from, start_pos)) != std::string::npos) {
     (void)str.replace(start_pos, from.length(), to);
-    // Handles case where 'to' is a substring of 'from'
-    start_pos += to.length();
+    start_pos += to.length();  // Handles case where 'to' is a substring of 'from'
   }
   return str;
 }
@@ -527,9 +526,9 @@ void Digraph::Node(const AnfNodePtr &node, int id) {
   buffer_ << "node" << node << "_" << id;
   buffer_ << "[";
 
-  // Set fontname
+  // set fontname
   buffer_ << "fontname=\"Courier New\",";
-  // Set label and shape
+  // set label and shape
   buffer_ << "shape=" << Shape(node) << ",";
   if (node->isa<CNode>()) {
     DrawCNode(this, node->cast<CNodePtr>());
@@ -567,7 +566,7 @@ void Digraph::Edge(const AnfNodePtr &start, const AnfNodePtr &end, int idx, int 
 
   buffer_ << "[arrowhead=vee,";
 
-  // Check how many inputs for end
+  // check how many inputs for end
   if (end->isa<CNode>()) {
     auto cnode = end->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -621,9 +620,9 @@ void ModelDigraph::Node(const AnfNodePtr &node, int id) {
   buffer_ << "node" << node << "_" << id;
   buffer_ << "[";
 
-  // Set fontname
+  // set fontname
   buffer_ << "fontname=\"Courier New\",";
-  // Set label and shape
+  // set label and shape
   buffer_ << "shape=" << Shape(node) << ",";
   if (node->isa<CNode>()) {
     DrawCNode(this, node->cast<CNodePtr>());

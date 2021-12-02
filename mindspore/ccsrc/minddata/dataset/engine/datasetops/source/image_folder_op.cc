@@ -13,18 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
-
-#include <unordered_set>
 #include <fstream>
-
+#include <unordered_set>
+#include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -75,9 +72,9 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
   image_label_pairs_.shrink_to_fit();
   num_rows_ = image_label_pairs_.size();
   if (num_rows_ == 0) {
-    RETURN_STATUS_UNEXPECTED("Invalid data, " + DatasetName(true) +
-                             "Dataset API can't read the data file (interface mismatch or no data found). Check " +
-                             DatasetName() + " file path: " + folder_path_);
+    RETURN_STATUS_UNEXPECTED(
+      "Invalid data, data file may not be suitable to read with ImageFolderDataset API. Check file path: " +
+      folder_path_);
   }
   // free memory of two queues used for pre-scan
   folder_name_queue_->Reset();
@@ -87,20 +84,28 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
 
 // Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
 Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
-  ImageLabelPair pair_ptr = image_label_pairs_[row_id];
+  ImageLabelPair pairPtr = image_label_pairs_[row_id];
   std::shared_ptr<Tensor> image, label;
-  RETURN_IF_NOT_OK(Tensor::CreateScalar(pair_ptr->second, &label));
-  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pair_ptr->first), &image));
+  RETURN_IF_NOT_OK(Tensor::CreateScalar(pairPtr->second, &label));
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pairPtr->first), &image));
+
+  // hhh-test dump tensor to file in binary
+  std::string filename = (pairPtr->first).substr((pairPtr->first).find_last_of("/") + 1);
+  std::ofstream handle;
+  handle.open(filename, std::ios::binary | std::ios::out);
+  CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump Failed to open file: " + filename);
+  handle.write(reinterpret_cast<const char *>(image->GetBuffer()), image->SizeInBytes());
+  handle.close();
 
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
-      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pair_ptr->first);
+      std::string err = "Invalid data, failed to decode image: " + folder_path_ + (pairPtr->first);
       RETURN_STATUS_UNEXPECTED(err);
     }
   }
   (*trow) = TensorRow(row_id, {std::move(image), std::move(label)});
-  trow->setPath({folder_path_ + (pair_ptr->first), std::string("")});
+  trow->setPath({folder_path_ + (pairPtr->first), std::string("")});
   return Status::OK();
 }
 
@@ -114,8 +119,8 @@ void ImageFolderOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows:" << num_rows_ << "\n"
-        << DatasetName(true) << " directory: " << folder_path_ << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
+    out << "\nNumber of rows:" << num_rows_ << "\nImageFolder directory: " << folder_path_
+        << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
   }
 }
 
@@ -123,12 +128,10 @@ void ImageFolderOp::Print(std::ostream &out, bool show_all) const {
 Status ImageFolderOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
   if (cls_ids == nullptr || !cls_ids->empty() || image_label_pairs_.empty()) {
     if (image_label_pairs_.empty()) {
-      RETURN_STATUS_UNEXPECTED("Invalid data, " + DatasetName(true) +
-                               "Dataset API can't read the data file(interface mismatch or no data found). Check " +
-                               DatasetName() + " file path: " + folder_path_);
+      RETURN_STATUS_UNEXPECTED("No images found in dataset, try iterate dataset to check if read images success.");
     } else {
       RETURN_STATUS_UNEXPECTED(
-        "[Internal ERROR], Map containing image-index pair is nullptr or has been set in other place,"
+        "Map containing image-index pair is nullptr or has been set in other place,"
         "it must be empty before using GetClassIds.");
     }
   }
@@ -158,15 +161,15 @@ Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
     Path folder(folder_path_ + folder_name);
     std::shared_ptr<Path::DirIterator> dirItr = Path::DirIterator::OpenDirectory(&folder);
     if (folder.Exists() == false || dirItr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open " + DatasetName() + ": " + folder_name);
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + folder_name);
     }
     std::set<std::string> imgs;  // use this for ordering
     while (dirItr->HasNext()) {
       Path file = dirItr->Next();
       if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
-        (void)imgs.insert(file.ToString().substr(dirname_offset_));
+        (void)imgs.insert(file.toString().substr(dirname_offset_));
       } else {
-        MS_LOG(WARNING) << DatasetName(true) << " operator unsupported file found: " << file.ToString()
+        MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.toString()
                         << ", extension: " << file.Extension() << ".";
       }
     }
@@ -191,8 +194,8 @@ Status ImageFolderOp::RecursiveWalkFolder(Path *dir) {
     Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
       if (class_index_.empty() ||
-          class_index_.find(subdir.ToString().substr(dirname_offset_ + 1)) != class_index_.end()) {
-        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.ToString().substr(dirname_offset_)));
+          class_index_.find(subdir.toString().substr(dirname_offset_ + 1)) != class_index_.end()) {
+        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.toString().substr(dirname_offset_)));
       }
       if (recursive_ == true) {
         MS_LOG(ERROR) << "RecursiveWalkFolder(&subdir) functionality is disabled permanently. No recursive walk of "
@@ -208,7 +211,7 @@ Status ImageFolderOp::StartAsyncWalk() {
   TaskManager::FindMe()->Post();
   Path dir(folder_path_);
   if (dir.Exists() == false || dir.IsDirectory() == false) {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open " + DatasetName() + ": " + folder_path_);
+    RETURN_STATUS_UNEXPECTED("Invalid parameter, failed to open image folder: " + folder_path_);
   }
   dirname_offset_ = folder_path_.length();
   RETURN_IF_NOT_OK(RecursiveWalkFolder(&dir));
@@ -251,7 +254,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
   std::string err_msg = "";
   int64_t row_cnt = 0;
   err_msg += (dir.Exists() == false || dir.IsDirectory() == false)
-               ? "Invalid parameter, input path is invalid or not set, path: " + path
+               ? "Invalid parameter, image folder path is invalid or not set, path: " + path
                : "";
   err_msg +=
     (num_classes == nullptr && num_rows == nullptr) ? "Invalid parameter, num_class and num_rows are null.\n" : "";
@@ -264,7 +267,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
   while (dir_itr->HasNext()) {
     Path subdir = dir_itr->Next();
     if (subdir.IsDirectory()) {
-      folder_paths.push(subdir.ToString());
+      folder_paths.push(subdir.toString());
       if (!class_index.empty()) folder_names.insert(subdir.Basename());
     }
   }
@@ -275,7 +278,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
     } else {
       for (const auto &p : class_index) {
         CHECK_FAIL_RETURN_UNEXPECTED(folder_names.find(p.first) != folder_names.end(),
-                                     "Invalid parameter, folder: " + p.first + " doesn't exist in " + path + " .");
+                                     "folder: " + p.first + " doesn't exist in " + path + " .");
       }
       (*num_classes) = class_index.size();
     }
@@ -286,7 +289,7 @@ Status ImageFolderOp::CountRowsAndClasses(const std::string &path, const std::se
     Path subdir(folder_paths.front());
     dir_itr = Path::DirIterator::OpenDirectory(&subdir);
     if (subdir.Exists() == false || dir_itr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.ToString());
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open folder: " + subdir.toString());
     }
     while (dir_itr->HasNext()) {
       if (exts.empty() || exts.find(subdir.Extension()) != exts.end()) {

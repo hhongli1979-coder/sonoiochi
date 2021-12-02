@@ -4,29 +4,29 @@ if(MSLITE_ENABLE_V0)
 endif()
 include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
 
-if(NOT MSLITE_ENABLE_STRING_KERNEL)
+if(NOT MSLITE_STRING_KERNEL)
     add_compile_definitions(STRING_KERNEL_CLIP)
 endif()
-if(NOT MSLITE_ENABLE_CONTROLFLOW)
+if(NOT MSLITE_CONTROLFLOW_TENSORLIST)
     add_compile_definitions(CONTROLFLOW_TENSORLIST_CLIP)
 endif()
-if(NOT MSLITE_ENABLE_AUTO_PARALLEL)
+if(NOT MSLITE_AUTO_PARALLEL)
     add_compile_definitions(AUTO_PARALLEL_CLIP)
 endif()
-if(NOT MSLITE_ENABLE_WEIGHT_DECODE)
+if(NOT MSLITE_WEIGHT_DECODE)
     add_compile_definitions(WEIGHT_DECODE_CLIP)
 endif()
-if(NOT MSLITE_ENABLE_CUSTOM_KERNEL)
+if(NOT MSLITE_CUSTOM_KERNEL_REGISTRY)
     add_compile_definitions(CUSTOM_KERNEL_REGISTRY_CLIP)
 endif()
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
     add_compile_definitions(RUNTIME_PASS_CLIP)
 endif()
-if(NOT MSLITE_ENABLE_DELEGATE)
+if(NOT MSLITE_DELEGATE_USE)
     add_compile_definitions(DELEGATE_CLIP)
 endif()
 
-if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND NOT APPLE)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
@@ -109,7 +109,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
 
-if(MSLITE_ENABLE_STRING_KERNEL)
+if(MSLITE_STRING_KERNEL)
     set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
@@ -122,14 +122,14 @@ if(MSLITE_ENABLE_RUNTIME_PASS)
             )
 endif()
 
-if(MSLITE_ENABLE_CONTROLFLOW)
+if(MSLITE_CONTROLFLOW_TENSORLIST)
     set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/tensorlist.cc
         )
 endif()
 
-if(MSLITE_ENABLE_WEIGHT_DECODE)
+if(MSLITE_WEIGHT_DECODE)
     set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
@@ -139,14 +139,14 @@ if(MSLITE_ENABLE_WEIGHT_DECODE)
         )
 endif()
 
-if(MSLITE_ENABLE_AUTO_PARALLEL)
+if(MSLITE_AUTO_PARALLEL)
     set(LITE_SRC
             ${LITE_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_split.cc
             )
 endif()
 
-if(MSLITE_ENABLE_CUSTOM_KERNEL)
+if(MSLITE_CUSTOM_KERNEL_REGISTRY)
     file(GLOB KERNEL_REG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/registry/*.cc)
 else()
     set(KERNEL_REG_SRC
@@ -211,13 +211,18 @@ endif()
 
 if(MSLITE_ENABLE_MINDRT)
     add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
-    set(LITE_SRC ${LITE_SRC}
+    set(LITE_SRC
+        ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
 else()
-    set(LITE_SRC ${LITE_SRC}
+    file(GLOB MINDRT_ACTOR ${CORE_DIR}/mindrt/src/actor/*.cc)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${MINDRT_ACTOR}
         ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
+        ${CORE_DIR}/mindrt/src/thread/actor_threadpool.cc
         ${CORE_DIR}/mindrt/src/thread/threadpool.cc
         )
 endif()
@@ -236,7 +241,7 @@ endif()
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
-if(APPLE)
+if(DEFINED ARCHS)
     set(MINDSPORE_LITE_PUB_HDRS
             ${CMAKE_CURRENT_SOURCE_DIR}/../include/context.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../include/errorcode.h
@@ -330,6 +335,25 @@ if(SUPPORT_TRAIN)
   set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
+endif()
+
+if(NOT APPLE AND PLATFORM_ARM)
+    set(NDK_STRIP
+        "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    if(TARGET_HIMIX200)
+        set(NDK_STRIP ${HIMIX_STRIP})
+    elseif(TARGET_OHOS_LITE)
+        set(NDK_STRIP "llvm-strip")
+    endif()
+endif()
+
+if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+    if(PLATFORM_ARM)
+        add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND ${NDK_STRIP}
+                ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
+    elseif(NOT WIN32)
+        add_custom_command(TARGET mindspore-lite POST_BUILD COMMAND strip ${CMAKE_BINARY_DIR}/src/libmindspore-lite*.so)
+    endif()
 endif()
 
 ########################## build optimize and float16 library #################################

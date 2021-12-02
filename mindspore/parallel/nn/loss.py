@@ -34,7 +34,7 @@ class CrossEntropyLoss(Cell):
 
     Args:
         parallel_config (OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
-                                           an instance of `OpParallelConfig` with default args.
+                                           a instance of `OpParallelConfig` with default args.
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32. the output logits of
@@ -48,13 +48,9 @@ class CrossEntropyLoss(Cell):
     Outputs:
         Tensor. the corresponding cross entropy loss
 
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import dtype as mstype
-        >>> from mindspore.parallel.nn import CrossEntropyLoss
-        >>> from mindspore import Tensor
-        >>> loss = CrossEntropyLoss()
-        >>> logits = Tensor(np.array([[3, 5, 6, 9, 12, 33, 42, 12, 32, 72]]), mstype.float32)
+    Exapmes:
+        >>> loss = mindspore.parallel.nn.CrossEntropyLoss()
+        >>> logits = Tensor(np.array([[3, 5, 6, 9, 12, 33, 42, 12, 32, 72]]), mindspore.float32)
         >>> labels_np = np.array([1]).astype(np.int32)
         >>> input_mask = Tensor(np.ones(1).astype(np.float32))
         >>> labels = Tensor(labels_np)
@@ -81,20 +77,23 @@ class CrossEntropyLoss(Cell):
         self.exp = P.Exp().shard(((dp, mp),))
         self.div = P.RealDiv().shard(((dp, mp), (dp, 1)))
         self.log = P.Log().shard(((dp, mp),))
-        self.add = P.Add().shard(((dp, mp), ()))
+        self.add = P.TensorAdd().shard(((dp, mp), ()))
         self.mul = P.Mul().shard(
             ((dp, mp), (dp, mp)))
         self.neg = P.Neg().shard(((dp, mp),))
         self.sum2 = P.ReduceSum().shard(((1,),))
 
         self.mul2 = P.Mul().shard(((1,), (1,)))
-        self.add2 = P.Add()
+        self.add2 = P.TensorAdd()
         self.div2 = P.RealDiv()
 
     def construct(self, logits, label, input_mask):
+        r"""
+        Compute loss using logits, label and input mask
+        """
         self._check_input(logits, label, input_mask)
 
-        # the shape is [bs*seq_length, vocab_size]
+        # [bs*seq_length, vocab_size]
         logits = F.cast(logits, mstype.float32)
         # LogSoftmax for logits over last dimension
         _, logit_max = self.max(logits)

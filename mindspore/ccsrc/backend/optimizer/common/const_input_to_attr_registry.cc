@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
+
 #include <utility>
+
 #include "utils/utils.h"
 #include "utils/log_adapter.h"
 #include "base/core_ops.h"
@@ -26,7 +28,6 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimAvgPoolGradVm->name(), {0});
   Register(prim::kPrimAvgPool3DGrad->name(), {0});
   Register(kConv2DTransposeOpName, {2});
-  Register(prim::kPrimConv3DTranspose->name(), {2});
   Register(prim::kPrimConv2DBackpropInput->name(), {2});
   Register(prim::kPrimConv2DBackpropFilter->name(), {2});
   Register(prim::kPrimConv3DBackpropInput->name(), {2});

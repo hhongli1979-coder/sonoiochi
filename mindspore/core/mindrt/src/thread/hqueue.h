@@ -18,6 +18,8 @@
 #define MINDSPORE_CORE_MINDRT_RUNTIME_HQUEUE_H_
 #include <atomic>
 #include <vector>
+#include "actor/log.h"
+#include "thread/threadlog.h"
 
 namespace mindspore {
 // implement a lock-free queue
@@ -48,13 +50,10 @@ class HQueue {
   HQueue() {}
   virtual ~HQueue() {}
 
-  bool Init(int32_t sz) {
+  int Init(int32_t sz) {
     for (int32_t i = 0; i < sz; i++) {
       auto node = new HQNode<T>();
-      if (node == nullptr) {
-        Clean();
-        return false;
-      }
+      THREAD_ERROR_IF_NULL(node);
       node->value = nullptr;
       node->free = true;
       node->next = {-1, 0};
@@ -65,7 +64,7 @@ class HQueue {
     qhead = {0, 0};
     qtail = {0, 0};
     nodes[0]->free = false;
-    return true;
+    return THREAD_OK;
   }
 
   void Clean() {
@@ -164,7 +163,6 @@ class HQueue {
     return false;
   }
 
- private:
   std::atomic<Pointer> qhead;
   std::atomic<Pointer> qtail;
   std::vector<HQNode<T> *> nodes;

@@ -30,11 +30,12 @@
 #include "ir/tensor.h"
 #include "utils/utils.h"
 #include "utils/log_adapter.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,7 +44,7 @@ class TsaChecker : public AtomicAddChecker {
   explicit TsaChecker(const PrimitivePtr &target) { target_type_ = target; }
   virtual ~TsaChecker() = default;
 
- protected:
+ private:
   bool CanActivateAtomicAdd(const AnfNodePtr &anf_node) override {
     if (!FindCandidate(anf_node)) {
       return false;
@@ -58,7 +59,8 @@ class TsaChecker : public AtomicAddChecker {
   }
 };
 
-AnfNodePtr TsaAtomicAddToFirstTensor::FindTsaFirstRealInputInGraph(const KernelGraphPtr &, const AnfNodePtr &node) {
+AnfNodePtr TsaAtomicAddToFirstTensor::FindTsaFirstRealInputInGraph(const KernelGraphPtr &main_graph,
+                                                                   const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
@@ -142,7 +144,7 @@ AnfNodePtr TsaAtomicAddToFirstTensor::ProcessTsaFirstNode(const KernelGraphPtr &
 }
 
 void TsaAtomicAddToFirstTensor::CorrectKernelBuildInfo(const AnfNodePtr &composite_node,
-                                                       const AnfNodePtr &modified_input, bool) {
+                                                       const AnfNodePtr &modified_input) {
   // Change kernel build info with modify input
   auto kernel_info = static_cast<device::KernelInfo *>(composite_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -255,7 +257,8 @@ bool TsaAtomicAddToFirstTensor::Run(const FuncGraphPtr &func_graph) {
   }
 
   if (changed) {
-    UpdateMng(mng, func_graph);
+    mng->RemoveRoots();
+    mng->KeepRoots({func_graph});
   }
 
   return changed;

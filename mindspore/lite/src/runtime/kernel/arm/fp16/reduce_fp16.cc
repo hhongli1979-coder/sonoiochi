@@ -88,7 +88,7 @@ int ReduceFp16CPUKernel::Run() {
   }
 
   auto in_tensor = in_tensors_.at(0);
-  fp16_src_data_ = reinterpret_cast<float16_t *>(in_tensor->data());
+  fp16_src_data_ = reinterpret_cast<float16_t *>(in_tensor->data_c());
   for (size_t i = 0; i < data_buffers_.size(); ++i) {
     fp16_dst_data_ = data_buffers_.at(i);
     outer_size_ = outer_sizes_.at(i);
@@ -104,7 +104,7 @@ int ReduceFp16CPUKernel::Run() {
   }
 
   auto out_tensor = out_tensors_.at(0);
-  fp16_dst_data_ = reinterpret_cast<float16_t *>(out_tensor->data());
+  fp16_dst_data_ = reinterpret_cast<float16_t *>(out_tensor->data_c());
   MS_ASSERT(fp16_dst_data_ != nullptr);
   outer_size_ = outer_sizes_.back();
   inner_size_ = inner_sizes_.back();
@@ -151,7 +151,6 @@ kernel::InnerKernel *CpuReduceFp16KernelCreator(const std::vector<lite::Tensor *
   if (reduce_param->mode_ != ReduceMode_ReduceMean && reduce_param->mode_ != ReduceMode_ReduceMax &&
       reduce_param->mode_ != ReduceMode_ReduceSum) {
     MS_LOG(ERROR) << "Reduce unsupported reduce mode: " << reduce_param->mode_;
-    free(opParameter);
     return nullptr;
   }
 

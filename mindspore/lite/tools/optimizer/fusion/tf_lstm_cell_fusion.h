@@ -44,7 +44,7 @@ class TfLstmCellFusion : public TfliteLstmCellFusion {
                                 int hidden_size) const;
 
  private:
-  mutable VarPtr forget_bias_ = nullptr;
+  VarPtr forget_bias_ = nullptr;
 };
 }  // namespace opt
 }  // namespace mindspore

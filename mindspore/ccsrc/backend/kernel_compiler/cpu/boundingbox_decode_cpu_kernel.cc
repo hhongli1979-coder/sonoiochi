@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "backend/kernel_compiler/cpu/boundingbox_decode_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
@@ -34,7 +33,7 @@ void BoundingBoxDecodeCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   } else if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<FloatImm>()) {
     float mean = AnfAlgo::GetNodeAttr<float>(kernel_node, "means");
     for (size_t i = 0; i < coordinate_size; i++) {
-      (void)means_.emplace_back(mean);
+      means_.emplace_back(mean);
     }
   } else {
     MS_LOG(EXCEPTION) << "Attribute means type is invalid.";
@@ -46,7 +45,7 @@ void BoundingBoxDecodeCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   } else if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<FloatImm>()) {
     float std = AnfAlgo::GetNodeAttr<float>(kernel_node, "stds");
     for (size_t i = 0; i < coordinate_size; i++) {
-      (void)stds_.emplace_back(std);
+      stds_.emplace_back(std);
     }
   } else {
     MS_LOG(EXCEPTION) << "Attribute stds type is invalid.";

@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 void ConvolutionDepthwise3x3Fp16CPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackWeightConvDw3x3Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
                           channel);
@@ -38,21 +38,21 @@ void ConvolutionDepthwise3x3Fp16CPUKernel::PackWeight() {
 int ConvolutionDepthwise3x3Fp16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(channel > 0, RET_ERROR);
   int c8 = UP_ROUND(channel, C8NUM);
   int pack_weight_size = c8 * C12NUM;
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
-      CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float16_t));
       packed_weight_ = malloc(pack_weight_size * sizeof(float16_t));
       if (packed_weight_ == nullptr) {
-        MS_LOG(ERROR) << "Malloc buffer failed.";
-        return RET_ERROR;
+        packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+        if (packed_weight_ == nullptr) {
+          MS_LOG(ERROR) << "Malloc buffer failed.";
+          return RET_ERROR;
+        }
       }
     }
   }
   if (bias_data_ == nullptr) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, c8 * sizeof(float16_t));
     bias_data_ = malloc(c8 * sizeof(float16_t));
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -133,11 +133,11 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  input_ptr_ = reinterpret_cast<float16_t *>(input_tensor->data());
+  input_ptr_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
   CHECK_NULL_RETURN(input_ptr_);
   auto output_tensor = out_tensors_.at(kOutputIndex);
   CHECK_NULL_RETURN(output_tensor);
-  output_ptr_ = reinterpret_cast<float16_t *>(output_tensor->data());
+  output_ptr_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
   CHECK_NULL_RETURN(output_ptr_);
   auto ret = ParallelLaunch(this->ms_context_, ConvDw3x3Fp16Run, this, conv_param_->thread_num_);
   ctx_->allocator->Free(buffer_);
@@ -147,5 +147,6 @@ int ConvolutionDepthwise3x3Fp16CPUKernel::Run() {
   }
   return RET_OK;
 }
+
 }  // namespace mindspore::kernel
 #endif

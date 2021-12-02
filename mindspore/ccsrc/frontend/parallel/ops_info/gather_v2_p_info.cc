@@ -255,7 +255,7 @@ Status GatherPInfo::CheckSplitAxisStrategy(const StrategyPtr &strategy) {
 
 // return true: axis is 0, and split the first dimension of parameter and the first dimension of indices
 // otherwise return false
-bool GatherPInfo::ShardBatchAndAxis(const Strategys &strategy) const {
+bool GatherPInfo::ShardBatchAndAxis(const Strategys &strategy) {
   if (axis_ != 0) {
     return false;
   }
@@ -285,7 +285,7 @@ bool GatherPInfo::ShardBatchAndAxis(const Strategys &strategy) const {
   return true;
 }
 
-void GatherPInfo::SetAttribute(const StrategyPtr &strategy) {
+Status GatherPInfo::SetAttribute(const StrategyPtr &strategy) {
   auto param_strategy = strategy->GetInputDim().at(0);
   // axis=0, index_shape(0)%param_strategy(0) must be 0
   Shape index_shape = inputs_shape_.at(1);
@@ -310,6 +310,8 @@ void GatherPInfo::SetAttribute(const StrategyPtr &strategy) {
     repeated_num_in_dev_matrix_right_ = false;
   }
   MS_LOG(INFO) << "Set repeated_num_in_dev_matrix_right for gather to " << repeated_num_in_dev_matrix_right_;
+
+  return SUCCESS;
 }
 
 Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
@@ -368,7 +370,9 @@ Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   // According to the strategy, set the private members.
-  SetAttribute(strategy);
+  if (SetAttribute(strategy) != SUCCESS) {
+    return FAILED;
+  }
 
   return SUCCESS;
 }
@@ -487,36 +491,6 @@ void GatherPInfo::InferInputsTensorMap() {
   inputs_tensor_map_.emplace_back(std::move(tensor_map_index));
 }
 
-Shape GatherPInfo::InferOutputsTensorMapSplitAxis() {
-  Shape tensor_map_out;
-  size_t param_size = inputs_shape_.at(0).size();
-  size_t index_size = inputs_shape_.at(1).size();
-  if (axis_ == 0) {
-    if ((dynamic_shape_indices_ && target_ != CPU) || axis_split_forward_allreduce_) {
-      // the output is repeat calculation
-      tensor_map_out.insert(tensor_map_out.end(), MAP_NONE);
-    } else {
-      tensor_map_out.insert(tensor_map_out.end(), param_size - 1);
-    }
-    tensor_map_out.insert(tensor_map_out.end(), index_size - 1, MAP_NONE);
-    for (size_t i = 1; i < param_size; ++i) {
-      tensor_map_out.push_back(param_size - 1 - i);
-    }
-  } else {
-    for (size_t i = 0; i < param_size; ++i) {
-      if (i == LongToSize(axis_)) {
-        tensor_map_out.insert(tensor_map_out.end(), index_size, MAP_NONE);
-      } else {
-        if (i == 0 && dynamic_shape_indices_ && target_ != CPU) {
-          tensor_map_out.push_back(MAP_NONE);
-        }
-        tensor_map_out.push_back(SizeToLong(i));
-      }
-    }
-  }
-  return tensor_map_out;
-}
-
 void GatherPInfo::InferOutputsTensorMap() {
   // infer output tensor map
   size_t param_size = inputs_shape_.at(0).size();
@@ -537,7 +511,29 @@ void GatherPInfo::InferOutputsTensorMap() {
     }
   } else {
     // param_strategy(axis) is not 1
-    tensor_map_out = InferOutputsTensorMapSplitAxis();
+    if (axis_ == 0) {
+      if ((dynamic_shape_indices_ && target_ != CPU) || axis_split_forward_allreduce_) {
+        // the output is repeat calculation
+        tensor_map_out.insert(tensor_map_out.end(), MAP_NONE);
+      } else {
+        tensor_map_out.insert(tensor_map_out.end(), param_size - 1);
+      }
+      tensor_map_out.insert(tensor_map_out.end(), index_size - 1, MAP_NONE);
+      for (size_t i = 1; i < param_size; ++i) {
+        tensor_map_out.push_back(param_size - 1 - i);
+      }
+    } else {
+      for (size_t i = 0; i < param_size; ++i) {
+        if (i == LongToSize(axis_)) {
+          tensor_map_out.insert(tensor_map_out.end(), index_size, MAP_NONE);
+        } else {
+          if (i == 0 && dynamic_shape_indices_ && target_ != CPU) {
+            tensor_map_out.push_back(MAP_NONE);
+          }
+          tensor_map_out.push_back(SizeToLong(i));
+        }
+      }
+    }
   }
   (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
 }
@@ -554,13 +550,9 @@ Status GatherPInfo::InferTensorMap() {
   }
 
   if (shard_batch_and_axis_) {
-    Shape param_tensor_map = {0, -1};
-    Shape indices_tensor_map = {1, -1};
-    Shape out_tensor_map = {1, -1, -1};
-    (void)inputs_tensor_map_.emplace_back(std::move(param_tensor_map));    // param
-    (void)inputs_tensor_map_.emplace_back(std::move(indices_tensor_map));  // indices
-    (void)outputs_tensor_map_.emplace_back(
-      std::move(out_tensor_map));  // output, if forward use reducescatter, tensormap is {0, -1, -1}
+    inputs_tensor_map_.push_back({0, -1});       // param
+    inputs_tensor_map_.push_back({1, -1});       // indices
+    outputs_tensor_map_.push_back({1, -1, -1});  // output, if forward use reducescatter, tensormap is {0, -1, -1}
     return SUCCESS;
   }
   InferInputsTensorMap();
@@ -850,7 +842,8 @@ Status GatherPInfo::ComputeReplaceOp() {
 
   OperatorName op_name = EMBEDDING_LOOKUP;
   OperatorAttrs attrs;
-  Attr param_offset = std::make_pair("offset", MakeValue(bias));
+  int64_t bias_int = static_cast<int64_t>(bias);
+  Attr param_offset = std::make_pair("offset", MakeValue(bias_int));
   OperatorParams params = {std::make_pair(param_offset, 3)};
   OperatorArgs args = std::make_pair(attrs, params);
   Operator op = std::make_pair(op_name, args);

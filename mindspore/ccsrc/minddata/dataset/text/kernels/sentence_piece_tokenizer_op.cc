@@ -55,7 +55,7 @@ SentencePieceTokenizerOp::SentencePieceTokenizerOp(const std::string &model_path
 Status SentencePieceTokenizerOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   if (!model_status_.IsOk()) {
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, model_status_.GetErrDescription());
+    return model_status_;
   }
 
   if (input->Rank() != 0 || input->type() != DataType::DE_STRING) {
@@ -105,7 +105,7 @@ Status SentencePieceTokenizerOp::GetModelRealPath(const std::string &model_path,
   }
 #endif
   std::string abs_path = real_path;
-  file_path_ = (Path(abs_path) / Path(filename)).ToString();
+  file_path_ = (Path(abs_path) / Path(filename)).toString();
   return Status::OK();
 }
 

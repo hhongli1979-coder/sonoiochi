@@ -15,9 +15,7 @@
  */
 #include "minddata/dataset/engine/tdt/tdt_plugin.h"
 #include "utils/ms_utils.h"
-#ifndef ENABLE_SECURITY
 #include "minddata/dataset/engine/perf/profiling.h"
-#endif
 #include "minddata/dataset/util/log_adapter.h"
 #if ENABLE_D
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
@@ -25,6 +23,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 constexpr auto kUnknownErrorString = "Unknown error occurred";
 
 TdtPlugin::TdtPlugin(const std::string &channel_name, int32_t device_id) {
@@ -35,8 +34,7 @@ TdtPlugin::TdtPlugin(const std::string &channel_name, int32_t device_id) {
   // create acl tdt handle
   acl_handle_ = acltdtCreateChannel(device_id, channel_name.c_str());
   if (acl_handle_ == nullptr) {
-    MS_LOG(ERROR) << "Create channel for sending data failed, please check DEVICE ID setting, DEVICE ID that passed "
-                     "into dataset(from context) and training process should be the same.";
+    MS_LOG(ERROR) << "Failed to create channel for tdt queue.";
     ReportErrorMessage();
   }
   TdtHandle::AddHandle(&acl_handle_, nullptr);
@@ -59,20 +57,16 @@ Status TdtPlugin::hostPush(TensorRow ts_row, bool is_wait, std::string channel_n
   MS_LOG(DEBUG) << "TDT channel name is " << channel_name << ".";
 
   acltdtDataset *acl_dataset = nullptr;
-#ifndef ENABLE_SECURITY
   double start_time;
-#endif
   auto ret = translate(tdt_type, ts_row, &acl_dataset);
   if (ret != Status::OK()) {
     DestroyAclDataset(acl_dataset);
     RETURN_STATUS_UNEXPECTED("Converting into TDT tensor failed!");
   }
-#ifndef ENABLE_SECURITY
+
   if (profiling) {
     start_time = ProfilingTime::GetCurMilliSecond();
   }
-#endif
-
 #if ENABLE_D
   // Data prefetch only when PS mode enables cache.
   if (acltdtGetDatasetSize(acl_dataset) > 0) {
@@ -93,12 +87,10 @@ Status TdtPlugin::hostPush(TensorRow ts_row, bool is_wait, std::string channel_n
     ReportErrorMessage();
     RETURN_STATUS_UNEXPECTED("Tdt Send data failed.");
   }
-#ifndef ENABLE_SECURITY
   if (profiling) {
     double end_time = ProfilingTime::GetCurMilliSecond();
     time = (int32_t)(end_time - start_time);
   }
-#endif
   return Status::OK();
 }
 
@@ -239,5 +231,6 @@ void TdtPlugin::ReportErrorMessage() {
     MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
   }
 }
+
 }  // namespace dataset
 }  // namespace mindspore

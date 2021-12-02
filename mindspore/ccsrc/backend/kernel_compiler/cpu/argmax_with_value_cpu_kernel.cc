@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "backend/kernel_compiler/cpu/argmax_with_value_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
@@ -68,7 +67,7 @@ void ArgMaxWithValueCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
       num_after_axis_ *= shape_[i];
     }
   }
-  dim_axis_ = shape_[LongToSize(axis)];
+  dim_axis_ = shape_[IntToSize(axis)];
 }
 
 template <typename T>

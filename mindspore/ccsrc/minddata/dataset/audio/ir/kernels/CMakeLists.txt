@@ -9,21 +9,10 @@ add_library(audio-ir-kernels OBJECT
         bandpass_biquad_ir.cc
         bandreject_biquad_ir.cc
         bass_biquad_ir.cc
-        biquad_ir.cc
         complex_norm_ir.cc
         contrast_ir.cc
-        dc_shift_ir.cc
-        deemph_biquad_ir.cc
-        equalizer_biquad_ir.cc
-        fade_ir.cc
         frequency_masking_ir.cc
-        highpass_biquad_ir.cc
-        lfilter_ir.cc
         lowpass_biquad_ir.cc
-        magphase_ir.cc
-        mu_law_decoding_ir.cc
         time_masking_ir.cc
         time_stretch_ir.cc
-        vol_ir.cc
         )
-

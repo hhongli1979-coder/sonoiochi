@@ -122,36 +122,6 @@ def check_manifestdataset(method):
     return new_method
 
 
-def check_sbu_dataset(method):
-    """A wrapper that wraps a parameter checker around the original Dataset(SBUDataset)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        _, param_dict = parse_user_args(method, *args, **kwargs)
-
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
-        nreq_param_bool = ['shuffle', 'decode']
-
-        dataset_dir = param_dict.get('dataset_dir')
-        check_dir(dataset_dir)
-
-        check_file(os.path.join(dataset_dir, "SBU_captioned_photo_dataset_urls.txt"))
-        check_file(os.path.join(dataset_dir, "SBU_captioned_photo_dataset_captions.txt"))
-        check_dir(os.path.join(dataset_dir, "sbu_images"))
-
-        validate_dataset_param_value(nreq_param_int, param_dict, int)
-        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
-
-        check_sampler_shuffle_shard_options(param_dict)
-
-        cache = param_dict.get('cache')
-        check_cache_option(cache)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_tfrecorddataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(TFRecordDataset)."""
 
@@ -181,33 +151,6 @@ def check_tfrecorddataset(method):
     return new_method
 
 
-def check_usps_dataset(method):
-    """A wrapper that wraps a parameter checker around the original Dataset(USPSDataset)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        _, param_dict = parse_user_args(method, *args, **kwargs)
-
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
-
-        dataset_dir = param_dict.get('dataset_dir')
-        check_dir(dataset_dir)
-
-        usage = param_dict.get('usage')
-        if usage is not None:
-            check_valid_str(usage, ["train", "test", "all"], "usage")
-
-        validate_dataset_param_value(nreq_param_int, param_dict, int)
-        check_sampler_shuffle_shard_options(param_dict)
-
-        cache = param_dict.get('cache')
-        check_cache_option(cache)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_vocdataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(VOCDataset)."""
 
@@ -227,7 +170,6 @@ def check_vocdataset(method):
 
         usage = param_dict.get('usage')
         type_check(usage, (str,), "usage")
-        dataset_dir = os.path.realpath(dataset_dir)
 
         if task == "Segmentation":
             imagesets_file = os.path.join(dataset_dir, "ImageSets", "Segmentation", usage + ".txt")
@@ -551,9 +493,6 @@ def check_bucket_batch_by_length(method):
         if element_length_function is None and len(column_names) != 1:
             raise ValueError("If element_length_function is not specified, exactly one column name should be passed.")
 
-        if element_length_function is not None and not callable(element_length_function):
-            raise TypeError("element_length_function object is not callable.")
-
         # check bucket_boundaries: must be list of int, positive and strictly increasing
         if not bucket_boundaries:
             raise ValueError("bucket_boundaries cannot be empty.")
@@ -598,9 +537,8 @@ def check_batch(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, per_batch_map,
-         input_columns, output_columns, column_order, pad_info,
-         python_multiprocessing, max_rowsize], param_dict = parse_user_args(method, *args, **kwargs)
+        [batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns, output_columns,
+         column_order, pad_info, python_multiprocessing], param_dict = parse_user_args(method, *args, **kwargs)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
             raise TypeError("batch_size should either be an int or a callable.")
@@ -615,7 +553,6 @@ def check_batch(method):
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(drop_remainder, (bool,), "drop_remainder")
-        type_check(max_rowsize, (int,), "max_rowsize")
 
         if (pad_info is not None) and (per_batch_map is not None):
             raise ValueError("pad_info and per_batch_map can't both be set.")
@@ -686,7 +623,7 @@ def check_map(method):
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
         [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
-         callbacks, max_rowsize], _ = \
+         callbacks], _ = \
             parse_user_args(method, *args, **kwargs)
 
         nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
@@ -697,7 +634,6 @@ def check_map(method):
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
-        type_check(max_rowsize, (int,), "max_rowsize")
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):
@@ -1362,9 +1298,9 @@ def check_numpyslicesdataset(method):
 
         data = param_dict.get("data")
         column_names = param_dict.get("column_names")
-        type_check(data, (list, tuple, dict, np.ndarray), "data")
         if data is None or len(data) == 0:  # pylint: disable=len-as-condition
             raise ValueError("Argument data cannot be empty")
+        type_check(data, (list, tuple, dict, np.ndarray), "data")
         if isinstance(data, tuple):
             type_check(data[0], (list, np.ndarray), "data[0]")
 
@@ -1481,84 +1417,6 @@ def check_sb_dataset(method):
         task = param_dict.get('task')
         if task is not None:
             check_valid_str(task, ["Boundaries", "Segmentation"], "task")
-
-        validate_dataset_param_value(nreq_param_int, param_dict, int)
-        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
-
-        check_sampler_shuffle_shard_options(param_dict)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_cityscapes_dataset(method):
-    """A wrapper that wraps a parameter checker around the original CityScapesDataset."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        _, param_dict = parse_user_args(method, *args, **kwargs)
-
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
-        nreq_param_bool = ['shuffle', 'decode']
-
-        dataset_dir = param_dict.get('dataset_dir')
-        check_dir(dataset_dir)
-
-        task = param_dict.get('task')
-        check_valid_str(task, ["instance", "semantic", "polygon", "color"], "task")
-
-        quality_mode = param_dict.get('quality_mode')
-        check_valid_str(quality_mode, ["fine", "coarse"], "quality_mode")
-
-        usage = param_dict.get('usage')
-        if quality_mode == "fine":
-            valid_strings = ["train", "test", "val", "all"]
-        else:
-            valid_strings = ["train", "train_extra", "val", "all"]
-        check_valid_str(usage, valid_strings, "usage")
-
-        validate_dataset_param_value(nreq_param_int, param_dict, int)
-        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
-
-        check_sampler_shuffle_shard_options(param_dict)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_div2k_dataset(method):
-    """A wrapper that wraps a parameter checker around the original DIV2KDataset."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        _, param_dict = parse_user_args(method, *args, **kwargs)
-
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
-        nreq_param_bool = ['shuffle', 'decode']
-
-        dataset_dir = param_dict.get('dataset_dir')
-        check_dir(dataset_dir)
-
-        usage = param_dict.get('usage')
-        check_valid_str(usage, ['train', 'valid', 'all'], "usage")
-
-        downgrade = param_dict.get('downgrade')
-        check_valid_str(downgrade, ['bicubic', 'unknown', 'mild', 'difficult', 'wild'], 'downgrade')
-
-        validate_dataset_param_value(['scale'], param_dict, int)
-        scale = param_dict.get('scale')
-        scale_values = [2, 3, 4, 8]
-        if scale not in scale_values:
-            raise ValueError("Input scale is not within the valid set of {0}.".format(str(scale_values)))
-
-        if scale == 8 and downgrade != "bicubic":
-            raise ValueError("DIV2KNode: scale equal to 8 is allowed only in bicubic downgrade.")
-
-        downgrade_2018 = ["mild", "difficult", "wild"]
-        if downgrade in downgrade_2018 and scale != 4:
-            raise ValueError("DIV2KNode: {0} downgrade requires scale equal to 4.".format(downgrade))
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)

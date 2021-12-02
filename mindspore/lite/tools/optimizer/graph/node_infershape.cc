@@ -15,9 +15,9 @@
  */
 
 #include "tools/optimizer/graph/node_infershape.h"
+#include <algorithm>
 #include <memory>
 #include <vector>
-#include <algorithm>
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/utils.h"
@@ -44,7 +44,7 @@ void FreeTensors(std::vector<lite::Tensor *> *tensors) {
   tensors->resize(0);
 }
 
-void RectifyFormat(const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
+void RectifyFormat(const CNodePtr &cnode, const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
   MS_ASSERT(cnode != nullptr);
   if (fmk_type != converter::kFmkTypeOnnx) {
     return;
@@ -78,8 +78,7 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   if (prim_t == nullptr) {
     return false;
   }
-  auto parameter_gen =
-    lite::PopulateRegistry::GetInstance()->GetParameterCreator(static_cast<int>(prim_t->value.type), lite::SCHEMA_CUR);
+  auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim_t->value.type, lite::SCHEMA_CUR);
   if (parameter_gen == nullptr) {
     prim_t.reset();
     return false;
@@ -126,8 +125,8 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   }
   auto ret = KernelInferShape(inputs, outputs, prim, {}, lite::SCHEMA_CUR);
   if (ret == lite::RET_NOT_SUPPORT) {
-    auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(
-      static_cast<int>(prim->value_type()), lite::SCHEMA_CUR);
+    auto parameter_gen =
+      lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);
     if (parameter_gen == nullptr) {
       MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
       FreeTensors(&inputs);
@@ -143,11 +142,8 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
       fbb.Clear();
       return lite::RET_ERROR;
     }
-    RectifyFormat(inputs, fmk_type_);
+    RectifyFormat(cnode, inputs, fmk_type_);
     ret = KernelInferShape(inputs, outputs, parameter);
-    if (parameter->destroy_func_ != nullptr) {
-      parameter->destroy_func_(parameter);
-    }
     free(parameter);
     parameter = nullptr;
   }
@@ -229,9 +225,8 @@ std::vector<int> NodeInferShape::GetIntVecInput(const CNodePtr &cnode, size_t in
     FreeTensors(&specify_tensors);
     return {};
   }
-  MS_CHECK_GE(specify_tensors.front()->shape()[0], 0, {});
-  tensor_data.resize(static_cast<size_t>(specify_tensors.front()->shape()[0]));
-  if (memcpy_s(tensor_data.data(), tensor_data.size() * sizeof(int), specify_tensors.front()->data(),
+  tensor_data.resize(specify_tensors.front()->shape()[0]);
+  if (memcpy_s(tensor_data.data(), tensor_data.size() * sizeof(int), specify_tensors.front()->data_c(),
                tensor_data.size() * sizeof(int)) != EOK) {
     FreeTensors(&specify_tensors);
     return {};
@@ -494,9 +489,7 @@ STATUS NodeInferShape::SetCNodeAbstract(const std::shared_ptr<CNode> &cnode, con
       if (tensor->data_type() == kObjectTypeTensorType) {
         shape = {0};
       }
-      auto abstract_shape = std::make_shared<abstract::Shape>(shape);
-      CHECK_NULL_RETURN(abstract_shape);
-      new_abstract->set_shape(abstract_shape);
+      new_abstract->set_shape(std::make_shared<abstract::Shape>(shape));
     }
     cnode->set_abstract(new_abstract);
   } else {
@@ -513,15 +506,11 @@ STATUS NodeInferShape::SetCNodeAbstract(const std::shared_ptr<CNode> &cnode, con
         if (tensor->data_type() == kObjectTypeTensorType) {
           shape = {0};
         }
-        auto abstract_shape = std::make_shared<abstract::Shape>(shape);
-        CHECK_NULL_RETURN(abstract_shape);
-        new_abstract->set_shape(abstract_shape);
+        new_abstract->set_shape(std::make_shared<abstract::Shape>(shape));
       }
       abstract_list.emplace_back(new_abstract);
     }
-    auto new_abstract_list = std::make_shared<abstract::AbstractTuple>(abstract_list);
-    CHECK_NULL_RETURN(new_abstract_list);
-    cnode->set_abstract(new_abstract_list);
+    cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   }
   return RET_OK;
 }

@@ -408,7 +408,7 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
             If size is a sequence of length 2, it should be (height, width).
         padding (Union[int, sequence], optional): The number of pixels to pad the image.
             If a single number is provided, it pads all borders with this value.
-            If a tuple or lists of 2 values are provided, it pads the (left and top)
+            If a tuple or list of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
@@ -418,14 +418,14 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is 'constant'. If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
-        padding_mode (str): The method of padding. Can be any of ['constant', 'edge', 'reflect', 'symmetric'].
-
-              - 'constant', means it fills the border with constant values
-              - 'edge', means it pads with the last value on the edge
-              - 'reflect', means it reflects the values on the edge omitting the last
-                value of edge
-              - 'symmetric', means it reflects the values on the edge repeating the last
-                value of edge
+        padding_mode (str): The method of padding. Can be any of
+            ['constant', 'edge', 'reflect', 'symmetric'].
+            - 'constant', means it fills the border with constant values
+            - 'edge', means it pads with the last value on the edge
+            - 'reflect', means it reflects the values on the edge omitting the last
+            value of edge
+            - 'symmetric', means it reflects the values on the edge repeating the last
+            value of edge
 
     Returns:
         PIL image, Cropped image.
@@ -581,7 +581,7 @@ def to_type(img, output_type):
 
     try:
         return img.astype(output_type)
-    except Exception:
+    except:
         raise RuntimeError("output_type: " + str(output_type) + " is not a valid datatype.")
 
 
@@ -687,8 +687,8 @@ def random_rotation(img, degrees, resample, expand, center, fill_value):
     Args:
         img (PIL image): Image to be rotated.
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
-            If `degrees` is a number, the range will be converted to (-degrees, degrees).
-            If `degrees` is a sequence, it should be (min, max).
+            If degrees is a number, the range will be converted to (-degrees, degrees).
+            If degrees is a sequence, it should be (min, max).
         resample (Union[Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC], optional): An optional resampling filter.
             If omitted, or if the image has mode "1" or "P", it is set to be Inter.NEAREST.
         expand (bool, optional):  Optional expansion flag. If set to True, expand the output
@@ -837,7 +837,7 @@ def pad(img, padding, fill_value, padding_mode):
         img (PIL image): Image to be padded.
         padding (Union[int, sequence], optional): The number of pixels to pad the image.
             If a single number is provided, it pads all borders with this value.
-            If a tuple or lists of 2 values are provided, it pads the (left and top)
+            If a tuple or list of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
@@ -845,14 +845,14 @@ def pad(img, padding, fill_value, padding_mode):
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is "constant". If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
-        padding_mode (str): The method of padding. Can be any of ['constant', 'edge', 'reflect', 'symmetric'].
-
-              - 'constant', means it fills the border with constant values
-              - 'edge', means it pads with the last value on the edge
-              - 'reflect', means it reflects the values on the edge omitting the last
-                value of edge
-              - 'symmetric', means it reflects the values on the edge repeating the last
-                value of edge
+        padding_mode (str): The method of padding. Can be any of
+            ['constant', 'edge', 'reflect', 'symmetric'].
+            - 'constant', means it fills the border with constant values
+            - 'edge', means it pads with the last value on the edge
+            - 'reflect', means it reflects the values on the edge omitting the last
+            value of edge
+            - 'symmetric', means it reflects the values on the edge repeating the last
+            value of edge
 
     Returns:
         img (PIL image), Padded image.
@@ -965,7 +965,7 @@ def perspective(img, start_points, end_points, interpolation=Inter.BICUBIC):
 
 
 def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts):
-    """Helper function to get parameters for RandomErasing/Cutout.
+    """Helper function to get parameters for RandomErasing/ Cutout.
     """
     if not is_numpy(np_img):
         raise TypeError('img should be NumPy array. Got {}.'.format(type(np_img)))
@@ -1169,10 +1169,10 @@ def mix_up_single(batch_size, img, label, alpha=0.2):
     Apply mix up transformation to image and label in single batch internal, One hot encoding should done before this.
 
     Args:
-        batch_size (int): The batch size of dataset.
+        batch_size (int): the batch size of dataset.
         img (numpy.ndarray): NumPy image to be applied mix up transformation.
         label (numpy.ndarray): NumPy label to be applied mix up transformation.
-        alpha (float): The mix up rate.
+        alpha (float):  the mix up rate.
 
     Returns:
         mix_img (numpy.ndarray): NumPy image after being applied mix up transformation.
@@ -1263,6 +1263,10 @@ def rgb_to_bgrs(np_rgb_imgs, is_hwc):
         raise TypeError("is_hwc should be bool type. Got {}.".format(type(is_hwc)))
 
     shape_size = len(np_rgb_imgs.shape)
+
+    if shape_size == 2:
+        raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C ,H, W)/(N, C, H, W). "
+                        "Got (H, W).")
 
     if not shape_size in (3, 4):
         raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C ,H, W)/(N, C, H, W). "

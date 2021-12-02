@@ -43,10 +43,9 @@ bool IsInputNotCNode(const CNodePtr &kernel_node, size_t input_index) {
 }
 
 void UpdatePrevNotCNodeFormatDtype(const KernelAttr &kernel_attr, const std::vector<size_t> &input_not_cnode_indexes,
-                                   const CNodePtr &kernel_node) {
+                                   const CNodePtr kernel_node) {
   for (auto &input_index : input_not_cnode_indexes) {
     auto input_node = AnfAlgo::VisitKernel(kernel_node->input(input_index + 1), 0).first;
-    MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
       MS_EXCEPTION_IF_NULL(input_node);
       std::vector<TypeId> output_types;
@@ -142,7 +141,7 @@ int GetOutputDtypeMatchedNum(const KernelAttr &kernel_attr, const std::vector<Ty
 }
 
 int GetInputDtypeFormatMatchedNum(const KernelAttr &kernel_attr, const std::vector<TypeId> &input_types,
-                                  const std::vector<size_t> & /* input_not_cnode_indexes */, bool strict) {
+                                  const std::vector<size_t> &input_not_cnode_indexes, bool strict) {
   if (kernel_attr.GetInputSize() != input_types.size()) {
     MS_LOG(DEBUG) << "required input num:" << kernel_attr.GetInputSize() << ", actual input num:" << input_types.size();
     return 0;
@@ -214,10 +213,8 @@ void KernelNotSupportException(const AnfNodePtr &kernel_node, const std::vector<
     }
     operator_info << ") ";
   }
-  operator_info
-    << "is not support. This error means the current input type is not supported, please refer to the MindSpore "
-       "doc for supported types.\n";
-  MS_EXCEPTION(TypeError) << operator_info.str() << "Trace: " << trace::DumpSourceLines(kernel_node);
+  operator_info << "is not support.";
+  MS_EXCEPTION(TypeError) << operator_info.str() << " Trace: " << trace::DumpSourceLines(kernel_node);
 }
 
 void UpdateDynamicKernelBuildInfoAndAttrs(const CNodePtr &kernel_node) {
@@ -238,14 +235,14 @@ void UpdateDynamicKernelBuildInfoAndAttrs(const CNodePtr &kernel_node) {
   // Set kernel attrs
   KernelAttr attr;
   for (size_t i = 0; i < input_types.size(); i++) {
-    (void)attr.AddInputAttr(input_types[i]);
+    attr.AddInputAttr(input_types[i]);
   }
   for (size_t j = 0; j < output_types.size(); j++) {
-    (void)attr.AddInputAttr(output_types[j]);
+    attr.AddInputAttr(output_types[j]);
   }
   std::vector<KernelAttr> kernel_attrs =
     kernel::CPUKernelFactory::GetInstance().GetSupportedKernelAttrList(AnfAlgo::GetCNodeName(kernel_node));
-  (void)kernel_attrs.emplace_back(attr);
+  kernel_attrs.emplace_back(attr);
   kernel::CPUKernelFactory::GetInstance().UpdateKernelAttrs(op_name, kernel_attrs);
   return;
 }
@@ -300,7 +297,6 @@ bool SelectKernel(const CNodePtr &kernel_node, KernelAttr *selected_kernel_attr,
 }
 
 void SetKernelInfo(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
   // Select for dynamic kernel(both the number and data type are undetermined).
   const std::string &op_name = AnfAlgo::GetCNodeName(kernel_node);
   if (IsDynamicParamKernel(op_name)) {
@@ -349,7 +345,7 @@ void SetKernelInfo(const CNodePtr &kernel_node) {
     UpdatePrevNotCNodeFormatDtype(selected_kernel_attr, input_not_cnode_indexes, kernel_node);
     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
       input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
-      (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
+      input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
     }
   }
   SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());

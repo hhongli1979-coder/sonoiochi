@@ -23,16 +23,15 @@ import numpy as np
 
 import mindspore._c_dataengine as cde
 from ..transforms.c_transforms import TensorOperation
-from .utils import FadeShape, GainType, ScaleType
+from .utils import ScaleType
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
-    check_bandreject_biquad, check_bass_biquad, check_biquad, check_complex_norm, check_contrast, check_dc_shift, \
-    check_deemph_biquad, check_equalizer_biquad, check_fade, check_highpass_biquad, check_lfilter, \
-    check_lowpass_biquad, check_magphase, check_masking, check_mu_law_decoding, check_time_stretch, check_vol
+    check_bandreject_biquad, check_bass_biquad, check_complex_norm, check_contrast, check_lowpass_biquad, \
+    check_masking, check_time_stretch
 
 
 class AudioTensorOperation(TensorOperation):
     """
-    Base class of Audio Tensor Ops.
+    Base class of Audio Tensor Ops
     """
 
     def __call__(self, *input_tensor_list):
@@ -50,8 +49,8 @@ class AllpassBiquad(AudioTensorOperation):
     Design two-pole all-pass filter for audio waveform of dimension of (..., time).
 
     Args:
-        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
-        central_freq (float): central frequency (in Hz).
+        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz), the value must be greater than 0.
+        central_freq (float): central frequency (in Hz), the value must be greater than 0.
         Q(float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
 
     Examples:
@@ -162,7 +161,7 @@ class BandpassBiquad(AudioTensorOperation):
     Design two-pole band-pass filter. Similar to SoX implementation.
 
     Args:
-        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).
         central_freq (float): Central frequency (in Hz).
         Q (float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0,1] (default=0.707).
         const_skirt_gain (bool, optional) : If True, uses a constant skirt gain (peak gain = Q).
@@ -193,8 +192,8 @@ class BandrejectBiquad(AudioTensorOperation):
     Design two-pole band filter for audio waveform of dimension of (..., time).
 
     Args:
-        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
-        central_freq (float): central frequency (in Hz).
+        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz), the value must be greater than 0.
+        central_freq (float): central frequency (in Hz), the value must be greater than 0.
         Q(float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
 
     Examples:
@@ -221,7 +220,7 @@ class BassBiquad(AudioTensorOperation):
     Design a bass tone-control effect for audio waveform of dimension of (..., time).
 
     Args:
-        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
+        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).
         gain (float): Desired gain at the boost (or attenuation) in dB.
         central_freq (float): Central frequency (in Hz) (default=100.0).
         Q(float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
@@ -246,39 +245,6 @@ class BassBiquad(AudioTensorOperation):
         return cde.BassBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.Q)
 
 
-class Biquad(TensorOperation):
-    """
-    Perform a biquad filter of input tensor.
-
-    Args:
-        b0 (float): Numerator coefficient of current input, x[n].
-        b1 (float): Numerator coefficient of input one time step ago x[n-1].
-        b2 (float): Numerator coefficient of input two time steps ago x[n-2].
-        a0 (float): Denominator coefficient of current output y[n], the value can't be zero, typically 1.
-        a1 (float): Denominator coefficient of current output y[n-1].
-        a2 (float): Denominator coefficient of current output y[n-2].
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
-        >>> biquad_op = audio.Biquad(0.01, 0.02, 0.13, 1, 0.12, 0.3)
-        >>> waveform_filtered = biquad_op(waveform)
-    """
-
-    @check_biquad
-    def __init__(self, b0, b1, b2, a0, a1, a2):
-        self.b0 = b0
-        self.b1 = b1
-        self.b2 = b2
-        self.a0 = a0
-        self.a1 = a1
-        self.a2 = a2
-
-    def parse(self):
-        return cde.BiquadOperation(self.b0, self.b1, self.b2, self.a0, self.a1, self.a2)
-
-
 class ComplexNorm(AudioTensorOperation):
     """
     Compute the norm of complex tensor input.
@@ -294,7 +260,6 @@ class ComplexNorm(AudioTensorOperation):
         >>> transforms = [audio.ComplexNorm()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
-
     @check_complex_norm
     def __init__(self, power=1.0):
         self.power = power
@@ -329,138 +294,6 @@ class Contrast(AudioTensorOperation):
         return cde.ContrastOperation(self.enhancement_amount)
 
 
-class DCShift(AudioTensorOperation):
-    """
-    Apply a DC shift to the audio.
-
-    Args:
-        shift (float): The amount to shift the audio, the value must be in the range [-2.0, 2.0].
-        limiter_gain (float, optional): Used only on peaks to prevent clipping,
-            the value should be much less than 1, such as 0.05 or 0.02.
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([0.60, 0.97, -1.04, -1.26, 0.97, 0.91, 0.48, 0.93])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.DCShift(0.5, 0.02)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operation=transforms, input_columns=["audio"])
-    """
-
-    @check_dc_shift
-    def __init__(self, shift, limiter_gain=None):
-        self.shift = shift
-        self.limiter_gain = limiter_gain if limiter_gain else shift
-
-    def parse(self):
-        return cde.DCShiftOperation(self.shift, self.limiter_gain)
-
-
-class DeemphBiquad(AudioTensorOperation):
-    """
-    Design two-pole deemph filter for audio waveform of dimension of (..., time).
-
-    Args:
-        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz),
-            the value must be 44100 or 48000.
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.DeemphBiquad(44100)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_deemph_biquad
-    def __init__(self, sample_rate):
-        self.sample_rate = sample_rate
-
-    def parse(self):
-        return cde.DeemphBiquadOperation(self.sample_rate)
-
-
-class EqualizerBiquad(AudioTensorOperation):
-    """
-    Design biquad equalizer filter and perform filtering. Similar to SoX implementation.
-
-    Args:
-        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
-        center_freq (float): Central frequency (in Hz).
-        gain (float): Desired gain at the boost (or attenuation) in dB.
-        Q (float, optional): https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.EqualizerBiquad(44100, 1500, 5.5, 0.7)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_equalizer_biquad
-    def __init__(self, sample_rate, center_freq, gain, Q=0.707):
-        self.sample_rate = sample_rate
-        self.center_freq = center_freq
-        self.gain = gain
-        self.Q = Q
-
-    def parse(self):
-        return cde.EqualizerBiquadOperation(self.sample_rate, self.center_freq, self.gain, self.Q)
-
-
-DE_C_FADESHAPE_TYPE = {FadeShape.LINEAR: cde.FadeShape.DE_FADESHAPE_LINEAR,
-                       FadeShape.EXPONENTIAL: cde.FadeShape.DE_FADESHAPE_EXPONENTIAL,
-                       FadeShape.LOGARITHMIC: cde.FadeShape.DE_FADESHAPE_LOGARITHMIC,
-                       FadeShape.QUARTERSINE: cde.FadeShape.DE_FADESHAPE_QUARTERSINE,
-                       FadeShape.HALFSINE: cde.FadeShape.DE_FADESHAPE_HALFSINE}
-
-
-class Fade(AudioTensorOperation):
-    """
-    Add a fade in and/or fade out to an waveform.
-
-    Args:
-        fade_in_len (int, optional): Length of fade-in (time frames), which must be non-negative (default=0).
-        fade_out_len (int, optional): Length of fade-out (time frames), which must be non-negative (default=0).
-        fade_shape (FadeShape, optional): Shape of fade (default=FadeShape.LINEAR). Can be one of
-            [FadeShape.LINEAR, FadeShape.EXPONENTIAL, FadeShape.LOGARITHMIC, FadeShape.QUARTERSINC, FadeShape.HALFSINC].
-
-            -FadeShape.LINEAR, means it linear to 0.
-
-            -FadeShape.EXPONENTIAL, means it tend to 0 in an exponential function.
-
-            -FadeShape.LOGARITHMIC, means it tend to 0 in an logrithmic function.
-
-            -FadeShape.QUARTERSINE, means it tend to 0 in an quarter sin function.
-
-            -FadeShape.HALFSINE, means it tend to 0 in an half sin function.
-
-    Raises:
-        RuntimeError: If fade_in_len exceeds waveform length.
-        RuntimeError: If fade_out_len exceeds waveform length.
-
-    Examples:
-          >>> import numpy as np
-          >>>
-          >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])
-          >>> dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-          >>> transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]
-          >>> dataset = dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_fade
-    def __init__(self, fade_in_len=0, fade_out_len=0, fade_shape=FadeShape.LINEAR):
-        self.fade_in_len = fade_in_len
-        self.fade_out_len = fade_out_len
-        self.fade_shape = fade_shape
-
-    def parse(self):
-        return cde.FadeOperation(self.fade_in_len, self.fade_out_len, DE_C_FADESHAPE_TYPE[self.fade_shape])
-
-
 class FrequencyMasking(AudioTensorOperation):
     """
     Apply masking to a spectrogram in the frequency domain.
@@ -481,7 +314,6 @@ class FrequencyMasking(AudioTensorOperation):
         >>> transforms = [audio.FrequencyMasking(frequency_mask_param=1)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
-
     @check_masking
     def __init__(self, iid_masks=False, frequency_mask_param=0, mask_start=0, mask_value=0.0):
         self.iid_masks = iid_masks
@@ -492,68 +324,6 @@ class FrequencyMasking(AudioTensorOperation):
     def parse(self):
         return cde.FrequencyMaskingOperation(self.iid_masks, self.frequency_mask_param, self.mask_start,
                                              self.mask_value)
-
-
-class HighpassBiquad(AudioTensorOperation):
-    """
-    Design biquad highpass filter and perform filtering. Similar to SoX implementation.
-
-    Args:
-        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can't be zero.
-        cutoff_freq (float): Filter cutoff frequency (in Hz).
-        Q (float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.HighpassBiquad(44100, 1500, 0.7)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_highpass_biquad
-    def __init__(self, sample_rate, cutoff_freq, Q=0.707):
-        self.sample_rate = sample_rate
-        self.cutoff_freq = cutoff_freq
-        self.Q = Q
-
-    def parse(self):
-        return cde.HighpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
-
-
-class LFilter(AudioTensorOperation):
-    """
-    Design two-pole filter for audio waveform of dimension of (..., time).
-
-    Args:
-        a_coeffs (sequence): denominator coefficients of difference equation of dimension of (n_order + 1).
-            Lower delays coefficients are first, e.g. [a0, a1, a2, ...].
-            Must be same size as b_coeffs (pad with 0's as necessary).
-        b_coeffs (sequence): numerator coefficients of difference equation of dimension of (n_order + 1).
-            Lower delays coefficients are first, e.g. [b0, b1, b2, ...].
-            Must be same size as a_coeffs (pad with 0's as necessary).
-        clamp (bool, optional): If True, clamp the output signal to be in the range [-1, 1] (default=True).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
-        >>> a_coeffs = [0.1, 0.2, 0.3]
-        >>> b_coeffs = [0.1, 0.2, 0.3]
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.LFilter(a_coeffs, b_coeffs)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_lfilter
-    def __init__(self, a_coeffs, b_coeffs, clamp=True):
-        self.a_coeffs = a_coeffs
-        self.b_coeffs = b_coeffs
-        self.clamp = clamp
-
-    def parse(self):
-        return cde.LFilterOperation(self.a_coeffs, self.b_coeffs, self.clamp)
 
 
 class LowpassBiquad(AudioTensorOperation):
@@ -574,7 +344,6 @@ class LowpassBiquad(AudioTensorOperation):
         >>> transforms = [audio.LowpassBiquad(4000, 1500, 0.7)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
-
     @check_lowpass_biquad
     def __init__(self, sample_rate, cutoff_freq, Q=0.707):
         self.sample_rate = sample_rate
@@ -583,54 +352,6 @@ class LowpassBiquad(AudioTensorOperation):
 
     def parse(self):
         return cde.LowpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
-
-
-class Magphase(AudioTensorOperation):
-    """
-    Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.
-
-    Args:
-        power (float): Power of the norm, which must be non-negative (default=1.0).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.random.random([2, 4, 2])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.Magphase()]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_magphase
-    def __init__(self, power=1.0):
-        self.power = power
-
-    def parse(self):
-        return cde.MagphaseOperation(self.power)
-
-
-class MuLawDecoding(AudioTensorOperation):
-    """
-    Decode mu-law encoded signal.
-
-    Args:
-        quantization_channels (int): Number of channels, which must be positive (Default: 256).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.random.random([1, 3, 4])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.MuLawDecoding()]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_mu_law_decoding
-    def __init__(self, quantization_channels=256):
-        self.quantization_channels = quantization_channels
-
-    def parse(self):
-        return cde.MuLawDecodingOperation(self.quantization_channels)
 
 
 class TimeMasking(AudioTensorOperation):
@@ -675,14 +396,16 @@ class TimeStretch(AudioTensorOperation):
         fixed_rate (float, optional): Rate to speed up or slow down the input in time (default=None).
 
     Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.random.random([1, 30])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.TimeStretch()]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+        >>> freq = 44100
+        >>> num_frame = 30
+        >>> def gen():
+        ...     np.random.seed(0)
+        ...     data =  np.random.random([freq, num_frame])
+        ...     yield (np.array(data, dtype=np.float32), )
+        >>> data1 = ds.GeneratorDataset(source=gen, column_names=["multi_dimensional_data"])
+        >>> transforms = [py_audio.TimeStretch()]
+        >>> data1 = data1.map(operations=transforms, input_columns=["multi_dimensional_data"])
     """
-
     @check_time_stretch
     def __init__(self, hop_length=None, n_freq=201, fixed_rate=None):
         self.n_freq = n_freq
@@ -694,38 +417,3 @@ class TimeStretch(AudioTensorOperation):
 
     def parse(self):
         return cde.TimeStretchOperation(self.hop_length, self.n_freq, self.fixed_rate)
-
-
-DE_C_GAINTYPE_TYPE = {GainType.AMPLITUDE: cde.GainType.DE_GAINTYPE_AMPLITUDE,
-                      GainType.POWER: cde.GainType.DE_GAINTYPE_POWER,
-                      GainType.DB: cde.GainType.DE_GAINTYPE_DB}
-
-
-class Vol(AudioTensorOperation):
-    """
-    Apply amplification or attenuation to the whole waveform.
-
-    Args:
-        gain (float): Value of gain adjustment.
-            If gain_type = amplitude, gain stands for nonnegative amplitude ratio.
-            If gain_type = power, gain stands for power.
-            If gain_type = db, gain stands for decibels.
-        gain_type (GainType, optional): Type of gain, contains the following three enumeration values
-            GainType.AMPLITUDE, GainType.POWER and GainType.DB (default=GainType.AMPLITUDE).
-
-    Examples:
-        >>> import numpy as np
-        >>>
-        >>> waveform = np.random.random([20, 30])
-        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.Vol(gain=10, gain_type=GainType.DB)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
-    """
-
-    @check_vol
-    def __init__(self, gain, gain_type=GainType.AMPLITUDE):
-        self.gain = gain
-        self.gain_type = gain_type
-
-    def parse(self):
-        return cde.VolOperation(self.gain, DE_C_GAINTYPE_TYPE[self.gain_type])

@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "runtime/device/ascend/profiling/reporter/profiling_desc.h"
-#include <algorithm>
+#include <iostream>
 #include <iterator>
 #include <sstream>
+#include <algorithm>
+#include "runtime/device/ascend/profiling/reporter/profiling_desc.h"
 
 namespace mindspore {
 namespace device {

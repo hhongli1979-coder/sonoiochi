@@ -33,7 +33,7 @@
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "runtime/device/bucket.h"
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
 #include "debug/debugger/debugger.h"
 #endif
 #include "runtime/hardware/device_context.h"
@@ -62,7 +62,6 @@ struct OpRunInfo {
   AbstractBasePtr abstract;
   bool is_dynamic_shape = false;
   bool is_auto_mixed_precision = false;
-  bool lazy_build = false;
   std::string next_op_name = "";
 #if defined(__APPLE__)
   int next_input_index = 0;
@@ -88,19 +87,20 @@ struct GraphOutputInfo {
   std::vector<tensor::TensorPtr> graph_output_tensors;
 };
 
+using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 class Executor;
 
 class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
  public:
   SessionBasic() : context_(nullptr), summary_callback_(nullptr), device_id_(0) {
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
     debugger_ = nullptr;
 #endif
   }
 
   virtual void Init(uint32_t device_id) { device_id_ = device_id; }
   void InitExecutor(const std::string &device_name, uint32_t device_id);
-  virtual void SyncStream() const {}
+  virtual void SyncStream() {}
   virtual ~SessionBasic() { summary_callback_ = nullptr; }
 
   GraphId CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs);
@@ -112,14 +112,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
              const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
 
-#ifndef ENABLE_SECURITY
   virtual void RegisterSummaryCallBackFunc(const CallBackFunc &callback);
-#endif
 
   bool CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph *graph);
 
-  std::shared_ptr<KernelGraph> ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                    bool common_opt = true);
+  std::shared_ptr<KernelGraph> ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs);
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                     std::vector<KernelGraphPtr> *all_out_graph);
 
@@ -156,14 +153,12 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   static void RunOpHideNopNode(const KernelGraphPtr &kernel_graph);
   virtual void ReportWarningMessage() {}
   virtual void ReportErrorMessage() {}
-  virtual void SetThreadContext() {}
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
     debugger_ = Debugger::GetInstance();
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    MS_EXCEPTION_IF_NULL(debugger_);
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
 #endif
@@ -242,9 +237,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                                const std::vector<tensor::TensorPtr> &graph_inputs,
                                const std::map<KernelWithIndex, size_t> &cnode_refcount) {}
-#ifndef ENABLE_SECURITY
   virtual void SetSummaryNodes(KernelGraph *graph);
-#endif
 
   void LoadInputs(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs_const) {
     auto kernel_graph = GetGraph(graph_id);
@@ -264,9 +257,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
   void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
-#ifndef ENABLE_SECURITY
   void Summary(KernelGraph *graph);
-#endif
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
@@ -327,7 +318,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   // rank id of physical device
   uint32_t rank_id_{0};
   std::shared_ptr<Executor> executor_;
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif
 };

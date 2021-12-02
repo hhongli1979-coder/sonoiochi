@@ -23,29 +23,34 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteRangeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                          const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_GE(tflite_op->inputs.size(), kInputSize2, nullptr);
+  MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::Range>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
 
   prim->set_d_type(0);
 
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
   std::vector<int64_t> limit;
   std::vector<int64_t> delta;
-  int ret = GetTfliteData(tflite_op->inputs.at(SECOND_INPUT), tflite_subgraph->tensors, tflite_model->buffers, &limit);
-  if (ret != RET_OK && ret != RET_NO_CHANGE) {
+  int status = GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, limit);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "get range -> limit failed";
     return nullptr;
   }
-  if (ret == RET_OK) {
-    ret = GetTfliteData(tflite_op->inputs.at(THIRD_INPUT), tflite_subgraph->tensors, tflite_model->buffers, &delta);
-    if (ret != RET_OK && ret != RET_NO_CHANGE) {
+  if (status == RET_OK) {
+    status = GetTfliteData(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, delta);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "get range -> delta failed";
       return nullptr;
     }
   }
-  if (ret == RET_OK) {
+  if (status == RET_OK) {
     prim->set_limit(limit.front());
     prim->set_delta(delta.front());
   }

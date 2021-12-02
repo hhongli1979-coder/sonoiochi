@@ -26,9 +26,7 @@ const auto &p1 = std::placeholders::_1;
 }  // namespace
 
 const BaseRef ReshapeReshapeFusion::DefinePattern() const {
-  reshape_input_ = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(reshape_input_ != nullptr, {});
-  reshape_shape_ = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(reshape_shape_ != nullptr, {});
   auto is_reshape1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape));
   MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
@@ -60,6 +58,10 @@ const AnfNodePtr ReshapeReshapeFusion::Process(const FuncGraphPtr &func_graph, c
   }
   // create scale op
   auto new_reshape = func_graph->NewCNode({value_node, input, shape});
+  if (new_reshape == nullptr) {
+    MS_LOG(ERROR) << "Create new reshape cnode failed.";
+    return nullptr;
+  }
   return new_reshape;
 }
 }  // namespace mindspore::opt

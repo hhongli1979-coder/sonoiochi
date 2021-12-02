@@ -29,9 +29,8 @@ const InterpolationMode ResizeOp::kDefInterpolation = InterpolationMode::kLinear
 
 Status ResizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  RETURN_IF_NOT_OK(ValidateImageRank("Resize", input->shape().Size()));
-  int32_t output_h = 0;
-  int32_t output_w = 0;
+  CHECK_FAIL_RETURN_UNEXPECTED(input->shape().Size() >= 2, "Resize: image shape is not <H,W,C> or <H,W>.");
+  int32_t output_h, output_w = 0;
   int32_t input_h = static_cast<int>(input->shape()[0]);
   int32_t input_w = static_cast<int>(input->shape()[1]);
   if (size2_ == 0) {
@@ -71,9 +70,7 @@ Status ResizeOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector
   if (!outputs.empty()) {
     return Status::OK();
   }
-  return Status(StatusCode::kMDUnexpectedError,
-                "Resize: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
-                  std::to_string(inputs[0].Rank()));
+  return Status(StatusCode::kMDUnexpectedError, "Resize: invalid input wrong shape.");
 }
 }  // namespace dataset
 }  // namespace mindspore

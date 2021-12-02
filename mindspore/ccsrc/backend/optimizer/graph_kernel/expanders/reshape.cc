@@ -25,9 +25,16 @@ class ExpandDims : public OpExpander {
  public:
   ExpandDims() {
     std::initializer_list<std::string> attrs{"axis"};
-    (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
+    validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~ExpandDims() = default;
+  NodePtrList Expand() override {
+    const auto &inputs = gb.Get()->inputs();
+    const auto &input_x = inputs[0];
+    auto shape = MakeValue(ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"])));
+    auto result = gb.Emit("Reshape", {input_x}, {{"shape", shape}});
+    return {result};
+  }
 
   static ShapeVector InferShape(const ShapeVector &shape, const std::vector<int64_t> &axis) {
     ShapeVector new_shape = shape;
@@ -37,21 +44,12 @@ class ExpandDims : public OpExpander {
         MS_LOG(EXCEPTION) << "ExpandDims axis " << x << " is out of range of size " << new_shape.size();
       }
       if (x >= 0) {
-        (void)new_shape.insert(new_shape.begin() + x, 1LL);
+        new_shape.insert(new_shape.begin() + x, 1LL);
       } else {
-        (void)new_shape.insert(new_shape.begin() + (x + rank + 1), 1LL);
+        new_shape.insert(new_shape.begin() + (x + rank + 1), 1LL);
       }
     }
     return new_shape;
-  }
-
- protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
-    const auto &input_x = inputs[0];
-    auto shape = MakeValue(ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"])));
-    auto result = gb.Emit("Reshape", {input_x}, {{"shape", shape}});
-    return {result};
   }
 };
 OP_EXPANDER_REGISTER("ExpandDims", ExpandDims);

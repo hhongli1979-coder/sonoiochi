@@ -186,7 +186,7 @@ class GraphData:
             node_list (Union[list[tuple], numpy.ndarray]): The given list of pair nodes ID.
 
         Returns:
-            numpy.ndarray, array of edges ID.
+            numpy.ndarray, array of edgs ID.
 
         Examples:
             >>> edges = graph_dataset.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])
@@ -302,7 +302,6 @@ class GraphData:
             The first one is offset table, the second one is neighbors
 
         Examples:
-            >>> from mindspore.dataset.engine import OutputFormat
             >>> nodes = graph_dataset.get_all_nodes(node_type=1)
             >>> neighbors = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2)
             >>> neighbors_coo = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,
@@ -333,7 +332,7 @@ class GraphData:
         next-hop sampling. A maximum of 6-hop are allowed.
 
         The sampling result is tiled into a list in the format of [input node, 1-hop sampling result,
-        2-hop sampling result ...]
+        2-hop samling result ...]
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.

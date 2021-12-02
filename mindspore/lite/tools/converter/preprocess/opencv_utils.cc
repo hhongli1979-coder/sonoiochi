@@ -51,7 +51,7 @@ cv::InterpolationFlags ConvertResizeMethod(const std::string &method) {
   } else if (method == "CUBIC") {
     return cv::INTER_CUBIC;
   } else {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: resize_method must be NEAREST|LINEAR|CUBIC.";
+    MS_LOG(ERROR) << "Unsupported resize method:" << method;
     return cv::INTER_MAX;
   }
 }
@@ -68,12 +68,11 @@ int GetMatData(const cv::Mat &mat, void **data, size_t *size) {
   }
   (*size) = 0;
   for (int i = 0; i < mat.rows; ++i) {
-    (*size) += static_cast<size_t>(mat.cols) * mat.elemSize();
+    (*size) += mat.cols * mat.elemSize();
   }
 
   (*data) = new char[*size];
-  if (memcpy_s(*data, *size, mat_local.data,
-               static_cast<size_t>(mat.rows * mat.cols * mat.channels()) * sizeof(float)) != EOK) {
+  if (memcpy_s(*data, *size, mat_local.data, mat.rows * mat.cols * mat.channels() * sizeof(float)) != EOK) {
     MS_LOG(ERROR) << "memcpy failed.";
     return RET_ERROR;
   }

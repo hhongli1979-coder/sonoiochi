@@ -30,10 +30,10 @@ namespace {
 constexpr int kSecondInput = 2;
 }
 int GatherCPUKernel::Init() {
-  CHECK_LESS_RETURN(in_tensors_.size(), kInputSize2);
+  CHECK_LESS_RETURN(in_tensors_.size(), 3);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  CHECK_NULL_RETURN(in_tensors_.at(kSecondInput)->data());
-  axis_ = *(reinterpret_cast<int *>(in_tensors_.at(kSecondInput)->data()));
+  CHECK_NULL_RETURN(in_tensors_.at(kSecondInput)->data_c());
+  axis_ = *(reinterpret_cast<int *>(in_tensors_.at(kSecondInput)->data_c()));
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -67,9 +67,9 @@ int GatherCPUKernel::DoGather(int task_id) {
   }
   auto thread_stride = stride * task_id;
 
-  int8_t *int8_in = reinterpret_cast<int8_t *>(input_tensor->data());
+  int8_t *int8_in = reinterpret_cast<int8_t *>(input_tensor->data_c());
   CHECK_NULL_RETURN(int8_in);
-  int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data());
+  int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data_c());
   CHECK_NULL_RETURN(int8_out);
 
   int data_size = static_cast<int>(lite::DataTypeSize(input_tensor->data_type()));
@@ -122,21 +122,14 @@ int GatherCPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lit
       MS_LOG(ERROR) << "Memory allocation failed";
       return RET_ERROR;
     }
-    switch (indices_tensor->data_type()) {
-      case kNumberTypeInt64:
-        for (int i = 0; i < indices_num; i++) {
-          indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->MutableData())[i];
-        }
-        break;
-      case kNumberTypeFloat:
-      case kNumberTypeFloat32:
-        for (int i = 0; i < indices_num; i++) {
-          indices_data_[i] = static_cast<int>(reinterpret_cast<float *>(indices_tensor->MutableData())[i]);
-        }
-        break;
-      default:
-        MS_LOG(ERROR) << "Does not support data type: " << indices_tensor->data_type();
-        return RET_ERROR;
+    if (indices_tensor->data_type() == kNumberTypeInt64) {
+      for (int i = 0; i < indices_num; i++) {
+        indices_data_[i] = reinterpret_cast<int64_t *>(indices_tensor->MutableData())[i];
+      }
+    } else {
+      for (int i = 0; i < indices_num; i++) {
+        indices_data_[i] = static_cast<int>(reinterpret_cast<float *>(indices_tensor->MutableData())[i]);
+      }
     }
   } else {
     indices_data_ = reinterpret_cast<int32_t *>(indices_tensor->MutableData());

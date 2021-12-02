@@ -36,7 +36,6 @@ namespace mindspore {
 namespace lite {
 namespace {
 void InitConverterParameters(const converter::Flags &flag, converter::ConverterParameters *converter_parameters) {
-  MS_ASSERT(converter_parameters);
   converter_parameters->fmk = flag.fmk;
   converter_parameters->model_file = flag.modelFile;
   converter_parameters->weight_file = flag.weightFile;
@@ -44,13 +43,16 @@ void InitConverterParameters(const converter::Flags &flag, converter::ConverterP
 }  // namespace
 
 FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
-  api::FuncGraphPtr func_graph_base = nullptr;
+  FuncGraphPtr func_graph = nullptr;
   if (flag.fmk == converter::FmkType::kFmkTypeMs) {
 #ifdef SUPPORT_TRAIN
     kernel::PopulateTrainParameters();
 #endif
     MindsporeImporter ms_import;
-    func_graph_base = ms_import.ImportMindIR(flag);
+    func_graph = ms_import.ImportMindIR(flag);
+    if (func_graph == nullptr) {
+      return nullptr;
+    }
   } else {
     model_parser_ = registry::ModelParserRegistry::GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
@@ -58,16 +60,11 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
     }
     converter::ConverterParameters converter_parameters;
     InitConverterParameters(flag, &converter_parameters);
-    func_graph_base = model_parser_->Parse(converter_parameters);
+    func_graph = model_parser_->Parse(converter_parameters);
   }
-  if (func_graph_base == nullptr) {
+  if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << flag.fmkIn;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NOT_SUPPORT);
-    return nullptr;
-  }
-  auto func_graph = std::dynamic_pointer_cast<FuncGraph>(func_graph_base);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "func graph is invalid.";
     return nullptr;
   }
   if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
@@ -124,7 +121,6 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    delete meta_graph;
     return nullptr;
   }
 
