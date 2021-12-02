@@ -21,7 +21,7 @@ def test_train(device_type):
         context.set_context(env_config_path=config_file)
         test_lenet()
 
-@pytest.mark.level0
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_train_with_CPU():
