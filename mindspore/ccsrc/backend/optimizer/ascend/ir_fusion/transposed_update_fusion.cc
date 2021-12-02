@@ -39,7 +39,7 @@ tensor::TensorPtr CreatePermTensor(const CNodePtr &transposed) {
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(perm_tensor->data().nbytes()),
                            reinterpret_cast<void *>(perm.data()), elem_num);
   if (ret_code != 0) {
-    MS_LOG(ERROR) << "Failed to copy data into Tensor.";
+    MS_LOG(ERROR) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
     return nullptr;
   }
   return perm_tensor;
@@ -79,7 +79,7 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   auto perm_vnode = CreatePermValueNode(transposed);
   std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(std::make_shared<Primitive>(kTransposeNODOpName)),
                                               transposed->input(1), perm_vnode};
-  auto transpose = kernel_graph->NewCNode(transpose_inputs);
+  auto transpose = NewCNode(transpose_inputs, kernel_graph);
   transpose->set_scope(transposed->scope());
   transpose->set_abstract(transposed->abstract());
 
@@ -88,7 +88,16 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   if (kernel_info_list.empty()) {
     return nullptr;
   }
+
   kernel_select_->SelectKernel(transpose);
+  auto ori_build_info = AnfAlgo::GetSelectKernelBuildInfo(transpose);
+  MS_EXCEPTION_IF_NULL(ori_build_info);
+  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(ori_build_info);
+  auto input_format = AnfAlgo::GetInputFormat(node, 0);
+  auto output_format = AnfAlgo::GetOutputFormat(node, 0);
+  builder->SetInputsFormat({input_format, kOpFormat_DEFAULT});
+  builder->SetOutputsFormat({output_format});
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), transpose.get());
   kernel_graph->AddValueNodeToGraph(perm_vnode);
   return transpose;
 }

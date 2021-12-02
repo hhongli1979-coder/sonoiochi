@@ -22,7 +22,7 @@ from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
-from .._register_for_op import PyFuncRegistry
+from ._pyfunc_registry import add_pyfunc
 
 
 class Assign(Primitive):
@@ -339,7 +339,7 @@ class CheckValid(PrimitiveWithInfer):
         return mstype.bool_
 
 
-class IOU(PrimitiveWithInfer):
+class IOU(Primitive):
     r"""
     Calculates intersection over union for boxes.
 
@@ -391,20 +391,6 @@ class IOU(PrimitiveWithInfer):
             raise KeyError(f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
-    def infer_shape(self, anchor_boxes, gt_boxes):
-        validator.check_equal_int(gt_boxes[1], 4, 'gt_boxes shape[1]', self.name)
-        validator.check_equal_int(anchor_boxes[1], 4, 'anchor_boxes shape[1]', self.name)
-        validator.check_equal_int(len(anchor_boxes), 2, 'anchor_boxes rank', self.name)
-        validator.check_equal_int(len(gt_boxes), 2, 'gt_boxes rank', self.name)
-        iou = [gt_boxes[0], anchor_boxes[0]]
-        return iou
-
-    def infer_dtype(self, anchor_boxes, gt_boxes):
-        valid_type = [mstype.float32, mstype.float16]
-        validator.check_tensor_dtype_valid("anchor_boxes", anchor_boxes, valid_type, self.name)
-        validator.check_tensor_dtype_valid("gt_boxes", gt_boxes, valid_type, self.name)
-        return anchor_boxes
-
 
 class Partial(Primitive):
     """
@@ -415,7 +401,7 @@ class Partial(Primitive):
         - **args** (Union[FunctionType, Tensor]) - The function and bind arguments.
 
     Outputs:
-        FunctionType, partial function binded with arguments.
+        FunctionType, partial function bound with arguments.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -538,6 +524,9 @@ class CheckBprop(PrimitiveWithInfer):
     """
     Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.
 
+    Args:
+        prim_to_check (str): The name of the primitive being checked. Default: ''.
+
     Inputs:
         - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.
         - **input_y** (tuple[Tensor]) - The `input_y` contains the inputs of bprop to check against.
@@ -549,10 +538,25 @@ class CheckBprop(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = ops.CheckBprop()
+        ...     def construct(self, x, y):
+        ...         return self.op(x, y)
+        ...
+        >>> net = Net()
         >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> out = ops.CheckBprop()(input_x, input_y)
+        >>> output = net(input_x, input_y)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  2.00000000e+00],
+         [ 2.00000000e+00,  2.00000000e+00]]),)
     """
 
     @prim_attr_register
@@ -852,9 +856,10 @@ class UpdateModel(PrimitiveWithInfer):
     UpdateModel for federated learning worker.
     """
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, encrypt_mode=""):
         self.add_prim_attr("primitive_target", "CPU")
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('encrypt_mode', encrypt_mode)
         self.init_prim_io_names(inputs=["weights"], outputs=["result"])
 
     def infer_shape(self, weights):
@@ -881,6 +886,40 @@ class GetModel(PrimitiveWithInfer):
         return mstype.float32
 
 
+class ExchangeKeys(PrimitiveWithInfer):
+    """
+    Exchange pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
+class GetKeys(PrimitiveWithInfer):
+    """
+    Get pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
 class identity(Primitive):
     """
     Makes a identify primitive, used for pynative mode.
@@ -902,12 +941,6 @@ class identity(Primitive):
 
     def __call__(self, x):
         return x
-
-pyfunc_register = PyFuncRegistry()
-
-
-def get_pyfunc(fn_id):
-    return pyfunc_register.get(fn_id)
 
 
 class PyFunc(PrimitiveWithInfer):
@@ -961,7 +994,7 @@ class PyFunc(PrimitiveWithInfer):
 
     def __init__(self, fn, in_types, in_shapes, out_types, out_shapes, stateful=True):
         super(PyFunc, self).__init__(self.__class__.__name__)
-        pyfunc_register.register(id(fn), fn)
+        add_pyfunc(id(fn), fn)
         self.add_prim_attr('fn_id', id(fn))
         self.add_prim_attr('in_types', in_types)
         self.add_prim_attr('in_shapes', in_shapes)
@@ -975,6 +1008,14 @@ class PyFunc(PrimitiveWithInfer):
         validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
         self.add_prim_attr("side_effect_io", stateful)
         self.add_prim_attr("primitive_target", "CPU")
+        fake_output = False
+        single_scalar_output = False
+        if not out_types:
+            fake_output = True
+        elif not out_shapes:
+            single_scalar_output = True
+        self.add_prim_attr("fake_output", fake_output)
+        self.add_prim_attr("single_scalar_output", single_scalar_output)
 
     def infer_shape(self, *args):
         if self.out_shapes:

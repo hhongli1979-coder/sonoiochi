@@ -36,6 +36,8 @@
 namespace mindspore {
 namespace opt {
 static const std::set<std::string> kDevice = {"Ascend310", "Ascend710"};
+static const std::set<std::string> kAdjustCnodeName = {"Resize", "Conv2dTransposeFusion", "Concat"};
+static const std::map<int64_t, std::string> kEnumFormatToStrMap = {{Format::NCHW, "NCHW"}, {Format::NHWC, "NHWC"}};
 namespace {
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kOutputNames = "outputs_names";
@@ -51,6 +53,50 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr size_t kDependInputNum = 3;
 constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
+
+STATUS PreProcForMindIr(const FuncGraphPtr &func_graph) { return lite::RET_OK; }
+
+STATUS PreProcForTF(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    CHECK_NULL_RETURN(node);
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    CHECK_NULL_RETURN(cnode);
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    CHECK_NULL_RETURN(prim);
+    if (prim->GetAttr(ops::kFormat) != nullptr) {
+      auto node_format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
+      if (kEnumFormatToStrMap.find(node_format) != kEnumFormatToStrMap.end()) {
+        std::string format = kEnumFormatToStrMap.at(node_format);
+        prim->AddAttr("io_format", MakeValue(format));
+      }
+    }
+  }
+  return lite::RET_OK;
+}
+
+STATUS PreProcForCaffe(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+    MS_LOG(ERROR) << "To nchw format failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+
+STATUS PreProcForOnnx(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+    MS_LOG(ERROR) << "To nchw format failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
 }  // namespace
 
 AclPassImpl::AclPassImpl(const converter::Flags &config)
@@ -103,6 +149,19 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
+std::string AclPassImpl::AdjustCnodeName(const PrimitivePtr &prim) {
+  std::string name = prim->name();
+  if (kAdjustCnodeName.find(name) != kAdjustCnodeName.end()) {
+    auto val_ptr = prim->GetAttr(ops::kOriginalOpName);
+    if (val_ptr != nullptr) {
+      auto origin_name = GetValue<std::string>(val_ptr);
+      MS_LOG(DEBUG) << "Change old name " << name << " to new name " << origin_name;
+      name = origin_name;
+    }
+  }
+  return name;
+}
+
 STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Deparser graph start.";
   MS_ASSERT(func_graph != nullptr);
@@ -116,11 +175,8 @@ STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
       }
       auto cnode = node->cast<CNodePtr>();
       auto prim = GetCNodePrimitive(cnode);
-      if (prim == nullptr) {
-        MS_LOG(ERROR) << "Prim is nullptr.";
-        return lite::RET_ERROR;
-      }
-      auto name = prim->name();
+      CHECK_NULL_RETURN(prim);
+      std::string name = AdjustCnodeName(prim);
       auto mapper = lite::PrimitiveMapperRegister::GetInstance().GetPrimitiveMapper(name);
       if (mapper == nullptr) {
         MS_LOG(DEBUG) << "Name: " << name << " not need to mapper.";
@@ -157,10 +213,18 @@ STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraph
   return lite::RET_OK;
 }
 
+bool AclPassImpl::IsDynamicInput() {
+  return !acl_model_option_cfg_.dynamic_image_size.empty() || !acl_model_option_cfg_.dynamic_batch_size.empty();
+}
+
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
   if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
+  }
+  if (IsDynamicInput()) {
+    MS_LOG(INFO) << "Dynamic input no need to run const fold pass.";
+    return lite::RET_OK;
   }
   if (!lite::RunOptimizerPass(func_graph, {kConstFoldPass})) {
     MS_LOG(ERROR) << "Const fold pass failed.";
@@ -174,20 +238,29 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Common pass failed.";
     return lite::RET_ERROR;
   }
-  if (fmk_type_ == converter::kFmkTypeMs) {
-    MS_LOG(DEBUG) << "MindIr no need to change format.";
-    return lite::RET_OK;
-  }
-  // The format of nodes (cnode, parameter, val) must be nchw due to interface of convert om
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
-    MS_LOG(ERROR) << "To nchw format failed.";
-    return lite::RET_ERROR;
+  std::map<converter::FmkType, std::function<STATUS(const FuncGraphPtr &)>> fmk_proc_func = {
+    {converter::kFmkTypeMs, PreProcForMindIr},   {converter::kFmkTypeTf, PreProcForTF},
+    {converter::kFmkTypeCaffe, PreProcForCaffe}, {converter::kFmkTypeOnnx, PreProcForOnnx},
+    {converter::kFmkTypeTflite, PreProcForTF},
+  };
+  if (fmk_proc_func.find(fmk_type_) != fmk_proc_func.end()) {
+    auto func = fmk_proc_func.at(fmk_type_);
+    if (func(func_graph) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Pre proc failed, fmk " << fmk_type_;
+      return lite::RET_ERROR;
+    }
+  } else {
+    MS_LOG(WARNING) << "Not support fmk type " << fmk_type_;
   }
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
 }
 
 STATUS AclPassImpl::PostProcGraph(const FuncGraphPtr &func_graph) {
+  if (fmk_type_ == converter::kFmkTypeTf) {
+    MS_LOG(DEBUG) << "Tf no need to change to nhwc format.";
+    return lite::RET_OK;
+  }
   if (!lite::RunOptimizerPass(func_graph, {kToNHWCFormatPass})) {
     MS_LOG(ERROR) << "To NHWC Format failed.";
     return lite::RET_ERROR;
@@ -291,6 +364,9 @@ void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceI
   }
   if (acl_model_option_cfg_.dynamic_batch_size.size() > 0) {
     ascend310_info->SetDynamicBatchSize(acl_model_option_cfg_.dynamic_batch_size);
+  }
+  if (!acl_model_option_cfg_.dynamic_image_size.empty()) {
+    ascend310_info->SetDynamicImageSize(acl_model_option_cfg_.dynamic_image_size);
   }
   if (!acl_model_option_cfg_.input_format.empty()) {
     ascend310_info->SetInputFormat(acl_model_option_cfg_.input_format);

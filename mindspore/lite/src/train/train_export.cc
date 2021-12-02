@@ -26,7 +26,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/train/train_utils.h"
 #include "src/common/quant_utils.h"
-#include "tools/common/storage.h"
+#include "tools/common/meta_graph_serializer.h"
 #include "src/train/graph_fusion.h"
 #include "src/weight_decoder.h"
 
@@ -117,21 +117,21 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
     MS_LOG(ERROR) << "Quant Params is empty";
     return RET_ERROR;
   }
-  int quant_max = QuantMax(bit_num, kNumberTypeInt8);
-  int quant_min = QuantMin(bit_num, kNumberTypeInt8);
+  int quant_max = QuantMax(bit_num, false);
+  int quant_min = QuantMin(bit_num, false);
   std::vector<int8_t> data(src_tensor->ElementsNum());
   std::vector<schema::QuantParamT> quant_params;
 
   STATUS ret = RET_OK;
   if (channels == kPerTensor) {
     ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
-                                  &(quant_params), quant_max, quant_min, bit_num, false, &data);
+                                  &(quant_params), quant_max, quant_min, bit_num, &data, false, false);
   } else {
     ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
                                     schema::QuantType_QUANT_WEIGHT, &(quant_params), quant_max, quant_min, bit_num,
-                                    false, &data, dest_tensor->dims, preferred_dim);
+                                    &data, dest_tensor->dims, preferred_dim, false, false);
   }
-  if (ret == RET_QUANT_CONTINUE) {
+  if (ret == RET_NO_CHANGE) {
     MS_LOG(DEBUG) << "No Need to quant per channel";
     return RET_OK;
   }
@@ -541,7 +541,7 @@ int TrainExport::ExportInit(const std::string model_name, std::string version) {
   return RET_OK;
 }
 
-int TrainExport::SaveToFile() { return Storage::Save(*meta_graph_, file_name_); }
+int TrainExport::SaveToFile() { return MetaGraphSerializer::Save(*meta_graph_, file_name_); }
 
 int TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());

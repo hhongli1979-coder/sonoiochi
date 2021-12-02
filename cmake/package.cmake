@@ -14,6 +14,9 @@ set(CPACK_PACK_ROOT_DIR ${BUILD_PATH}/package/)
 set(CPACK_CMAKE_SOURCE_DIR ${CMAKE_SOURCE_DIR})
 set(CPACK_ENABLE_SYM_FILE ${ENABLE_SYM_FILE})
 set(CPACK_CMAKE_BUILD_TYPE ${CMAKE_BUILD_TYPE})
+set(CPACK_PYTHON_EXE ${Python3_EXECUTABLE})
+set(CPACK_PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
+
 if(ENABLE_GE)
     set(CPACK_MS_BACKEND "ge")
     set(CPACK_MS_TARGET "ascend or cpu")
@@ -21,23 +24,44 @@ if(ENABLE_GE)
 elseif(ENABLE_GPU)
     set(CPACK_MS_BACKEND "ms")
     set(CPACK_MS_TARGET "gpu or cpu")
-    set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
+    if(BUILD_DEV_MODE)
+        # providing cuda11 version of dev package only
+        set(CPACK_MS_PACKAGE_NAME "mindspore-cuda11-dev")
+    else()
+        set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
+    endif()
 elseif(ENABLE_D)
     set(CPACK_MS_BACKEND "ms")
     set(CPACK_MS_TARGET "ascend or cpu")
-    set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
+    if(BUILD_DEV_MODE)
+        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend-dev")
+    else()
+        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
+    endif()
 elseif(ENABLE_CPU)
     set(CPACK_MS_BACKEND "ms")
     set(CPACK_MS_TARGET "cpu")
-    set(CPACK_MS_PACKAGE_NAME "mindspore")
+    if(BUILD_DEV_MODE)
+        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+    else()
+        set(CPACK_MS_PACKAGE_NAME "mindspore")
+    endif()
 elseif(ENABLE_ACL)
     set(CPACK_MS_BACKEND "debug")
     set(CPACK_MS_TARGET "ascend or gpu or cpu")
-    set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
+    if(BUILD_DEV_MODE)
+        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend-dev")
+    else()
+        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
+    endif()
 else()
     set(CPACK_MS_BACKEND "debug")
     set(CPACK_MS_TARGET "ascend or gpu or cpu")
-    set(CPACK_MS_PACKAGE_NAME "mindspore")
+    if(BUILD_DEV_MODE)
+        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+    else()
+        set(CPACK_MS_PACKAGE_NAME "mindspore")
+    endif()
 endif()
 include(CPack)
 
@@ -164,6 +188,11 @@ if(ENABLE_MPI)
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
         )
+        install(
+          TARGETS mpi_collective
+          DESTINATION ${INSTALL_LIB_DIR}
+          COMPONENT mindspore
+        )
     endif()
     if(ENABLE_D)
         install(
@@ -180,6 +209,11 @@ if(ENABLE_GPU)
             TARGETS gpu_collective
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
+        )
+        install(
+          TARGETS nvidia_collective
+          DESTINATION ${INSTALL_LIB_DIR}
+          COMPONENT mindspore
         )
     endif()
     install(
@@ -278,13 +312,13 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/parallel
         ${CMAKE_SOURCE_DIR}/mindspore/mindrecord
         ${CMAKE_SOURCE_DIR}/mindspore/numpy
+        ${CMAKE_SOURCE_DIR}/mindspore/scipy
         ${CMAKE_SOURCE_DIR}/mindspore/train
         ${CMAKE_SOURCE_DIR}/mindspore/boost
         ${CMAKE_SOURCE_DIR}/mindspore/common
         ${CMAKE_SOURCE_DIR}/mindspore/ops
         ${CMAKE_SOURCE_DIR}/mindspore/communication
         ${CMAKE_SOURCE_DIR}/mindspore/profiler
-        ${CMAKE_SOURCE_DIR}/mindspore/explainer
         ${CMAKE_SOURCE_DIR}/mindspore/compression
         ${CMAKE_SOURCE_DIR}/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}

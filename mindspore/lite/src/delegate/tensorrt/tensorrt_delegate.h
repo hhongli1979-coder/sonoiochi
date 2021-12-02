@@ -17,10 +17,12 @@
 #define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_DELEGATE_H_
 #include <string>
 #include <vector>
-#include <map>
+#include <unordered_map>
+#include <unordered_set>
 #include <memory>
 #include "include/api/delegate.h"
 #include "src/delegate/tensorrt/tensorrt_subgraph.h"
+#include "src/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/kernel.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -33,25 +35,26 @@ typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive,
 
 class TensorRTDelegate : public Delegate {
  public:
-  explicit TensorRTDelegate(mindspore::Context *context) : context_(context) {}
+  explicit TensorRTDelegate(mindspore::Context *context, const std::string &cache_model_path, size_t vocab_size)
+      : context_(context), cache_model_path_(cache_model_path), vocab_size_(vocab_size) {}
 
   ~TensorRTDelegate() override;
 
   Status Init() override;
 
-  Status Build(DelegateModel *model) override;
+  Status Build(DelegateModel<schema::Primitive> *model) override;
 
  private:
   TensorRTOp *FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive);
 
-  TensorRTSubGraph *CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops, DelegateModel *model, KernelIter from,
-                                        KernelIter end);
+  TensorRTSubGraph *CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops, DelegateModel<schema::Primitive> *model,
+                                        KernelIter from, KernelIter end);
 
-  std::map<schema::PrimitiveType, TensorRTGetOp> op_func_lists_;
+  std::unordered_map<schema::PrimitiveType, TensorRTGetOp> op_func_lists_;
 
-  std::vector<schema::PrimitiveType> unsupport_hw_op_lists_;
+  std::unordered_set<schema::PrimitiveType> unsupport_hw_op_lists_;
 
-  std::vector<schema::PrimitiveType> unsupport_resize_op_list_;
+  std::unordered_set<schema::PrimitiveType> unsupport_resize_op_list_;
 
   mindspore::Context *context_;
 
@@ -62,6 +65,9 @@ class TensorRTDelegate : public Delegate {
   bool support_hw_resize_{true};
 
   bool support_resize_{true};
+  const std::string cache_model_path_;
+  size_t vocab_size_;
+  std::shared_ptr<cache::EmbeddingCacheManager> cache_mgr_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_DELEGATE_

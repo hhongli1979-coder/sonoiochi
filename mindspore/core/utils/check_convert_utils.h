@@ -219,7 +219,9 @@ class CheckAndConvertUtils {
 
   static ShapeMap ConvertShapePtrToShapeMap(const BaseShapePtr &shape);
   static abstract::ShapePtr GetTensorInputShape(const std::string &prim_name,
-                                                const std::vector<AbstractBasePtr> &input_args, int64_t index);
+                                                const std::vector<AbstractBasePtr> &input_args, size_t index);
+  static TypePtr GetTensorInputType(const std::string &prim_name, const std::vector<AbstractBasePtr> &input_args,
+                                    size_t index);
   static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type,
                     const std::string &value_name, int64_t value, const std::string &prim_name = "",
                     ExceptionType exception_type = ValueError);
@@ -304,23 +306,24 @@ class CheckAndConvertUtils {
   static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
                                 const std::string &class_name);
   static void CheckMode(const std::string &class_name);
-  static std::vector<int64_t> CheckAttrIntOrTupleInt(const std::string &prim_name, const ValuePtr &attr,
-                                                     const std::string &arg_name);
-  static std::vector<int64_t> CheckAttrTupleInt(const std::string &prim_name, const ValuePtr &attr,
-                                                const std::string &arg_name);
+  static std::vector<int64_t> CheckIntOrTupleInt(const std::string &prim_name, const ValuePtr &attr,
+                                                 const std::string &arg_name);
+  static std::vector<int64_t> CheckTupleInt(const std::string &prim_name, const ValuePtr &attr,
+                                            const std::string &arg_name);
   static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
   static void CheckInputArgs(const std::vector<AbstractBasePtr> &input_args, const CompareEnum compare_operator,
                              const int64_t match_value, const std::string &prim_name);
-  static TypePtr GetInputTensorType(const std::vector<AbstractBasePtr> &input_args, const size_t index,
-                                    const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
+  static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
                                 const bool allow_mix);
-  static std::string GetErrorTypeString(const std::set<TypePtr> &check_list, const TypePtr &check_type);
+  static TypePtr CheckTensorSubClass(const std::string &type_name, const TypePtr &type,
+                                     const std::set<TypePtr> &template_types, const std::string &prim_name,
+                                     bool is_mix = false);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_CHECK_CONVERT_UTILS_H_

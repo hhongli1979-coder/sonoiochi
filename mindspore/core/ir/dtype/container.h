@@ -27,15 +27,16 @@
 #include <string>
 #include <vector>
 #include <type_traits>
-#include <unordered_map>
 #include <algorithm>
+
+#include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type.h"
 
 namespace mindspore {
 /// \brief List defines interface for list data type.
-class MS_CORE_API List : public Object {
+class MS_CORE_API List final : public Object {
  public:
   /// \brief Default constructor for List.
   List() : Object(kObjectTypeList) {}
@@ -91,7 +92,7 @@ using ListPtr = std::shared_ptr<List>;
 using ClassAttrVector = std::vector<std::pair<std::string, TypePtr>>;
 
 /// \brief Class defines interface for class data type.
-class MS_CORE_API Class : public Object {
+class MS_CORE_API Class final : public Object {
  public:
   /// \brief Constructor for Class.
   Class() : Object(kObjectTypeClass), tag_(Named("Class")) {}
@@ -101,7 +102,7 @@ class MS_CORE_API Class : public Object {
   /// \param[in] tag Define the tag of Class object.
   /// \param[in] attributes Define the attributes of Class object.
   /// \param[in] methods Define the methods of Class object.
-  Class(const Named &tag, const ClassAttrVector &attributes, const std::unordered_map<std::string, ValuePtr> &methods);
+  Class(const Named &tag, const ClassAttrVector &attributes, const mindspore::HashMap<std::string, ValuePtr> &methods);
 
   /// \brief Destructor of Class.
   ~Class() override {}
@@ -116,7 +117,7 @@ class MS_CORE_API Class : public Object {
   /// \brief Set attributes value of Class object.
   ///
   /// \param[in] v Define the attributes value to be set.
-  void set_value(const std::unordered_map<std::string, ValuePtr> &v) { attributes_value_ = v; }
+  void set_value(const mindspore::HashMap<std::string, ValuePtr> &v) { attributes_value_ = v; }
 
   /// \brief Get the tag of Class object.
   ///
@@ -126,12 +127,12 @@ class MS_CORE_API Class : public Object {
   /// \brief Get the value of Class object.
   ///
   /// \return The attributes value of Class object.
-  std::unordered_map<std::string, ValuePtr> GetValue() { return attributes_value_; }
+  mindspore::HashMap<std::string, ValuePtr> GetValue() { return attributes_value_; }
 
   /// \brief Get the methods of Class object.
   ///
   /// \return The methods of Class object.
-  std::unordered_map<std::string, ValuePtr> methods() { return methods_; }
+  mindspore::HashMap<std::string, ValuePtr> methods() { return methods_; }
 
   /// \brief Get the attributes of Class object.
   ///
@@ -147,14 +148,14 @@ class MS_CORE_API Class : public Object {
   /// \return The description of the Class object.
   std::string DumpContent(bool is_dumptext) const;
   Named tag_;
-  std::unordered_map<std::string, ValuePtr> methods_;
+  mindspore::HashMap<std::string, ValuePtr> methods_;
   // For AbstractClass build value
-  std::unordered_map<std::string, ValuePtr> attributes_value_;
+  mindspore::HashMap<std::string, ValuePtr> attributes_value_;
 };
 using ClassPtr = std::shared_ptr<Class>;
 
 /// \brief Tuple defines interface for tuple data type.
-class MS_CORE_API Tuple : public Object {
+class MS_CORE_API Tuple final : public Object {
  public:
   /// \brief Default constructor for Tuple.
   Tuple() : Object(kObjectTypeTuple) {}
@@ -209,7 +210,7 @@ class MS_CORE_API Tuple : public Object {
 using TuplePtr = std::shared_ptr<Tuple>;
 
 /// \brief Dictionary defines interface for dictionary data type.
-class MS_CORE_API Dictionary : public Object {
+class MS_CORE_API Dictionary final : public Object {
  public:
   /// \brief Default constructor for Dictionary.
   Dictionary() : Object(kObjectTypeDictionary) {}

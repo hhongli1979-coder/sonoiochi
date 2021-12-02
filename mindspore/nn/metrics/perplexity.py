@@ -29,7 +29,7 @@ class Perplexity(Metric):
 
     Args:
         ignore_label (int): Index of an invalid label to be ignored when counting. If set to `None`, it will include all
-                            entries. Default: -1.
+                            entries. Default: None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -71,8 +71,8 @@ class Perplexity(Metric):
         Updates the internal evaluation result: math:preds and :math:labels.
 
         Args:
-            inputs: Input `preds` and `labels`. `preds` and `labels` are Tensor, list or numpy.ndarray.
-                    `preds` is the predicted values, `labels` is the label of the data.
+            inputs: Input `preds` and `labels`. `preds` and `labels` are a `Tensor`, list or numpy.ndarray.
+                    `preds` is the predicted values, `labels` is the labels of the data.
                     The shape of `preds` and `labels` are both :math:`(N, C)`.
 
         Raises:
@@ -81,14 +81,16 @@ class Perplexity(Metric):
             RuntimeError: If label shape is not equal to pred shape.
         """
         if len(inputs) != 2:
-            raise ValueError('The perplexity needs 2 inputs (preds, labels), but got {}.'.format(len(inputs)))
+            raise ValueError("For 'Perplexity.update', it needs 2 inputs (predicted value, label), but got {}."
+                             .format(len(inputs)))
 
         preds = [self._convert_data(inputs[0])]
         labels = [self._convert_data(inputs[1])]
 
         if len(preds) != len(labels):
-            raise RuntimeError('The preds and labels should have the same length, but the length of preds is{}, '
-                               'the length of labels is {}.'.format(len(preds), len(labels)))
+            raise RuntimeError("For 'Perplexity.update', predicted value (input[0]) and label (input[1]) should have "
+                               "the same length, but got predicted value length {}, label length {}."
+                               .format(len(preds), len(labels)))
 
         loss = 0.
         num = 0
@@ -115,12 +117,13 @@ class Perplexity(Metric):
         Returns the current evaluation result.
 
         Returns:
-            float, the computed result.
+            numpy.float64. The computed result.
 
         Raises:
             RuntimeError: If the sample size is 0.
         """
         if self._num_inst == 0:
-            raise RuntimeError('The perplexity can not be calculated, because the number of samples is 0.')
+            raise RuntimeError("The 'Perplexity' can not be calculated, because the number of samples is 0, please "
+                               "check whether has called update method before calling eval method.")
 
         return math.exp(self._sum_metric / self._num_inst)

@@ -46,7 +46,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void GenKernelEvents(const session::KernelGraph &graph) override;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
-                            std::vector<std::vector<std::function<void()>>> *kernel_run_events,
+                            std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
   bool GenDynamicKernel(const session::KernelGraph &graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
@@ -71,6 +71,9 @@ class AscendKernelRuntime : public KernelRuntime {
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }
   void *GetModelStream(uint32_t graph_id) const override;
+  // add for MindRT
+  void ReleaseDeviceRes() override;
+  uint64_t GetMsUsedHbmSize() const;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -90,7 +93,6 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetCurrentContext();
 
   void ClearGraphModelMap();
-  void ReleaseDeviceRes() override;
   bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;
   bool CheckGraphIdValid(GraphId graph_id) const;
 #ifndef ENABLE_SECURITY

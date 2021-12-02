@@ -32,6 +32,7 @@
 #define C4NUM 4
 #define C5NUM 5
 #define C6NUM 6
+#define C7NUM 7
 #define C8NUM 8
 #define C12NUM 12
 #define C16NUM 16
@@ -39,8 +40,12 @@
 #define C24NUM 24
 #define C32NUM 32
 #define C40NUM 40
+#define C48NUM 48
+#define C56NUM 56
 #define C64NUM 64
 #define TILE_NUM 8
+
+#define FP16_DATA_TYPE_LEN 2
 
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
@@ -76,7 +81,9 @@
 #define THIRD_INPUT 2
 #define FOURTH_INPUT 3
 #define FIFTH_INPUT 4
+#define SIXTH_INPUT 5
 
+#define DIMENSION_0D 0
 #define DIMENSION_1D 1
 #define DIMENSION_2D 2
 #define DIMENSION_3D 3
@@ -104,6 +111,7 @@
 #define kDefaulLiteMaxSpinCount 300000
 #define kDefaulLiteMinSpinCount 1
 #define kDefaulLiteIosSpinCount 1
+#define DEFAULT_GROUP_NAME_LEN 101
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)

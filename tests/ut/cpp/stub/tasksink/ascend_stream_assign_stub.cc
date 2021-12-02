@@ -30,6 +30,8 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
 void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_list) { return; }
 
 void AscendStreamAssign::GetHcomStreams(std::vector<uint32_t> *streams) { return; }
+
+void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> &kernels) { return; }
 }  // namespace ascend
 
 void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) { return; }
@@ -38,7 +40,7 @@ void KernelAdjust::LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::K
   return;
 }
 
-bool KernelAdjust::NeedInsertSwitch() { return true; }
+bool KernelAdjust::NeedLoopSink() { return true; }
 
 void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) { return; }
 

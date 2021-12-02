@@ -64,7 +64,6 @@ def _tensors_cast_datatype(datatype, param):
     return F.cast(param, datatype)
 
 
-
 class WithLossCell(Cell):
     r"""
     Cell with loss function.
@@ -250,14 +249,18 @@ class ForwardValueAndGrad(Cell):
     def __init__(self, network, weights=None, get_all=False, get_by_list=False, sens_param=False):
         super(ForwardValueAndGrad, self).__init__(auto_prefix=False)
         if not isinstance(network, (Cell, FunctionType, MethodType)):
-            raise TypeError(f"The type of training network should be cell, function type or method type, "
+            raise TypeError(f"For 'ForwardValueAndGrad', "
+                            f"the argument 'network' should be cell, function type or method type, "
                             f"but got '{type(network)}'")
         if not isinstance(get_all, bool):
-            raise TypeError(f"The type of get_all should be bool, but got '{type(get_all)}'")
+            raise TypeError(f"For 'ForwardValueAndGrad', "
+                            f"the type of 'get_all' should be bool, but got '{type(get_all)}'")
         if not isinstance(get_by_list, bool):
-            raise TypeError(f"The type of get_by_list should be bool, but got '{type(get_by_list)}'")
+            raise TypeError(f"For 'ForwardValueAndGrad', "
+                            f"the type of 'get_by_list' should be bool, but got '{type(get_by_list)}'")
         if get_by_list and not isinstance(weights, ParameterTuple):
-            raise TypeError(f"When get_by_list is set to True, the parameters of training network should be "
+            raise TypeError(f"For 'ForwardValueAndGrad', "
+                            f"when 'get_by_list' is set to True, the argument 'network' should be "
                             f"ParameterTuple type, but got '{type(weights)}'")
         self.network = network
         if isinstance(network, Cell):
@@ -362,12 +365,12 @@ class GetNextSingleOp(Cell):
     """
     Cell to run for getting the next operation.
 
+    For detailed information, refer to `ops.operations.GetNext`.
+
     Args:
         dataset_types (list[:class:`mindspore.dtype`]): The types of dataset.
         dataset_shapes (list[tuple[int]]): The shapes of dataset.
         queue_name (str): Queue name to fetch the data.
-
-    For detailed information, refer to `ops.operations.GetNext`.
 
     Inputs:
         No inputs.
@@ -440,6 +443,7 @@ class _MicroBatch(Cell):
         super(_MicroBatch, self).__init__()
         self.shape = P.Shape()
         self.micro_size = micro_size
+        self.strided_slice = P.StridedSlice()
 
     def construct(self, i, *inputs):
         micro_inputs = ()
@@ -447,7 +451,14 @@ class _MicroBatch(Cell):
             input_shape = self.shape(each_input)
             micro_batch_begin = i * input_shape[0] // self.micro_size
             micro_batch_end = (i + 1) * input_shape[0] // self.micro_size
-            micro_input = each_input[micro_batch_begin:micro_batch_end]
+            strided_slice_begin = (micro_batch_begin,)
+            strided_slice_strides = (1,)
+            for _ in range(len(input_shape) - 1):
+                strided_slice_begin += (0,)
+                strided_slice_strides += (1,)
+            strided_slice_end = (micro_batch_end,)
+            strided_slice_end += input_shape[1:]
+            micro_input = self.strided_slice(each_input, strided_slice_begin, strided_slice_end, strided_slice_strides)
             micro_inputs += (micro_input,)
         return micro_inputs
 
@@ -471,6 +482,7 @@ class MicroBatchInterleaved(Cell):
         self.interleave_inputs = nn.CellList()
         for _ in range(interleave_num):
             interleave_data = _MicroBatch(interleave_num)
+            interleave_data.strided_slice.add_prim_attr("strided_slice_flag", True)
             self.interleave_inputs.append(interleave_data)
 
     def construct(self, *inputs):
@@ -592,7 +604,7 @@ class WithEvalCell(Cell):
     Args:
         network (Cell): The network Cell.
         loss_fn (Cell): The loss Cell.
-        add_cast_fp32 (bool): Adjust the data type to float32.
+        add_cast_fp32 (bool): Adjust the data type to float32. Default: False.
 
     Inputs:
         - **data** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
@@ -663,7 +675,7 @@ class ParameterUpdate(Cell):
     def __init__(self, param):
         super(ParameterUpdate, self).__init__(auto_prefix=False)
         if not isinstance(param, Parameter):
-            raise TypeError("`param` must be `Parameter`, but got {}".format(param))
+            raise TypeError("For 'ParameterUpdate', 'param' must be 'Parameter', but got {}.".format(param))
         self._param = param
 
     def construct(self, x):

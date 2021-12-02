@@ -125,29 +125,26 @@ int TrainSession::InitCallBack() {
     if (!context_->IsCpuFloat16Enabled()) {
       return false;
     }
-    if (cfg_.mix_precision_cfg_.is_raw_mix_precision_) {
-      auto out_tensor_indexs = node->output_indices_;
-      if (out_tensor_indexs.empty()) {
-        MS_LOG(DEBUG) << "Debug: " << node->name_ << " fp32";
-        return false;
-      }
-      auto is_fp16 = model_->all_tensors_.at(out_tensor_indexs[0])->dataType() == kNumberTypeFloat16;
-      MS_LOG(DEBUG) << "Debug: " << node->name_ << ((is_fp16) ? " fp16" : " fp32");
-      return is_fp16;
-    }
+    bool force_fp16 = false;
     auto node_type = GetPrimitiveType(node->primitive_, SCHEMA_VERSION::SCHEMA_CUR);
     if (node_type == schema::PrimitiveType_Cast) {
-      return false;
-    }
-    auto in_size = node->input_indices_.size();
-    bool force_fp16 = false;
-    for (std::size_t k = 0; k < in_size; k++) {
-      schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
-      if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
+      schema::Tensor *tensor = model_.get()->all_tensors_.at(node->input_indices_[0]);
+      if (tensor->dataType() == kNumberTypeFloat16) {
         force_fp16 = true;
-        break;
+      } else if (tensor->dataType() == kNumberTypeFloat32) {
+        return false;
+      }
+    } else {
+      auto in_size = node->input_indices_.size();
+      for (std::size_t k = 0; k < in_size; k++) {
+        schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+        if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
+          force_fp16 = true;
+          break;
+        }
       }
     }
+
     const auto &node_name = node->name_;
     bool is_fp16 = true;
     if (!force_fp16) {
@@ -176,6 +173,89 @@ int TrainSession::InitCallBack() {
   return RET_OK;
 }
 
+static int ReshapeWeightTensor(Tensor *orig_tensor, tensor::MSTensor *new_tensor) {
+  if (orig_tensor->data_type() != new_tensor->data_type()) {
+    MS_LOG(ERROR) << "Cannot reshape tensor of different type: " << new_tensor->tensor_name();
+    return RET_PARAM_INVALID;
+  }
+
+  if (orig_tensor->category() != lite::Category::CONST_TENSOR) {
+    MS_LOG(ERROR) << "Cannot reshape non const tensor: " << new_tensor->tensor_name();
+    return RET_ERROR;
+  }
+
+  auto orig_size = orig_tensor->Size();
+  uint8_t *new_data = reinterpret_cast<uint8_t *>(new_tensor->data());
+  if (new_data == nullptr) {
+    // Copy original data into new_tensor
+    new_data = reinterpret_cast<uint8_t *>(new_tensor->MutableData());
+    if (new_data == nullptr) {
+      MS_LOG(ERROR) << "Allocation of Data Failed" << new_tensor->tensor_name();
+      return RET_ERROR;
+    }
+    if (orig_size == 0) {
+      MS_LOG(ERROR) << "Operation failed: Both new tensors and original one have no data";
+      return RET_ERROR;
+    }
+    uint8_t *orig_data = reinterpret_cast<uint8_t *>(orig_tensor->data());
+    for (unsigned int loc = 0; loc < new_tensor->Size(); loc++) {
+      new_data[loc] = orig_data[loc % orig_size];
+    }
+  }
+
+  orig_tensor->FreeData();
+  orig_tensor->set_data(nullptr);
+  orig_tensor->set_shape(new_tensor->shape());
+
+  uint8_t *dst_data = reinterpret_cast<uint8_t *>(orig_tensor->MutableData());
+  if (dst_data == nullptr) {
+    MS_LOG(ERROR) << "Allocation of Data Failed";
+    return RET_ERROR;
+  }
+  std::copy(new_data, new_data + orig_tensor->Size(), dst_data);
+  return RET_OK;
+}
+
+int TrainSession::UpdateWeights(std::vector<tensor::MSTensor *> modify_tensors) {
+  unsigned int num_of_found_tensors = 0;
+  for (auto tensor : tensors_) {
+    for (auto modify : modify_tensors) {
+      if (modify == nullptr) {
+        MS_LOG(ERROR) << "Tensor is nullptr";
+        return RET_PARAM_INVALID;
+      }
+      if (modify->tensor_name() == tensor->tensor_name()) {
+        auto ret = ReshapeWeightTensor(tensor, modify);
+        num_of_found_tensors++;
+        if (ret != RET_OK) {
+          return ret;
+        }
+        break;
+      }
+    }
+  }
+  if (num_of_found_tensors != modify_tensors.size()) {
+    MS_LOG(ERROR) << "Did not find all the given tensors in the model";
+    return RET_ERROR;
+  }
+  auto ret = ReSizeKernels(kernels_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Resize kernels fail!";
+    return ret;
+  }
+
+  bool is_eval = IsEval();
+  ret = Train();  // This will trigger proper Allocation of static data;
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "General failure occurred during Update of Weights";
+    return ret;
+  }
+  if (is_eval) {
+    ret = Eval();
+  }
+  return ret;
+}
+
 int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels) {
   if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
   OptAllocator allocator;
@@ -189,7 +269,7 @@ int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels)
       ref_count[tensor] = tensor->init_ref_count();
     }
     for (auto tensor : kernel->in_tensors()) {
-      if (tensor->category() == lite::Tensor::VAR) {
+      if (tensor->category() == lite::Category::VAR) {
         int count = ref_count[tensor] - 1;
         ref_count[tensor] = count;
         if (count == 0) {
@@ -199,8 +279,12 @@ int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels)
     }
   }
   // Set Tensor data
+  auto size = allocator.total_size();
+  if (size > tensors_data_size_) {
+    free(tensors_data_);
+    tensors_data_ = nullptr;
+  }
   if (tensors_data_ == nullptr) {
-    auto size = allocator.total_size();
     auto buf = malloc(size);
     if (buf == nullptr) {
       MS_LOG(ERROR) << "cannot allocate buffer size" << size;
@@ -209,6 +293,7 @@ int TrainSession::AllocTensors(const std::vector<kernel::LiteKernel *> &kernels)
     StaticAllocator *alloc = reinterpret_cast<StaticAllocator *>(allocator_.get());
     alloc->SetContex(buf, size);
     tensors_data_ = buf;
+    tensors_data_size_ = size;
   }
   for (auto kernel : train_kernels_) {
     for (auto tensor : kernel->out_tensors()) {
@@ -463,7 +548,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     return lite::RET_NULL_PTR;
   }
   auto &run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
-  if (context_->IsCpuFloat16Enabled() && !cfg_.mix_precision_cfg_.is_raw_mix_precision_) {
+  if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
     ret = ExecKernels(before, after, run_kernels);
@@ -566,10 +651,11 @@ void TrainSession::CompileEvalOutputs() {
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
             auto index = TSFindTensor(tensors_, ms_tensor);
             if (index != tensors_.size()) {
-              eval_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
               if (!ms_tensor->tensor_name().empty()) {
+                eval_output_tensor_map_.insert(std::make_pair(ms_tensor->tensor_name(), ms_tensor));
                 eval_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
               } else {
+                eval_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
                 eval_output_tensor_names_.emplace_back(std::to_string(index));
               }
             }
@@ -578,9 +664,9 @@ void TrainSession::CompileEvalOutputs() {
       }
     }
   }
-  if (eval_output_node_map_.size() == 0) eval_output_node_map_ = orig_output_node_map_;
-  if (eval_output_tensor_map_.size() == 0) eval_output_tensor_map_ = orig_output_tensor_map_;
-  if (eval_output_tensor_names_.size() == 0) eval_output_tensor_names_ = orig_output_tensor_names_;
+  if (eval_output_node_map_.empty()) eval_output_node_map_ = orig_output_node_map_;
+  if (eval_output_tensor_map_.empty()) eval_output_tensor_map_ = orig_output_tensor_map_;
+  if (eval_output_tensor_names_.empty()) eval_output_tensor_names_ = orig_output_tensor_names_;
 }
 
 void TrainSession::CompileTrainOutputs() {
@@ -598,19 +684,20 @@ void TrainSession::CompileTrainOutputs() {
         train_output_node_map_[kernel->name()].emplace_back(ms_tensor);
         auto index = TSFindTensor(tensors_, ms_tensor);
         if (index != tensors_.size()) {
-          train_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
           if (!ms_tensor->tensor_name().empty()) {
+            train_output_tensor_map_.insert(std::make_pair(ms_tensor->tensor_name(), ms_tensor));
             train_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
           } else {
+            train_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
             train_output_tensor_names_.emplace_back(std::to_string(index));
           }
         }
       }
     }
   }
-  if (train_output_node_map_.size() == 0) train_output_node_map_ = orig_output_node_map_;
-  if (train_output_tensor_map_.size() == 0) train_output_tensor_map_ = orig_output_tensor_map_;
-  if (train_output_tensor_names_.size() == 0) train_output_tensor_names_ = orig_output_tensor_names_;
+  if (train_output_node_map_.empty()) train_output_node_map_ = orig_output_node_map_;
+  if (train_output_tensor_map_.empty()) train_output_tensor_map_ = orig_output_tensor_map_;
+  if (train_output_tensor_names_.empty()) train_output_tensor_names_ = orig_output_tensor_names_;
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {

@@ -25,19 +25,22 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using CommOpInputInfo = std::map<AnfNodePtr, std::vector<size_t>>;
+using CleanOpsMap = std::map<CNodePtr, std::vector<CNodePtr>>;
+
 /**
  * @brief kernel build for ascend.
  */
 bool KernelBuild(const std::vector<CNodePtr> &kernels);
+
 /**
- * @brief preporcess of kernel build for ascend, e.g. inserting clear_zero node for maxpool, bn.
- * Must DO these changes just before kernel build, and after all of other optimizations on AnfGraph
+ * @brief insert atomic
  */
-void KernelBuildPreprocess(mindspore::session::KernelGraph *kernel_graph);
+void InsertAtomicCleanOps(const KernelGraphPtr &kernel_graph);
+
 /**
- * @brief Communication Op Input Info.
+ *  @brief insert atomic for mind rt
  * */
-CommOpInputInfo GetCommunicationOpInputInfo(const mindspore::session::KernelGraph *kernel_graph);
+void InsertAtomicCleanOps(const std::vector<CNodePtr> &nodes, CleanOpsMap *maps);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

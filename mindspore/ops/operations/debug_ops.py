@@ -340,6 +340,9 @@ class HookBackward(PrimitiveWithInfer):
         TypeError: If `inputs` are not a Tensor.
         TypeError: If `hook_fn` is not a function of python.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> def hook_fn(grad_out):
         ...     print(grad_out)
@@ -406,7 +409,7 @@ class Print(PrimitiveWithInfer):
         TypeError: If `input_x` is not one of the following: Tensor, bool, int, float, str.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class PrintDemo(nn.Cell):

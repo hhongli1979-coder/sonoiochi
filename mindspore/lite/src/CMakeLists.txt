@@ -27,6 +27,9 @@ endif()
 if(NOT MSLITE_ENABLE_DELEGATE)
     add_compile_definitions(DELEGATE_CLIP)
 endif()
+if(NOT MSLITE_ENABLE_INT8)
+    add_compile_definitions(OP_INT8_CLIP)
+endif()
 
 if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
@@ -63,9 +66,14 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/*.cc
         )
 
+file(GLOB C_API_SRCS
+        ${CMAKE_CURRENT_SOURCE_DIR}/c_api/*.cc
+        )
+
 set(API_SRC
         ${CORE_DIR}/utils/status.cc
         ${CXX_API_SRCS}
+        ${C_API_SRCS}
         )
 
 file(GLOB CXX_API_TRAIN_SRCS
@@ -96,6 +104,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/schema_tensor_wrapper.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ms_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
@@ -188,11 +197,6 @@ set(LITE_SRC
     ${KERNEL_REG_SRC}
     )
 
-set(LITE_SRC
-        ${LITE_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/delegate.cc
-        )
-
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/gpu/opencl/*.cc
@@ -230,6 +234,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
         ${TOOLS_DIR}/common/storage.cc
+        ${TOOLS_DIR}/common/meta_graph_serializer.cc
         ${TOOLS_DIR}/converter/optimizer.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pattern.cc
@@ -324,8 +329,15 @@ if(SUPPORT_TENSORRT)
     include_directories(${TENSORRT_PATH}/include)
     include_directories(${CUDA_PATH}/include)
     add_subdirectory(delegate/tensorrt)
-    target_link_libraries(mindspore-lite tensorrt_kernel_mid)
-    target_link_libraries(mindspore-lite_static tensorrt_kernel_mid)
+    target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
+    target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
+else()
+    set(TENSORRT_STUB
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
+    )
+    add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+    target_link_libraries(mindspore-lite tensorrt_stub)
+    target_link_libraries(mindspore-lite_static tensorrt_stub)
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)

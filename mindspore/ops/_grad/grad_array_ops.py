@@ -29,7 +29,7 @@ from ..primitive import constexpr
 from ... import context
 from ...common import dtype as mstype
 from ...common.tensor import RowTensor
-from .._utils.utils import range_op, get_1d_shape, generate_shape_index
+from .._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -195,6 +195,8 @@ def get_bprop_expand_dims(self):
 
     def bprop(x, axis, out, dout):
         shapex = shape_op(x)
+        if is_shape_unknown(shapex):
+            shapex = dyn_shape_op(x)
         return reshape(dout, shapex), zeros_like(axis)
 
     return bprop
@@ -247,6 +249,7 @@ def _tile_shape(multiples, shapex):
         else:
             ret.append(1)
             ret.append(shapex[j])
+            j += 1
             len_cmp += 1
     return tuple(ret)
 
@@ -262,24 +265,33 @@ def get_bprop_tile(self):
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
-        if isinstance(multiples, tuple):
+        if -1 in shapex:
+            shapex = dyn_shape_op(x)
+        # if shapex or multiples not tuple, it should be dynamic shape.
+        if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
         else:
+            if isinstance(multiples, tuple):
+                multiples = tuple_to_array(multiples)
+            multiples = cast(multiples, mstype.int64)
             len_multi = size_op(multiples)
             rank = len(shapex)
-            shape_tensor = cast(tuple_to_array(shapex), mstype.int64)
+            if isinstance(shapex, tuple):
+                shape_tensor = cast(tuple_to_array(shapex), mstype.int64)
+            else:
+                shape_tensor = shapex
             if len_multi > rank:
                 one_tensor = ones((len_multi - rank,), mstype.int64)
-                shape_tensor = concat((shape_tensor, one_tensor))
+                shape_tensor = concat((one_tensor, shape_tensor))
             elif len_multi < rank:
                 one_tensor = ones((rank - len_multi,), mstype.int64)
-                multiples = concat((multiples, one_tensor))
+                multiples = concat((one_tensor, multiples))
             tile_shape = stack_op((multiples, shape_tensor))
-            r_shape = reshape(tile_shape, (-1,))
+            r_shape = P.Reshape()(tile_shape, (-1,))
 
         # 0 represents the start index, and 2 represents the step
         axis = F.make_range(0, len(r_shape), 2)
-        dx = reduce_sum(reshape(dout, r_shape), axis)
+        dx = reduce_sum(P.Reshape()(dout, r_shape), axis)
         dx = reshape(dx, shapex)
         return dx, zeros_like(multiples)
 

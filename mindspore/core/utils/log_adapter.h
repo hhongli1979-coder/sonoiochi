@@ -80,6 +80,11 @@ struct LocationInfo {
   const char *func_;
 };
 
+template <class T, typename std::enable_if<std::is_enum<T>::value, int>::type = 0>
+constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
+  return stream << static_cast<typename std::underlying_type<T>::type>(value);
+}
+
 class LogStream {
  public:
   LogStream() { sstream_ = std::make_shared<std::stringstream>(); }
@@ -101,11 +106,6 @@ class LogStream {
  private:
   std::shared_ptr<std::stringstream> sstream_;
 };
-
-template <class T, typename std::enable_if<std::is_enum<T>::value, int>::type = 0>
-constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
-  return stream << static_cast<typename std::underlying_type<T>::type>(value);
-}
 
 enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR, EXCEPTION };
 
@@ -135,10 +135,10 @@ enum SubModuleId : int {
   SM_PROFILER,           // profiler
   SM_PS,                 // Parameter Server
   SM_FL,                 // Federated Learning
+  SM_DISTRIBUTED,        // Distributed
   SM_LITE,               // LITE
   SM_ARMOUR,             // ARMOUR
   SM_HCCL_ADPT,          // Hccl Adapter
-  SM_MINDQUANTUM,        // MindQuantum
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
   SM_GE,                 // GraphEngine
   NUM_SUBMODUES          // number of submodules
@@ -253,6 +253,13 @@ class LogWriter {
     }                                                                \
   } while (0)
 
+#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
+  do {                                                                 \
+    if (!(condition)) {                                                \
+      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
+    }                                                                  \
+  } while (0)
+
 #define MS_EXCEPTION_IF_ZERO(name, value)                   \
   do {                                                      \
     if (value == 0) {                                       \
@@ -283,6 +290,21 @@ class LogWriter {
       return;                                                    \
     }                                                            \
   } while (0)
+
+#define RETURN_IF_FALSE(condition) \
+  do {                             \
+    if (!(condition)) {            \
+      return false;                \
+    }                              \
+  } while (false)
+
+#define RETURN_IF_FALSE_WITH_LOG(condition, message) \
+  do {                                               \
+    if (!(condition)) {                              \
+      MS_LOG(ERROR) << message;                      \
+      return false;                                  \
+    }                                                \
+  } while (false)
 
 #ifdef DEBUG
 #include <cassert>

@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
+#include "utils/hash_map.h"
 #include "proto/ps.pb.h"
 #include "ps/core/server_node.h"
 #include "ps/core/cluster_metadata.h"
@@ -36,7 +36,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
+const mindspore::HashMap<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kPush, "push"},
   {TcpUserCommand::kPull, "pull"},
   {TcpUserCommand::kCount, "count"},
@@ -53,6 +53,8 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kProceedToNextIter, "proceedToNextIter"},
   {TcpUserCommand::kEndLastIter, "endLastIter"},
   {TcpUserCommand::kStartFLJob, "startFLJob"},
+  {TcpUserCommand::kExchangeKeys, "exchangeKeys"},
+  {TcpUserCommand::kGetKeys, "getKeys"},
   {TcpUserCommand::kUpdateModel, "updateModel"},
   {TcpUserCommand::kGetModel, "getModel"},
   {TcpUserCommand::kPushMetrics, "pushMetrics"},
@@ -82,7 +84,11 @@ class TcpCommunicator : public CommunicatorBase {
   bool SendPbRequest(const T &pb_msg, const uint32_t &rank_id, TcpUserCommand command,
                      std::shared_ptr<std::vector<unsigned char>> *output = nullptr) {
     const std::string &msg_str = pb_msg.SerializeAsString();
+#ifdef __APPLE__
+    std::shared_ptr<unsigned char> msg(new unsigned char[msg_str.size()], std::default_delete<unsigned char[]>());
+#else
     std::shared_ptr<unsigned char[]> msg(new unsigned char[msg_str.size()]);
+#endif
     MS_ERROR_IF_NULL_W_RET_VAL(msg, false);
     size_t dest_size = msg_str.size();
     size_t src_size = msg_str.size();

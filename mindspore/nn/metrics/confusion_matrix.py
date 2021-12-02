@@ -20,24 +20,24 @@ from .metric import Metric, rearrange_inputs
 
 class ConfusionMatrix(Metric):
     r"""
-    Computes the confusion matrix. The performance matrix of measurement classification model is the model whose output
-    is binary or multi class. The confusion matrix is calculated. An array of shape [BC4] is returned.
-    The third dimension represents each channel of each sample in the input batch.Where B is the batch size and C is
-    the number of classes to be calculated.
+    Computes the confusion matrix, which is commonly used to evaluate the performance of classification models,
+    including binary classification and multiple classification. It returns an array of shape [BC4], where B is the
+    batch size and C is the number of classes to be calculated, the third dimension represents each channel of
+    each sample in the input batch, .
 
-    If you only want to find confusion matrix, use this class. If you want to find 'PPV', 'TPR', 'TNR', etc., use class
-    'mindspore.metrics.ConfusionMatrixMetric'.
+    If you only need confusion matrix, use this class. If you want to calculate other metrics, such as 'PPV',
+    'TPR', 'TNR', etc., use class 'mindspore.metrics.ConfusionMatrixMetric'.
 
     Args:
         num_classes (int): Number of classes in the dataset.
-        normalize (str): The parameter of calculating ConfusionMatrix supports four Normalization modes, Choose from:
+        normalize (str): Normalization mode for confusion matrix. Choose from:
 
             - **'no_norm'** (None) - No Normalization is used. Default: None.
             - **'target'** (str) - Normalization based on target value.
             - **'prediction'** (str) - Normalization based on predicted value.
             - **'all'** (str) - Normalization over the whole matrix.
 
-        threshold (float): A threshold, which is used to compare with the input tensor. Default: 0.5.
+        threshold (float): The threshold used to compare with the input tensor. Default: 0.5.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -67,9 +67,8 @@ class ConfusionMatrix(Metric):
         self.num_classes = validator.check_value_type("num_classes", num_classes, [int])
         if normalize != ConfusionMatrix.TARGET and normalize != ConfusionMatrix.PREDICTION and \
                 normalize != ConfusionMatrix.ALL and normalize is not ConfusionMatrix.NO_NORM:
-            raise ValueError(
-                'The normalize way should be in [all, prediction, label, None], but got {}.'.format(normalize)
-            )
+            raise ValueError("For 'ConfusionMatrix', the argument 'normalize' should be in "
+                             "['all', 'prediction', 'label', 'no_norm'(None)], but got {}.".format(normalize))
 
         self.normalize = normalize
         self.threshold = validator.check_value_type("threshold", threshold, [float])
@@ -86,23 +85,27 @@ class ConfusionMatrix(Metric):
         Update state with y_pred and y.
 
         Args:
-            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, a list or an array.
+            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`,  list or numpy.ndarray.
                     `y_pred` is the predicted value, `y` is the true value.
                     The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
                     The shape of `y` is :math:`(N, ...)`.
 
         Raises:
-            ValueError: If the number of the inputs is not 2.
+            ValueError: If the number of inputs is not 2.
+            ValueError: If the lengths of `candidate_corpus` and `reference_corpus` are not equal.
         """
         if len(inputs) != 2:
-            raise ValueError('The ConfusionMatrix needs 2 inputs (y_pred, y), but got {}.'.format(len(inputs)))
+            raise ValueError("For 'ConfusionMatrix.update', it needs 2 inputs (predicted value, true value), "
+                             "but got {}.".format(len(inputs)))
 
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
 
         if not (y_pred.ndim == y.ndim or y_pred.ndim == y.ndim + 1):
-            raise ValueError("The y_pred and y should have the same number of dimensions, or the dimension of y_pred "
-                             "equals the dimension of y add 1.")
+            raise ValueError(f"For 'ConfusionMatrix.update', predicted value (input[0]) and true value "
+                             f"(input[1]) should have same dimensions, or the dimension of predicted value "
+                             f"equals the dimension of true value add 1, but got predicted value ndim: "
+                             f"{y_pred.ndim}, true value ndim: {y.ndim}.")
 
         if y_pred.ndim == y.ndim + 1:
             y_pred = np.argmax(y_pred, axis=1)
@@ -125,7 +128,7 @@ class ConfusionMatrix(Metric):
         """
 
         if not self._is_update:
-            raise RuntimeError('Call the update method before calling eval.')
+            raise RuntimeError('Please call the update method before calling eval method.')
 
         confusion_matrix = self.confusion_matrix.astype(float)
 
@@ -148,28 +151,26 @@ class ConfusionMatrix(Metric):
 
 class ConfusionMatrixMetric(Metric):
     r"""
-    The performance matrix of measurement classification model is the model whose output is binary or multi class.
-    The correlation measure of confusion matrix was calculated from the full-scale tensor, and the average values of
-    batch, class channel and iteration were collected. This function supports the calculation of all measures described
-    below: the metric name in parameter metric_name.
+    Computes metrics related to confusion matrix. The calculation based on full-scale tensor, average values of
+    batch, class channel and iteration are collected. All metrics supported by the interface are listed in comments
+    of `metric_name`.
 
-    If you want to use confusion matrix to calculate, such as 'PPV', 'TPR', 'TNR', use this class.
+    If you want to calculate metrics related to confusion matrix, such as 'PPV', 'TPR', 'TNR', use this class.
     If you only want to calculate confusion matrix, please use 'mindspore.metrics.ConfusionMatrix'.
 
     Args:
         skip_channel (bool): Whether to skip the measurement calculation on the first channel of the predicted output.
                              Default: True.
-        metric_name (str): The names of indicators are in the following range. Of course, you can also set the industry
-                           common aliases for these indicators. Choose from:
-                           ["sensitivity", "specificity", "precision", "negative predictive value", "miss rate",
+        metric_name (str): Names of supported metrics , users can also set the industry common aliases for them.  Choose
+                           from: ["sensitivity", "specificity", "precision", "negative predictive value", "miss rate",
                            "fall out", "false discovery rate", "false omission rate", "prevalence threshold",
                            "threat score", "accuracy", "balanced accuracy", "f1 score",
                            "matthews correlation coefficient", "fowlkes mallows index", "informedness", "markedness"].
         calculation_method (bool): If true, the measurement for each sample will be calculated first.
-                                   If not, the confusion matrix of all samples will be accumulated first.
-                                   As for classification task, 'calculation_method' should be False. Default: False.
-        decrease (str): Define the mode to reduce the calculation result of one batch of data. Decrease is used only if
-                        calculation_method is True. Default: "mean". Choose from:
+                           If not, the confusion matrix of all samples will be accumulated first.
+                           As for classification task, 'calculation_method' should be False. Default: False.
+        decrease (str): The reduction method on data batch. `decrease` takes effect only when calculation_method
+                        is True. Default: "mean". Choose from:
                         ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"].
 
     Supported Platforms:
@@ -182,8 +183,6 @@ class ConfusionMatrixMetric(Metric):
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> y = Tensor(np.array([[[0], [1]], [[0], [1]]]))
         >>> metric.update(x, y)
-        >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
-        >>> y = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> avg_output = metric.eval()
         >>> print(avg_output)
         [0.5]
@@ -219,21 +218,19 @@ class ConfusionMatrixMetric(Metric):
         """
         Update state with predictions and targets.
 
-        inputs:
-            Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, a list or an array.
-
-            - **y_pred** (ndarray) - Input data to compute. It must be one-hot format and first dim is batch.
-              The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
-              As for classification tasks, `y_pred` should has the shape [BN] where N is larger than 1.
-              As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
-            - **y** (ndarray) - Compute the true value of the measure. It must be one-hot format and first dim is batch.
-              The shape of `y` is :math:`(N, C, ...)`.
+        Args:
+            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, list or numpy.ndarray.
+                `y_pred`: The batch data shape is :math:`(N, C, ...)` or :math:`(N, ...)`, representing onehot format
+                or category index format respectively. As for classification tasks, y_pred should have the shape [BN]
+                where N is larger than 1. As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
+                `y`: It must be one-hot format. The batch data shape is :math:`(N, C, ...)`.
 
         Raises:
             ValueError: If the number of the inputs is not 2.
         """
         if len(inputs) != 2:
-            raise ValueError('The ConfusionMatrixMetric needs 2 inputs (y_pred, y), but got {}.'.format(len(inputs)))
+            raise ValueError("For 'ConfusionMatrixMetric.update', it needs 2 inputs (predicted value, true value), "
+                             "but got {}.".format(len(inputs)))
 
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
@@ -261,8 +258,9 @@ class ConfusionMatrixMetric(Metric):
 
         if self.calculation_method is True:
             if self._class_num == 0:
-                raise RuntimeError("The ConfusionMatrixMetric must have at least one example "
-                                   "before it can be computed.")
+                raise RuntimeError("The 'ConfusionMatrixMetric' can not be calculated, because the number of samples "
+                                   "is 0, please check whether your inputs(predicted value, true value) are empty, or "
+                                   "has called update method before calling eval method.")
 
             return self._total_num / self._class_num
 
@@ -592,7 +590,8 @@ def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     if input_dim == 1:
         confusion_matrix = np.expand_dims(confusion_matrix, 0)
     if confusion_matrix.shape[-1] != 4:
-        raise ValueError("The size of the last dimension of confusion_matrix should be 4.")
+        raise ValueError(f"The size of the last dimension of confusion_matrix should be 4, "
+                         f"but got {confusion_matrix.shape[-1]}.")
 
     tp = confusion_matrix[..., 0]
     fp = confusion_matrix[..., 1]

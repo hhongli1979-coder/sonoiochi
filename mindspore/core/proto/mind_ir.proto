@@ -44,7 +44,6 @@ message AttributeProto {
   optional string ref_attr_name = 15;
   optional AttributeType type = 16;
   repeated AttributeProto values = 17;          // tuple, list,dict of value
-  optional AttributeType type_val = 18;         // type type info
 }
 
 
@@ -76,7 +75,8 @@ message ModelProto {
   optional string doc_string = 6;
   optional GraphProto graph = 7;
   repeated GraphProto functions = 8; // all the graphs without the main graph.
-  optional string preprocessor = 9;  // data graph from MindData. 
+  optional string preprocessor = 9;  // data graph from MindData.
+  optional bool little_endian = 10; // bytes order in load device
 }
 
 
@@ -88,6 +88,7 @@ message GraphProto {
   repeated ValueInfoProto input = 5;
   repeated ValueInfoProto output = 6;
   optional string bprop_hash = 7;
+  repeated AttributeProto attribute = 8;
 }
 
 
@@ -132,6 +133,7 @@ message TensorProto {
   repeated double double_data = 10;
   repeated uint64 uint64_data = 11;
   optional ExternalDataProto external_data = 12;
+  optional string ref_key = 13;
 }
 
 

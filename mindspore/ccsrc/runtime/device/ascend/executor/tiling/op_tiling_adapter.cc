@@ -47,6 +47,8 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"Concat", "ConcatD"},
     {"Softmax", "SoftmaxV2"},
     {"DropoutDoMask", "DropOutDoMask"},
+    {"IOU", "Iou"},
+    {"DynamicBroadcastTo", "BroadcastTo"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {

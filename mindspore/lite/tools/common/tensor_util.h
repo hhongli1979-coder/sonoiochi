@@ -31,6 +31,7 @@
 #include "ir/dtype/type_id.h"
 #include "ir/tensor.h"
 #include "src/common/utils.h"
+#include "tools/common/statistic_utils.h"
 #include "src/tensor.h"
 
 namespace mindspore {
@@ -75,11 +76,6 @@ size_t GetRefCount(schema::MetaGraphT *graphT, uint32_t tensorIdx);
 
 std::unique_ptr<schema::QuantParamT> CopyQuantParamT(const std::unique_ptr<schema::QuantParamT> &srcQuantParam);
 
-std::unique_ptr<schema::QuantParamT> CopyQuantParamArrayT(
-  const std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
-
-enum Category { CONSTANT = 0, GRAPH_INPUT = 1, OP_OUTPUT = 2, TF_CONST = 3 };
-
 int GenerateRandomData(mindspore::tensor::MSTensor *tensors);
 
 int GenerateRandomData(size_t size, void *data, int data_type);
@@ -115,7 +111,7 @@ float CompareDataByCosineDistance(const std::unordered_map<String, mindspore::te
     MS_LOG(ERROR) << "calib or out tenor is empty.";
     return RET_ERROR;
   }
-  float total_meam_error = 0;
+  float total_cos = 0;
   for (const auto &calib : calib_tensors) {
     size_t error_count = 0;
     float mean_error = 0;
@@ -128,30 +124,12 @@ float CompareDataByCosineDistance(const std::unordered_map<String, mindspore::te
     }
     auto out_tensor = out_tensor_iter->second;
     auto out_data = static_cast<const T *>(out_tensor->data());
-    float dot_sum = 0;
-    float sum_a = 0;
-    float sum_b = 0;
-    for (int j = 0; j < calib_tensor->ElementsNum(); j++) {
-      if (std::is_same<T, float>::value && (std::isnan(out_data[j]) || std::isinf(out_data[j]))) {
-        MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
-        return RET_ERROR;
-      }
-      dot_sum += out_data[j] * calib_data[j];
-      sum_a += out_data[j] * out_data[j];
-      sum_b += calib_data[j] * calib_data[j];
-    }
-    if (fabs(sum_a) < 0.0000001 && fabs(sum_b) < 0.0000001) {
-      return 1;
-    }
-    if (fabs(sum_a) * fabs(sum_b) < 0.0000001) {
-      return 0;
-    }
-    mean_error = dot_sum / (sqrt(sum_a) * sqrt(sum_b));
-    total_meam_error += std::abs(mean_error);
+    auto cos = mindspore::lite::GetCosSimilarity<T>(calib_data, out_data, out_tensor->ElementsNum());
+    total_cos += cos;
     MS_LOG(INFO) << "tensor_name:" << calib_tensor->tensor_name() << " cos_sim: " << mean_error
                  << " error_count:" << error_count;
   }
-  return total_meam_error / calib_tensors.size();
+  return total_cos / calib_tensors.size();
 }
 
 template <typename T>
@@ -207,63 +185,6 @@ float CompareData(const std::unordered_map<String, mindspore::tensor::MSTensor *
   }
   return total_meam_error / calib_tensors.size();
 }
-
-class TensorCache {
- public:
-  TensorCache() = default;
-
-  ~TensorCache() { tensors.clear(); }
-
-  int AddTensor(const std::string &name, TensorT *tensor, int Category) {
-    index++;
-    if (Category == CONSTANT || Category == TF_CONST || Category == GRAPH_INPUT) {
-      tensor->refCount = 1;
-      tensor->nodeType = NodeType_ValueNode;
-    } else {
-      tensor->nodeType = NodeType_Parameter;
-    }
-    tensor->name = name;
-    tensors.push_back(tensor);
-
-    if (Category == GRAPH_INPUT) {
-      graphInputs.push_back(index);
-    }
-
-    if (Category == GRAPH_INPUT || Category == OP_OUTPUT || Category == TF_CONST) {
-      UpdateTensorIndex(name, index);
-    }
-    return index;
-  }
-
-  // find the name index
-  int FindTensor(const std::string &name) {
-    auto iter = tensorIndex.find(name);
-    if (iter != tensorIndex.end()) {
-      return iter->second;
-    }
-    return -1;
-  }
-
-  void UpdateTensorIndex(const std::string &name, int idx) {
-    auto iter = tensorIndex.find(name);
-    if (iter != tensorIndex.end()) {
-      tensorIndex[name] = idx;
-    } else {
-      tensorIndex.insert(make_pair(name, idx));
-    }
-  }
-
-  // return allTensors
-  const std::vector<TensorT *> &GetCachedTensor() const { return tensors; }
-
-  const std::vector<int> &GetGraphInputs() const { return graphInputs; }
-
- private:
-  std::vector<TensorT *> tensors;
-  std::unordered_map<std::string, int> tensorIndex;
-  std::vector<int> graphInputs;
-  int index = -1;
-};
 }  // namespace lite
 }  // namespace mindspore
 

@@ -64,7 +64,7 @@ static inline lite::Tensor *TensorMalloc(lite::Tensor *tensor) {
 
 lite::Tensor *CreateConstTensor(const lite::Tensor *tensor, const std::vector<int> &shape, const int index) {
   auto new_tensor =
-    new (std::nothrow) lite::Tensor(tensor->data_type(), shape, mindspore::NHWC, lite::Tensor::Category::CONST_TENSOR);
+    new (std::nothrow) lite::Tensor(tensor->data_type(), shape, mindspore::NHWC, lite::Category::CONST_TENSOR);
   if (new_tensor == nullptr) {
     MS_LOG(ERROR) << "Create new_tensor failed.";
     return nullptr;
@@ -76,6 +76,11 @@ lite::Tensor *CreateConstTensor(const lite::Tensor *tensor, const std::vector<in
     return nullptr;
   }
 
+  if (new_tensor->Size() == 0) {
+    delete new_tensor;
+    MS_LOG(ERROR) << "Tensor data size should not be 0.";
+    return nullptr;
+  }
   uint8_t *new_tensor_data = reinterpret_cast<uint8_t *>(tensor->data()) + index * new_tensor->Size();
   memcpy(new_tensor->data(), reinterpret_cast<void *>(new_tensor_data), new_tensor->Size());
   return new_tensor;
@@ -128,8 +133,7 @@ void GroupConvCreator::FreeGroupConvs() {
 }
 
 int GroupConvCreator::NewInputTensor(std::vector<lite::Tensor *> *tensors) {
-  auto in_tensor =
-    CreateVarTensor({input_shape_, mindspore::NHWC, data_type_, lite::Tensor::Category::VAR, true}, infered_);
+  auto in_tensor = CreateVarTensor({input_shape_, mindspore::NHWC, data_type_, lite::Category::VAR, true}, infered_);
   if (in_tensor == nullptr) {
     return lite::RET_ERROR;
   }

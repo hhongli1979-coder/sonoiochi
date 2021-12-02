@@ -112,6 +112,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor_utils.cc
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
+        ${TOP_DIR}/mindspore/lite/src/common/utils.cc
         ${TOP_DIR}/mindspore/lite/src/ms_tensor.cc
         ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
         ${TOP_DIR}/mindspore/lite/src/common/lite_utils.cc
@@ -132,6 +133,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/core/global_context.cc
         ${MINDDATA_DIR}/core/client.cc
         ${MINDDATA_DIR}/engine/tree_adapter_lite.cc
+        ${MINDDATA_DIR}/engine/tree_modifier.cc
         ${MINDDATA_DIR}/engine/consumers/pull_based_tree_consumer.cc
         ${MINDDATA_DIR}/engine/consumers/tree_consumer.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/dataset_node.cc
@@ -176,11 +178,11 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/opt/pre/deep_copy_pass.cc
         ${MINDDATA_DIR}/engine/opt/post/auto_worker_pass.cc
         ${MINDDATA_DIR}/engine/opt/pass.cc
+        ${MINDDATA_DIR}/engine/perf/auto_tune.cc
         ${MINDDATA_DIR}/engine/perf/profiling.cc
         ${MINDDATA_DIR}/engine/perf/monitor.cc
         ${MINDDATA_DIR}/engine/perf/device_queue_tracing.cc
         ${MINDDATA_DIR}/engine/perf/connector_size.cc
-        ${MINDDATA_DIR}/engine/perf/connector_throughput.cc
         ${MINDDATA_DIR}/engine/perf/dataset_iterator_tracing.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/subset_sampler.cc
@@ -425,6 +427,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${CORE_DIR}/utils/status.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/utils.cc
             )
 
     add_library(minddata-lite SHARED

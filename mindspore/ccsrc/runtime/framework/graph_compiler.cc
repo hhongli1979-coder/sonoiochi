@@ -18,7 +18,9 @@
 #include <numeric>
 #include <map>
 #include <utility>
+#include <algorithm>
 #include "runtime/framework/graph_scheduler.h"
+#include "runtime/op_builder/op_lazy_builder.h"
 #include "runtime/device/device_address.h"
 #include "common/trans.h"
 #include "utils/convert_utils.h"
@@ -179,17 +181,16 @@ void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const 
     if (AnfAlgo::IsControlOpExecInBackend(kernel)) {
       continue;
     }
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
+
+    auto output_size = AnfAlgo::GetOutputAddressNum(kernel);
+    for (size_t i = 0; i < output_size; ++i) {
       if (AnfAlgo::OutputAddrExist(kernel, i)) {
         continue;
       }
-
-      std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
+      auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
-      auto device_address = device_context->CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
+      auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
+      auto device_address = device_context->CreateDeviceAddress(nullptr, address_size, output_format, output_type);
       MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(kernel) << " addr:" << device_address;
       AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
     }
@@ -260,6 +261,40 @@ void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
   }
 }
 
+void UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &kernels = graph->execution_order();
+  for (auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto output_num = AnfAlgo::GetOutputTensorNum(kernel);
+    if (output_num == 0) {
+      MS_LOG(DEBUG) << "This kernel has no output size.";
+      continue;
+    }
+    for (size_t i = 0; i < output_num; ++i) {
+      session::AnfWithOutIndex out_pair(kernel, i);
+      if (graph->IsInRefOutputMap(out_pair)) {
+        auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+        MS_EXCEPTION_IF_NULL(origin_pair.first);
+        auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second);
+        MS_EXCEPTION_IF_NULL(origin_node_output_addr);
+        auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(kernel, i);
+        if (origin_node_output_addr.get() != cur_node_output_addr.get()) {
+          MS_LOG(DEBUG) << "REF address is not same, ref node output need address update";
+          MS_LOG(DEBUG) << "REF origin op is " << origin_pair.first->DebugString() << ", output index is "
+                        << origin_pair.second << ", cur op is " << kernel->DebugString() << ", out index is " << i;
+          AnfAlgo::SetOutputAddr(origin_node_output_addr, i, kernel.get());
+          // Update the reference count of device address.
+          cur_node_output_addr->DecreaseOriginalRefCount();
+          cur_node_output_addr->ResetRefCount();
+          origin_node_output_addr->IncreaseOriginalRefCount();
+          origin_node_output_addr->ResetRefCount();
+        }
+      }
+    }
+  }
+}
+
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->summary_node_exist()) {
@@ -318,15 +353,15 @@ GraphId GraphCompiler::CompileGraph(const AnfNodePtrList &nodes, const AnfNodePt
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
-  // Cache the backend graph output nodes to front nodes with output index.
-  for (auto &output : outputs) {
-    auto backend_node = graph->GetBackendAnfByFrontAnf(output);
-    if (backend_node != nullptr) {
-      graph->CacheGraphOutputToFrontNodeWithIndex(backend_node, output);
-    }
-  }
+  auto graph_id = CompileGraphImpl(graph, device_context);
 
-  return CompileGraphImpl(graph, device_context);
+  // Cache the backend graph output nodes to front nodes with output index.
+  auto backend_node = graph->output();
+  MS_EXCEPTION_IF_NULL(backend_node);
+  graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
+  graph->set_root_graph_id(graph_id);
+
+  return graph_id;
 }
 
 GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const DeviceContext *device_context) {
@@ -347,14 +382,19 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
   // The graph common optimization.
   opt::BackendCommonOptimization(root_graph);
 
+  auto graph_id = CompileGraphImpl(root_graph, device_context);
+
+  // dump all graphs.
+  device_context->DumpAllGraphs(all_graphs);
+
   // Cache the backend graph output nodes to front nodes with output index.
   auto output = func_graph->output();
   MS_EXCEPTION_IF_NULL(output);
-  auto backend_node = root_graph->GetBackendAnfByFrontAnf(output);
+  auto backend_node = root_graph->output();
   MS_EXCEPTION_IF_NULL(backend_node);
-  root_graph->CacheGraphOutputToFrontNodeWithIndex(backend_node, output);
+  root_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, {output});
 
-  return CompileGraphImpl(root_graph, device_context);
+  return graph_id;
 }
 
 GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
@@ -376,9 +416,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   graph->set_is_executing_sink(is_executing_sink);
   graph->set_is_loop_count_sink(is_loop_count_sink);
 
-  MS_LOG(INFO) << "Get graph outputs before optimizer, graph id: " << graph->graph_id();
-  auto outputs_before_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
-
   // Execute optimization pass.
   device_context->OptimizeGraph(graph);
 
@@ -388,11 +425,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   // Adjust kernel graph before run graph.
   device_context->PreprocessBeforeRunGraph(graph);
-
-  MS_LOG(INFO) << "Get graph outputs after optimizer, graph id: " << graph->graph_id();
-  auto outputs_after_optimizer = AnfAlgo::GetAllOutputWithIndex(graph->output());
-  // Update the output map of kernel graph by modified output nodes.
-  graph->UpdateGraphOutputMap(outputs_before_optimizer, outputs_after_optimizer);
 
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
     // Create device address for all anf nodes of graph.
@@ -435,13 +467,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   return graph->graph_id();
 }
 
-GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                                    const std::vector<int64_t> *tensors_mask,
-                                    std::vector<TensorPtr> *const input_tensors, bool *single_op_cache_hit,
+GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool *single_op_cache_hit,
                                     const DeviceContext *device_context) {
   // Check if the graph cache exists.
-  auto iter = run_op_graphs_.find(graph_info);
-  if (iter != run_op_graphs_.end()) {
+  auto iter = run_op_graphs_.find(op_run_info.graph_info);
+  auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
+  if (iter != run_op_graphs_.end() && op_lazy_builder.QueueEmpty()) {
     const auto &graph = iter->second;
     MS_EXCEPTION_IF_NULL(graph);
     *single_op_cache_hit = true;
@@ -450,22 +481,20 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const
   *single_op_cache_hit = false;
   // Generate kernel graph.
   MS_EXCEPTION_IF_NULL(session_);
-  KernelGraphPtr graph = session_->ConstructSingleOpGraph(op_run_info, *input_tensors, *tensors_mask);
+  KernelGraphPtr graph =
+    session_->ConstructSingleOpGraph(op_run_info, op_run_info.input_tensors, op_run_info.tensor_mask);
   MS_EXCEPTION_IF_NULL(graph);
 
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->OptimizeSingleOpGraph(graph);
 
-  // Generate 'KernelMod' for kernel in graph.
-  device_context->CreateKernel(graph->execution_order());
-
   device_context->PreprocessBeforeRunSingleOpGraph(graph);
 
   // Create device address for all anf nodes of graph.
-  CreateDeviceAddress(graph, device_context);
+  CreateDeviceAddressWithoutWorkspace(graph, device_context);
 
   graph->set_is_all_nop_node(opt::IsAllNopNode(graph.get()));
-  run_op_graphs_[graph_info] = graph;
+  run_op_graphs_[op_run_info.graph_info] = graph;
 
   auto output_nodes = graph->outputs();
   auto &outputs_with_index = run_op_graph_output_nodes_[graph->graph_id()];
@@ -477,6 +506,22 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, const
   UpdateRefCountForGraphOutput(outputs_with_index);
 
   return graph->graph_id();
+}
+
+void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graphs,
+                                        const DeviceContext *device_context) const {
+  MS_EXCEPTION_IF_NULL(device_context);
+  std::vector<CNodePtr> node_to_build;
+  for (const auto &graph : graphs) {
+    const auto &nodes = graph->execution_order();
+    std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
+  }
+
+  device_context->CreateKernel(node_to_build);
+
+  for (const auto &graph : graphs) {
+    CreateKernelWorkspaceDeviceAddress(device_context, graph);
+  }
 }
 
 KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
@@ -498,6 +543,15 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   CreateValueNodeDeviceAddress(device_context, graph);
   CreateKernelOutputDeviceAddress(device_context, graph);
   CreateKernelWorkspaceDeviceAddress(device_context, graph);
+  UpdateDeviceAddressForInplaceNode(graph);
+  UpdateDeviceAddressForRefNode(graph);
+}
+
+void GraphCompiler::CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph,
+                                                        const DeviceContext *device_context) const {
+  CreateParameterDeviceAddress(device_context, graph);
+  CreateValueNodeDeviceAddress(device_context, graph);
+  CreateKernelOutputDeviceAddress(device_context, graph);
   UpdateDeviceAddressForInplaceNode(graph);
 }
 
@@ -529,12 +583,13 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
                                            input_index);
 }
 
-void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const std::vector<TensorPtr> &input_tensors,
-                                                   OpRunInfo *const run_info, GraphInfo *const graph_info) {
+void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
+                                                   OpRunInfo *run_info, GraphInfo *graph_info) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(graph_info);
-  session_->GetSingleOpRunInfo(kernel, run_info);
-  *graph_info = session_->GetSingleOpGraphInfo(kernel, input_tensors);
+
+  *graph_info = session_->GetSingleOpGraphInfo(kernel, tensor_info.input_tensors);
+  *run_info = session_->GetSingleOpRunInfo(kernel, *graph_info, tensor_info);
 }
 
 void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {
@@ -592,8 +647,8 @@ void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
 }
 
 void GraphCompiler::EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id) {
-  run_op_graphs_.erase(graph_info);
-  run_op_graph_output_nodes_.erase(graph_id);
+  (void)run_op_graphs_.erase(graph_info);
+  (void)run_op_graph_output_nodes_.erase(graph_id);
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -6,7 +6,7 @@ file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")
 endif()
 
 if(ENABLE_D)
@@ -28,7 +28,6 @@ if(ENABLE_CPU)
         "cpu/mkldnn/*.cc"
         "cpu/fl/*.cc"
         "cpu/ps/*.cc"
-        "cpu/quantum/*.cc"
         "cpu/pyfunc/*.cc"
         "cpu/rl/*.cc"
         "cpu/custom/*.cc"
@@ -38,26 +37,6 @@ if(ENABLE_CPU)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/allgather_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/reduce_scatter_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/embedding_look_up_comm_grad_cpu_kernel.cc")
-    endif()
-
-    file(GLOB_RECURSE QUANTUM_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "cpu/quantum/*.cc"
-    )
-
-    foreach(qcc ${QUANTUM_SRC_LIST})
-        list(REMOVE_ITEM CPU_SRC_LIST ${qcc})
-    endforeach()
-
-    if(${CMAKE_SYSTEM_NAME} MATCHES "Linux"
-        AND ${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "x86_64")
-        message("compiled quantum kernel_compiler")
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
-            SUBMODULE_ID=mindspore::SubModuleId::SM_MINDQUANTUM)
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS INTRIN)
-        set_property(SOURCE ${QUANTUM_SRC_LIST} PROPERTY COMPILE_OPTIONS -fopenmp -mavx -ffast-math)
-    else()
-        message("not compiled quantum kernel_compiler")
-        set(QUANTUM_SRC_LIST "")
     endif()
 
     if(PLATFORM_ARM64)
@@ -81,6 +60,8 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/start_fl_job_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/update_model_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/push_metrics_kernel.cc")
+    list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/get_keys_kernel.cc")
+    list(REMOVE_ITEM CPU_SRC_LIST "cpu/fl/exchange_keys_kernel.cc")
 endif()
 
 if(ENABLE_SECURITY)
@@ -94,6 +75,7 @@ if(ENABLE_GPU)
 
     file(GLOB_RECURSE GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "gpu/*.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "gpu/nccl/nccl_collective_gpu_kernel.cc")
+    list(REMOVE_ITEM GPU_SRC_LIST "gpu/nccl/nccl_p2p_gpu_kernel.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "gpu/nccl/nccl_send_gpu_kernel.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "gpu/nccl/nccl_recv_gpu_kernel.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "gpu/trt/trt_kernel.cc")
@@ -132,6 +114,7 @@ if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux")
         list(APPEND AKG_SRC_LIST ${AKG_D_SRC_LIST})
     endif()
     if(ENABLE_CPU)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
         file(GLOB_RECURSE AKG_CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             "akg/cpu/*.cc"
         )
@@ -142,4 +125,4 @@ endif()
 set_property(SOURCE ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
 add_library(_mindspore_backend_kernel_compiler_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST}
-    ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST} ${QUANTUM_SRC_LIST})
+    ${GPU_SRC_LIST} ${D_SRC_LIST} ${AKG_SRC_LIST})

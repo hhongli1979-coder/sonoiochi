@@ -15,56 +15,61 @@
  */
 
 #include "runtime/framework/actor/control_flow/switch_actor.h"
-#include "runtime/framework/actor/control_flow/gather_actor.h"
-#include "runtime/framework/actor/output_actor.h"
-#include "runtime/framework/actor/memory_manager_actor.h"
-#include "mindrt/include/async/async.h"
+#include "runtime/framework/actor/control_flow/entrance_actor.h"
 #include "abstract/utils.h"
-#include "utils/log_adapter.h"
+#include "runtime/framework/actor/output_actor.h"
 
 namespace mindspore {
 namespace runtime {
+constexpr size_t kMaxSwitchCondSize = 8;
+constexpr size_t kSwitchDefaultOutputNum = 1;
+
+SwitchActor::SwitchActor(const std::string &name, const std::vector<KernelWithIndex> &parameters,
+                         const AnfNodePtr &node)
+    : ControlActor(name, KernelTransformType::kSwitchActor, parameters, node) {
+  device_contexts_.resize(parameters.size());
+  output_data_by_output_index_.resize(kSwitchDefaultOutputNum);
+}
+
 void SwitchActor::Init() {
   // Init output data.
-  output_data_.resize(output_branch_data_arrows_.size());
-  for (size_t i = 0; i < output_branch_data_arrows_.size(); ++i) {
-    auto &output_branch_data_arrows = output_branch_data_arrows_[i];
-    auto &output_data = output_data_[i];
-    for (auto &data_arrow : output_branch_data_arrows) {
-      MS_EXCEPTION_IF_NULL(data_arrow);
-      auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-      (void)output_data.emplace_back(std::move(data));
+  for (const auto &data_arrow : output_data_arrows_) {
+    if (data_arrow->from_output_index_ != 0) {
+      MS_LOG(EXCEPTION) << "Invalid from index:" << data_arrow->from_output_index_ << " for actor:" << GetAID().Name();
     }
+    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
+    MS_EXCEPTION_IF_NULL(data);
+    (void)output_data_.emplace_back(std::move(data));
+    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data.get());
   }
 }
 
-size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) {
+void SwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
-  const auto &nodes_iter = input_nodes_.find(context->sequential_num_);
-  if (nodes_iter == input_nodes_.end()) {
-    MS_LOG(ERROR) << "Cannot find input node for switch actor:" << GetAID();
-    return 0;
-  }
-  const auto &index_iter = nodes_iter->second.find(0);
-  if (index_iter == nodes_iter->second.end() || index_iter->second.empty()) {
-    MS_LOG(ERROR) << "Cannot find index input node for switch actor:" << GetAID();
-    return 0;
-  }
-
-  const auto &index_node_with_index = index_iter->second[0];
-  const auto &index_node = index_node_with_index.first;
-  MS_EXCEPTION_IF_NULL(index_node);
-  MS_EXCEPTION_IF_NULL(index_node->kernel_info());
-  if (!AnfAlgo::OutputAddrExist(index_node, index_node_with_index.second, false)) {
-    MS_LOG(ERROR) << "Invalid output index:" << index_node_with_index.second
-                  << " for node:" << index_node->DebugString();
-    return 0;
+  // Call the base class interface to get input data and input partial.
+  ControlActor::FetchInput(context);
+  size_t index = GetIndex(context);
+  if (!output_partial_arrows_.empty()) {
+    MS_EXCEPTION_IF_NULL(input_partials_[index + kSwitchCondPos]);
+    auto func_graph = input_partials_[index + kSwitchCondPos]->func_graph_;
+    MS_EXCEPTION_IF_NULL(func_graph);
+    input_partials_[0] = input_partials_[index + kSwitchCondPos];
   }
 
-  DeviceTensor *device_tensor = AnfAlgo::GetMutableOutputAddr(index_node, index_node_with_index.second, false).get();
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  TypeId type_id = AnfAlgo::GetOutputInferDataType(index_node, index_node_with_index.second);
+  for (auto &output_data : output_data_by_output_index_[kSwitchDefaultOutputNum - 1]) {
+    MS_EXCEPTION_IF_NULL(output_data);
+    MS_EXCEPTION_IF_NULL(input_device_tensors_[index + kSwitchCondPos]);
+    output_data->data_ = input_device_tensors_[index + kSwitchCondPos];
+  }
+}
+
+size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const {
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(input_device_tensors_[0]);
+
+  DeviceTensor *device_tensor = input_device_tensors_[0];
+  TypeId type_id = device_tensor->type_id();
   size_t size = abstract::TypeIdSize(type_id);
   if (size > sizeof(int64_t)) {
     MS_LOG(ERROR) << "Index must be Int type.";
@@ -94,9 +99,9 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) {
 
   // SwitchLayer node support negative index range [-size, -1].
   if (index < 0) {
-    index += SizeToInt(input_result_num_ - 1);
+    index += SizeToInt(formal_parameters_.size() - 1);
   }
-  return static_cast<size_t>(index);
+  return LongToSize(index);
 }
 }  // namespace runtime
 }  // namespace mindspore

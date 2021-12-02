@@ -31,6 +31,7 @@
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "include/model.h"
+#include "include/api/types.h"
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
@@ -62,7 +63,9 @@ constexpr const char *DELIM_SLASH = "/";
 extern const std::unordered_map<int, std::string> kTypeIdMap;
 extern const std::unordered_map<schema::Format, std::string> kTensorFormatMap;
 
-//
+const std::unordered_map<std::string, mindspore::ModelType> ModelTypeMap{
+  {"MindIR_Opt", mindspore::ModelType::kMindIR_Opt}, {"MindIR", mindspore::ModelType::kMindIR}};
+
 namespace dump {
 constexpr auto kConfigPath = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kSettings = "common_dump_settings";
@@ -103,11 +106,11 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   BenchmarkFlags() {
     // common
     AddFlag(&BenchmarkFlags::model_file_, "modelFile", "Input model file", "");
+    AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Opt", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
     AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310", "CPU");
-    AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode",
-            "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU, default value: 1", 1);
+    AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode", "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU.", 1);
     // MarkPerformance
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
     AddFlag(&BenchmarkFlags::num_threads_, "numThreads", "Run threads number", 2);
@@ -138,6 +141,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   std::string model_file_;
   std::string in_data_file_;
   std::string config_file_;
+  std::string model_type_;
   std::vector<std::string> input_data_list_;
   InDataType in_data_type_ = kBinary;
   std::string in_data_type_in_ = "bin";
@@ -210,6 +214,74 @@ class MS_API BenchmarkBase {
   int PrintPerfResult(const std::vector<std::string> &title,
                       const std::map<std::string, std::pair<int, struct PerfCount>> &result);
 #endif
+
+  void GetCosError(double sum_a, double sum_b, double dot_sum, float *cos_sim) {
+    if (sum_a < DBL_EPSILON && sum_b < DBL_EPSILON) {
+      *cos_sim = 1;
+    } else if (sum_a * sum_b < DBL_EPSILON) {
+      *cos_sim = 0;
+    } else {
+      *cos_sim = dot_sum / (sqrt(sum_a) * sqrt(sum_b));
+    }
+  }
+  // tensorData need to be converter first
+  template <typename T, typename ST>
+  float CompareDatabyCosineDistance(const std::string &nodeName, const std::vector<ST> &msShape,
+                                    const void *tensor_data, float *cos_sim) {
+    const T *msTensorData = static_cast<const T *>(tensor_data);
+    auto iter = this->benchmark_data_.find(nodeName);
+    if (iter != this->benchmark_data_.end()) {
+      std::vector<size_t> castedMSShape;
+      size_t shapeSize = 1;
+      for (int64_t dim : msShape) {
+        castedMSShape.push_back(size_t(dim));
+        shapeSize *= dim;
+      }
+
+      CheckTensor *calibTensor = iter->second;
+      if (calibTensor->shape != castedMSShape) {
+        std::ostringstream oss;
+        oss << "Shape of mslite output(";
+        for (auto dim : castedMSShape) {
+          oss << dim << ",";
+        }
+        oss << ") and shape source model output(";
+        for (auto dim : calibTensor->shape) {
+          oss << dim << ",";
+        }
+        oss << ") are different";
+        std::cerr << oss.str() << std::endl;
+        MS_LOG(ERROR) << oss.str().c_str();
+        return RET_ERROR;
+      }
+      double dot_sum = 0;
+      double sum_a = 0;
+      double sum_b = 0;
+      std::cout << "Data of node " << nodeName << " : ";
+      for (size_t j = 0; j < shapeSize; j++) {
+        if (j < 50) {
+          std::cout << static_cast<float>(msTensorData[j]) << " ";
+        }
+
+        if (std::is_same<T, float>::value && (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j]))) {
+          std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
+          MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
+          return RET_ERROR;
+        }
+
+        dot_sum += static_cast<double>(msTensorData[j]) * static_cast<double>(calibTensor->data.at(j));
+        sum_a += static_cast<double>(msTensorData[j]) * static_cast<double>(msTensorData[j]);
+        sum_b += static_cast<double>(calibTensor->data.at(j)) * static_cast<double>(calibTensor->data.at(j));
+      }
+      std::cout << std::endl;
+      GetCosError(sum_a, sum_b, dot_sum, cos_sim);
+      std::cout << "Mean cosine distance of node/tensor " << nodeName << " : " << *cos_sim * 100 << "%" << std::endl;
+      return RET_OK;
+    } else {
+      MS_LOG(INFO) << "%s is not in Source Model output", nodeName.c_str();
+      return RET_ERROR;
+    }
+  }
 
   // tensorData need to be converter first
   template <typename T, typename ST>
@@ -297,6 +369,8 @@ class MS_API BenchmarkBase {
   }
 
   int CheckThreadNumValid();
+
+  int CheckModelValid();
 
   int CheckDeviceTypeValid();
 

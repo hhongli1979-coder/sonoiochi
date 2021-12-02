@@ -32,6 +32,7 @@ namespace lite {
 namespace {
 constexpr auto kNumFlagOne = 1;
 constexpr auto kNumFlagTwo = 2;
+constexpr auto kNumFlagThree = 3;
 constexpr auto kCommonAttrValueNum = 2;
 constexpr auto kNamePaddingMode = "padding_mode";
 constexpr auto kNameCeilMode = "ceil_mode";
@@ -40,10 +41,11 @@ constexpr auto kNameCeilMode = "ceil_mode";
 STATUS PrimitiveMapper::Mapper(const CNodePtr &cnode) { return lite::RET_OK; }
 
 STATUS PrimitiveMapper::GetValueNodeAndPrimFromCnode(const CNodePtr &cnode, ValueNodePtr *value_node,
-                                                     PrimitivePtr *prim_ptr) {
+                                                     PrimitivePtr *prim_ptr) const {
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(value_node);
   CHECK_NULL_RETURN(prim_ptr);
+  CHECK_NULL_RETURN(cnode->input(0));
 
   *value_node = cnode->input(0)->cast<ValueNodePtr>();
   if (*value_node == nullptr) {
@@ -58,7 +60,7 @@ STATUS PrimitiveMapper::GetValueNodeAndPrimFromCnode(const CNodePtr &cnode, Valu
   return lite::RET_OK;
 }
 
-STATUS PrimitiveMapper::AttrAdjust(const PrimitivePtr &prim, const std::string &name) {
+STATUS PrimitiveMapper::AttrAdjust(const PrimitivePtr &prim, const std::string &name) const {
   auto value_ptr = prim->GetAttr(name);
   if (value_ptr == nullptr) {
     MS_LOG(WARNING) << prim->name() << " has no attr " << name;
@@ -89,16 +91,20 @@ STATUS PrimitiveMapper::AttrAdjust(const PrimitivePtr &prim, const std::string &
     MS_LOG(ERROR) << name << " Value num must be two.";
     return lite::RET_ERROR;
   }
-  std::vector<int64_t> new_value;
-  new_value.push_back(1);
-  new_value.push_back(1);
-  new_value.push_back(static_cast<int64_t>(origin_value[0]));
-  new_value.push_back(static_cast<int64_t>(origin_value[1]));
+  int64_t format = Format::NCHW;
+  if (prim->GetAttr(ops::kFormat) != nullptr) {
+    format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
+  }
+  std::vector<int64_t> new_value = {1, 1, static_cast<int64_t>(origin_value[0]), static_cast<int64_t>(origin_value[1])};
+  if (format == Format::NHWC) {
+    std::vector<int64_t> tmp = {1, static_cast<int64_t>(origin_value[0]), static_cast<int64_t>(origin_value[1]), 1};
+    new_value.swap(tmp);
+  }
   prim->AddAttr(name, MakeValue(new_value));
   return lite::RET_OK;
 }
 
-void PrimitiveMapper::AdjustCaffePoolAttr(const std::string &src_prim_name, const PrimitivePtr &dst_prim) {
+void PrimitiveMapper::AdjustCaffePoolAttr(const std::string &src_prim_name, const PrimitivePtr &dst_prim) const {
   int64_t mode = src_prim_name == ops::kNameAvgPoolFusion ? 1 : 0;
   dst_prim->AddAttr(ops::kMode, MakeValue(mode));
 
@@ -108,7 +114,7 @@ void PrimitiveMapper::AdjustCaffePoolAttr(const std::string &src_prim_name, cons
   dst_prim->set_attr(ops::kRoundMode, MakeValue(run_mode_ge));
 }
 
-void PrimitiveMapper::AdjustOnnxPoolAttr(const PrimitivePtr &dst_prim) {
+void PrimitiveMapper::AdjustOnnxPoolAttr(const PrimitivePtr &dst_prim) const {
   static std::map<int64_t, std::string> kPadModToStrMap = {
     {PadMode::PAD, "CALCULATED"},
     {PadMode::SAME, "SAME"},
@@ -128,7 +134,8 @@ void PrimitiveMapper::AdjustOnnxPoolAttr(const PrimitivePtr &dst_prim) {
   dst_prim->AddAttr(kNameCeilMode, MakeValue(ceil_mode));
 }
 
-STATUS PrimitiveMapper::AdjustPoolAttr(int fmk_type, const std::string &src_prim_name, const PrimitivePtr &dst_prim) {
+STATUS PrimitiveMapper::AdjustPoolAttr(int fmk_type, const std::string &src_prim_name,
+                                       const PrimitivePtr &dst_prim) const {
   if (fmk_type == converter::kFmkTypeCaffe) {
     AdjustCaffePoolAttr(src_prim_name, dst_prim);
     return lite::RET_OK;
@@ -149,7 +156,7 @@ STATUS PrimitiveMapper::AdjustPoolAttr(int fmk_type, const std::string &src_prim
   return lite::RET_OK;
 }
 
-STATUS PrimitiveMapper::MoveAttrMap(const CNodePtr &cnode, const PrimitivePtr &dst_prim) {
+STATUS PrimitiveMapper::MoveAttrMap(const CNodePtr &cnode, const PrimitivePtr &dst_prim) const {
   ValueNodePtr value_node = nullptr;
   PrimitivePtr src_prim = nullptr;
   if (GetValueNodeAndPrimFromCnode(cnode, &value_node, &src_prim) != lite::RET_OK) {
@@ -166,7 +173,7 @@ STATUS PrimitiveMapper::MoveAttrMap(const CNodePtr &cnode, const PrimitivePtr &d
 }
 
 STATUS PrimitiveMapper::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                       const PrimitivePtr &dst_prim, const std::string &attr_name, size_t flag) {
+                                       const PrimitivePtr &dst_prim, const std::string &attr_name, size_t flag) const {
   auto attr_val = dst_prim->GetAttr(attr_name);
   if (attr_val == nullptr) {
     MS_LOG(INFO) << "There is no attr: " << attr_name;
@@ -189,6 +196,17 @@ STATUS PrimitiveMapper::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
       inputs.push_back(param_node);
       break;
     }
+    case (kNumFlagThree): {
+      auto value_data = opt::CastToInt(attr_val);
+      if (value_data.size() < 1) {
+        MS_LOG(ERROR) << "Invalid size: " << value_data.size();
+        return lite::RET_ERROR;
+      }
+      auto param_node =
+        opt::BuildIntValueParameterNode(func_graph, value_data[0], cnode->fullname_with_scope() + "_" + attr_name);
+      inputs.push_back(param_node);
+      break;
+    }
     default:
       MS_LOG(ERROR) << "Invalid flag for attr: " << flag;
       return lite::RET_ERROR;
@@ -197,7 +215,7 @@ STATUS PrimitiveMapper::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
   return lite::RET_OK;
 }
 
-STATUS PrimitiveMapper::AddAttrForDynInputPrimitive(const CNodePtr &cnode, const std::string &attr_name) {
+STATUS PrimitiveMapper::AddAttrForDynInputPrimitive(const CNodePtr &cnode, const std::string &attr_name) const {
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(cnode->input(0));
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
@@ -209,6 +227,19 @@ STATUS PrimitiveMapper::AddAttrForDynInputPrimitive(const CNodePtr &cnode, const
   if (num > 1) {
     prim->AddAttr(attr_name, MakeValue(num - 1));
   }
+  return lite::RET_OK;
+}
+
+STATUS PrimitiveMapper::AdjustAttrFormat(const PrimitivePtr &prim, const std::string &name) const {
+  int64_t format = Format::NCHW;
+  if (prim->GetAttr(ops::kFormat) != nullptr) {
+    format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
+  }
+  std::string format_str = "NCHW";
+  if (format == Format::NHWC) {
+    format_str = "NHWC";
+  }
+  prim->AddAttr(name, MakeValue(format_str));
   return lite::RET_OK;
 }
 }  // namespace lite

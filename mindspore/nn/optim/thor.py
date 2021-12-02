@@ -107,10 +107,12 @@ def _check_param(momentum, frequency, lr, cls_name):
     """Check param."""
     Validator.check_value_type("momentum", momentum, [float], cls_name)
     if isinstance(momentum, float) and momentum < 0.0:
-        raise ValueError("momentum should be at least 0.0, but got momentum {}".format(momentum))
+        raise ValueError("For 'thor', the argument 'momentum' should be at least 0.0, "
+                         "but got 'momentum' {}.".format(momentum))
     Validator.check_value_type("frequency", frequency, [int], cls_name)
     if isinstance(frequency, int) and frequency < 2:
-        raise ValueError("frequency should be at least 2, but got frequency {}".format(frequency))
+        raise ValueError("For 'thor', the argument 'frequency' should be at least 2, "
+                         "but got 'frequency' {}.".format(frequency))
     Validator.check_value_type("learning rate", lr, [Tensor], cls_name)
 
 
@@ -269,17 +271,6 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
     :math:`\lambda` represents 'damping', :math:`g_i` represents gradients of the i-th layer,
     :math:`\otimes` represents Kronecker product, :math:`\alpha` represents 'learning rate'
 
-    Note:
-        When separating parameter groups, the weight decay in each group will be applied on the parameters if the
-        weight decay is positive. When not separating parameter groups, the `weight_decay` in the API will be applied
-        on the parameters without 'beta' or 'gamma' in their names if `weight_decay` is positive.
-
-        When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
-        but the gradient centralization can only be applied to the parameters of the convolution layer.
-        If the parameters of the non convolution layer are set to True, an error will be reported.
-
-        To improve parameter groups performance, the customized order of parameters can be supported.
-
     Args:
         net (Cell): The training network.
 
@@ -320,7 +311,7 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
 
     Raises:
         TypeError: If `learning_rate` is not Tensor.
-        TypeError: If `loss_scale`,`momentum` or `frequency` is not a float.
+        TypeError: If `loss_scale`, `momentum` or `frequency` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_nesterov` is not a bool.
         ValueError: If `loss_scale` is less than or equal to 0.

@@ -165,7 +165,7 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     type_except = TypeError if type_mismatch else ValueError
     if type_mismatch or not rel_fn(arg_value, value):
         rel_str = Rel.get_strs(rel).format(value)
-        raise type_except(f'{arg_name} {prim_name} should be an {arg_type.__name__} and must {rel_str}, '
+        raise type_except(f'{arg_name}{prim_name} should be {arg_type.__name__} and must {rel_str}, '
                           f'but got `{arg_value}` with type `{type(arg_value).__name__}`.')
 
     return arg_value
@@ -396,13 +396,9 @@ class Validator:
         - has_bias = check_bool(has_bias, "has_bias")
         """
         if not isinstance(arg_value, bool):
-            if prim_name and arg_name:
-                msg_prefix = f"For '{prim_name}', the '{arg_name}'"
-            elif prim_name and arg_name is None:
-                msg_prefix = f"For '{prim_name}', Parameter"
-            else:
-                msg_prefix = "Parameter"
-            raise TypeError(f"{msg_prefix} should be a bool, but got {type(arg_value).__name__}.")
+            prim_name = f"For '{prim_name}', the" if prim_name else 'The'
+            arg_name = f"'{arg_name}'" if arg_name else 'input value'
+            raise TypeError(f"{prim_name} {arg_name} should be a bool, but got {type(arg_value).__name__}.")
         return arg_value
 
     @staticmethod
@@ -593,8 +589,8 @@ class Validator:
             num_types = len(valid_types)
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
             raise TypeError(f'{msg_prefix} type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
-                            f'{type_names if num_types > 1 else type_names[0]}, '
-                            f'but got {arg_value} with type {type(arg_value).__name__}.')
+                            f'\'{type_names if num_types > 1 else type_names[0]}\', '
+                            f'but got \'{arg_value}\' with type \'{type(arg_value).__name__}\'.')
 
         # Notice: bool is subclass of int, so `check_value_type('x', True, [int])` will check fail, and
         #         `check_value_type('x', True, [bool, int])` will check pass
@@ -625,13 +621,14 @@ class Validator:
         return arg_type
 
     @staticmethod
-    def check_reduce_shape(ori_shape, shape, axis, prim_name):
+    def check_reduce_shape(ori_shape, shape, axis, prim_name, arg_name1, arg_name2):
         """Checks whether shape is ori_shape reduced on axis"""
+        axis_origin = axis
         axis = axis if isinstance(axis, Iterable) else (axis,)
         exp_shape = [ori_shape[i] for i in range(len(ori_shape)) if i not in axis]
         if list(shape) != exp_shape:
-            raise ValueError(f"For '{prim_name}', the origin shape {ori_shape} reduce on {axis} should be "
-                             f"{tuple(exp_shape)}, but got {shape}.")
+            raise ValueError(f"For '{prim_name}', the '{arg_name1}'.shape reduce on 'axis': {axis_origin} should "
+                             f"be equal to '{arg_name2}'.shape: {shape}, but got {ori_shape}.")
 
     @staticmethod
     def check_astype_dtype(dtype):

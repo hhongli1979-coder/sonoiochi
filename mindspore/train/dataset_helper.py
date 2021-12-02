@@ -38,19 +38,35 @@ def _send_data_no_flag(dataset, epoch_num):
     exec_dataset.send(epoch_num)
 
 
-def _dynamic_sink_scenario(dataset, dataset_iter):
-    """Special scenario with dynamic shape and sink_size=1."""
-    flag = False
-    ms_role = os.getenv("MS_ROLE")
+def _dynamic_sink_data(dataset, dataset_iter):
+    """Special scenario for dataset with sink_size=1."""
     if hasattr(dataset_iter, "sink_size") and \
        dataset_iter.sink_size == 1 and \
        dataset.get_dataset_size() != 1 and \
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
-       context.get_context("device_target") == "Ascend" and \
-       context.get_context("mode") == context.GRAPH_MODE and \
-       ms_role != "MS_WORKER":
+       context.get_context("device_target") == "Ascend":
+        return True
+    return False
+
+
+def _dynamic_sink_exception_scenario(dataset_iter):
+    """The exception scenario for dynamic data is not applicable."""
+    ms_role = os.getenv("MS_ROLE")
+    _, dataset_shapes = dataset_iter.types_shapes()
+
+    if _has_dynamic_shape(dataset_shapes) or ms_role == "MS_WORKER" or \
+       context.get_context("mode") != context.GRAPH_MODE:
+        return True
+    return False
+
+
+def _dynamic_sink_scenario(dataset, dataset_iter):
+    """Special scenario with dynamic shape and sink_size=1."""
+    flag = False
+    if _dynamic_sink_data(dataset, dataset_iter) and not _dynamic_sink_exception_scenario(dataset_iter):
         flag = True
+
     return flag
 
 
@@ -86,7 +102,7 @@ def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queu
     return network
 
 
-def has_dynamic_shape(dataset_shapes):
+def _has_dynamic_shape(dataset_shapes):
     for shape in dataset_shapes:
         if -1 in shape:
             return True
@@ -95,10 +111,22 @@ def has_dynamic_shape(dataset_shapes):
 
 def _generate_network_with_dataset(network, dataset_helper, queue_name):
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
-    (min_shapes, max_shapes) = (None, None) if not has_dynamic_shape(dataset_shapes) \
+    (min_shapes, max_shapes) = (None, None) if not _has_dynamic_shape(dataset_shapes) \
         else dataset_helper.dynamic_min_max_shapes()
     network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types,
                                               queue_name, min_shapes, max_shapes)
+    return network
+
+
+def _check_add_offload(dataset, dataset_helper, network):
+    from mindspore.dataset.engine import offload
+    if offload.check_map_offload(dataset.__transfer_dataset__):
+        # A temporary solution to ensure there are two columns in dataset.
+        dataset_types, _ = dataset_helper.types_shapes()
+        if len(dataset_types) != 2:
+            raise RuntimeError("Offload can currently only use datasets with two columns.")
+        offload_model = dataset.__transfer_dataset__.get_offload_model()
+        network = offload.ApplyPreTransform(offload_model, network)
     return network
 
 
@@ -113,7 +141,7 @@ def connect_network_with_dataset(network, dataset_helper):
         In the case of running the network on Ascend/GPU in graph mode, this function will wrap the input network with
         'GetNext', in other cases, the input network will be returned with no change.
         The 'GetNext' is required to get data only in sink mode, so this function is not applicable to no-sink mode.
-
+        when dataset_helper's dataset_sink_mode is True, it can only be connected to one network.
     Args:
         network (Cell): The training network for dataset.
         dataset_helper (DatasetHelper): A class to process the MindData dataset, it provides the type, shape and queue
@@ -137,7 +165,6 @@ def connect_network_with_dataset(network, dataset_helper):
         >>> net = Net()
         >>> net_with_get_next = connect_network_with_dataset(net, dataset_helper)
     """
-
     dataset_iter = dataset_helper.iter
     dataset = dataset_iter.dataset
 
@@ -175,15 +202,10 @@ def connect_network_with_dataset(network, dataset_helper):
        not context.get_context("enable_ge") and \
        context.get_context("device_target") in ("Ascend", "GPU"):
         dataset.__me_inited__ = True
+        network = _check_add_offload(dataset, dataset_helper, network)
         network = _generate_network_with_dataset(network, dataset_helper, queue_name)
 
-    if hasattr(dataset_iter, "sink_size") and \
-       dataset_iter.sink_size == 1 and \
-       dataset.get_dataset_size() != 1 and \
-       hasattr(dataset_iter, "sink_count") and \
-       dataset_iter.sink_count == 1 and \
-       context.get_context("device_target") == "Ascend" and \
-       context.get_context("mode") == context.PYNATIVE_MODE:
+    if _dynamic_sink_data(dataset, dataset_iter) and _dynamic_sink_exception_scenario(dataset_iter):
         dataset_helper.get_data_info()
 
     return network
@@ -202,8 +224,9 @@ class DatasetHelper:
     Args:
         dataset (Dataset): The dataset iterator. The dataset can be generated by dataset generator API in
                            :class:`mindspore.dataset`, such as :class:`mindspore.dataset.ImageFolderDataset`.
-        dataset_sink_mode (bool): If the value is true, GetNext is employed to fetch the data, otherwise the data is fed
-                                  from host. Default: True.
+        dataset_sink_mode (bool): If the value is True, GetNext is employed to fetch the data at device through the
+                                  dataset pipeline, otherwise fetch the data at host by iterating through the dataset.
+                                  Default: True.
         sink_size (int): Control the amount of data in each sink.
                           If sink_size=-1, sink the complete dataset for each epoch.
                           If sink_size>0, sink sink_size data for each epoch.

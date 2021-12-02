@@ -14,7 +14,7 @@
 # ============================================================================
 """
 The basic layer of the Transformer Networks. This is an experimental interface that is subject to
-change and/or deletion.
+change or deletion.
 """
 from functools import wraps, partial
 import inspect
@@ -30,7 +30,7 @@ from mindspore import nn
 from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator
-from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.primitive import constexpr
 from .op_parallel_config import default_dpmp_config, OpParallelConfig
 
 __all__ = [
@@ -204,7 +204,8 @@ class _LayerNorm(Cell):
     def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32):
         super(_LayerNorm, self).__init__()
         if param_init_type not in [mstype.float32, mstype.float16]:
-            raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
+            raise TypeError("The type of parameter 'param_init_type' should in [float32, float16], "
+                            "but got the type : {}.".format(type(param_init_type)))
         if normalized_shape[0] <= 1024:
             self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
                                           begin_params_axis=-1,
@@ -319,7 +320,17 @@ class _Linear(Cell):
         ``Ascend`` ``GPU``
     """
 
-    @cell_attr_register(attrs=['has_bias', 'in_channels', 'out_channels', 'shard_output', 'activation'])
+    @cell_attr_register
+    @_args_type_validator_check(in_channels=Validator.check_positive_int,
+                                out_channels=Validator.check_positive_int,
+                                has_bias=Validator.check_bool,
+                                activation=_valid_type_checks([type(None), str], "Linear"),
+                                transpose_b=Validator.check_bool,
+                                expert_num=Validator.check_positive_int,
+                                param_init_type=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                    "Linear"),
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "Linear"))
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -332,20 +343,12 @@ class _Linear(Cell):
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16):
         super(_Linear, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels)
-        self.out_channels = Validator.check_positive_int(out_channels)
-        if param_init_type not in [mstype.float32, mstype.float16]:
-            raise TypeError(f"param type should in [float32, float16], but found type {type(param_init_type)}")
-        if activation and not isinstance(activation, str):
-            raise ValueError("Activation can only be str, but found type {}".format(activation))
-        if isinstance(weight_init, Tensor):
-            if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
-                    weight_init.shape[1] != in_channels:
-                raise ValueError("Weight init shape error.")
-        if transpose_b:
-            weight_shape = [out_channels, in_channels]
-        else:
-            weight_shape = [in_channels, out_channels]
+        self.in_channels = in_channels
+        self.out_channels = out_channels
+        if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
+                    weight_init.shape[1] != in_channels):
+            raise ValueError("The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
+        weight_shape = [out_channels, in_channels] if transpose_b else [in_channels, out_channels]
         self.expert_num = expert_num
         if self.expert_num > 1:
             self.expert_flag = True
@@ -359,15 +362,12 @@ class _Linear(Cell):
         self.bias = None
         self.has_bias = has_bias
         if self.has_bias:
-            if isinstance(bias_init, Tensor):
-                if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError("Bias init shape error.")
+            if isinstance(bias_init, Tensor) and (bias_init.ndim != 1 or bias_init.shape[0] != out_channels):
+                raise ValueError("The shape of parameter 'bias_init' is error, please check shape of 'bias_init'.")
             self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
             self.bias_add = P.Add()
         self.act_name = activation
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
-        if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
-            raise TypeError("The activation must be str or Cell or Primitive,"" but got {}.".format(activation))
         self.activation_flag = self.activation is not None
         self.dtype = compute_dtype
         self.cast = P.Cast()
@@ -414,7 +414,8 @@ class _Linear(Cell):
                 self.activation.rec.shard(strategy_activation)
                 self.activation.log.shard(strategy_activation)
             elif self.act_name.lower() == "logsoftmax":
-                raise ValueError("logsoftmax is not supported.")
+                raise ValueError("The 'LogSoftmax' function is not supported in semi auto parallel "
+                                 "or auto parallel mode.")
             else:
                 getattr(self.activation, self.act_name).shard(strategy_activation)
 
@@ -432,21 +433,21 @@ class FixedSparseAttention(nn.Cell):
     2. An implementation of "strided" and "fixed" attention, as in the Sparse Transformers paper.
 
     Args:
-        batch_size (int): Number of input batch size.
-        num_heads (int): Number of attention heads.
-        block_size (int): An integer determining the block size. Current implementation of sparse self-attention
-                          is based on blocked sparse matrices. In which this parameter defines size of such blocks,
-                          Block X Block. only supports 64 for now.
-        seq_length (int): length of input sequence, only supports 1024 for now.
-        num_different_global_patterns (int):An integer determining number of different global attentions layouts.
-                                            While global attention can be fixed by which block/s are representative of
-                                            any local window, since there are multi-heads, each head can use a
-                                            different global representative, only supports 4 for now
-        size_per_head (int): An integer determining embedding size of each attention head,
-                             only supports 64, 128 for now.
+        batch_size: (int): Number of input batch size.
+        num_heads: (int): Number of attention heads.
+        size_per_head: (int): An integer determining embedding size of each attention head,
+            only supports 64, 128 for now.
+        block_size: (int): An integer determining the block size. Current implementation of sparse self-attention
+            is based on blocked sparse matrices. In which this parameter defines size of such blocks,
+            Block X Block. only supports 64 for now.
+        seq_length: (int): length of input sequence, only supports 1024 for now.
+        num_different_global_patterns: (int):An integer determining number of different global attentions layouts.
+            While global attention can be fixed by which block/s are representative of
+            any local window, since there are multi-heads, each head can use a
+            different global representative, only supports 4 for now
         parallel_config(OpParallelConfig): The config of parallel setting, see `OpParallelConfig`.
-                                           Default `default_dpmp_config`, an instance of `OpParallelConfig` with
-                                           default args.
+            Default `default_dpmp_config`, an instance of `OpParallelConfig` with
+            default args.
 
     Inputs:
         - **q** (Tensor) - Tensor query (:class:`mstype.fp16` [batch_size, seq_length, hidden_size]): Sequence of
@@ -521,14 +522,15 @@ class FixedSparseAttention(nn.Cell):
         self.parallel_config = parallel_config
         size_per_head_list = [64, 128]
         if self.seq_length != 1024:
-            raise ValueError("seq_length only supports 1024 for now.")
+            raise ValueError("The parameter of 'seq_length' must be 1024, but got the value : {}.".format(seq_length))
         if self.block_size != 64:
-            raise ValueError("block_size only supports 64 for now.")
+            raise ValueError("The parameter of 'block_size' must be 64, but got the value : {}.".format(block_size))
         if num_different_global_patterns != 4:
-            raise ValueError("num_different_global_patterns only supports 4 for now.")
+            raise ValueError("The parameter of 'num_different_global_patterns' must be 4, "
+                             "but got the value : {}".format(num_different_global_patterns))
         if self.size_per_head not in size_per_head_list:
-            raise ValueError(f"size_per_head only supports {size_per_head_list} for now, "
-                             f"but found {self.size_per_head}")
+            raise ValueError("The parameter of 'size_per_head' only supports {}, "
+                             "but got the value : {}.".format(size_per_head_list, self.size_per_head))
         local_ones = np.ones((self.block_size, self.block_size),
                              dtype=np.float16)
         global_mask_original = np.ones((self.seq_length, self.global_size), dtype=np.float16)

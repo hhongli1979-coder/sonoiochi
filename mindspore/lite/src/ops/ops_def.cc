@@ -218,6 +218,8 @@ OP_TYPE(TensorArrayRead)
 OP_TYPE(TensorArrayWrite)
 // kaldi affine op
 OP_TYPE(Affine)
+OP_TYPE(AllGather)
+OP_TYPE(ReduceScatter)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -1116,6 +1118,7 @@ OP_ATTR(axis, long)
 OP_SCHEMA_DEF_END(LogSoftmax)
 
 OP_SCHEMA_DEF(Call)
+OP_ATTR_ONLY_WITH_VALUE(is_tail_call, bool, true)
 OP_SCHEMA_DEF_END(Call)
 
 OP_SCHEMA_DEF(CumSum)
@@ -1201,3 +1204,14 @@ OP_SCHEMA_DEF_END(Affine)
 
 OP_SCHEMA_DEF(ScatterNdUpdate)
 OP_SCHEMA_DEF_END(ScatterNdUpdate)
+
+OP_SCHEMA_DEF(AllGather)
+OP_ATTR(group, string)
+OP_ATTR(rank_size, int)
+OP_SCHEMA_DEF_END(AllGather)
+
+OP_SCHEMA_DEF(ReduceScatter)
+OP_ATTR(group, string)
+OP_ATTR_ENUM(mode, ReduceMode)
+OP_ATTR(rank_size, int)
+OP_SCHEMA_DEF_END(ReduceScatter)

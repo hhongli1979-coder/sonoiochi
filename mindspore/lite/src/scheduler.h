@@ -35,8 +35,6 @@
 
 namespace mindspore::lite {
 constexpr int kDefaultDeviceType = -1;
-const constexpr int kSwitchTrueBranch = 1;
-const constexpr int kSwitchFalseBranch = 2;
 class Scheduler {
  public:
   Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
@@ -59,6 +57,9 @@ class Scheduler {
   ~Scheduler() = default;
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
   void SetupSchedulerCb(std::unique_ptr<SchedulerCb> cb) { sched_cb_ = std::move(cb); }
+  void SetConfig(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
+    config_info_ = config_info;
+  }
 
  private:
   int SchedulePreProcess();
@@ -78,7 +79,7 @@ class Scheduler {
   int FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                     OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
                     kernel::LiteKernel **kernel);
-  int CheckCpuValid(const std::vector<kernel::LiteKernel *> *dst_kernels);
+  int CheckCpuValid(const std::vector<kernel::LiteKernel *> *dst_kernels) const;
   void ResetByExecutionPlan(std::string node_name, TypeId *data_type);
 
 #ifdef GPU_OPENCL
@@ -125,7 +126,7 @@ class Scheduler {
 #endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   int InferSwitchShape(const Model::Node *node);
-  Model::Node *NodeInputIsSwitch(const Model::Node *node);
+  Model::Node *NodeInputIsSwitchType(const Model::Node *node);
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
@@ -136,6 +137,10 @@ class Scheduler {
   /* delegate related */
   int ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
   int InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
+#endif
+
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool GetEnableGLTexture() { return context_->GetGpuInfo().enable_gl_texture_; }
 #endif
 
  protected:
@@ -165,6 +170,7 @@ class Scheduler {
 #endif
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
+  const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
 };
 }  // namespace mindspore::lite
 

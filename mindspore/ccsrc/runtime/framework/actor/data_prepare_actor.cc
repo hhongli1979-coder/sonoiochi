@@ -23,7 +23,6 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
-#include "common/trans.h"
 
 namespace mindspore {
 namespace runtime {
@@ -151,8 +150,8 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  Async(*debug_aid_, &DebugActor::DebugOnStepBegin, graph_compiler_info_->graphs_,
-        graph_compiler_info_->device_contexts_, context, &GetAID());
+  ActorDispatcher::Send(*debug_aid_, &DebugActor::DebugOnStepBegin, graph_compiler_info_->graphs_,
+                        graph_compiler_info_->device_contexts_, context, &GetAID());
 }
 
 void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
@@ -166,8 +165,9 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
 
 void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   // Allocate continuous memory in the begin of the step running.
-  Async(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory, &continuous_memory_alloc_list_list_,
-        &size_list_list_, &total_size_list_, &continuous_memory_device_contexts_, context, GetAID());
+  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
+                        &continuous_memory_alloc_list_list_, &size_list_list_, &total_size_list_,
+                        &continuous_memory_device_contexts_, context, GetAID());
 }
 
 void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
@@ -239,8 +239,10 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
       auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
       MS_EXCEPTION_IF_NULL(device_address);
-      if ((tensor_address != nullptr) && (tensor_address->DeviceType() == device_address->DeviceType())) {
+      if ((tensor_address != nullptr) && (tensor_address->DeviceType() == device_address->DeviceType()) &&
+          !device_address->is_ptr_persisted()) {
         AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
+        tensor_address->SetNodeIndex(input_node, 0);
       }
     }
   }
@@ -286,8 +288,14 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
 
       auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
       if (host_tensor_address != nullptr) {
-        AnfAlgo::SetOutputAddr(host_tensor_address, 0, input_node.get());
-        continue;
+        if (host_tensor_address->DeviceType() != device_context->GetDeviceAddressType()) {
+          input_tensor->data_sync();
+          input_tensor->set_device_address(nullptr);
+        } else {
+          AnfAlgo::SetOutputAddr(host_tensor_address, 0, input_node.get());
+          host_tensor_address->SetNodeIndex(input_node, 0);
+          continue;
+        }
       }
 
       if (!AnfAlgo::OutputAddrExist(input_node, 0, false)) {
@@ -298,7 +306,9 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
         size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(input_node, 0);
         auto device_address = device_context->CreateDeviceAddress(
           nullptr, tensor_size, AnfAlgo::GetOutputFormat(input_node, 0), output_type_id);
+        MS_EXCEPTION_IF_NULL(device_address);
         AnfAlgo::SetOutputAddr(device_address, 0, input_node.get());
+        device_address->SetNodeIndex(input_node, 0);
       }
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
       input_tensor->set_device_address(device_tensor);
@@ -342,6 +352,77 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     UpdateRefCount(device_tensor.get(), true);
 
     SyncTensorData(tensor, device_tensor, node, device_context, context, strategy_);
+  }
+}
+
+void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &node_with_index,
+                                                      const DeviceContext *device_context,
+                                                      OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(node_with_index.first);
+  if (!node_with_index.first->isa<ValueNode>()) {
+    return;
+  }
+
+  const auto &node = node_with_index.first->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &node_value = node->value();
+  MS_EXCEPTION_IF_NULL(node_value);
+
+  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+    std::vector<TensorPtr> tensors;
+    // Fetch all of tensors in value node.
+    TensorValueToTensor(node_value, &tensors);
+
+    for (size_t i = 0; i < tensors.size(); i++) {
+      const auto &tensor = tensors[i];
+      if (tensor == nullptr) {
+        MS_LOG(WARNING) << "Tensor is null";
+        return;
+      }
+
+      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if (device_tensor->GetPtr() != nullptr) {
+        return;
+      }
+
+      MS_LOG(INFO) << "Prepare device data for control value node: " << node->DebugString() << ", output index: " << i;
+      tensor->set_device_address(device_tensor);
+      UpdateRefCount(device_tensor.get(), true);
+
+      if (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize())) {
+        SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *device_context, node->fullname_with_scope(),
+                                                    device_tensor->GetSize());
+      }
+
+      auto host_tensor_size = LongToSize(tensor->data().nbytes());
+      auto host_tensor_type = tensor->data_type();
+      auto shape = tensor->shape();
+      if (!device_tensor->SyncHostToDevice(shape, host_tensor_size, host_tensor_type, tensor->data_c(),
+                                           tensor->device_info().host_format_)) {
+        std::string error_info = "Sync host to device failed for node:" + node->DebugString();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
+    }
+  } else if (node_value->isa<BoolImm>()) {
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, 0, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    if (device_tensor->GetPtr() != nullptr) {
+      return;
+    }
+
+    if (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize())) {
+      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *device_context, node->fullname_with_scope(),
+                                                  device_tensor->GetSize());
+    }
+
+    auto value = GetValue<bool>(node_value);
+    if (!device_tensor->SyncHostToDevice({}, sizeof(bool), kNumberTypeBool, &value)) {
+      std::string error_info = "SyncHostToDevice failed, node name: " + node->DebugString();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 }
 
@@ -416,13 +497,21 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     MS_EXCEPTION_IF_NULL(host_tensor_address);
     if (host_tensor_address->DeviceType() == device_tensor->DeviceType()) {
       AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
+      host_tensor_address->SetNodeIndex(backend_node, 0);
     } else {
       MS_LOG(INFO) << "The device type is not equal, host tensor type:" << host_tensor_address->DeviceType()
                    << ", device tensor type:" << device_tensor->DeviceType();
+      if (strategy_ == GraphExecutionStrategy::kStep) {
+        tensor->data_sync();
+        host_tensor_address = device_tensor;
+        tensor->set_device_address(host_tensor_address);
+        is_need_sync = true;
+      }
     }
   }
   // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
   // so need update the device tensor store always.
+  host_tensor_address->SetNodeIndex(backend_node, 0);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
@@ -459,10 +548,10 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 }
 
 // In control flow, all weight nodes associated with the host weight parameter need to use the same device tensor.
-void DataPrepareActor::PrepareDataForControlWeightNode(
-  const AnfNodePtr &node, const AnfNodePtr &front_node, const TensorPtr &tensor, const DeviceContext *device_context,
-  const std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> &host_parameter_to_weights,
-  OpContext<DeviceTensor> *const context) {
+void DataPrepareActor::PrepareDataForControlWeightNode(const AnfNodePtr &node, const AnfNodePtr &front_node,
+                                                       const TensorPtr &tensor, const DeviceContext *device_context,
+                                                       const HostParameterToWeight &host_parameter_to_weights,
+                                                       OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -502,9 +591,9 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
                                                               OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(control_node_parser);
   for (const auto &value_node_with_context : control_node_parser->front_value_nodes()) {
-    if (AnfAlgo::OutputAddrExist(value_node_with_context.first, 0)) {
-      PrepareDataForValueNode(value_node_with_context.first->cast<ValueNodePtr>(), value_node_with_context.second,
-                              context);
+    MS_EXCEPTION_IF_NULL(value_node_with_context.first.first);
+    if (AnfAlgo::OutputAddrExist(value_node_with_context.first.first, 0)) {
+      PrepareDataForControlValueNode(value_node_with_context.first, value_node_with_context.second, context);
     }
   }
 
@@ -515,13 +604,13 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(input_node);
     if (IsPersistentDeviceTensor(input_node)) {
       const auto &front_to_backend_parameters = control_node_parser->front_to_backend_parameters();
-      const auto &iter = front_to_backend_parameters.find(input_node);
-      if (iter == front_to_backend_parameters.end()) {
+      const auto &iter = front_to_backend_parameters.find({input_node, 0});
+      if (iter == front_to_backend_parameters.end() || iter->second.empty()) {
         MS_LOG(EXCEPTION) << "Cannot find backend node for weight parameter:"
                           << AnfAlgo::GetNodeDebugString(input_node);
       }
-      const auto &node_with_context = iter->second;
-      PrepareDataForControlWeightNode(node_with_context.first, input_node, input_tensor, node_with_context.second,
+      const auto &node_with_context = iter->second.begin();
+      PrepareDataForControlWeightNode(node_with_context->first, input_node, input_tensor, node_with_context->second,
                                       control_node_parser->host_parameter_to_weights(), context);
     }
   }
@@ -562,6 +651,7 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     MS_EXCEPTION_IF_NULL(device_address);
     if ((tensor_address != nullptr) && (tensor_address->DeviceType() == device_address->DeviceType())) {
       AnfAlgo::SetOutputAddr(tensor_address, 0, backend_node.get());
+      tensor_address->SetNodeIndex(backend_node, 0);
     }
   }
 }

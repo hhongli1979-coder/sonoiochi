@@ -759,7 +759,7 @@ class AscendAutoMonadConverter {
       end_iter = std::find(nodes.rbegin(), nodes.rend(), end_node);
     }
     for (auto iter = nodes.rbegin(); iter != end_iter; ++iter) {
-      if (!AnfAlgo::IsRealCNodeKernel(*iter)) {
+      if (!AnfUtils::IsRealCNodeKernel(*iter)) {
         continue;
       }
       if (AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelSet)) {
@@ -789,7 +789,7 @@ class AscendAutoMonadConverter {
       end_iter = std::find(nodes.rbegin(), nodes.rend(), end_node);
     }
     for (auto iter = nodes.rbegin(); iter != end_iter; ++iter) {
-      if (!AnfAlgo::IsRealCNodeKernel(*iter)) {
+      if (!AnfUtils::IsRealCNodeKernel(*iter)) {
         continue;
       }
       if (AnfAlgo::CheckPrimitiveType(*iter, prim::kPrimLabelGoto) && AnfAlgo::HasNodeAttr(kAttrReturn, *iter)) {
@@ -1753,9 +1753,9 @@ class ExecuteOrderGenerator {
       if (node->isa<CNode>() && AnfAlgo::CheckPrimitiveType(node, prim::kPrimTransData)) {
         auto cnode = node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(cnode);
-        auto first_input = cnode->input(kFirstDataInputIndex);
-        MS_EXCEPTION_IF_NULL(first_input);
-        return first_input;
+        auto first_input = AnfAlgo::VisitKernelWithReturnType(cnode->input(kFirstDataInputIndex), 0, true);
+        MS_EXCEPTION_IF_NULL(first_input.first);
+        return first_input.first;
       }
       return node;
     };

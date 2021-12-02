@@ -17,17 +17,11 @@
 #include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include <cmath>
 #include <string>
-#include <map>
-#include <fstream>
-#include <algorithm>
 #include <memory>
 #include <vector>
 #include <set>
 #include <functional>
 #include "include/version.h"
-#include "ops/affine.h"
-#include "ops/fusion/conv2d_fusion.h"
-#include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/fusion/full_connection.h"
 #include "ops/mat_mul.h"
 #include "tools/converter/ops/ops_def.h"
@@ -44,107 +38,12 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-constexpr int kDim2 = 2;
-constexpr int kDim4 = 4;
-
 const int kLstmInputWeightIndex = 1;
 const int kLstmStateWeightIndex = 2;
 const int kLstmWeightShapeSize = 3;
 const int kSingleDirBiasTensorSize = 4;
 const int kLstmBiasShapeSize = 2;
 const int kLstmBiasIndex = 3;
-
-bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node) {
-  MS_CHECK_TRUE_RET(node != nullptr, false);
-  if (!node->isa<mindspore::CNode>()) {
-    return false;
-  }
-  const auto cnode = std::dynamic_pointer_cast<mindspore::CNode>(node);
-  MS_ASSERT(cnode != nullptr);
-  auto type = NodePrimitiveType(cnode);
-  static const std::set<PrimitivePtr> support_int8_ops = {prim::kPrimAddFusion,     prim::kPrimActivation,
-                                                          prim::kPrimAvgPoolFusion, prim::kPrimConcat,
-                                                          prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
-                                                          prim::kPrimCrop,          prim::kPrimFullConnection,
-                                                          prim::kPrimGather,        prim::kPrimLayerNormFusion,
-                                                          prim::kPrimMatMul,        prim::kPrimMaxPoolFusion,
-                                                          prim::kPrimMulFusion,     prim::kPrimReshape,
-                                                          prim::kPrimSplit,         prim::kPrimTranspose,
-                                                          prim::kPrimReduceFusion,  prim::kPrimDivFusion,
-                                                          prim::kPrimSqrt,          prim::kPrimPowFusion,
-                                                          prim::kPrimUnsqueeze,     prim::kPrimAffine};
-  // The return node does not need to be quantified.
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
-    return false;
-  }
-  // These operators do not need to check the data type.
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimShape) || opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
-    return true;
-  }
-  auto is_support_node = CheckNodeInSet(cnode, support_int8_ops);
-  if (!is_support_node && type != "Eltwise") {
-    MS_LOG(WARNING) << "node:" << cnode->fullname_with_scope() << " type:" << type << " is not support quantization.";
-    return false;
-  }
-  TypeId type_id;
-  auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-    return false;
-  }
-
-  bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
-  if (!is_data_type_fp32) {
-    MS_LOG(INFO) << cnode->fullname_with_scope() << "  type_id is " << type_id << " , and is not float32.";
-  }
-  return is_data_type_fp32;
-}
-
-bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &input_node, int preferred_dim) const {
-  if (input_node == nullptr) {
-    MS_LOG(INFO) << "CanTensorQuantized input is nullptr!";
-    return false;
-  }
-  ParameterPtr param_node = nullptr;
-  if (input_node->isa<Parameter>()) {
-    param_node = input_node->cast<ParameterPtr>();
-  }
-  if (param_node == nullptr) {
-    MS_LOG(INFO) << "CanTensorQuantized invalid param_node!";
-    return false;
-  }
-  if (!param_node->has_default()) {
-    MS_LOG(INFO) << "param_node don't has default.";
-    return false;
-  }
-  auto abstract_base = param_node->abstract();
-  if (abstract_base == nullptr) {
-    MS_LOG(INFO) << "abstract is nullptr";
-    return false;
-  }
-  if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
-    MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << param_node->name();
-    return false;
-  }
-  auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
-  MS_ASSERT(weight_shape != nullptr);
-  if (weight_shape.size() < kDim2) {  // do not quant single dim tensors
-    return false;
-  }
-  size_t shape_size = std::accumulate(weight_shape.begin(), weight_shape.end(), 1, std::multiplies<int>());
-  if (shape_size < min_quant_weight_size_) {
-    MS_LOG(INFO) << "shape_size " << shape_size << " less min_quant_weight_size_ " << shape_size;
-    return false;
-  }
-
-  // min_quant_weight_channel_ only supports convolution
-  if (weight_shape.size() > kDim2 && weight_shape[preferred_dim] <= static_cast<int>(min_quant_weight_channel_)) {
-    MS_LOG(INFO) << "preferred_dim shape:" << weight_shape[preferred_dim] << " less min_quant_weight_channel_ "
-                 << min_quant_weight_channel_;
-    return false;
-  }
-  return true;
-}
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
@@ -176,79 +75,6 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     }
   }
   return true;
-}
-
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int numBits) {
-  MS_ASSERT(quantParam != nullptr);
-  if (mMin > 0.0f) {
-    MS_LOG(DEBUG) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
-    mMin = 0.0f;
-  }
-  if (mMax < 0.0f) {
-    MS_LOG(DEBUG) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
-    mMax = 0.0f;
-  }
-  if (mMin > mMax) {
-    MS_LOG(ERROR) << "cal error while min" << mMin << ">" << mMax;
-    return RET_PARAM_INVALID;
-  }
-  if (mMax - mMin <= 0.0f) {
-    if (mMin != 0.0f) {
-      MS_LOG(ERROR) << "min and max should both be zero if they are equal to each other";
-      return RET_ERROR;
-    }
-    quantParam->inited = true;
-    quantParam->min = mMin;
-    quantParam->max = mMax;
-    quantParam->scale = 0.0f;
-    quantParam->zeroPoint = 0;
-    quantParam->narrowRange = narrowRange;
-    quantParam->numBits = numBits;
-    return RET_OK;
-  }
-
-  const int8_t quantMax = (1 << (static_cast<unsigned int>(numBits - 1))) - 1;
-  const int8_t quantMin = -1 * (1 << (static_cast<unsigned int>(numBits - 1))) + (narrowRange ? 1 : 0);
-  auto quantMinFloat = static_cast<double>(quantMin);
-  auto quantMaxFloat = static_cast<double>(quantMax);
-  if (fabs(quantMaxFloat - quantMinFloat) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
-    return RET_ERROR;
-  }
-  double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
-  if (fabs(scale) <= 0.0f) {
-    MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
-    return RET_ERROR;
-  }
-  const double zeroPointFromMin = quantMinFloat - mMin / scale;
-  const double zeroPointFromMax = quantMaxFloat - mMax / scale;
-  const double zpFromMinError = std::abs(quantMinFloat) + std::abs(mMin / scale);
-  const double zpFromMaxError = std::abs(quantMaxFloat) + std::abs(mMax / scale);
-  const double zpDouble = zpFromMinError < zpFromMaxError ? zeroPointFromMin : zeroPointFromMax;
-  int zeroPoint;
-  if (zpDouble < quantMinFloat) {
-    zeroPoint = quantMin;
-  } else if (zpDouble > quantMaxFloat) {
-    zeroPoint = quantMax;
-  } else {
-    zeroPoint = static_cast<int32_t>(std::round(zpDouble));
-  }
-  if (std::abs(mMax) - std::abs(mMin) <= 0) {
-    zeroPoint = 0;
-  }
-  // The zero point should always be in the range of quantized value,
-  // [qmin, qmax].
-  MS_ASSERT(zeroPoint >= quantMin);
-  MS_ASSERT(zeroPoint <= quantMax);
-  quantParam->inited = true;
-  quantParam->min = mMin;
-  quantParam->max = mMax;
-  quantParam->scale = scale;
-  quantParam->zeroPoint = zeroPoint;
-  quantParam->narrowRange = narrowRange;
-  quantParam->numBits = numBits;
-
-  return RET_OK;
 }
 
 static bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
@@ -463,6 +289,8 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   }
   Context ctx;
   ctx.thread_num_ = thread_num;
+  MS_ASSERT(!ctx.device_list_.empty());
+  ctx.device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
   auto session = session::LiteSession::CreateSession(&ctx);
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed.";
@@ -481,7 +309,6 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
     delete model;
     return sm;
   }
-  model->Free();
   delete meta_graph;
   sm.session = session;
   sm.model = model;
@@ -517,7 +344,8 @@ void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::
   }
 }
 
-STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_datas, int new_size, TypeId new_data_type) {
+int UpdateTensorDataAndSize(const ParameterPtr &parameter, const tensor::TensorPtr &weight, void *quant_datas,
+                            int new_size, TypeId new_data_type) {
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
   weight->set_data_type(new_data_type);
@@ -529,10 +357,24 @@ STATUS UpdateTensorDataAndSize(const tensor::TensorPtr &weight, void *quant_data
     MS_LOG(ERROR) << "memcpy data failed.";
     return RET_ERROR;
   }
+  // set dtype
+  auto abstract_base = parameter->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << parameter->name();
+    return RET_NULL_PTR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << parameter->name();
+    return RET_ERROR;
+  }
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+  CHECK_NULL_RETURN(abstract_tensor);
+  CHECK_NULL_RETURN(abstract_tensor->element());
+  abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
   return RET_OK;
 }
 
-int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const ShapeVector &dims) {
+int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
   size_t last_first_index = dims.size() - 1;
   size_t last_second_index = dims.size() - 2;
   auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
@@ -540,23 +382,23 @@ int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const 
   // For MatMul A
   if (input_index == 0) {
     if (matmul_prim->GetAttr(ops::kTransposeA) != nullptr && matmul_prim->get_transpose_a()) {
-      return last_second_index;
-    } else {
       return last_first_index;
+    } else {
+      return last_second_index;
     }
   }
   // For MatMul B
   if (input_index == 1) {
     if (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b()) {
-      return last_first_index;
-    } else {
       return last_second_index;
+    } else {
+      return last_first_index;
     }
   }
   return 0;
 }
 
-int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first) {
+int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first) {
   auto channels = dims[0];
   if (!(*channel_at_first)) {
     if (dims.size() != 2) {
@@ -571,7 +413,7 @@ int CalChannels(const ShapeVector &dims, int channel_cnt, bool *channel_at_first
   return channels;
 }
 
-int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const ShapeVector &dims) {
+int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
   if (primitive->name() == ops::kNameMatMul) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   }
@@ -582,7 +424,12 @@ int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const ShapeV
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims) {
   std::vector<int> shape;
   for (auto dim : dims) {
-    shape.push_back(dim);
+    if (dim > INT32_MAX || dim < INT32_MIN) {
+      MS_LOG(ERROR) << dim << " over int32 range.";
+      shape.push_back(-1);
+    } else {
+      shape.push_back(dim);
+    }
   }
   return shape;
 }
@@ -594,7 +441,7 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
     MS_LOG(ERROR) << " shape vector is empty.";
     return;
   }
-  if (primitive.value.type == schema::PrimitiveType_MatMul && static_cast<int>(shapes.size()) == kDim2) {
+  if (primitive.value.type == schema::PrimitiveType_MatMul && static_cast<int>(shapes.size()) == DIMENSION_2D) {
     auto matmul_prim = primitive.value.AsMatMul();
     MS_ASSERT(matmul_prim != nullptr);
     *channel_at_first = index != 1 || matmul_prim->transpose_b;
@@ -620,8 +467,9 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
   }
 }
 
-STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, QuantType quant_type,
-                           WeightQuantType weight_quant_type, TypeId quant_data_type, double init_scale, int index) {
+int MixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+                        QuantType quant_type, WeightQuantType weight_quant_type, TypeId quant_data_type,
+                        double init_scale, int index) {
   MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   auto dims = weight->shape();
@@ -640,19 +488,28 @@ STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
   }
 
   std::vector<int16_t> quant_data(elem_count);
-  int ret = RET_OK;
-  if (weight_quant_type == MIXED_BIT_PER_LAYER) {
-    MixedBitWeightQuantizer quantizer(init_scale);
-    ret = quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params,
-                                   &quant_data);
-    if (ret != RET_OK) {
-      return ret;
-    }
-  } else {
+  if (weight_quant_type != MIXED_BIT_PER_LAYER) {
     MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
+    return RET_ERROR;
   }
+  MixedBitWeightQuantizer quantizer(init_scale);
+  auto ret =
+    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
+  if (ret == RET_NO_CHANGE) {
+    const int quant_min = QuantMin(k8Bit, false, false);  // -128
+    const int quant_max = QuantMax(k8Bit);                // 127
+    MS_LOG(WARNING)
+      << parameter->fullname_with_scope()
+      << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
+    return FixedBitQuantFilter<int8_t>(parameter, weight, primitive, QuantType_QUANT_WEIGHT, quant_max, quant_min,
+                                       k8Bit, FIXED_BIT_PER_CHANNEL, kNumberTypeInt8, index);
+  }
+  if (ret != RET_OK) {
+    return ret;
+  }
+
   auto status =
-    UpdateTensorDataAndSize(weight, quant_data.data(), quant_data.size() * sizeof(int16_t), quant_data_type);
+    UpdateTensorDataAndSize(parameter, weight, quant_data.data(), quant_data.size() * sizeof(int16_t), quant_data_type);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
@@ -664,6 +521,7 @@ STATUS MixedBitQuantFilter(const tensor::TensorPtr &weight, const PrimitivePtr &
   }
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   quant_param_holder->set_input_quant_param(index, quant_params);
+  quant_param_holder->set_quant_type(quant_type);
   return ret;
 }
 

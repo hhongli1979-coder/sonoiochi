@@ -397,7 +397,6 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                     bool is_dynamic_shape) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
@@ -412,10 +411,12 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   if (!profiler_inst->GetEnableFlag()) {
 #endif
     std::lock_guard<std::mutex> locker(launch_mutex_);
+    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
     ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
 #ifndef ENABLE_SECURITY
   } else {
     std::lock_guard<std::mutex> locker(launch_mutex_);
+    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
 #endif
@@ -522,6 +523,27 @@ std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint3
 
   bucket->Init({streams_[0]}, {streams_[1]});
   return bucket;
+}
+
+bool GPUDeviceContext::LoadCollectiveCommLib() {
+#ifdef ENABLE_MPI
+  std::string nvidia_comm_lib_name = "libnvidia_collective.so";
+  auto loader = std::make_shared<CollectiveCommLibLoader>(nvidia_comm_lib_name);
+  MS_EXCEPTION_IF_NULL(loader);
+  if (!loader->Initialize()) {
+    MS_LOG(EXCEPTION) << "Loading NCCL collective library failed.";
+    return false;
+  }
+  void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
+  MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
+
+  auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
+  collective_comm_lib_ = instance_func();
+  MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+  return true;
+#else
+  return false;
+#endif
 }
 
 bool GPUDeviceContext::BindDeviceToCurrentThread() const {

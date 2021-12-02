@@ -20,47 +20,61 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
 #include <stack>
 #include <queue>
+#include <set>
+#include "utils/hash_map.h"
 #include "runtime/framework/actor/actor_common.h"
-#include "runtime/framework/actor/abstract_actor.h"
+#include "runtime/framework/actor/control_flow/control_actor.h"
 
 namespace mindspore {
 namespace runtime {
 // Entrance actor is used in the control flow to receive a set of result arrow and a branch id and then send
 // the data to the corresponding actor. It is the entry point for subgraph execution.
-class EntranceActor : public AbstractActor {
+class EntranceActor : public ControlActor {
  public:
-  EntranceActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
-      : AbstractActor(name, KernelTransformType::kEntranceActor, nullptr), formal_parameters_(parameters) {
+  EntranceActor(const std::string &name, const std::vector<KernelWithIndex> &parameters,
+                const std::set<KernelWithIndex> &call_nodes, const AnfNodePtr &node)
+      : ControlActor(name, KernelTransformType::kEntranceActor, parameters, node), call_nodes_(call_nodes) {
     device_contexts_.resize(parameters.size());
+    input_device_tensors_.resize(parameters.size());
   }
   ~EntranceActor() override = default;
 
-  void Init() override;
+  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
 
-  // The entrance actor run when receive the real parameter nodes and branch id.
-  void CollectRealParametersAndBranchId(const std::vector<KernelWithIndex> &real_parameters, int branch_id,
-                                        OpContext<DeviceTensor> *const context);
+  void RunOpRealParameterWithBranchID(OpRealParameterWithBranchID real_parameter_with_branch_id,
+                                      OpContext<DeviceTensor> *const context);
+
+  // Clear the data which are generated in the loop body execution.
+  void ClearDataOnStepEnd(AID *const input_control, OpContext<DeviceTensor> *const context);
+
+  const std::vector<AID> &loop_body_input_control_arrow_aids() const { return loop_body_input_control_arrow_aids_; }
 
  protected:
   void Run(OpContext<DeviceTensor> *const context) override;
+  void FetchInput(OpContext<DeviceTensor> *const context) override;
+  bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
+  void EraseInput(const OpContext<DeviceTensor> *const context) override;
 
  private:
-  friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
-  // Formal parameters of actor, which is the front node.
-  std::vector<KernelWithIndex> formal_parameters_;
+  // Indicate whether the entrance actor is the execution of loop body. In the control flow, the subgraph can be
+  // triggered to execute in two ways: one is the begin execution of step, another is the execution of loop body.
+  // The input controls are different in the two ways.
+  bool is_loop_body_execution_{false};
+  // The dependent of loop body input actors.
+  mindspore::HashMap<int, std::vector<AID *>> loop_body_input_op_controls_;
+  std::vector<AID> loop_body_input_control_arrow_aids_;
+  size_t loop_body_input_controls_nums_{0};
 
-  // Input data.
-  std::unordered_map<uuids::uuid *, std::queue<std::vector<KernelWithIndex>>> input_nodes_;
-  std::unordered_map<uuids::uuid *, std::queue<int>> input_branch_ids_;
+  // Input data with branch id.
+  mindspore::HashMap<int, std::queue<OpRealParameterWithBranchID>> real_parameters_with_branch_id_;
 
-  std::vector<AID> output_branch_id_arrows_;
-  // The output_data_ corresponds to the output_data_arrows_ one by one.
-  std::vector<OpData<DeviceTensor> *> output_data_;
-  bool is_actor_ready_{true};
+  // Call nodes are used to record the caller of the subgraph, and are used to connect the data arrow
+  // and branch id arrow in the link process.
+  std::set<KernelWithIndex> call_nodes_;
 };
 
 using EntranceActorPtr = std::shared_ptr<EntranceActor>;

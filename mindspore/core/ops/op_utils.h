@@ -166,6 +166,7 @@ constexpr auto kDivisorOverride = "divisor_override";
 constexpr auto kPostNmsTopn = "post_nms_topn";
 constexpr auto kPower = "power";
 constexpr auto kPreNmsTopn = "pre_nms_topn";
+constexpr auto kRankSize = "rank_size";
 constexpr auto kRatio = "ratio";
 constexpr auto kReduction = "reduction";
 constexpr auto kRootRank = "root_rank";
@@ -257,6 +258,8 @@ constexpr auto kApproximate = "approximate";
 constexpr auto kNumOutput = "num_output";
 constexpr auto kUseGlobalStats = "use_global_stats";
 constexpr auto kFmkType = "fmk_type";
+constexpr auto kIsOriginalPadMode = "is_original_pad_mode";
+constexpr auto kOriginalOpName = "original_op_name";
 
 enum Index : size_t {
   kInputIndex0 = 0,

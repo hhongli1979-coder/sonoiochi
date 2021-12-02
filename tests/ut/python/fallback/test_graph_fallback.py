@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test numpy ops """
+""" test graph fallback """
 import pytest
 import numpy as np
 
@@ -29,10 +29,12 @@ context.set_context(mode=context.GRAPH_MODE)
 def add_func(x, y):
     return x + y
 
+
 @ms_function
 def do_increment(i):
     add_1 = F.partial(add_func, 1)
     return add_1(i)
+
 
 def test_increment():
     a = do_increment(9)
@@ -45,10 +47,42 @@ def use_monad(x, y):
     res = F.depend(res, monad.U)
     return res
 
+
 def test_use_monad():
     x = Tensor(1.0, mstype.float32)
     y = Tensor(1.0, mstype.float32)
     print(use_monad(x, y))
+
+
+@ms_function
+def use_tensor_with_mstype():
+    me_x = Tensor(1, mstype.int32)
+    return me_x
+
+
+def test_tensor_with_mstype():
+    """
+    Feature: JIT Fallback
+    Description: Test tensor with mstype in graph mode.
+    Expectation: No exception.
+    """
+    print(use_tensor_with_mstype())
+
+
+@ms_function
+def use_tuple_of_tensor():
+    me_x = (Tensor(1), Tensor(1))
+    return me_x
+
+
+@pytest.mark.skip(reason='Not support graph fallback feature yet')
+def test_tuple_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test tuple of tensor in graph mode.
+    Expectation: No exception.
+    """
+    print(use_tuple_of_tensor())
 
 
 class Net(nn.Cell):
@@ -61,6 +95,7 @@ class Net(nn.Cell):
         for i in range(x_len):
             print(i)
         return x_len
+
 
 def test_builtins_len():
     net = Net()
@@ -75,7 +110,7 @@ def np_fallback_func():
     me_x = me_x + me_x
     return me_x
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+
 def test_np_fallback_func():
     print(np_fallback_func())
 
@@ -88,7 +123,7 @@ def div_mod_func1():
     a = divmod(x, y)
     return Tensor(a)
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+
 def test_div_mod_func1():
     print(div_mod_func1())  # (2, 2)
 
@@ -99,7 +134,7 @@ def div_mod_func2(x, y):
     a = divmod(x, y)
     return Tensor(a)
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+
 def test_div_mod_func2_scalar():
     """
     Feature: JIT Fallback
@@ -108,17 +143,19 @@ def test_div_mod_func2_scalar():
     """
     print(div_mod_func2(8, 3))  # (2, 2)
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+
+@pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
 def test_div_mod_func2_tensor():
     """
     Feature: JIT Fallback
-    Description: Test divmod in graph.
-    Expectation: No exception.
+    Description: Test divmod with Tensor input in graph. We'll support it in Tensor Input Fallback solution.
+    Expectation: Not supported exception.
     """
-    print(div_mod_func2(Tensor(8), Tensor(3)))  # name 'x' is not defined
+    with pytest.raises(RuntimeError) as err:
+        print(div_mod_func2(Tensor(8), Tensor(3)))
+    assert "Not support Tensor or variable type as input during running JIT Fallback, but got" in str(err.value)
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def select_func(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -129,6 +166,7 @@ def select_func(cond, x, y):
         output = x
     return output
 
+
 def test_select_func():
     cond = Tensor([True, False])
     x = Tensor([2, 3], mstype.float32)
@@ -136,7 +174,6 @@ def test_select_func():
     print(select_func(cond, x, y))
 
 
-# Not interpret 'Tensor'.
 @ms_function
 def select_func2(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -147,6 +184,7 @@ def select_func2(cond, x, y):
         output = x
     return output
 
+
 def test_select_func2():
     cond = Tensor([True, False])
     x = Tensor([2, 3], mstype.float32)
@@ -154,13 +192,40 @@ def test_select_func2():
     print(select_func2(cond, x, y))
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def slice_func(a, b):
     a[1:3, ::] = b
     return a
 
+
 def test_slice_func():
     a = Tensor(np.arange(60).reshape(3, 4, 5), dtype=mstype.float32)
     b = Tensor([1], dtype=mstype.float32)
     print(slice_func(a, b))
+
+
+# EvalCNode: This may be not defined, or it can't be a operator.
+@pytest.mark.skip(reason='Not support graph fallback feature yet')
+def test_np_tensor_add():
+    """
+    Feature: Fallback feature
+    Description: support Tensor add.
+    Expectation: No exception.
+    """
+    @ms_function
+    def np_tensor_add():
+        a = Tensor(np.array(4))
+        b = Tensor(np.array(5))
+        tensor_list = [a, b]
+        for tensor in tensor_list:
+            print(tensor)
+        x = 6
+        np_x = np.array(x)
+        c = Tensor(np_x)
+        d = tensor_list[-1] + c
+        tensor_list.append(d)
+        return tensor_list
+
+    tensor_list = np_tensor_add()
+    print("tensor_list:", tensor_list)
+    assert tensor_list[-1] == 11

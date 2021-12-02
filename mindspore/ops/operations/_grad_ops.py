@@ -23,6 +23,7 @@ from ..._checkparam import Validator as validator, Rel
 from .._utils import get_concat_offset
 from ...common import dtype as mstype
 from ... import context
+from ...communication.management import GlobalComm
 
 
 class AbsGrad(PrimitiveWithInfer):
@@ -55,21 +56,12 @@ class ACosGrad(PrimitiveWithInfer):
         return x
 
 
-class AcoshGrad(PrimitiveWithInfer):
+class AcoshGrad(Primitive):
     """Performs grad of Acosh operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class AsinGrad(PrimitiveWithInfer):
@@ -111,21 +103,13 @@ class AsinhGrad(PrimitiveWithInfer):
         return x
 
 
-class ReciprocalGrad(PrimitiveWithInfer):
+class ReciprocalGrad(Primitive):
     """Performs grad of Reciprocal operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize ReciprocalGrad"""
 
-    def infer_shape(self, x_shape, dout_shape):
-        validator.check("x shape", x_shape, "dout shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, dout_dtype):
-        args = {"x": x_dtype, "dout": dout_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class RsqrtGrad(PrimitiveWithInfer):
@@ -722,6 +706,42 @@ class BNTrainingUpdateGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, grads, x, batch_mean, batch_variance):
         return (batch_mean, batch_variance)
+
+class NeighborExchangeV2Grad(PrimitiveWithInfer):
+    """"Gradients of NeighborExchangeV2 operation."""
+
+    @prim_attr_register
+    def __init__(self, send_rank_ids, send_lens, recv_rank_ids, recv_lens, data_format,
+                 group=GlobalComm.WORLD_COMM_GROUP):
+        self.init_prim_io_names(inputs=['dy'], outputs=['dx'])
+        self.send_rank_ids = send_rank_ids
+        self.recv_rank_ids = recv_rank_ids
+        self.send_lens = send_lens
+        self.recv_lens = recv_lens
+        self.format = validator.check_string(data_format, ['NCHW'], 'format', self.name)
+        self.add_prim_attr('no_elimilate', True)
+
+    def __infer__(self, dy):
+        dy_shape = dy['shape']
+        validator.check(f'dy_shape.size()', len(dy_shape), f'4', 4, Rel.EQ, self.name)
+        if self.send_rank_ids[5] != -1 or self.send_rank_ids[6] != -1 or self.send_rank_ids[7] != -1:
+            dy_shape[3] -= self.send_lens[2]
+
+        if self.send_rank_ids[1] != -1 or self.send_rank_ids[2] != -1 or self.send_rank_ids[3] != -1:
+            dy_shape[3] -= self.send_lens[3]
+
+        if self.send_rank_ids[0] != -1 or self.send_rank_ids[1] != -1 or self.send_rank_ids[7] != -1:
+            dy_shape[2] -= self.send_lens[0]
+
+        if self.send_rank_ids[3] != -1 or self.send_rank_ids[4] != -1 or self.send_rank_ids[5] != -1:
+            dy_shape[2] -= self.send_lens[1]
+
+        return {'shape': dy_shape,
+                'dtype': dy['dtype'],
+                'value': None}
+
+    def __call__(self, tensor):
+        raise NotImplementedError
 
 
 class GeLUGrad(PrimitiveWithInfer):
@@ -1799,10 +1819,13 @@ class SliceGrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['dy', 'x', 'begin', 'size'], outputs=['dx'])
 
     def __infer__(self, dy, x, begin, size):
-        dy_shape, x_shape, size_value = dy['shape'], x['shape'], size['value']
+        dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
         dy_shape_len = len(dy_shape)
         if (size_value is not None) and (-1 not in x_shape):
+            size_value = list(size_value)
             for i in range(dy_shape_len):
+                if size_value[i] == -1:
+                    size_value[i] = x_shape[i] - begin_v[i]
                 validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
                 validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
 

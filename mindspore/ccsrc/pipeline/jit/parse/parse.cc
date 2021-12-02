@@ -21,9 +21,9 @@
 #include <utility>
 #include <string>
 #include <memory>
-#include <unordered_map>
 #include <sstream>
 #include <algorithm>
+#include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -32,6 +32,7 @@
 #include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
 #include "debug/trace.h"
+#include "mindspore/core/ir/cell.h"
 
 namespace mindspore {
 namespace parse {
@@ -174,7 +175,19 @@ void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseFunction
 FuncGraphPtr Parser::ParseFuncGraph() {
   // Get ast FunctionDef node
   py::object node = ast_->GetAstNode();
-  FunctionBlockPtr fn_block = ParseFunction(node);
+  constexpr char function_def_name[] = "FunctionDef";
+  constexpr char lambda_name[] = "Lambda";
+  FunctionBlockPtr fn_block = nullptr;
+  if (ast_->GetNodeType(node)->node_name() == function_def_name) {
+    fn_block = ParseDefFunction(node);
+  } else {
+    auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
+    if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
+      MS_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
+                              << ast_->GetNodeType(lambda_node)->node_name() << ".";
+    }
+    fn_block = ParseLambdaFunction(lambda_node);
+  }
   if (errcode() != PARSE_SUCCESS) {
     MS_LOG(ERROR) << "Parse function error, code is " << errcode();
     return nullptr;
@@ -258,7 +271,7 @@ ScopePtr Parser::GetScopeForParseFunction() {
   return scope;
 }
 
-FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlockPtr &block) {
+FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const FunctionBlockPtr &block) {
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -318,6 +331,33 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
     MS_EXCEPTION(TypeError) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
                             << ".";
   }
+  GenerateArgsDefaultValueForFunction(func_block, node);
+  return func_block;
+}
+
+FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const FunctionBlockPtr &block) {
+  MS_EXCEPTION_IF_NULL(ast_);
+  ScopePtr scope = GetScopeForParseFunction();
+  ScopeGuard scope_guard(scope);
+  TraceGuard trace_guard(data_converter::GetObjKey(ast_->obj())[0], GetLocation(node));
+
+  FunctionBlockPtr func_block = MakeFunctionBlock(*this);
+  if (block != nullptr) {
+    func_block->AddPrevBlock(block);
+  } else {
+    func_graph_ = func_block->func_graph();
+  }
+  func_block->Mature();
+  auto current_fg = func_block->func_graph();
+
+  auto function_name = ast_->function_name();
+  MS_LOG(DEBUG) << "The function name is " << function_name;
+  current_fg->debug_info()->set_name(function_name);
+  GenerateArgsNodeForFunction(func_block, node);
+
+  py::object body_node = python_adapter::GetPyObjAttr(node, "body");
+  AnfNodePtr lambda_body_node = ParseExprNode(func_block, body_node);
+  current_fg->set_output(lambda_body_node);
   GenerateArgsDefaultValueForFunction(func_block, node);
   return func_block;
 }
@@ -469,14 +509,46 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
   false_block->Mature();
 }
 
+AnfNodePtr Parser::HandelReturnExprNode(const FunctionBlockPtr &block, const AnfNodePtr &return_expr_node,
+                                        const py::object &value_object) {
+  // The fallback feature is enabled in default.
+  static const auto use_fallback = (support_fallback() != "0");
+  if (!use_fallback) {
+    return return_expr_node;
+  }
+
+  // Handle the case of returning tuple.
+  py::object obj = python_adapter::GetPyObjAttr(value_object, "elts");
+  if (!py::isinstance<py::none>(obj)) {
+    auto elts = py::cast<py::tuple>(obj);
+    if (!elts.empty()) {
+      auto cnode = return_expr_node->cast<CNodePtr>();
+      // The first input of cnode is MakeTuple.
+      if (cnode->size() != elts.size() + 1) {
+        MS_LOG(EXCEPTION) << "The size of make_tuple's inputs must be equal to " << (elts.size() + 1) << ".";
+      }
+      for (size_t i = 0; i < elts.size(); i++) {
+        auto input = cnode->input(i + 1);
+        if (input->interpret()) {
+          auto interpreted_node = HandleInterpret(block, input, elts[i]);
+          cnode->set_input(i + 1, interpreted_node);
+        }
+      }
+      return cnode;
+    }
+  }
+
+  // Handle the case of a single return value.
+  return HandleInterpret(block, return_expr_node, value_object);
+}
+
 FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast return";
   MS_EXCEPTION_IF_NULL(block);
   // Parse the return Statements value.
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr return_expr_node = ParseExprNode(block, value_object);
-  // Check if need interpreting.
-  return_expr_node = HandleInterpret(block, return_expr_node, value_object);
+  return_expr_node = HandelReturnExprNode(block, return_expr_node, value_object);
   // Create the `return` CNode.
   auto func_graph = block->func_graph();
   CNodePtr return_cnode = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), return_expr_node});
@@ -697,6 +769,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
 
 bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args,
                              std::vector<AnfNodePtr> *packed_arguments, std::vector<AnfNodePtr> *group_arguments) {
+  MS_LOG(DEBUG) << "Process ast args in call";
   MS_EXCEPTION_IF_NULL(packed_arguments);
   MS_EXCEPTION_IF_NULL(group_arguments);
   bool need_unpack = false;
@@ -723,6 +796,7 @@ bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
 
 bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object &node,
                                  std::vector<AnfNodePtr> *packed_arguments) {
+  MS_LOG(DEBUG) << "Process ast key words in call";
   bool need_unpack = false;
   py::list keywords = python_adapter::GetPyObjAttr(node, "keywords");
   if (!keywords.empty()) {
@@ -802,7 +876,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 
   // Create the apply node
   auto attr_cnode = block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
-  if (value_node->interpret()) {
+  if (value_node->interpret() || IsPrimitiveCNode(value_node, prim::kPrimPyInterpret)) {
     attr_cnode->set_interpret(true);
   }
   return attr_cnode;
@@ -811,7 +885,6 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Compare";
-  TraceGuard guard(GetLocation(node));
 
   // For python comparison ,there may be if x>y>5 ,
   // Which there is two ops , but we only support one now
@@ -906,7 +979,7 @@ AnfNodePtr Parser::ParseBoolOp(const FunctionBlockPtr &block, const py::object &
 // Process a function def
 FunctionBlockPtr Parser::ParseFunctionDef(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast FunctionDef";
-  FunctionBlockPtr function_block = ParseFunction(node, block);
+  FunctionBlockPtr function_block = ParseDefFunction(node, block);
   MS_EXCEPTION_IF_NULL(function_block);
 
   // Get function name
@@ -920,26 +993,10 @@ FunctionBlockPtr Parser::ParseFunctionDef(const FunctionBlockPtr &block, const p
 // Process a lambda expression . like lambda x,y: x + y
 AnfNodePtr Parser::ParseLambda(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Lambda";
-  FunctionBlockPtr func_block = MakeFunctionBlock(*this);
-  func_block->AddPrevBlock(block);
-  func_block->Mature();
+  FunctionBlockPtr function_block = ParseLambdaFunction(node, block);
+  MS_EXCEPTION_IF_NULL(function_block);
 
-  // Get lambda args
-  py::list args = ast_->GetArgs(node);
-  auto block_fg = func_block->func_graph();
-  for (std::size_t i = 0; i < args.size(); i++) {
-    std::string arg_name = py::cast<std::string>(args[i].attr("arg"));
-    TraceGuard guard(GetLocation(args[i]));
-    auto para_node = std::make_shared<Parameter>(block_fg);
-    para_node->debug_info()->set_name(arg_name);
-    block_fg->add_parameter(para_node);
-    func_block->WriteVariable(arg_name, para_node);
-    MS_LOG(DEBUG) << "The arg[" << i << "] is " << arg_name;
-  }
-
-  py::object body_node = python_adapter::GetPyObjAttr(node, "body");
-  AnfNodePtr lambda_body_node = ParseExprNode(func_block, body_node);
-  block_fg->set_output(lambda_body_node);
+  auto block_fg = function_block->func_graph();
   ValueNodePtr const_graph = NewValueNode(block_fg);
   return const_graph;
 }
@@ -1194,6 +1251,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   {
     TraceGuard guard(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
     header_block = MakeFunctionBlock(*this);
+    auto func_graph = header_block->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
   }
   {
     TraceGuard guard(std::make_shared<TraceWhileBody>(block->func_graph()->debug_info()));
@@ -1825,7 +1885,7 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
                                    const py::object &value_object) {
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto use_fallback = (support_fallback() == "1");
+  static const auto use_fallback = (support_fallback() != "0");
   if (!use_fallback || !value_node->interpret()) {
     return value_node;
   }
@@ -1840,21 +1900,34 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
   auto global_dict_node = NewValueNode(globals_converted_value);
   // Prepare local parameters.
   auto [keys, values] = block->local_py_params();
-  auto local_dict_node = ParseDictByKeysAndValues(block, keys, values);
+  // Filter the func_graph node where the current node is located.
+  auto current_fg = value_node->func_graph();
+  std::vector<AnfNodePtr> filter_keys;
+  std::vector<AnfNodePtr> filter_values;
+  for (size_t index = 0; index < values.size(); ++index) {
+    auto value = values[index];
+    auto fg = GetValueNode<FuncGraphPtr>(value);
+    if (fg == current_fg) {
+      continue;
+    }
+    (void)filter_keys.emplace_back(keys[index]);
+    (void)filter_values.emplace_back(value);
+  }
+  auto local_dict_node = ParseDictByKeysAndValues(block, filter_keys, filter_values);
   // Update the valued node if it need interpreting.
-  constexpr int recursive_level = 3;
+  constexpr int recursive_level = 2;
   MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << script_text
                << "`,\nvalue_node: " << value_node->DebugString(recursive_level)
                << ",\nglobal_dict_node: " << global_dict_node->ToString()
-               << ",\nlocal_dict_node: " << local_dict_node->ToString();
+               << ",\nlocal_dict_node: " << local_dict_node->DebugString(recursive_level);
   AnfNodePtr interpreted_node = block->MakeInterpret(script_text, global_dict_node, local_dict_node, value_node);
 
   // Print a hint for user.
   auto line_info = trace::GetDebugInfo(value_node->debug_info());
-  MS_LOG(DEBUG) << "Found unsupported syntax in Graph mode, those codes would be fell back to Python interpreter:"
-                << "\n\n"
-                << line_info;
-  InterpretNodeRecorder::GetInstance().Push(line_info);
+  MS_LOG(INFO) << "Found unsupported syntax in Graph mode, those codes would be fallen back to Python interpreter:"
+               << "\n\n"
+               << line_info;
+  InterpretNodeRecorder::GetInstance().PushLineInfo(line_info);
   return interpreted_node;
 }
 
@@ -1914,7 +1987,7 @@ FunctionBlockPtr Parser::ParsePass(const FunctionBlockPtr &block, const py::obje
   return block;
 }
 
-AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removable_phis, const AnfNodePtr &node) {
+AnfNodePtr FindPhis(const mindspore::HashMap<ParameterPtr, AnfNodePtr> &removable_phis, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &inp = node->cast<ParameterPtr>();
   const auto &iter = removable_phis.find(inp);
@@ -1926,13 +1999,13 @@ AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removabl
 
 void Parser::RemoveUnnecessaryPhis() {
   // Merge all removable phis to one map;
-  std::unordered_map<ParameterPtr, AnfNodePtr> removable_phis;
+  mindspore::HashMap<ParameterPtr, AnfNodePtr> removable_phis;
   std::vector<ParameterPtr> phis;
   for (FunctionBlockPtr &block : func_block_list_) {
     MS_EXCEPTION_IF_NULL(block);
     removable_phis.insert(block->removable_phis().begin(), block->removable_phis().end());
     std::transform(block->removable_phis().begin(), block->removable_phis().end(), std::back_inserter(phis),
-                   [](const std::pair<ParameterPtr, AnfNodePtr> &pair) { return pair.first; });
+                   [](const auto &pair) { return pair.first; });
   }
   if (removable_phis.empty()) {
     return;
@@ -2077,11 +2150,27 @@ bool ParseFunctionAst::IsClassMember(const py::object &node) {
   return ret.cast<bool>();
 }
 
+void SetMixedPrecisionFlag(const py::object &obj, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!py::isinstance<Cell>(obj)) {
+    return;
+  }
+  auto cell = py::cast<CellPtr>(obj);
+  MS_EXCEPTION_IF_NULL(cell);
+  auto mixed_type = cell->GetMixedPrecisionType();
+  if (mixed_type != MixedPrecisionType::kNotSet) {
+    func_graph->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, mixed_type == MixedPrecisionType::kFP16);
+    func_graph->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, mixed_type == MixedPrecisionType::kFP32);
+  }
+}
+
 bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "FuncGraph is null";
     return false;
   }
+
+  SetMixedPrecisionFlag(obj, func_graph);
 
   if (!py::hasattr(obj, PYTHON_EXTERN_MINDSPORE_FLAG)) {
     MS_LOG(DEBUG) << "No flags";

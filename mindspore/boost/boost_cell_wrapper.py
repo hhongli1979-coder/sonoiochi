@@ -15,7 +15,7 @@
 """Boost Mode Cell Wrapper."""
 from mindspore.nn.wrap import TrainOneStepCell
 import mindspore.context as context
-from mindspore.context import ParallelMode, get_auto_parallel_context
+from mindspore.context import ParallelMode
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_gradients_mean
 from mindspore.communication.management import get_group_size, create_group
 from mindspore.nn.cell import Cell
@@ -26,6 +26,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
+from .boost import AutoBoost
 from .grad_freeze import FreezeOpt, freeze_cell
 from .adasum import AdaSum
 from .grad_accumulation import gradient_accumulation_op, gradient_clear_op
@@ -142,9 +143,12 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             self.weights = self.optimizer.parameters
         self.train_strategy = getattr(self.optimizer, 'train_strategy', None)
 
+        auto_boost = AutoBoost()
         self.use_grad_accumulation = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE)
+        self.use_grad_accumulation = self.use_grad_accumulation & auto_boost.boost_config["grad_accumulation"]
+        self.max_accumulation_step = 1
         if self.use_grad_accumulation:
-            self.max_accumulation_step = get_auto_parallel_context("grad_accumulation_step")
+            self.max_accumulation_step = auto_boost.grad_accumulation_step
             if self.max_accumulation_step <= 1:
                 self.max_accumulation_step = 1
                 self.use_grad_accumulation = False
@@ -170,7 +174,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         if self.enable_adasum:
             _rank = _get_global_rank()
             _rank_size = get_group_size()
-            _device_number = 8
+            _device_number = auto_boost.device_number
             self.device_number = _device_number
             group_number = _rank_size // _device_number
 
@@ -209,7 +213,15 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         return loss
 
     def gradient_freeze_process(self, *inputs):
-        """gradient freeze algorithm process."""
+        r"""
+        Gradient freeze algorithm process.
+
+        Args:
+            inputs (tuple(Tensor)): Tuple of input tensors with shape :math:`(N, \ldots)`.
+
+        Outputs:
+            - **loss** (Tensor) -  Tensor with shape :math:`()`.
+        """
         if self.train_strategy is None:
             step = self.step
             max_index = len(self.freeze_nets)
@@ -224,7 +236,16 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         return loss
 
     def gradient_accumulation_process(self, loss, grads):
-        """gradient accumulation algorithm process."""
+        r"""
+        Gradient accumulation algorithm process.
+
+        Args:
+            loss (Tensor): Tensor with shape :math:`()`.
+            grads (tuple(Tensor)): Tuple of gradient tensors.
+
+        Outputs:
+            - **loss** (Tensor) -  Tensor with shape :math:`()`.
+        """
         loss = F.depend(loss, self.hyper_map(F.partial(gradient_accumulation_op, self.max_accumulation_step),
                                              self.grad_accumulation, grads))
         self.accumulation_step += 1
@@ -242,7 +263,16 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         return loss
 
     def adasum_process(self, loss, grads):
-        """adasum algorithm process."""
+        r"""
+        Adasum algorithm process.
+
+        Args:
+            loss (Tensor): Tensor with shape :math:`()`.
+            grads (tuple(Tensor)): Tuple of gradient tensors.
+
+        Outputs:
+            - **loss** (Tensor) -  Tensor with shape :math:`()`.
+        """
         loss = F.depend(loss, self.optimizer(grads))
         rank_weights = self.weights[self.start[self.server_rank]: self.end[self.server_rank]]
         grad_clone = F.depend(self.grad_clone, loss)
@@ -261,7 +291,13 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         return loss
 
     def check_adasum_enable(self, optimizer, reducer_flag):
-        """check adasum enable."""
+        r"""
+        Check adasum enable.
+
+        Args:
+            optimizer (Union[Cell]): Optimizer for updating the weights.
+            reducer_flag (bool): Reducer flag.
+        """
         if not getattr(optimizer, "adasum", None) or not reducer_flag:
             return False
         _rank_size = get_group_size()
@@ -280,7 +316,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
     BoostTrainOneStepWithLossScaleCell will be compiled to be graph which takes `*inputs` as input data.
     The Tensor type of `scale_sense` is acting as loss scaling value. If you want to update it on host side,
     the value must be provided. If  the Tensor type of `scale_sense` is not given, the loss scale update logic
-    must be provied by Cell type of `scale_sense`.
+    must be provide by Cell type of `scale_sense`.
 
     Args:
         network (Cell): The training network. The network only supports single output.

@@ -44,8 +44,8 @@ class _ROISpatialData(metaclass=ABCMeta):
             self.roi_end = np.maximum(self.roi_start + roi_size, self.roi_start)
         else:
             if roi_start is None or roi_end is None:
-                raise ValueError("Please provide the center coordinates, size or start coordinates and end coordinates"
-                                 " of ROI.")
+                raise ValueError("For '_ROISpatialData', When either 'roi_center' or 'roi_size' is None, "
+                                 "neither 'roi_start' nor 'roi_end' can be None.")
             self.roi_start = np.maximum(np.asarray(roi_start, dtype=np.int16), 0)
             self.roi_end = np.maximum(np.asarray(roi_end, dtype=np.int16), self.roi_start)
 
@@ -70,18 +70,23 @@ class HausdorffDistance(Metric):
     Given two feature sets A and B, the Hausdorff distance between two point sets A and B is defined as follows:
 
     .. math::
-        H(A, B) = \text{max}[h(A, B), h(B, A)]
-        h(A, B) = \underset{a \in A}{\text{max}}\{\underset{b \in B}{\text{min}} \rVert a - b \rVert \}
-        h(A, B) = \underset{b \in B}{\text{max}}\{\underset{a \in A}{\text{min}} \rVert b - a \rVert \}
+        \begin{array}{ll} \\
+                H(A, B) = \text{max}[h(A, B), h(B, A)]\\
+                h(A, B) = \underset{a \in A}{\text{max}}\{\underset{b \in B}{\text{min}} \rVert a - b \rVert \}\\
+                h(A, B) = \underset{b \in B}{\text{max}}\{\underset{a \in A}{\text{min}} \rVert b - a \rVert \}
+        \end{array}
+
+    where h(A,B) is the maximum distance of a set A to the nearest point in the set B, h(B,A) is the maximum distance
+    of a set B to the nearest point in the set A. The distance calculation is oriented, which means that most of times
+    :math: `h(A, B)` is not equal to :math: `h(B, A)`.
 
     Args:
-        distance_metric (string): The parameter of calculating Hausdorff distance supports three measurement methods,
-                                  "euclidean", "chessboard" or "taxicab". Default: "euclidean".
+        distance_metric (string): Three distance measurement methods are supported: "euclidean", "chessboard" or
+                           "taxicab". Default: "euclidean".
         percentile (float): Floating point numbers between 0 and 100. Specify the percentile parameter to get the
                             percentile of the Hausdorff distance. Default: None.
-        directed (bool): It can be divided into directional and non directional Hausdorff distance,
-                         and the default is non directional Hausdorff distance, specify the percentile parameter to get
-                         the percentile of the Hausdorff distance. Default: False.
+        directed (bool): If True, it only calculates h(y_pred, y) distance, otherwise, max(h(y_pred, y), h(y, y_pred))
+                    will be returned. Default: False.
         crop (bool): Crop input images and only keep the foregrounds. In order to maintain two inputs' shapes,
                      here the bounding box is achieved by (y_pred | y) which represents the union set of two images.
                      Default: True.
@@ -195,7 +200,8 @@ class HausdorffDistance(Metric):
         if 0 <= self.percentile <= 100:
             return np.percentile(surface_distance, self.percentile)
 
-        raise ValueError(f"The percentile value should be between 0 and 100, but got {self.percentile}.")
+        raise ValueError(f"For 'HausdorffDistance', the value of the argument 'percentile' should be [0, 100], "
+                         f"but got {self.percentile}.")
 
     def _get_surface_distance(self, y_pred_edges, y_edges):
         """
@@ -255,33 +261,42 @@ class HausdorffDistance(Metric):
     @rearrange_inputs
     def update(self, *inputs):
         """
-        Updates the internal evaluation result 'y_pred', 'y' and 'label_idx'.
+        Updates the internal evaluation result with the inputs: 'y_pred', 'y' and 'label_idx'.
 
         Args:
-            inputs: Input 'y_pred', 'y' and 'label_idx'. 'y_pred' and 'y' are Tensor or numpy.ndarray. 'y_pred' is the
-                    predicted binary image. 'y' is the actual binary image. 'label_idx', the data type of `label_idx`
-                    is int.
+            inputs: Input 'y_pred', 'y' and 'label_idx'. 'y_pred' and 'y' are a `Tensor`, list or
+                        numpy.ndarray.  'y_pred' is the predicted binary image. 'y' is the actual
+                        binary image. Data type of 'label_idx' is int or float.
 
         Raises:
             ValueError: If the number of the inputs is not 3.
+            TypeError: If the data type of label_idx is not int or float.
+            ValueError: If the value of label_idx is not in y_pred or y.
+            ValueError: If y_pred and y have different shapes.
         """
         self._is_update = True
 
         if len(inputs) != 3:
-            raise ValueError('The HausdorffDistance needs 3 inputs (y_pred, y, label), but got {}'.format(len(inputs)))
+            raise ValueError("For 'HausdorffDistance.update', it needs 3 inputs (predicted value, true value, "
+                             "label index), but got {}.".format(len(inputs)))
 
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
         label_idx = inputs[2]
 
         if not isinstance(label_idx, (int, float)):
-            raise TypeError("The data type of label_idx must be int or float, but got {}.".format(type(label_idx)))
+            raise ValueError(f"For 'HausdorffDistance.update', the label index (input[2]) must be int or float, "
+                             f"but got {type(label_idx)}.")
 
         if label_idx not in y_pred and label_idx not in y:
-            raise ValueError("The label_idx should be in y_pred or y, but {} is not.".format(label_idx))
+            raise ValueError("For 'HausdorffDistance.update', the label index (input[2]) should be in predicted "
+                             "value (input[0]) or true value (input[1]), but {} is not.".format(label_idx))
 
         if y_pred.size == 0 or y_pred.shape != y.shape:
-            raise ValueError("Labelfields should have the same shape, but got {}, {}".format(y_pred.shape, y.shape))
+            raise ValueError(f"For 'HausdorffDistance.update', the size of predicted value (input[0]) and true value "
+                             f"(input[1]) should be greater than 0, in addition to that, predicted value and true "
+                             f"value should have the same shape, but got predicted value size: {y_pred.size}, shape: "
+                             f"{y_pred.shape}, true value size: {y.size}, shape: {y.shape}.")
 
         y_pred = (y_pred == label_idx) if y_pred.dtype is not bool else y_pred
         y = (y == label_idx) if y.dtype is not bool else y
@@ -293,13 +308,13 @@ class HausdorffDistance(Metric):
         Calculate the no-directed or directed Hausdorff distance.
 
         Returns:
-             A float with hausdorff_distance.
+             numpy.float64, the hausdorff distance.
 
         Raises:
             RuntimeError: If the update method is not called first, an error will be reported.
         """
         if self._is_update is False:
-            raise RuntimeError('Call the update method before calling eval.')
+            raise RuntimeError('Please call the update method before calling eval method.')
 
         hd = self._calculate_percent_hausdorff_distance(self.y_pred_edges, self.y_edges)
         if self.directed:

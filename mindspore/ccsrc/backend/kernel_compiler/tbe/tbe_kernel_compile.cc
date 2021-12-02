@@ -147,23 +147,20 @@ void PrintInfo(const nlohmann::json &info, const std::string &job_name, const in
 }
 
 std::string FilterExceptionMessage(const std::vector<nlohmann::json> &all_logs) {
-  std::ostringstream buffer;
+  std::ostringstream exception_buffer;
+  // print all logs if exception log is empty
+  std::ostringstream all_message_buffer;
   for (const auto &item : all_logs) {
     auto message = GetJsonValue<std::string>(item, kMessage);
-    if (message.find("except_msg") != std::string::npos) {
-      buffer << message;
-      buffer << "\n";
-    }
-    if (message.find("except_tuple_msg") != std::string::npos) {
-      buffer << message;
-      buffer << "\n";
-    }
-    if (message.find("Error message") != std::string::npos) {
-      buffer << message;
-      buffer << "\n";
+    all_message_buffer << message;
+    all_message_buffer << "\n";
+    if (message.find("except_msg") != std::string::npos || message.find("except_tuple_msg") != std::string::npos ||
+        message.find("Error message") != std::string::npos) {
+      exception_buffer << message;
+      exception_buffer << "\n";
     }
   }
-  auto res = buffer.str().empty() ? "None" : buffer.str();
+  auto res = exception_buffer.str().empty() ? all_message_buffer.str() : exception_buffer.str();
   return res;
 }
 
@@ -186,13 +183,13 @@ uint32_t GetProcessNum() {
   auto env_process_num = common::GetEnv(kMS_BUILD_PROCESS_NUM);
   if (!env_process_num.empty()) {
     if (!IsDigit(env_process_num)) {
-      MS_LOG(EXCEPTION) << "Invalid environment of 'MS_BUILD_PROCESS_NUM',it should be a digit, but got: "
-                        << env_process_num;
+      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kMS_BUILD_PROCESS_NUM
+                        << "', it should be a digit, but got: " << env_process_num;
     }
     process_num = UlongToUint(std::stoul(env_process_num));
     if (process_num < 1 || process_num > kDEFAULT_PROCESS_NUM) {
-      MS_LOG(EXCEPTION) << "Invalid environment of 'MS_BUILD_PROCESS_NUM', the value should be in [1, 24], but got: "
-                        << process_num;
+      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kMS_BUILD_PROCESS_NUM
+                        << "', the value should be in [1, 24], but got: " << process_num;
     }
   }
   return process_num;
@@ -205,7 +202,7 @@ std::string GetParaDebugPath() {
     if (realpath(save_path.c_str(), real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid environment variable 'PARA_DEBUG_PATH', the path is " << save_path
+      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kMS_PARA_DEBUG_PATH << "', the path is " << save_path
                         << ". Please check (1) whether the path exists, (2) whether the path has the access "
                            "permission, (3) whether the path is too long.";
     }
@@ -222,7 +219,7 @@ std::string GetTbePath() {
     if (realpath(save_path.c_str(), real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid environment variable 'TBE_IMPL_PATH', the path is " << save_path
+      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTBE_IMPL_PATH << "', the path is " << save_path
                         << ". Please check (1) whether the path exists, (2) whether the path has the access "
                            "permission, (3) whether the path is too long. ";
     }
@@ -232,7 +229,9 @@ std::string GetTbePath() {
     } else if (realpath(kBkPath, real_path)) {
       save_path = real_path;
     } else {
-      MS_LOG(WARNING) << "Can not get access to [" << kDefPath << "] or [" << kBkPath << "]";
+      MS_LOG(WARNING) << "Invalid path is [" << kDefPath << "] or [" << kBkPath << "]. "
+                      << "Please check (1) whether the path exists, (2) whether the path has the access "
+                      << "permission, (3) whether the path is too long. ";
     }
   }
   return save_path;
@@ -284,8 +283,7 @@ void TbeKernelCompileManager::PrintCompileResult(const nlohmann::json &json) {
       PrintProcessLog(json);
       auto task_id = GetJsonValue<int>(json, kJobId);
       auto target_node = job_id_to_node_[task_id];
-      MS_LOG(EXCEPTION) << json_name << " " << job_type
-                        << " running failed, trace: " << trace::DumpSourceLines(target_node);
+      MS_LOG(EXCEPTION) << json_name << " " << job_type << " running failed." << trace::DumpSourceLines(target_node);
     }
   }
 }
@@ -369,7 +367,7 @@ void TbeKernelCompileManager::GetAllTbeNodes(const std::shared_ptr<session::Kern
   auto all_nodes = kernel_graph->execution_order();
   for (const auto &anf_node : all_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);
-    if (!AnfAlgo::IsRealKernel(anf_node)) {
+    if (!AnfUtils::IsRealKernel(anf_node)) {
       continue;
     }
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
@@ -412,16 +410,11 @@ void TbeKernelCompileManager::SaveSucceedTaskCompileResult(int task_id, const st
   if (job_type == kPreCompile) {
     SavePreBuildResult(task_id, compile_info);
     return;
-  } else if (job_type == kCompile) {
+  } else {
     auto task_info = task_map_[task_id];
     auto json_name = task_info.json_name;
     TbeUtils::UpdateCache(json_name);
     if (task_info.is_dynamic) {
-      if (compile_info.empty() || compile_info.find("vars") == std::string::npos) {
-        MS_LOG(EXCEPTION) << "The build result of dynamic shape op [" << task_info.full_name
-                          << "] should not be empty, or can not find key ['vars'] in the result. compile_info:["
-                          << compile_info << "].";
-      }
       bool save_flag = true;
       MS_LOG(INFO) << "Save compile info to json file for op: " << json_name << ", compile_info:" << compile_info;
       TbeUtils::SaveCompileInfo(json_name, compile_info, &save_flag);
@@ -429,15 +422,11 @@ void TbeKernelCompileManager::SaveSucceedTaskCompileResult(int task_id, const st
         MS_LOG(EXCEPTION) << "Save json file failed, op: " << json_name << ", compile_info:" << compile_info;
       }
     }
-  } else if (job_type == kFusionCompile) {
-    auto task_info = task_map_[task_id];
-    auto json_name = task_info.json_name;
-    TbeUtils::UpdateCache(json_name);
   }
 }
 
 void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const std::string &json_name,
-                                             const std::string &job_type, const std::vector<AnfNodePtr> &output_nodes) {
+                                             const std::vector<AnfNodePtr> &output_nodes) {
   MS_LOG(DEBUG) << "Save io size info for " << json_name;
   if (kernel_io_size_info_.find(json_name) != kernel_io_size_info_.end()) {
     MS_LOG(DEBUG) << "Io size info of " << json_name << " already exist, skip.";
@@ -446,7 +435,7 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
   struct KernelIOSizeInfo info;
   std::vector<size_t> input_size_list;
   std::vector<size_t> output_size_list;
-  if (job_type == kFusionCompile) {
+  if (!output_nodes.empty()) {
     (void)TbeKernelBuild::GetIOSize(json[kOpList], output_nodes, &input_size_list, &output_size_list);
   } else {
     (void)TbeKernelBuild::GetIOSize(json, &input_size_list, &output_size_list);
@@ -457,16 +446,17 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
   kernel_io_size_info_[json_name] = info;
 }
 
-void TbeKernelCompileManager::SaveTaskInfo(const std::string &job_type, const bool is_dynamic,
-                                           const nlohmann::json &json, const std::string &json_name,
-                                           const std::string &full_name, int task_id, int64_t scope_id) {
+void TbeKernelCompileManager::SaveTaskInfo(const bool is_dynamic, const nlohmann::json &json,
+                                           const std::string &json_name, const std::string &full_name, int task_id,
+                                           int64_t scope_id) {
   struct TaskInfo task_info;
   task_info.json_name = json_name;
   task_info.full_name = full_name;
   task_info.build_json = json;
   task_info.task_id = task_id;
   task_info.is_dynamic = is_dynamic;
-  if (job_type == kFusionCompile) {
+  // only fusion save scope_id
+  if (scope_id != INT64_MAX) {
     task_info.scope_id = scope_id;
   }
   task_map_[task_id] = task_info;
@@ -499,11 +489,9 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
         auto target_node = job_id_to_node_[target_status.target_job_id];
         ClearOldTask();
         MS_LOG(EXCEPTION) << "Single op compile failed, op: " << kernel_name
-                          << "\n except_msg : " << target_status.except_msg
-                          << "\n node trace: " << trace::DumpSourceLines(target_node);
-      } else if (type == kFusionCompile) {
-        MS_LOG(INFO) << "Fusion op compile failed, op: " << kernel_name
-                     << "\n except_msg : " << target_status.except_msg;
+                          << "\n except_msg: " << target_status.except_msg << trace::DumpSourceLines(target_node);
+      } else {
+        MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : " << target_status.except_msg;
         (void)success_job->emplace_back(target_status.target_job_id);
       }
     }
@@ -541,6 +529,7 @@ void TbeKernelCompileManager::Query(const std::string &type) {
 }
 
 void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_list) {
+  MS_LOG(INFO) << "Gen kernel mod start!";
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (AnfAlgo::GetKernelMod(node) != nullptr) {
@@ -550,8 +539,13 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
     auto json_name = full_name_to_json_name_[full_name];
     auto kernel_pack = tbe::TbeUtils::SearchCache(json_name, false);
     if (kernel_pack == nullptr) {
-      MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << json_name
-                        << ", trace: " << trace::DumpSourceLines(node);
+      auto *bin_map = tbe::KernelMeta::GetInstance();
+      MS_EXCEPTION_IF_NULL(bin_map);
+      kernel_pack = bin_map->SearchInFile(json_name);
+      if (kernel_pack == nullptr) {
+        MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << json_name
+                          << trace::DumpSourceLines(node);
+      }
     }
     auto kernel_info_json = kernel_pack->kernel_json_info();
     auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack);
@@ -559,8 +553,7 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
 
     auto iter = kernel_io_size_info_.find(json_name);
     if (iter == kernel_io_size_info_.end() || iter->second.json_name != json_name) {
-      MS_LOG(EXCEPTION) << "Can not find node io size info for: " << full_name
-                        << ", trace: " << trace::DumpSourceLines(node);
+      MS_LOG(EXCEPTION) << "Can not find node io size info for: " << full_name << trace::DumpSourceLines(node);
     }
     kernel_mod_ptr->SetInputSizeList(iter->second.input_size_list);
     kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
@@ -568,10 +561,12 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
   }
   ClearOldTask();
+  MS_LOG(INFO) << "Gen kernel mod end!";
 }
 
 void TbeKernelCompileManager::LoadPreBuildResult(const std::vector<CNodePtr> &nodes) {
   // save prebuild result as fusion_type, output_data_desc
+  MS_LOG(INFO) << "Start update fusion type after pre build";
   for (auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto full_name = node->fullname_with_scope();
@@ -582,6 +577,7 @@ void TbeKernelCompileManager::LoadPreBuildResult(const std::vector<CNodePtr> &no
     AnfAlgo::SetFusionType(node, fusion_type);
     AnfAlgo::SetOutputDataDesc(node, {output_data_desc});
   }
+  MS_LOG(INFO) << "End update fusion type after pre build";
 }
 
 void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
@@ -597,21 +593,24 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
   MS_EXCEPTION_IF_NULL(node);
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
-  if (json.at(kStatus) == kFailed) {
-    if (job_type == kCheckSupport) {
-      PrintProcessLog(json, WARNING);
-      MS_LOG(WARNING) << job_type << " running failed, op:" << json_name;
+  auto res = GetJsonValue<std::string>(json, kResult);
+  if (job_type == kCheckSupport) {
+    if (json.at(kStatus) == kFailed) {
+      auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
+      auto message = FilterExceptionMessage(all_logs);
+      MS_LOG(INFO) << json_name << " " << kCheckSupport << " failed.\nRes: " << message;
       return kFailed;
-    } else {
+    }
+    if (res != kFullySupported) {
+      PrintProcessLog(json, WARNING);
+    }
+  } else {
+    if (json.at(kStatus) == kFailed) {
       auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
       auto except_msg = FilterExceptionMessage(all_logs);
       MS_LOG(EXCEPTION) << job_type << " running failed, op: " << json_name << "\nexception message:" << except_msg
-                        << "\ntrace: " << trace::DumpSourceLines(node);
+                        << trace::DumpSourceLines(node);
     }
-  }
-  auto res = GetJsonValue<std::string>(json, kResult);
-  if (job_type == kCheckSupport && res != kFullySupported) {
-    PrintProcessLog(json, WARNING);
   }
   MS_LOG(DEBUG) << json_name << " " << job_type << " success, get: " << res;
   return res;
@@ -651,13 +650,13 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
       continue;  // kernel mode exist, no need build
     }
     if (!json_creator->GenJson(node, &kernel_json)) {
-      MS_LOG(EXCEPTION) << "Generate compile json failed, [" << node->fullname_with_scope()
-                        << "], trace: " << trace::DumpSourceLines(node);
+      MS_LOG(EXCEPTION) << "Generate compile json failed, [" << node->fullname_with_scope() << "]"
+                        << trace::DumpSourceLines(node);
     }
     auto json_name = json_creator->GetJsonName();
     full_name_to_json_name_[full_name] = json_name;
     // save all task io size info for gen kernel mod
-    SaveIOSizeInfo(kernel_json, json_name, job_type);
+    SaveIOSizeInfo(kernel_json, json_name);
     if (job_type == kCompile || job_type == kTune) {
       if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
         continue;  // same op no need build
@@ -676,7 +675,7 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     }
     auto task_id = GetJsonValue<int>(build_json, kJobId);
     auto is_dynamic = AnfAlgo::IsDynamicShape(node);
-    SaveTaskInfo(job_type, is_dynamic, build_json, json_name, full_name, task_id, 0);
+    SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX);
 
     // save pair<task_id, node> for exception print and get node trace
     (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
@@ -735,7 +734,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
     auto json_name = json_creator->GetJsonName();
     full_name_to_json_name_[full_name] = json_name;
     all_fusion_ops_[fusion_scope_iter.scope_id] = full_name;
-    SaveIOSizeInfo(fusion_op, json_name, job_type, fusion_scope_iter.output_nodes);
+    SaveIOSizeInfo(fusion_op, json_name, fusion_scope_iter.output_nodes);
     if (fusion_processed_kernels_.find(json_name) != fusion_processed_kernels_.end()) {
       continue;  // same op no need build
     }
@@ -752,7 +751,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
     auto json_obj = TurnStrToJson(build_result);
     PrintCompileResult(json_obj);
     auto task_id = GetJsonValue<int>(json_obj, kJobId);
-    SaveTaskInfo(job_type, false, build_json, json_name, full_name, task_id, fusion_scope_iter.scope_id);
+    SaveTaskInfo(false, build_json, json_name, full_name, task_id, fusion_scope_iter.scope_id);
   }
   Query(job_type);
   // only fusion op compile succeed can be return
@@ -768,7 +767,7 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   nlohmann::json kernel_info;
   nlohmann::json select_json;
   if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "], trace: " << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
   }
   JsonAssemble(kSelectFormat, kernel_info, &select_json);
   auto select_ret = DispatchCompileTask(select_json);
@@ -785,7 +784,7 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   nlohmann::json kernel_info;
   nlohmann::json check_json;
   if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen check json failed.[" << full_name << "], trace: " << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Gen check json failed.[" << full_name << "]" << trace::DumpSourceLines(node);
   }
   JsonAssemble(kCheckSupport, kernel_info, &check_json);
   auto check_ret = DispatchCompileTask(check_json);
@@ -811,7 +810,7 @@ void TbeKernelCompileManager::TbeInitialize() {
 
   auto init_str = init_json.dump();
   MS_LOG(INFO) << "TbeInitialize json file : " << init_str;
-  TbeUtils::SaveJsonInfo(kInitialize, init_str);
+  TbeUtils::SaveJsonInfo(kInitialize, init_json.dump(indent));
   auto init_ret = DispatchCompileTask(init_json);
   auto json_ret = TurnStrToJson(init_ret);
   PrintInitResult(json_ret);

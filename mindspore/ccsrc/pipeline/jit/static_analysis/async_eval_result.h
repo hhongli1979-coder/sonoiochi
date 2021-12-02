@@ -42,7 +42,7 @@ using AsyncInferTaskPtr = std::shared_ptr<AsyncInferTask>;
 using AsyncAbstractPtr = std::shared_ptr<AsyncAbstract>;
 class AnalysisSchedule {
  public:
-  ~AnalysisSchedule() { Stop(); }
+  ~AnalysisSchedule() = default;
   AnalysisSchedule(const AnalysisSchedule &) = delete;
   AnalysisSchedule &operator=(const AnalysisSchedule &) = delete;
   static AnalysisSchedule &GetInstance() {
@@ -52,12 +52,7 @@ class AnalysisSchedule {
   static void SetThreadID(const std::string &caller);
   static std::string &GetThreadID();
   void HandleException(const std::exception &ex);
-  void Stop() {
-    notExit_ = false;
-    MS_LOG(DEBUG) << " Set AnalysisSchedule::Exit . The active thread count: " << activate_threads_.size()
-                  << " The infer_thread_count: " << infer_thread_count_
-                  << " schedule list size: " << scheduleList_.size();
-  }
+  void Stop();
   void Wait();
   void Add2Schedule(const AsyncInferTaskPtr &async_infer_task_ptr);
   void Yield(const AsyncInferTask *asyncTask);
@@ -211,10 +206,11 @@ class NormalCache {
   CacheType cache_;
 };
 
-class AsyncAbstract {
+class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
  public:
   AsyncAbstract() = default;
   ~AsyncAbstract() = default;
+
   AbstractBasePtr TryGetResult() {
     std::lock_guard<std::mutex> lock(lock_);
     return result_;
@@ -229,6 +225,8 @@ class AsyncAbstract {
     result_ = result;
   }
 
+  AbstractBasePtr GetResult();
+
   std::string ToString() {
     std::ostringstream buffer;
     std::lock_guard<std::mutex> lock(lock_);
@@ -240,6 +238,49 @@ class AsyncAbstract {
   std::mutex lock_;
   AbstractBasePtr result_{nullptr};
 };
+
+// Wrap AsyncAbstract, so it can work with Join method of AbstractFunction.
+class AsyncAbstractFuncAtom : public AbstractFuncAtom {
+ public:
+  AsyncAbstractFuncAtom(const AsyncAbstractPtr &async_abstract, std::size_t index)
+      : async_abstract_(async_abstract), index_(index) {}
+  ~AsyncAbstractFuncAtom() = default;
+  MS_DECLARE_PARENT(AsyncAbstractFuncAtom, AbstractFuncAtom);
+
+  static std::shared_ptr<AsyncAbstractFuncAtom> MakeShared(const AsyncAbstractPtr &async_abstract, std::size_t index) {
+    MS_EXCEPTION_IF_NULL(async_abstract);
+    auto ret = std::make_shared<AsyncAbstractFuncAtom>(async_abstract, index);
+    MS_EXCEPTION_IF_NULL(ret);
+    return ret;
+  }
+
+  AbstractFunctionPtr Copy() const override { return MakeShared(async_abstract_, index_); }
+
+  bool operator==(const AbstractFunction &other) const override {
+    if (!other.isa<AsyncAbstractFuncAtom>()) {
+      return false;
+    }
+    auto other_async = static_cast<const AsyncAbstractFuncAtom *>(&other);
+    MS_EXCEPTION_IF_NULL(other_async);
+    return (async_abstract_ == other_async->async_abstract_ && index_ == other_async->index_);
+  }
+
+  std::size_t hash() const override {
+    return hash_combine(std::hash<AsyncAbstract *>{}(async_abstract_.get()), std::hash<std::size_t>{}(index_));
+  }
+
+  AbstractFunctionPtr GetUnique() override;
+
+  std::string ToString() const;
+
+ private:
+  // Resolved AbstractFunction after fully analyzed.
+  AbstractFunctionPtr resolved_{nullptr};
+  // Before resolved, use the following two items to track.
+  const AsyncAbstractPtr async_abstract_;
+  const std::size_t index_;
+};
+using AsyncAbstractFuncAtomPtr = std::shared_ptr<AsyncAbstractFuncAtom>;
 
 class AsyncInferTask {
  public:
@@ -286,7 +327,7 @@ class AsyncInferTask {
   void SetReady() {
     {
       std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 1;  // Set the first bit = 1
+      ready_ = ready_ | 0b001;  // Set the first bit = 1
       MS_LOG(DEBUG) << this << " notify ready: " << ready_ << " result: " << abstract_ptr_->TryGetResult().get()
                     << " threadId: " << threadId_;
     }
@@ -296,7 +337,7 @@ class AsyncInferTask {
   void SetException() {
     {
       std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 2;  // Set the second bit = 1
+      ready_ = ready_ | 0b010;  // Set the second bit = 1
       MS_LOG(DEBUG) << this << " notify ready: " << ready_;
     }
     condition_var_.notify_one();
@@ -305,7 +346,7 @@ class AsyncInferTask {
   void SetEndLessLoopException() {
     {
       std::lock_guard<std::mutex> lock(lock_);
-      ready_ = ready_ | 4;  // Set the third bit = 1
+      ready_ = ready_ | 0b100;  // Set the third bit = 1
       MS_LOG(DEBUG) << this << " notify ready: " << ready_;
     }
     condition_var_.notify_one();
@@ -314,8 +355,8 @@ class AsyncInferTask {
  private:
   void HandleEndLessLoopException() {
     // Get third bit
-    if (ready_ & 4) {
-      ready_ = ready_ & 3;  // Set the third bit = 0 , Only trigger once.
+    if (ready_ & 0b100) {
+      ready_ = ready_ & 0b011;  // Set the third bit = 0 , Only trigger once.
       MS_LOG(EXCEPTION) << "There isn't any branch that can be evaluated. \n"
                         << "Please check the code if it has the infinite recursion or loop.\n"
                         << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
@@ -401,7 +442,6 @@ class AnalysisResultCacheMgr {
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);
 
 inline std::string GetInferThread() { return std::string(" INFER:") + AnalysisSchedule::GetThreadID() + ":"; }
-
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_ASYNC_EVAL_RESULT_H_

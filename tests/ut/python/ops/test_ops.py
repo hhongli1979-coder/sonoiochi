@@ -69,18 +69,12 @@ grad1 = C.GradOperation()
 def f1(x, y):
     return grad1(grad1(TargetNet()))(x, y)
 
-# Recursive GradOperaton with F.grad.
-@ms_function
-def f2(x, y):
-    return F.grad(F.grad(TargetNet()))(x, y)
-
 def test_recursive_grad():
     x = Tensor(3, mstype.float32)
     y = Tensor(1, mstype.float32)
 
     Grad(Grad(TargetNet()))(x, y)
     f1(x, y)
-    f2(x, y)
 
 
 class IndexAdd(nn.Cell):
@@ -1183,6 +1177,11 @@ test_case_math_ops = [
         'desc_inputs': [[2, 512, 56, 56]],
         'desc_bprop': [[2, 512, 56, 56]],
         'skip': ['backward']}),
+    ('IsNan', {
+        'block': P.IsNan(),
+        'desc_inputs': [Tensor(np.array([np.log(-1), 1, np.log(0)]).astype(np.float32))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
     ('InplaceAdd', {
         'block': InplaceAddNet(),
         'desc_inputs': [Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32)),
@@ -1192,6 +1191,11 @@ test_case_math_ops = [
         'block': InplaceSubNet(),
         'desc_inputs': [Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32)),
                         Tensor(np.array([[0.5, 1], [1, 1.5]]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('IsInf', {
+        'block': P.IsInf(),
+        'desc_inputs': [Tensor(np.array([np.log(-1), 1, np.log(0)]).astype(np.float32))],
+        'desc_bprop': [],
         'skip': ['backward']}),
     ('ACos', {
         'block': P.ACos(),
@@ -1279,6 +1283,10 @@ test_case_math_ops = [
         'block': LaplaceNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
         'skip': ['backward']}),
+    ('LpNorm', {
+        'block': P.LpNorm(axis=[0, 1], p=2, keep_dims=False),
+        'desc_inputs': [Tensor([[[0, 1], [2, 3]], [[4, 5], [6, 7]]], mstype.float32)],
+        'desc_bprop': [Tensor([1, 2], mstype.float32)]}),
     ('Gamma', {
         'block': GammaNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
@@ -2172,6 +2180,10 @@ test_case_nn_ops = [
         'desc_const': [0],
         'desc_inputs': [[3, 2]],
         'desc_bprop': [[3, 2]]}),
+    ('Cummin', {
+        'block': inner.Cummin(axis=0),
+        'desc_inputs': [[1, 3, 3, 3]],
+        'skip': ['backward']}),
     ('ApplyFtrl', {
         'block': ApplyFtrlNet(),
         'desc_inputs': [[3, 3]],
@@ -2970,87 +2982,8 @@ test_case_quant_ops = [
         'skip': ['backward']}),
 ]
 
-test_case_quantum_ops = [
-    ('PQC', {
-        'block': P.PQC(n_qubits=3,
-                       encoder_params_names=['e0', 'e1', 'e2'],
-                       ansatz_params_names=['a', 'b', 'c'],
-                       gate_names=['RX', 'RX', 'RX', 'npg', 'npg',
-                                   'npg', 'RX', 'npg', 'npg', 'RZ',
-                                   'npg', 'npg', 'RY'],
-                       gate_matrix=[[[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.7071067811865475', '0.7071067811865475'],
-                                      ['0.7071067811865475', '-0.7071067811865475']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.7071067811865475', '0.7071067811865475'],
-                                      ['0.7071067811865475', '-0.7071067811865475']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.7071067811865475', '0.7071067811865475'],
-                                      ['0.7071067811865475', '-0.7071067811865475']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '1.0'], ['1.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '-0.0'], ['0.0', '0.0']],
-                                     [['0.0', '-1.0'], ['1.0', '0.0']]],
-                                    [[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '1.0'], ['1.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['1.0', '0.0'], ['0.0', '-1.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]],
-                                    [[['0.0', '0.0'], ['0.0', '0.0']],
-                                     [['0.0', '0.0'], ['0.0', '0.0']]]],
-                       gate_obj_qubits=[[0], [1], [2], [0], [1], [2],
-                                        [0], [1], [2], [1], [1], [0], [2]],
-                       gate_ctrl_qubits=[[], [], [], [], [], [], [], [], [], [], [2], [], []],
-                       gate_params_names=[['e0'], ['e1'], ['e2'], [], [], [], ['a'], [], [],
-                                          ['b'], [], [], ['c']],
-                       gate_coeff=[[1.0], [1.0], [1.0], [], [], [], [1.0], [], [], [1.0], [],
-                                   [], [1.0]],
-                       gate_requires_grad=[[True], [True], [True], [], [], [], [True], [], [],
-                                           [True], [], [], [True]],
-                       hams_pauli_coeff=[[1.0]],
-                       hams_pauli_word=[[['X', 'Y', 'Z']]],
-                       hams_pauli_qubit=[[[0, 1, 2]]],
-                       n_threads=1),
-        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]]).astype(np.float32)),
-                        Tensor(np.array([2.0, 3.0, 4.0]).astype(np.float32))],
-        'skip': ['backward']}),
-    ('Evolution', {
-        'block': P.Evolution(n_qubits=3,
-                             param_names=['a'],
-                             gate_names=['npg', 'npg', 'npg', 'RY'],
-                             gate_matrix=[[[['0.7071067811865475', '0.7071067811865475'],
-                                            ['0.7071067811865475', '-0.7071067811865475']],
-                                           [['0.0', '0.0'], ['0.0', '0.0']]],
-                                          [[['0.7071067811865475', '0.7071067811865475'],
-                                            ['0.7071067811865475', '-0.7071067811865475']],
-                                           [['0.0', '0.0'], ['0.0', '0.0']]],
-                                          [[['0.0', '1.0'], ['1.0', '0.0']],
-                                           [['0.0', '0.0'], ['0.0', '0.0']]],
-                                          [[['0.0', '0.0'], ['0.0', '0.0']],
-                                           [['0.0', '0.0'], ['0.0', '0.0']]]],
-                             gate_obj_qubits=[[0], [1], [0], [0]],
-                             gate_ctrl_qubits=[[], [], [1], []],
-                             gate_params_names=[[], [], [], ['a']],
-                             gate_coeff=[[], [], [], [1.0]],
-                             gate_requires_grad=[[], [], [], [True]],
-                             hams_pauli_coeff=[[1.0]],
-                             hams_pauli_word=[[['Z']]],
-                             hams_pauli_qubit=[[[0]]]),
-        'desc_inputs': [Tensor(np.array([0.5]).astype(np.float32))],
-        'skip': ['backward']}),
-]
-
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops, test_case_quantum_ops]
+                   test_case_other_ops, test_case_quant_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm

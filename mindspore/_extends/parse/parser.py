@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -164,7 +164,7 @@ def resolve_symbol(namespace, symbol):
             return resolve_
 
         # Raise a proper error if not using Fallback feature.
-        if support_fallback_ != '1':
+        if support_fallback_ == '0':
             # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
             if namespace.name == "numpy" and \
                 isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
@@ -262,7 +262,7 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
     else:
         # Raise a proper error if not using Fallback feature.
-        if support_fallback_ == '1':
+        if support_fallback_ != '0':
             obj_type = RESOLVE_TYPE_INVALID
         else:
             # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
@@ -511,12 +511,24 @@ def eval_script(exp_str, params):
     if len(params) != 2:
         raise ValueError(f"eval_script(), params tuple length is wrong, params: {params}")
 
+    # Eval function parses the expression argument and evaluates it as a python expression.
     logger.debug(f"exp_str: '{exp_str}', params: '{params}'")
     global_params = params[0]
     local_params = params[1]
-    obj = eval(exp_str, global_params, local_params)
+    try:
+        obj = eval(exp_str, global_params, local_params)
+    except Exception as e:
+        error_info = f"When eval '{exp_str}' by using Fallback feature, an error occurred: " + str(e) + \
+            ". You can try to turn off the Fallback feature by 'export ENV_SUPPORT_FALLBACK=0'."
+        logger.error(error_info)
+        raise e
+
+    # Check the result of eval.
     if obj is None:
         raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
+    # Convert set to tuple.
+    if isinstance(obj, set):
+        obj = tuple(obj)
     return obj
 
 
@@ -565,8 +577,8 @@ class Parser:
                 raise e
             original_src = ''.join(lines)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
-            ast_tokens = Parser.ast_cache.get(hexstr)
-            if not ast_tokens:
+            ast_tokens_cache = Parser.ast_cache.get(hexstr)
+            if not ast_tokens_cache:
                 src = dedent(original_src)
                 self.col_offset = \
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
@@ -579,8 +591,11 @@ class Parser:
                     idt_err.msg = f"There are incorrect indentations in definition or comment of function: " \
                                   f"'{self.fn.__qualname__}'."
                     raise idt_err
-                Parser.ast_cache[hexstr] = ast_tokens
-            return ast_tokens, ast_tokens.tree
+                ast_tokens_cache = (ast_tokens, self.col_offset)
+                Parser.ast_cache[hexstr] = ast_tokens_cache
+            else:
+                self.col_offset = ast_tokens_cache[1]
+            return ast_tokens_cache[0], ast_tokens_cache[0].tree
 
         logger.error("Fn type is invalid")
         return None, None
@@ -600,16 +615,18 @@ class Parser:
             value = self.global_namespace[var]
             if self.is_unsupported_namespace(value):
                 error_info = f"The builtin function '{var}' of python is not supported in graph mode."
-                return None, var, error_info
+                return None, error_info
             return self.global_namespace, var
 
         error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
-        return None, var, error_info
+        return None, error_info
 
     def is_unsupported_builtin_type(self, value_type):
         """To check if not supported builtin type"""
-        logger.debug(f"value_type: {value_type}, {type([])}, {type(())}.")
-        return value_type in (list, tuple)
+        unsupported_builtin_type = (list, tuple, set, dict, slice, bool, int, float, str)
+        is_unsupported = value_type in unsupported_builtin_type
+        logger.debug(f"value_type: {value_type}, unsupported builtin type: {is_unsupported}.")
+        return is_unsupported
 
     def is_supported_namespace_module(self, value):
         """To check if the module is allowed to support."""
@@ -668,13 +685,13 @@ class Parser:
             return True
         # Support nn.layer. To check if exclude other module.
         if rightmost_name in self.ms_nn_ns:
-            logger.info(f"Found '{name}'({rightmost_name}) in nn namespace: {str(self.ms_nn_ns)}.")
+            logger.debug(f"Found '{name}'({rightmost_name}) in nn namespace: {str(self.ms_nn_ns)}.")
             return True
         if rightmost_name in trope_ns:
             logger.debug(f"Found '{name}'({rightmost_name}) in trope namespace: {str(trope_ns)}.")
             return True
 
-        logger.error(f"Not found '{name}' in mindspore supported namespace.")
+        logger.info(f"Not found '{name}' in mindspore supported namespace.")
         return False
 
     def get_builtin_namespace_symbol(self, var: str):
@@ -694,11 +711,12 @@ class Parser:
                 return self.global_namespace, var, value
             if not self.is_supported_namespace_module(value):  # Check if support including instance of types.ModuleType
                 return self.global_namespace, var, value
-            return self.global_namespace, var
+            supported = True
+            return self.global_namespace, var, value, supported
 
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")
-        return None, var, error_info
+        return None, error_info
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""

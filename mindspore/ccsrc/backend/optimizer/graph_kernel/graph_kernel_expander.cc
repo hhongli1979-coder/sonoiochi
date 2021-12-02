@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
+#include "backend/optimizer/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/optimizer/graph_kernel/split_umonad.h"
 #include "backend/optimizer/graph_kernel/substitute_dropout.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -36,8 +37,8 @@
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "runtime/device/kernel_info.h"
-#include "vm/segment_runner.h"
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
+#include "backend/optimizer/graph_kernel/core/graph_builder.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -45,9 +46,10 @@ constexpr size_t kAssignInputIdx = 1;
 constexpr size_t kLambOptimizerInputIdx = 12;
 constexpr size_t kLambWeightInputIdx = 4;
 constexpr size_t kRandomInputIdx = 1;
+constexpr size_t kAdamInputIdx = 10;
 
 std::vector<PrimitivePtr> GetExpandOps() {
-  std::vector<std::tuple<std::string, unsigned int, PrimitivePtr>> expand_ops_with_level = {
+  std::vector<OpWithLevel> expand_ops_with_level = {
     {kAllTarget, OpLevel_0, prim::kPrimAddN},
     {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
     {kAllTarget, OpLevel_0, prim::kPrimErfc},
@@ -93,18 +95,24 @@ std::vector<PrimitivePtr> GetExpandOps() {
     {kGPUDevice, OpLevel_0, prim::kPrimIdentityMath},
     {kGPUDevice, OpLevel_0, prim::kPrimOnesLike},
     {kGPUDevice, OpLevel_0, prim::kPrimStandardNormal},
+    {kCPUDevice, OpLevel_0, prim::kPrimOnesLike},
+    {kCPUDevice, OpLevel_0, prim::kPrimBiasAdd},
+    {kCPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
+    {kCPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kCPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
+    {kCPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
+    {kCPUDevice, OpLevel_1, prim::kPrimAdam},
   };
   const auto &flags = GraphKernelFlags::GetInstance();
-  std::vector<PrimitivePtr> expand_ops = GetValidOps(expand_ops_with_level, flags.fusion_ops_level);
-  OpListFilter(&expand_ops, flags.enable_expand_ops_only, flags.enable_expand_ops, flags.disable_expand_ops);
-  return expand_ops;
+  return GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
+                              flags.enable_expand_ops, flags.disable_expand_ops);
 }
 }  // namespace
 
 bool PyExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json) {
   DumpOption dump_option;
   dump_option.extract_opinfo_from_anfnode = true;
-  kernel::AkgKernelJsonGenerator json_generator(dump_option);
+  AkgKernelJsonGenerator json_generator(dump_option);
   return json_generator.CollectJson(node, kernel_json);
 }
 
@@ -165,12 +173,9 @@ AnfNodePtr PyExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_grap
   auto func_graph = old_node->func_graph();
   std::vector<AnfNodePtr> inputs(old_node->inputs().begin() + 1, old_node->inputs().end());
   AnfNodePtrList kernel_nodes;
-  AnfNodePtrList outputs;
   EliminateRedundantParameters(new_func_graph, &inputs);
   kernel::GetValidKernelNodes(new_func_graph, &kernel_nodes);
-  kernel::GetFuncGraphOutputNodes(new_func_graph, &outputs);
-  auto graph_kernel_node = CreateNewFuseCNode(func_graph, new_func_graph, inputs, outputs);
-  SetNewKernelInfo(graph_kernel_node, new_func_graph, inputs, outputs);
+  auto graph_kernel_node = CreateNewFuseCNode(func_graph, new_func_graph, inputs);
   MS_LOG(DEBUG) << "Expand node: " << old_node->fullname_with_scope()
                 << " with: " << graph_kernel_node->fullname_with_scope();
   return graph_kernel_node;
@@ -202,6 +207,7 @@ ExpanderPtr GraphKernelExpander::GetExpander(const AnfNodePtr &node) {
     {prim::kLambApplyOptimizerAssign, std::make_shared<OpUMonadExpander>(kLambOptimizerInputIdx)},
     {prim::kLambApplyWeightAssign, std::make_shared<OpUMonadExpander>(kLambWeightInputIdx)},
     {prim::kPrimStandardNormal, std::make_shared<OpUMonadExpander>(kRandomInputIdx)},
+    {prim::kPrimAdam, std::make_shared<OpUMonadExpander>(kAdamInputIdx)},
   };
 
   for (auto &e : expanders) {
@@ -220,8 +226,8 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(mng);
   for (const auto &n : todos) {
     auto node = n->cast<CNodePtr>();
-    if (node == nullptr || AnfAlgo::IsGraphKernel(node) || IsKeepBasicNode(node) || !AnfAlgo::IsRealKernel(node) ||
-        !CanExpand(node)) {
+    if (node == nullptr || AnfAlgo::IsGraphKernel(node) || GkUtils::IsKeepBasicNode(node) ||
+        !AnfUtils::IsRealKernel(node) || !CanExpand(node)) {
       continue;
     }
 

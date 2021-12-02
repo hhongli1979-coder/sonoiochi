@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,7 +61,7 @@ bool TypeListEqual::operator()(TypePtrList const &lhs, TypePtrList const &rhs) c
 }
 
 TypePtr TypeIdToType(TypeId id) {
-  static std::unordered_map<TypeId, TypePtr> type_id_to_type = {
+  static mindspore::HashMap<TypeId, TypePtr> type_id_to_type = {
     {kNumberTypeFloat16, kFloat16},     {kNumberTypeFloat, kFloat32},         {kNumberTypeFloat32, kFloat32},
     {kNumberTypeFloat64, kFloat64},     {kNumberTypeComplex64, kComplex64},   {kNumberTypeInt8, kInt8},
     {kNumberTypeInt16, kInt16},         {kNumberTypeInt32, kInt32},           {kNumberTypeInt, kInt32},
@@ -131,7 +131,8 @@ std::vector<TypePtr> StringToVectorOfType(const std::string &type_names) {
     end = type_names.find_first_of(',', start);
   }
   if (start >= type_names.size()) {
-    MS_LOG(EXCEPTION) << "Type name is empty string.";
+    MS_LOG(EXCEPTION) << "Expect type list format 'type1, type2, type3', but got '" << type_names
+                      << "' which has empty type.";
   }
   types.push_back(StringToType(type_names.substr(start)));
   return types;
@@ -189,6 +190,23 @@ TypePtr SparseTensorStrToType(const std::string &type_name) {
     return nullptr;
   }
   return std::make_shared<SparseTensorType>(element_type);
+}
+
+TypePtr CSRTensorStrToType(const std::string &type_name) {
+  if (type_name == "CSRTensor") {
+    return std::make_shared<CSRTensorType>();
+  }
+  auto start = type_name.find_first_of('[') + 1;
+  auto end = type_name.find_last_of(']');
+  if (start >= type_name.size()) {
+    return nullptr;
+  }
+  auto element_str = type_name.substr(start, end - start);
+  auto element_type = StringToType(element_str);
+  if (element_type == nullptr) {
+    return nullptr;
+  }
+  return std::make_shared<CSRTensorType>(element_type);
 }
 
 TypePtr UndeterminedStrToType(const std::string &type_name) {
@@ -330,6 +348,7 @@ TypePtr GetTypeByStringStarts(const std::string &type_name) {
     {"Undetermined", [](const std::string &type_name) -> TypePtr { return UndeterminedStrToType(type_name); }},
     {"RowTensor", [](const std::string &type_name) -> TypePtr { return RowTensorStrToType(type_name); }},
     {"SparseTensor", [](const std::string &type_name) -> TypePtr { return SparseTensorStrToType(type_name); }},
+    {"CSRTensor", [](const std::string &type_name) -> TypePtr { return CSRTensorStrToType(type_name); }},
     {"List", [](const std::string &type_name) -> TypePtr { return ListStrToType(type_name); }},
     {"Tuple", [](const std::string &type_name) -> TypePtr { return TupleStrToType(type_name); }},
     {"Function", [](const std::string &type_name) -> TypePtr { return FunctionStrToType(type_name); }}};

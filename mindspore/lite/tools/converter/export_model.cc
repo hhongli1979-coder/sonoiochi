@@ -90,9 +90,9 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   DataInfo data_info;
   STATUS status;
   if (utils::isa<Parameter>(node)) {
-    status = FetchDataFromParameterNode(cnode, index, flags->fmk, flags->trainModel, &data_info);
+    status = FetchDataFromParameterNode(cnode, index, flags->fmk, flags->trainModel, &data_info, true);
   } else if (utils::isa<ValueNode>(node)) {
-    status = FetchDataFromValueNode(cnode, index, flags->fmk, flags->trainModel, &data_info);
+    status = FetchDataFromValueNode(cnode, index, flags->fmk, flags->trainModel, &data_info, true);
   } else {
     status = RET_ERROR;
   }
@@ -100,7 +100,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
     MS_LOG(ERROR) << "fetch data failed.";
     return nullptr;
   }
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) && !data_info.data_.empty()) {
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) && data_info.data_.size() >= sizeof(int)) {
     return NewValueNode(MakeValue<int>(*reinterpret_cast<int *>(data_info.data_.data())));
   }
   ShapeVector shape_vec(data_info.shape_.begin(), data_info.shape_.end());
@@ -111,6 +111,10 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   MS_CHECK_TRUE_RET(tensor_info != nullptr, nullptr);
   if (!data_info.data_.empty()) {
     auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
+    if (tensor_info->data().nbytes() < 0) {
+      MS_LOG(ERROR) << "tensor info data size is smaller than zero.";
+      return nullptr;
+    }
     if (memcpy_s(tensor_data, tensor_info->data().nbytes(), data_info.data_.data(), data_info.data_.size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed";
       return nullptr;
@@ -271,6 +275,7 @@ STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags) {
     MS_LOG(ERROR) << "the num of setting output_names is greater than actual, " << output_names.size() << " > "
                   << meta_graph->outputIndex.size() << ".";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    delete meta_graph;
     return RET_ERROR;
   }
   for (size_t idx = 0; idx < output_names.size(); idx++) {
@@ -278,7 +283,7 @@ STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags) {
     tensor->name = output_names.at(idx);
   }
   meta_graph->version = Version();
-  status = Storage::Save(*meta_graph, "model");
+  status = MetaGraphSerializer::Save(*meta_graph, "model");
   delete meta_graph;
   std::ostringstream oss;
   if (status != RET_OK) {

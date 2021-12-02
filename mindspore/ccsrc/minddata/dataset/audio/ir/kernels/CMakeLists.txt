@@ -11,7 +11,9 @@ add_library(audio-ir-kernels OBJECT
         bass_biquad_ir.cc
         biquad_ir.cc
         complex_norm_ir.cc
+        compute_deltas_ir.cc
         contrast_ir.cc
+        db_to_amplitude_ir.cc
         dc_shift_ir.cc
         deemph_biquad_ir.cc
         detect_pitch_frequency_ir.cc
@@ -28,6 +30,7 @@ add_library(audio-ir-kernels OBJECT
         overdrive_ir.cc
         phaser_ir.cc
         riaa_biquad_ir.cc
+        sliding_window_cmn_ir.cc
         time_masking_ir.cc
         time_stretch_ir.cc
         treble_biquad_ir.cc

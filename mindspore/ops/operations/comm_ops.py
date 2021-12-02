@@ -82,11 +82,12 @@ target_dtypes = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
 
 def check_hcom_group_valid(group, prim_name=None):
     """Check if hcom group is valid."""
-    msg_prefix = f"For '{prim_name}', only" if prim_name else "Only"
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if context.get_context("mode") == context.PYNATIVE_MODE and \
             context.get_context("device_target") == "Ascend" and \
             group != GlobalComm.WORLD_COMM_GROUP:
-        raise RuntimeError(f"{msg_prefix} hccl_world_group is supported in Pynative mode, but got 'group': {group}.")
+        raise RuntimeError(f"{msg_prefix} 'group' only support 'hccl_world_group' in pynative mode, but got "
+                           f"'group': {group}.")
 
 
 class AllReduce(PrimitiveWithInfer):
@@ -298,6 +299,7 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 1)
+        self.add_prim_attr('do_mirror', False)
         self.mean_flag = mean_flag
 
     def infer_shape(self, x_shape, z_shape):
@@ -709,6 +711,39 @@ class AlltoAll(PrimitiveWithInfer):
     def __call__(self, tensor):
         raise NotImplementedError
 
+class NeighborExchangeV2(Primitive):
+    """
+    NeighborExchangeV2 is a collective operation.
+
+    NeighborExchangeV2 sends data from the local rank to ranks in the send_rank_ids,
+    as while receive data from recv_rank_ids.
+
+    Args:
+        send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids represents 8 directions, if one
+                                   direction is not send to , set it -1.
+        recv_rank_ids (list(int)): Ranks which the data is received from. 8 rank_ids represents 8 directions,
+                                   if one direction is not recv from , set it -1.
+        send_lens (list(int)): Data lens which send to the send_rank_ids, 4 numbers represent the lens of
+                               [top, bottom, left, right].
+        recv_lens (list(int)): Data lens which received from recv_rank_ids, 4 numbers represent the lens of
+                               [top, bottom, left, right].
+        data_format (str): Data format, only support NCHW now.
+        group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+    """
+
+    @prim_attr_register
+    def __init__(self, send_rank_ids, send_lens, recv_rank_ids, recv_lens, data_format,
+                 group=GlobalComm.WORLD_COMM_GROUP):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.send_rank_ids = send_rank_ids
+        self.recv_rank_ids = recv_rank_ids
+        self.send_lens = send_lens
+        self.recv_lens = recv_lens
+        self.format = data_format
+        self.add_prim_attr('no_elimilate', True)
+
+    def __call__(self, tensor):
+        raise NotImplementedError
 
 class _MirrorOperator(PrimitiveWithInfer):
     """

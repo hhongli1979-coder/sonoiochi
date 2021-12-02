@@ -21,6 +21,7 @@
 #include "include/context.h"
 #include "src/runtime/inner_allocator.h"
 #include "thread/threadpool.h"
+#include "nnacl/op_base.h"
 #ifdef ENABLE_ARM
 #include "src/cpu_info.h"
 #endif
@@ -37,6 +38,10 @@ struct InnerContext : public Context {
   bool IsCpuFloat16Enabled() const;
 
   bool IsGpuFloat16Enabled() const;
+
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool IsGLTextureEnabled() const;
+#endif
 
   bool IsCpuEnabled() const;
 

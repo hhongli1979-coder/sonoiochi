@@ -144,6 +144,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/registry/register_kernel_impl.cc
         ${LITE_DIR}/src/lite_model.cc
         ${LITE_DIR}/src/ms_tensor.cc
+        ${LITE_DIR}/src/schema_tensor_wrapper.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/weight_decoder.cc
@@ -153,6 +154,8 @@ set(LITE_SRC
         ${LITE_DIR}/../core/utils/status.cc
         ### tools
         ${LITE_DIR}/tools/common/flag_parser.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_decoder.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_bit_stream.cc
         )
 
 set(REGISTRY_SRC

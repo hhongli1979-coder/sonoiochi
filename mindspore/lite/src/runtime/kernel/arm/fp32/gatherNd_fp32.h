@@ -37,10 +37,10 @@ class GatherNdCPUKernel : public InnerKernel {
   int Prepare() override;
   int ReSize() override;
   int Run() override;
-  int DoGatherNd(int task_id);
+  int DoGatherNd(int task_id) const;
 
  private:
-  void InitOffset();
+  int InitOffset();
   int thread_sz_count_ = 0;
   int thread_sz_stride_ = 0;
   int count_ = 0;

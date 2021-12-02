@@ -15,9 +15,9 @@
  */
 
 #include "tools/optimizer/graph/node_infershape.h"
-#include <algorithm>
 #include <memory>
 #include <vector>
+#include <algorithm>
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/utils.h"
@@ -34,7 +34,7 @@ namespace opt {
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
-void RectifyFormat(const CNodePtr &cnode, const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
+void RectifyFormat(const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
   MS_ASSERT(cnode != nullptr);
   if (fmk_type != converter::kFmkTypeOnnx) {
     return;
@@ -68,7 +68,8 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   if (prim_t == nullptr) {
     return false;
   }
-  auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim_t->value.type, lite::SCHEMA_CUR);
+  auto parameter_gen =
+    lite::PopulateRegistry::GetInstance()->GetParameterCreator(static_cast<int>(prim_t->value.type), lite::SCHEMA_CUR);
   if (parameter_gen == nullptr) {
     prim_t.reset();
     return false;
@@ -85,7 +86,7 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   }
   anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
   std::vector<TensorPtr> inputs_ptr;
-  if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &inputs_ptr, fmk_type_, train_flag_) != lite::RET_OK) {
+  if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &inputs_ptr, fmk_type_, train_flag_, false) != lite::RET_OK) {
     MS_LOG(ERROR) << "get inputs failed.";
     return lite::RET_ERROR;
   }
@@ -108,14 +109,14 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   }
   std::vector<lite::Tensor *> inputs;
   std::transform(inputs_ptr.begin(), inputs_ptr.end(), std::back_inserter(inputs),
-                 [](TensorPtr input) { return input.get(); });
+                 [](const TensorPtr &input) { return input.get(); });
   std::vector<lite::Tensor *> outputs;
   std::transform(outputs_ptr.begin(), outputs_ptr.end(), std::back_inserter(outputs),
-                 [](TensorPtr output) { return output.get(); });
+                 [](const TensorPtr &output) { return output.get(); });
   auto ret = KernelInferShape(inputs, outputs, prim, {}, lite::SCHEMA_CUR);
   if (ret == lite::RET_NOT_SUPPORT) {
-    auto parameter_gen =
-      lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);
+    auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(
+      static_cast<int>(prim->value_type()), lite::SCHEMA_CUR);
     if (parameter_gen == nullptr) {
       MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
       fbb.Clear();
@@ -127,7 +128,7 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
       fbb.Clear();
       return lite::RET_ERROR;
     }
-    RectifyFormat(cnode, inputs, fmk_type_);
+    RectifyFormat(inputs, fmk_type_);
     ret = KernelInferShape(inputs, outputs, parameter);
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
@@ -171,9 +172,9 @@ std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t ind
   if (utils::isa<CNode>(base_node->input(position))) {
     status = lite::FetchDataFromCNode(base_node, position, fmk_type_, train_flag_, &data_info);
   } else if (utils::isa<Parameter>(base_node->input(position))) {
-    status = lite::FetchDataFromParameterNode(base_node, position, fmk_type_, train_flag_, &data_info);
+    status = lite::FetchDataFromParameterNode(base_node, position, fmk_type_, train_flag_, &data_info, false);
   } else if (utils::isa<ValueNodePtr>(base_node->input(position))) {
-    status = lite::FetchDataFromValueNode(base_node, position, fmk_type_, train_flag_, &data_info);
+    status = lite::FetchDataFromValueNode(base_node, position, fmk_type_, train_flag_, &data_info, false);
   } else {
     MS_LOG(ERROR) << "input node is invalid.";
     return {};
@@ -194,7 +195,8 @@ std::vector<int> NodeInferShape::GetIntVecInput(const CNodePtr &cnode, size_t in
   std::vector<AnfNodePtr> specify_inputs = {origin_inputs[0], origin_inputs[index]};
   cnode->set_inputs(specify_inputs);
   std::vector<TensorPtr> specify_tensors;
-  if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &specify_tensors, fmk_type_, train_flag_) != lite::RET_OK ||
+  if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &specify_tensors, fmk_type_, train_flag_, false) !=
+        lite::RET_OK ||
       specify_tensors.empty()) {
     cnode->set_inputs(origin_inputs);
     return {};
@@ -208,7 +210,8 @@ std::vector<int> NodeInferShape::GetIntVecInput(const CNodePtr &cnode, size_t in
   if (specify_tensors.front()->shape().size() != 1) {
     return {};
   }
-  tensor_data.resize(specify_tensors.front()->shape()[0]);
+  MS_CHECK_GE(specify_tensors.front()->shape()[0], 0, {});
+  tensor_data.resize(static_cast<size_t>(specify_tensors.front()->shape()[0]));
   if (memcpy_s(tensor_data.data(), tensor_data.size() * sizeof(int), specify_tensors.front()->data(),
                specify_tensors.front()->Size()) != EOK) {
     return {};

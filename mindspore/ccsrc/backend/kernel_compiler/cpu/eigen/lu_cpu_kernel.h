@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN3_LU_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN3_LU_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_LU_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_LU_CPU_KERNEL_H_
 
 #include <vector>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
@@ -34,6 +34,10 @@ class LUCPUKernel : public CPUKernel {
 
  private:
   void InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  T GetPermutatedValue(const T *lu_value, const int *per, size_t i, size_t j);
+  bool UpdateMajorPermutation(T *lu_value, int *per, size_t k, size_t rows);
+  void SetPermutatedValue(T *lu_value, const int *per, size_t i, size_t j, const T &value);
   size_t a_row_{1};
   size_t a_col_{1};
   size_t lu_row_{1};
@@ -62,4 +66,4 @@ MS_REG_CPU_KERNEL_T(LU,
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN3_LU_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_LU_CPU_KERNEL_H_

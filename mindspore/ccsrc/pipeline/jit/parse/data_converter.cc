@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,11 @@
  */
 
 #include "pipeline/jit/parse/data_converter.h"
-#include <unordered_map>
 #include <utility>
 #include <string>
 #include <memory>
 #include <vector>
+#include "utils/hash_map.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "frontend/operator/ops.h"
@@ -340,8 +340,8 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
     FuncGraphPtr bprop_graph =
       enable_bprop_debug ? ConvertToBpropCut(obj) : ConvertToFuncGraph(obj, PYTHON_MOD_GET_BPROP_METHOD);
     if (bprop_graph != nullptr) {
-      (void)func_graph->transforms().insert(std::make_pair(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph)));
-      (void)bprop_graph->transforms().insert(std::make_pair("primal", FuncGraphTransform(func_graph)));
+      (void)func_graph->transforms().emplace(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph));
+      (void)bprop_graph->transforms().emplace("primal", FuncGraphTransform(func_graph));
       func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
     }
   }
@@ -383,7 +383,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
   static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
-  static const auto use_fallback = (support_fallback == "1");
+  static const auto use_fallback = (support_fallback != "0");
   if (use_fallback) {
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
@@ -484,15 +484,19 @@ ValuePtr ObjCast(const py::object &obj) {
 std::vector<DataConverterPtr> GetDataConverters() {
   static std::vector<DataConverterPtr> data_converters = {
     // Convert data by python object type.
-    std::make_shared<ByTypeDataConverter<py::none>>(kNone),
+    std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
+    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
+    std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
+    std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
+    std::make_shared<ByTypeDataConverter<py::int_>>(ConvertIntegerWithType),
+    std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
     std::make_shared<ByTypeDataConverter<py::str>>(PyCast<StringImm, string>),
+    std::make_shared<ByTypeDataConverter<py::none>>(kNone),
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
     std::make_shared<ByAttrDataConverter>(PYTHON_DATACLASS_FIELDS, ConvertDataClass),
     std::make_shared<ByTypeDataConverter<Type>>(ObjCast<TypePtr>),
-    std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
-    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<UMonad>>(ObjCast<UMonadPtr>),
     std::make_shared<ByTypeDataConverter<IOMonad>>(ObjCast<IOMonadPtr>),
     std::make_shared<ByTypeDataConverter<EnvInstance>>(ObjCast<std::shared_ptr<EnvInstance>>),
@@ -503,14 +507,10 @@ std::vector<DataConverterPtr> GetDataConverters() {
                                             MS_LOG(DEBUG) << "name_space: " << res->ToString();
                                             return res;
                                           }),
-    std::make_shared<ByTypeDataConverter<py::int_>>(ConvertIntegerWithType),
-    std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
     std::make_shared<ByTypeDataConverter<py::dict>>(ConvertDict),
     std::make_shared<ByTypeDataConverter<py::slice>>(ConvertSlice),
-    std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByAttrDataConverter>(PYTHON_CELL_AS_LIST, ConvertCellList),
     std::make_shared<ByTypeDataConverter<Cell>>(ConvertCellObjToFuncGraph),
-    std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByAttrDataConverter>(PYTHON_PRIMITIVE_FLAG, ConvertPrimitive),
     std::make_shared<ByTypeDataConverter<MetaFuncGraph>>(ConvertMetaFuncGraph),
     std::make_shared<ByTypeDataConverter<FuncGraph>>(ConvertFuncGraph),
@@ -575,16 +575,16 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 }
 
 namespace data_converter {
-static std::unordered_map<std::string, ValuePtr> object_map_;
+static mindspore::HashMap<std::string, ValuePtr> object_map_;
 
-static std::unordered_map<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
+static mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
   MS_LOG(DEBUG) << "Set func graph size:" << object_graphs_map_.size();
 }
 
-const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
+const mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
   MS_LOG(DEBUG) << "Obj size:" << object_graphs_map_.size();
   return object_graphs_map_;
 }
@@ -687,7 +687,7 @@ void ClearObjectCache() {
 }
 }  // namespace data_converter
 
-static std::unordered_map<std::string, ClassPtr> g_dataClassToClass = {};
+static mindspore::HashMap<std::string, ClassPtr> g_dataClassToClass = {};
 
 // Parse dataclass to mindspore Class type
 ClassPtr ParseDataClass(const py::object &cls_obj) {
@@ -709,7 +709,7 @@ ClassPtr ParseDataClass(const py::object &cls_obj) {
     attributes.push_back(std::make_pair(py::cast<std::string>(item.first), type_value));
   }
 
-  std::unordered_map<std::string, ValuePtr> methods_map;
+  mindspore::HashMap<std::string, ValuePtr> methods_map;
   py::dict methods = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_DATACLASS_METHODS, cls_obj);
   for (auto &item : methods) {
     auto fun_name = item.first.cast<std::string>();
