@@ -68,13 +68,14 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kDynamicReshape = prim::kPrimDynamicReshape->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
-
+  static const auto &kMatrixSetDiagV3 = prim::kPrimMatrixSetDiagV3->name();
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeVec{2}},
                                                         {kUnsortedSegmentMin, ShapeVec{2}},
                                                         {kUnsortedSegmentMax, ShapeVec{2}},
                                                         {kMatrixDiagV3, ShapeVec{1, 2, 3}},
                                                         {kMatrixDiagPartV3, ShapeVec{1}},
+                                                        {kMatrixSetDiagV3, ShapeVec{2}},
                                                         {kGather, ShapeVec{2}},
                                                         {kGatherV2, ShapeVec{2}},
                                                         {kDynamicShape, ShapeVec{0}},
