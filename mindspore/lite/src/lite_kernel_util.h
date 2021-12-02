@@ -41,11 +41,19 @@ class LiteKernelUtil {
   static bool InputsContainsSpecificNode(const kernel::LiteKernel *kernel, const schema::PrimitiveType &primitive_type);
   // find in_kernels_ and out_kernels of kernel, sub_graph and nodes_ in sub_graph
   static void FindAllInoutKernels(const std::vector<kernel::LiteKernel *> &kernels);
+  static int CheckInputsTensors(const std::vector<kernel::LiteKernel *> &input_kernels,
+                                const std::vector<kernel::LiteKernel *> &kernels,
+                                const std::vector<lite::Tensor *> &input_tensors);
   static kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
                                                       const std::vector<lite::Tensor *> *in_tensors,
                                                       const std::vector<lite::Tensor *> *out_tensors,
                                                       kernel::SubGraphType type, const lite::InnerContext &context,
                                                       int schema_version);
+  static kernel::SubGraphKernel *CreateSubGraphKernelDo(const std::vector<kernel::LiteKernel *> &kernels,
+                                                        std::vector<kernel::LiteKernel *> *input_kernels,
+                                                        std::vector<kernel::LiteKernel *> *output_kernels,
+                                                        mindspore::kernel::Kernel *inner_kernel,
+                                                        kernel::SubGraphType type);
 
  private:
   static std::set<lite::Tensor *> AllOutTensor(const std::vector<kernel::LiteKernel *> &kernels);
