@@ -2,6 +2,7 @@ import pandas
 import numpy as np
 from .partition import Partition
 import mindspore.pandas as mpd
+from mindspore.pandas.backend.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 
 if mpd.config.concurrency == "multithread":
@@ -24,6 +25,9 @@ class EagerFrame(BaseFrame):
             self.partitions = partitions
 
     def index_from_partitions(self):
+        # for i, row_parts in enumerate(self.partitions):
+        #     for j, part in enumerate(row_parts):
+        #         print("({},{}): {}\n".format(i, j, part))
         index0 = self.partitions[0, 0].index
         if isinstance(index0, pandas.RangeIndex):
             start = self.partitions[0, 0].index.start
@@ -51,7 +55,6 @@ class EagerFrame(BaseFrame):
         else:
             error("{} type column is not implemented. ".format(type(column0)))
 
-    #TODO: need optimization
     def __getitem__(self, axis, key):
         df = ops.to_pandas(self.partitions)
         if axis == 0:
@@ -60,17 +63,20 @@ class EagerFrame(BaseFrame):
             return df.iloc[key]
 
     def get_columns(self, columns):
-        partition_idx = None
-        for part_col_idx, part in enumerate(self.partitions[0]):
-            if columns in part.columns:
-                partition_idx = part_col_idx
-                break
-        output_partitions = np.array(
-            [
-                [Partition(part.get()[columns])] for part in self.partitions[:, partition_idx]
-            ]
-        )
-        return EagerFrame(output_partitions)
+        partition_ids = []
+        all_columns_list = self.columns_from_partitions().tolist()
+        all_index_list = self.index_from_partitions().tolist()
+        columns_ids = []
+        try:
+            if hashable(columns):
+                columns_ids = [all_columns_list.index(columns)]
+            elif isinstance(columns, list):
+                columns_ids = [all_columns_list.index(c) for c in columns]
+                columns_ids.sort()
+        except TypeError:
+            print('Not a supported column type')
+        output_partitions = self.mask(all_index_list, columns_ids)
+        return output_partitions
 
     def map(self, map_func):
         output_partitions = ops.map(self.partitions, map_func)

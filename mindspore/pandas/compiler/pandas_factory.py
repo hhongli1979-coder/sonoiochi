@@ -42,6 +42,13 @@ class GroupbyCount:
         self.axis = kwargs["axis"]
 
     def __call__(self, df, by):
+        if isinstance(by, pandas.DataFrame):
+            by_cols = list(by.columns)
+            if len(by_cols) == 1:
+                by = by[by_cols[0]] # converting single column DataFrame by to Series
+            else:
+                df = pandas.concat([df] + [by[[b for b in by_cols if b not in df]]], axis=1)
+                by = list(by.columns)
         return pandas.DataFrame(df.groupby(by).count())
 
 
@@ -50,7 +57,14 @@ class GroupbyReduceSum:
         self.axis = kwargs["axis"]
 
     def __call__(self, df):
-        return pandas.DataFrame(df.groupby(df.index).sum())
+        output_index_names = df.index.names
+        output_df = df.groupby(df.index).sum()
+        if len(output_index_names) == 1:
+            return pandas.DataFrame(output_df)
+        else:
+            output_df_index = pandas.MultiIndex.from_tuples(output_df.index, name=output_index_names)
+            output = pandas.DataFrame(output_df, index=output_df_index)
+            return output
 
 
 class GroupbySum:
@@ -58,6 +72,13 @@ class GroupbySum:
         self.axis = kwargs["axis"]
 
     def __call__(self, df, by):
+        if isinstance(by, pandas.DataFrame):
+            by_cols = list(by.columns)
+            if len(by_cols) == 1:
+                by = by[by_cols[0]] # converting single column DataFrame by to Series
+            else:
+                df = pandas.concat([df] + [by[[b for b in by_cols if b not in df]]], axis=1)
+                by = list(by.columns)
         return pandas.DataFrame(df.groupby(by).sum())
 
 

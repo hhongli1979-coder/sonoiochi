@@ -29,6 +29,17 @@ class Partition(object):
         return self.data.columns
 
     def mask(self, row_indices, column_indices):
-        new_data = self.data.iloc[row_indices, column_indices]
-        output_partition = Partition(new_data, self.coord, len(row_indices), len(column_indices))
+        if row_indices is None:
+            new_data = self.data.iloc[:, column_indices]
+            new_num_rows = len(self.data)
+            new_num_cols = len(column_indices)
+        elif column_indices is None:
+            new_data = self.data.iloc[row_indices, :]
+            new_num_rows = len(row_indices)
+            new_num_cols = len(self.data.columns)
+        else:
+            new_data = self.data.iloc[row_indices, column_indices]
+            new_num_rows = len(row_indices)
+            new_num_cols = len(column_indices)
+        output_partition = Partition(new_data, self.coord, new_num_rows, new_num_cols)
         return output_partition
