@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <fstream>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -23,6 +24,16 @@
 
 namespace mindspore {
 namespace dataset {
+namespace {
+void CopyFileToObs(const std::string &file) {
+  std::string cmd = "python3 -c \"import moxing; moxing.file.copy(" + file + ", s3://yuhy/sfsdata/" + file + ")\"";
+  MS_LOG(ERROR) << "CMD: " << cmd;
+  auto ret = system(cmd.c_str());
+  if (ret != 0) {
+    MS_LOG(ERROR) << "========== upload failed, file: " << file << ", ret: " << ret;
+  }
+}
+}
 
 // Constructor
 CpuMapJob::CpuMapJob() = default;
@@ -53,10 +64,29 @@ Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
           if (input_row.getPath().size() > 1) {
             std::set<std::string> path_set;
             path_set.insert(input_row.getPath()[0]);
+
+	    // hhh-test map fail, dump file
+            std::ofstream handle;
+            handle.open(input_row.getPath()[0] + ".bk", std::ios::binary | std::ios::out);
+            CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump in map Failed to open file: " + input_row.getPath()[0]);
+            handle.write(reinterpret_cast<const char *>(input_row.at(0)->GetBuffer()), input_row.at(0)->SizeInBytes());
+            handle.close();
+            CopyFileToObs(input_row.getPath()[0]);
+            CopyFileToObs(input_row.getPath()[0] + ".bk");
+
             for (auto j = 1; j < input_row.getPath().size(); j++) {
               if (!input_row.getPath()[j].empty() && path_set.find(input_row.getPath()[j]) == path_set.end()) {
                 err_msg += ", " + input_row.getPath()[j];
                 path_set.insert(input_row.getPath()[j]);
+
+                // hhh-test map fail, dump file
+                std::ofstream handle;
+                handle.open(input_row.getPath()[j] + ".bk", std::ios::binary | std::ios::out);
+                CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump in map 2222 Failed to open file: " + input_row.getPath()[j]);
+                handle.write(reinterpret_cast<const char *>(input_row.at(j)->GetBuffer()), input_row.at(j)->SizeInBytes());
+                handle.close();
+                CopyFileToObs(input_row.getPath()[j]);
+                CopyFileToObs(input_row.getPath()[j] + ".bk");
               }
             }
           }

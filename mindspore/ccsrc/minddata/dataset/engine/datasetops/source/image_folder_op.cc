@@ -89,6 +89,14 @@ Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   RETURN_IF_NOT_OK(Tensor::CreateScalar(pairPtr->second, &label));
   RETURN_IF_NOT_OK(Tensor::CreateFromFile(folder_path_ + (pairPtr->first), &image));
 
+  // hhh-test dump tensor to file in binary
+  std::string filename = (pairPtr->first).substr((pairPtr->first).find_last_of("/") + 1);
+  std::ofstream handle;
+  handle.open(filename, std::ios::binary | std::ios::out);
+  CHECK_FAIL_RETURN_UNEXPECTED(!handle.fail(), "==== begin dump Failed to open file: " + filename);
+  handle.write(reinterpret_cast<const char *>(image->GetBuffer()), image->SizeInBytes());
+  handle.close();
+
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
