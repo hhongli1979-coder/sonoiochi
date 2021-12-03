@@ -254,3 +254,119 @@ int MaxPooling(const float *input_ptr, float *output_ptr, const PoolingParameter
   }
   return NNACL_OK;
 }
+
+int MaxPoolingFormNC4HW4ToNHWCBatch(const float *src_b_ptr, float *dst_b_ptr, const PoolingParameter *pooling_param,
+                                    int task_id, float minf, float maxf) {
+  int in_w = pooling_param->input_w_, in_h = pooling_param->input_h_;
+  int win_w = pooling_param->window_w_, win_h = pooling_param->window_h_;
+  int output_w = pooling_param->output_w_, output_h = pooling_param->output_h_;
+  int channel = pooling_param->input_channel_;
+
+  int out_plane = output_w * output_h;
+  int in_plane = in_w * in_h;
+  NNACL_CHECK_ZERO_RETURN_ERR(output_w);
+
+#ifdef ENABLE_AVX
+  const int c_tile = C8NUM;
+  MS_FLOAT32X8 min_value_8 = MS_MOV256_F32(minf);
+  MS_FLOAT32X8 max_value_8 = MS_MOV256_F32(maxf);
+#elif defined(ENABLE_NEON) || defined(ENABLE_SSE)
+  const int c_tile = C4NUM;
+  MS_FLOAT32X4 min_value = MS_MOVQ_F32(minf);
+  MS_FLOAT32X4 max_value = MS_MOVQ_F32(maxf);
+#else
+  const int c_tile = 1;
+#endif
+
+  int calc_tile = UP_DIV(out_plane, pooling_param->thread_num_);
+  int index_begin = task_id * calc_tile;
+  int index_end = (index_begin + calc_tile) < out_plane ? (index_begin + calc_tile) : out_plane;
+  for (int c = 0; c < channel; c += c_tile) {
+    for (int index = index_begin; index < index_end; index++) {
+      const float *src_c_ptr = src_b_ptr + c * in_plane;
+      int h = index / output_h;
+      int w = index % output_h;
+
+#ifdef ENABLE_AVX
+      MS_FLOAT32X8 tmp_max = MS_MOV256_F32(-FLT_MAX);
+#elif defined(ENABLE_NEON) || defined(ENABLE_SSE)
+      MS_FLOAT32X4 tmp_max = MS_MOVQ_F32(-FLT_MAX);
+#else
+      float tmp_max = -FLT_MAX;
+#endif
+
+      for (int kh = 0; kh < win_h; kh++) {
+        for (int kw = 0; kw < win_w; kw++) {
+          const float *src_win_ptr = src_c_ptr + (kh + win_h * h) * in_w * c_tile + (kw + win_w * w) * c_tile;
+#ifdef ENABLE_AVX
+          tmp_max = MS_MAX256_F32(tmp_max, MS_LD256_F32(src_win_ptr));
+#elif defined(ENABLE_NEON) || defined(ENABLE_SSE)
+          tmp_max = MS_MAXQ_F32(tmp_max, MS_LDQ_F32(src_win_ptr));
+#else
+          tmp_max = fmaxf(tmp_max, src_win_ptr[0]);
+#endif
+        }
+      }
+
+      float *dst_c_ptr = dst_b_ptr + h * output_w * channel + w * channel + c;
+#ifdef ENABLE_AVX
+      tmp_max = MS_MAX256_F32(tmp_max, min_value_8);
+      tmp_max = MS_MIN256_F32(tmp_max, max_value_8);
+      MS_ST256_F32(dst_c_ptr, tmp_max);
+#elif defined(ENABLE_NEON) || defined(ENABLE_SSE)
+      tmp_max = MS_MAXQ_F32(tmp_max, min_value);
+      tmp_max = MS_MINQ_F32(tmp_max, max_value);
+      MS_STQ_F32(dst_c_ptr, tmp_max);
+#else
+      tmp_max = fmaxf(tmp_max, minf);
+      tmp_max = fminf(tmp_max, maxf);
+      dst_c_ptr[0] = tmp_max;
+#endif
+    }
+  }
+
+  int cur_c = (channel / c_tile) * c_tile;
+  int last_c_size = channel - cur_c;
+  for (int c = cur_c; c < channel; c++) {
+    for (int index = index_begin; index < index_end; index++) {
+      const float *src_c_ptr = src_b_ptr + c * in_plane;
+      int h = index / output_h;
+      int w = index % output_h;
+
+      float tmp_max = -FLT_MAX;
+      for (int kh = 0; kh < win_h; kh++) {
+        for (int kw = 0; kw < win_w; kw++) {
+          const float *src_win_ptr = src_c_ptr + (kh + win_h * h) * in_w * last_c_size + (kw + win_w * w) * last_c_size;
+          tmp_max = fmaxf(tmp_max, src_win_ptr[0]);
+        }
+      }
+
+      float *dst_c_ptr = dst_b_ptr + h * output_w * channel + w * channel + c;
+      tmp_max = fmaxf(tmp_max, minf);
+      tmp_max = fminf(tmp_max, maxf);
+      dst_c_ptr[0] = tmp_max;
+    }
+  }
+
+  return NNACL_OK;
+}
+
+int MaxPoolingFormNC4HW4ToNHWC(const float *input_ptr, float *output_ptr, const PoolingParameter *pooling_param,
+                               int task_id, float minf, float maxf) {
+  int in_w = pooling_param->input_w_;
+  int in_h = pooling_param->input_h_;
+  int output_w = pooling_param->output_w_;
+  int output_h = pooling_param->output_h_;
+  int channel = pooling_param->input_channel_;
+  int output_batch = pooling_param->output_batch_;
+
+  for (int batch = 0; batch < output_batch; batch++) {
+    const float *src_b_ptr = input_ptr + batch * in_h * in_w * channel;
+    float *dst_b_ptr = output_ptr + batch * output_h * output_w * channel;
+    int ret = MaxPoolingFormNC4HW4ToNHWCBatch(src_b_ptr, dst_b_ptr, pooling_param, task_id, minf, maxf);
+    if (ret != NNACL_OK) {
+      return ret;
+    }
+  }
+  return NNACL_OK;
+}
