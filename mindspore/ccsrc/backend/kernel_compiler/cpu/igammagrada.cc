@@ -38,7 +38,7 @@ constexpr int64_t kParallelDataNums = 128;
 constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
 constexpr int64_t kYOneElement = 2;
-}  //namespace
+}  // namespace
 namespace mindspore {
 namespace kernel {
 size_t get_element_num(const std::vector<size_t> &shape) {
@@ -138,7 +138,7 @@ T Lgamma(const T &input) {
   T result = need_to_reflect ? reflection : log_y;
 
   return std::isinf(input) ? std::numeric_limits<T>::infinity() : result;
-};
+}
 
 /* Compute the Digamma function using Lanczos' approximation from "A Precision
 * Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
@@ -195,10 +195,10 @@ T Digamma(const T &input) {
   return (input < 0 && input == std::floor(input))
              ? std::numeric_limits<T>::quiet_NaN()
              : real_result;
-};
+}
 
 template <typename T>
-void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
+void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0]) {
     T enabled = vals[0];
     T r = vals[1];
@@ -256,7 +256,7 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 }
 
 template <typename T>
-void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
+void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0] && vals[5] < 2000) {
     T enabled = vals[0];
     T ans = vals[1];
@@ -329,7 +329,7 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
 
     vals[0] = conditional;
     vals[5] = tmp_var_c;
-    if (enabled){
+    if (enabled) {
       vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
               dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
     }
