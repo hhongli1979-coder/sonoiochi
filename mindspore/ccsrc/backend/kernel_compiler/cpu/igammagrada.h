@@ -55,7 +55,6 @@ MS_REG_CPU_KERNEL_T(
   IgammaGradA,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
   IgammaGradACPUKernel, double);
-
 }  // namespace kernel
 }  // namespace mindspore
 
