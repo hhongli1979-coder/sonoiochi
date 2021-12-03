@@ -67,7 +67,7 @@ class AddNGpuFwdKernel : public GpuKernel {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    num_input_ = GetAttr<int64_t>(kernel_node, "n");
+    num_input_ = GetAttr<int64_t>(kernel_node, "N");
     if (num_input_ != input_num) {
       MS_LOG(ERROR) << "Input number is " << num_input_ << " in attr, but got " << input_num << "input.";
       return false;

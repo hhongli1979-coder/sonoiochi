@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,7 @@ const AnfNodePtr ReplaceAddNFusion::Process(const FuncGraphPtr &graph, const Anf
   auto B = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 1);
   MS_EXCEPTION_IF_NULL(A);
   MS_EXCEPTION_IF_NULL(B);
-  int64_t num_input = AnfAlgo::GetNodeAttr<int64_t>(node, "n");
+  int64_t num_input = AnfAlgo::GetNodeAttr<int64_t>(node, "N");
   if (num_input == kAddNInputNum) {
     auto prim = std::make_shared<Primitive>(prim::kPrimAdd->name());
     MS_EXCEPTION_IF_NULL(prim);
