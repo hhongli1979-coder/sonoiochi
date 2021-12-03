@@ -15,7 +15,7 @@
  */
 #include "backend/kernel_compiler/cpu/igammagrada.h"
 #include "runtime/device/cpu/cpu_device_address.h"
-
+#include <limits>
 namespace {
 /**
  * Coefficients for the Lanczos approximation of the gamma function. The
@@ -467,7 +467,7 @@ bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
   BroadcastIterator iter(a_shape, x_shape, output_shape);
   auto shard_igammagrada = [&](size_t start, size_t end) {
-    iter.SetPos(start);  
+    iter.SetPos(start);
     auto cur_output = z_data_addr + start;
     for (size_t i = start; i < end; i++) {
       T *a_index = a_data_addr + iter.GetInputPosA();  // i-th value of input0
