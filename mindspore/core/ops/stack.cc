@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,6 +70,6 @@ AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(StackInfer(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameStack, Stack);
+REGISTER_PRIMITIVE_EVAL_IMPL(Stack,prim::kPrimStack, StackInfer,nullptr,true);
 }  // namespace ops
 }  // namespace mindspore
