@@ -54,24 +54,24 @@ __all__ = [
 
 class EmbeddingOpParallelConfig(_Config):
     r"""
-        EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
+    EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
 
-        Args:
-            data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
-                according to this value. Default 1.
-            model_parallel(int): The model parallel way. The embedding table parameters
-                will be sliced according to the model parallel way. Default: 1.
-            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
-                will be a data parallel style training and model_parallel value will be ignored.  If false, the
-                embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
-                where the n is the model parallel way determinined by this parameter. Default: True
+    Args:
+        data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
+            according to this value. Default 1.
+        model_parallel(int): The model parallel way. The embedding table parameters
+            will be sliced according to the model parallel way. Default: 1.
+        vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
+            will be a data parallel style training and model_parallel value will be ignored.  If false, the
+            embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
+            where the n is the model parallel way determinined by this parameter. Default: True
 
-        Supported Platforms:
-            ``Ascend`` ``GPU``
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
-        Examples:
-            >>> from mindspore.parallel.nn import EmbeddingOpParallelConfig
-            >>> config=EmbeddingOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
+    Examples:
+        >>> from mindspore.parallel.nn import EmbeddingOpParallelConfig
+        >>> config=EmbeddingOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, vocab_emb_dp=True):
@@ -122,25 +122,25 @@ class EmbeddingOpParallelConfig(_Config):
 
 class TransformerRecomputeConfig(_Config):
     r"""
-        TransformerRecomputeConfig for the setting recompute attributes for encoder/decoder layers.
+    TransformerRecomputeConfig for the setting recompute attributes for encoder/decoder layers.
 
-        Args:
-            recompute (bool): Enable recomputation of the transformer block or not. Default: False.
-                parallel_optimizer_comm_recompute (bool): The model parallel way. Default: 1
-            parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
-                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
-                Default: False.
-            mp_comm_recompute (bool): Specifies whether the model parallel communication operators
-                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
-            recompute_slice_activation (bool): Slice the cell output which would remains in memory. Default: False.
+    Args:
+        recompute (bool): Enable recomputation of the transformer block or not. Default: False.
+            parallel_optimizer_comm_recompute (bool): The model parallel way. Default: 1
+        parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
+            introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+            Default: False.
+        mp_comm_recompute (bool): Specifies whether the model parallel communication operators
+            in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+        recompute_slice_activation (bool): Slice the cell output which would remains in memory. Default: False.
 
-        Supported Platforms:
-            ``Ascend`` ``GPU``
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
-        Examples:
-            >>> from mindspore.parallel.nn import TransformerRecomputeConfig
-            >>> config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
-            >>> mp_comm_recompute=True, recompute_slice_activation=True)
+    Examples:
+        >>> from mindspore.parallel.nn import TransformerRecomputeConfig
+        >>> config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+        >>> mp_comm_recompute=True, recompute_slice_activation=True)
     """
 
     def __init__(self, recompute=False, parallel_optimizer_comm_recompute=False,
@@ -196,38 +196,38 @@ _DEFALUT_TRANSFORMER_RECOMPUTE_CONFIG = TransformerRecomputeConfig()
 
 class TransformerOpParallelConfig(_Config):
     r"""
-        TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
-        The parallel configure setting.
+    TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
+    The parallel configure setting.
 
-        Note:
-            Except the recompute argument, other arguments will **not** be effective when the user doesn't set
-            auto_parallel_context to `SEMI_AUTO_PARALLEL` or `AUTO_PARALLEL`.
-            The micro_batch_num must be greater than or equal to pipeline_stage when training.
-            The data_parallel\*model_parallel \*pipeline_stage must be equal or less equal to the device. When setting
-            the pipeline stage and optimizer_shard, the config will overwrite the auto_parallel_context. When given the
-            8 devices and the data_parallel is 1 and model_parallel is 1, the calculation will be repeated on each
-            device.
+    Note:
+        Except the recompute argument, other arguments will **not** be effective when the user doesn't set
+        auto_parallel_context to `SEMI_AUTO_PARALLEL` or `AUTO_PARALLEL`.
+        The micro_batch_num must be greater than or equal to pipeline_stage when training.
+        The data_parallel\*model_parallel \*pipeline_stage must be equal or less equal to the device. When setting
+        the pipeline stage and optimizer_shard, the config will overwrite the auto_parallel_context. When given the
+        8 devices and the data_parallel is 1 and model_parallel is 1, the calculation will be repeated on each
+        device.
 
-       Args:
-            data_parallel (int): The data parallel way. The input data will be sliced for each layer. Default: 1.
-            model_parallel (int): The model parallel way. The parameters of dense layers in MultiheadAttention and
-                FeedForward layer will be sliced according to the model parallel way. Default: 1.
-            pipeline_stage (int): The number of the pipeline stage. Should be a positive value. Default: 1.
-            micro_batch_num (int): The micro size of the batches for the pipeline training. Default: 1.
-            optimizer_shard (bool): Whether to enable optimizer shard. Default False.
-            gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
-            recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
-                the transformer block. Default: The default configuration of TransformerRecomputeConfig.
-            vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
+    Args:
+        data_parallel (int): The data parallel way. The input data will be sliced for each layer. Default: 1.
+        model_parallel (int): The model parallel way. The parameters of dense layers in MultiheadAttention and
+            FeedForward layer will be sliced according to the model parallel way. Default: 1.
+        pipeline_stage (int): The number of the pipeline stage. Should be a positive value. Default: 1.
+        micro_batch_num (int): The micro size of the batches for the pipeline training. Default: 1.
+        optimizer_shard (bool): Whether to enable optimizer shard. Default False.
+        gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
+        recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
+            the transformer block. Default: The default configuration of TransformerRecomputeConfig.
+        vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
 
-        Supported Platforms:
-            ``Ascend`` ``GPU``
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
-        Examples:
-            >>> from mindspore.parallel.nn import TransformerRecomputeConfig
-            >>> recompute_config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
-            >>> mp_comm_recompute=True, recompute_slice_activation=True)
-            >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1, recompute=recompute_config)
+    Examples:
+        >>> from mindspore.parallel.nn import TransformerRecomputeConfig
+        >>> recompute_config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+        >>> mp_comm_recompute=True, recompute_slice_activation=True)
+        >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1, recompute=recompute_config)
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1,
