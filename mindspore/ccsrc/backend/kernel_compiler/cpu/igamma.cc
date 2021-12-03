@@ -432,7 +432,8 @@ void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inputs,
+                                      const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
@@ -514,7 +515,8 @@ void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end
 }
 
 template <typename T>
-bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &outputs) {
 //  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
 //  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
 //  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
