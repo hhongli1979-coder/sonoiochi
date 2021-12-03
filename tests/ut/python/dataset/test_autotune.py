@@ -196,6 +196,7 @@ class TestAutotuneWithProfiler:
         data1 = ds.GeneratorDataset(source, ["data"])
         data1 = data1.shuffle(64)
         data1 = data1.batch(32)
+        data1 = data1.map(lambda x: x, python_multiprocessing=True)
 
         itr = data1.create_dict_iterator(num_epochs=5)
         for _ in range(5):

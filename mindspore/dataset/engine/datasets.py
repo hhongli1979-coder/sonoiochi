@@ -2748,7 +2748,6 @@ class _PythonCallable:
         self.idx = idx
 
         if pool is not None:
-            self.queuemap = {}
             self.arg_q = arg_q
             self.res_q = res_q
             self.next_queue = 0
@@ -2786,14 +2785,8 @@ class _PythonCallable:
         ret = False
         qid = None
         if self.arg_q != []:
-            tid = threading.get_ident()
-            # Need to register each thread to use a different queue to send data to pool
-            if not tid in self.queuemap:
-                qid = self.next_queue
-                self.next_queue = self.next_queue + 1
-                self.queuemap[tid] = qid
-            else:
-                qid = self.queuemap[tid]
+            qid = self.next_queue % len(self.arg_q)
+            self.next_queue = self.next_queue + 1
             self.arg_q[qid].put(args)
 
             # This call will send the tensors along with Python callable index to the process pool.
