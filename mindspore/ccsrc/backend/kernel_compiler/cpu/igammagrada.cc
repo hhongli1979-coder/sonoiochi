@@ -41,7 +41,6 @@ constexpr int64_t kYOneElement = 2;
 }  //namespace
 namespace mindspore {
 namespace kernel {
-
 size_t get_element_num(const std::vector<size_t> &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
@@ -66,9 +65,8 @@ T Lgamma(const T &input) {
    * gamma(x) = pi / (sin(pi * x) * gamma(1 - x))
    */
   bool need_to_reflect = (input < 0.5);
-  T input_after_reflect  = need_to_reflect ? -input : input - 1; //aka z
-
-  T sum = kBaseLanczosCoeff; // aka x
+  T input_after_reflect  = need_to_reflect ? -input : input - 1;
+  T sum = kBaseLanczosCoeff;
   for (int i = 0, end = kLanczosCoefficients.size(); i < end; ++i) {
     T lanczos_coefficient = kLanczosCoefficients[i];
 
@@ -81,7 +79,7 @@ T Lgamma(const T &input) {
   * log(t) = log(kLanczosGamma + 0.5 + z)
   *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
   * */
-  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;//aka t
+  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;
 
   T log_t =
       log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect  / (kLanczosGamma + 0.5));
@@ -156,7 +154,7 @@ T Digamma(const T &input) {
   * digamma(x) = digamma(1 - x) - pi * cot(pi * x)
   */
   bool need_to_reflect = (input < 0.5);
-  T reflected_input = need_to_reflect ? -input : input - 1;//aka z
+  T reflected_input = need_to_reflect ? -input : input - 1;
 
   T num = 0;
   T denom = kBaseLanczosCoeff;
@@ -174,11 +172,11 @@ T Digamma(const T &input) {
   *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
   */
 
-  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + reflected_input;//aka t
+  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + reflected_input;
   T log_t =
       log_lanczos_gamma_plus_one_half + std::log1pf(reflected_input / (kLanczosGamma + 0.5));
 
-  T result = log_t + num / denom - kLanczosGamma / gamma_plus_onehalf_plus_z;//aka y
+  T result = log_t + num / denom - kLanczosGamma / gamma_plus_onehalf_plus_z;
 
   /* We need to be careful how we compute cot(pi * input) below: For
   * near-integral values of `input`, pi * input can lose precision.
