@@ -51,7 +51,7 @@ AbstractBasePtr IgammacInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = IgammacinferType(primitive, input_args);
+  auto infer_type = IgammacInferType(primitive, input_args);
   auto infer_shape = IgammacInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
