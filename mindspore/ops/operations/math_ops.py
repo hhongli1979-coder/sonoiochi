@@ -5591,7 +5591,7 @@ class Trunc(Primitive):
     def __init__(self):
         """Initialize Trunc"""
 
-class  Igamma(Primitive):
+class Igamma(Primitive):
     r"""
     Calculates lower regularized incomplete Gamma function.
     The lower regularized incomplete Gamma function is defined as:
@@ -5637,8 +5637,7 @@ class  Igamma(Primitive):
     def __init__(self):
         """Initialize Igamma"""
 
-
-class  IgammaGradA(Primitive):
+class IgammaGradA(Primitive):
     r"""
     Computes the gradient of igamma(a, x) wrt a.
 
@@ -5671,8 +5670,7 @@ class  IgammaGradA(Primitive):
     def __init__(self):
         """Initialize IgammaGradA"""
 
-
-class  Igammac(Primitive):
+class Igammac(Primitive):
     r"""
    Compute the upper regularized incomplete Gamma function Q(a, x).
 
