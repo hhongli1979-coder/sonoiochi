@@ -241,7 +241,9 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 
   T ans = vals[3];
   T dans_da = vals[6];
-
+  if (a == 0) {
+      MS_EXCEPTION(ValueError) << " input 'a' can't be zero! ";
+  }
   if (mode == VALUE) {
     return (ans * ax) / a;
   }
@@ -276,7 +278,8 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
 
     tmp_var_c += 1;
     tmp_var_y += 1;
-    tmp_var_z += 2;
+    constexpr int TWO = 2;
+    tmp_var_z += TWO;
 
     T yc = tmp_var_y * tmp_var_c;
     T pk = pkm1 * tmp_var_z - pkm2 * yc;
@@ -328,7 +331,8 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
     }
 
     vals[0] = conditional;
-    vals[5] = tmp_var_c;
+    constexpr int FIVE = 5;
+    vals[FIVE] = tmp_var_c;
     if (enabled) {
       vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
               dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
@@ -363,8 +367,8 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
   if (mode == VALUE) {
     return ans * ax;
   }
-
-  dans_da = vals[14];
+  constexpr int FOURTEEN = 14;
+  dans_da = vals[FOURTEEN];
   T dlogax_da = std::log(x) - Digamma<T>(a);
   switch (mode) {
     case DERIVATIVE:
