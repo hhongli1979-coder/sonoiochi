@@ -240,7 +240,9 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 
   T ans = vals[3];
   T dans_da = vals[6];
-
+  if (a == 0) {
+      MS_EXCEPTION(ValueError) << " input 'a' can't be zero! ";
+  }
   if (mode == VALUE) {
     return (ans * ax) / a;
   }
