@@ -79,10 +79,10 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
@@ -121,10 +121,38 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if (format == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
   }
+  // Process attr mapping problems from mindspore to ai_cpu
+  // kernel_size -> ksize
+  // pad_mode -> padding
+  if (format == NHWC) {
+    std::vector<int64_t> ksize_NHWC = {kernel_size[0], kernel_size[2], kernel_size[3], kernel_size[1]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NHWC));
+  } else if (format == NCHW) {
+    std::vector<int64_t> ksize_NCHW = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NCHW));
+  } else {
+    MS_LOG(EXCEPTION) << "data_format for op_AvgPool is invalid.";
+  }
+  if (pad_mode == VALID) {
+    (void)primitive->AddAttr("padding", MakeValue("VALID"));
+  } else if (pad_mode == SAME) {
+    (void)primitive->AddAttr("padding", MakeValue("SAME"));
+  } else {
+    MS_LOG(EXCEPTION) << "pad_mode for op_AvgPool is invalid.";
+  }
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) { return input_args[0]->BuildType(); }
+TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
+    MS_LOG(EXCEPTION) << "nullptr";
+  }
+  auto name = prim->name();
+  const std::set<TypePtr> avgpool_valid_types = {kFloat16, kFloat32, kFloat64};
+  auto input_type = input_args[0]->BuildType();
+  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, valid_types, prim->name());
+  return input_type;
+}
 }  // namespace
 
 AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -132,8 +160,9 @@ AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args)->shape());
+  return std::make_shared<abstract::AbstractTensor>(AvgPoolInferType(primitive, input_args),
+                                                    AvgPoolInferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_C(kNameAvgPool, AvgPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
