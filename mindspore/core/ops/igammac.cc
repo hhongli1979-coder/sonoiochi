@@ -28,12 +28,12 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr IgammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr IgammacInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto a_shapetrack =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
   return std::make_shared<abstract::Shape>(a_shapetrack);
 }
-TypePtr IgammaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr IgammacInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto a_type = input_args[kInputIndex0]->BuildType();
   auto x_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat32};
@@ -41,7 +41,7 @@ TypePtr IgammaInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   return CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_type, valid_types, primitive->name());
 }
 }  // namespace
-AbstractBasePtr IgammaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr IgammacInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -51,10 +51,10 @@ AbstractBasePtr IgammaInfer(const abstract::AnalysisEnginePtr &, const Primitive
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = IgammaInferType(primitive, input_args);
-  auto infer_shape = IgammaInferShape(primitive, input_args);
+  auto infer_type = IgammacinferType(primitive, input_args);
+  auto infer_shape = IgammacInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Igamma, prim::kPrimIgamma, IgammaInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Igammac, prim::kPrimIgammac, IgammacInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
