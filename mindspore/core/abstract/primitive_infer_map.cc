@@ -31,6 +31,7 @@
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
 #include "ops/reduce_sum.h"
+#include "ops/sparse_reduce_sum.h"
 #include "abstract/abstract_function.h"
 #include "abstract/infer_functions.h"
 #include "utils/ms_context.h"
@@ -48,6 +49,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kReduceSum = prim::kPrimReduceSum->name();
+  static const auto &kSparseReduceSum = prim::kPrimSparseReduceSum->name();
   static const auto &kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
   static const auto &kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
   static const auto &kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
@@ -69,6 +71,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kUnsortedSegmentMax, ShapeVec{2}},
                                                         {kGather, ShapeVec{2}},
                                                         {kGatherV2, ShapeVec{2}},
+                                                        {kSparseReduceSum, ShapeVec{0, 1, 2, 3}},
                                                         {kDynamicShape, ShapeVec{0}},
                                                         {kRange, ShapeVec{0, 1, 2}},
                                                         {kConv2DBackpropFilter, ShapeVec{2}},
