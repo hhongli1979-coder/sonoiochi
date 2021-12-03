@@ -17,6 +17,7 @@
 
 from mindspore.common import dtype as mstype
 import numpy as np
+from mindspore.nn.layer import math
 from .. import functional as F
 from .. import operations as P
 from .._grad.grad_base import bprop_getters
@@ -25,9 +26,8 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..primitive import constexpr
 from ..functional import broadcast_gradient_args
-from mindspore.nn.layer import math
-transpose = P.Transpose()
 
+transpose = P.Transpose()
 
 @constexpr
 def _generate_perm(x_dim):
@@ -176,7 +176,7 @@ def get_bprop_igamma(self):
         ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
-        if ra != () and rx!= ():
+        if ra != () or rx!= () :
             return (reshape_(reduce_sum_(partial_a * dout, ra), sa),
                 reshape_(reduce_sum_(partial_x * dout, rx), sx))
         else:
