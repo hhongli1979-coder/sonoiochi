@@ -24,7 +24,7 @@ from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..primitive import constexpr
-
+from ..functional import broadcast_gradient_args
 
 transpose = P.Transpose()
 
@@ -164,14 +164,12 @@ def get_bprop_ger(self):
 def get_bprop_igamma(self):
     """Grad definition for `Igamma` operation."""
     shape_ = P.Shape()
-    # broadcast_gradient_args_ = F.broadcast_gradient_args()
     igammagrada = P.IgammaGradA()
     lgamma = math.LGamma()
     log_ = P.Log()
     exp_ = P.Exp()
     reshape_ = P.Reshape()
     reduce_sum_ = P.ReduceSum()
-    broadcast_gradient_args = _inner_ops.DynamicBroadcastGradientArgs()
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
@@ -179,7 +177,7 @@ def get_bprop_igamma(self):
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
         if ra != () and rx!= ():
-            return (reshape_(reduce_sum_(partial_a * dout, ra)), sa),
+            return (reshape_(reduce_sum_(partial_a * dout, ra), sa),
                 reshape_(reduce_sum_(partial_x * dout, rx), sx))
         else:
             return (reshape_(partial_a * dout, sa),
