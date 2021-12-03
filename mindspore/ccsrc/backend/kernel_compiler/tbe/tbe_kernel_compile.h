@@ -124,7 +124,7 @@ class TbeKernelCompileManager {
   JsonNameMap GetAllSuccessFusion();
   void GenKernelMod(const std::vector<CNodePtr> &anf_nodes);
   void DistributeCompileTask(const std::vector<CNodePtr> &anf_nodes, const std::string &job_type);
-  bool TbeOpGeneralizeWithRegisterFunc(const CNodePtr &node, OpGeneralizedInfo &info);
+  std::string TbeOpGeneralizeWithRegisterFunc(const CNodePtr &node, OpGeneralizedInfo &info);
   bool TbeOpGeneralizeWithDefaultRule(const CNodePtr &node, OpGeneralizedInfo &info);
 
   // init flag
