@@ -50,9 +50,6 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   return size;
 }
 }  // namespace
-
-
-
 /** Compute the Lgamma function using Lanczos' approximation from "A Precision
  * Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
  * series B. Vol. 1:
