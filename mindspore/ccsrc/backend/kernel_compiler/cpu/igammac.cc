@@ -377,8 +377,6 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
   }
 }
 
-
-
 template <typename T>
 T IgammacSingle(const T &a, const T &x) {
   T out_of_range = (x <= 0) || (a <= 0);
