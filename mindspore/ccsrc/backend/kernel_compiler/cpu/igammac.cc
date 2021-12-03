@@ -45,7 +45,7 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   }
   return size;
 }
-}  //namespace
+}  // namespace
 namespace mindspore {
 namespace kernel {
 /** Compute the Lgamma function using Lanczos' approximation from "A Precision
@@ -137,7 +137,7 @@ T Lgamma(const T &input) {
   T result = need_to_reflect ? reflection : log_y;
 
   return std::isinf(input) ? std::numeric_limits<T>::infinity() : result;
-};
+}
 
 /* Compute the Digamma function using Lanczos' approximation from "A Precision
 * Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
@@ -194,10 +194,10 @@ T Digamma(const T &input) {
   return (input < 0 && input == std::floor(input))
              ? std::numeric_limits<T>::quiet_NaN()
              : real_result;
-};
+}
 
 template <typename T>
-void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
+void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0]) {
     T enabled = vals[0];
     T r = vals[1];
@@ -255,7 +255,7 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 }
 
 template <typename T>
-void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
+void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0] && vals[5] < 2000) {
     T enabled = vals[0];
     T ans = vals[1];
@@ -330,7 +330,7 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
     vals[0] = conditional;
     constexpr int FIVE = 5;
     vals[FIVE] = tmp_var_c;
-    if (enabled){
+    if (enabled) {
       vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
               dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
     }
@@ -397,7 +397,6 @@ T IgammacSingle(const T &a, const T &x) {
                ? std::numeric_limits<T>::quiet_NaN()
                : output;
   output = std::isinf(x) && x > 0 && a > 0 ? 0 : output;
-
   return output;
 }
 
