@@ -49,7 +49,7 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   }
   return size;
 }
-}  //namespace
+}  // namespace
 
 
 
@@ -141,7 +141,7 @@ T Lgamma(const T &input) {
   T result = need_to_reflect ? reflection : log_y;
 
   return std::isinf(input) ? std::numeric_limits<T>::infinity() : result;
-};
+}
 
 /* Compute the Digamma function using Lanczos' approximation from "A Precision
 * Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
@@ -198,10 +198,10 @@ T Digamma(const T &input) {
   return (input < 0 && input == std::floor(input))
              ? std::numeric_limits<T>::quiet_NaN()
              : real_result;
-};
+}
 
 template <typename T>
-void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
+void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0]) {
     T enabled = vals[0];
     T r = vals[1];
@@ -261,7 +261,7 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 }
 
 template <typename T>
-void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
+void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
   while (vals[0] && vals[5] < 2000) {
     T enabled = vals[0];
     T ans = vals[1];
@@ -336,7 +336,7 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
     vals[0] = conditional;
     constexpr int FIVE = 5;
     vals[FIVE] = tmp_var_c;
-    if (enabled){
+    if (enabled) {
       vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
               dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
     }
@@ -363,9 +363,7 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
   T dans_da = (dpkm1_da - ans * dqkm1_da) / qkm1;
   std::vector<T> vals = {enabled, ans, t, y, z, c, pkm1, qkm1, pkm2, qkm2,
                          dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da};
-
   IgammacCFLoop<T>(vals, mode);
-
   ans = vals[1];
   if (mode == VALUE) {
     return ans * ax;
@@ -380,7 +378,6 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
       return -(dans_da + ans * dlogax_da) * x;
   }
 }
-
 template <typename T>
 T IgammaSingle(const T &a, const T &x) {
   if (!std::isinf(a) && (a > 0) && std::isinf(x) && x > 0) {
@@ -403,11 +400,9 @@ T IgammaSingle(const T &a, const T &x) {
                                    ax, x, a, enabled && use_igammac, VALUE)
                          : IgammaSeries<T>(ax, x, a,
                                            (enabled && !(use_igammac)), VALUE);
-
   output = (domain_error || is_nan || std::isnan(output))
                ? std::numeric_limits<double>::quiet_NaN()
                : output;
-
   output = x_is_zero ? 0 : output;
   return output;
 }
@@ -418,7 +413,6 @@ void Igamma(T *a, T *x, T *output, int size) {
     *(output + i) = IgammaSingle<T>(*(a + i), *(x + i));
   }
 }
-
 
 template <typename T>
 void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
@@ -516,9 +510,6 @@ void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end
 template <typename T>
 bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &outputs) {
-//  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-//  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
-//  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
   auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
   auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
   auto out0 = reinterpret_cast<T *>(outputs[0]->addr);
