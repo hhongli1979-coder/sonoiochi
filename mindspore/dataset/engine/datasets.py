@@ -3745,7 +3745,8 @@ class OmniglotDataset(MappableDataset):
             (default=None, expected order behavior shown in the table).
         sampler (Sampler, optional): Object used to choose samples from the
             dataset (default=None, expected order behavior shown in the table).
-        background(bool,optional):Use the background dataset or the evaluation dataset(default=True)
+        background(bool, optional): Use the background dataset or the evaluation dataset
+            (default=True, will use the background dataset).
         decode (bool, optional): Decode the images after reading (default=False).
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, 'num_samples' reflects
@@ -3772,7 +3773,7 @@ class OmniglotDataset(MappableDataset):
 
     About Omniglot dataset:
 
-    The Omniglot data set is designed for developing more human-like learning algorithms. Omniglot is a large dataset
+    The Omniglot dataset is designed for developing more human-like learning algorithms. Omniglot is a large dataset
     of hand-written characters with 1623 characters and 20 examples for each character. These characters are collected
     based upon 50 alphabets from different countries. It contains both images and strokes data. Stroke data are
     coordinates with time in milliseconds.
