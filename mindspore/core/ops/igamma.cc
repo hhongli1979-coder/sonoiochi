@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr IgammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto a_shapetrack = 
+  auto a_shapetrack =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
   return std::make_shared<abstract::Shape>(a_shapetrack);
 }
