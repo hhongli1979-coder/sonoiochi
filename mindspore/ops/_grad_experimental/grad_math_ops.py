@@ -25,7 +25,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..primitive import constexpr
 from ..functional import broadcast_gradient_args
-
+from mindspore.nn.layer import math
 transpose = P.Transpose()
 
 
