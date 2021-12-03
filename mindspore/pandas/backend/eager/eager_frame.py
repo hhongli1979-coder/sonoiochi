@@ -99,10 +99,10 @@ class EagerFrame(BaseFrame):
             An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
         """
 
-        output_partitions = ops.axis_partition(self.partitions, axis=axis, apply_func=func)
-        if isinstance(output_partitions[0][0].data, pandas.Series):
-            return pandas.concat([part.data for part in output_partitions.flatten()])
-
+        axis_partitions = ops.axis_partition(self.partitions, axis=axis, apply_func=func)
+        if isinstance(axis_partitions[0][0].data, pandas.Series):
+            return pandas.concat([part.data for part in axis_partitions.flatten()])
+        output_partitions = ops.repartition(axis_partitions, mpd.config.partition_shape)
         result = EagerFrame(output_partitions)
         return result
 

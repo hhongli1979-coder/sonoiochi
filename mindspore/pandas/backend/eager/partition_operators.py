@@ -29,22 +29,22 @@ def repartition(partitions, output_shape):
         df_data = df.iloc[i : i + part_row_size, j : j + part_col_size].copy()
         return Partition(df_data, (p, q), len(df_data), len(df_data.columns))
 
-    if input_shape == (1,1):
-        df = partitions[0,0].get()
-        part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
-        part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
-        output_partitions = np.array(
-            [
-                [slice_task(df, i, j, part_row_size, part_col_size, p, q)
-                    for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
-                ]
-                for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0]))
-            ]
-        )
-        return output_partitions
+    if input_shape == (1, 1):
+        df = partitions[0, 0].get()
     else:
-        print('Repartition not supported')
-        return None
+        df = to_pandas(partitions)
+    part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
+    part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
+    output_partitions = np.array(
+        [
+            [slice_task(df, i, j, part_row_size, part_col_size, p, q)
+                for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
+            ]
+            for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0]))
+        ]
+    )
+    return output_partitions
+
 
 def to_pandas(partitions):
     row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]

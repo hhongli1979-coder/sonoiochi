@@ -139,29 +139,20 @@ class QueryCompiler:
         how = kwargs.get('how')
         left_on = kwargs.get('left_on')
 
-        def sort_result(backend_frame, order='lex'):
+        def sort_result_inner(backend_frame):
             pandas_frame = backend_frame.to_pandas()
-
-            if order == 'lex':
-                pandas_frame.sort_values(
-                    ignore_index=True,
-                    kind="mergesort",
-                    by=left_on,
-                    inplace=True
-                )
-            elif order == 'inner':
-                # TODO: Directly call left.loc when our Indexing module is ready
-                key = left.backend_frame.to_pandas().loc[:, left_on]
-                key.drop_duplicates(inplace=True)
-                key.reset_index(inplace=True, drop=True)
-                lkey = {v: k for k, v in key.to_dict().items()}
-                pandas_frame.sort_values(
-                    ignore_index=True,
-                    kind="mergesort",
-                    by=left_on,
-                    inplace=True,
-                    key=lambda x: x.map(lkey)
-                )
+            # TODO: Directly call left.loc when our Indexing module is ready
+            key = left.backend_frame.to_pandas().loc[:, left_on]
+            key.drop_duplicates(inplace=True)
+            key.reset_index(inplace=True, drop=True)
+            lkey = {v: k for k, v in key.to_dict().items()}
+            pandas_frame.sort_values(
+                ignore_index=True,
+                kind="mergesort",
+                by=left_on,
+                inplace=True,
+                key=lambda x: x.map(lkey)
+            )
             return pandas_frame
 
         if left_index or right_index or how in ['outer', 'cross']:
@@ -178,10 +169,15 @@ class QueryCompiler:
             frame = right.backend_frame.apply_on_axis(apply_func, axis=1)
 
         if sort:
-            pandas_frame = sort_result(frame)
+            pandas_frame = frame.sort_values(
+                ignore_index=True,
+                kind="mergesort",
+                by=left_on,
+                inplace=True
+            )
         else:
             if how == 'inner':
-                pandas_frame = sort_result(frame, order='inner')
+                pandas_frame = sort_result_inner(frame)
             else:
                 pandas_frame = frame.to_pandas()
                 pandas_frame.reset_index(inplace=True, drop=True)
@@ -195,16 +191,16 @@ class QueryCompiler:
 
     @classmethod
     def default_to_pandas(cls, df, df_method, *args, **kwargs):
-        """Default the API call to pandas
+        """Default the API call to pandas.
         Args:
-            df: mindspore.pandas.DataFrame
-            df_method: callable, the API that is called
-            args: tuple, parameters passed to df_method
-            kwargs: dict, keyword parameters passed to df_method
+            df: mindspore.pandas.DataFrame.
+            df_method: callable, the API that is called.
+            args: tuple, parameters passed to df_method.
+            kwargs: dict, keyword parameters passed to df_method.
         Returns:
-            result: mindspore.pandas.DataFrame
+            result: mindspore.pandas.DataFrame.
         Raises:
-            AttributeError: when there is no corresponding API found in pandas
+            AttributeError: when there is no corresponding API found in pandas.
         """
         pandas_df = df.backend_frame.to_pandas()
         func_name = getattr(df_method, "__name__", str(df_method))
@@ -248,16 +244,20 @@ class QueryCompiler:
 
     @classmethod
     def _validate_and_get_func(cls, func):
-        """Validate func type and get function reference if a string is given"""
+        """Validate func type and get function reference if a string is given.
+        Args:
+            func: the function passed by the user.
+        Returns:
+            func: [callable], validated functions.
+        Raises:
+            TypeError: when the type of func is not valid.
+        """
         if isinstance(func, str):
             return cls._validate_string_func(func)
-
         elif isinstance(func, list):
             return cls._validate_list_func(func)
-
         elif callable(func):
             return func
-
         else:
             raise TypeError(f"function type {type(func)} not supported")
 
