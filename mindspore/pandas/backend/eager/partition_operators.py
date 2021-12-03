@@ -180,6 +180,9 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
     Return:
         output_partitions: a numpy array of partitions
     """
+
+    keys_partitions = axis_partition(keys_partitions, axis^1)
+
     if axis == 0:
         output_partitions = np.array(
             [

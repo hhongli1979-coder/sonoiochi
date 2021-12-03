@@ -191,7 +191,7 @@ class DataFrame(object):
             group_keys=group_keys,
             squeeze=squeeze,
             observed=observed,
-            dropna=dropna,
+            dropna=dropna
         )
 
 
