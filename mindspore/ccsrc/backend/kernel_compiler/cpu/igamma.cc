@@ -69,9 +69,8 @@ T Lgamma(const T &input) {
    * gamma(x) = pi / (sin(pi * x) * gamma(1 - x))
    */
   bool need_to_reflect = (input < 0.5);
-  T input_after_reflect  = need_to_reflect ? -input : input - 1; //aka z
-
-  T sum = kBaseLanczosCoeff; // aka x
+  T input_after_reflect  = need_to_reflect ? -input : input - 1;
+  T sum = kBaseLanczosCoeff;
   for (int i = 0, end = kLanczosCoefficients.size(); i < end; ++i) {
     T lanczos_coefficient = kLanczosCoefficients[i];
 
@@ -84,8 +83,7 @@ T Lgamma(const T &input) {
   * log(t) = log(kLanczosGamma + 0.5 + z)
   *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
   * */
-  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;//aka t
-
+  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;
   T log_t =
       log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect  / (kLanczosGamma + 0.5));
 
@@ -159,7 +157,7 @@ T Digamma(const T &input) {
   * digamma(x) = digamma(1 - x) - pi * cot(pi * x)
   */
   bool need_to_reflect = (input < 0.5);
-  T reflected_input = need_to_reflect ? -input : input - 1;//aka z
+  T reflected_input = need_to_reflect ? -input : input - 1;
 
   T num = 0;
   T denom = kBaseLanczosCoeff;
@@ -177,11 +175,11 @@ T Digamma(const T &input) {
   *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
   */
 
-  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + reflected_input;//aka t
+  T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + reflected_input;
   T log_t =
       log_lanczos_gamma_plus_one_half + std::log1pf(reflected_input / (kLanczosGamma + 0.5));
 
-  T result = log_t + num / denom - kLanczosGamma / gamma_plus_onehalf_plus_z;//aka y
+  T result = log_t + num / denom - kLanczosGamma / gamma_plus_onehalf_plus_z;
 
   /* We need to be careful how we compute cot(pi * input) below: For
   * near-integral values of `input`, pi * input can lose precision.
@@ -246,7 +244,9 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
 
   T ans = vals[3];
   T dans_da = vals[6];
-
+  if (a == 0) {
+      printf(" a = 0")
+  }
   if (mode == VALUE) {
     return (ans * ax) / a;
   }
@@ -281,7 +281,8 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
 
     tmp_var_c += 1;
     tmp_var_y += 1;
-    tmp_var_z += 2;
+    constexpr int TWO = 2;
+    tmp_var_z += TWO;
 
     T yc = tmp_var_y * tmp_var_c;
     T pk = pkm1 * tmp_var_z - pkm2 * yc;
@@ -333,7 +334,8 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
     }
 
     vals[0] = conditional;
-    vals[5] = tmp_var_c;
+    constexpr int FIVE = 5;
+    vals[FIVE] = tmp_var_c;
     if (enabled){
       vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
               dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
@@ -368,8 +370,8 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
   if (mode == VALUE) {
     return ans * ax;
   }
-
-  dans_da = vals[14];
+  constexpr int FOURTEEN = 14;
+  dans_da = vals[FOURTEEN];
   T dlogax_da = std::log(x) - Digamma<T>(a);
   switch (mode) {
     case DERIVATIVE:
@@ -437,9 +439,6 @@ bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inp
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
-//  auto a_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-//  auto x_shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 1);
-//  auto z_shape = AnfAlgo::GetOutputDeviceShape(node_wpt_, 0);
   int64_t data_num = get_element_num(z_shape);
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
   BroadcastIterator iter(a_shape, x_shape, output_shape);
