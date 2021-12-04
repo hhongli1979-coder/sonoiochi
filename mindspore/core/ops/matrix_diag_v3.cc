@@ -102,7 +102,7 @@ const std::vector<AbstractBasePtr> &input_args) {
         int64_t num_diags = k_val[1] - k_val[0] + 1;
         CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, 2, prim_name);
         if(x_shape[rank - 2] != num_diags){
-          MS_EXCEPTION(ValueError) << "For " << prim_name <<", The input x[-2] doesn't match with k value.";
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", The input x_shape[-2] doesn't match with k value.";
         }
         min_num_rows = max_diag_len - std::min(k_val[1], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
@@ -147,12 +147,12 @@ const std::vector<AbstractBasePtr> &input_args) {
     std::vector<int64_t> out_shape;
     std::vector<int64_t> infer_shape_min;
     std::vector<int64_t> infer_shape_max;
-    for (size_t i = 0; i < rank + 1; i++) {
+    for (size_t i = 0; i < rank; i++) {
       infer_shape_min.push_back(0);
     }
     (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
     (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-
+    infer_shape_min.push_back(-2);
     out_shape.push_back(-1);
     out_shape.push_back(-1);
     out_shape.push_back(-2);
