@@ -109,7 +109,6 @@ REGISTER(ArgMaxWithValueInfo);
 REGISTER(ArgMinWithValueInfo);
 REGISTER(ReduceMeanInfo);
 REGISTER(ReduceSumInfo);
-REGISTER(MatrixDiagPartV3Info);
 REGISTER(ReduceMinInfo);
 REGISTER(TransposeInfo);
 REGISTER(PReLUInfo);
