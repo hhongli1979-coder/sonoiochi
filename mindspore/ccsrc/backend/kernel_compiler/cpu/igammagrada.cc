@@ -329,7 +329,8 @@ void IgammaGradACPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                     const std::vector<kernel::AddressPtr> &,
                                      const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
