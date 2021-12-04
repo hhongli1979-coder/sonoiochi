@@ -1746,6 +1746,11 @@ test_case_math_ops = [
         'desc_inputs': (Tensor(np.array([0, 1, 2]).astype(np.int32)),
                         Tensor(np.array([[0.5, 1.0, 1.5], [1.0, 1.5, 2.0], [2.0, 2.5, 3.0]]).astype(np.float32))),
         'desc_bprop': [Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))]}),
+    ('Bucketize', {
+        'block': P.Bucketize(boundaries=[1., 3., 5., 7., 9.]),
+        'desc_inputs': [Tensor(np.array([[-1, 6, 8], [3, 6, 9]]).astype(np.float))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [

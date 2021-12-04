@@ -396,6 +396,40 @@ class AssignSub(PrimitiveWithInfer):
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value
 
+class Bucketize(Primitive):
+    """
+    Bucketizes 'input' based on 'boundaries'.
+
+    Inputs:
+        - **input** (Tensor) - Must be one of the following types: int32, int64, float32, float64.
+        - **boundaries** (list_float) - A sorted list of floats gives the boundary of the buckets.
+
+    Outputs:
+        A new tensor with the same size as input and type int32.
+
+    Raises:
+        TypeError: If `boundaries` is not a list.
+        TypeError: If dtype of `input` is not one of following types: int32, int64, float32, float64
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[3, 6, 9], [3, 6, 9]]).astype(np.int32))
+        >>> boundaries = Tensor([1, 3, 5, 7, 9]).astype(np.float32))
+        >>> output = op.bucketize(input, boundaries)
+        >>> print(output)
+        [[2, 3, 5],
+         [2, 3, 5]]
+    """
+
+    @prim_attr_register
+    def __init__(self, boundaries):
+        """Initialize Bucketize"""
+        validator.check_value_type("boundaries", boundaries, [list], self.name)
+        for index, one_boundaries in enumerate(boundaries):
+            validator.check_value_type('boundaries[%d]' % index, one_boundaries, [float], self.name)
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 class _Reduce(PrimitiveWithInfer):
     """
