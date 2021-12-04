@@ -153,7 +153,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       out_shape.push_back(col_val);
       infer_shape_max.push_back(row_val);
       infer_shape_max.push_back(col_val);
-      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+      return std::make_shared<abstract::Shape>(out_shape);
     }
 
     std::vector<int64_t> out_shape;
