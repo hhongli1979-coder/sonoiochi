@@ -324,6 +324,40 @@ class AssignAdd(Primitive):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['ref'])
         self.add_prim_attr('side_effect_mem', True)
 
+class Bucketize(Primitive):
+    """
+    Bucketizes 'input' based on 'boundaries'.
+
+    Inputs:
+        - **input** (Tensor) - Must be one of the following types: int32, int64, float32, float64.
+        - **boundaries** (list_float) - A sorted list of floats gives the boundary of the buckets.
+
+    Outputs:
+        A new tensor with the same size as input and type int32.
+
+    Raises:
+        TypeError: If `boundaries` is not a list.
+        TypeError: If dtype of `input` is not one of following types: int32, int64, float32, float64
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[3, 6, 9], [3, 6, 9]]).astype(np.int32))
+        >>> boundaries = Tensor([1, 3, 5, 7, 9]).astype(np.float32))
+        >>> output = op.bucketize(input, boundaries)
+        >>> print(output)
+        [[2, 3, 5],
+         [2, 3, 5]]
+    """
+
+    @prim_attr_register
+    def __init__(self, boundaries):
+        """Initialize Bucketize"""
+        validator.check_value_type("boundaries", boundaries, [list], self.name)
+        for index, one_boundaries in enumerate(boundaries):
+            validator.check_value_type('boundaries[%d]' % index, one_boundaries, [float], self.name)
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 class AssignSub(PrimitiveWithInfer):
     """
@@ -480,11 +514,10 @@ class _Reduce(PrimitiveWithInfer):
             if np_reduce_func is not None:
                 value = input_x['value'].asnumpy()
                 if isinstance(axis_v, int):
-                    pass
-                elif axis_v:
-                    axis_v = tuple(set(axis_v))
-                else:
-                    axis_v = tuple(range(len(input_x['shape'])))
+                    axis_v = (axis_v,)
+                elif not axis_v:
+                    axis_v = [i for i in range(len(input_x['shape']))]
+                    axis_v = tuple(axis_v)
                 value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
                 value = np.array(value)
                 value = Tensor(value)
@@ -973,7 +1006,7 @@ class ReduceProd(_Reduce):
         ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -3200,7 +3233,7 @@ class Xlogy(_MathBinaryOp):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
 
 
-class Acosh(Primitive):
+class Acosh(PrimitiveWithInfer):
     r"""
     Computes inverse hyperbolic cosine of the inputs element-wise.
 
@@ -3221,7 +3254,6 @@ class Acosh(Primitive):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3240,7 +3272,13 @@ class Acosh(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Acosh"""
-        self.init_prim_io_names(inputs=['x'], outputs='output')
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
+        return x_dtype
 
 
 class Cosh(PrimitiveWithInfer):
@@ -4984,7 +5022,7 @@ class BitwiseXor(_BitwiseBinaryOp):
     """
 
 
-class BesselI0e(Primitive):
+class BesselI0e(PrimitiveWithInfer):
     r"""
     Computes BesselI0e of input element-wise.
 
@@ -5005,7 +5043,6 @@ class BesselI0e(Primitive):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend``
@@ -5021,10 +5058,16 @@ class BesselI0e(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselI0e"""
-        self.init_prim_io_names(inputs=['x'], outputs='output')
+
+    def infer_shape(self, x):
+        return x
+
+    def infer_dtype(self, x):
+        validator.check_tensor_dtype_valid('x', x, mstype.number_type, self.name)
+        return x
 
 
-class BesselI1e(Primitive):
+class BesselI1e(PrimitiveWithInfer):
     r"""
     Computes BesselI1e of input element-wise.
 
@@ -5045,7 +5088,6 @@ class BesselI1e(Primitive):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend``
@@ -5061,8 +5103,13 @@ class BesselI1e(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselI1e"""
-        self.init_prim_io_names(inputs=['x'], outputs='output')
 
+    def infer_shape(self, x):
+        return x
+
+    def infer_dtype(self, x):
+        validator.check_tensor_dtype_valid('x', x, mstype.number_type, self.name)
+        return x
 
 
 class Inv(PrimitiveWithInfer):
