@@ -142,7 +142,7 @@ def check_offload_map(operations, output_columns):
     non_offload_ops = []
     invalid_ops = []
     for op in offloadable_ops:
-        if offloadable_ops[op] is not True:
+        if not offloadable_ops[op]:
             offload = False
             invalid_ops.append(op)
     if not offload:
@@ -4630,7 +4630,7 @@ class SamplerFn:
         self.check_interval = 300  # the interval of check queue's size
 
         # Event for end of epoch
-        if multi_process is True:
+        if multi_process:
             try:
                 self.eof = multiprocessing.Event()
             except Exception:
@@ -4648,7 +4648,7 @@ class SamplerFn:
         if multi_process and get_enable_shared_mem():
             _check_shm_usage(num_worker, queue_size, max_rowsize)
         for _ in range(num_worker):
-            if multi_process is True:
+            if multi_process:
                 try:
                     worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size)
                 except Exception:
@@ -4665,7 +4665,7 @@ class SamplerFn:
                 worker = _GeneratorWorkerMt(dataset, self.eof)
                 worker.daemon = True
             self.workers.append(worker)
-        if multi_process is True and platform.system().lower() != 'windows':
+        if multi_process and platform.system().lower() != 'windows':
             self.eot = threading.Event()
             self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.pids))
             self.watch_dog.daemon = True
@@ -4693,7 +4693,7 @@ class SamplerFn:
             if self.eof.is_set():
                 self._stop_subprocess()
                 return
-            if self.multi_process is True and not psutil.pid_exists(self.workers[i % self.num_worker].pid):
+            if self.multi_process and not psutil.pid_exists(self.workers[i % self.num_worker].pid):
                 self._stop_subprocess()
                 return
             # Fetch result and put index
@@ -4727,7 +4727,7 @@ class SamplerFn:
 
     def _stop_subprocess(self):
         # Only the main process can call join
-        if self.need_join is True and self.ppid == os.getpid():
+        if self.need_join and self.ppid == os.getpid():
             self.eof.set()
             self.need_join = False
             for w in self.workers:
@@ -6877,7 +6877,7 @@ class _Flowers102Dataset:
         if not os.path.exists(image_path):
             raise RuntimeError("Can not find image file: " + image_path)
 
-        if self.decode is True:
+        if self.decode:
             image = np.asarray(Image.open(image_path).convert("RGB"))
         else:
             image = np.fromfile(image_path, dtype=np.uint8)
@@ -6889,7 +6889,7 @@ class _Flowers102Dataset:
                 os.path.join(self.dataset_dir, "segmim", "segmim_" + str(self.indices[index]).zfill(5) + ".jpg")
             if not os.path.exists(segmentation_path):
                 raise RuntimeError("Can not find segmentation file: " + segmentation_path)
-            if self.decode is True:
+            if self.decode:
                 segmentation = np.asarray(Image.open(segmentation_path).convert("RGB"))
             else:
                 segmentation = np.fromfile(segmentation_path, dtype=np.uint8)
