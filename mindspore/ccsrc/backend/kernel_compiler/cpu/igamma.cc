@@ -116,7 +116,7 @@ T Digamma(const T &input) {
 }
 
 template <typename T>
-void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
+void IgammaSeriesLoop(const std::vector<T> &vals, const int &mode) {
   while (vals[0]) {
     T enabled = vals[0];
     T r = vals[1];
@@ -170,7 +170,7 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled, const int 
 }
 
 template <typename T>
-void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
+void IgammacCFLoop(const std::vector<T> &vals, const int &mode) {
   while (vals[0] && vals[5] < 2000) {
     T enabled = vals[0];
     T ans = vals[1];
