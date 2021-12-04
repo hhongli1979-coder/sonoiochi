@@ -5655,7 +5655,7 @@ class IgammaGradA(Primitive):
                    or if x has different dtype with a.
 
     Supported Platforms:
-        ``CPU`` 
+        ``CPU``
 
     Examples:
         >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
@@ -5665,7 +5665,7 @@ class IgammaGradA(Primitive):
         >>> print (output)
         [-0.29400462 -0.20153049 -0.13028386 -0.08352189]
     """
-    
+
     @prim_attr_register
     def __init__(self):
         """Initialize IgammaGradA"""
@@ -5700,7 +5700,7 @@ class Igammac(Primitive):
                    or if x has different dtype with a.
 
     Supported Platforms:
-        ``CPU`` 
+        ``CPU``
 
     Examples:
         >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
@@ -5710,7 +5710,7 @@ class Igammac(Primitive):
         >>> print (output)
         [0.40600586 0.6472318  0.78513026 0.8666282 ]
     """
-    
+
     @prim_attr_register
     def __init__(self):
         """Initialize Igammac"""
