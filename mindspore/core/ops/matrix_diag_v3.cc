@@ -162,7 +162,7 @@ const std::vector<AbstractBasePtr> &input_args) {
 
     out_shape.push_back(-2);
 
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::Shape>(out_shape);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
 }
