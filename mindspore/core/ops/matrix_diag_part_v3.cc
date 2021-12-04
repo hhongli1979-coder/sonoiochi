@@ -60,7 +60,10 @@ const std::vector<AbstractBasePtr> &input_args) {
       CheckAndConvertUtils::CheckInRange<int64_t>("k_size", SizeToLong(k_val_size), kIncludeBoth, {1, 2}, prim_name);
 
       std::vector<int64_t> out_shape;
+      std::vector<int64_t> infer_shape_min;
+      std::vector<int64_t> infer_shape_max;
       (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+      (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
 
       int64_t max_diag_len = 0;
 
@@ -69,6 +72,10 @@ const std::vector<AbstractBasePtr> &input_args) {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         max_diag_len = std::min(row + std::min(k_val[0], 0), col + std::min(-k_val[0], 0));
         out_shape.push_back(max_diag_len);
+        infer_shape_max.push_back(max_diag_len);
+        for (size_t i = 0; i < rank - 1; i++) {
+          infer_shape_min.push_back(0);
+        }
       } else {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row, col}, prim_name);
@@ -78,8 +85,15 @@ const std::vector<AbstractBasePtr> &input_args) {
         max_diag_len = std::min(row + std::min(k_val[1], 0), col + std::min(-k_val[0], 0));
         out_shape.push_back(k_val[1]-k_val[0]+1);
         out_shape.push_back(max_diag_len);
+        infer_shape_max.push_back(k_val[1]-k_val[0]+1);
+        infer_shape_max.push_back(max_diag_len);
+        for (size_t i = 0; i < rank; i++) {
+          infer_shape_min.push_back(0);
+        }
       }
-      return std::make_shared<abstract::Shape>(out_shape);
+
+
+      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
     }
     ShapeVector out_shape = {-2};
     ShapeVector infer_shape_min = {0};
