@@ -158,11 +158,6 @@ const std::vector<AbstractBasePtr> &input_args) {
     std::vector<int64_t> infer_shape_min = {};
     std::vector<int64_t> infer_shape_max = {};
 
-    auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("x", input_args, 0);
-    auto input_min_shape = shape_ptr->min_shape();
-    auto input_max_shape = shape_ptr->max_shape();
-    infer_shape_min = input_min_shape;
-    infer_shape_max = input_max_shape;
 
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
