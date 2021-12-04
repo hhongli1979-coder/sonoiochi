@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/cpu/slice_cpu_kernel.h"
+#include <complex>
 #include <algorithm>
 #include <unordered_map>
 #include "common/thread_pool.h"
@@ -42,9 +43,19 @@ void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   cnode_ptr_ = kernel_node;
   static const std::unordered_map<TypeId, int> type_size_map = {{kNumberTypeBool, sizeof(bool)},
-                                                                {kNumberTypeInt32, sizeof(int)},
+                                                                {kNumberTypeInt8, sizeof(int8_t)},
+                                                                {kNumberTypeInt16, sizeof(int16_t)},
+                                                                {kNumberTypeInt32, sizeof(int32_t)},
+                                                                {kNumberTypeInt64, sizeof(int64_t)},
+                                                                {kNumberTypeUInt8, sizeof(uint8_t)},
+                                                                {kNumberTypeUInt16, sizeof(uint16_t)},
+                                                                {kNumberTypeUInt32, sizeof(uint32_t)},
+                                                                {kNumberTypeUInt64, sizeof(uint64_t)},
                                                                 {kNumberTypeFloat32, sizeof(float)},
-                                                                {kNumberTypeFloat64, sizeof(double)}};
+                                                                {kNumberTypeFloat64, sizeof(double)},
+                                                                {kNumberTypeFloat16, sizeof(float16)},
+                                                                {kNumberTypeComplex64, sizeof(std::complex<float>)},
+                                                                {kNumberTypeComplex128, sizeof(std::complex<double>)}};
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (input_shape.size() > DIMENSION_8D || input_shape.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -70,9 +81,7 @@ void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   TypeId dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   auto size_pair = type_size_map.find(dtype);
   if (size_pair == type_size_map.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be bool, int32, float32 or float64, but got "
-                      << TypeIdToType(dtype)->ToString();
+    MS_LOG(EXCEPTION) << "Slice supports type in type_size_map, but got " << TypeIdToType(dtype)->ToString();
   }
   data_size_ = size_pair->second;
 }
