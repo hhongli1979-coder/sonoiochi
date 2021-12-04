@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 1000000;
+const int64_t MAX_LEN = 100;
 abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
