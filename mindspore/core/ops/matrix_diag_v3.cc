@@ -61,9 +61,8 @@ const std::vector<AbstractBasePtr> &input_args) {
       auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(k_tensor);
       auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
-      int k_val_size =
-        std::accumulate(k_tensor->shape().begin(), k_tensor->shape().end(), 1, std::multiplies<int>());
-      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", k_val_size, kIncludeBoth, {1, 2}, prim_name);
+      size_t k_val_size = LongToSize(k_tensor->DataSize());
+      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", SizeToLong(k_val_size), kIncludeBoth, {1, 2}, prim_name);
 
       //get row val
       auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
