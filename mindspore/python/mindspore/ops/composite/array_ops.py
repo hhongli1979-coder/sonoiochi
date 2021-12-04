@@ -189,7 +189,7 @@ def sequence_mask(lengths, maxlen=None):
     expand_op = P.ExpandDims()
     cast_op = P.Cast()
     shape_op = P.Shape()
-    to_tensor_op = P.ScalarToArray()
+    to_tensor_op = P.ScalarToTensor()
 
     const_utils.check_type_valid(F.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
     _check_sequence_mask_input_len(shape_op(lengths), "sequence_mask")
