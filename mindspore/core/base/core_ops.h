@@ -98,6 +98,7 @@ constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kDynamicReshape = "DynamicReshape";
+constexpr auto kUnsortedSegmentProd = "UnsortedSegmentProd";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -207,6 +208,7 @@ inline const PrimitivePtr kPrimStack = std::make_shared<Primitive>(kStack);
 inline const PrimitivePtr kPrimUnpack = std::make_shared<Primitive>("Unpack");
 inline const PrimitivePtr kPrimUnstack = std::make_shared<Primitive>(kUnstack);
 inline const PrimitivePtr kPrimUnsortedSegmentMax = std::make_shared<Primitive>("UnsortedSegmentMax");
+inline const PrimitivePtr kPrimUnsortedSegmentProd = std::make_shared<Primitive>(kUnsortedSegmentProd);
 inline const PrimitivePtr kPrimUnsortedSegmentSum = std::make_shared<Primitive>("UnsortedSegmentSum");
 inline const PrimitivePtr kPrimUnsortedSegmentMin = std::make_shared<Primitive>("UnsortedSegmentMin");
 inline const PrimitivePtr kPrimConcatOffset = std::make_shared<Primitive>("ConcatOffset");
