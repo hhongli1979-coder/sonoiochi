@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
-constexpr auto kLibCpuKernelSoName = "libcpu_kernels_Concat.so";
+constexpr auto kLibCpuKernelSoName = "libcpu_kernels_Transpose.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
@@ -70,13 +70,14 @@ constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
-constexpr auto kConcat = "Concat";
 constexpr auto kScatterElements = "ScatterElements";
-const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,    kMaskedSelectGrad,
-                                          kDynamicStitch,      kSearchSorted,    kResizeBilinear,
-                                          kResizeBilinearGrad, kScatterElements, kConcat};
-const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,       kPadAndShift,
-                                            kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
+constexpr auto kConcat = "Concat";
+constexpr auto kTranspose = "Transpose";
+const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                          kConcat, kTranspose};
+const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
+                                            kPadAndShift, kDropout3D,      kDropout2D};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext, kInitData, kRandomChoiceWithMask};
 const std::set<std::string> kDynamicInputOps{
   kPrint,           kPack,           kMeshgrid,      kStackInitOpName, kStackDestroyOpName,
