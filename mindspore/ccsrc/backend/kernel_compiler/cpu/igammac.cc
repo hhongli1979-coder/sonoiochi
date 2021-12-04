@@ -29,10 +29,10 @@ namespace {
 static constexpr double kLanczosGamma = 7;  // aka g
 static constexpr double kBaseLanczosCoeff = 0.99999999999980993227684700473478;
 static constexpr std::array<double, 8> kLanczosCoefficients = {
-    676.520368121885098567009190444019, -1259.13921672240287047156078755283,
-    771.3234287776530788486528258894,   -176.61502916214059906584551354,
-    12.507343278686904814458936853,     -0.13857109526572011689554707,
-    9.984369578019570859563e-6,         1.50563273514931155834e-7};
+  676.520368121885098567009190444019, -1259.13921672240287047156078755283,
+  771.3234287776530788486528258894,   -176.61502916214059906584551354,
+  12.507343278686904814458936853,     -0.13857109526572011689554707,
+  9.984369578019570859563e-6,         1.50563273514931155834e-7};
 double log_lanczos_gamma_plus_one_half = std::log(kLanczosGamma + 0.5);
 constexpr int64_t kParallelDataNums = 128;
 constexpr int64_t kSameShape = 0;
@@ -64,94 +64,30 @@ T Lgamma(const T &input) {
    * gamma(x) = pi / (sin(pi * x) * gamma(1 - x))
    */
   bool need_to_reflect = (input < 0.5);
-  T input_after_reflect  = need_to_reflect ? -input : input - 1;
+  T input_after_reflect = need_to_reflect ? -input : input - 1;
   T sum = kBaseLanczosCoeff;
   for (int i = 0, end = kLanczosCoefficients.size(); i < end; ++i) {
     T lanczos_coefficient = kLanczosCoefficients[i];
 
-    sum += lanczos_coefficient / (input_after_reflect  + i + 1);
+    sum += lanczos_coefficient / (input_after_reflect + i + 1);
   }
-
-  /** To improve accuracy on platforms with less-precise log implementations,
-  * compute log(lanczos_gamma_plus_one_half) at compile time and use log1p on
-  * the device.
-  * log(t) = log(kLanczosGamma + 0.5 + z)
-  *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
-  * */
   T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;
 
-  T log_t =
-      log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect  / (kLanczosGamma + 0.5));
-
-  /** Compute the final result (modulo reflection).  t(z) may be large, and we
-  * need to be careful not to overflow to infinity in the first term of
-  *   (z + 1/2) * log(t(z)) - t(z).
-  * Therefore we compute this as
-  *   (z + 1/2 - t(z) / log(t(z))) * log(t(z)).
-  */
-  T log_y = log_sqrt_two_pi + (input_after_reflect  + 0.5 - gamma_plus_onehalf_plus_z / log_t) * log_t + std::log(sum);
-
-  /** Compute the reflected value, used when x < 0.5:
-  *
-  *   lgamma(x) = log(pi) - lgamma(1-x) - log(abs(sin(pi * x))).
-  *
-  * (The abs is because lgamma is the log of the absolute value of the gamma
-  * function.)
-  *
-  * We have to be careful when computing the final term above. gamma(x) goes
-  * to +/-inf at every integer x < 0, and this is controlled by the
-  * sin(pi * x) term.  The slope is large, so precision is particularly
-  * important.
-  *
-  * Because abs(sin(pi * x)) has period 1, we can equivalently use
-  * abs(sin(pi * frac(x))), where frac(x) is the fractional part of x.  This
-  * is more numerically accurate: It doesn't overflow to inf like pi * x can,
-  * and if x is an integer, it evaluates to 0 exactly, which is significant
-  * because we then take the log of this value, and log(0) is inf.
-  *
-  * We don't have a frac(x) primitive in XLA and computing it is tricky, but
-  * because abs(sin(pi * x)) = abs(sin(pi * abs(x))), it's good enough for
-  * our purposes to use abs(frac(x)) = abs(x) - floor(abs(x)).
-  *
-  * Furthermore, pi * abs(frac(x)) loses precision when abs(frac(x)) is close
-  * to 1.  To remedy this, we can use the fact that sin(pi * x) in the domain
-  * [0, 1] is symmetric across the line Y=0.5.
-  */
+  T log_t = log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect  / (kLanczosGamma + 0.5));
+  T log_y = log_sqrt_two_pi + (input_after_reflect + 0.5 - gamma_plus_onehalf_plus_z / log_t) * log_t + std::log(sum);
   T abs_input = std::abs(input);
   T abs_frac_input = abs_input - std::floor(abs_input);
 
-  /* Convert values of abs_frac_input > 0.5 to (1 - frac_input) to improve
-  * precision of pi * abs_frac_input for values of abs_frac_input close to 1.
-  */
-  T reduced_frac_input =
-      (abs_frac_input > 0.5) ? 1 - abs_frac_input : abs_frac_input;
+  T reduced_frac_input = (abs_frac_input > 0.5) ? 1 - abs_frac_input : abs_frac_input;
   T reflection_denom = std::log(std::sin(M_PI * reduced_frac_input));
-
-  /* Avoid computing -inf - inf, which is nan.  If reflection_denom is +/-inf,
-  * then it "wins" and the result is +/-inf.
-  */
-  T reflection = std::isfinite(reflection_denom)
-                     ? log_pi - reflection_denom - log_y
-                     : -reflection_denom;
-
+  T reflection = std::isfinite(reflection_denom) ? log_pi - reflection_denom - log_y : -reflection_denom;
   T result = need_to_reflect ? reflection : log_y;
 
   return std::isinf(input) ? std::numeric_limits<T>::infinity() : result;
 }
 
-/* Compute the Digamma function using Lanczos' approximation from "A Precision
-* Approximation of the Gamma Function". SIAM Journal on Numerical Analysis
-* series B. Vol. 1:
-* digamma(z + 1) = log(t(z)) + A'(z) / A(z) - kLanczosGamma / t(z)
-* t(z) = z + kLanczosGamma + 1/2
-* A(z) = kBaseLanczosCoeff + sigma(k = 1, n, kLanczosCoefficients[i] / (z + k))
-* A'(z) = sigma(k = 1, n, kLanczosCoefficients[i] / (z + k) / (z + k))
-*/
 template <typename T>
 T Digamma(const T &input) {
-  /* If the input is less than 0.5 use Euler's reflection formula:
-  * digamma(x) = digamma(1 - x) - pi * cot(pi * x)
-  */
   bool need_to_reflect = (input < 0.5);
   T reflected_input = need_to_reflect ? -input : input - 1;
 
@@ -164,36 +100,16 @@ T Digamma(const T &input) {
     denom += lanczos_coefficient / (reflected_input + i + 1);
   }
 
-  /* To improve accuracy on platforms with less-precise log implementations,
-  * compute log(lanczos_gamma_plus_one_half) at compile time and use log1p on
-  * the device.
-  * log(t) = log(kLanczosGamma + 0.5 + z)
-  *        = log(kLanczosGamma + 0.5) + log1p(z / (kLanczosGamma + 0.5))
-  */
-
   T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + reflected_input;
-  T log_t =
-      log_lanczos_gamma_plus_one_half + std::log1pf(reflected_input / (kLanczosGamma + 0.5));
+  T log_t = log_lanczos_gamma_plus_one_half + std::log1pf(reflected_input / (kLanczosGamma + 0.5));
 
   T result = log_t + num / denom - kLanczosGamma / gamma_plus_onehalf_plus_z;
-
-  /* We need to be careful how we compute cot(pi * input) below: For
-  * near-integral values of `input`, pi * input can lose precision.
-  *
-  * Input is already known to be less than 0.5 (otherwise we don't have to
-  * reflect).  We shift values smaller than -0.5 into the range [-.5, .5] to
-  * increase precision of pi * input and the resulting cotangent.
-  */
-
   T reduced_input = input + std::abs(std::floor(input + 0.5));
-  T reflection = result - M_PI * std::cos(M_PI * reduced_input) /
-                         std::sin(M_PI * reduced_input);
+  T reflection = result - M_PI * std::cos(M_PI * reduced_input) / std::sin(M_PI * reduced_input);
   T real_result = need_to_reflect ? reflection : result;
 
   // Digamma has poles at negative integers and zero; return nan for those.
-  return (input < 0 && input == std::floor(input))
-             ? std::numeric_limits<T>::quiet_NaN()
-             : real_result;
+  return (input < 0 && input == std::floor(input)) ? std::numeric_limits<T>::quiet_NaN() : real_result;
 }
 
 template <typename T>
@@ -216,8 +132,7 @@ void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
     if (mode == VALUE) {
       conditional = enabled && (c / ans > std::numeric_limits<T>::epsilon());
     } else {
-      conditional = enabled && (std::abs(dc_da / dans_da) >
-                                std::numeric_limits<T>::epsilon());
+      conditional = enabled && (std::abs(dc_da / dans_da) > std::numeric_limits<T>::epsilon());
     }
 
     vals[0] = conditional;
@@ -229,19 +144,14 @@ void IgammaSeriesLoop(std::vector<T> &vals, const int &mode) {
 
 // Helper function for computing Igamma using a power series.
 template <typename T>
-T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled,
-               const int &mode) {
-  /* vals: (enabled, r, c, ans, x)
-  * 'enabled' is a predication mask that says for which elements we should
-  * execute the loop body. Disabled elements have no effect in the loop body.
-  */
+T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled, const int &mode) {
   std::vector<T> vals = {enabled, a, 1, 1, x, 0, 0};
   IgammaSeriesLoop<T>(vals, mode);
 
   T ans = vals[3];
   T dans_da = vals[6];
   if (a == 0) {
-      MS_EXCEPTION(ValueError) << " input 'a' can't be zero! ";
+    MS_EXCEPTION(ValueError) << " input 'a' can't be zero! ";
   }
   if (mode == VALUE) {
     return (ans * ax) / a;
@@ -311,30 +221,25 @@ void IgammacCFLoop(std::vector<T> &vals, const int &mode) {
     qkm2 = rescale ? qkm2 * std::numeric_limits<T>::epsilon() : qkm2;
     qkm1 = rescale ? qkm1 * std::numeric_limits<T>::epsilon() : qkm1;
 
-    dpkm2_da =
-        rescale ? dpkm2_da * std::numeric_limits<T>::epsilon() : dpkm2_da;
-    dqkm2_da =
-        rescale ? dqkm2_da * std::numeric_limits<T>::epsilon() : dqkm2_da;
-    dpkm1_da =
-        rescale ? dpkm1_da * std::numeric_limits<T>::epsilon() : dpkm1_da;
-    dqkm1_da =
-        rescale ? dqkm1_da * std::numeric_limits<T>::epsilon() : dqkm1_da;
+    dpkm2_da = rescale ? dpkm2_da * std::numeric_limits<T>::epsilon() : dpkm2_da;
+    dqkm2_da = rescale ? dqkm2_da * std::numeric_limits<T>::epsilon() : dqkm2_da;
+    dpkm1_da = rescale ? dpkm1_da * std::numeric_limits<T>::epsilon() : dpkm1_da;
+    dqkm1_da = rescale ? dqkm1_da * std::numeric_limits<T>::epsilon() : dqkm1_da;
 
     T conditional;
 
     if (mode == VALUE) {
       conditional = enabled && (t > std::numeric_limits<T>::epsilon());
     } else {
-      conditional =
-          enabled && (grad_conditional > std::numeric_limits<T>::epsilon());
+      conditional = enabled && (grad_conditional > std::numeric_limits<T>::epsilon());
     }
 
     vals[0] = conditional;
     constexpr int FIVE = 5;
     vals[FIVE] = tmp_var_c;
     if (enabled) {
-      vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1, qkm1, pkm2, qkm2,
-              dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da_new};
+      vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,       qkm1,
+              pkm2,        qkm2, dpkm2_da,  dqkm2_da,  dpkm1_da,  dqkm1_da,  dans_da_new};
     }
   }
 }
@@ -357,8 +262,8 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
   T dpkm1_da = 0;
   T dqkm1_da = -x;
   T dans_da = (dpkm1_da - ans * dqkm1_da) / qkm1;
-  std::vector<T> vals = {enabled, ans, t, y, z, c, pkm1, qkm1, pkm2, qkm2,
-                         dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da};
+  std::vector<T> vals = {enabled, ans,  t,        y,        z,        c,        pkm1,   qkm1,
+                         pkm2,    qkm2, dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da};
 
   IgammacCFLoop<T>(vals, mode);
 
@@ -387,17 +292,13 @@ T IgammacSingle(const T &a, const T &x) {
   T enabled = !(out_of_range || underflow);
 
   ax = std::exp(ax);
-  T output = use_igamma
-                 ? 1 - IgammaSeries<T>(ax, x, a, (enabled && use_igamma), VALUE)
-                 : IgammacContinuedFraction<T>(ax, x, a, enabled && !use_igamma,
-                                               VALUE);
+  T output = use_igamma ? 1 - IgammaSeries<T>(ax, x, a, (enabled && use_igamma), VALUE)
+                        : IgammacContinuedFraction<T>(ax, x, a, enabled && !use_igamma, VALUE);
 
   output = out_of_range ? 1 : output;
 
-  output = x < 0 || a <= 0 || std::isnan(x) || (std::isinf(x) && (x > 0)) ||
-                   std::isnan(a)
-               ? std::numeric_limits<T>::quiet_NaN()
-               : output;
+  output = x < 0 || a <= 0 || std::isnan(x) || (std::isinf(x) && (x > 0)) || std::isnan(a)
+             ? std::numeric_limits<T>::quiet_NaN() : output;
   output = std::isinf(x) && x > 0 && a > 0 ? 0 : output;
   return output;
 }
@@ -423,9 +324,8 @@ void IgammacCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammacCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammacCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                                 const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
