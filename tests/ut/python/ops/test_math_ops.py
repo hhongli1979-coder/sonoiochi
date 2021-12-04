@@ -511,9 +511,7 @@ raise_set = [
         'desc_inputs': [Tensor(np.array([1.1, 2.2, 8.1, 2.1], np.float32)),
                         Tensor(np.array([0.2, 1.2, 2.1, 3.4], np.float32))],
         'skip': ['backward']}),
-    
 ]
-
 
 @mindspore_test(pipeline_for_verify_exception_for_case_by_case_config)
 def test_check_exception():
