@@ -227,6 +227,25 @@ class QueryCompiler:
         return mpd.DataFrame(result)
 
     @classmethod
+    def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
+        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by)
+
+        for param_name, param in kwargs.items():
+            if hasattr(param, "backend_frame"):
+                kwargs[param_name] = param.backend_frame.to_pandas()
+
+        try:
+            groupby_attr = getattr(pandas.core.groupby.DataFrameGroupBy, groupby_method_name)
+        except AttributeError:
+            raise RuntimeError(f"{groupby_method_name} not supported")
+
+        if isinstance(groupby_attr, property):
+            result = getattr(pandas_groupbyframe, groupby_method_name)(**kwargs)
+        else:
+            result = groupby_attr(pandas_groupbyframe, **kwargs)
+        return mpd.DataFrame(result)
+
+    @classmethod
     def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cumsum(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
