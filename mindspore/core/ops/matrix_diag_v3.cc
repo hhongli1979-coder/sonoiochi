@@ -155,14 +155,10 @@ const std::vector<AbstractBasePtr> &input_args) {
       infer_shape_max.push_back(col_val);
       return std::make_shared<abstract::Shape>(out_shape);
     }
-
-    std::vector<int64_t> out_shape;
-    std::vector<int64_t> infer_shape_min;
-    std::vector<int64_t> infer_shape_max;
-
-    out_shape.push_back(-2);
-
-    return std::make_shared<abstract::Shape>(out_shape);
+    ShapeVector out_shape = {-2};
+    ShapeVector infer_shape_min = {0};
+    ShapeVector infer_shape_max = {MAX_LEN};
+    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
 }
