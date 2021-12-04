@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 1000000;
+const int64_t MAX_LEN = 100;
 abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -99,6 +99,11 @@ const std::vector<AbstractBasePtr> &input_args) {
         if(!(k_val[0] <= k_val[1])){
           MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
         }
+        int64_t num_diags = k_val[1] - k_val[0] + 1;
+        CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, 2, prim_name);
+        if(x_shape[rank - 2] != num_diags){
+          MS_EXCEPTION(ValueError) << "For " << prim_name <<", The input x[-2] doesn't match with k value.";
+        }
         min_num_rows = max_diag_len - std::min(k_val[1], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
         (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
@@ -142,7 +147,7 @@ const std::vector<AbstractBasePtr> &input_args) {
     std::vector<int64_t> out_shape;
     std::vector<int64_t> infer_shape_min;
     std::vector<int64_t> infer_shape_max;
-    for (size_t i = 0; i < rank+1; i++) {
+    for (size_t i = 0; i < rank + 1; i++) {
       infer_shape_min.push_back(0);
     }
     (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
@@ -150,10 +155,10 @@ const std::vector<AbstractBasePtr> &input_args) {
 
     out_shape.push_back(-1);
     out_shape.push_back(-1);
-    out_shape.push_back(-1);
-    infer_shape_max.push_back(10);
-    infer_shape_max.push_back(10);
-    infer_shape_max.push_back(10);
+    out_shape.push_back(-2);
+    infer_shape_max.push_back(MAX_LEN);
+    infer_shape_max.push_back(MAX_LEN);
+    infer_shape_max.push_back(MAX_LEN);
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
