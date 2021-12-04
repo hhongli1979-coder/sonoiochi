@@ -184,7 +184,7 @@ def get_bprop_igamma(self):
 @bprop_getters.register(P.Igammac)
 def get_bprop_igammac(self):
     """Grad definition for `Igammac` operation."""
-    igamma_grad = get_bprop_igamma()
+    igamma_grad = get_bprop_igamma(self)
     def bprop(a, x, out, dout):
         igamma_grad_a, igamma_grad_x = igamma_grad(a, x, out, dout)
         return (-igamma_grad_a, -igamma_grad_x)
