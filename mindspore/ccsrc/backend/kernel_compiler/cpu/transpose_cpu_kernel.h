@@ -23,7 +23,7 @@
 #include <string>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include "nnacl/base/transpose_base.h"
+#include "nnacl/transpose.h"
 
 namespace mindspore {
 namespace kernel {
@@ -33,17 +33,38 @@ class TransposeCPUFwdKernel : public CPUKernel {
   ~TransposeCPUFwdKernel() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
-
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
   template <typename T>
-  void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count);
-
+  void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count,
+                   const TransposeParameter *transpose_param);
+  template <typename T>
+  int DoTranspose(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param);
+  template <typename T>
+  void TransposeDim2(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDim3(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDim4(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
+                     const int *output_shape);
+  template <typename T>
+  void TransposeDims(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param,
+                     int task_id, int thread_num);
   TransposeParameter transpose_param_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
@@ -55,7 +76,34 @@ class TransposeCPUFwdKernel : public CPUKernel {
   TypeKernel launch_func_;
 };
 
-MS_REG_CPU_KERNEL(Transpose, KernelAttr(), TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                  TransposeCPUFwdKernel);
+MS_REG_CPU_KERNEL(Transpose, KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+                  TransposeCPUFwdKernel);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TRANSPOSE_CPU_KERNEL_H_
