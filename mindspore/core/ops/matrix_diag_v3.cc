@@ -87,6 +87,8 @@ const std::vector<AbstractBasePtr> &input_args) {
 
       //calculate out_shape
       std::vector<int64_t> out_shape;
+      std::vector<int64_t> infer_shape_min;
+      std::vector<int64_t> infer_shape_max;
       int64_t max_diag_len = x_shape[rank - 1];
       int64_t min_num_rows = max_diag_len;
       int64_t min_num_cols = max_diag_len;
@@ -95,6 +97,10 @@ const std::vector<AbstractBasePtr> &input_args) {
         min_num_rows = max_diag_len - std::min(k_val[0], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
         (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-1);
+        (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-1);
+        for (size_t i = 0; i < rank + 1; i++) {
+          infer_shape_min.push_back(0);
+        }
       } else {
         if(!(k_val[0] <= k_val[1])){
           MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
@@ -107,6 +113,10 @@ const std::vector<AbstractBasePtr> &input_args) {
         min_num_rows = max_diag_len - std::min(k_val[1], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
         (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+        (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
+        for (size_t i = 0; i < rank; i++) {
+          infer_shape_min.push_back(0);
+        }
       }
 
       if (row_val != -1 && row_val < min_num_rows) {
@@ -141,7 +151,9 @@ const std::vector<AbstractBasePtr> &input_args) {
       }
       out_shape.push_back(row_val);
       out_shape.push_back(col_val);
-      return std::make_shared<abstract::Shape>(out_shape);
+      infer_shape_max.push_back(row_val);
+      infer_shape_max.push_back(col_val);
+      return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
     }
 
     std::vector<int64_t> out_shape;
