@@ -15,8 +15,11 @@
  */
 
 #include "backend/kernel_compiler/cpu/unsorted_segment_sum_cpu_kernel.h"
+#include <complex>
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "common/thread_pool.h"
+#include "nnacl/errorcode.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -24,8 +27,8 @@ namespace {
 constexpr size_t kUnsortedSegmentInputsNum = 2;
 constexpr size_t kUnsortedSegmentOutputsNum = 1;
 }  // namespace
-
-void UnsortedSegmentSumCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+template <typename T, typename S>
+void UnsortedSegmentSumCPUKernel<T, S>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
@@ -49,49 +52,41 @@ void UnsortedSegmentSumCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
 }
 
-bool UnsortedSegmentSumCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &,
-                                         const std::vector<kernel::AddressPtr> &outputs) {
+template <typename T, typename S>
+bool UnsortedSegmentSumCPUKernel<T, S>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                               const std::vector<kernel::AddressPtr> &,
+                                               const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUnsortedSegmentInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUnsortedSegmentOutputsNum, kernel_name_);
-  void *input_addr = inputs[0]->addr;
-  void *indices_addr = inputs[1]->addr;
-  void *output_addr = outputs[0]->addr;
+  bool ret{true};
+  ret = LaunchKernel(inputs, outputs);
+  return ret;
+}
+
+template <typename T, typename S>
+bool UnsortedSegmentSumCPUKernel<T, S>::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                                     const std::vector<kernel::AddressPtr> &outputs) {
+  T *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  S *indices_addr = reinterpret_cast<S *>(inputs[1]->addr);
+  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   auto ret = memset_s(output_addr, outputs[0]->size, 0, outputs[0]->size);
   if (ret != EOK) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', output buff memset failed. Error no: " << ret;
-    return false;
-  }
-
-  if (dtype_ == kNumberTypeInt32 && segment_ids_dtype_ == kNumberTypeInt32) {
-    ret = UnsortedSegmentSum(int, int, static_cast<const int *>(input_addr), SizeToInt(unit_num_),
-                             SizeToInt(input_dim1_), static_cast<const int *>(indices_addr),
-                             static_cast<int *>(output_addr), SizeToInt(output_dim0_), SizeToInt(output_dim1_));
-  } else if (dtype_ == kNumberTypeFloat32 && segment_ids_dtype_ == kNumberTypeInt32) {
-    ret = UnsortedSegmentSum(float, int, static_cast<const float *>(input_addr), SizeToInt(unit_num_),
-                             SizeToInt(input_dim1_), static_cast<const int *>(indices_addr),
-                             static_cast<float *>(output_addr), SizeToInt(output_dim0_), SizeToInt(output_dim1_));
-  } else if (dtype_ == kNumberTypeInt32 && segment_ids_dtype_ == kNumberTypeInt64) {
-    ret = UnsortedSegmentSum(int, int64_t, static_cast<const int *>(input_addr), SizeToInt(unit_num_),
-                             SizeToInt(input_dim1_), static_cast<const int64_t *>(indices_addr),
-                             static_cast<int *>(output_addr), SizeToInt(output_dim0_), SizeToInt(output_dim1_));
-  } else if (dtype_ == kNumberTypeFloat32 && segment_ids_dtype_ == kNumberTypeInt64) {
-    ret = UnsortedSegmentSum(float, int64_t, static_cast<const float *>(input_addr), SizeToInt(unit_num_),
-                             SizeToInt(input_dim1_), static_cast<const int64_t *>(indices_addr),
-                             static_cast<float *>(output_addr), SizeToInt(output_dim0_), SizeToInt(output_dim1_));
-  } else {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the dtype of 'input_x' should be int32 or float32, "
                      "the dtype of 'segment_ids' should be int32 or int64, but got the dtype of 'input_x': "
                   << dtype_ << ", and the dtype of 'segment_ids': " << segment_ids_dtype_;
     return false;
   }
-
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', run failed, error no: " << ret;
-    return false;
+  for (size_t i = 0; i < unit_num_; ++i) {
+    size_t j = i / input_dim1_;
+    size_t k = i % input_dim1_;
+    S index = indices_addr[j];
+    if (index < 0 || index >= SizeToInt(output_dim0_)) {
+      continue;
+    }
+    size_t output_index = index * output_dim1_ + k;
+    output_addr[output_index] += input_addr[i];
   }
-
   return true;
 }
 }  // namespace kernel
