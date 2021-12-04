@@ -96,13 +96,8 @@ const std::vector<AbstractBasePtr> &input_args) {
                                  <<", diagonal.shape[:-1] is not equal to "
                                  <<"the longest diagonal determined by k and input(x).";
       }
-      ShapeVector infer_shape_min;
-      ShapeVector infer_shape_max;
-      (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end());
-      for (int64_t i = 0; i < rank; i++) {
-        infer_shape_min.push_back(0);
-      }
-      return std::make_shared<abstract::Shape>(x_shape, infer_shape_min, infer_shape_max);
+
+      return std::make_shared<abstract::Shape>(x_shape);
     }
     ShapeVector out_shape;
     ShapeVector infer_shape_min;
