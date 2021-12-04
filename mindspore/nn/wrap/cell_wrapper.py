@@ -441,6 +441,9 @@ class _MicroBatch(Cell):
     """
     def __init__(self, micro_size):
         super(_MicroBatch, self).__init__()
+        if micro_size <= 0:
+            raise ValueError("The parameter 'micro_size' must be greater than 0, "
+                             "but got the value of micro_size : {}".format(micro_size))
         self.shape = P.Shape()
         self.micro_size = micro_size
         self.strided_slice = P.StridedSlice()
