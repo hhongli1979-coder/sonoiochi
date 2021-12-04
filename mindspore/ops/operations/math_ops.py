@@ -5632,7 +5632,7 @@ class Igamma(Primitive):
         >>> print (output)
         [0.593994  0.35276785  0.21486944  0.13337152]
     """
-    
+
     @prim_attr_register
     def __init__(self):
         """Initialize Igamma"""
