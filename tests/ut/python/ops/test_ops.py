@@ -1048,6 +1048,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
 
+class NthElementNet(nn.Cell):
+    def __init__(self):
+        super(NthElementNet, self).__init__()
+        self.nth_element = P.NthElement()
+        self.n = Tensor(1, mstype.int32)
+
+    def construct(self, input):
+        out = self.nth_element(input, self.n)
+        return out       
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -2945,6 +2955,10 @@ test_case_other_ops = [
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16))]}),
+    ('NthElement', {
+        'block': NthElementNet(),
+        'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
+        'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
 ]
 
 test_case_quant_ops = [

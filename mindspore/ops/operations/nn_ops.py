@@ -9173,3 +9173,48 @@ class ApplyKerasMomentum(Primitive):
         """Initialize ApplyKerasMomentum"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
+
+class NthElement(Primitive):
+    r"""
+    Finds values of the n-th order statistic for the last dimension.
+    If the input is a vector (rank-1), finds the entries which is the nth-smallest value in 
+    the vector and outputs their values as scalar tensor.
+    For matrices (resp. higher rank input), computes the entries which is the nth-smallest value in 
+    each row (resp. vector along the last dimension). Thus, values.shape = input.shape[:-1]
+
+    Args:
+        reverse (bool): An optional bool. Defaults to False. When set to True, find the nth-largest value 
+        in the vector and vice versa. 
+
+    Inputs:
+        - **input** (Tensor) - A Tensor. Must be one of the following types: float32, float64, int32, uint8, int16, 
+          int8, int64, bfloat16, uint16, half, uint32, uint64. 1-D or higher with last dimension at least n+1.
+          The data type should be float16 or float32.
+        - **n** (Tensor) - A Tensor of type int32. 0-D. Position of sorted vector to select along the last 
+          dimension (along each row for matrices). Valid range of n is [0, input.shape[:-1])
+
+
+    Outputs:
+        Tensor, values.shape = input.shape[:-1]
+
+    Raises:
+        TypeError: if the type  of input is out of the valid list
+        TypeError: if the n is not int32 or not a tensor
+
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = tf.random.normal([3,2,5], 1, 1, dtype=dtypes.float32)
+        >>> output = tf.raw_ops.NthElement(input = input, n = 2, reverse = False)
+        >>> print(output.shape)
+        (3, 2)
+    """
+    @prim_attr_register
+    def __init__(self, reverse = False):
+        """Initialize NthElement."""
+        self.reverse = validator.check_value_type("reverse", reverse, [bool], self.name)
+        self.add_prim_attr("reverse", self.reverse)
+        self.init_prim_io_names(inputs=['input', 'n'],
+                                outputs=['output'])

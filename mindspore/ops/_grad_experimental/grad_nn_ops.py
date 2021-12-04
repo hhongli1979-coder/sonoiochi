@@ -86,3 +86,20 @@ def get_bprop_celu(self):
         return (dx,)
 
     return bprop
+
+@bprop_getters.register(P.NthElement)
+def get_bprop_nth_element(self):
+    """Grad definition for `NthElement` operation."""
+    expand_dims = P.ExpandDims()
+    cast = P.Cast()
+    equal = P.Equal()
+    reduce_sum = P.ReduceSum()
+    divide = P.Div()
+    def bprop(input, n, out, dout):
+        indicators = cast(equal(expand_dims(out, -1), input), input.dtype)
+        dout = expand_dims(dout, -1)
+        num_select = expand_dims(reduce_sum(indicators, -1), -1)
+        return divide(indicators, num_select) * dout, None
+
+    return bprop
+
