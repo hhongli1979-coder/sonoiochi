@@ -91,8 +91,6 @@ const std::vector<AbstractBasePtr> &input_args) {
           infer_shape_min.push_back(0);
         }
       }
-
-
       return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
     }
     ShapeVector out_shape = {-2};
