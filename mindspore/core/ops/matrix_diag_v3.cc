@@ -167,7 +167,7 @@ const std::vector<AbstractBasePtr> &input_args) {
 
     out_shape.push_back(-1);
     out_shape.push_back(-1);
-    out_shape.push_back(-1);
+    out_shape.push_back(-2);
     infer_shape_max.push_back(MAX_LEN);
     infer_shape_max.push_back(MAX_LEN);
 
