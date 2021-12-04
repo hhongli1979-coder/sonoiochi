@@ -177,19 +177,17 @@ def get_bprop_igamma(self):
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
         if ra != () or rx != ():
-            return (reshape_(reduce_sum_(partial_a * dout, ra), sa),
-                reshape_(reduce_sum_(partial_x * dout, rx), sx))
-        else:
-            return (reshape_(partial_a * dout, sa),
-                reshape_(partial_x * dout, sx))
+            return (reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx))
+        return (reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx))
 
     return bprop
 
 @bprop_getters.register(P.Igammac)
-def get_bprop_igamma(self):
-    """Grad definition for `Igamma` operation."""
+def get_bprop_igammac(self):
+    """Grad definition for `Igammac` operation."""
+    igamma_grad = get_bprop_igamma()
     def bprop(a, x, out, dout):
-        igamma_grad_a, igamma_grad_x = get_bprop_igamma(a, x, out, dout)
+        igamma_grad_a, igamma_grad_x = igamma_grad(a, x, out, dout)
         return (-igamma_grad_a, -igamma_grad_x)
 
     return bprop
