@@ -73,7 +73,7 @@ const std::vector<AbstractBasePtr> &input_args) {
         max_diag_len = std::min(row + std::min(k_val[0], 0), col + std::min(-k_val[0], 0));
         out_shape.push_back(max_diag_len);
         infer_shape_max.push_back(max_diag_len);
-        for (size_t i = 0; i < rank - 1; i++) {
+        for (int64_t i = 0; i < rank - 1; i++) {
           infer_shape_min.push_back(0);
         }
       } else {
@@ -87,7 +87,7 @@ const std::vector<AbstractBasePtr> &input_args) {
         out_shape.push_back(max_diag_len);
         infer_shape_max.push_back(k_val[1]-k_val[0]+1);
         infer_shape_max.push_back(max_diag_len);
-        for (size_t i = 0; i < rank; i++) {
+        for (int64_t i = 0; i < rank; i++) {
           infer_shape_min.push_back(0);
         }
       }
