@@ -112,7 +112,7 @@ class GraphData:
                 dataset_file, num_parallel_workers, hostname, port, num_client, auto_shutdown)
             atexit.register(stop)
             try:
-                while self._graph_data.is_stopped() is not True:
+                while not self._graph_data.is_stopped():
                     time.sleep(1)
             except KeyboardInterrupt:
                 raise Exception("Graph data server receives KeyboardInterrupt.")

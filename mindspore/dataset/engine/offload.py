@@ -46,7 +46,7 @@ def check_map_offload(dataset):
     concat_zip_check = check_concat_zip_dataset(dataset)
     while dataset:
         if hasattr(dataset, 'offload'):
-            if dataset.offload is True:
+            if dataset.offload:
                 offload_check = True
                 break
         if dataset.children:
@@ -67,7 +67,7 @@ def apply_offload_iterators(data, offload_model):
     if len(data) != 2:
         # A temporary solution to ensure there are two columns in dataset.
         raise RuntimeError("Offload can currently only use datasets with two columns.")
-    if isinstance(data[0], Tensor) is True:
+    if isinstance(data[0], Tensor):
         data[0] = offload_model(data[0])
     else:
         data[0] = Tensor(data[0], dtype=mstype.float32)
