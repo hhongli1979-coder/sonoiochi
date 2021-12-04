@@ -151,7 +151,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       } else {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row_val, col_val}, prim_name);
         CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row_val, col_val}, prim_name);
-        out_shape.push_back(0);
+        out_shape.push_back(-1);
       }
       return std::make_shared<abstract::Shape>(out_shape);
     }
