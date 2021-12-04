@@ -131,7 +131,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSqrt, R{InferImplSqrt, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
-    {prim::kPrimRange, R{InferImplRange, nullptr, true}},
     {prim::kPrimScalarToArray, R{InferImplScalarToArray, nullptr, true}},
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
@@ -273,7 +272,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMinimum, R{InferImplMinimum, nullptr, true}},
     {prim::kPrimDivNoNan, R{InferImplDivNoNan, nullptr, true}},
     {prim::kPrimLinSpace, R{InferImplLinSpace, nullptr, true}},
-
     {prim::kPrimLess, R{InferImplLess, nullptr, true}},
     {prim::kPrimStack, R{InferImplStack, nullptr, true}},
     {prim::kPrimPad, R{InferImplPad, nullptr, true}},

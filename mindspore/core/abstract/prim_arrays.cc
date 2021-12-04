@@ -1141,44 +1141,6 @@ AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &p
   return ret;
 }
 
-AbstractBasePtr InferImplRange(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
-  const std::string &op_name = primitive->name();
-  if (args_spec_list.size() == 1) {
-    return args_spec_list[0]->Broaden();
-  }
-  constexpr size_t args_size = 3;
-  constexpr size_t range_start_index = 0;
-  constexpr size_t range_end_index = 1;
-  constexpr size_t range_delta_index = 2;
-  CheckArgsSize(op_name, args_spec_list, args_size);
-  AbstractTensorPtr range_start = CheckArg<AbstractTensor>(op_name, args_spec_list, range_start_index);
-  AbstractTensorPtr range_end = CheckArg<AbstractTensor>(op_name, args_spec_list, range_end_index);
-  AbstractTensorPtr range_delta = CheckArg<AbstractTensor>(op_name, args_spec_list, range_delta_index);
-
-  TypePtrList supported_types = {kInt64, kInt32, kFloat32, kFloat64};
-  TypePtr range_start_type = CheckTensorDType(range_start, supported_types, "range_start input of Range should be %s");
-  TypePtr range_end_type = CheckTensorDType(range_end, supported_types, "range_start input of Range should be %s");
-  TypePtr range_delta_type = CheckTensorDType(range_delta, supported_types, "range_start input of Range should be %s");
-  // check all 3 inputs are same type
-  if (!IsIdentidityOrSubclass(range_start_type, range_end_type) ||
-      !IsIdentidityOrSubclass(range_end_type, range_delta_type)) {
-    MS_LOG(EXCEPTION) << "All inputs must have same type, but got: " << args_spec_list[range_start_index]->type_name()
-                      << ", " << args_spec_list[range_end_index]->type_name() << ", and "
-                      << args_spec_list[range_delta_index]->type_name();
-  }
-
-  int64_t max_output_length = -1;
-  ValuePtr max_output_length_ptr = primitive->GetAttr("maxlen");
-  max_output_length = GetValue<int64_t>(max_output_length_ptr);
-  ShapeVector output_shape = {Shape::SHP_ANY};
-  ShapeVector min_shape = {1};
-  ShapeVector max_shape = {max_output_length};
-  ShapePtr shape = std::make_shared<Shape>(output_shape, min_shape, max_shape);
-
-  return std::make_shared<AbstractTensor>(range_start_type, shape);
-}
-
 AbstractBasePtr InferImplArgMaxWithValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
