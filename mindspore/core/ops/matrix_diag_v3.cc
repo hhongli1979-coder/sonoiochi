@@ -151,25 +151,19 @@ const std::vector<AbstractBasePtr> &input_args) {
       } else {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row_val, col_val}, prim_name);
         CheckAndConvertUtils::CheckInRange<int64_t>("k[1]", k_val[1], kIncludeNeither, {-row_val, col_val}, prim_name);
-        out_shape.push_back(1);
       }
       return std::make_shared<abstract::Shape>(out_shape);
     }
-    std::vector<int64_t> out_shape;
-    std::vector<int64_t> infer_shape_min;
-    std::vector<int64_t> infer_shape_max;
-    for (size_t i = 0; i < rank + 1; i++) {
-      infer_shape_min.push_back(0);
-    }
-    (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
-    (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
+    std::vector<int64_t> out_shape = {-2};
+    std::vector<int64_t> infer_shape_min = {};
+    std::vector<int64_t> infer_shape_max = {};
 
-    out_shape.push_back(-1);
-    out_shape.push_back(-1);
-    out_shape.push_back(-1);
-    infer_shape_max.push_back(MAX_LEN);
-    infer_shape_max.push_back(MAX_LEN);
-    infer_shape_max.push_back(MAX_LEN);
+    auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("x", input_args, 0);
+    auto input_min_shape = shape_ptr->min_shape();
+    auto input_max_shape = shape_ptr->max_shape();
+    infer_shape_min = input_min_shape;
+    infer_shape_max = input_max_shape;
+
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
