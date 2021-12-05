@@ -43,13 +43,12 @@ def igamma_grad(a, x, out, dout):
     partial_a = igammagrada(a, x)
     partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
     if ra != () or rx != ():
-        return (reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx))
-    return (reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx))
+        return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+    return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
-
 
 @bprop_getters.register(P.Cdist)
 def get_bprop_cdist(self):
@@ -193,8 +192,8 @@ def get_bprop_igamma(self):
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
         if ra != () or rx != ():
-            return (reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx))
-        return (reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx))
+            return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+        return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
 
     return bprop
 
