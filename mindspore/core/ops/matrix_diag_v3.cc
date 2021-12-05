@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t MAX_LEN = 100;
+const int64_t MAX_LEN = 10000;
 abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -155,8 +155,8 @@ const std::vector<AbstractBasePtr> &input_args) {
       return std::make_shared<abstract::Shape>(out_shape);
     }
     std::vector<int64_t> out_shape = {-2};
-    std::vector<int64_t> infer_shape_min = {};
-    std::vector<int64_t> infer_shape_max = {};
+    std::vector<int64_t> infer_shape_min = {0};
+    std::vector<int64_t> infer_shape_max = {MAX_LEN};
 
 
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
