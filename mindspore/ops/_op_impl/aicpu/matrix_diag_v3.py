@@ -17,7 +17,7 @@
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
 matrix_diag_v3_op_info = AiCPURegOp("MatrixDiagV3") \
-    .fusion_type("OPAQUE") \
+    .fusion_type("COMMREDUCE") \
     .input(0, "x", "dynamic") \
     .input(1, "k", "required") \
     .input(2, "num_rows", "required") \
@@ -25,7 +25,6 @@ matrix_diag_v3_op_info = AiCPURegOp("MatrixDiagV3") \
     .input(4, "padding_value", "required") \
     .output(0, "y", "dynamic") \
     .attr("align", "str") \
-    .dynamic_shape(True) \
     .dtype_format(DataType.I8_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
                   DataType.I8_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
