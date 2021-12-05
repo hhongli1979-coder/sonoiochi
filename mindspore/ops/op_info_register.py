@@ -525,7 +525,7 @@ class TBERegOp(RegOp):
         self.reshape_type_ = reshape_type
         return self
 
-    def dynamic_shape(self, dynamic_shape=False):
+    def dynamic_shape(self, dynamic_shape=True):
         """
         Whether the operator supports dynamic shape.
 
