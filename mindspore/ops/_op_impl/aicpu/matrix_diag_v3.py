@@ -17,7 +17,7 @@
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
 matrix_diag_v3_op_info = AiCPURegOp("MatrixDiagV3") \
-    .fusion_type("ELEMWISE") \
+    .fusion_type("CONVOLUTION") \
     .input(0, "x", "dynamic") \
     .input(1, "k", "required") \
     .input(2, "num_rows", "required") \
