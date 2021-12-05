@@ -97,6 +97,7 @@ constexpr const char kNameSoftplus[] = "Softplus";
 constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
 constexpr const char kNameEluGrad[] = "EluGrad";
+constexpr const char kNameMatrixDiagV3[] = "MatrixDiagV3";
 constexpr const char kNameTensorScatterUpdate[] = "TensorScatterUpdate";
 constexpr const char kNameScatterElements[] = "ScatterElements";
 constexpr const char kNameNonZero[] = "NonZero";

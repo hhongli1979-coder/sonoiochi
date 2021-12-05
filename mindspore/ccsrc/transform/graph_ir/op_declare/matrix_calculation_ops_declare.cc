@@ -97,6 +97,13 @@ ATTR_MAP(MatMulV2) = {{"transpose_a", ATTR_DESC(transpose_x1, AnyTraits<bool>())
 OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatMulV2, prim::kPrimMatMul->name(), ADPT_DESC(MatMulV2))
 
+//MatrixDiagV3
+INPUT_MAP(MatrixDiagV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(k)}, {3, INPUT_DESC(num_rows)}, {4, INPUT_DESC(num_cols)},
+                           {5, INPUT_DESC(padding_value)}};
+ATTR_MAP(MatrixDiagV3) = {{"align", ATTR_DESC(align, AnyTraits<std::string>())}};
+OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
+
 // MatrixDiagD
 INPUT_MAP(MatrixDiagD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(assist)}};
 ATTR_MAP(MatrixDiagD) = EMPTY_ATTR_MAP;
