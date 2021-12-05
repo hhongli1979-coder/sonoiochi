@@ -71,12 +71,6 @@ ATTR_MAP(MirrorPad) = {{"mode", ATTR_DESC(mode, AnyTraits<std::string>())}};
 OUTPUT_MAP(MirrorPad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MirrorPad, kNameMirrorPad, ADPT_DESC(MirrorPad))
 
-//MatrixDiagV3
-INPUT_MAP(MatrixDiagV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(k)}, {3, INPUT_DESC(num_rows)}, {4, INPUT_DESC(num_cols)},
-                           {5, INPUT_DESC(padding_value)}};
-ATTR_MAP(MatrixDiagV3) = {{"align", ATTR_DESC(align, AnyTraits<std::string>())}};
-OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
 
 // MirrorPadGrad
 INPUT_MAP(MirrorPadGrad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}};
