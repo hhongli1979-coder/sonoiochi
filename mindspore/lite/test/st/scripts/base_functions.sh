@@ -11,6 +11,7 @@ function Convert() {
       if [[ $line == \#* || $line == "" ]]; then
         continue
       fi
+      calib_size=`echo ${line} | awk -F ' ' '{print $2}'`
       model_info=${line%% *}
       model_name=${model_info%%;*}
       extra_info=${model_info##*;}
@@ -75,6 +76,14 @@ function Convert() {
         --configFile=${config_file} --trainModel=${train_model} >> "$4"
       if [ $? = 0 ]; then
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
+          model_size=`ls ${output_file}.ms  -l|awk -F ' ' '{print $5}'`
+          if [[ ! ${calib_size} ]];then
+            if [[ ${model_size} -gt ${calib_size} ]]; then
+              echo ${output_file}.ms " model size is " ${model_size} " and calib size is " ${calib_size} >> "$4"
+              converter_result='compare '${model_type}''${quant_type}' '${model_name}' size failed';echo ${converter_result} >> $5
+            else
+              converter_result='compare '${model_type}''${quant_type}' '${model_name}' size pass';echo ${converter_result} >> $5
+            fi
       else
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
           if [[ $6 != "ON" ]]; then
