@@ -279,26 +279,6 @@ void GPUSession::RunOpClearMemory(const KernelGraph *kernel_graph) const {
 namespace {
 constexpr auto kAssignInputSize = 3;
 constexpr auto kAssignUpdateIndex = 1;
-bool UpdatedByAssign(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto manager = kernel_graph->manager();
-  if (manager == nullptr) {
-    return false;
-  }
-  auto &node_users = manager->node_users();
-  auto iter = node_users.find(node);
-  if (iter == node_users.end()) {
-    return false;
-  }
-  auto &users = iter->second;
-  return std::any_of(users.begin(), users.end(), [](const std::pair<AnfNodePtr, int64_t> &user) {
-    MS_EXCEPTION_IF_NULL(user.first);
-    auto output_cnode = user.first->cast<CNodePtr>();
-    return output_cnode != nullptr && IsPrimitiveCNode(output_cnode, prim::kPrimAssign) &&
-           user.second == kAssignUpdateIndex && output_cnode->inputs().size() > kAssignInputSize;
-  });
-}
-
 size_t UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::TensorPtr tensor) {
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -370,10 +350,7 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
       MS_EXCEPTION_IF_NULL(device_address);
       bool need_sync = CheckIfNeedSync(tensor, device_address, pk_node);
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
-            ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-          tensor->set_device_address(device_address);
-        }
+        tensor->set_device_address(device_address);
         auto size = UpdateGraphInputAbstract(input_node, tensor);
         if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0), size, tensor->data_type(),
                                               tensor->data_c())) {
