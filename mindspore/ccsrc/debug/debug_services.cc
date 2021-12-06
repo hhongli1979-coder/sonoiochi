@@ -1327,11 +1327,15 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     std::tuple<uint32_t, uint32_t> rank_and_graph = rank_and_graph_item.first;
     uint32_t rank_id = std::get<0>(rank_and_graph);
     uint32_t root_graph_id = std::get<1>(rank_and_graph);
-    std::vector<std::tuple<std::string, bool>> wp_nodes = rank_and_graph_item.second;
-    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
-
     std::string specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(rank_id) + "/" + net_name_ + "/" +
                                     std::to_string(root_graph_id) + "/" + IterationString(iteration);
+    std::string real_dump_dir = RealPath(specific_dump_dir);
+    if (real_dump_dir.empty()) {
+      MS_LOG(INFO) << "Dump dir " << specific_dump_dir << " doesn't exist. Skit it.";
+      continue;
+    }
+    std::vector<std::tuple<std::string, bool>> wp_nodes = rank_and_graph_item.second;
+    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
 
     // convert node names to dump style
     for (auto node : wp_nodes) {
@@ -1353,13 +1357,12 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 
     if (is_sync_mode_) {
       // search files in dir for the one that meets the filename prefix and read the file into memory
-      std::string abspath = RealPath(specific_dump_dir);
-      ProcessTensorDataSync(proto_to_dump, abspath, specific_dump_dir, iteration, rank_id, root_graph_id, &tensor_list,
+      ProcessTensorDataSync(proto_to_dump, real_dump_dir, iteration, rank_id, root_graph_id, &tensor_list,
                             error_on_no_value);
     } else {
       // convert all files in proto_to_dump to npy and add to pool of async file names
-      ConvertWatchPointNodes(proto_to_dump, specific_dump_dir, async_file_pool);
-      GetTensorDataInfoAsync(proto_to_dump, specific_dump_dir, iteration, rank_id, root_graph_id, *async_file_pool,
+      ConvertWatchPointNodes(proto_to_dump, real_dump_dir, async_file_pool);
+      GetTensorDataInfoAsync(proto_to_dump, real_dump_dir, iteration, rank_id, root_graph_id, *async_file_pool,
                              &tensor_list);
     }
   }
@@ -1368,24 +1371,23 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 }
 
 void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::string, std::string>> &proto_to_dump,
-                                          const std::string &abspath, const std::string &specific_dump_dir,
-                                          unsigned int iteration, unsigned int device_id, unsigned int root_graph_id,
+                                          const std::string &specific_dump_dir, unsigned int iteration,
+                                          unsigned int device_id, unsigned int root_graph_id,
                                           std::vector<std::shared_ptr<TensorData>> *const tensor_list,
                                           bool error_on_no_value) {
-  DIR *d = opendir(abspath.c_str());
+  DIR *d = opendir(specific_dump_dir.c_str());
   if (d == nullptr) {
-    MS_LOG(INFO) << "Directory " << specific_dump_dir.c_str() << " does not exist in ReadNeededDumpedTensors.";
+    MS_LOG(INFO) << "Directory " << specific_dump_dir.c_str() << " does not exist in ProcessTensorDataSync.";
   } else {
     struct dirent *dir = nullptr;
     while ((dir = readdir(d)) != nullptr) {
       struct stat st;
-      std::string name = abspath + std::string("/") + std::string(dir->d_name);
+      std::string name = specific_dump_dir + std::string("/") + std::string(dir->d_name);
       int ret = stat(name.c_str(), &st);
       if (ret == 0 && S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         for (auto &node : proto_to_dump) {
           std::string dump_name = std::get<1>(node);
-
           std::string stripped_file_name = GetStrippedFilename(file_name);
           if (stripped_file_name.empty() || stripped_file_name.length() <= dump_name.length()) {
             continue;
