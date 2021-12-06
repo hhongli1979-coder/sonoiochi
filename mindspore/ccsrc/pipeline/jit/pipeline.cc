@@ -1751,7 +1751,9 @@ void ClearResAtexit() {
   ad::ClearKPynativeCellStaticRes();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
 
+  MS_LOG(INFO) << "Start ClearPrimEvaluatorMap...";
   abstract::ClearPrimEvaluatorMap();
+  MS_LOG(INFO) << "End ClearPrimEvaluatorMap.";
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
   pipeline::GraphExecutorPy::ClearRes();
