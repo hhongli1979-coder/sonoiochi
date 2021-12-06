@@ -158,7 +158,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       }
       return std::make_shared<abstract::Shape>(out_shape);
     }
-    std::vector<int64_t> out_shape = {-1};
+    std::vector<int64_t> out_shape = {-2};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {MAX_LEN};
 
