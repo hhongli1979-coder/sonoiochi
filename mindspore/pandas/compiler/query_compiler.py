@@ -298,3 +298,13 @@ class QueryCompiler:
         insert_func = ff.insert(loc=internal_loc, **kwargs)
         frame = df.backend_frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
         return frame
+
+    @classmethod
+    def rank(cls, input_dataframe, **kwargs):
+        axis = kwargs.get("axis", 0)
+        map_func = ff.rank(**kwargs)
+        frame = input_dataframe.backend_frame.apply_on_axis(
+            map_func,
+            axis,
+        )
+        return mpd.DataFrame(backend_frame=frame)

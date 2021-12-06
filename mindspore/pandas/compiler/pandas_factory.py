@@ -180,3 +180,12 @@ class Insert:
                          column=self.column,
                          value=self.value,
                          allow_duplicates=self.allow_duplicates)
+
+
+class Rank:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame(df.rank(**self.kwargs))
+

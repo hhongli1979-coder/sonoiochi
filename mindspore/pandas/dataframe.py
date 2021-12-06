@@ -407,3 +407,8 @@ class DataFrame(object):
         )
 
         self.backend_frame = backend_frame
+
+    def rank(self, axis=0, method="average", numeric_only=None, na_option="keep", ascending=True, pct=False):
+        axis = self._get_axis_number(axis)
+        output_dataframe = qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option, ascending=ascending, pct=pct)
+        return output_dataframe
