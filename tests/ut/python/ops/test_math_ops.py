@@ -500,11 +500,15 @@ raise_set = [
         'block': P.Igamma(),
         'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
                         Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 3], np.float32)),
+                       Tensor(np.array([2, 3], np.float32))],
         'skip': ['backward']}),
     ('Igammac', {
         'block': P.Igammac(),
         'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
                         Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 3], np.float32)),
+                       Tensor(np.array([2, 3], np.float32))],
         'skip': ['backward']}),
     ('IgammaGradA', {
         'block': P.IgammaGradA(),
