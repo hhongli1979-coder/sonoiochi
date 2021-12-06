@@ -333,7 +333,7 @@ class DebugServices {
                         std::vector<std::shared_ptr<TensorData>> *const result_list, bool *no_mem_to_read = nullptr);
 
   void ProcessTensorDataSync(const std::vector<std::tuple<std::string, std::string>> &proto_to_dump,
-                             const std::string &abspath, const std::string &specific_dump_dir, unsigned int iteration,
+                             const std::string &specific_dump_dir, unsigned int iteration,
                              unsigned int device_id, unsigned int root_graph_id,
                              std::vector<std::shared_ptr<TensorData>> *const tensor_list,
                              bool error_on_no_value = false);
