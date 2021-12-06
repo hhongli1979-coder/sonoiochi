@@ -34,6 +34,7 @@ class MemHandler {
   virtual void FreeHost(void *ptr) = 0;
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) = 0;
   virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) = 0;
+  virtual std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) = 0;
 };
 
 class MemScheduler {
@@ -72,6 +73,9 @@ class MemScheduler {
 
   void ClearTempMem();
 
+  void AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+                            const std::vector<size_t> &align_size_list, const std::vector<const void *> &address_key_list);
+
   void SetMemPriority(const void *key, MemPriority priority);
 
  private:
@@ -82,8 +86,8 @@ class MemScheduler {
   void AdjustFirstEventIndex();
 
   std::map<const void *, MemPriority> mem_priority_;
-  std::map<const void *, std::vector<std::shared_ptr<MemEvent>>> mem_events_;
-  std::vector<std::vector<std::shared_ptr<MemEvent>>> step_events_;
+  std::map<const void *, MemEventPtrList> mem_events_;
+  std::vector<MemEventPtrList> step_events_;
   std::map<const void *, void *> mem_result_;
   std::map<const void *, void *> init_host_ptr_;
   std::map<const void *, void *> swap_host_ptr_;
@@ -99,6 +103,7 @@ class MemScheduler {
   bool updated_{false};
   std::shared_ptr<MemHandler> mem_handler_{nullptr};
   std::shared_ptr<MemOffloadStrategy> strategy_{nullptr};
+  std::shared_ptr<ContinuousMemInfoManager> continuous_mem_info_manager_{std::make_shared<ContinuousMemInfoManager>()};
 };
 
 class MemSchedulerManager {

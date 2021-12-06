@@ -98,7 +98,7 @@ void KernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   if (UseMemScheduler()) {
     AssignStaticMemoryValueNode(graph);
     ResetNodeAddress(graph);
-    AssignCommunicationMem(graph);
+    AddCommunicationMemInfo(graph, mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id()));
   } else {
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->ResetDynamicMemory();
@@ -1418,13 +1418,33 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
   }
 }
 
-void KernelRuntime::AssignCommunicationMem(const session::KernelGraph &graph) {
-  for (const auto &kernel : graph.execution_order()) {
+void KernelRuntime::AddCommunicationMemInfo(const session::KernelGraph &graph,
+                                            const std::shared_ptr<MemScheduler> &mem_scheduler) {
+  for (size_t compute_index = 0; compute_index < graph.execution_order().size(); ++compute_index) {
+    const auto &kernel = graph.execution_order()[compute_index];
+    MS_EXCEPTION_IF_NULL(kernel);
     if (!AnfAlgo::IsCommunicationOp(kernel)) {
       continue;
     }
-    AssignCommunicationInputFromMemoryPool(kernel);
-    AssignCommunicationOutputFromMemoryPool(kernel);
+    auto device_address_to_key = [](const DeviceAddressPtr &device_address) -> void * { return device_address.get(); };
+    size_t input_total_size = 0;
+    DeviceAddressPtrList input_address_list;
+    std::vector<size_t> input_align_size_list;
+    GetCommunicationInputInfo(kernel, &input_total_size, &input_address_list, &input_align_size_list);
+    std::vector<const void *> input_address_key_list;
+    std::transform(input_address_list.begin(), input_address_list.end(), std::back_inserter(input_address_key_list),
+                        device_address_to_key);
+    mem_scheduler->AddContinuousMemInfo(true, compute_index, input_total_size, input_align_size_list,
+                                        input_address_key_list);
+    size_t output_total_size = 0;
+    DeviceAddressPtrList output_address_list;
+    std::vector<size_t> output_align_size_list;
+    GetCommunicationOutputInfo(kernel, &output_total_size, &output_address_list, &output_align_size_list);
+    std::vector<const void *> output_address_key_list;
+    std::transform(output_address_list.begin(), output_address_list.end(), std::back_inserter(output_address_key_list),
+                        device_address_to_key);
+    mem_scheduler->AddContinuousMemInfo(false, compute_index, output_total_size, output_align_size_list,
+                                        output_address_key_list);
   }
 }
 
