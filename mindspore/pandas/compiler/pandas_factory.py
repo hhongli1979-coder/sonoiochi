@@ -84,10 +84,11 @@ class GroupbySum:
 
 class Fillna:
     def __init__(self, **kwargs):
-        self.value = kwargs["value"]
+        self.value = kwargs.pop("value")
+        self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame(df.fillna(value=self.value))
+        return pandas.DataFrame(df.fillna(value=self.value, **self.kwargs))
 
 
 class Sum:

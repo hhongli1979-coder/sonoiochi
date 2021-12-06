@@ -52,6 +52,29 @@ class DataFrame(object):
                inplace=False,
                limit=None,
                downcast=None):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+        if isinstance(value, (list, tuple)):
+            raise TypeError(
+                ' "value" parameter must be a scalar or dict, but '
+                'you passed a "{0}"'.format(type(value).__name__)
+            )
+        if value is None and method is None:
+            raise ValueError("must specify a fill method or value")
+        if value is not None and method is not None:
+            raise ValueError("cannot specify both a fill method or value")
+        if method is not None and method not in ["backfill", "bfill", "pad", "ffill"]:
+            expecting = "pad (fill) or backfill (bfill)"
+            msg = "Invalid fill method. Expecting {expecting}. Got {method}".format(
+                expecting=expecting, method=method
+            )
+            raise ValueError(msg)
+        if limit is not None:
+            if not isinstance(limit, int):
+                raise ValueError("limit must be an integer")
+            elif limit <= 0:
+                raise ValueError("limit must be greater than 0")
         output_dataframe = qc.fillna(
             input_dataframe=self,
             squeeze_self=False,

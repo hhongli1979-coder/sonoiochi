@@ -77,10 +77,16 @@ class QueryCompiler:
         limit = kwargs.get("limit", None)
         full_axis = method is not None or limit is not None
 
-        map_func = ff.fill_na(value=value, **kwargs)
+        if isinstance(value, dict):
+            func_dict = {
+                col: val for (col, val) in value.items() if col in input_dataframe.columns
+            }
+            map_func = ff.fill_na(value=func_dict, **kwargs)
+        else:
+            map_func = ff.fill_na(value=value, **kwargs)
 
         if full_axis:
-            pass
+            frame = input_dataframe.backend_frame.fold(fold_func=map_func, axis=axis)
         else:
             frame = input_dataframe.backend_frame.map(map_func)
         return mpd.DataFrame(backend_frame=frame)
