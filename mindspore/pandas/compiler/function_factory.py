@@ -51,3 +51,7 @@ class FunctionFactory:
     @classmethod
     def apply(cls, func, **kwargs):
         return cls.ff_.Apply(func, **kwargs)
+
+    @classmethod
+    def insert(cls, **kwargs):
+        return cls.ff_.Insert(**kwargs)

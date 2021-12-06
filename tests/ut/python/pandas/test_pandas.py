@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
+import pandas
 import pytest
 #import mindspore.dataset as ds
 import mindspore.pandas as ms_pd
@@ -127,15 +128,35 @@ def test_apply():
         return df.apply({'A': ["cumsum", np.sqrt],
                          'B': [np.sin, np.cos]}, axis=0)
 
-    TESTUTIL.compare(test_numpy_universal, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_numpy_reduce_0, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_numpy_reduce_1, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_lambda_listlike, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_result_type_expand, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_apply)
-    TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_apply)
+    TESTUTIL.compare(test_numpy_universal, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_numpy_reduce_0, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_numpy_reduce_1, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_lambda_listlike, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_result_type_expand, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_small)
+
+def test_insert():
+
+    def test_insert_int(df):
+        df.insert(loc=2, column="inserted", value=256)
+        return df
+    def test_insert_list(df):
+        df.insert(loc=2, column="inserted", value=[1, 4, 2, 8, 5, 7])
+        return df
+    def test_insert_series(df):
+        df.insert(loc=2, column="inserted", value=pandas.Series([1, 4, 2, 8, 5, 7]))
+        return df
+    def test_insert_df(df):
+        df.insert(loc=2, column="inserted", value=pandas.DataFrame([1, 4, 2, 8, 5, 7]))
+        return df
+
+    TESTUTIL.compare(test_insert_int, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_insert_list, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_small)
 
 if __name__ == "__main__":
     import argparse
@@ -158,3 +179,5 @@ if __name__ == "__main__":
     test_merge()
     test_cumsum()
     test_apply()
+    test_insert()
+
