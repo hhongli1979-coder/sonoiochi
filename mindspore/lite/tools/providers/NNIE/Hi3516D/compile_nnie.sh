@@ -100,7 +100,7 @@ function Run_Build_arm32() {
 basepath=$(pwd)
 echo "basepath is ${basepath}"
 #set -e
-open_source_ms_path=${basepath}/mindspore
+open_source_ms_path=${basepath}/mindspore/python/mindspore
 
 # Example:sh compile_nnie.sh -I arm32 -b nnie_master
 while getopts "I:b:j:" opt; do
