@@ -272,6 +272,20 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   }
 
   SetSubgraphForPartialNode();
+  bool use_hnn_delegate = false;
+
+#ifdef ENABLE_HNN_DELEGATE
+  auto &device_info_vec = ms_context_.MutableDeviceInfo();
+  bool use_hnn_delegate =
+    device_info_vec.end() != std::find_if(device_info_vec.begin(), device_info_vec.end(), [](const auto &device_info) {
+      auto davice_type = device_info.GetDeviceType();
+      return davice_type == DeviceType::kKirinNPU || davice_type == DeviceType::kHexagonDSP;
+    });
+  if (use_hnn_delegate) {
+
+  }
+#endif
+
   if (delegate_ != nullptr) {
     ret = ReplaceDelegateKernels(dst_kernels);
     if (ret != RET_OK) {
@@ -324,6 +338,33 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
     MS_LOG(ERROR) << "New delegate model failed.";
     return RET_NULL_PTR;
   }
+
+#ifdef ENABLE_HNN_DELEGATE
+  heterneural::HNNModelConfig hnn_config;
+  hnn_config.kernels = kernels;
+  hnn_config.primitives = ;
+  hnn_config.inputs = ms_inputs_;
+  hnn_config.outputs = ms_outputs_;
+  hnn_config.schemaVersion = schema_version;
+  hnn_config.metaGraph = src_model_.buf;
+  hnn_config.devices = {"NPU"} "DSP"
+  delegate_ = std::make_shared<heterneural::HNNDelegate>(hnn_config, ms_context_);
+  if (delegate_ == nullptr) {
+    MS_LOG(WARNING) << "New HNN delegate failed, change to cpu.";
+    return RET_OK;
+  }
+  if (delegate_->Init() != RET_OK) {
+    MS_LOG(WARNING) << "HNN delegate Init failed, change to cpu.";
+    return RET_OK;
+  }
+  auto ret = delegate_->Build(model);
+  if (ret != mindspore::kSuccess) {
+    delete model;
+    MS_LOG(WARNING) << "HNN delegate Build failed, change to cpu.";
+    return RET_OK;
+  }
+#endif
+
   auto ret = delegate_->Build(model);
   if (ret != mindspore::kSuccess) {
     delete model;
