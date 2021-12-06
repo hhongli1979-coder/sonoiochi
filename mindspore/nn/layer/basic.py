@@ -317,6 +317,7 @@ class Dense(Cell):
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
+        Validator.check_subclass("x", x, mstype.tensor, self.name)
         x_shape = self.shape_op(x)
         check_dense_input_shape(x_shape, self.cls_name)
         if len(x_shape) != 2:
