@@ -354,9 +354,6 @@ class MatrixSetDiagV3(Primitive):
     r"""
         Returns a batched matrix tensor with new batched diagonal values.
 
-        .. warning::
-            This is an experimental prototype that is subject to change and/or deletion.
-
         Note:
             Given x and diagonal, this operation returns a tensor with the same shape and values as x,
             except for the specified diagonals of the innermost matrices.
