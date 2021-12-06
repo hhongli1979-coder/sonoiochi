@@ -1,6 +1,6 @@
 import time
 import numpy as np
-from mindspore.pandas.backend.util import *
+from mindspore.pandas.util import *
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 class DataFrameGroupBy(object):
@@ -29,12 +29,14 @@ class DataFrameGroupBy(object):
             self._drop = by in self._columns
             if self._axis == 0 and by in self._columns:
                 self._by_dataframe = self._backend_frame.get_columns(by)
+                self._by_names = by
             else:
                 error("Current groupby doesn't support the single key not in the columns.")
         elif isinstance(by, list):
             ##implementing all by in the dataframe columns
             if self._axis == 0 and all((hashable(b) and b in self._columns) for b in by):
                 self._by_dataframe = self._backend_frame.get_columns(by)
+                self._by_names = by
             self._drop = True
         else:
             error("Current groupby doesn't support keys not in the columns.")
@@ -79,9 +81,9 @@ class DataFrameGroupBy(object):
                 masked_dataframe = qc.groupby_drop(self, columns=by_list)
             else:
                 masked_dataframe = qc.groupby_drop(self, index=by_list)
-            output_dataframe = qc.groupby_count(self, masked_dataframe, self._axis, self._by_dataframe, **kwargs)
+            output_dataframe = qc.groupby_count(self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
         else:
-            output_dataframe = qc.groupby_count(self, None, self._axis, self._by_dataframe, **kwargs)
+            output_dataframe = qc.groupby_count(self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
 
     def sum(self, **kwargs):
@@ -91,9 +93,9 @@ class DataFrameGroupBy(object):
                 masked_dataframe = qc.groupby_drop(self, columns=by_list)
             else:
                 masked_dataframe = qc.groupby_drop(self, index=by_list)
-            output_dataframe = qc.groupby_sum(self, masked_dataframe, self._axis, self._by_dataframe, **kwargs)
+            output_dataframe = qc.groupby_sum(self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
         else:
-            output_dataframe = qc.groupby_sum(self, None, self._axis, self._by_dataframe, **kwargs)
+            output_dataframe = qc.groupby_sum(self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
 
     def all(self, **kwargs):

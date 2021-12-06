@@ -18,15 +18,15 @@ class FunctionFactory:
 
     @classmethod
     def gb_count(cls, **kwargs):
-        return cls.ff_.GroupbyCount(axis=0)
+        return cls.ff_.GroupbyCount(**kwargs)
 
     @classmethod
     def gb_reduce_sum(cls, **kwargs):
-        return cls.ff_.GroupbyReduceSum(axis=0)
+        return cls.ff_.GroupbyReduceSum(**kwargs)
 
     @classmethod
     def gb_sum(cls, **kwargs):
-        return cls.ff_.GroupbySum(axis=0)
+        return cls.ff_.GroupbySum(**kwargs)
 
     @classmethod
     def fill_na(cls, **kwargs):
