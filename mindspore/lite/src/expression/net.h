@@ -49,6 +49,7 @@ class Net : public Node {
   void PushInput(EXPR *e) { input_.push_back(e); }
   ExportSession *session() { return session_; }
   std::vector<Node *> Sort();
+  std::vector<Param *> params() {return params_;}
   int BuildGrad();
   mindspore::schema::MetaGraphT *MakeMs();
   schema::MetaGraph *meta_graph() { return meta_graph_; }
@@ -63,6 +64,7 @@ class Net : public Node {
 
  private:
   std::vector<Node *> ops_;
+  std::vector<Param *> params_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression

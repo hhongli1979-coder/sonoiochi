@@ -34,15 +34,16 @@ int main(int argc, char *argv[]) {
     auto net = std::make_unique<Lenet>("Lenet");
     auto x = ForwardExpression(net.get(), {input});
     net->PrintDot();
+    #if 0
     auto ms_graph = net->MakeMs();
     std::vector<EXPR *> inputs = {input, label};
     auto netTrain = CreateTrainNet(net.get(), inputs);
     if (netTrain != nullptr) netTrain->PrintDot();
+    #endif
   } else {
     auto netloss = new NetWithLoss(argv[1]);
     auto x = (*netloss)({input, label});
     netloss->PrintDot();
-    
     netloss->BuildGrad();
     netloss->PrintDot();    
     delete netloss;

@@ -44,6 +44,7 @@ class EXPR {
   void set_params(std::vector<EXPR *> params) { params_ = params; }
   void set_params(int idx, EXPR *expr) { params_[idx] = expr; }
   std::vector<EXPR *> params() { return params_; }
+  void SetSize(int n) {params_.resize(n);}
 
  private:
   void Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete);

@@ -33,7 +33,7 @@ class Node {
  public:
   Node(const std::string name) : name_(name) {}
   virtual ~Node();
-  Node(){};
+  Node(){expr_.set_node(this);}
   EXPR *create(std::string name) {
     expr_.set_node(this);
     name_ = name;
@@ -51,9 +51,7 @@ class Node {
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   virtual void RenameOps(std::string name) {}
-  size_t Load(std::string file_name, size_t offset = 0);
-  std::vector<Param *> params() { return params_; }
-  // Params weight_;
+  size_t Load(std::string file_name, size_t offset = 0) {return  offset;}
   const OpParameter *OpParam() { return opParam_; }
   void SetOpParam(OpParameter *opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_ = reinterpret_cast<OpParameter *>(opParam); }
@@ -61,16 +59,17 @@ class Node {
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
   EXPR *expr() { return &expr_; }
   std::vector<EXPR *> inputs() { return expr_.params(); }
+  EXPR *input(int idx) {return expr_.params().at(idx);}
   void BuildGrads(EXPR *expr) {}
-
+  Param *data() {return &data_;}
  protected:
-  std::vector<Param *> params_;
   OpParameter *opParam_ = nullptr;
-
+  EXPR expr_;
  private:
+  Param data_;
   std::string name_;
   schema::PrimitiveType primitive_;
-  EXPR expr_;
+  
 };
 }  // namespace lite
 }  // namespace mindspore

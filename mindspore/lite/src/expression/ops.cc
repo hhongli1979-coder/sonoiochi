@@ -16,6 +16,7 @@
  */
 
 #include "src/expression/ops.h"
+#include <numeric>
 #include "src/expression/param.h"
 #include "src/expression/cfg.h"
 #include "nnacl/conv_parameter.h"
@@ -48,11 +49,33 @@ ConvM::ConvM(const ConvConfig &cfg) {
   conv_param->group_ = cfg.group_;
   weight_init_ = cfg.weight_init_;
   Init();
+  std::vector<int> dims = {conv_param->output_channel_,conv_param->input_channel_ ,conv_param->kernel_h_, conv_param->kernel_w_};
+  auto weights = NN::Input(dims);
+  weights->set_name("weights");
+  auto weight_data = weights->data();
+  Param::Mode mode = Param::String2Enum(weight_init());
+  int size = std::accumulate(dims.begin(),dims.end(),1,std::multiplies<int>());
+  weight_data->Fill(size,mode);
+  expr()->set_params(1,weights->expr());
 }
 
 void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {
   auto data = value_tensors.at(0)->data();
-  weight_.Copy(data->data(), data->size());
+  auto weights = input(1)->node()->data();
+  weights->Copy(data->data(), data->size());
+}
+
+DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
+   std::vector<int> dims = {in_,out_};
+   expr()->SetSize(2);
+   auto weights = NN::Input(dims);
+   weights->set_name("weights");
+   auto weight_data = weights->data();
+   Param::Mode mode = Param::UNIFORM;
+   int size = std::accumulate(dims.begin(),dims.end(),1,std::multiplies<int>());
+   weight_data->Fill(size,mode);
+   expr()->set_params(1,weights->expr());
+   Init();
 }
 
 #if 0
@@ -80,12 +103,6 @@ Node *Input(const std::vector<int> dims) {
 
 Node *Conv(const ConvConfig &cfg) {
   auto c = new ConvM(cfg);
-  auto conv_param = reinterpret_cast<const ConvParameter *>(c->OpParam());
-  // fill weight
-  size_t size =
-    conv_param->output_channel_ * conv_param->input_channel_ * conv_param->kernel_h_ * conv_param->kernel_w_;
-  Param::Mode mode = Param::String2Enum(c->weight_init());
-  c->weight()->Fill(size, mode);
   return c;
 }
 
@@ -100,7 +117,7 @@ Node *Dense(int in, int out, bool has_bias) {
 }
 
 Node *Add() {
-  auto a = new Node();
+  auto a = new AddM();
   return a;
 }
 
@@ -109,7 +126,7 @@ Node *SoftmaxCrossEntropy() {
   return s;
 }
 // TODO
-Node *Adam(Param *param, float lr) { return nullptr; }
+Node *Adam(std::vector<Param *> param, float lr) { return nullptr; }
 
 };  // namespace NN
 
