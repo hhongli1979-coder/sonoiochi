@@ -554,3 +554,28 @@ class DataFrame(object):
             raise NotImplementedError("sort_values() doesn't support inplace=True yet.")
         sorted_dataframe = qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
+
+    def set_index(
+            self,
+            keys,
+            drop=True,
+            append=False,
+            inplace=False,
+            verify_integrity=False
+    ):
+        if not isinstance(keys, list):
+            keys = [keys]
+
+        if len(keys) > 1:
+            raise TypeError(f"MultiIndex not supported")
+
+        output_dataframe = qc.set_index_from_columns(
+            self, keys, drop=drop, append=append
+        )
+
+        index = output_dataframe.index
+        if verify_integrity and not index.is_unique:
+            duplicates = index[index.duplicated()].unique()
+            raise ValueError(f"Index has duplicate keys: {duplicates}")
+
+        return output_dataframe

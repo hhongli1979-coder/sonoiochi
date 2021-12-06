@@ -392,3 +392,12 @@ class QueryCompiler:
         concated_frame = BaseGeneral.concat(backend_df_list, axis=axis, **kwargs)
         return mpd.DataFrame(backend_frame=concated_frame)
 
+    @classmethod
+    def set_index_from_columns(
+            cls, input_dataframe, keys: list, drop: bool = True, append: bool = False
+    ):
+        frame = input_dataframe.backend_frame.to_labels(keys, drop)
+        if append:
+            raise TypeError(f"MultiIndex not supported")
+
+        return mpd.DataFrame(backend_frame=frame)

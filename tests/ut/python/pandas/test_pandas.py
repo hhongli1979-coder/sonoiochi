@@ -276,6 +276,14 @@ def test_select():
     TESTUTIL.compare(test_select_all_but_one)
     TESTUTIL.compare(test_select_numpy)
 
+def test_set_index():
+    
+    def test_set_index_from_columns(df):
+        df = df.set_index('month')
+        return df
+
+    TESTUTIL.compare(test_set_index_from_columns, create_fn=TESTUTIL.create_df_setindex)
+
 def test_sort_values():
 
     def test_sort_values(df):
@@ -324,4 +332,5 @@ if __name__ == "__main__":
         test_groupby_multicol()
     test_reindex()
     test_select()
+    test_set_index()
 
