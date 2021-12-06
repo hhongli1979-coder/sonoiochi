@@ -81,6 +81,10 @@ uint64_t AscendProfiler::GetOptionsMask() const {
     mask |= ACL_PROF_AICPU;
   }
 
+  if (options_json["hccl"] == "on") {
+    mask |= ACL_PROF_HCCL_TRACE;
+  }
+
   return mask;
 }
 
