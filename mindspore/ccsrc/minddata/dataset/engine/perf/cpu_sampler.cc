@@ -40,12 +40,12 @@ using json = nlohmann::json;
 #endif
 
 #if defined(USING_LINUX)
-int32_t SystemCpuInfo::num_cpu_ = get_nprocs_conf();
+int32_t SystemInfo::num_cpu_ = get_nprocs_conf();
 #else
-int32_t SystemCpuInfo::num_cpu_ = 0;
+int32_t SystemInfo::num_cpu_ = 0;
 #endif
 
-Status SystemCpuInfo::ParseCpuInfo(const std::string &str) {
+Status SystemInfo::ParseCpuInfo(const std::string &str) {
   SystemStat system_cpu_stat;
   uint64_t nice = 0;
   uint64_t irq = 0;
@@ -76,7 +76,7 @@ Status SystemCpuInfo::ParseCpuInfo(const std::string &str) {
   return Status::OK();
 }
 
-Status SystemCpuInfo::ParseCtxt(const std::string &str) {
+Status SystemInfo::ParseCtxt(const std::string &str) {
   uint64_t ctxt;
   if (sscanf_s(str.c_str(), "%*s %lu", &ctxt) == EOF) {
     return Status(StatusCode::kMDUnexpectedError, "Get context switch count failed.");
@@ -88,7 +88,7 @@ Status SystemCpuInfo::ParseCtxt(const std::string &str) {
   return Status::OK();
 }
 
-Status SystemCpuInfo::ParseRunningProcess(const std::string &str) {
+Status SystemInfo::ParseRunningProcess(const std::string &str) {
   uint32_t running_process;
   if (sscanf_s(str.c_str(), "%*s %ud", &running_process) == EOF) {
     return Status(StatusCode::kMDUnexpectedError, "Get context switch count failed.");
@@ -97,10 +97,11 @@ Status SystemCpuInfo::ParseRunningProcess(const std::string &str) {
   return Status::OK();
 }
 
-Status SystemCpuInfo::SampleAndGetCurrPrevStat(SystemStat *current_stat, SystemStat *previous_stat) {
+Status SystemInfo::SampleAndGetCurrPrevStat(SystemStat *current_stat, SystemStat *previous_stat) {
   std::ifstream file("/proc/stat");
   if (!file.is_open()) {
     MS_LOG(INFO) << "Failed to open /proc/stat file";
+    RETURN_IF_NOT_OK(SampleSystemMemInfo());
     return {StatusCode::kMDUnexpectedError, "Failed to open /proc/stat file"};
   }
   *previous_stat = prev_sys_stat_;
@@ -123,10 +124,57 @@ Status SystemCpuInfo::SampleAndGetCurrPrevStat(SystemStat *current_stat, SystemS
   file.close();
 
   first_sample_ = false;
+  RETURN_IF_NOT_OK(SampleSystemMemInfo());
   return Status::OK();
 }
 
-Status SystemCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
+Status SystemInfo::SampleSystemMemInfo() {
+  std::ifstream file("/proc/meminfo");
+  if (!file.is_open()) {
+    MS_LOG(INFO) << "Failed to open /proc/meminfo";
+    last_mem_sampling_failed_ = true;
+    // Note: Return Status:OK() although failed to open /proc/meminfo file
+    return Status::OK();
+  }
+  std::string line;
+  uint64_t total = 0;
+  uint64_t available = 0;
+  uint64_t used = 0;
+  uint64_t curr_val = 0;
+
+  getline(file, line);
+  if (sscanf_s(line.c_str(), "%*[MemTotal:] %lu %*[kB]", &curr_val) == 1) {
+    total = curr_val;
+    getline(file, line);
+    getline(file, line);
+    if (sscanf_s(line.c_str(), "%*[MemAvailable:] %lu %*[kB]", &curr_val) == 1) {
+      available = curr_val;
+      used = total - available;
+      last_mem_sampling_failed_ = false;
+    } else {
+      prev_system_memory_info_ = {0, 0, 0};
+      last_mem_sampling_failed_ = true;
+      return Status::OK();
+    }
+  } else {
+    prev_system_memory_info_ = {0, 0, 0};
+    last_mem_sampling_failed_ = true;
+    return Status::OK();
+  }
+  file.close();
+
+  constexpr uint64_t kBInMB = 1000;
+  prev_system_memory_info_.total_mem = total / kBInMB;
+  prev_system_memory_info_.available_mem = available / kBInMB;
+  prev_system_memory_info_.used_mem = used / kBInMB;
+
+  system_memory_info_.push_back(SystemMemInfo{
+    prev_system_memory_info_.total_mem, prev_system_memory_info_.available_mem, prev_system_memory_info_.used_mem});
+
+  return Status::OK();
+}
+
+Status SystemInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << " sys_cpu_util.size: " << sys_cpu_util_.size();
   CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
@@ -141,7 +189,7 @@ Status SystemCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_index, s
   return Status::OK();
 }
 
-Status SystemCpuInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
+Status SystemInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << "sys_cpu_util.size: " << sys_cpu_util_.size();
   CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
@@ -156,14 +204,14 @@ Status SystemCpuInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index, st
   return Status::OK();
 }
 
-std::vector<uint8_t> SystemCpuInfo::GetIOCpuUtil() const {
+std::vector<uint8_t> SystemInfo::GetIOCpuUtil() const {
   std::vector<uint8_t> io_util;
   (void)std::transform(sys_cpu_util_.begin(), sys_cpu_util_.end(), std::back_inserter(io_util),
                        [&](const SystemUtil &info) { return info.io_utilization; });
   return io_util;
 }
 
-std::vector<uint8_t> SystemCpuInfo::GetIdleCpuUtil() const {
+std::vector<uint8_t> SystemInfo::GetIdleCpuUtil() const {
   std::vector<uint8_t> idle_util;
   (void)std::transform(sys_cpu_util_.begin(), sys_cpu_util_.end(), std::back_inserter(idle_util),
                        [&](const SystemUtil &info) { return info.idle_utilization; });
@@ -172,19 +220,19 @@ std::vector<uint8_t> SystemCpuInfo::GetIdleCpuUtil() const {
 
 std::vector<uint16_t> TaskCpuInfo::GetSysCpuUtil() const {
   std::vector<uint16_t> sys_util;
-  (void)std::transform(
-    task_cpu_util_.begin(), task_cpu_util_.end(), std::back_inserter(sys_util), [&](const TaskUtil &info) {
-      return static_cast<uint16_t>(info.sys_utilization * static_cast<float>(SystemCpuInfo::num_cpu_));
-    });
+  (void)std::transform(task_cpu_util_.begin(), task_cpu_util_.end(), std::back_inserter(sys_util),
+                       [&](const TaskUtil &info) {
+                         return static_cast<uint16_t>(info.sys_utilization * static_cast<float>(SystemInfo::num_cpu_));
+                       });
   return sys_util;
 }
 
 std::vector<uint16_t> TaskCpuInfo::GetUserCpuUtil() const {
   std::vector<uint16_t> user_util;
-  (void)std::transform(
-    task_cpu_util_.begin(), task_cpu_util_.end(), std::back_inserter(user_util), [&](const TaskUtil &info) {
-      return static_cast<uint16_t>(info.user_utilization * static_cast<float>(SystemCpuInfo::num_cpu_));
-    });
+  (void)std::transform(task_cpu_util_.begin(), task_cpu_util_.end(), std::back_inserter(user_util),
+                       [&](const TaskUtil &info) {
+                         return static_cast<uint16_t>(info.user_utilization * static_cast<float>(SystemInfo::num_cpu_));
+                       });
   return user_util;
 }
 
@@ -196,11 +244,65 @@ TaskUtil TaskCpuInfo::GetLatestCpuUtil() const {
   return ret;
 }
 
-Status ProcessCpuInfo::Sample(uint64_t total_time_elapsed) {
+Status ProcessInfo::SampleMemInfo() {
+  std::ifstream file("/proc/" + std::to_string(pid_) + "/smaps");
+  if (!file.is_open()) {
+    MS_LOG(INFO) << "Failed to open /proc/" << pid_ << "/smaps/ file";
+    last_mem_sampling_failed_ = true;
+    // Note: Return Status:OK() although failed to open /proc/<pid>/smaps file
+    return Status::OK();
+  }
+  std::string line;
+  uint64_t total_vss = 0;
+  uint64_t total_rss = 0;
+  uint64_t total_pss = 0;
+  uint64_t curr_val = 0;
+  while (getline(file, line)) {
+    if (sscanf_s(line.c_str(), "%*[Size:] %lu %*[kB]", &curr_val) == 1) {
+      total_vss += curr_val;
+    } else if (sscanf_s(line.c_str(), "%*[Rss:] %lu %*[kB]", &curr_val) == 1) {
+      total_rss += curr_val;
+    } else if (sscanf_s(line.c_str(), "%*[Pss:] %lu %*[kB]", &curr_val) == 1) {
+      total_pss += curr_val;
+    }
+  }
+  file.close();
+  last_mem_sampling_failed_ = false;
+
+  constexpr uint64_t kBInMB = 1000;
+  total_vss /= kBInMB;
+  total_rss /= kBInMB;
+  total_pss /= kBInMB;
+
+  prev_memory_info_.vss = total_vss;
+  prev_memory_info_.rss = total_rss;
+  prev_memory_info_.pss = total_pss;
+
+  // Sum the memory usage of all child processes and add to parent process
+  if (IsParent()) {
+    for (auto child : child_processes_) {
+      MemoryInfo child_mem_info = child->GetLatestMemoryInfo();
+      prev_memory_info_.vss += child_mem_info.vss;
+      prev_memory_info_.rss += child_mem_info.rss;
+      prev_memory_info_.pss += child_mem_info.pss;
+    }
+  }
+
+  // Append latest data to vector if we want to track history for this process
+  if (track_sampled_history_) {
+    process_memory_info_.push_back(MemoryInfo{prev_memory_info_.vss, prev_memory_info_.rss, prev_memory_info_.pss});
+  }
+
+  return Status::OK();
+}
+
+Status ProcessInfo::Sample(uint64_t total_time_elapsed) {
   std::ifstream file("/proc/" + std::to_string(pid_) + "/stat");
   if (!file.is_open()) {
     MS_LOG(INFO) << "Failed to open /proc/" << pid_ << "/stat/ file";
     last_sampling_failed_ = true;
+    RETURN_IF_NOT_OK(SampleMemInfo());
+    // Note: Return Status:OK() although failed to open /proc/<pid>/stat file
     return Status::OK();
   }
   std::string str;
@@ -214,7 +316,7 @@ Status ProcessCpuInfo::Sample(uint64_t total_time_elapsed) {
   }
   file.close();
   last_sampling_failed_ = false;
-  if (!first_sample_) {
+  if (!first_sample_ && total_time_elapsed > 0) {
     float user_util = (utime - prev_task_stat_.user_stat) * 1.0 / (total_time_elapsed)*100.0;
     float sys_util = (stime - prev_task_stat_.sys_stat) * 1.0 / (total_time_elapsed)*100.0;
     (void)task_cpu_util_.emplace_back(TaskUtil{user_util, sys_util});
@@ -222,6 +324,7 @@ Status ProcessCpuInfo::Sample(uint64_t total_time_elapsed) {
   prev_task_stat_.user_stat = utime;
   prev_task_stat_.sys_stat = stime;
   first_sample_ = false;
+  RETURN_IF_NOT_OK(SampleMemInfo());
   return Status::OK();
 }
 
@@ -293,7 +396,7 @@ Status MDOperatorCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_inde
   auto first_iter = op_cpu_util_.begin() + start_index;
   auto last_iter = op_cpu_util_.begin() + end_index;
   (void)std::transform(first_iter, last_iter, std::back_inserter(*result), [&](const OpUtil &info) {
-    return static_cast<uint16_t>(info.user_utilization * static_cast<float>(SystemCpuInfo::num_cpu_));
+    return static_cast<uint16_t>(info.user_utilization * static_cast<float>(SystemInfo::num_cpu_));
   });
   return Status::OK();
 }
@@ -311,7 +414,7 @@ Status MDOperatorCpuInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index
   auto first_iter = op_cpu_util_.begin() + start_index;
   auto last_iter = op_cpu_util_.begin() + end_index;
   (void)std::transform(first_iter, last_iter, std::back_inserter(*result), [&](const OpUtil &info) {
-    return static_cast<uint16_t>(info.sys_utilization * static_cast<float>(SystemCpuInfo::num_cpu_));
+    return static_cast<uint16_t>(info.sys_utilization * static_cast<float>(SystemInfo::num_cpu_));
   });
   return Status::OK();
 }
@@ -328,7 +431,7 @@ Status CpuSampler::Sample() {
   // Sample SystemInfo - Update current and move current to previous stat and calc Util
   SystemStat current_sys_stat;
   SystemStat previous_sys_stat;
-  RETURN_IF_NOT_OK(sys_cpu_info_.SampleAndGetCurrPrevStat(&current_sys_stat, &previous_sys_stat));
+  RETURN_IF_NOT_OK(sys_info_.SampleAndGetCurrPrevStat(&current_sys_stat, &previous_sys_stat));
   auto total_time_elapsed = current_sys_stat.total_stat - previous_sys_stat.total_stat;
 
   // Call Sample on all
@@ -336,6 +439,9 @@ Status CpuSampler::Sample() {
   for (auto &task_ptr : tasks_) {
     (void)task_ptr->Sample(total_time_elapsed);
   }
+
+  // Call after Sample is called on all child processes
+  main_process_info_->Sample(total_time_elapsed);
 
   // Calculate OperatorCpuInfo
   for (auto &[op_id, op_info] : op_info_by_id_) {
@@ -378,8 +484,9 @@ Status CpuSampler::UpdateTaskList() {
         auto iter = op_info_by_id_.find(op_id);
         if (iter != op_info_by_id_.end()) {
           if (!iter->second.TaskExists(pid)) {
-            auto task_cpu_info_ptr = std::make_shared<ProcessCpuInfo>(pid);
+            auto task_cpu_info_ptr = std::make_shared<ProcessInfo>(pid);
             (void)tasks_.emplace_back(task_cpu_info_ptr);
+            main_process_info_->AddChildProcess(task_cpu_info_ptr);
             iter->second.AddTask(task_cpu_info_ptr);
           }
         }
@@ -401,8 +508,7 @@ Status CpuSampler::Init() {
   // thread id of main thread is same as the process ID
   main_thread_cpu_info_ = std::make_shared<ThreadCpuInfo>(main_pid_, main_pid_);
   (void)tasks_.emplace_back(main_thread_cpu_info_);
-  main_process_cpu_info_ = std::make_shared<ProcessCpuInfo>(main_pid_);
-  (void)tasks_.emplace_back(main_process_cpu_info_);
+  main_process_info_ = std::make_shared<ProcessInfo>(main_pid_, true);
   return Status::OK();
 }
 
@@ -410,7 +516,7 @@ void CpuSampler::Clear() {
   ts_.clear();
   tasks_.clear();
   main_thread_cpu_info_.reset();
-  main_process_cpu_info_.reset();
+  main_process_info_.reset();
   op_info_by_id_.clear();
   fetched_all_python_multiprocesses_ = false;
 }
@@ -433,17 +539,17 @@ Status CpuSampler::SaveToFile(const std::string &dir_path, const std::string &ra
 
   // construct json obj to write to file
   json output;
-  output["cpu_processor_num"] = SystemCpuInfo::num_cpu_;
+  output["cpu_processor_num"] = SystemInfo::num_cpu_;
   std::vector<uint8_t> system_user_util, system_sys_util;
   // end_index = ts_.size() essentially means to get all sampled points
-  (void)sys_cpu_info_.GetUserCpuUtil(0, ts_.size(), &system_user_util);
-  (void)sys_cpu_info_.GetSysCpuUtil(0, ts_.size(), &system_sys_util);
-  output["device_info"] = {{"context_switch_count", sys_cpu_info_.GetContextSwitchCount()},
-                           {"idle_utilization", sys_cpu_info_.GetIdleCpuUtil()},
-                           {"io_utilization", sys_cpu_info_.GetIOCpuUtil()},
+  (void)sys_info_.GetUserCpuUtil(0, ts_.size(), &system_user_util);
+  (void)sys_info_.GetSysCpuUtil(0, ts_.size(), &system_sys_util);
+  output["device_info"] = {{"context_switch_count", sys_info_.GetContextSwitchCount()},
+                           {"idle_utilization", sys_info_.GetIdleCpuUtil()},
+                           {"io_utilization", sys_info_.GetIOCpuUtil()},
                            {"sys_utilization", system_sys_util},
                            {"user_utilization", system_user_util},
-                           {"runnable_process", sys_cpu_info_.GetRunningProcess()}};
+                           {"runnable_process", sys_info_.GetRunningProcess()}};
   // array of op_info json objects
   json op_infos;
   for (auto &[op_id, op_info] : op_info_by_id_) {
@@ -457,11 +563,19 @@ Status CpuSampler::SaveToFile(const std::string &dir_path, const std::string &ra
   }
   output["op_info"] = op_infos;
 
-  output["process_info"] = {{"user_utilization", main_process_cpu_info_->GetUserCpuUtil()},
-                            {"sys_utilization", main_process_cpu_info_->GetSysCpuUtil()}};
+  output["process_info"] = {{"user_utilization", main_process_info_->GetUserCpuUtil()},
+                            {"sys_utilization", main_process_info_->GetSysCpuUtil()}};
 
   output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
   output["time_stamp"] = ts_;
+
+  output["process_memory_info"] = {{"vss", main_process_info_->GetMemoryInfo("VSS")},
+                                   {"rss", main_process_info_->GetMemoryInfo("RSS")},
+                                   {"pss", main_process_info_->GetMemoryInfo("PSS")}};
+
+  output["system_memory_info"] = {{"total", sys_info_.GetSystemMemInfo("TOTAL")},
+                                  {"available", sys_info_.GetSystemMemInfo("AVAILABLE")},
+                                  {"used", sys_info_.GetSystemMemInfo("USED")}};
 
   // Discard the content of the file when opening.
   std::ofstream os(file_path, std::ios::trunc);
@@ -508,7 +622,7 @@ Status CpuSampler::GetSystemUserCpuUtil(uint64_t start_ts, uint64_t end_ts, std:
   // std::distance is O(1) since vector allows random access
   auto start_index = std::distance(ts_.begin(), lower);
   auto end_index = std::distance(ts_.begin(), upper);
-  return sys_cpu_info_.GetUserCpuUtil(start_index, end_index, result);
+  return sys_info_.GetUserCpuUtil(start_index, end_index, result);
 }
 
 Status CpuSampler::GetSystemSysCpuUtil(uint64_t start_ts, uint64_t end_ts, std::vector<uint8_t> *result) {
@@ -520,11 +634,77 @@ Status CpuSampler::GetSystemSysCpuUtil(uint64_t start_ts, uint64_t end_ts, std::
   // std::distance is O(1) since vector allows random access
   auto start_index = std::distance(ts_.begin(), lower);
   auto end_index = std::distance(ts_.begin(), upper);
-  return sys_cpu_info_.GetSysCpuUtil(start_index, end_index, result);
+  return sys_info_.GetSysCpuUtil(start_index, end_index, result);
 }
 
 Path CpuSampler::GetFileName(const std::string &dir_path, const std::string &rank_id) {
   return Path(dir_path) / Path("minddata_cpu_utilization_" + rank_id + ".json");
+}
+
+MemoryInfo ProcessInfo::GetLatestMemoryInfo() const {
+  MemoryInfo ret = {0, 0, 0};
+  if (!last_mem_sampling_failed_) {
+    ret = prev_memory_info_;
+  }
+  return ret;
+}
+
+std::vector<float> ProcessInfo::GetMemoryInfo(std::string metric) const {
+  std::vector<float> mem_data;
+  if (metric == "VSS") {
+    (void)std::transform(process_memory_info_.begin(), process_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const MemoryInfo &info) { return static_cast<float>(info.vss); });
+  } else if (metric == "RSS") {
+    (void)std::transform(process_memory_info_.begin(), process_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const MemoryInfo &info) { return static_cast<float>(info.rss); });
+  } else if (metric == "PSS") {
+    (void)std::transform(process_memory_info_.begin(), process_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const MemoryInfo &info) { return static_cast<float>(info.pss); });
+  }
+  return mem_data;
+}
+
+Status CpuSampler::GetProcessMemoryInfo(std::string metric, std::vector<float> *result) {
+  if (metric == "VSS") {
+    *result = main_process_info_->GetMemoryInfo("VSS");
+  } else if (metric == "RSS") {
+    *result = main_process_info_->GetMemoryInfo("RSS");
+  } else if (metric == "PSS") {
+    *result = main_process_info_->GetMemoryInfo("PSS");
+  }
+  return Status::OK();
+}
+
+void ProcessInfo::AddChildProcess(const std::shared_ptr<ProcessInfo> &child_ptr) {
+  child_processes_.emplace_back(child_ptr);
+}
+
+bool ProcessInfo::IsParent() { return !(child_processes_.empty()); }
+
+std::vector<float> SystemInfo::GetSystemMemInfo(std::string value) const {
+  std::vector<float> mem_data;
+  if (value == "TOTAL") {
+    (void)std::transform(system_memory_info_.begin(), system_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const SystemMemInfo &info) { return static_cast<float>(info.total_mem); });
+  } else if (value == "AVAILABLE") {
+    (void)std::transform(system_memory_info_.begin(), system_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const SystemMemInfo &info) { return static_cast<float>(info.available_mem); });
+  } else if (value == "USED") {
+    (void)std::transform(system_memory_info_.begin(), system_memory_info_.end(), std::back_inserter(mem_data),
+                         [&](const SystemMemInfo &info) { return static_cast<float>(info.used_mem); });
+  }
+  return mem_data;
+}
+
+Status CpuSampler::GetSystemMemoryInfo(std::string value, std::vector<float> *result) {
+  if (value == "TOTAL") {
+    *result = sys_info_.GetSystemMemInfo("TOTAL");
+  } else if (value == "AVAILABLE") {
+    *result = sys_info_.GetSystemMemInfo("AVAILABLE");
+  } else if (value == "USED") {
+    *result = sys_info_.GetSystemMemInfo("USED");
+  }
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore
