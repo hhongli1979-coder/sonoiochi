@@ -36,6 +36,9 @@ const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
+  const int64_t check_num1 = 1;
+  const int64_t check_num2 = 2;
+
   //get shape and check rank
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto row_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
@@ -43,13 +46,13 @@ const std::vector<AbstractBasePtr> &input_args) {
   auto k_rank = SizeToLong(k_shape.size());
   auto row_rank = SizeToLong(row_shape.size());
   auto col_rank = SizeToLong(col_shape.size());
-  CheckAndConvertUtils::CheckInteger("row_rank", row_rank, kEqual, 1, prim_name);
-  CheckAndConvertUtils::CheckInteger("col_rank", col_rank, kEqual, 1, prim_name);
-  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {1, 2}, prim_name);
+  CheckAndConvertUtils::CheckInteger("row_rank", row_rank, kEqual, check_num1, prim_name);
+  CheckAndConvertUtils::CheckInteger("col_rank", col_rank, kEqual, check_num1, prim_name);
+  CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {check_num1, check_num2}, prim_name);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto rank = x_shape.size();
-  CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, check_num1, prim_name);
 
   if (input_args[1]->isa<abstract::AbstractTensor>()) {
     if(input_args[1]->BuildValue()->isa<tensor::Tensor>()){
@@ -62,7 +65,8 @@ const std::vector<AbstractBasePtr> &input_args) {
       MS_EXCEPTION_IF_NULL(k_tensor);
       auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
       size_t k_val_size = LongToSize(k_tensor->DataSize());
-      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", SizeToLong(k_val_size), kIncludeBoth, {1, 2}, prim_name);
+      CheckAndConvertUtils::CheckInRange<int64_t>("k_size", SizeToLong(k_val_size), kIncludeBoth,
+                                                  {check_num1, check_num2}, prim_name);
 
       //get row val
       auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
@@ -105,7 +109,7 @@ const std::vector<AbstractBasePtr> &input_args) {
           MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
         }
         int64_t num_diags = k_val[1] - k_val[0] + 1;
-        CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, 2, prim_name);
+        CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, check_num2, prim_name);
         if(x_shape[rank - 2] != num_diags){
           MS_EXCEPTION(ValueError) << "For " << prim_name <<", The input x_shape[-2] doesn't match with k value.";
         }
