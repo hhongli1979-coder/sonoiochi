@@ -2077,10 +2077,14 @@ class AvgPool(Primitive):
         self.add_prim_attr('data_format', self.format)
         self.kernel_size = _check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.add_prim_attr("kernel_size", self.kernel_size)
         self.strides = _check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
-        self.add_prim_attr("strides", self.strides)
+
+        # adapt data_format
+        self.kernel_size_adapted = self.kernel_size if self.format=="NCHW" else (self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
+        self.add_prim_attr("kernel_size", self.kernel_size_adapted)
+        self.strides_adapted = self.strides if self.format=="NCHW" else (self.strides[0], self.strides[2], self.strides[3], self.strides[1])
+        self.add_prim_attr("strides", self.strides_adapted)
 
 
 class Conv2DBackpropInput(Primitive):
