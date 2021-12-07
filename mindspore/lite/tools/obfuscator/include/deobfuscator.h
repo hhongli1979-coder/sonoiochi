@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_OBFUSCATOR_INCLUDE_DEOBFUSCATOR_H
 
 #include "src/common/common.h"
+#include "src/common/log_adapter.h"
 #include "include/model.h"
 
 #define IV_SIZE 16
@@ -42,6 +43,11 @@ bool DeObfuscatePrimitive(const schema::Primitive *src, uint32_t src_node_stat, 
                           schema::PrimitiveType dst_type);
 bool InitModelDeObfuscator(Model *model, DeObfuscator *model_deobf, const flatbuffers::Vector<uint8_t> *meta_data,
                            const flatbuffers::Vector<uint8_t> *decrypt_table, size_t node_num);
+bool DeObfuscateTensors(Model *model, DeObfuscator *model_deobf);
+bool DeObfuscateNodes(Model *model, DeObfuscator *model_deobf);
+int DeObfuscateSubGraph(Model::SubGraph *subGraph, Model *model, DeObfuscator *model_deobf);
+int DeObfuscateNodeIndex(Model::Node *node, DeObfuscator *model_deobf, uint32_t all_tensors_num);
+int DeObfuscateIndex(uint32_t &orig_index, uint32_t modulus, DeObfuscator *model_deobf);
 
 template <typename T = schema::MetaGraph>
 bool IsMetaGraphObfuscated(const T &meta_graph) {
@@ -55,6 +61,7 @@ bool IsMetaGraphObfuscated(const T &meta_graph) {
 template <typename T = schema::MetaGraph>
 DeObfuscator *GetModelDeObfuscator(const T &meta_graph, Model *model) {
   auto meta_data = meta_graph.obfMetaData();
+  // auto decrypt_table = meta_graph.decryptTable();
   auto *model_deobfuscator = new (std::nothrow) DeObfuscator();
   if (model_deobfuscator == nullptr) {
     MS_LOG(ERROR) << "new model deobfuscator fail!";

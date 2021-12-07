@@ -442,8 +442,8 @@ if(NOT WIN32)
 endif()
 
 if(ENABLE_MODEL_OBF)
-    target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
-    target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+    target_link_libraries(mindspore-lite msdeobfuscator-lite)
+    target_link_libraries(mindspore-lite_static msdeobfuscator-lite)
 endif()
 
 if(MSLITE_ENABLE_ACL)

@@ -229,6 +229,5 @@ if(NOT WIN32)
 endif()
 
 if(ENABLE_MODEL_OBF)
-    target_link_libraries(converter_lite PRIVATE
-            ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+    target_link_libraries(converter_lite PRIVATE msdeobfuscator-lite)
 endif()
