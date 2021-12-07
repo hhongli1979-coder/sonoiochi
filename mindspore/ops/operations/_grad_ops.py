@@ -857,12 +857,11 @@ class AvgPoolGrad(Primitive):
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.format = validator.check_string(
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError("NHWC format only support in GPU target.")
-
+        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        #     raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
 
-        def _grad_check_int_or_tuple(arg_name, arg_val):
+        def _avgpoolgrad_check_int_or_tuple(arg_name, arg_val):
             validator.check_value_type(
                 arg_name, arg_val, (int, tuple), self.name)
             error_msg = ValueError(f"For '{self.name}' the '{arg_name}' should be an positive int number "
@@ -881,15 +880,24 @@ class AvgPoolGrad(Primitive):
                     raise error_msg
             return ret
 
-        kernel_size = _grad_check_int_or_tuple("kernel_size", kernel_size)
-        self.kernel_size = kernel_size if self.format == "NCHW" else [kernel_size[0], kernel_size[2],
-                                                                      kernel_size[3], kernel_size[1]]
-        self.add_prim_attr("kernel_size", self.kernel_size)
+        self.kernel_size = _avgpoolgrad_check_int_or_tuple(
+            "kernel_size", kernel_size)
+        self.strides = _avgpoolgrad_check_int_or_tuple("strides", strides)
 
-        strides = _grad_check_int_or_tuple("strides", strides)
-        self.strides = strides if self.format == "NCHW" else [
-            strides[0], strides[2], strides[3], strides[1]]
-        self.add_prim_attr("strides", self.strides)
+        self.kernel_size_adapted = self.kernel_size if self.format == "NCHW" else (
+            self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
+        self.strides_adapted = self.strides if self.format == "NCHW" else (
+            self.strides[0], self.strides[2], self.strides[3], self.strides[1])
+
+        # If length of some attrs is already 4 we regard it as legal input, either by using this op directly,
+        # or passed from an instance of forward op avgpool.
+        if len(self.kernel_size) == 4:
+            self.kernel_size_adapted = self.kernel_size
+        if len(self.strides) == 4:
+            self.strides_adapted = self.strides
+
+        self.add_prim_attr("kernel_size", self.kernel_size_adapted)
+        self.add_prim_attr("strides", self.strides_adapted)
 
 
 class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
