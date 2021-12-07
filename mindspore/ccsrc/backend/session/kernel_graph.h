@@ -407,6 +407,9 @@ class KernelGraph : public FuncGraph {
     return iter->second;
   }
 
+  bool IsCommSubGraph(uint32_t id) const { return comm_sub_graph_ids_.find(id) != comm_sub_graph_ids_.end(); }
+  void RecordNewCommSubGraphId(uint32_t id) { comm_sub_graph_ids_.insert(id); }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -527,6 +530,8 @@ class KernelGraph : public FuncGraph {
   bool is_executing_sink_{false};
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+  // save the communication sub-graph id for comm op reuse
+  std::set<uint32_t> comm_sub_graph_ids_{};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

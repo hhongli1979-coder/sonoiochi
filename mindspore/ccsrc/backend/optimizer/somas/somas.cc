@@ -519,7 +519,8 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
       prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
     }
     if (AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
-      MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
+      MS_LOG(EXCEPTION) << "Input node [" << kernel->DebugString() << "]'s input " << i << " ["
+                        << input_node->DebugString() << "] is MakeTuple";
     }
     MS_EXCEPTION_IF_NULL(prenode_index.first);
     if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {
