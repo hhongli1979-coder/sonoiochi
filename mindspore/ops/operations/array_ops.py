@@ -239,7 +239,7 @@ class MatrixDiagV3(Primitive):
         ValueError: If `align` is not a string or not in the valid range.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[8, 9, 0],
@@ -281,62 +281,62 @@ class MatrixDiagV3(Primitive):
 
 class MatrixDiagPartV3(Primitive):
     r"""
-        Returns the batched diagonal part of a batched tensor.
+    Returns the batched diagonal part of a batched tensor.
 
-        Note:
-            Returns a tensor with the k[0]-th to k[1]-th diagonals of the batched x(input).
+    Note:
+        Returns a tensor with the k[0]-th to k[1]-th diagonals of the batched x(input).
 
-        Args:
-            align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
-                Some diagonals are shorter than max_diag_len and need to be padded.
-                align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
-                There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT",and "RIGHT_RIGHT".
-                "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-                (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT",
-                 which is the opposite alignment.Default: "RIGHT_LEFT".
+    Args:
+        align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
+            Some diagonals are shorter than max_diag_len and need to be padded.
+            align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
+            There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT",and "RIGHT_RIGHT".
+            "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
+            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT",
+             which is the opposite alignment.Default: "RIGHT_LEFT".
 
-        Inputs:
-            - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 2.
-            - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
-                0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
-                single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
-                k[0] must not be larger than k[1].
-            - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal.
-                The number to fill the area outside the specified diagonal band with.
+    Inputs:
+        - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 2.
+        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
+            0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
+            single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
+            k[0] must not be larger than k[1].
+        - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal.
+            The number to fill the area outside the specified diagonal band with.
 
-        Outputs:
-            A Tensor. Has the same type as diagonal.
-            Assume x has r dimensions [I, J, ..., L, M, N]. Let max_diag_len be the maximum length among all
-            diagonals to be extracted, max_diag_len = min(M + min(k[1], 0), N + min(-k[0], 0))
-            Let num_diags be the number of diagonals to extract, num_diags = k[1] - k[0] + 1.
-            If num_diags == 1, the output tensor is of rank r - 1 with shape [I, J, ..., L, max_diag_len]
-            Otherwise, the output tensor has rank r with dimensions [I, J, ..., L, num_diags, max_diag_len]
+    Outputs:
+        A Tensor. Has the same type as diagonal.
+        Assume x has r dimensions [I, J, ..., L, M, N]. Let max_diag_len be the maximum length among all
+        diagonals to be extracted, max_diag_len = min(M + min(k[1], 0), N + min(-k[0], 0))
+        Let num_diags be the number of diagonals to extract, num_diags = k[1] - k[0] + 1.
+        If num_diags == 1, the output tensor is of rank r - 1 with shape [I, J, ..., L, max_diag_len]
+        Otherwise, the output tensor has rank r with dimensions [I, J, ..., L, num_diags, max_diag_len]
 
-        Raises:
-            ValueError: If `align` is not a string or not in the valid range.
+    Raises:
+        ValueError: If `align` is not a string or not in the valid range.
 
-        Supported Platforms:
-            ``Ascend``
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
-        Examples:
-            >>> x = Tensor(np.array([[[1, 2, 3, 4],
-            ...                       [5, 6, 7, 8],
-            ...                       [9, 8, 7, 6]],
-            ...                      [[5, 4, 3, 2],
-            ...                       [1, 2, 3, 4],
-            ...                       [5, 6, 7, 8]]]), mindspore.float32)
-            >>> k =Tensor(np.array([1, 3]), mindspore.int32)
-            >>> padding_value = Tensor(np.array([9]), mindspore.float32)
-            >>> matrix_diag_part_v3 = ops.MatrixDiagPartV3(align='RIGHT_LEFT')
-            >>> output = matrix_diag_part_v3(x, k, padding_value)
-            >>> print(output)
-            Tensor(np.array([[[9, 9, 4],
-                              [9, 3, 8],
-                              [2, 7, 6]],
-                             [[9, 9, 2],
-                              [9, 3, 4],
-                              [4, 3, 8]]]), mindspore.float32)
-        """
+    Examples:
+        >>> x = Tensor(np.array([[[1, 2, 3, 4],
+        ...                       [5, 6, 7, 8],
+        ...                       [9, 8, 7, 6]],
+        ...                      [[5, 4, 3, 2],
+        ...                       [1, 2, 3, 4],
+        ...                       [5, 6, 7, 8]]]), mindspore.float32)
+        >>> k =Tensor(np.array([1, 3]), mindspore.int32)
+        >>> padding_value = Tensor(np.array([9]), mindspore.float32)
+        >>> matrix_diag_part_v3 = ops.MatrixDiagPartV3(align='RIGHT_LEFT')
+        >>> output = matrix_diag_part_v3(x, k, padding_value)
+        >>> print(output)
+        Tensor(np.array([[[9, 9, 4],
+                          [9, 3, 8],
+                          [2, 7, 6]],
+                         [[9, 9, 2],
+                          [9, 3, 4],
+                          [4, 3, 8]]]), mindspore.float32)
+    """
 
     __mindspore_signature__ = (
         sig.make_sig('x',  dtype=sig.sig_dtype.T),
@@ -352,68 +352,68 @@ class MatrixDiagPartV3(Primitive):
 
 class MatrixSetDiagV3(Primitive):
     r"""
-        Returns a batched matrix tensor with new batched diagonal values.
+    Returns a batched matrix tensor with new batched diagonal values.
 
-        Note:
-            Given x and diagonal, this operation returns a tensor with the same shape and values as x,
-            except for the specified diagonals of the innermost matrices.
-            These will be overwritten by the values in diagonal.
+    Note:
+        Given x and diagonal, this operation returns a tensor with the same shape and values as x,
+        except for the specified diagonals of the innermost matrices.
+        These will be overwritten by the values in diagonal.
 
-        Args:
-            align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
-                Some diagonals are shorter than max_diag_len and need to be padded.
-                align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
-                There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT", and "RIGHT_RIGHT".
-                "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-                (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
-                opposite alignment. Default: "RIGHT_LEFT".
+    Args:
+        align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
+            Some diagonals are shorter than max_diag_len and need to be padded.
+            align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
+            There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT", and "RIGHT_RIGHT".
+            "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
+            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
+            opposite alignment. Default: "RIGHT_LEFT".
 
-        Inputs:
-            - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
-             - **diagonal** (Tensor) - 	A Tensor. Must have the same type as x.
-                 Rank r when k is an integer or k[0] == k[1]. Otherwise, it has rank r+1. k >= 1.
-            - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
-                0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
-                single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
-                k[0] must not be larger than k[1].
+    Inputs:
+        - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
+        - **diagonal** (Tensor) - 	A Tensor. Must have the same type as x.
+            Rank r when k is an integer or k[0] == k[1]. Otherwise, it has rank r+1. k >= 1.
+        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
+            0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
+            single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
+            k[0] must not be larger than k[1].
 
-        Outputs:
-            A Tensor. Has the same type as diagonal.
-            Let x has r+1 dimensions [I, J, ..., L, M, N].
-            The output is a tensor of rank k+1 with dimensions [I, J, ..., L, M, N], the same as input x.
+    Outputs:
+        A Tensor. Has the same type as diagonal.
+        Let x has r+1 dimensions [I, J, ..., L, M, N].
+        The output is a tensor of rank k+1 with dimensions [I, J, ..., L, M, N], the same as input x.
 
-        Raises:
-            ValueError: If `align` is not a string or not in the valid range.
+    Raises:
+        ValueError: If `align` is not a string or not in the valid range.
 
-        Supported Platforms:
-            ``Ascend``
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
-        Examples:
-            >>> x = Tensor(np.array([[[7, 7, 7, 7],
-            ...                       [7, 7, 7, 7],
-            ...                       [7, 7, 7, 7]],
-            ...                      [[7, 7, 7, 7],
-            ...                       [7, 7, 7, 7],
-            ...                       [7, 7, 7, 7]]]), mindspore.float32)
-            >>> diagonal = Tensor(np.array([[[0, 9, 1],
-            ...                              [6, 5, 8],
-            ...                              [1, 2, 3],
-            ...                              [4, 5, 0]],
-            ...                             [[0, 1, 2],
-            ...                              [5, 6, 4],
-            ...                              [6, 1, 2],
-            ...                              [3, 4, 0]]]), mindspore.float32)
-            >>> k =Tensor(np.array([-1, 2]), mindspore.int32)
-            >>> matrix_set_diag_v3 = ops.MatrixSetDiagV3(align='RIGHT_LEFT')
-            >>> output = matrix_set_diag_v3(x, diagonal, k)
-            >>> print(output)
-            Tensor(np.array([[[1, 6, 9, 7],
-                              [4, 2, 5, 1],
-                              [7, 5, 3, 8]],
-                             [[6, 5, 1, 7],
-                              [3, 1, 6, 2],
-                              [7, 4, 2, 4]]]), mindspore.float32)
-        """
+    Examples:
+        >>> x = Tensor(np.array([[[7, 7, 7, 7],
+        ...                       [7, 7, 7, 7],
+        ...                       [7, 7, 7, 7]],
+        ...                      [[7, 7, 7, 7],
+        ...                       [7, 7, 7, 7],
+        ...                       [7, 7, 7, 7]]]), mindspore.float32)
+        >>> diagonal = Tensor(np.array([[[0, 9, 1],
+        ...                              [6, 5, 8],
+        ...                              [1, 2, 3],
+        ...                              [4, 5, 0]],
+        ...                             [[0, 1, 2],
+        ...                              [5, 6, 4],
+        ...                              [6, 1, 2],
+        ...                              [3, 4, 0]]]), mindspore.float32)
+        >>> k =Tensor(np.array([-1, 2]), mindspore.int32)
+        >>> matrix_set_diag_v3 = ops.MatrixSetDiagV3(align='RIGHT_LEFT')
+        >>> output = matrix_set_diag_v3(x, diagonal, k)
+        >>> print(output)
+        Tensor(np.array([[[1, 6, 9, 7],
+                          [4, 2, 5, 1],
+                          [7, 5, 3, 8]],
+                         [[6, 5, 1, 7],
+                          [3, 1, 6, 2],
+                          [7, 4, 2, 4]]]), mindspore.float32)
+    """
 
     __mindspore_signature__ = (
         sig.make_sig('x', dtype=sig.sig_dtype.T),
