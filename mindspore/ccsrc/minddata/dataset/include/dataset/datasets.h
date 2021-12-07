@@ -2928,12 +2928,35 @@ inline std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const
 /// \brief A source dataset for reading and parsing omniglot dataset.
 class OmniglotDataset : public Dataset {
  public:
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+  /// \param[in] decode A flag to decode in Omniglot (Default=false).
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+  ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+  /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
   OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
                   const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+  
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+  /// \param[in] decodeA flag to decode in Omniglot (Default=false).
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
   OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode, const Sampler *sampler,
                   const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+  /// \param[in] decode A flag to decode in Omniglot (Default=false).
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
   OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
                   const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+  
+  /// Destructor of OmniglotDataset.
   ~OmniglotDataset() = default;
 };
 

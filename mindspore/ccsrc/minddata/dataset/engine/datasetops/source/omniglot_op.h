@@ -55,27 +55,30 @@ class OmniglotOp : public ImageFolderOp {
  public:
   // Constructor
   // @param int32_t num_wkrs - Num of workers reading images in parallel.
-  // @param std::string - dir directory of ImageNetFolder.
+  // @param std::string file_dir - dir directory of ImageNetFolder.
   // @param int32_t queue_size - connector queue size.
-  // @param td::unique_ptr<Sampler> sampler - sampler tells OmniglotOp what to read.
+  // @param bool background - Use the background dataset or the evaluation dataset.
+  // @param bool do_decode - Decode the images after reading.
+  // @param std::unique_ptr<DataSchema> data_schema - schema of Omniglot dataset.
+  // @param std::unique_ptr<SamplerRT> sampler - sampler tells OmniglotOp what to read.
   OmniglotOp(int32_t num_wkrs, std::string file_dir, int32_t queue_size, bool background, bool do_decode,
-             std::unique_ptr<DataSchema>, std::shared_ptr<SamplerRT> sampler);
+             std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
 
   // Destructor.
   ~OmniglotOp() = default;
 
-  // A print method typically used for debugging.
-  // @param out
-  // @param show_all
+  /// A print method typically used for debugging.
+  /// @param out
+  /// @param show_all
   void Print(std::ostream &out, bool show_all) const override;
 
-  // This function is a hack! It is to return the num_class and num_rows. The result
-  // returned by this function may not be consistent with what image_folder_op is going to return
-  // user this at your own risk!
+  /// This function is a hack! It is to return the num_class and num_rows. The result
+  /// returned by this function may not be consistent with what image_folder_op is going to return
+  /// user this at your own risk!
   static Status CountRowsAndClasses(const std::string &path, int64_t *num_rows, int64_t *num_classes);
 
-  // Op name getter
-  // @return Name of the current Op.
+  /// Op name getter
+  /// @return Name of the current Op.
   std::string Name() const override { return "OmniglotOp"; }
 
   /// \brief Base-class override for GetNumClasses.
@@ -84,9 +87,9 @@ class OmniglotOp : public ImageFolderOp {
   Status GetNumClasses(int64_t *num_classes) override;
 
  private:
-  // @param std::string & dir - dir to walk all images.
-  // @param int64_t * cnt - number of non folder files under the current dir.
-  // @return
+  /// @param std::string & dir - dir to walk all images
+  /// @param int64_t * cnt - number of non folder files under the current dir
+  /// @return
   Status RecursiveWalkFolder(Path *dir) override;
 };
 }  // namespace dataset
