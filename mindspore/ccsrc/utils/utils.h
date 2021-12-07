@@ -716,9 +716,12 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {kUniqueOpName,       kComputeAccidentalHitsOpName, kSubAndFilterOpName,
-                                              kPadAndShiftOpName,  kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
-                                              kMaskedSelectOpName, kDynamicStitchOpName,         kGetNextOpName};
+const std::set<std::string> kComputeDepend = {kUniqueOpName,           kComputeAccidentalHitsOpName,
+                                              kSubAndFilterOpName,     kPadAndShiftOpName,
+                                              kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,
+                                              kMaskedSelectOpName,     kDynamicStitchOpName,
+                                              kGetNextOpName,          kAvgPoolOpName,
+                                              kAvgPoolGradOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
