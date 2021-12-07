@@ -14,7 +14,7 @@
 # ==============================================================================
 import numpy as np
 import pytest
-#import mindspore.dataset as ds
+# import mindspore.dataset as ds
 import mindspore.pandas as ms_pd
 import pandas as pd
 
@@ -24,6 +24,7 @@ class TestUtil:
         self.filename = "../data/dataset/testCSV/basic.csv"
         self.default_create_fn = self.create_df_readcsv
         self.default_compare_fn = self.run_compare
+
     ## This is main function the user should call to test their function
     def compare(self, function, create_fn=None, prep_fn=None):
         self.default_compare_fn(function, create_fn, prep_fn)
@@ -31,29 +32,35 @@ class TestUtil:
     ##high level options to set
     def set_perf_mode(self):
         self.default_compare_fn = self.run_all_compare_time
+
     def set_filename(self, filename):
         self.filename = filename
+
     def set_default_create_fn(self, create_fn):
         self.default_create_fn = create_fn
 
     ##built-in empty fn
     def noop(self, df):
         return df
+
     ##built-in create functions that can be used
-    def create_df_readcsv(self,module):
+    def create_df_readcsv(self, module):
         df = module.read_csv(self.filename)
         print("in create df readcsv", df)
         return df
-    def create_df_readcsv_nan(self,module):
+
+    def create_df_readcsv_nan(self, module):
         df = module.read_csv("../data/dataset/testCSV/2.csv")
         print("in create df readcsv_nan", df)
         return df
+
     def create_df_array(self, module, rows=100000000, columns=100):
         min_val = 0
         max_val = 5000
         data = np.random.randint(min_val, max_val, size=(rows, columns))
         df = module.DataFrame(data)
         return df
+
     def create_df_merge(self, module, rows=96, seed=921):
         import random
         random.seed(seed)
@@ -66,6 +73,7 @@ class TestUtil:
                              'value': range(rows)})
         df = (module.DataFrame(pdf1), module.DataFrame(pdf2))
         return df
+
     def create_df_small(self, module):
         df = module.DataFrame([[1, 2, 3, 4],
                                [2, 4, 6, 8],
@@ -73,6 +81,10 @@ class TestUtil:
                                [4, 8, 12, 16],
                                [5, 10, 15, 20],
                                [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
+        return df
+
+    def create_single_column_df(self, module):
+        df = module.DataFrame([1, 3, 5, 4])
         return df
 
     ##built in function and performance compare functions
@@ -91,9 +103,9 @@ class TestUtil:
         if prep_fn != None:
             df = prep_fn(df)
         df = function(df)
-        #print("df_ms -----",df_ms)
-        #print("df pandas ---- ",df)
-        assert(np.all(df_ms.to_numpy() == df.to_numpy()))
+        # print("df_ms -----",df_ms)
+        # print("df pandas ---- ",df)
+        assert (np.all(df_ms.to_numpy() == df.to_numpy()))
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
         import time
@@ -111,17 +123,18 @@ class TestUtil:
             df = create_fn(module)
             t2 = time.time()
             if prep_fn != None:
-               df = prep_fn(df)
+                df = prep_fn(df)
             t3 = time.time()
             df = function(df)
             t4 = time.time()
             create_time = t2 - t1
             prep_time = t3 - t2
             function_time = t4 - t3
-            total_time = t4-t1
-            print(name,",", create_time, ",", function_time,",", prep_time,",", total_time)
+            total_time = t4 - t1
+            print(name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
             if df_prev != None:
-                assert(np.all(df.to_numpy() == df_prev.to_numpy()))
+                assert (np.all(df.to_numpy() == df_prev.to_numpy()))
             df_prev = df
+
 
 TESTUTIL = TestUtil()

@@ -55,3 +55,7 @@ class FunctionFactory:
     @classmethod
     def insert(cls, **kwargs):
         return cls.ff_.Insert(**kwargs)
+
+    @classmethod
+    def rank(cls, **kwargs):
+        return cls.ff_.Rank(**kwargs)

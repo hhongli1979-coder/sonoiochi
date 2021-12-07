@@ -158,6 +158,14 @@ def test_insert():
     TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_small)
 
+def test_rank():
+
+    def test_rank(df):
+        df.rank()
+        return df
+
+    TESTUTIL.compare(test_rank, create_fn=TESTUTIL.create_single_column_df)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
