@@ -203,11 +203,8 @@ class ExpandDims(PrimitiveWithInfer):
 class MatrixDiagV3(Primitive):
     r"""
     Returns a batched diagonal tensor with given batched diagonal values.
-
-    Note:
-        Returns a tensor with the contents in x as k[0]-th to k[1]-th
-        diagonals of a matrix, with everything else padded with padding_value.
-        num_rows and num_cols specify the dimension of the innermost matrix of the output.
+    Returns a tensor with the contents in x as k[0]-th to k[1]-th diagonals of a matrix, with everything else padded
+    with padding_value. num_rows and num_cols specify the dimension of the innermost matrix of the output.
 
     Args:
         align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
@@ -282,9 +279,7 @@ class MatrixDiagV3(Primitive):
 class MatrixDiagPartV3(Primitive):
     r"""
     Returns the batched diagonal part of a batched tensor.
-
-    Note:
-        Returns a tensor with the k[0]-th to k[1]-th diagonals of the batched x(input).
+    Returns a tensor with the k[0]-th to k[1]-th diagonals of the batched x(input).
 
     Args:
         align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
@@ -353,11 +348,8 @@ class MatrixDiagPartV3(Primitive):
 class MatrixSetDiagV3(Primitive):
     r"""
     Returns a batched matrix tensor with new batched diagonal values.
-
-    Note:
-        Given x and diagonal, this operation returns a tensor with the same shape and values as x,
-        except for the specified diagonals of the innermost matrices.
-        These will be overwritten by the values in diagonal.
+    Given x and diagonal, this operation returns a tensor with the same shape and values as x, except for the specified
+    diagonals of the innermost matrices.These will be overwritten by the values in diagonal.
 
     Args:
         align (string): An optional string from: "LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT".
