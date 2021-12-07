@@ -18,10 +18,11 @@
 #include <algorithm>
 #include <set>
 #include <queue>
-#include <unordered_map>
 #include <utility>
 #include <functional>
+#include <unordered_map>
 
+#include "utils/hash_map.h"
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
 #include "abstract/utils.h"
@@ -44,7 +45,7 @@
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "frontend/parallel/context.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -161,7 +162,7 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
   }
   for (size_t input_idx = 0; input_idx < graph->inputs().size(); input_idx++) {
     if (input_idx >= input_tensors.size()) {
-      MS_LOG(EXCEPTION) << "Input idx:" << input_idx << "out of range:" << input_tensors.size();
+      MS_LOG(EXCEPTION) << "Input idx:" << input_idx << " is out of range:" << input_tensors.size();
     }
     if (graph->inputs()[input_idx] == node) {
       return input_tensors[input_idx];
@@ -277,7 +278,7 @@ ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
     return nullptr;
   }
   auto new_value_node = graph->NewValueNode(value_node);
-  graph->FrontBackendlMapAdd(anf, new_value_node);
+  graph->FrontBackendMapAdd(anf, new_value_node);
   graph->AddValueNodeToGraph(new_value_node);
   return new_value_node;
 }
@@ -373,7 +374,7 @@ BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_
   if (node->isa<Parameter>()) {
     for (size_t input_idx = 0; input_idx < graph->inputs().size(); input_idx++) {
       if (input_idx >= input_tensors.size()) {
-        MS_LOG(EXCEPTION) << "Input idx:" << input_idx << "out of range:" << input_tensors.size();
+        MS_LOG(EXCEPTION) << "Input idx:" << input_idx << " is out of range:" << input_tensors.size();
       }
       if (graph->inputs()[input_idx] == node) {
         return input_tensors[input_idx];
@@ -424,13 +425,13 @@ void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size
   if (tensor_shape.size() != input_shape.size()) {
     MS_LOG(EXCEPTION) << "The input tensor's shape size: " << tensor_shape.size()
                       << " is not equal to expected size: " << input_shape.size() << " for input[" << input_index
-                      << "] of kernel: " << AnfAlgo::GetCNodeName(kernel);
+                      << "] of kernel: " << AnfAlgo::GetCNodeName(kernel) << trace::DumpSourceLines(kernel);
   }
   for (size_t i = 0; i < tensor_shape.size(); i++) {
     if (tensor_shape[i] < 0 || static_cast<size_t>(tensor_shape[i]) != input_shape[i]) {
       MS_LOG(EXCEPTION) << "The input tensor's shape: " << tensor_shape
                         << " is not equal to expected shape: " << input_shape << " for input[" << input_index
-                        << "] of kernel: " << AnfAlgo::GetCNodeName(kernel);
+                        << "] of kernel: " << AnfAlgo::GetCNodeName(kernel) << trace::DumpSourceLines(kernel);
     }
   }
 }
@@ -503,7 +504,7 @@ void SessionBasic::ClearGraph() {
   auto graph_iter = graphs_.begin();
   while (graph_iter != graphs_.end()) {
     graph_iter->second.reset();
-    graphs_.erase(graph_iter++);
+    graph_iter = graphs_.erase(graph_iter);
   }
   graph_sum_ = 0;
 }
@@ -656,7 +657,7 @@ void SessionBasic::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *
 }
 
 void SessionBasic::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs,
-                                     std::unordered_map<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
+                                     mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(other_graph_cnode);
@@ -687,7 +688,7 @@ void SessionBasic::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, 
     } else if (anf->isa<Parameter>()) {
       auto new_parameter = CreateNewParameterFromParameter(anf, graph);
       cnode_inputs->push_back(new_parameter);
-      graph->FrontBackendlMapAdd(anf, new_parameter);
+      graph->FrontBackendMapAdd(anf, new_parameter);
       continue;
     } else {
       // the input node is a cnode from other graph
@@ -707,7 +708,7 @@ void SessionBasic::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, 
 }
 
 CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph,
-                                      std::unordered_map<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
+                                      mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(other_graph_cnode);
@@ -1067,7 +1068,7 @@ ValueNodePtr SessionBasic::CreateValueNodeKernelGraph(const AnfNodePtr &anf, Ker
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
   AnfAlgo::SetGraphId(graph->graph_id(), new_value_node.get());
 
-  graph->FrontBackendlMapAdd(anf, new_value_node);
+  graph->FrontBackendMapAdd(anf, new_value_node);
 
   return new_value_node;
 }
@@ -1101,7 +1102,7 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
 
 KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
                                                   bool common_opt) {
-  std::unordered_map<AnfNodePtr, AnfNodePtr> other_graph_cnode;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
@@ -1122,7 +1123,7 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
       new_cnode->set_fullname_with_scope(cnode->input(kFirstDataInputIndex)->fullname_with_scope());
     }
     // record map relations between anf from ME and new anf node used in backend
-    graph->FrontBackendlMapAdd(node, new_cnode);
+    graph->FrontBackendMapAdd(node, new_cnode);
   }
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
@@ -1218,20 +1219,29 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
   return graph_info;
 }
 
-void SessionBasic::GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info) {
+OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info,
+                                           const InputTensorInfo &tensor_info) {
   MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(run_info);
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
-  run_info->primitive = primitive;
-  run_info->op_name = primitive->name();
   const auto &abstract = cnode->abstract();
   if (abstract == nullptr) {
     MS_LOG(EXCEPTION) << "Abstract is nullptr, node = " << cnode->DebugString();
   }
-  run_info->abstract = abstract;
   const auto &shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
-  run_info->is_dynamic_shape = shape->IsDynamic();
+
+  OpRunInfo op_run_info = {.op_name = primitive->name(),
+                           .primitive = primitive.get(),
+                           .abstract = abstract,
+                           .is_dynamic_shape = shape->IsDynamic(),
+                           .is_auto_mixed_precision = false,
+                           .lazy_build = false,
+                           .next_op_name = std::string(),
+                           .next_input_index = 0,
+                           .graph_info = graph_info,
+                           .tensor_mask = tensor_info.input_tensors_mask,
+                           .input_tensors = tensor_info.input_tensors};
+  return op_run_info;
 }
 
 void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
@@ -1250,14 +1260,14 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       const auto &input_shape = input->shape();
       const auto &param_shape = AnfAlgo::GetOutputInferShape(param, 0);
       if (input_shape.size() != param_shape.size()) {
-        MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
-                          << ", parameter: " << param->fullname_with_scope();
+        MS_LOG(EXCEPTION) << "Shape size of input tensor(" << input_shape << ") and parameter(" << param_shape
+                          << ") are different, input index: " << index << ", parameter: " << param->DebugString();
       }
       bool is_dynamic = param->Shape()->IsDynamic();
       for (size_t i = 0; i < input_shape.size(); i += 1) {
         if (input_shape[i] < 0 || (static_cast<size_t>(input_shape[i]) != param_shape[i] && !is_dynamic)) {
-          MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
-                            << ", parameter: " << param->fullname_with_scope();
+          MS_LOG(EXCEPTION) << "Input tensor shape(" << input_shape << ") and parameter shape(" << param_shape
+                            << ") are different, input index: " << index << ", parameter: " << param->DebugString();
         }
       }
       parameter_index->emplace(param, index++);
@@ -1368,6 +1378,7 @@ void SessionBasic::HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op
     }
   }
 }
+
 TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>()) {
@@ -1525,7 +1536,7 @@ bool SessionBasic::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph 
   }
   new_cnode->set_fullname_with_scope(fullname);
   new_cnode->set_scope(cnode->scope());
-  graph->FrontBackendlMapAdd(node, new_cnode);
+  graph->FrontBackendMapAdd(node, new_cnode);
   SetReturnNode(new_cnode, graph);
   return true;
 }
@@ -1548,7 +1559,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
       MS_EXCEPTION_IF_NULL(graph_inputs);
       auto new_parameter = CreateNewParameter(node, graph.get());
       graph_inputs->push_back(new_parameter);
-      graph->FrontBackendlMapAdd(node, new_parameter);
+      graph->FrontBackendMapAdd(node, new_parameter);
       continue;
     }
     // Create value node
@@ -1604,7 +1615,7 @@ void SessionBasic::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &para
       // for example "def f(x,y,z) {return x + y}", parameter z in unused
       auto new_parameter = CreateNewParameter(parameter, graph);
       graph_inputs->push_back(new_parameter);
-      graph->FrontBackendlMapAdd(parameter, new_parameter);
+      graph->FrontBackendMapAdd(parameter, new_parameter);
       MS_LOG(INFO) << "Can't find parameter:" << parameter->DebugString();
       continue;
     }
@@ -1831,7 +1842,8 @@ void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
       auto cnode = n->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       if (cnode->inputs().size() <= kSummaryGetItem) {
-        MS_LOG(EXCEPTION) << "The node Summary should have 2 inputs at least!";
+        MS_LOG(EXCEPTION) << "The node Summary should have 2 inputs at least, but got " << cnode->inputs().size() - 1
+                          << ". trace: " << trace::DumpSourceLines(cnode);
       }
       auto node = cnode->input(kSummaryGetItem);
       MS_EXCEPTION_IF_NULL(node);
@@ -1860,8 +1872,8 @@ void SessionBasic::Summary(KernelGraph *graph) {
   static bool is_first = true;
   if (is_first && !IsSupportSummary()) {
     is_first = false;
-    MS_LOG(ERROR) << "The Summary operator can not collect data correctly. Detail: the data sink mode is used and the"
-                     " sink size(in model.train() python api) is not equal to 1.";
+    MS_LOG(WARNING) << "The Summary operator can not collect data correctly. Detail: the data sink mode is used and the"
+                       " sink size(in model.train() python api) is not equal to 1.";
   }
   SetSummaryNodes(graph);
   auto summary_outputs = graph->summary_nodes();
@@ -2143,7 +2155,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   graph_sum_++;
   std::vector<AnfNodePtr> inputs;
   // set input[0]
-  PrimitivePtr op_prim = op_run_info.primitive;
+  auto op_prim = op_run_info.primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
   // Decoupling of frontend PrimitivePy and backend Primitive
   inputs.push_back(std::make_shared<ValueNode>(std::make_shared<Primitive>(*op_prim)));
@@ -2178,7 +2190,6 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
   graph->set_execution_order(exe_order);
-  // set output
   if (is_ascend) {
     graph->set_output(cnode);
   } else {
@@ -2238,11 +2249,11 @@ void SessionBasic::BuildGraph(GraphId graph_id) {
   executor_->BuildGraph(shared_from_this(), graph_id);
 }
 
-void SessionBasic::RunOp(OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                         std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                         const std::vector<int64_t> &tensors_mask) {
+void SessionBasic::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
-  executor_->RunOp(shared_from_this(), op_run_info, graph_info, input_tensors, outputs, tensors_mask);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  executor_->RunOp(shared_from_this(), op_run_info, op_run_info->graph_info, &op_run_info->input_tensors, outputs,
+                   op_run_info->tensor_mask);
 }
 
 void SessionBasic::RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -2278,6 +2289,33 @@ void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tenso
   MS_LOG(INFO) << "Status record: end run graph. graph id: " << graph_id;
 }
 
+device::DeviceAddressType DeviceTargetToDeviceType(const std::string &device_target) {
+  static const std::unordered_map<std::string, device::DeviceAddressType> target_type = {
+    {"Unknown", device::DeviceAddressType::kUnknown},
+    {"Ascend", device::DeviceAddressType::kAscend},
+    {"CPU", device::DeviceAddressType::kCPU},
+    {"GPU", device::DeviceAddressType::kGPU},
+    {"Davinci", device::DeviceAddressType::kAscend}};
+  auto iter = target_type.find(device_target);
+  if (iter == target_type.end()) {
+    MS_LOG(EXCEPTION) << "Not support device target: " << device_target;
+  }
+  return iter->second;
+}
+
+void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_target,
+                                                       const std::vector<tensor::TensorPtr> &input_tensors) {
+  for (auto &tensor : input_tensors) {
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    if (device_address != nullptr) {
+      if (device_address->DeviceType() != DeviceTargetToDeviceType(cur_target)) {
+        tensor->data_sync();
+        tensor->set_device_address(nullptr);
+      }
+    }
+  }
+}
+
 void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                      VectorRef *outputs) {
   MS_LOG(INFO) << "Clean task in Queue";
@@ -2305,13 +2343,12 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     InputTensorInfo input_tensor_info;
     GetOpInputTensors(kernel, op_output_map, parameter_index, inputs, &input_tensor_info);
 
+    VectorRef op_outputs;
     // Get OpRunInfo and GraphInfo
-    OpRunInfo run_info;
-    GetSingleOpRunInfo(kernel, &run_info);
     GraphInfo graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    OpRunInfo run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info);
 
     // Build and run current single op
-    VectorRef op_outputs;
     RunOpImplOrigin(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
                     input_tensor_info.input_tensors_mask);
     graph_output_info.graph_output_tensors.clear();
@@ -2442,8 +2479,9 @@ void PreProcessOnSplitIndex(const KernelGraphPtr &graph, vector<uint32_t> *split
   // obtain graph output tensor num
   auto grads_count = GetBpropGraphGradsCount(graph);
   if (split_index_num >= grads_count) {
-    MS_LOG(WARNING) << "Invalid all_reduce_fusion_config:" << *split_index << " total grads count:" << grads_count
-                    << ". All AllReduce operators will be fused into one.";
+    MS_LOG(WARNING) << "The context configuration all_reduce_fusion_config's upper boundary value should be smaller "
+                    << "than total grads count: " << grads_count << ", but got: " << *split_index
+                    << ". Now all AllReduce operators will be fused into one AllReduce operator.";
     split_index->clear();
     split_index->push_back(grads_count - 1);
   } else if (split_index_num < grads_count - 1) {
@@ -2569,7 +2607,7 @@ void SessionBasic::DumpGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
 
 void SessionBasic::UnifyMindIR(const KernelGraphPtr &graph) { opt::CommonUnifyMindIR(graph); }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 void SessionBasic::InitPsWorker(const KernelGraphPtr &kernel_graph) {
   if (!ps::PSContext::instance()->is_worker()) {
     return;

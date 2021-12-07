@@ -120,7 +120,7 @@ int TransformAttrByAxes(const FuncGraphPtr &func_graph, const CNodePtr &cnode, s
   }
   auto param_node = BuildIntVecParameterNode(func_graph, cur_input, cnode->input(input_index)->fullname_with_scope());
   MS_CHECK_TRUE_MSG(param_node != nullptr, lite::RET_ERROR, "BuildIntVecParameterNode failed");
-  func_graph->manager()->Replace(cnode->input(input_index), param_node);
+  func_graph->manager()->SetEdge(cnode, input_index, param_node);
   return lite::RET_OK;
 }
 
@@ -212,9 +212,9 @@ STATUS ChangeOpPad(const FuncGraphPtr &func_graph, const CNodePtr &cnode, Format
   lite::DataInfo data_info;
   int status;
   if (utils::isa<Parameter>(second_input)) {
-    status = lite::FetchDataFromParameterNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info);
+    status = lite::FetchDataFromParameterNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info, true);
   } else if (utils::isa<ValueNode>(second_input)) {
-    status = lite::FetchDataFromValueNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info);
+    status = lite::FetchDataFromValueNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info, true);
   } else {
     return lite::RET_NOT_SUPPORT;
   }
@@ -334,7 +334,7 @@ STATUS ChangeOpStrideSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_ERROR, "BuildIntVecParameterNode failed");
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
-  manager->Replace(cnode->input(kInputIndexFour), param_node);
+  manager->SetEdge(cnode, kInputIndexFour, param_node);
   return lite::RET_OK;
 }
 }  // namespace

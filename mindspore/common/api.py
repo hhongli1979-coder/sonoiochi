@@ -19,6 +19,9 @@ import types
 import sys
 import os
 import time
+import traceback
+import ast
+import importlib
 from collections import OrderedDict
 from functools import wraps
 
@@ -26,11 +29,13 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
-from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, PynativeExecutor_
+from .tensor import CSRTensor as MsCSRTensor
+from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
-from ..parallel._ps_context import _is_role_pserver
+from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
+from .._checkparam import Validator
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
@@ -80,6 +85,8 @@ def _wrap_func(fn):
         def _convert_data(data):
             if isinstance(data, Tensor) and not isinstance(data, MsTensor):
                 return MsTensor(data)
+            if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
+                return MsCSRTensor(csr_tensor=data)
             if isinstance(data, tuple):
                 return tuple(_convert_data(x) for x in data)
             if isinstance(data, list):
@@ -103,6 +110,88 @@ def _exec_init_graph(obj, init_phase):
 
     if param_dict:
         inst_executor.run_init_graph(param_dict, init_phase)
+
+def _check_all_tensor(sequence):
+    for element in sequence:
+        if not isinstance(element, Tensor) and not (isinstance(element, tuple) and _check_all_tensor(element)):
+            return False
+    return True
+
+def _get_filename_from_trace(trace):
+    # format: File "xxx.py", line x, in <module>
+    strings = trace.strip().split(' ')
+    filename = strings[1].rstrip(',').strip('"')
+    return filename
+
+
+def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, pkg):
+    """Get the dependency files of the network"""
+    with open(file_path) as fh:
+        root = ast.parse(fh.read(), file_path)
+    for node in ast.iter_child_nodes(root):
+        module_name = ""
+        if isinstance(node, ast.ImportFrom):
+            module_name = node.module
+            if node.level == 1:
+                module_name = "." + module_name
+        elif not isinstance(node, ast.Import):
+            continue
+        # Do not care the files in mindspore package
+        if module_name.startswith("mindspore"):
+            continue
+
+        for n in node.names:
+            if n.name.startswith("mindspore"):
+                continue
+            if module_name == "":
+                whole_module = n.name
+            else:
+                whole_module = module_name
+                if not n.name is None:
+                    whole_module += "." + n.name
+            try:
+                module_spec = importlib.util.find_spec(whole_module, pkg)
+            except (ModuleNotFoundError, ValueError):
+                whole_module = whole_module[0:whole_module.rfind('.')]
+                module_spec = importlib.util.find_spec(whole_module, pkg)
+            if module_spec is None:
+                continue
+            module = importlib.util.module_from_spec(module_spec)
+            if hasattr(module, '__file__'):
+                dep_file_path = module.__file__
+            else:
+                continue
+            if not dep_file_path.startswith(python_bin_dir) and not dep_file_path in compile_cache_dep_files:
+                logger.debug(f"dependent file path: {dep_file_path}")
+                compile_cache_dep_files.append(dep_file_path)
+                pkg = module.__package__
+                __get_compile_cache_dep_files(dep_file_path, python_bin_dir, compile_cache_dep_files, pkg)
+
+
+def _get_compile_cache_dep_files():
+    """Get the dependency files of the network"""
+    python_bin_path = sys.executable
+    if python_bin_path.endswith('bin/python'):
+        python_bin_dir = python_bin_path[:-10]
+    else:
+        return []
+    tb = traceback.format_stack()
+    compile_cache_dep_files = []
+    filename = None
+    # Get the entry script file.
+    entry_id = 0
+    while entry_id < len(tb) and _get_filename_from_trace(tb[entry_id]).startswith(python_bin_dir):
+        logger.debug(f"trace: {tb[entry_id]}")
+        entry_id += 1
+    if entry_id < len(tb):
+        filename = _get_filename_from_trace(tb[entry_id])
+    if filename is None:
+        return []
+    file_path = os.path.realpath(filename)
+    logger.debug(f"entry script file path: {file_path}")
+    compile_cache_dep_files.append(file_path)
+    __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, None)
+    return compile_cache_dep_files
 
 
 class _MindsporeFunctionExecutor:
@@ -175,20 +264,26 @@ class _MindsporeFunctionExecutor:
             # To avoid unexpected phase matched, add create_time to generate_name.
             generate_name = generate_name + '.' + str(self._create_time)
 
-        key = generate_arguments_key(dic)
+        if hasattr(self.obj, "enable_tuple_broaden"):
+            self.enable_tuple_broaden = self.obj.enable_tuple_broaden
+        else:
+            self.enable_tuple_broaden = False
+        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
+        key = generate_arguments_key(dic, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
-        if phase not in ms_compile_cache.keys():
-            if self.obj is None:
-                is_compile = self._graph_executor.compile(self.fn, args_list, phase, True, "")
-            else:
-                is_compile = self._graph_executor.compile(self.obj, args_list, phase, True, "")
-            if not is_compile:
-                raise RuntimeError("Executor compile failed.")
-            if context.get_context("enable_ge"):
-                self.build_data_init_graph(phase)
-            ms_compile_cache[phase] = phase
+        if phase in ms_compile_cache.keys():
             return phase
 
+        if self.obj is None:
+            is_compile = self._graph_executor.compile(self.fn, args_list, phase, True)
+        else:
+            self._graph_executor.set_weights_values(self.obj.parameters_dict())
+            is_compile = self._graph_executor.compile(self.obj, args_list, phase, True)
+        if not is_compile:
+            raise RuntimeError("Executor compile failed.")
+        if context.get_context("enable_ge"):
+            self.build_data_init_graph(phase)
+        ms_compile_cache[phase] = phase
         return phase
 
     @_wrap_func
@@ -214,8 +309,9 @@ class _MindsporeFunctionExecutor:
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
+            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
+                new_inputs.append(i)
         output = self._graph_executor(tuple(new_inputs), phase)
-
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
             output = _pynative_executor.grad_ms_function(output, *new_inputs)
@@ -389,6 +485,9 @@ class _PynativeExecutor:
     def check_run(self, grad, obj, *args, **kwargs):
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
+    def set_grad_position(self, grad, grad_position):
+        return self._executor.set_grad_position(grad, grad_position)
+
     def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
@@ -422,12 +521,6 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def enter_construct(self, cell):
-        self._executor.enter_construct(cell)
-
-    def leave_construct(self, cell):
-        self._executor.leave_construct(cell)
-
     def parameter_broadcast(self, obj, phase, auto_parallel_mode):
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)
@@ -460,13 +553,17 @@ class _CellGraphExecutor:
         Graph, return the result of pipeline running.
     """
 
+    VALID_JIT_CONFIG_PARAM = ["jit_level"]
+    VALID_JIT_CONFIG_PARAM_VALUE = {
+        "jit_level": ["o0", "o1"]
+    }
+
     def __init__(self):
         # create needed graph by lazy mode
         self.is_init = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
-        self.queue_name = ""
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset'):
@@ -493,7 +590,7 @@ class _CellGraphExecutor:
                                  input_indexs=input_indexs,
                                  phase=phase):
             raise RuntimeError("Failure to init and dataset subgraph!")
-        self.queue_name = queue_name
+        self._graph_executor.set_queue_name(queue_name)
         return True
 
     def _build_data_graph(self, obj, phase):
@@ -507,6 +604,21 @@ class _CellGraphExecutor:
             _set_dataset_mode_config('sink')
         else:
             _set_dataset_mode_config('normal')
+
+    @staticmethod
+    def _use_vm_mode():
+        enable_ge = context.get_context("enable_ge")
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        exe_mode = context.get_context("mode") == context.PYNATIVE_MODE
+        return not enable_ge or (enable_debug_runtime and exe_mode)
+
+    def _set_compile_cache_dep_files(self, phase):
+        # If enable compile cache, get the dependency files list
+        enable_compile_cache = context.get_context("enable_compile_cache")
+        if enable_compile_cache is None:
+            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
+        if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def compile(self, obj, *args, phase='predict', do_convert=True, auto_parallel_mode=False):
         """
@@ -526,27 +638,32 @@ class _CellGraphExecutor:
 
         args_names, args_list = _generate_pip_args(obj, *args)
         dic = dict(zip(args_names, args_list))
-        key = generate_arguments_key(dic)
+        if hasattr(obj, "enable_tuple_broaden"):
+            self.enable_tuple_broaden = obj.enable_tuple_broaden
+        else:
+            self.enable_tuple_broaden = False
+        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
+        key = generate_arguments_key(dic, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
-        if phase in obj.compile_cache:
+        if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
         obj.check_names()
         _check_full_batch()
         self._set_dataset_mode(args_list)
+        self._set_compile_cache_dep_files(phase)
 
         is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
         if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
             args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
             _, args_list = _generate_pip_args(obj, *args_full)
 
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
         enable_ge = context.get_context("enable_ge")
-        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-        result = self._graph_executor.compile(obj, args_list, phase, use_vm, self.queue_name)
+        self._graph_executor.set_weights_values(obj.parameters_dict())
+        result = self._graph_executor.compile(obj, args_list, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -623,7 +740,7 @@ class _CellGraphExecutor:
         return self._graph_executor.has_compiled(phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_pserver():
+        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 
@@ -667,6 +784,17 @@ class _CellGraphExecutor:
             return None
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type)
 
+    def get_optimize_graph_proto(self, obj):
+        """Return optimize graph binary proto."""
+        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        if self._graph_executor.has_compiled(exec_id) is False:
+            return None
+        graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
+        if isinstance(graph_proto, str) and graph_proto == "":
+            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
+            graph_proto = obj.get_func_graph_proto()
+        return graph_proto
+
     def export(self, file_name, graph_id):
         """
         Export graph.
@@ -683,6 +811,20 @@ class _CellGraphExecutor:
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         return self._graph_executor.fetch_info_for_quant_export(exec_id)
+
+    def set_jit_config(self, jit_config):
+        """Set jit config."""
+        self._check_jit_config(jit_config)
+        self._graph_executor.set_jit_config(jit_config)
+
+    def _check_jit_config(self, jit_config):
+        """Check the value of jit config."""
+        if not isinstance(jit_config, dict):
+            raise ValueError("The jit_config should be a string.")
+        for param_name, param_value in jit_config.items():
+            Validator.check_string(param_name, self.VALID_JIT_CONFIG_PARAM, "jit_config")
+            Validator.check_string(param_value, self.VALID_JIT_CONFIG_PARAM_VALUE.get(param_name), param_name,
+                                   "jit_config")
 
 
 _cell_graph_executor = _CellGraphExecutor()

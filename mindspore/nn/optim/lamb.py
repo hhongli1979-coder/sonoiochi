@@ -172,7 +172,7 @@ def _check_param_value(beta1, beta2, eps, prim_name):
 
 class Lamb(Optimizer):
     r"""
-    Lamb(Layer-wise Adaptive Moments optimizer for Batching training) Dynamic Learning Rate.
+    An optimizer that implements the Lamb(Layer-wise Adaptive Moments optimizer for Batching training) algorithm.
 
     LAMB is an optimization algorithm employing a layerwise adaptive large batch optimization technique.
     Refer to the paper `LARGE BATCH OPTIMIZATION FOR DEEP LEARNING: TRAINING BERT IN 76
@@ -203,14 +203,15 @@ class Lamb(Optimizer):
         document `LossScale <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/lossscale.html>`_ to process
         `loss_scale` correctly.
 
-        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the parameters without 'beta'
-        or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When parameters
-        are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be applied.
+        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
+        'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        applied.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
-          `parameters` is a list of `dict`, the "params", "lr", "weight_decay", "grad_centralization" and
-          "order_params" are the keys can be parsed.
+            `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
+            "order_params" are the keys can be parsed.
 
             - params: Required. Parameters in current group. The value must be a list of `Parameter`.
 

@@ -20,7 +20,10 @@
 #include <sstream>
 #include <climits>
 #include "ir/anf.h"
+#include "ir/graph_utils.h"
+#include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 std::string HighLightLine(const std::string &line, int col_begin, int col_end, SourceLineTip tip) {
@@ -51,19 +54,11 @@ std::string Location::ToString(SourceLineTip tip) const {
   if (line_ <= 0) {
     return debug_info_ss.str();
   }
-
-  char path[PATH_MAX] = {0x00};
-#if defined(_WIN32) || defined(_WIN64)
-  if (file_name_.size() >= PATH_MAX || _fullpath(path, file_name_.c_str(), PATH_MAX) == nullptr) {
+  auto path = FileUtils::GetRealPath(file_name_.c_str());
+  if (!path.has_value()) {
     return debug_info_ss.str();
   }
-#else
-  if (file_name_.size() >= PATH_MAX || realpath(file_name_.c_str(), path) == nullptr) {
-    return debug_info_ss.str();
-  }
-#endif
-  auto src_path = std::string(path);
-  std::ifstream file(src_path);
+  std::ifstream file(path.value());
   if (!file.is_open()) {
     return debug_info_ss.str();
   }
@@ -79,6 +74,14 @@ std::string Location::ToString(SourceLineTip tip) const {
 
   debug_info_ss << HighLightLine(line, column_, column_end_, tip) << std::endl;
   return debug_info_ss.str();
+}
+
+bool Location::operator<(const Location &other) const {
+  auto ret = file_name_.compare(other.file_name());
+  if (ret != 0) {
+    return ret < 0;
+  }
+  return line_ < other.line();
 }
 
 int64_t DebugInfo::get_id() const {
@@ -121,7 +124,7 @@ std::string GraphDebugInfo::debug_name() {
   return name_;
 }
 
-LocationPtr GraphDebugInfo::location() {
+LocationPtr GraphDebugInfo::location() const {
   // Function may have decorator which is included in its location.
   auto loc = DebugInfo::location();
   if (deco_loc_ != nullptr && loc != nullptr) {
@@ -167,4 +170,51 @@ void TraceManager::ClearParseOrResolveDebugInfo() { TraceManager::parse_or_resol
 thread_local std::vector<TraceContext> TraceManager::trace_context_stack_;
 
 thread_local DebugInfoPtr TraceManager::parse_or_resolve_debug_info_ = nullptr;
+
+LocationPtr GetFirstLocation(const DebugInfoPtr &debug_info) {
+  auto tmp = debug_info;
+  while (tmp != nullptr) {
+    if (tmp->location() != nullptr) {
+      return tmp->location();
+    }
+    if (tmp->trace_info() != nullptr) {
+      tmp = tmp->trace_info()->debug_info();
+    } else {
+      break;
+    }
+  }
+  return nullptr;
+}
+
+bool DebugInfoCompare::operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const {
+  MS_EXCEPTION_IF_NULL(left);
+  MS_EXCEPTION_IF_NULL(right);
+  if (left == right) {
+    return false;
+  }
+  auto left_loc = GetFirstLocation(left);
+  auto right_loc = GetFirstLocation(right);
+  if (left_loc == nullptr || right_loc == nullptr) {
+    return left < right;
+  }
+  if (left_loc == right_loc) {
+    return false;
+  }
+  return *left_loc < *right_loc;
+}
+
+void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info) {
+  if (func_graph == nullptr || scope == nullptr || debug_info == nullptr) {
+    return;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  TraceGuard guard(std::make_shared<TraceGenMetaFuncGraph>(debug_info));
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    node->set_scope(std::make_shared<Scope>(scope->name()));
+    node->set_debug_info(std::make_shared<NodeDebugInfo>());
+  }
+}
 }  // namespace mindspore

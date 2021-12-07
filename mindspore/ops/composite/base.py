@@ -422,8 +422,9 @@ class _Grad(GradOperation_):
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
+        self.grad_position = None
 
-    def _pynative_forward_run(self, grad, args, kwargs, fn):
+    def _pynative_forward_run(self, grad, args, kwargs, fn, grad_position):
         """ Pynative forward run to build grad graph. """
         new_kwargs = kwargs
         if self.sens_param:
@@ -446,21 +447,7 @@ class _Grad(GradOperation_):
                 fn.set_grad(False)
 
     def __call__(self, fn, weights=None, grad_position=0):
-        if isinstance(grad_position, tuple):
-            for gp in grad_position:
-                if not isinstance(gp, int):
-                    raise TypeError(f"For '_Grad', the element in 'grad_position' should be int, "
-                                    f"but got {type(gp).__name__}")
-                if gp < 0:
-                    raise ValueError("The element in grad_position must be >= 0.")
-        elif isinstance(grad_position, int):
-            if grad_position < 0:
-                raise ValueError("grad_position must be >= 0.")
-            grad_position = (grad_position,)
-        else:
-            raise TypeError(f"For '_Grad', the 'grad_position' should be int or tuple, "
-                            f"but got {type(grad_position).__name__}")
-        if self.grad_fn is not None and self.fn == fn:
+        if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position:
             return self.grad_fn
         grad_ = _Grad(self.get_by_list, self.sens_param, self.get_by_position)
         # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
@@ -482,11 +469,12 @@ class _Grad(GradOperation_):
                     def after_grad(*args):
                         return grad_(fn)(*args)
         elif self.pynative_:
+            _pynative_executor.set_grad_position(grad_, grad_position)
             @_wrap_func
             def after_grad(*args, **kwargs):
                 if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
-                self._pynative_forward_run(grad_, args, kwargs, fn)
+                self._pynative_forward_run(grad_, args, kwargs, fn, grad_position)
                 _pynative_executor.grad(grad_, fn, weights, grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
@@ -507,6 +495,7 @@ class _Grad(GradOperation_):
 
         self.grad_fn = after_grad
         self.fn = fn
+        self.grad_position = grad_position
         return self.grad_fn
 
 
@@ -702,8 +691,13 @@ class Map(Map_):
     Outputs:
         Sequence, the sequence of output after applying the function. e.g. `operation(args[0][i], args[1][i])`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> from mindspore import dtype as mstype
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore.ops import MultitypeFuncGraph, Map
         >>> tensor_list = (Tensor(1, mstype.float32), Tensor(2, mstype.float32), Tensor(3, mstype.float32))
         >>> # square all the tensor in the list
         >>>

@@ -26,6 +26,16 @@ _MAX_GROUP_NAME_LEN = 127
 _DEFAULT_HCCL_FUSION_GROUP_NAME = "hccl_world_groupsum1"
 _DEFAULT_NCCL_FUSION_GROUP_NAME = "nccl_world_groupsum1"
 
+class _ParallelFusionConfig:
+    """
+    The key of the Parallel fusion method configuration.
+    """
+    ALLREDUCE = "allreduce"
+    MODE = "mode"
+    FUSION_CONFIG = "config"
+    AUTO = "auto"
+    INDEX = "index"
+    SIZE = "size"
 
 class _ParallelOptimizerConfig:
     """
@@ -78,7 +88,8 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if device_num < 1 or device_num > 4096:
-            raise ValueError("Device num must be in [1, 4096], but got {}".format(device_num))
+            raise ValueError("The context configuration parameter 'device_num' must be in [1, 4096], "
+                             "but got the value of device_num : {}.".format(device_num))
         from mindspore.communication._comm_helper import _HCCL_TEST_AVAILABLE
         self._context_handle.set_hccl_test_avaible(_HCCL_TEST_AVAILABLE)
         self._context_handle.set_device_num(device_num)
@@ -87,6 +98,86 @@ class _AutoParallelContext:
         """Get device num."""
         self.check_context_handle()
         return self._context_handle.get_device_num()
+
+    def set_comm_fusion(self, config):
+        """
+        Set fusion method for auto parallel.
+
+        Args:
+            config (dict): A dict contains the methods and values for setting the communication fusion. Currently it
+            supports: `allreduce`.
+
+        Raises:
+            KeyError: When key of comm_fusion is not 'allreduce'.
+        """
+        self.check_context_handle()
+        for key in list(config.keys()):
+            if key == _ParallelFusionConfig.ALLREDUCE:
+                self._set_allreduce_comm_fusion(config[key])
+            else:
+                raise KeyError("comm fusion type must be allreduce, but got {}".format(key))
+
+    def _set_allreduce_comm_fusion(self, comm_fusion):
+        """
+        Set fusion method for auto parallel.
+
+        Args:
+            comm_fusion (dict): A dict contains the methods and values for setting the fusion method. Currently it
+                                  supports four fusion methods: `auto`, `size` and `index`.
+
+        Raises:
+            KeyError: When key of comm_fusion is not 'mode' or 'config'.
+            KeyError: When `mode` is not 'auto', 'size' or 'index'.
+        """
+        self.check_context_handle()
+        if _ParallelFusionConfig.MODE not in comm_fusion:
+            raise KeyError("For 'comm_fusion', the key 'mode' should be contained.")
+        if _ParallelFusionConfig.FUSION_CONFIG not in comm_fusion:
+            raise KeyError("For 'comm_fusion', the key 'config' should be contained.")
+        check_mode = [_ParallelFusionConfig.AUTO, _ParallelFusionConfig.INDEX, _ParallelFusionConfig.SIZE]
+        if comm_fusion[_ParallelFusionConfig.MODE] in check_mode:
+            self._context_handle.set_fusion_mode(comm_fusion[_ParallelFusionConfig.MODE])
+        else:
+            raise KeyError("fusion method mode must be auto, index or size, but got {}".format(
+                comm_fusion[_ParallelFusionConfig.MODE]))
+        if comm_fusion[_ParallelFusionConfig.MODE] == _ParallelFusionConfig.AUTO:
+            self.set_fusion_threshold_mb(fusion_threshold=64)
+        if comm_fusion[_ParallelFusionConfig.MODE] == _ParallelFusionConfig.SIZE:
+            self.set_fusion_threshold_mb(comm_fusion[_ParallelFusionConfig.FUSION_CONFIG])
+        if comm_fusion[_ParallelFusionConfig.MODE] == _ParallelFusionConfig.INDEX:
+            self.set_all_reduce_fusion_split_indices(comm_fusion[_ParallelFusionConfig.FUSION_CONFIG])
+
+    def get_comm_fusion(self):
+        """Get comm fusion config."""
+        self.check_context_handle()
+        mode = self._context_handle.get_fusion_mode()
+        if mode in (_ParallelFusionConfig.AUTO, _ParallelFusionConfig.SIZE):
+            config = self.fusion_threshold_mb()
+        if mode == _ParallelFusionConfig.INDEX:
+            config = self.get_all_reduce_fusion_split_indices()
+        return {_ParallelFusionConfig.ALLREDUCE: {_ParallelFusionConfig.MODE: mode,
+                                                  _ParallelFusionConfig.FUSION_CONFIG: config}}
+
+
+    def set_fusion_threshold_mb(self, fusion_threshold=64):
+        """
+        Set fusion threshold (MB) for auto parallel.
+
+        Args:
+            fusion_threshold (int): The fusion threshold (unit: MB). Default: 64.
+
+        Raises:
+            ValueError: If the fusion threshold is not in [0, +inf].
+        """
+        self.check_context_handle()
+        if fusion_threshold < 0:
+            raise ValueError("fusion threshold must be larger than 0, but got {}".format(fusion_threshold))
+        self._context_handle.set_fusion_threshold_mb(fusion_threshold)
+
+    def fusion_threshold_mb(self):
+        """Get device num."""
+        self.check_context_handle()
+        return self._context_handle.fusion_threshold_mb()
 
     def set_global_rank(self, global_rank):
         """
@@ -100,7 +191,8 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if global_rank < 0 or global_rank > 4095:
-            raise ValueError("Global rank must be in [0, 4095], but got {}".format(global_rank))
+            raise ValueError("The context configuration parameter 'global_rank' must be in [0, 4095], "
+                             "but got the value of global_rank : {}.".format(global_rank))
         self._context_handle.set_global_rank(global_rank)
 
     def get_global_rank(self):
@@ -110,12 +202,12 @@ class _AutoParallelContext:
 
     def set_pipeline_stages(self, stages):
         """Set the stages of the pipeline"""
-        if isinstance(stages, bool):
-            raise TypeError("The type of pipeline_stage_num must be int, but got bool.")
-        if not isinstance(stages, int):
-            raise TypeError("The type of pipeline_stage_num must be int.")
+        if isinstance(stages, bool) or not isinstance(stages, int):
+            raise TypeError("For 'set_auto_parallel_context().set_pipeline_stages', the argument 'pipeline_stages' "
+                            "must be int, but got the type : {}.".format(type(stages)))
         if stages < 1:
-            raise ValueError("pipeline_stage_num can't be less than 1.")
+            raise ValueError("For 'set_auto_parallel_context().set_pipeline_stages', the argument 'pipeline_stages' "
+                             "should be greater or equal 1, but got the value of stages : {}.".format(stages))
         self.check_context_handle()
         self._context_handle.set_pipeline_stage_split_num(stages)
 
@@ -174,7 +266,8 @@ class _AutoParallelContext:
             loss_repeated_mean (bool): The loss_repeated_mean flag.
         """
         if not isinstance(loss_repeated_mean, bool):
-            raise TypeError(f"The type of loss_repeated_mean must be bool, but got {type(loss_repeated_mean)}.")
+            raise TypeError("For 'auto_parallel_context().set_loss_repeated_mean', the argument 'loss_repeated_mean' "
+                            "must be bool, but got the type : {}.".format(type(loss_repeated_mean)))
         self.check_context_handle()
         self._context_handle.set_loss_repeated_mean(loss_repeated_mean)
 
@@ -201,7 +294,9 @@ class _AutoParallelContext:
                              f"but got {parallel_mode.upper()}.")
         ret = self._context_handle.set_parallel_mode(parallel_mode)
         if ret is False:
-            raise ValueError("Parallel mode does not support {}".format(parallel_mode))
+            raise ValueError("The context configuration parameter 'parallel_mode' only support 'stand_alone', "
+                             "'data_parallel', 'hybrid_parallel', 'semi_auto_parallel' and 'auto_parallel', "
+                             "but got the value : {}.".format(parallel_mode))
 
     def get_parallel_mode(self):
         """Get parallel mode."""
@@ -210,22 +305,74 @@ class _AutoParallelContext:
             return context.ParallelMode.STAND_ALONE
         return self._context_handle.get_parallel_mode()
 
-    def set_strategy_search_mode(self, auto_parallel_search_mode):
+    def set_strategy_search_mode(self, search_mode):
         """
         Set search mode of strategy.
 
         Args:
-            auto_parallel_search_mode (str): The search mode of strategy.
+            search_mode (str): The search mode of strategy.
         """
         self.check_context_handle()
-        ret = self._context_handle.set_strategy_search_mode(auto_parallel_search_mode)
+        ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
-            raise ValueError("Strategy search mode does not support {}".format(auto_parallel_search_mode))
+            raise ValueError("The context configuration parameter 'auto_parallel_search_mode' only support "
+                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             .format(search_mode))
 
     def get_strategy_search_mode(self):
         """Get search mode of strategy."""
         self.check_context_handle()
         return self._context_handle.get_strategy_search_mode()
+
+    def set_auto_parallel_search_mode(self, search_mode):
+        """
+        Set search mode of strategy searching. This is the old version of 'search_mode', and will be deleted in a future
+        MindSpore version.
+
+        Args:
+            search_mode (str): The search mode of strategy.
+        """
+        logger.warning("The attribute 'auto_parallel_search_mode' is currently replaced by 'search_mode'. "
+                       "The attribute 'auto_parallel_search_mode' will be deleted in a future MindSpore version.")
+        self.check_context_handle()
+        ret = self._context_handle.set_strategy_search_mode(search_mode)
+        if ret is False:
+            raise ValueError("The context configuration parameter 'search_mode' only support "
+                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             .format(search_mode))
+
+    def get_auto_parallel_search_mode(self):
+        """Get search mode of strategy. This is the old version of 'search_mode', and will be deleted in a future
+        MindSpore version.
+        """
+        logger.warning("The attribute 'auto_parallel_search_mode' is currently replaced by 'search_mode'. "
+                       "The attribute 'auto_parallel_search_mode' will be deleted in a future MindSpore version.")
+        self.check_context_handle()
+        return self._context_handle.get_strategy_search_mode()
+
+    def set_sharding_propagation(self, sharding_propagation):
+        """
+        Set the value of sharding strategy propagation in AUTO_PARALLEL mode. If True, the strategy-configured operators
+        will propagate the strategies to other operators with minimum redistribution cost; otherwise, the algorithm
+        will search the desired strategies. Default: False.
+        This attribute is replaced by context.set_auto_parallel(search_mode="sharding_propagation").
+
+        Args:
+            sharding_propagation (bool): Enable/disable strategy propagation.
+        """
+        logger.warning("This attribute is replaced by context.set_auto_parallel(search_mode='sharding_propagation'), "
+                       "and this attribute will be deleted in a future MindSpore version.")
+        self.check_context_handle()
+        if not isinstance(sharding_propagation, bool):
+            raise TypeError("For 'set_auto_parallel_context().set_sharding_propagation', "
+                            "the argument 'sharding_propagation' must be bool, but got the type : {}."
+                            .format(type(sharding_propagation)))
+        self._context_handle.set_sharding_propagation(sharding_propagation)
+
+    def get_sharding_propagation(self):
+        """Get the value of sharding strategy propagation."""
+        self.check_context_handle()
+        return self._context_handle.get_sharding_propagation()
 
     def set_parameter_broadcast(self, parameter_broadcast):
         """
@@ -284,19 +431,23 @@ class _AutoParallelContext:
         self.check_context_handle()
         if isinstance(dataset_strategy, str):
             if dataset_strategy not in ("full_batch", "data_parallel"):
-                raise ValueError("The dataset_strategy string should be 'full_batch' or 'data_parallel', "
-                                 "otherwise, incoming tuple(tuple) type strategy")
+                raise ValueError("For 'set_auto_parallel_context().set_dataset_strategy', the argument "
+                                 "'dataset_strategy' must be 'full_batch' or 'data_parallel', but got the value : {}."
+                                 .format(dataset_strategy))
             self._context_handle.set_full_batch(dataset_strategy == "full_batch")
             self._dataset_strategy_using_str = True
             return
         if not isinstance(dataset_strategy, tuple):
-            raise TypeError(f'strategy must be str or tuple type, but got:{type(dataset_strategy)}')
+            raise TypeError("For 'set_auto_parallel_context().set_dataset_strategy', the argument 'dataset_strategy' "
+                            "must be str or tuple type, but got the type : {}.".format(type(dataset_strategy)))
         for ele in dataset_strategy:
             if not isinstance(ele, tuple):
-                raise TypeError(f'The element of strategy must be tuple type, but got:{type(ele)}')
+                raise TypeError("For 'set_auto_parallel_context().set_dataset_strategy', the element of argument "
+                                "'dataset_strategy' must be tuple, but got the type : {} .".format(type(ele)))
             for dim in ele:
                 if not isinstance(dim, int):
-                    raise TypeError(f'The dim of each strategy value must be int type, but got:{type(dim)}')
+                    raise TypeError("For 'set_auto_parallel_context().set_dataset_strategy', the element of argument "
+                                    "'dataset_strategy' must be int type, but got the type : {} .".format(type(dim)))
         self._dataset_strategy_using_str = False
         self._context_handle.set_dataset_strategy(dataset_strategy)
 
@@ -370,20 +521,24 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if not indices:
-            raise ValueError('indices can not be empty')
+            raise ValueError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
+                             "the argument 'indices' can not be empty")
 
         if isinstance(indices, (list)):
             for index in indices:
                 if not isinstance(index, int) or isinstance(index, bool):
-                    raise TypeError(f"The type of index must be int, but got {type(index)}.")
+                    raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
+                                    "the argument 'index' must be int, but got the type : {} .".format(type(index)))
         else:
-            raise TypeError('indices must be a python list')
+            raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
+                            "the argument 'indices' must be list, but got the type : {} .".format(type(indices)))
 
         if len(set(indices)) != len(indices):
-            raise ValueError('indices has duplicate elements')
+            raise ValueError("The indices has duplicate elements")
 
         if sorted(indices) != indices:
-            raise ValueError('elements in indices must be sorted in ascending order')
+            raise ValueError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
+                             "the elements in argument 'indices' must be sorted in ascending order")
 
         new_group = self._check_and_default_group(group)
 
@@ -424,9 +579,11 @@ class _AutoParallelContext:
         if isinstance(sizes, (list)):
             for size in sizes:
                 if not isinstance(size, int) or isinstance(size, bool):
-                    raise TypeError(f"The type of size must be int, but got {type(size)}.")
+                    raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_sizes', "
+                                    "the argument 'sizes' must be int, but got the type : {}.".format(type(size)))
         else:
-            raise TypeError('sizes must be a python list')
+            raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_sizes', "
+                            "the argument 'sizes' must be list, but got the type : {}.".format(type(sizes)))
 
         new_group = self._check_and_default_group(group)
         self._context_handle.set_all_reduce_fusion_split_sizes(sizes, new_group)
@@ -459,7 +616,9 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if not isinstance(enable_all_reduce_fusion, bool):
-            raise TypeError('enable_all_reduce_fusion is invalid type')
+            raise TypeError("For 'set_auto_parallel_context().set_enable_all_reduce_fusion', "
+                            "the argument 'enable_all_reduce_fusion' must be bool, but got the type : {}."
+                            .format(type(enable_all_reduce_fusion)))
         self._context_handle.set_enable_all_reduce_fusion(enable_all_reduce_fusion)
 
     def get_enable_all_reduce_fusion(self):
@@ -486,7 +645,9 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if not isinstance(enable_parallel_optimizer, bool):
-            raise TypeError('enable_parallel_optimizer is invalid type')
+            raise TypeError("For 'set_auto_parallel_context().set_enable_parallel_optimizer', "
+                            "the argument 'enable_parallel_optimizer' must be bool, but got the type : {}."
+                            .format(type(enable_parallel_optimizer)))
         self._context_handle.set_enable_parallel_optimizer(enable_parallel_optimizer)
 
     def get_enable_parallel_optimizer(self):
@@ -505,7 +666,7 @@ class _AutoParallelContext:
             parallel_optimizer_config(dict): A dict contains the keys and values for setting the parallel optimizer
             configure. It supports the following keys:
 
-            - gradient_accumulation_shard: If ture, the accumulation gradient parameters will be sharded
+            - gradient_accumulation_shard: If true, the accumulation gradient parameters will be sharded
                                            across the data parallel devices. This will introduce additional
                                            communication(ReduceScatter) at each step when accumulate the
                                            gradients, but saves a lot of device memories,
@@ -515,39 +676,26 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         grad_shard_name = _ParallelOptimizerConfig.GRADIENT_ACCUMULATION_SHARD
-        if grad_shard_name in parallel_optimizer_config:
-            Validator.check_bool(
-                parallel_optimizer_config[grad_shard_name], grad_shard_name, grad_shard_name)
-            self._context_handle.set_grad_accumulation_shard(
-                parallel_optimizer_config[grad_shard_name])
-        else:
-            raise ValueError(f"The parallel_optimizer_config doest not contains {grad_shard_name}, please check your "
-                             f"parallel_optimizer_config")
+        if len(parallel_optimizer_config) > 1 and grad_shard_name in parallel_optimizer_config:
+            other_keys = list(parallel_optimizer_config.keys())
+            other_keys.remove(grad_shard_name)
+            raise ValueError(f"Except {grad_shard_name}, there are useless keys in parallel_optimizer_config "
+                             f"{other_keys}, please check your "
+                             f"parallel_optimizer_config to remove the useless keys.")
+        if grad_shard_name not in parallel_optimizer_config:
+            raise ValueError(f"The parallel_optimizer_config does not support the keys "
+                             f"{list(parallel_optimizer_config.keys())}, "
+                             f"you should input the key {grad_shard_name} only, please check your "
+                             f"parallel_optimizer_config.")
+        Validator.check_bool(
+            parallel_optimizer_config[grad_shard_name], grad_shard_name, grad_shard_name)
+        self._context_handle.set_grad_accumulation_shard(
+            parallel_optimizer_config[grad_shard_name])
 
 
     def get_grad_accumulation_shard(self):
         self.check_context_handle()
         return self._context_handle.get_grad_accumulation_shard()
-
-    def set_sharding_propagation(self, sharding_propagation):
-        """
-        Set the value of sharding strategy propagation in AUTO_PARALLEL mode. If True, the strategy-configured operators
-        will propagate the strategies to other operators with minimum redistribution cost; otherwise, the algorithm
-        will search the desired strategies.
-        Default: False.
-
-        Args:
-            sharding_propagation (bool): Enable/disable strategy propagation.
-        """
-        self.check_context_handle()
-        if not isinstance(sharding_propagation, bool):
-            raise TypeError("'sharding_propagation' is an invalid type.")
-        self._context_handle.set_sharding_propagation(sharding_propagation)
-
-    def get_sharding_propagation(self):
-        """Get the value of sharding strategy propagation."""
-        self.check_context_handle()
-        return self._context_handle.get_sharding_propagation()
 
     def set_enable_alltoall(self, enable_a2a):
         """
@@ -559,7 +707,8 @@ class _AutoParallelContext:
         """
         self.check_context_handle()
         if not isinstance(enable_a2a, bool):
-            raise TypeError("'enable_a2a' is an invalid type.")
+            raise TypeError("For 'set_auto_parallel_context().set_enable_alltoall', the argument 'enable_a2a' "
+                            "must be bool, but got the type : {}.".format(type(enable_a2a)))
         self._context_handle.set_enable_alltoall(enable_a2a)
 
     def get_enable_alltoall(self):
@@ -578,12 +727,16 @@ class _AutoParallelContext:
             ValueError: If parallel mode is not supported.
         """
         if not isinstance(communi_parallel_mode, str):
-            raise TypeError(f"The type of communi_parallel_mode must be str, \
-                but got {type(communi_parallel_mode)}.")
+            raise TypeError("For 'set_auto_parallel_context().set_communi_parallel_mode', "
+                            "the argument 'communi_parallel_mode' must be str, but got the type : {}."
+                            .format(type(communi_parallel_mode)))
         self.check_context_handle()
         ret = self._context_handle.set_communi_parallel_mode(communi_parallel_mode)
         if ret is False:
-            raise ValueError("Communication parallel mode does not support {}".format(communi_parallel_mode))
+            raise ValueError("For 'set_auto_parallel_context().set_communi_parallel_mode', "
+                             "the argument 'communi_parallel_mode' only support 'ALL_GROUP_PARALLEL', "
+                             "'SAME_SEVER_GROUP_PARALLEL' and 'NO_GROUP_PARALLEL', "
+                             "but got the value : {}.".format(communi_parallel_mode))
 
     def get_communi_parallel_mode(self):
         """Get communication parallel mode."""
@@ -680,7 +833,8 @@ _set_auto_parallel_context_func_map = {
     "loss_repeated_mean": auto_parallel_context().set_loss_repeated_mean,
     "pipeline_stages": auto_parallel_context().set_pipeline_stages,
     "parallel_mode": auto_parallel_context().set_parallel_mode,
-    "auto_parallel_search_mode": auto_parallel_context().set_strategy_search_mode,
+    "search_mode": auto_parallel_context().set_strategy_search_mode,
+    "auto_parallel_search_mode": auto_parallel_context().set_auto_parallel_search_mode,
     "parameter_broadcast": auto_parallel_context().set_parameter_broadcast,
     "strategy_ckpt_load_file": auto_parallel_context().set_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().set_strategy_ckpt_save_file,
@@ -695,7 +849,8 @@ _set_auto_parallel_context_func_map = {
     "optimizer_weight_shard_size": auto_parallel_context().set_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().set_sharding_propagation,
-    "enable_alltoall": auto_parallel_context().set_enable_alltoall}
+    "enable_alltoall": auto_parallel_context().set_enable_alltoall,
+    "comm_fusion": auto_parallel_context().set_comm_fusion}
 
 
 _get_auto_parallel_context_func_map = {
@@ -706,7 +861,8 @@ _get_auto_parallel_context_func_map = {
     "loss_repeated_mean": auto_parallel_context().get_loss_repeated_mean,
     "pipeline_stages": auto_parallel_context().get_pipeline_stages,
     "parallel_mode": auto_parallel_context().get_parallel_mode,
-    "auto_parallel_search_mode": auto_parallel_context().get_strategy_search_mode,
+    "search_mode": auto_parallel_context().get_strategy_search_mode,
+    "auto_parallel_search_mode": auto_parallel_context().get_auto_parallel_search_mode,
     "parameter_broadcast": auto_parallel_context().get_parameter_broadcast,
     "strategy_ckpt_load_file": auto_parallel_context().get_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().get_strategy_ckpt_save_file,
@@ -719,17 +875,17 @@ _get_auto_parallel_context_func_map = {
     "optimizer_weight_shard_size": auto_parallel_context().get_optimizer_weight_shard_size,
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().get_sharding_propagation,
-    "enable_alltoall": auto_parallel_context().get_enable_alltoall}
+    "enable_alltoall": auto_parallel_context().get_enable_alltoall,
+    "comm_fusion": auto_parallel_context().get_comm_fusion}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
-                 loss_repeated_mean=bool, parallel_mode=str, auto_parallel_search_mode=str,
+                 loss_repeated_mean=bool, parallel_mode=str, search_mode=str, auto_parallel_search_mode=str,
                  parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  grad_accumulation_step=int, all_reduce_fusion_config=list, group_ckpt_save_file=str,
-                 communi_parallel_mode=str, optimizer_weight_shard_size=int,
-                 optimizer_weight_shard_aggregated_save=bool,
-                 sharding_propagation=bool, enable_alltoall=bool)
+                 communi_parallel_mode=str, optimizer_weight_shard_size=int, sharding_propagation=bool,
+                 optimizer_weight_shard_aggregated_save=bool, enable_alltoall=bool, comm_fusion=dict)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -759,12 +915,16 @@ def _set_auto_parallel_context(**kwargs):
                        setting parallel strategies.
 
                      - auto_parallel: Achieving parallelism automatically.
-        auto_parallel_search_mode (str): There are two kinds of search modes, "recursive_programming"
-                     and "dynamic_programming". Default: "dynamic_programming".
+        search_mode (str): There are two kinds of search modes: "recursive_programming", "dynamic_programming"
+                     and "sharding_propagation". Default: "dynamic_programming".
 
                      - recursive_programming: Recursive programming search mode.
 
                      - dynamic_programming: Dynamic programming search mode.
+
+                     - sharding_propagation: Propagate shardings from configured ops to non-configured ops.
+        auto_parallel_search_mode (str): This is the old version of 'search_mode'. Here, remaining this attribute is
+                     for forward compatibility, and this attribute will be deleted in a future MindSpore version.
         parameter_broadcast (bool): Indicating whether to broadcast parameters before training.
                        "stand_alone", "semi_auto_parallel" and "auto_parallel" do not support parameter
                        broadcast. Default: False.
@@ -798,6 +958,16 @@ def _set_auto_parallel_context(**kwargs):
                                     search the desired strategies. Default: False.
         enable_alltoall (bool): Set the value of enabling AllToAll. If False, AllGather and Split are used to
                                 circumvent AllToAll. Default: False.
+        comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
+                    communication fusion config has two keys: "mode" and "config".
+                    It supports following communication fusion types and configurations:
+
+                    - allreduce: if communication fusion type is `allreduce`. The `mode` contains: `auto`, `size`
+                        and `index`. In `auto` mode, allreduce fusion is configured by gradients size, and the default
+                        fusion threshold is `64` MB. In 'size' mode, allreduce fusion is configured by gradients size
+                        manually, and the fusion threshold must be larger than `0` MB. In `index` mode, it is same as
+                        `all_reduce_fusion_config`.
+
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -841,8 +1011,11 @@ def _reset_auto_parallel_context():
     - strategy_ckpt_load_file: ""
     - strategy_ckpt_save_file: ""
     - enable_parallel_optimizer: False
+    - search_mode: dynamic_programming
     - auto_parallel_search_mode: dynamic_programming
+    - sharding_propagation: False
     - pipeline_stages: 0
     - gradient_accumulation_shard: True
+    - fusion_threshold: 64
     """
     auto_parallel_context().reset()

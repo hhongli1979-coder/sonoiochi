@@ -69,6 +69,10 @@ int PoolTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   // pooling layer
   nvinfer1::Dims windowSize = lite::ConvertCudaDims(kernel_size_);
+  if (windowSize.nbDims == -1) {
+    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+    return RET_ERROR;
+  }
   nvinfer1::IPoolingLayer *pooling_layer = network->addPoolingNd(*pool_input, pooling_type_, windowSize);
   if (pooling_layer == nullptr) {
     MS_LOG(ERROR) << "addPoolingNd failed for TensorRT.";
@@ -90,19 +94,11 @@ int PoolTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
   nvinfer1::ITensor *out_trt_tensor = activation_layer->getOutput(0);
-  if (out_trt_tensor->getDimensions().nbDims == DIMENSION_4D) {
-    // transpose output from nchw to nhwc
-    nvinfer1::IShuffleLayer *transpose_layer_out = NCHW2NHWC(network, *out_trt_tensor);
-    if (transpose_layer_out == nullptr) {
-      MS_LOG(ERROR) << "op action convert failed";
-      return RET_ERROR;
-    }
-    transpose_layer_out->setName((op_name_ + "_transpose2NHWC").c_str());
-    out_trt_tensor = transpose_layer_out->getOutput(0);
-  }
   out_trt_tensor->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{out_trt_tensor, Format::NHWC});
-  MS_LOG(DEBUG) << "output " << GetTensorFormat(out_trt_tensor, Format::NHWC);
+  bool same_format = SameDims(out_trt_tensor->getDimensions(), out_tensors_[0].Shape()) &&
+                     SameDims(tensorrt_in_tensors_[0].trt_tensor_->getDimensions(), in_tensors_[0].Shape());
+  this->AddInnerOutTensors(ITensorHelper{out_trt_tensor, Format::NCHW, same_format});
+  MS_LOG(DEBUG) << "output " << GetTensorFormat(out_trt_tensor, Format::NCHW);
   return RET_OK;
 }
 
@@ -185,6 +181,10 @@ int PoolTensorRT::ParseParams() {
 
 void PoolTensorRT::AddParams(nvinfer1::IPoolingLayer *pooling_layer) {
   nvinfer1::Dims stride_dims = ConvertCudaDims(stride_);
+  if (stride_dims.nbDims == -1) {
+    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+    return;
+  }
   pooling_layer->setStrideNd(stride_dims);
   if (pad_mode_ == schema::PadMode::PadMode_SAME) {
     pooling_layer->setPaddingMode(nvinfer1::PaddingMode::kSAME_UPPER);

@@ -56,62 +56,37 @@ enum WeightQuantType {
   MIXED_BIT_PER_LAYER = 2,
 };
 constexpr size_t kUint8Quantization = 8;
-constexpr size_t kMaxBit = 8;
+constexpr size_t k8Bit = 8;
+constexpr size_t k16Bit = 16;
 constexpr size_t kMaxNum1024 = 1024;
 constexpr float kPercentBase = 100.0;
 constexpr size_t kMillisecondsBase = 10;
-constexpr size_t kWightIndex = 1;
-constexpr double kScaleThreashold = 1e-38;
+constexpr float delta = 0.1;
+constexpr float ratio = 10.0;
+constexpr int percent = 10;
 
 struct SessionModel {
   session::LiteSession *session{nullptr};
   Model *model{nullptr};
 };
 
-/**
- * 1. when op's weight size > mWeightSize just skip
- * 2. only do conv/deconv/convdepthwise/deconvdepthwise/mul/matmul/batchmatmul quantization
- * 3. when conv/deconv/convdepthwise/deconvdepthwise ops' weight channel size > covWeightQuantChannelThreshold just skip
- * */
-class QuantStrategy {
- public:
-  QuantStrategy(size_t min_quant_weight_size, size_t min_quant_weight_channel)
-      : min_quant_weight_size_(min_quant_weight_size), min_quant_weight_channel_(min_quant_weight_channel) {}
-
-  ~QuantStrategy() = default;
-
-  static bool CanOpFullQuantized(const AnfNodePtr &node);
-  bool CanTensorQuantized(const AnfNodePtr &input_node, int preferred_dim) const;
-
- private:
-  size_t min_quant_weight_size_;
-  size_t min_quant_weight_channel_;
-};
-
-constexpr float delta = 0.1;
-constexpr float ratio = 10.0;
-constexpr int percent = 10;
-
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
-
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange = false,
-                             int numBits = kUint8Quantization);
 
 std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<float> max_datas);
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam);
 
-STATUS UpdateTensorDataAndSize(const ParameterPtr &parameter, const tensor::TensorPtr &weight, void *quant_datas,
-                               int new_size, TypeId new_data_type);
+int UpdateTensorDataAndSize(const ParameterPtr &parameter, const tensor::TensorPtr &weight, void *quant_datas,
+                            int new_size, TypeId new_data_type);
 
 void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<int> &shapes, int index,
                        bool *channel_at_first, int *channel_cnt);
 
 bool TensorQuantParamsInited(const schema::TensorT &tensor);
 
-STATUS MixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight,
-                           const PrimitivePtr &primitive, QuantType quant_type, WeightQuantType weight_quant_type,
-                           TypeId quant_data_type, double init_scale, int index);
+int MixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+                        QuantType quant_type, WeightQuantType weight_quant_type, TypeId quant_data_type,
+                        double init_scale, int index);
 
 int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first);
 
@@ -120,10 +95,10 @@ int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::v
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 template <typename T>
-STATUS FixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight,
-                           const PrimitivePtr &primitive, QuantType quant_type, int quant_max, int quant_min,
-                           size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
-                           bool k_means = false) {
+int FixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+                        QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
+                        WeightQuantType weight_quant_type, TypeId quant_data_type, int index, bool symmetry = false,
+                        bool narrow_range = false, bool k_means = false) {
   MS_ASSERT(weight != nullptr);
   MS_ASSERT(primitive != nullptr);
   auto dims = weight->shape();
@@ -146,10 +121,10 @@ STATUS FixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPt
   int ret = RET_OK;
   if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
     int preferred_dim = GetPreferredDim(primitive, index, ConvertShapeVectorToInt32(dims));
-    ret =
-      DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
-                           static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max, quant_min,
-                           bit_num, k_means, &quant_data, ConvertShapeVectorToInt32(dims), preferred_dim);
+    ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
+                               static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max,
+                               quant_min, bit_num, &quant_data, ConvertShapeVectorToInt32(dims), preferred_dim,
+                               symmetry, narrow_range, k_means);
     if (ret == RET_NO_CHANGE) {
       return ret;
     } else if (ret != RET_OK) {
@@ -158,7 +133,7 @@ STATUS FixedBitQuantFilter(const ParameterPtr &parameter, const tensor::TensorPt
     }
   } else if (weight_quant_type == FIXED_BIT_PER_LAYER) {
     ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_params, quant_max,
-                             quant_min, bit_num, k_means, &quant_data);
+                             quant_min, bit_num, &quant_data, symmetry, narrow_range, k_means);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Do per layer quant failed.";
       return ret;

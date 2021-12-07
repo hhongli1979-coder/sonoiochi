@@ -20,7 +20,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
-#include <unordered_map>
+#include "utils/hash_map.h"
 #include "ir/primitive.h"
 #include "ir/func_graph.h"
 #include "runtime/device/kernel_info.h"
@@ -107,7 +107,7 @@ void PrintNodeInputType(std::ostringstream &buffer, const AnfNodePtr &nd) {
   }
 }
 
-void PrintInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &nd) {
+void GatherInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &nd) {
   buffer << "      : (";
   PrintNodeInputType(buffer, nd);
   buffer << ") -> (";
@@ -300,18 +300,26 @@ void DumpParallelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo
     return;
   }
 
-  auto strategy = operator_info->strategy();
-  if (strategy == nullptr) {
+  auto in_strategy = operator_info->strategy();
+  if (in_strategy == nullptr) {
     return;
   }
 
-  ValuePtr temp = MakeValue(strategy->GetInputDim());
-  gsub->buffer << " { strategy: ";
-  gsub->buffer << temp->ToString();
+  ValuePtr in_tmp = MakeValue(in_strategy->GetInputDim());
+  gsub->buffer << " { in_strategy: ";
+  gsub->buffer << in_tmp->ToString();
+
+  auto out_strategy = operator_info->out_strategy();
+  if (out_strategy) {
+    ValuePtr out_tmp = MakeValue(out_strategy->GetInputDim());
+    gsub->buffer << ", out_strategy: ";
+    gsub->buffer << out_tmp->ToString();
+  }
+
   gsub->buffer << " }";
 }
 
-void DumpAttrs(const std::unordered_map<std::string, ValuePtr> &attrs, const std::shared_ptr<SubGraphIRInfo> &gsub,
+void DumpAttrs(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::shared_ptr<SubGraphIRInfo> &gsub,
                bool check_strategy = false) {
   int i = 0;
   for (const auto &attr : attrs) {
@@ -402,6 +410,45 @@ void DumpShape(const AnfNodePtr &nd, const FuncGraphPtr &sub_graph, const std::s
   gsub->buffer << std::endl;
 }
 
+void DumpPrimalDebugInfos(const CNodePtr &nd, const std::shared_ptr<SubGraphIRInfo> &gsub) {
+  MS_EXCEPTION_IF_NULL(nd);
+  auto primal_debug_infos = nd->primal_debug_infos();
+  if (!primal_debug_infos.empty()) {
+    gsub->buffer << "      # Corresponding forward node candidate:\n";
+    for (auto &primal_debug_info : primal_debug_infos) {
+      gsub->buffer << trace::GetDebugInfo(primal_debug_info, "      # ", kSourceLineTipDiscard) << "\n";
+    }
+  }
+}
+
+void DumpDebugInfo(const CNodePtr &nd, const std::shared_ptr<SubGraphIRInfo> &gsub, const LocDumpMode &dump_location) {
+  MS_EXCEPTION_IF_NULL(nd);
+  if (dump_location == kTopStack) {
+    auto fused_debug_infos = nd->fused_debug_infos();
+    if (!fused_debug_infos.empty()) {
+      gsub->buffer << "      # Corresponding code candidate:\n";
+      for (const auto &debug_info : fused_debug_infos) {
+        auto debug_info_str = trace::GetDebugInfo(debug_info, "      # ", kSourceLineTipDiscard);
+        if (!debug_info_str.empty()) {
+          gsub->buffer << debug_info_str << "\n";
+        }
+      }
+    } else {
+      auto debug_info_str = trace::GetDebugInfo(nd->debug_info(), "      # ", kSourceLineTipDiscard);
+      if (!debug_info_str.empty()) {
+        gsub->buffer << debug_info_str << "\n";
+      }
+    }
+
+    DumpPrimalDebugInfos(nd, gsub);
+  } else if (dump_location == kWholeStack) {
+    auto traces = mindspore::trace::GetSourceLineList(nd);
+    for (auto &trace : traces) {
+      gsub->buffer << "      # " << trace;
+    }
+  }
+}
+
 void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<AnfNodePtr, int32_t> *const para_map,
                const std::shared_ptr<SubGraphIRInfo> &gsub, bool dump_full_name = false,
                LocDumpMode dump_location = kOff) {
@@ -449,34 +496,9 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
   if (dump_full_name) {
     gsub->buffer << "      : (" << nd->fullname_with_scope() << ")" << std::endl;
   }
-  if (dump_location == kTopStack) {
-    if (label_manage::GetGlobalTraceLabelType() == label_manage::TraceLabelType::kWithUniqueId) {
-      gsub->buffer << trace::GetDebugInfo(nd->debug_info(), "      # ", kSourceLineTipDiscard) << "#"
-                   << label_manage::Label(nd->debug_info()) << "\n";
-      auto primal_debug_infos = nd->primal_debug_infos();
-      if (!primal_debug_infos.empty()) {
-        gsub->buffer << "      # Corresponding forward node candidate:\n";
-        for (auto &primal_debug_info : primal_debug_infos) {
-          gsub->buffer << trace::GetDebugInfo(primal_debug_info, "      # ", kSourceLineTipDiscard) << "#"
-                       << label_manage::Label(primal_debug_info) << "\n";
-        }
-      }
-    } else {
-      gsub->buffer << trace::GetDebugInfo(nd->debug_info(), "      # ", kSourceLineTipDiscard) << "\n";
-      auto primal_debug_infos = nd->primal_debug_infos();
-      if (!primal_debug_infos.empty()) {
-        gsub->buffer << "      # Corresponding forward node candidate:\n";
-        for (auto &primal_debug_info : primal_debug_infos) {
-          gsub->buffer << trace::GetDebugInfo(primal_debug_info, "      # ", kSourceLineTipDiscard) << "\n";
-        }
-      }
-    }
-  } else if (dump_location == kWholeStack) {
-    auto traces = mindspore::trace::GetSourceLineList(nd);
-    for (auto &trace : traces) {
-      gsub->buffer << "      # " << trace;
-    }
-  }
+
+  // print debug info
+  DumpDebugInfo(nd, gsub, dump_location);
 }
 
 void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePtr, int32_t> *para_map,
@@ -563,16 +585,96 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   }
 }
 
-void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
-  static std::unordered_map<std::string, enum LocDumpMode> dump_level_map = {
-    {std::to_string(kOff), kOff}, {std::to_string(kTopStack), kTopStack}, {std::to_string(kWholeStack), kWholeStack}};
-  static const auto dump_level_in_env = common::GetEnv("ENV_DUMP_IR_LINE_LEVEL");
-  auto it = dump_level_map.find(dump_level_in_env);
-  if (it == dump_level_map.end()) {
+void SetDumpConfigByString(const std::string &str, DumpConfig *dump_config) {
+  static mindspore::HashMap<std::string, enum LocDumpMode> dump_level_map = {
+    {kDumpConfigLineLevel0, kOff}, {kDumpConfigLineLevel1, kTopStack}, {kDumpConfigLineLevel2, kWholeStack}};
+  auto it = dump_level_map.find(str);
+  if (it != dump_level_map.end()) {
+    dump_config->enable_dump_pass_ir = it->second;
     return;
   }
-  // Use the env setting instead parameter setting.
-  *dump_location = it->second;
+  if (str == kDumpConfigDisableBackend) {
+    dump_config->disable_backend_dump = true;
+    return;
+  }
+  if (str == kDumpConfigEnablePassIR) {
+    dump_config->enable_dump_pass_ir = true;
+    return;
+  }
+}
+
+DumpConfig GetDumpConfig() {
+  static std::vector<HashSet<std::string>> config_white_list = {
+    {kDumpConfigLineLevel0, kDumpConfigLineLevel1, kDumpConfigLineLevel2},
+    {kDumpConfigDisableBackend},
+    {kDumpConfigEnablePassIR}};
+  static DumpConfig dump_config;
+  static bool parsed = false;
+  if (parsed) {
+    return dump_config;
+  }
+  parsed = true;
+  // Start parse config.
+  std::string str(common::GetEnv("DEV_ENV_DUMP_IR_CONFIG"));
+  std::vector<std::shared_ptr<HashSet<std::string>>> configs = {std::make_shared<HashSet<std::string>>(),
+                                                                std::make_shared<HashSet<std::string>>(),
+                                                                std::make_shared<HashSet<std::string>>()};
+  auto constexpr max_string_len = 100;
+  if (str.size() > max_string_len) {
+    MS_LOG(WARNING) << "Dump ir config length exceed max length: " << max_string_len;
+    return dump_config;
+  }
+  if (str.empty()) {
+    return dump_config;
+  }
+  size_t start_pos = 0;
+  // if '#' is the last char of str, the str is illegal, so we use '<=' but not '<'.
+  while (start_pos <= str.size()) {
+    auto pos = str.find('#', start_pos);
+    if (pos == std::string::npos) {
+      pos = str.size();
+    }
+    auto substr = str.substr(start_pos, pos - start_pos);
+    start_pos = pos + 1;
+    bool is_illegal_config = true;
+    for (size_t i = 0; i < config_white_list.size(); i++) {
+      if (config_white_list[i].find(substr) != config_white_list[i].end()) {
+        is_illegal_config = false;
+        (void)configs[i]->insert(substr);
+        if (configs[i]->size() > 1) {
+          std::ostringstream buffer;
+          std::for_each(configs[i]->begin(), configs[i]->end(), [&buffer](const std::string &config) {
+            buffer << "\n" << config;
+          });
+          MS_LOG(WARNING) << "Dump configs are conflict. Conflict configs: " << buffer.str() << "\n"
+                          << "Please keep only one of them.";
+          return dump_config;
+        }
+      }
+    }
+    if (is_illegal_config) {
+      std::ostringstream buffer;
+      buffer << "Support configs:\n"
+             << "[0]: " << kDumpConfigLineLevel0 << "\n"
+             << "[1]: " << kDumpConfigLineLevel1 << "\n"
+             << "[2]: " << kDumpConfigLineLevel2 << "\n"
+             << "[3]: " << kDumpConfigDisableBackend << "\n"
+             << "[4]: " << kDumpConfigEnablePassIR;
+      MS_LOG(WARNING) << "Illegal dump config:\n" << substr << "\n" << buffer.str();
+      return {};
+    }
+  }
+  for (auto &config : configs) {
+    SetDumpConfigByString(*config->begin(), &dump_config);
+  }
+  return dump_config;
+}
+
+void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
+  const auto &config = GetDumpConfig();
+  if (config.dump_line_level != kInValid) {
+    *dump_location = config.dump_line_level;
+  }
 }
 
 #ifdef ENABLE_DUMP_IR

@@ -14,7 +14,7 @@
 # ============================================================================
 """
 Note:
-    Transformer Networks. This is an experimental interface that is subject to change and/or deletion.
+    Transformer Networks. This is interface that is subject to change or deletion.
 """
 import math
 import numpy as np
@@ -35,7 +35,7 @@ from .layers import _LayerNorm, _Linear, _check_input_shape, \
     _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
     _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value
 from .op_parallel_config import default_dpmp_config, _PipeLineConfig, OpParallelConfig, _Config, _check_config
-from .moe import default_moe_config, MoE
+from .moe import default_moe_config, MoE, _check_moe_config
 
 __all__ = [
     "AttentionMask",
@@ -48,23 +48,30 @@ __all__ = [
     "TransformerDecoderLayer",
     "Transformer",
     "TransformerOpParallelConfig",
-    "EmbeddingOpParallelConfig"]
+    "EmbeddingOpParallelConfig",
+    "TransformerRecomputeConfig"]
 
 
 class EmbeddingOpParallelConfig(_Config):
     r"""
-        EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
+    EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
 
-        Args:
-            data_parallel (int): The data parallel way. Default: 1
-            model_parallel (int): The model parallel way. Default: 1
-            vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True
+    Args:
+        data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
+            according to this value. Default 1.
+        model_parallel(int): The model parallel way. The embedding table parameters
+            will be sliced according to the model parallel way. Default: 1.
+        vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
+            will be a data parallel style training and model_parallel value will be ignored.  If false, the
+            embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
+            where the n is the model parallel way determined by this parameter. Default: True
 
-        Supported Platforms:
-            ``Ascend`` ``GPU``
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
-        Examples:
-            >>> config=EmbeddingOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
+    Examples:
+        >>> from mindspore.parallel.nn import EmbeddingOpParallelConfig
+        >>> config=EmbeddingOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, vocab_emb_dp=True):
@@ -106,42 +113,125 @@ class EmbeddingOpParallelConfig(_Config):
                 ``Ascend`` ``GPU``
 
             Examples:
+                >>> from mindspore.parallel.nn import EmbeddingOpParallelConfig
                 >>> config=EmbeddingOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
                 >>> parallel_config = config.dp_mp_config
         """
         return self._dp_mp_config
 
 
-class TransformerOpParallelConfig(_Config):
+class TransformerRecomputeConfig(_Config):
     r"""
-        TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
-        The parallel configure setting.
+    TransformerRecomputeConfig for the setting recompute attributes for encoder/decoder layers.
 
-        Note:
-            Except the recompute argument, other arguments will not be effective when the user doesn't set
-            auto_parallel_context to `SEMI_AUTO_PARALLEL` or `AUTO_PARALLEL`.
-            The micro_batch_num must be greater than or equal to pipeline_stage. The data_parallel\*model_parallel
-            \*pipeline_stage must be equal or less equal to the device. When setting the pipeline stage and
-            optimizer_shard, the config will overwrite the auto_parallel_context.
+    Args:
+        recompute (bool): Enable recomputation of the transformer block or not. Default: False.
+        parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
+            introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+            Default: False.
+        mp_comm_recompute (bool): Specifies whether the model parallel communication operators
+            in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.
+        recompute_slice_activation (bool): Slice the cell output which would remains in memory. Default: False.
 
-        Args:
-            data_parallel (int): The data parallel way. Default: 1.
-            model_parallel (int): The model parallel way. Default: 1.
-            pipeline_stage (int): The number of the pipeline stage. Should be a positive value. Default: 1.
-            micro_batch_num (int): The microe size of the batches for the pipeline training. Default: 1.
-            optimizer_shard (bool): Whether to enable optimizer shard. Default False.
-            gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
-            recompute (bool): Enable recomputation of the transformer block or not. Default: False.
-            vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
-        Supported Platforms:
-            ``Ascend`` ``GPU``
-
-        Examples:
-            >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1)
+    Examples:
+        >>> from mindspore.parallel.nn import TransformerRecomputeConfig
+        >>> config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+        >>> mp_comm_recompute=True, recompute_slice_activation=True)
     """
 
-    def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1, recompute=False,
+    def __init__(self, recompute=False, parallel_optimizer_comm_recompute=False,
+                 mp_comm_recompute=True, recompute_slice_activation=False):
+        Validator.check_bool(recompute, "recompute")
+        Validator.check_bool(parallel_optimizer_comm_recompute, "parallel_optimizer_comm_recompute")
+        Validator.check_bool(mp_comm_recompute, "mp_comm_recompute")
+        Validator.check_bool(recompute_slice_activation, "recompute_slice_activation")
+        self._recompute = recompute
+        self._parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
+        self._mp_comm_recompute = mp_comm_recompute
+        self._recompute_slice_activation = recompute_slice_activation
+
+    @property
+    def recompute(self):
+        return self._recompute
+
+    @recompute.setter
+    def recompute(self, value):
+        Validator.check_bool(value, "recompute")
+        self._recompute = value
+
+    @property
+    def parallel_optimizer_comm_recompute(self):
+        return self._parallel_optimizer_comm_recompute
+
+    @parallel_optimizer_comm_recompute.setter
+    def parallel_optimizer_comm_recompute(self, value):
+        Validator.check_bool(value, "parallel_optimizer_comm_recompute")
+        self._parallel_optimizer_comm_recompute = value
+
+    @property
+    def mp_comm_recompute(self):
+        return self._mp_comm_recompute
+
+    @mp_comm_recompute.setter
+    def mp_comm_recompute(self, value):
+        Validator.check_bool(value, "mp_comm_recompute")
+        self._mp_comm_recompute = value
+
+    @property
+    def recompute_slice_activation(self):
+        return self._recompute_slice_activation
+
+    @recompute_slice_activation.setter
+    def recompute_slice_activation(self, value):
+        Validator.check_bool(value, "recompute_slice_activation")
+        self._recompute_slice_activation = value
+
+
+_DEFALUT_TRANSFORMER_RECOMPUTE_CONFIG = TransformerRecomputeConfig()
+
+
+class TransformerOpParallelConfig(_Config):
+    r"""
+    TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
+    The parallel configure setting.
+
+    Note:
+        Except the recompute argument, other arguments will **not** be effective when the user doesn't set
+        auto_parallel_context to `SEMI_AUTO_PARALLEL` or `AUTO_PARALLEL`.
+        The micro_batch_num must be greater than or equal to pipeline_stage when training.
+        The data_parallel\*model_parallel \*pipeline_stage must be equal or less equal to the device. When setting
+        the pipeline stage and optimizer_shard, the config will overwrite the auto_parallel_context. When given the
+        8 devices and the data_parallel is 1 and model_parallel is 1, the calculation will be repeated on each
+        device.
+
+    Args:
+        data_parallel (int): The data parallel way. The input data will be sliced into n parts for each layer
+            according to the data parallel way. Default: 1.
+        model_parallel (int): The model parallel way. The parameters of dense layers in MultiheadAttention and
+            FeedForward layer will be sliced according to the model parallel way. Default: 1.
+        pipeline_stage (int): The number of the pipeline stage. Should be a positive value. Default: 1.
+        micro_batch_num (int): The micro size of the batches for the pipeline training. Default: 1.
+        optimizer_shard (bool): Whether to enable optimizer shard. Default False.
+        gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
+        recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
+            the transformer block. Default: The default configuration of TransformerRecomputeConfig.
+        vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> from mindspore.parallel.nn import TransformerRecomputeConfig
+        >>> recompute_config=TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True,
+        >>> mp_comm_recompute=True, recompute_slice_activation=True)
+        >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1, recompute=recompute_config)
+    """
+
+    def __init__(self, data_parallel=1, model_parallel=1, pipeline_stage=1, micro_batch_num=1,
+                 recompute=_DEFALUT_TRANSFORMER_RECOMPUTE_CONFIG,
                  optimizer_shard=False, gradient_aggregation_group=4, vocab_emb_dp=True):
         self.recompute = recompute
         self.optimizer_shard = optimizer_shard
@@ -156,7 +246,10 @@ class TransformerOpParallelConfig(_Config):
 
     @recompute.setter
     def recompute(self, value):
-        Validator.check_bool(value, "recompute")
+        if not isinstance(value, TransformerRecomputeConfig) and not isinstance(value, bool):
+            raise TypeError(f"recompute should be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
+        if isinstance(value, bool):
+            logger.warning(f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
         self._recompute = value
 
     @property
@@ -243,6 +336,7 @@ class TransformerOpParallelConfig(_Config):
                 ``Ascend`` ``GPU``
 
             Examples:
+                >>> from mindspore.parallel.nn import TransformerOpParallelConfig
                 >>> config=TransformerOpParallelConfig(data_parallel=1, model_parallel=1, vocab_emb_dp=True)
                 >>> parallel_config = config.dp_mp_config
         """
@@ -266,19 +360,19 @@ class FeedForward(Cell):
     where the :math:`W_1, W_2, b_1` and :math:`b_2` are trainable parameters.
 
     Args:
-        hidden_size (int): The dimension of the inputs.
-        ffn_hidden_size (int): The intermediate hidden size.
-        dropout_rate (float): The dropout rate for the second linear's output.
-        hidden_act (str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-        expert_num (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
+        hidden_size: (int): The dimension of the inputs.
+        ffn_hidden_size: (int): The intermediate hidden size.
+        dropout_rate: (float): The dropout rate for the second linear's output.
+        hidden_act: (str): The activation of the internal feedforward layer. Supports 'relu',
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
+        expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
             and the first dimension in BatchMatMul indicate expert_num. Default: 1.
-        param_init_type (dtype.Number): The parameter initialization type. Should be dtype.float32 or dtype.float16.
-                                        Default: dtype.float32.
+        param_init_type: (dtype.Number): The parameter initialization type. Should be dtype.float32 or dtype.float16.
+            Default: dtype.float32.
         parallel_config(OpParallelConfig): The config of parallel setting, see `OpParallelConfig`.
-                                           Default `default_dpmp_config`, an instance of `OpParallelConfig` with
-                                           default args.
+            Default `default_dpmp_config`, an instance of `OpParallelConfig` with
+            default args.
 
     Inputs:
         - **x** (Tensor) - should be `[batch, seq_length, hidden_size] or [batch * seq_length, hidden_size]`.
@@ -329,12 +423,16 @@ class FeedForward(Cell):
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel
         if ffn_hidden_size % mp != 0:
-            raise ValueError(f"ffn_hidden_size {ffn_hidden_size} should be a multiple of the model parallel way {mp}")
+            raise ValueError("For 'FeedForward', the class variable 'ffn_hidden_size' must be a multiple of the num of "
+                             "model parallel, but got the ffn_hidden_size is {} and the num of model parallel is {}."
+                             .format(ffn_hidden_size, mp))
         if hidden_size % mp != 0:
-            raise ValueError(f"hidden_size {hidden_size} should be a multiple of the model parallel way {mp}")
+            raise ValueError("For 'FeedForward', the class variable 'hidden_size' must be a multiple of the num of "
+                             "model parallel, but got the hidden_size is {} and the num of model parallel is {}."
+                             .format(hidden_size, mp))
         if dropout_rate < 0 or dropout_rate >= 1:
-            raise ValueError(f"dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {dropout_rate}")
+            raise ValueError("For 'FeedForward', the class variable 'dropout_rate' must be in the range [0, 1.0), "
+                             "but got the value : {}.".format(dropout_rate))
         input_size = hidden_size
         output_size = ffn_hidden_size
         # Here, 'ep' stands for expert parallel number, which is equal to data parallel number.
@@ -392,7 +490,7 @@ class FeedForward(Cell):
 class AttentionMask(Cell):
     r"""
     Get the Lower triangular matrix from the input mask. The input mask is a 2D tensor (batch_size, seq_length)
-    with 1 and 0. 1 indicates the current position is a valid token, otherwise not.
+    with 1 and 0, where 1 indicates the current position is a valid token, otherwise not.
 
     Args:
         seq_length(int): The sequence length of the input tensor.
@@ -466,18 +564,23 @@ class AttentionMask(Cell):
 class VocabEmbedding(Cell):
     """
     The embedding lookup table from the 0-th dim of the parameter table. When the parallel_config.vocab_emb_dp is
-    True and in the `AUTO_PARALLEL_MODE`, the embedding lookup will be a `parallel_config.data_parallel`
-    data parallel way, or will shard the parameter at the 0-th dimension in `parallel_config.model_parallel`, so-called
-    row slice of the embedding table.
+    True and in the `AUTO_PARALLEL` mode, the embedding lookup will be trained by the data parallel way, as the
+    parameters will be repeated on each device. If false, the embedding table will be sharded into n parts at the 0-th
+    dimension of the embedding table, where the n is the model parallel way determined by the
+    parallel_config(EmbeddingOpParallelConfig).
+
+    Note:
+        When `AUTO_PARALLEL` mode is enabled, this layer support only 2-d dimension inputs, as the shard is designed
+        for 2d inputs.
 
     Args:
-        vocab_size (int): Size of the dictionary of embeddings.
-        embedding_size (int): The size of each embedding vector.
-        param_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
-            Refer to class `initializer` for the values of string when a string
-            is specified. Default: 'normal'.
+        vocab_size: (int): Size of the dictionary of embeddings.
+        embedding_size: (int): The size of each embedding vector.
         parallel_config(EmbeddingOpParallelConfig): The parallel config of network. Default
             `default_embedding_parallel_config`, an instance of `EmbeddingOpParallelConfig` with default args.
+        param_init: (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
+            Refer to class `initializer` for the values of string when a string
+            is specified. Default: 'normal'.
 
     Inputs:
         **input_ids** (Tensor) - The tokenized inputs with datatype int32 with shape (batch_size, seq_length)
@@ -487,7 +590,7 @@ class VocabEmbedding(Cell):
 
         - **output** (Tensor) - The embedding vector for the input with shape (batch_size,
           seq_length, embedding_size).
-        - **weight** (Tensor) - The embedding table with shape (vocab_size, embedding_size).
+        - **embedding_table** (Tensor) - The embedding table with shape (vocab_size, embedding_size).
 
     Raises:
         ValueError: If the parallel_config.vocab_emb_dp is True, the vocab size is not a multiple of
@@ -560,35 +663,35 @@ class MultiHeadAttention(Cell):
         tgt_seq_length(int): The sequence length of the key and value vector.
         hidden_size(int): The hidden size of the input.
         num_heads(int): The number of the heads.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
-        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
         compute_dtype(dtype.Number): The computation type of dense. Default dtype.float16.
-            Should be dtype.float32 or dtype.float16.
-        param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
             Should be dtype.float32 or dtype.float16.
         softmax_compute_type(dtype.Number): The type of softmax computation module. Default dtype.float32.
             Should be dtype.float32 or dtype.float16.
+        param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
+            Should be dtype.float32 or dtype.float16.
         use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
-            words and want to generate the ten more words. We just need to compute the two words's state only once,
+            words and want to generate the ten more words. We just need to compute the two words' state only once,
             and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
-            The first step, set the is_first_iteration to be True by
+            In the first step, set the is_first_iteration to be True by
             `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
             is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
             pass the single step's input tensor, and loop it. Default False.
         parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
-                                           an instance of `OpParallelConfig` with default args.
+            an instance of `OpParallelConfig` with default args.
 
     Inputs:
-        - **query_tensor** (Tensor) - the query vector with shape (batch_size, src_seq_length, hidden_size) or
+        - **query_tensor** (Tensor) - The query vector with shape (batch_size, src_seq_length, hidden_size) or
           (batch_size * src_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
           must be (batch_size, 1, hidden_size)
-        - **key_tensor** (Tensor) - the key vector with shape (batch_size, tgt_seq_length, hidden_size) or
+        - **key_tensor** (Tensor) - The key vector with shape (batch_size, tgt_seq_length, hidden_size) or
           (batch_size * tgt_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
           must be (batch_size, 1, hidden_size)
-        - **value_tensor** (Tensor) - the value vector with shape (batch_size, tgt_seq_length, hidden_size) or
+        - **value_tensor** (Tensor) - The value vector with shape (batch_size, tgt_seq_length, hidden_size) or
           (batch_size * tgt_seq_length, hidden_size), if the use_past is False or is_first_iteration=True. Otherwise,
           must be (batch_size, 1, hidden_size)
-        - **attention_mask** (Tensor) - the attention mask matrix with shape (batch_size, src_seq_length,
+        - **attention_mask** (Tensor) - The attention mask matrix with shape (batch_size, src_seq_length,
           tgt_seq_length), if the use_past is False or is_first_iteration=True. Otherwise,
           must be (batch_size, 1, tgt_seq_length)
         - **key_past** (Tensor) - Float16 tensor with shape (batch_size, num_heads, size_per_head, tgt_seq_length).
@@ -701,19 +804,25 @@ class MultiHeadAttention(Cell):
         self.hidden_size = hidden_size
         self.batch_size = batch_size
         if hidden_dropout_rate < 0 or hidden_dropout_rate >= 1:
-            raise ValueError(f"hidden_dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {hidden_dropout_rate}")
+            raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_dropout_rate' must be "
+                             "in range [0, 1.0), but got the value : {}.".format(hidden_dropout_rate))
         if attention_dropout_rate < 0 or attention_dropout_rate >= 1:
-            raise ValueError(f"attention_dropout_rate probability should be a number in range [0, 1.0), "
-                             f"but got {attention_dropout_rate}")
+            raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
+                             "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
         if hidden_size % num_heads != 0:
-            raise ValueError(f"The hidden size {hidden_size} should be a multiple of num_heads {num_heads}")
+            raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                             "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
+                             .format(hidden_size, num_heads))
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(f"The number of heads {num_heads} must be a "
-                             f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
+            raise ValueError("For 'MultiHeadAttention', the class variable 'num_heads' must be a multiple of "
+                             "'parallel_config.model_parallel', but got the num_heads is {} "
+                             "and the parallel_config.model_parallel  is {}."
+                             .format(num_heads, parallel_config.model_parallel))
         if self.is_parallel_mode and batch_size % parallel_config.data_parallel != 0:
-            raise ValueError(f"The batch size {batch_size} must be a "
-                             f"multiple of parallel_config.data_parallel {parallel_config.data_parallel}.")
+            raise ValueError("For 'MultiHeadAttention', the class variable 'batch_size' must be a multiple of "
+                             "'parallel_config.data_parallel', but got the batch_size is {} "
+                             "and the parallel_config.data_parallel is {}."
+                             .format(batch_size, parallel_config.data_parallel))
         self.is_first_iteration = True
         # Output layer
         self.projection = _Linear(in_channels=hidden_size,
@@ -1032,31 +1141,32 @@ class TransformerEncoderLayer(Cell):
     Args:
         batch_size(int): The batch size of the input tensor.
         hidden_size(int): The hidden size of the input.
-        seq_length(int): The input sequence length.
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         num_heads(int): The number of the heads.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
-        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        seq_length(int): The input sequence length.
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
-        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         layernorm_compute_type(dtype.Number): The computation type of the layernorm.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
         softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
+        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
-            words and want to generate the ten more words. We just need to compute the two words's state only once,
+            words and want to generate the ten more words. We just need to compute the two words' state only once,
             and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
-            The first step, set the is_first_iteration to be True by
+            In the first step, set the is_first_iteration to be True by
             `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
             is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
             pass the single step's input tensor, and loop it. Default False.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
-                                           an instance of `OpParallelConfig` with default args.
+            an instance of `OpParallelConfig` with default args.
 
     Inputs:
         - **x** (Tensor) - Float Tensor, shape should be [batch_size, seq_length, hidden_size] or
@@ -1166,17 +1276,18 @@ class TransformerEncoderLayer(Cell):
         super(TransformerEncoderLayer, self).__init__()
         _check_config(parallel_config)
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"num heads must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {num_heads}")
+            raise ValueError("For 'TransformerEncoderLayer', the class variable 'num_heads' must be divisibled by the "
+                             "'parallel_config.model_parallel', but got the num_heads is {} and "
+                             "parallel_config.model_parallel is {}.".format(num_heads, parallel_config.model_parallel))
         if hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {hidden_size}")
+            raise ValueError("For 'TransformerEncoderLayer', the class variable 'hidden_size' must be divisibled by "
+                             "the 'parallel_config.model_parallel', but got the hidden_size is {} and parallel_config. "
+                             "model_parallel is {}.".format(hidden_size, parallel_config.model_parallel))
         if ffn_hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"ffn_hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {ffn_hidden_size}")
+            raise ValueError("For 'TransformerEncoderLayer', the class variable 'ffn_hidden_size' must be divisibled "
+                             "by the 'parallel_config.model_parallel', but got the ffn_hidden_size is {} "
+                             "and parallel_config. model_parallel is {}."
+                             .format(ffn_hidden_size, parallel_config.model_parallel))
         self.use_past = use_past
         self.seq_length = seq_length
         self.hidden_size = hidden_size
@@ -1197,6 +1308,7 @@ class TransformerEncoderLayer(Cell):
                                             param_init_type=param_init_type,
                                             use_past=use_past,
                                             parallel_config=parallel_config)
+        _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         if self.use_moe is True:
             self.output = MoE(hidden_size=hidden_size,
@@ -1348,38 +1460,39 @@ class TransformerDecoderLayer(Cell):
     the cross attention will not be effective.
 
     Args:
-        batch_size(int): The batch size of the input tensor.
         hidden_size(int): The hidden size of the input.
-        src_seq_length(int): The input source sequence length.
-        tgt_seq_length(int): The input target sequence length.
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         num_heads(int): The number of the heads.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
+        batch_size(int): The batch size of the input tensor.
+        src_seq_length(int): The input source sequence length.
+        tgt_seq_length(int): The input target sequence length.
         attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
-        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
+        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
         layernorm_compute_type(dtype.Number): The computation type of the layernorm.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
         softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
-                                           an instance of `OpParallelConfig` with default args.
+            an instance of `OpParallelConfig` with default args.
 
     Inputs:
-        - **hidden_stats** (Tensor) - the input tensor with shape [batch_size, tgt_seq_length, hidden_size] or
+        - **hidden_stats** (Tensor) - The input tensor with shape [batch_size, tgt_seq_length, hidden_size] or
           [batch_size * tgt_seq_length, hidden_size].
-        - **decoder_mask** (Tensor) - the attention mask for decoder with shape [batch_size, src_seq_length,
+        - **decoder_mask** (Tensor) - The attention mask for decoder with shape [batch_size, src_seq_length,
           seq_length].
-        - **encoder_output** (Tensor) - the output of the encoder with shape [batch_size, seq_length, hidden_size] or
+        - **encoder_output** (Tensor) - The output of the encoder with shape [batch_size, seq_length, hidden_size] or
           [batch_size * seq_length, hidden_size]. Note this args can not be passed by None when the net is in outermost
           layer. Default None.
-        - **memory_mask** (Tensor) - the memory mask of the cross attention with shape [batch, tgt_seq_length,
+        - **memory_mask** (Tensor) - The memory mask of the cross attention with shape [batch, tgt_seq_length,
           src_seq_length] where tgt_seq_length is the length of the decoder. Note this args can not be passed by
           None when the net is in outermost layer. Default None.
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
@@ -1390,7 +1503,7 @@ class TransformerDecoderLayer(Cell):
     Outputs:
         Tuple, a tuple contains(`output`, `layer_present`)
 
-        - **output** (Tensor) - the output logit of this layer. The shape is [batch, seq_length, hidden_size] or
+        - **output** (Tensor) - The output logit of this layer. The shape is [batch, seq_length, hidden_size] or
           [batch * seq_length, hidden_size].
         - **layer_present** (Tensor) - A tuple, where each tuple is the tensor of the projected key and value
           vector in self attention with shape ((batch_size, num_heads, size_per_head, tgt_seq_length),
@@ -1463,17 +1576,19 @@ class TransformerDecoderLayer(Cell):
         super(TransformerDecoderLayer, self).__init__()
         _check_config(parallel_config)
         if num_heads % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"num heads must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {num_heads}")
+            raise ValueError("For 'TransformerDecoderLayer', the class variable 'num_heads' must be divisibled by "
+                             "'parallel_config.model_parallel', but got the num_heads is {} and "
+                             "parallel_config.model_parallel is {}.".format(num_heads, parallel_config.model_parallel))
         if hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {hidden_size}")
+            raise ValueError("For 'TransformerDecoderLayer', the class variable 'hidden_size' must be divisibled by "
+                             "'parallel_config.model_parallel', but got the hidden_size is {} and "
+                             "parallel_config.model_parallel is {}."
+                             .format(hidden_size, parallel_config.model_parallel))
         if ffn_hidden_size % parallel_config.model_parallel != 0:
-            raise ValueError(
-                f"ffn_hidden_size must be divisibled by the model parallel way {parallel_config.model_parallel}, "
-                f"but found {ffn_hidden_size}")
+            raise ValueError("For 'TransformerDecoderLayer', the class variable 'ffn_hidden_size' must be "
+                             "divisibled by 'parallel_config.model_parallel', but got the ffn_hidden_size is {} "
+                             "and parallel_config.model_parallel is {}."
+                             .format(ffn_hidden_size, parallel_config.model_parallel))
         if use_past is True:
             raise ValueError(f"The {self.cls_name} does not support use_past=True.")
         self.batch_size = batch_size
@@ -1516,6 +1631,7 @@ class TransformerDecoderLayer(Cell):
         self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
             layernorm_compute_type)
         self.cross_attention_layernorm.shard(((parallel_config.data_parallel, 1),))
+        _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         if self.use_moe is True:
             self.output = MoE(hidden_size=hidden_size,
@@ -1726,8 +1842,15 @@ def _get_lambda_func(total_layer=None):
         dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
         network.set_comm_fusion(int((layer_id + offset) / dis) + 1)
         # Used for enabling recomputation of the block
-        if parallel_config.recompute:
-            network.recompute()
+        if isinstance(parallel_config.recompute, bool):
+            if parallel_config.recompute:
+                network.recompute()
+        else:
+            if parallel_config.recompute.recompute:
+                network.recompute(parallel_optimizer_comm_recompute=
+                                  parallel_config.recompute.parallel_optimizer_comm_recompute,
+                                  mp_comm_recompute=parallel_config.recompute.mp_comm_recompute,
+                                  recompute_slice_activation=parallel_config.recompute.recompute_slice_activation)
 
     return _set_parallel_configure_for_layer
 
@@ -1744,36 +1867,37 @@ class TransformerEncoder(Cell):
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         seq_length(int): The seq_length of the input tensor.
         num_heads(int): The number of the heads.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
-        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
-        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
         hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
+        post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         layernorm_compute_type(dtype.Number): The computation type of the layernorm.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
         softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
-            words and want to generate the ten more words. We just need to compute the two words's state only once,
-            and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
-            The first step, set the is_first_iteration to be True by
-            `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
-            is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
-            pass the single step's input tensor, and loop it. Default False.
         lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
             wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a function
             that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
             represents the transformer block, `layer_id(int)` means the layer index for the current module, counts from
             zero, `offset(int)` means the layer_index needs an offset, if there are other modules in the net. The
-            default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
+            default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`. Default None.
         offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
-            overlap with the encoder layer.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+            overlap with the encoder layer. Default 0.
+        use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
+            words and want to generate the ten more words. We just need to compute the two words' state only once,
+            and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
+            In the first step, set the is_first_iteration to be True by
+            `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
+            is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
+            pass the single step's input tensor, and loop it. Default False.
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
-                                           an instance of `TransformerOpParallelConfig` with default args.
+            an instance of `TransformerOpParallelConfig` with default args.
 
     Inputs:
         - **hidden_states** (Tensor) - Tensor, shape should be [batch_size, seq_length, hidden_size] or
@@ -1781,7 +1905,7 @@ class TransformerEncoder(Cell):
           should be [batch_size, 1, hidden_size].
         - **attention_mask** (Tensor) - Tensor, attention mask with shape [batch_size, seq_length, seq_length]
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
-          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True
+          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index. Used
           for incremental prediction when the use_past is True. Default None.
 
@@ -1827,9 +1951,9 @@ class TransformerEncoder(Cell):
         >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
         >>> print(hidden.shape)
         (2, 16, 8)
-        >>> print(past[0].shape)
+        >>> print(past[0][0].shape)
         (2, 2, 4, 16)
-        >>> print(past[1].shape)
+        >>> print(past[0][1].shape)
         (2, 2, 16, 4)
         >>> encoder_input_value = Tensor(np.ones((2, 1, 8)), mstype.float32)
         >>> encoder_input_mask = Tensor(np.ones((2, 1, 16)), mstype.float16)
@@ -1840,9 +1964,9 @@ class TransformerEncoder(Cell):
         >>> hidden, past = model(encoder_input_value, encoder_input_mask, init_reset, batch_valid_length)
         >>> print(hidden.shape)
         (2, 1, 8)
-        >>> print(past[0].shape)
+        >>> print(past[0][0].shape)
         (2, 2, 4, 16)
-        >>> print(past[1].shape)
+        >>> print(past[0][1].shape)
         (2, 2, 16, 4)
     """
 
@@ -1887,7 +2011,7 @@ class TransformerEncoder(Cell):
                  parallel_config=default_transformer_config):
         super(TransformerEncoder, self).__init__()
         _check_config(parallel_config)
-
+        _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
@@ -1948,27 +2072,25 @@ class TransformerDecoder(Cell):
     attention, cross attention and feedforward layer.
 
     Args:
-        batch_size(int): The batch size of the input tensor.
         num_layers(int): The layers of the `TransformerDecoderLayer`.
+        batch_size(int): The batch size of the input tensor.
         hidden_size(int): The hidden size of the input.
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         src_seq_length(int): The input source sequence length.
         tgt_seq_length(int): The input target sequence length.
         num_heads(int): The number of the heads.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
         attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
-        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         layernorm_compute_type(dtype.Number): The computation type of the layernorm.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
         softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
-            overlap with the encoder layer.
+        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
             wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a function
             that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -1977,22 +2099,25 @@ class TransformerDecoder(Cell):
             default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
             Default: None.
         use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+        offset(int): The initial layer index for the `decoder`. Used for setting the fusion id and stage id, to not
+            overlap with the encoder layer. Default 0.
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
-                                           an instance of `TransformerOpParallelConfig` with default args.
+            an instance of `TransformerOpParallelConfig` with default args.
 
     Inputs:
-        - **hidden_stats** (Tensor) - the input tensor with shape [batch_size, seq_length, hidden_size] or
+        - **hidden_stats** (Tensor) - The input tensor with shape [batch_size, seq_length, hidden_size] or
           [batch_size * seq_length, hidden_size]
-        - **attention_mask** (Tensor) - the attention mask for decoder with shape [batch_size, seq_length, seq_length]
-        - **encoder_output** (Tensor) - the output of the encoder with shape [batch_size, seq_length, hidden_size] or
+        - **attention_mask** (Tensor) - The attention mask for decoder with shape [batch_size, seq_length, seq_length]
+        - **encoder_output** (Tensor) - The output of the encoder with shape [batch_size, seq_length, hidden_size] or
           [batch_size * seq_length, hidden_size]. Note this args can not be passed by None when the net is in outermost
           layer. Default None.
-        - **memory_mask** (Tensor) - the memory mask of the cross attention with shape [batch, tgt_seq_length,
+        - **memory_mask** (Tensor) - The memory mask of the cross attention with shape [batch, tgt_seq_length,
           src_seq_length] where tgt_seq_length is the length of the decoder. Note this args can not be passed by
           None when the net is in outermost layer. Default None.
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
-          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True
+          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index.
           Used for incremental prediction when the use_past is True. Default None.
 
@@ -2087,6 +2212,7 @@ class TransformerDecoder(Cell):
             raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
         self.num_layers = num_layers
         self.blocks = nn.CellList()
+        _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         for i in range(num_layers):
             block = TransformerDecoderLayer(hidden_size=hidden_size,
@@ -2150,19 +2276,22 @@ class Transformer(Cell):
     The details can be found in `Attention is all you need <https://arxiv.org/pdf/1706.03762v5.pdf>`_.
 
     Note:
-        This is an experimental interface that is subject to change and/or deletion.
+        This is an experimental interface that is subject to change or deletion.
 
     Args:
-        batch_size(int): The batch size of the input tensor.
-        encoder_layers(int): The layers of the `TransformerEncoderLayer`.
-        decoder_layers(int): The layers of the `TransformerDecoderLayer`.
         hidden_size(int): The hidden size of the input.
+        batch_size(int): The batch size of the input tensor.
         ffn_hidden_size(int): The hidden size of bottleneck in the feedforward layer.
         src_seq_length(int): The seq_length of the encoder's input tensor.
         tgt_seq_length(int): The seq_length of the decoder's input tensor.
+        encoder_layers(int): The layers of the `TransformerEncoderLayer`. Default 3.
+        decoder_layers(int): The layers of the `TransformerDecoderLayer`. Default 3.
         num_heads(int): The number of the heads. Default: 2.
-        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1
-        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1
+        attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
+        hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
+        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
+            'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
+            'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
         layernorm_compute_type(dtype.Number): The computation type of the layernorm.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
@@ -2170,40 +2299,38 @@ class Transformer(Cell):
             Should be dtype.float32 or dtype.float16. Default mstype.float32.
         param_init_type(dtype.Number): The parameter initialization type of the module.
             Should be dtype.float32 or dtype.float16. Default dtype.float32.
-        hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
-                         'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
-                         'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
         lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
             wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a function
             that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
             represents the transformer block, `layer_id(int)` means the layer index for the current module, counts from
             zero, `offset(int)` means the layer_index needs an offset, if there are other modules in the net. The
-            default setting for the pipeline is: `(layer_id + offset) // ((encoder_layers + decoder_length)
-            / pipeline_stage)`.
+            default setting for the pipeline is: `(layer_id + offset) // ((encoder_layers + decoder_layers)
+            / pipeline_stage)`. Default None.
+        use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
-                                           an instance of `TransformerOpParallelConfig` with default args.
+            an instance of `TransformerOpParallelConfig` with default args.
 
     Inputs:
-        - **encoder_inputs** (Tensor) - the input tensor with shape [batch_size, seq_length, hidden_size] or
+        - **encoder_inputs** (Tensor) - The input tensor with shape [batch_size, seq_length, hidden_size] or
           [batch_size * seq_length, hidden_size].
-        - **encoder_masks** (Tensor) - the attention mask for decoder with shape [batch_size, seq_length, seq_length].
-        - **decoder_inputs** (Tensor) - the output of the encoder with shape [batch_size, seq_length, hidden_size] or
+        - **encoder_masks** (Tensor) - The attention mask for decoder with shape [batch_size, seq_length, seq_length].
+        - **decoder_inputs** (Tensor) - The output of the encoder with shape [batch_size, seq_length, hidden_size] or
           [batch_size * seq_length, hidden_size],
           this should be none if the decoder layer is 0.
-        - **decoder_masks** (Tensor) - the attention mask for decoder with shape [batch_size, seq_length, seq_length]
-        - **memory_mask** (Tensor) - the memory mask of the cross attention with shape [batch, tgt_seq_length,
+        - **decoder_masks** (Tensor) - The attention mask for decoder with shape [batch_size, seq_length, seq_length]
+        - **memory_mask** (Tensor) - The memory mask of the cross attention with shape [batch, tgt_seq_length,
           src_seq_length]
-          where tgt_seq_length is the length of the decoder. the output of the encoder with shape [batch_size,
+          where tgt_seq_length is the length of the decoder. The output of the encoder with shape [batch_size,
           seq_length, hidden_size], this should be none if the decoder layer is 0.
         - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
-          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True
+          past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
         - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index. Used
           for incremental prediction when the use_past is True. Default None.
 
     Outputs:
-        Tuple, a tuple contains(`output`, `encoder_layer_present`, `encoder_layer_present`)
+        Tuple, a tuple contains(`output`, `encoder_layer_present`, `decoder_layer_present`)
 
         - **output** (Tensor) - If there is only encoder, the output logit of the encoder layer. The shape is
           [batch, src_seq_length, hidden_size] or [batch * src_seq_length, hidden_size], if there are encoder and
@@ -2314,7 +2441,7 @@ class Transformer(Cell):
         # The shard setting of Transformer is set within the TransformerEncoderLayer
         if not lambda_func:
             lambda_func = _get_lambda_func(total_layer=encoder_layers + decoder_layers)
-
+        _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
         self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)

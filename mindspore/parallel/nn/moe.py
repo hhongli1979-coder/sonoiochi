@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """
-Note: Mixture of Expert (MoE) structure. This is an experimental interface that is subject to change and/or deletion.
+Note: Mixture of Expert (MoE) structure. This is an experimental interface that is subject to change or deletion.
 """
 import math
 import numpy as np
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
+from mindspore._checkparam import Validator
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
@@ -40,22 +41,46 @@ class MoEConfig:
                 which is >=1.0. Default: 1.1.
             aux_loss_factor (float): The factor is used to indicate how much the load balance loss (produced by the
                 router) to be added to the entire model loss, which is < 1.0. Default: 0.05.
-            num_experts_chosen (int): The number of experts is chosen by each token. Default: 1.
-            noisy_policy (string): The noisy policy is used in routing tokens to experts. Default: None.
-            noisy_epsilon (float): The parameter is used in adding noises in routing tokens to experts. Default: 1e-2.
+            num_experts_chosen (int): The number of experts is chosen by each token. Since only 'Top1' routing policy
+                is supported currently, the value should be 1. Default: 1.
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> from mindspore.parallel.nn import MoEConfig
+            >>> moe_config = MoEConfig(expert_num=4, capacity_factor=5.0, aux_loss_factor=0.05, num_experts_chosen=1)
     """
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05,
-                 num_experts_chosen=1, noisy_policy=None, noisy_epsilon=1e-2):
+                 num_experts_chosen=1):
+        Validator.check_positive_int(expert_num, "expert_num")
+        Validator.check_positive_float(capacity_factor, "capacity_factor")
+        Validator.check_positive_float(aux_loss_factor, "aux_loss_factor")
+        Validator.check_positive_int(num_experts_chosen, "num_experts_chosen")
+        if capacity_factor < 1.0:
+            raise ValueError(f"'capacity_factor' should be equal to or greater than 1.0, "
+                             f"but got {capacity_factor}.")
+        if aux_loss_factor >= 1.0:
+            raise ValueError(f"'aux_loss_factor' should be less than 1.0, "
+                             f"but got {aux_loss_factor}.")
+        if num_experts_chosen != 1:
+            raise ValueError(f"'num_experts_chosen' should be 1. Since only 'Top1' routing policy supported currently, "
+                             f"the value should be 1.")
         self.expert_num = expert_num
         self.capacity_factor = capacity_factor
         self.aux_loss_factor = aux_loss_factor
         self.num_experts_chosen = num_experts_chosen
-        self.noisy_policy = noisy_policy
-        self.noisy_epsilon = noisy_epsilon
 
 default_moe_config = MoEConfig()
 
-
+def _check_moe_config(moe_config=None, parallel_config=None):
+    if not isinstance(moe_config, MoEConfig):
+        raise TypeError(f"'moe_config' should be an instance of MoEConfig, but got {type(moe_config).__name__}.")
+    use_moe = (moe_config.expert_num > 1)
+    if use_moe and moe_config.expert_num % parallel_config.data_parallel != 0:
+        raise ValueError(f"When using MoE, the 'expert_num' in {type(moe_config).__name__} must be a multiple "
+                         f"of 'data_parallel' value in {type(parallel_config).__name__}, but got "
+                         f"{moe_config.expert_num} for 'expert_num' and {parallel_config.data_parallel} for "
+                         f"'data_parallel'.")
 @constexpr
 def calculate_expert_capacity(k, tokens_per_device, capacity_factor, expert_dim):
     return math.ceil(k * tokens_per_device * capacity_factor / expert_dim)
@@ -75,7 +100,8 @@ class MoE(Cell):
                          'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                          'hsigmoid', 'logsigmoid' and so on. Default: gelu.
         param_init_type (dtype.Number): The parameter initialization type. Can be dtype.float32 or dtype.float16.
-        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with
+            default values. Please see `MoEConfig`.
         parallel_config(OpParallelConfig): The config of parallel setting, see `OpParallelConfig`.
                                            Default `default_dpmp_config`, an instance of `OpParallelConfig` with default
                                            args.
@@ -112,11 +138,9 @@ class MoE(Cell):
                                parallel_config=parallel_config)
         self.reshape = P.Reshape()
         self.shape = P.Shape()
-        self.transpose = P.Transpose().shard(((self.dp, 1, 1),))
-        self.transpose2 = P.Transpose().shard(((self.dp, 1, 1, 1),))
-        self.transpose3 = P.Transpose().shard(((self.dp, 1, 1, 1),))
-        self.transpose4 = P.Transpose().shard(((self.dp, 1, 1),))
-        self.transpose5 = P.Transpose().shard(((self.dp, 1, 1),))
+        self.transpose_2dim = P.Transpose().shard(((self.dp, 1),))
+        self.transpose_3dim = P.Transpose().shard(((self.dp, 1, 1),))
+        self.transpose_4dim = P.Transpose().shard(((self.dp, 1, 1, 1),))
         self.batch_mm = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
         self.batch_mm2 = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
         self.mul = P.Mul().shard(((), ()))
@@ -139,7 +163,7 @@ class MoE(Cell):
         dispatch_tensor, combine_tensor, aux_loss = self.router(input_tensor)
 
         # after transpose, input_tensor's shape: (self.expert_parallel, self.hidden_size, tokens_per_device)
-        input_tensor = self.transpose(input_tensor, (0, 2, 1))
+        input_tensor = self.transpose_3dim(input_tensor, (0, 2, 1))
         dispatch_tensor = self.reshape(dispatch_tensor, (self.expert_parallel, tokens_per_device,
                                                          self.expert_dim * expert_capacity))
         dispatch_tensor = self.cast(dispatch_tensor, F.dtype(input_tensor))
@@ -147,8 +171,15 @@ class MoE(Cell):
         expert_input = self.batch_mm(input_tensor, dispatch_tensor)
         expert_input = self.reshape(expert_input, (self.expert_parallel, self.hidden_size, self.expert_dim,
                                                    expert_capacity))
+        # The following four ops are to implement transpose(expert_input, (2, 0, 3, 1)), for that a single transpose
+        # has bad performance
+        expert_input = self.reshape(expert_input, (self.expert_parallel*self.hidden_size,
+                                                   self.expert_dim*expert_capacity))
+        expert_input = self.transpose_2dim(expert_input, (1, 0))
+        expert_input = self.reshape(expert_input, (self.expert_dim, expert_capacity, self.expert_parallel,
+                                                   self.hidden_size))
         # expert_input's shape: (self.expert_dim, self.expert_parallel, expert_capacity, self.hidden_size)
-        expert_input = self.transpose2(expert_input, (2, 0, 3, 1))
+        expert_input = self.transpose_4dim(expert_input, (0, 2, 1, 3))
         expert_input = self.reshape(expert_input, (self.expert_dim * self.expert_parallel * expert_capacity,
                                                    self.hidden_size))
 
@@ -156,20 +187,29 @@ class MoE(Cell):
         expert_output = self.ffn(expert_input)
         expert_output = self.reshape(expert_output, (self.expert_dim, self.expert_parallel,
                                                      expert_capacity, self.hidden_size))
+        # The following five ops are to implement transpose(expert_output, (1, 3, 0, 2)), for that a single transpose
+        # has bad performance
+        expert_output = self.reshape(expert_output, (self.expert_dim,
+                                                     self.expert_parallel*expert_capacity*self.hidden_size))
+        expert_output = self.transpose_2dim(expert_output, (1, 0))
+        expert_output = self.reshape(expert_output, (self.expert_parallel, expert_capacity,
+                                                     self.hidden_size*self.expert_dim))
+        expert_output = self.transpose_3dim(expert_output, (0, 2, 1))
         # expert_output's shape: (self.expert_parallel, self.hidden_size, self.expert_dim, expert_capacity)
-        expert_output = self.transpose3(expert_output, (1, 3, 0, 2))
+        expert_output = self.reshape(expert_output, (self.expert_parallel, self.hidden_size, self.expert_dim,
+                                                     expert_capacity))
         expert_output = self.reshape(expert_output, (self.expert_parallel, self.hidden_size,
                                                      self.expert_dim*expert_capacity))
         combine_tensor = self.reshape(combine_tensor, (self.expert_parallel, tokens_per_device,
                                                        self.expert_dim*expert_capacity))
         # combine_tensor's shape: (self.expert_parallel, self.expert_dim*expert_capacity, tokens_per_device)
-        combine_tensor = self.transpose4(combine_tensor, (0, 2, 1))
+        combine_tensor = self.transpose_3dim(combine_tensor, (0, 2, 1))
         combine_tensor = self.cast(combine_tensor, F.dtype(expert_output))
 
         # combined_output's shape: (self.expert_parallel, self.hidden_size, tokens_per_device)
         combined_output = self.batch_mm2(expert_output, combine_tensor)
         # combined_output's shape: (self.expert_parallel, tokens_per_device, self.hidden_size)
-        combined_output = self.transpose5(combined_output, (0, 2, 1))
+        combined_output = self.transpose_3dim(combined_output, (0, 2, 1))
         combined_output = self.reshape(combined_output, (bs_and_dmodel[0], bs_and_dmodel[1]))
         combined_output = self.reshape(combined_output, input_shape)
 
@@ -265,8 +305,8 @@ class Router(Cell):
         self.capacity_factor = moe_config.capacity_factor
         self.training = training
         self.routing_policy = routing_policy
-        self.noisy_policy = moe_config.noisy_policy  # candidate: ["jitter", "rsample", "None"]
-        self.noisy_epsilon = moe_config.noisy_epsilon
+        self.noisy_policy = None  # candidate: ["jitter", "rsample", "None"]
+        self.noisy_epsilon = 1e-2
         self.noise = Tensor(np.random.uniform(1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
 
         self.dense = Dense(in_channels=self.d_model, out_channels=self.expert_dim, has_bias=False)
@@ -323,7 +363,7 @@ class SwitchRouter(Cell):
         self.capacity_factor = moe_config.capacity_factor
         self.training = training
         self.expert_parallel = dp
-        self.noisy_policy = moe_config.noisy_policy
+        self.noisy_policy = None
         self.cast = P.Cast()
         self.reshape = P.Reshape()
         self.shape = P.Shape()
@@ -348,6 +388,7 @@ class SwitchRouter(Cell):
         self.mul7 = P.Mul().shard(((dp, 1), (dp, 1)))
         self.mul8 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
         self.mul9 = P.Mul().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
+        self.not_equal = P.NotEqual().shard(((dp, 1, 1, 1), ()))
 
         self.cumsum = _CumSum(config=parallel_config)
         self.less = P.Less().shard(((dp, 1, 1), ()))
@@ -417,5 +458,7 @@ class SwitchRouter(Cell):
         combine_tensor = self.mul9(self.expand2(combine_tensor, -1),
                                    self.onehot3(self.cast(position_in_expert, mstype.int32), expert_capacity,
                                                 self.on_value, self.off_value))
-        dispatch_tensor = self.cast(combine_tensor, mstype.bool_)
+        # dispatch_tensor is of boolean type. Here, using NotEqual instead of Cast, for that 'Cast to bool' has
+        # bad performance
+        dispatch_tensor = self.not_equal(combine_tensor, 0.0)
         return dispatch_tensor, combine_tensor, loss

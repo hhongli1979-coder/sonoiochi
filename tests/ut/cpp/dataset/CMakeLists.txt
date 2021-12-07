@@ -14,6 +14,7 @@ SET(DE_UT_SRCS
         c_api_audio_a_to_q_test.cc
         c_api_audio_r_to_z_test.cc
         c_api_cache_test.cc
+        c_api_dataset_ag_news_test.cc
         c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
         c_api_dataset_cityscapes_test.cc
@@ -21,12 +22,15 @@ SET(DE_UT_SRCS
         c_api_dataset_coco_test.cc
         c_api_dataset_config_test.cc
         c_api_dataset_csv_test.cc
+        c_api_dataset_dbpedia_test.cc
         c_api_dataset_div2k_test.cc
         c_api_dataset_emnist_test.cc
         c_api_dataset_fake_image_test.cc
         c_api_dataset_fashion_mnist_test.cc
         c_api_dataset_flickr_test.cc
         c_api_dataset_iterator_test.cc
+        c_api_dataset_kmnist_test.cc
+        c_api_dataset_lj_speech_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc
         c_api_dataset_omniglot_test.cc
@@ -37,17 +41,22 @@ SET(DE_UT_SRCS
         c_api_dataset_randomdata_test.cc
         c_api_dataset_save.cc
         c_api_dataset_sbu_test.cc
+        c_api_dataset_speech_commands_test.cc
+        c_api_dataset_tedlium_test.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_usps_test.cc
         c_api_dataset_voc_test.cc
+        c_api_dataset_yes_no_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc
         c_api_pull_based_test.cc
         c_api_repeat_test.cc
         c_api_samplers_test.cc
         c_api_text_sentence_piece_vocab_test.cc
+        c_api_text_test.cc
         c_api_text_vocab_test.cc
+        c_api_text_test.cc
         c_api_transforms_test.cc
         c_api_vision_a_to_q_test.cc
         c_api_vision_affine_test.cc
@@ -105,6 +114,7 @@ SET(DE_UT_SRCS
         pad_op_test.cc
         path_test.cc
         perf_data_test.cc
+        profiler_test.cc
         queue_test.cc
         random_affine_op_test.cc
         random_color_adjust_op_test.cc

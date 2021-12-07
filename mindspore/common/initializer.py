@@ -29,8 +29,7 @@ _INITIALIZER_ALIAS = dict()
 
 class Initializer:
     """
-    The base class of the initializer.
-    Initialization of tensor basic attributes and model weight values.
+    The abstract base class of the initializer.
 
     Args:
         kwargs (dict): Keyword arguments for Initializer.
@@ -91,11 +90,7 @@ def _assignment(arr, num):
 @_register('zeros')
 class Zero(Initializer):
     """
-    Fills the input array with the values zero.
-
-    Args:
-        arr (Array): The array to be assigned.
-
+    Generates an array with constant value of zero in order to initialize a tensor.
 
     Examples:
         >>> import mindspore
@@ -110,11 +105,7 @@ class Zero(Initializer):
 @_register('ones')
 class One(Initializer):
     """
-    Fills the input array with the values one.
-
-    Args:
-        arr (Array): The array to be assigned.
-
+    Generates an array with constant value of one in order to initialize a tensor.
 
     Examples:
         >>> import mindspore
@@ -236,8 +227,8 @@ def _calculate_in_and_out(arr):
 @_register('xavier_uniform')
 class XavierUniform(Initializer):
     r"""
-    Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
-    :math:`{U}(-\text{boundary}, \text{boundary})` where:
+    Generates an array with values sampled from Xavier uniform distribution
+    :math:`{U}(-\text{boundary}, \text{boundary})` in order to initialize a tensor, where:
 
     .. math::
         boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
@@ -275,14 +266,13 @@ class XavierUniform(Initializer):
 @_register('he_uniform')
 class HeUniform(Initializer):
     r"""
-    Initialize the array with HeKaiming Uniform algorithm, and from a uniform distribution collect samples within
-    :math:`{U}(-\text{boundary}, \text{boundary})` where
+    Generates an array with values sampled from HeKaiming Uniform distribution
+    :math:`{U}(-\text{boundary}, \text{boundary})` in order to initialize a tensor, where
 
     .. math::
         boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
 
-    - where :math:`-boundary` the lower bound of the HeUniform distribution.
-    - where :math:`boundary` the upper bound of the HeUniform distribution.
+    which is the bound of the HeUniform distribution.
 
     For details of HeUniform algorithm, please check
     `<https://arxiv.org/abs/1502.01852>`_.
@@ -322,17 +312,16 @@ class HeUniform(Initializer):
 @_register('he_normal')
 class HeNormal(Initializer):
     r"""
-    Initialize the array with HeKaiming Normal algorithm, and from a normal distribution collect samples within
-    :math:`{N}(0, \text{sigma}^2)` where
+    Generates an array with values sampled from HeKaiming Normal distribution
+    :math:`{N}(0, \text{sigma}^2)` in order to initialize a tensor, where
 
     .. math::
-        sigma = \frac{gain} {\sqrt{mode}}
+        sigma = \frac{gain} {\sqrt{N}}
 
-    - where :math:`gain` is an optional scaling factor.
-    - where :math:`mode` is the number of input units or output units in the weight tensor.
+    where :math:`gain` is an optional scaling factor. :math: `N` is the number of input units of the weight tensor,
+    if `mode` is 'fan_in'. If `mode` is 'fan_out', it is the number of output units.
 
-    For details of HeUniform algorithm, please check
-    `<https://arxiv.org/abs/1502.01852>`_.
+    For details of HeUniform algorithm, please check `<https://arxiv.org/abs/1502.01852>`_.
 
     Args:
         negative_slope (int, float, bool): The negative slope of the rectifier used after this layer
@@ -367,7 +356,7 @@ class HeNormal(Initializer):
 
 class Constant(Initializer):
     """
-    Initialize a constant.
+    Generates an array with constant value in order to initialize a tensor.
 
     Args:
         value (Union[int, numpy.ndarray]): The value to initialize.
@@ -388,13 +377,233 @@ class Constant(Initializer):
 
 
 @_register()
-class Uniform(Initializer):
-    r"""
-    Initialize a uniform array, and obtain values :math:`{U}(-\text{scale}, \text{scale})` from the uniform distribution
-    to fill the input tensor.
+class Identity(Initializer):
+    """
+    Initialize a 2 dimension identity matrix to fill the input tensor.
+
+    Raises:
+        ValueError: If the dimension of input tensor is not equal to 2.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Identity
+        >>> tensor1 = initializer(Identity(), [2, 3], mindspore.float32)
+        >>> tensor2 = initializer('identity', [2, 3], mindspore.float32)
+    """
+    def _initialize(self, arr):
+        if len(arr.shape) != 2:
+            raise ValueError('For Identity initializer, the dimension of the initialized tensor should be 2, '
+                             'but got {}.'.format(len(arr.shape)))
+        value = np.eye(arr.shape[0], arr.shape[1])
+        _assignment(arr, value)
+
+
+@_register()
+class Sparse(Initializer):
+    """
+    Initialize a 2 dimension sparse matrix to fill the input tensor. The non-zero positions will be filled with
+    the value sampled from the normal distribution :math:`{N}(0, 0.01)`
 
     Args:
-        scale (float): The scale of the array. Default: 0.07.
+         sparsity (float): The fraction of elements being set to zero in each column.
+         sigma (float): The standard deviation of the normal distribution. Default: 0.01.
+
+    Raises:
+        ValueError: If the dimension of input tensor is not equal to 2.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Sparse
+        >>> tensor1 = initializer(Sparse(sparsity=0.1, sigma=0.01), [5, 8], mindspore.float32)
+    """
+    def __init__(self, sparsity, sigma=0.01):
+        super(Sparse, self).__init__()
+        self.sparsity = sparsity
+        self.sigma = sigma
+
+    def _initialize(self, arr):
+        if len(arr.shape) != 2:
+            raise ValueError('For Sparse initializer, the dimension of the initialized tensor should be 2, '
+                             'but got {}.'.format(len(arr.shape)))
+        rows, cols = arr.shape
+        zero_num = int(np.ceil(self.sparsity * rows))
+        data = np.random.normal(0, self.sigma, arr.shape)
+        for col_idx in range(cols):
+            row_idx = np.random.permutation(list(range(rows)))[: zero_num]
+            data[row_idx, col_idx] = 0.
+        _assignment(arr, data)
+
+
+@_register()
+class Dirac(Initializer):
+    """Initialize input tensor with the Dirac delta function. It tries to preserves the identity of
+    input for convolution layers. For group convolution, each group of channels will be preserved respectively.
+
+    Args:
+        groups (int): The number of group in convolution layer. Default: 1.
+
+    Raises:
+        ValueError: If the value of group is not in [3, 4, 5].
+        ValueError: The first dimension of the initialized tensor cannot be divisible by group.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Dirac
+        >>> tensor1 = initializer(Dirac(groups=2), [6, 4, 3, 3], mindspore.float32)
+        >>> tensor2 = initializer("dirac", [6, 4, 3, 3], mindspore.float32)
+    """
+
+    def __init__(self, groups=1):
+        super(Dirac, self).__init__()
+        self.groups = groups
+
+    def _initialize(self, arr):
+        dimension = len(arr.shape)
+        data = np.zeros(arr.shape)
+        if dimension not in [3, 4, 5]:
+            raise ValueError("For Dirac initializer, only support "
+                             "to initialize tensor with dimension of 3, 4 or 5, but got {}.".format(dimension))
+
+        shapes = arr.shape
+        if shapes[0] % self.groups != 0:
+            raise ValueError("For Dirac initializer, the first dimension of"
+                             "the initialized tensor must be divisible by group, "
+                             "but got {}/{}.".format(shapes[0], self.groups))
+
+        out_channel_per_group = shapes[0] // self.groups
+        min_dim = min(out_channel_per_group, shapes[1])
+
+        for group in range(self.groups):
+            for dim in range(min_dim):
+                if dimension == 3:
+                    data[group * out_channel_per_group + dim, dim, shapes[2]//2] = 1
+                elif dimension == 4:
+                    data[group * out_channel_per_group + dim, dim, shapes[2] // 2, shapes[3] // 2] = 1
+                else:
+                    data[group * out_channel_per_group + dim, dim, shapes[2] // 2, shapes[3] // 2, shapes[4] // 2] = 1
+        _assignment(arr, data)
+
+
+@_register()
+class Orthogonal(Initializer):
+    r"""
+    Initialize a (semi) orthogonal matrix to fill the input tensor. The dimension of input tensor must have at least 2
+    dimensions. If the dimension is greater than 2, the trailing dimensions will be flattened.
+
+    Args:
+         gain (float): An optional scaling factor. Default: 1.
+
+    Raises:
+        ValueError: If the dimension of input tensor is less than 2.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, Orthogonal
+        >>> tensor1 = initializer(Orthogonal(gain=2.), [2, 3, 4], mindspore.float32)
+        >>> tensor2 = initializer('orthogonal', [2, 3, 4], mindspore.float32)
+    """
+    def __init__(self, gain=1.):
+        super(Orthogonal, self).__init__(gain=gain)
+        self.gain = gain
+
+    def _initialize(self, arr):
+        if len(arr.shape) < 2:
+            raise ValueError('For Orthogonal initializer, the dimension of the initialized tensor should'
+                             ' be no less than 2, but got {}.'.format(len(arr.shape)))
+        rows = arr.shape[0]
+
+        cols = np.prod(arr.shape) // rows
+        data = np.random.normal(0, 1, size=(rows, cols))
+
+        if rows < cols:
+            data = data.T
+
+        q, r = np.linalg.qr(data)
+        d = np.diag(r)
+        ph = np.sign(d)
+        q *= ph
+
+        if rows < cols:
+            q = q.T
+        q = q * self.gain
+        _assignment(arr, q.reshape(arr.shape))
+
+
+@_register()
+class VarianceScaling(Initializer):
+    r"""
+    Randomly initialize an array with scaling to fill the input tensor.
+    When distribution is truncated_normal or untruncated_normal, the value will be sampled from truncated or
+    untruncated normal distribution with a mean of 0 and a scaled standard deviation :math:`stddev = sqrt(scale/n)`.
+    :math:`n` will be the number of input units if mode is fan_in, the number of output units if mode is fan_out,
+    the average of fan_in and fan_out if mode is fan_avg.
+    When distribution is uniform, the value will be sampled from a uniform distribution within the limit of
+    [`-sqrt(3*scale/n)`, `sqrt(3*scale/n)`].
+
+    Args:
+        scale (float): The scaling factor. Default: 1.0.
+        mode (str): Should be 'fan_in', 'fan_out' or 'fan_avg'. Default: 'fan_in'.
+        distribution(str): The type of distribution chose to sample values. Default: 'truncated_normal'.
+
+    Raises:
+        ValueError: If scale is not greater than 0.
+        ValueError: If mode is not fan_in, fan_out or fan_avg.
+        ValueError: If distribution is not uniform, truncated_normal or untruncated_normal.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common.initializer import initializer, VarianceScaling
+        >>> tensor1 = initializer(VarianceScaling(scale=1.0, mode='fan_out',
+        ...                                       distribution='untruncated_normal'), [2, 3], mindspore.float32)
+        >>> tensor2 = initializer('varianceScaling', [2, 3], mindspore.float32)
+    """
+    def __init__(self, scale=1.0, mode='fan_in', distribution='truncated_normal'):
+        super(VarianceScaling, self).__init__(scale=scale, mode=mode, distribution=distribution)
+        if scale <= 0.:
+            raise ValueError("For VarianceScaling initializer, scale must be greater than 0, but got {}.".format(scale))
+
+        if mode not in ['fan_in', 'fan_out', 'fan_avg']:
+            raise ValueError('For VarianceScaling initializer, mode must be fan_in, '
+                             'fan_out or fan_avg, but got {}.'.format(mode))
+
+        if distribution not in ['uniform', 'truncated_normal', 'untruncated_normal']:
+            raise ValueError('For VarianceScaling initializer, distribution must be uniform, '
+                             'truncated_norm or untruncated_norm, but got {}.'.format(distribution))
+
+        self.scale = scale
+        self.mode = mode
+        self.distribution = distribution
+
+    def _initialize(self, arr):
+        scale = self.scale
+        fan_in, fan_out = _calculate_fan_in_and_fan_out(arr.shape)
+        if self.mode == 'fan_in':
+            scale /= max(1., fan_in)
+        elif self.mode == 'fan_out':
+            scale /= max(1., fan_out)
+        else:
+            scale /= max(1., (fan_in + fan_out) / 2.)
+
+        if self.distribution == 'truncated_norm':
+            stddev = np.sqrt(scale) / 0.87962566103423978
+            data = truncnorm.rvs(-2, 2, loc=0, scale=stddev, size=arr.shape, random_state=None)
+        elif self.distribution == 'untruncated_normal':
+            stddev = np.sqrt(scale)
+            data = np.random.normal(0, stddev, arr.shape)
+        else:
+            limit = np.sqrt(3.0 * scale)
+            data = np.random.uniform(-limit, limit, arr.shape)
+        _assignment(arr, data)
+
+
+@_register()
+class Uniform(Initializer):
+    r"""
+    Generates an array with values sampled from Uniform distribution :math:`{U}(-\text{scale}, \text{scale})` in order
+    to initialize a tensor.
+
+    Args:
+        scale (float): The bound of the Uniform distribution. Default: 0.07.
 
 
     Examples:
@@ -415,15 +624,15 @@ class Uniform(Initializer):
 @_register()
 class Normal(Initializer):
     r"""
-    Initialize a normal array, and obtain values :math:`{N}(\text{sigma}, \text{mean})` from the normal distribution
-    to fill the input tensor.
+    Generates an array with values sampled from Normal distribution :math:`{N}(\text{sigma}, \text{mean})` in order to
+    initialize a tensor.
 
     .. math::
         f(x) =  \frac{1} {\sqrt{2*π} * sigma}exp(-\frac{(x - mean)^2} {2*{sigma}^2})
 
     Args:
-        sigma (float): The sigma of the array. Default: 0.01.
-        mean (float): The mean of the array. Default: 0.0.
+        sigma (float): The standard deviation of Normal distribution. Default: 0.01.
+        mean (float): The mean of Normal distribution. Default: 0.0.
 
 
     Examples:
@@ -448,11 +657,10 @@ class Normal(Initializer):
 @_register()
 class TruncatedNormal(Initializer):
     r"""
-    Initialize a truncated normal distribution which is a bounded normal distribution
-    within :math:`{N}(\text{low}, \text{high})`.
+    Generates an array with values sampled from Truncated Normal distribution in order to initialize a tensor.
 
     Args:
-        sigma (float): The sigma of the array. Default: 0.01.
+        sigma (float): The standard deviation of Truncated Normal distribution. Default: 0.01.
 
 
     Examples:
@@ -478,22 +686,21 @@ def initializer(init, shape=None, dtype=mstype.float32):
         init (Union[Tensor, str, Initializer, numbers.Number]): Initialize value.
 
             - `str`: The `init` should be the alias of the class inheriting from `Initializer` and the corresponding
-              class will be called. The value of 'init' can be "normal", "ones" or "zeros", etc.
+              class will be called in practice. The value of 'init' can be "normal", "ones" or "zeros", etc.
 
             - `Initializer`: The `init` should be the class inheriting from `Initializer` to initialize tensor.
 
             - `numbers.Number`: The `Constant` will be called to initialize tensor.
 
-        shape (Union[tuple, list, int]): A list of integers, a tuple of integers or an integer as the shape of
-            output. Default: None.
+        shape (Union[tuple, list, int]): The shape of the initialized tensor. Default: None.
         dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: mindspore.float32.
 
     Returns:
-        Union[Tensor], return is Tensor object.
+        Tensor, return is Tensor object.
 
     Raises:
         TypeError: The type of the argument 'init' is not correct.
-        ValueError: Some values is not correct.
+        ValueError: The shape of the tensor which is passed through 'init' is not the same as that passed by 'shape'.
 
 
     Examples:
@@ -546,4 +753,9 @@ __all__ = [
     'XavierUniform',
     'One',
     'Zero',
-    'Constant']
+    'Constant',
+    'Identity',
+    'Sparse',
+    'Dirac',
+    'Orthogonal',
+    'VarianceScaling']

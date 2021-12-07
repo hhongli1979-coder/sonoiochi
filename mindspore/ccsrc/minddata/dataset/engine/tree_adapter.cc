@@ -21,6 +21,7 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/opt/optional/tensor_op_fusion_pass.h"
 #include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
+#include "minddata/dataset/engine/opt/pre/node_offload_pass.h"
 #include "minddata/dataset/engine/opt/post/repeat_pass.h"
 #endif
 #include "minddata/dataset/engine/opt/pass.h"
@@ -60,6 +61,14 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   if (usage_ == kDeGetter) actions.emplace_back(std::make_unique<GetterPass>());
 #ifndef ENABLE_ANDROID
   actions.emplace_back(std::make_unique<CacheTransformPass>());
+
+  std::unique_ptr<NodeOffloadPass> offload = std::make_unique<NodeOffloadPass>();
+  // Checks nodes for offload removal
+  bool offload_mod = false;
+  // Checks ir_tree nodes for offload removal
+  offload->Run(ir, &offload_mod);
+  // Creates JSON object of offload nodes.
+  offload_json_ = offload->GetOffloadJson();
 #endif
   // Vector of flags for each action
   std::vector<bool> modified(actions.size(), false);
@@ -69,7 +78,8 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
     RETURN_IF_NOT_OK(actions[i]->Run(ir, &m));
     modified[i] = m;
   }
-  MS_LOG(INFO) << "Pre pass complete.";
+
+  MS_LOG(INFO) << "Pre pass offload complete.";
   return Status::OK();
 }
 
@@ -222,6 +232,13 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   if (!launched_) {
     RETURN_IF_NOT_OK(Launch());
   }
+  // Record profiling info
+#ifndef ENABLE_SECURITY
+  uint64_t start_time = 0;
+  if (tracing_ != nullptr) {
+    start_time = ProfilingTime::GetCurMilliSecond();
+  }
+#endif
 
   RETURN_IF_NOT_OK(tree_->root()->GetNextRow(row));  // first buf can't be eof or empty buf with none flag
   if (row->eoe()) {                                  // return empty tensor if 1st buf is a ctrl buf (no rows)
@@ -247,6 +264,10 @@ Status TreeAdapter::GetNext(TensorRow *row) {
     cur_batch_num_++;
     cur_connector_size_ = tree_->root()->ConnectorSize();
     cur_connector_capacity_ = tree_->root()->ConnectorCapacity();
+    // push time is 0ms in dataset iterator since no devices are involved
+    tracing_->Record(TIME, TDT_PUSH_TIME, cur_batch_num_, 0, end_time);
+    tracing_->Record(TIME, BATCH_TIME, cur_batch_num_, end_time - start_time, end_time);
+    tracing_->Record(TIME, PIPELINE_TIME, cur_batch_num_, end_time - start_time, end_time);
     tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_, end_time);
   }
 #endif
@@ -259,6 +280,8 @@ Status TreeAdapter::Launch() {
   launched_ = true;
   return Status::OK();
 }
+
+nlohmann::json TreeAdapter::GetOffloadJson() { return offload_json_; }
 
 }  // namespace dataset
 }  // namespace mindspore

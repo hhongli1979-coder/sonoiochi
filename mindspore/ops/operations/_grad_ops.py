@@ -56,21 +56,12 @@ class ACosGrad(PrimitiveWithInfer):
         return x
 
 
-class AcoshGrad(PrimitiveWithInfer):
+class AcoshGrad(Primitive):
     """Performs grad of Acosh operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class AsinGrad(PrimitiveWithInfer):
@@ -112,21 +103,13 @@ class AsinhGrad(PrimitiveWithInfer):
         return x
 
 
-class ReciprocalGrad(PrimitiveWithInfer):
+class ReciprocalGrad(Primitive):
     """Performs grad of Reciprocal operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize ReciprocalGrad"""
 
-    def infer_shape(self, x_shape, dout_shape):
-        validator.check("x shape", x_shape, "dout shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, dout_dtype):
-        args = {"x": x_dtype, "dout": dout_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class RsqrtGrad(PrimitiveWithInfer):
@@ -443,7 +426,7 @@ class Conv2DBackpropFilter(Primitive):
                     top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
                     padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
         pad_list (tuple): The pad list like (top, bottom, left, right). Default: (0, 0, 0, 0).
-        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+        mode (int): Modes for different convolutions. 0 Math convolution, 1 cross-correlation convolution ,
                     2 deconvolution, 3 depthwise convolution. Default: 1.
         stride (tuple): The stride to be applied to the convolution filter. Default: (1, 1).
         dilation (tuple): Specifies the dilation rate to be used for the dilated convolution. Default: (1, 1, 1, 1).
@@ -502,7 +485,7 @@ class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
     Args:
         channel_multiplier (int): The multiplier for the original output conv.
         kernel_size (int or tuple): The size of the conv kernel.
-        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution,
+        mode (int): Modes for different convolutions. 0 Math convolution, 1 cross-correlation convolution,
                        2 deconvolution,3 depthwise convolution. Default: 3.
         pad_mode (str): The mode to fill padding which can be: "valid", "same" or "pad". Default: "valid".
         pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
@@ -569,7 +552,7 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
     Args:
         channel_multiplier (int): The multiplier for the original output conv.
         kernel_size (int or tuple): The size of the conv kernel.
-        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+        mode (int): Modes for different convolutions. 0 Math convolution, 1 cross-correlation convolution ,
                     2 deconvolution,3 depthwise convolution. Default: 3.
         pad_mode (str):  Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
         pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
@@ -761,40 +744,20 @@ class NeighborExchangeV2Grad(PrimitiveWithInfer):
         raise NotImplementedError
 
 
-class GeLUGrad(PrimitiveWithInfer):
+class GeLUGrad(Primitive):
     """Gradients of GeLU operation."""
 
     @prim_attr_register
     def __init__(self):
-        """Initialize GeLUGrad"""
-
-    def infer_shape(self, y_backprop_shape, x_shape, y_shape):
-        return x_shape
-
-    def infer_dtype(self, y_backprop_dtype, x_dtype, y_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("y_backprop", "x", "y"),
-                  (y_backprop_dtype, x_dtype, y_dtype)))
-        return x_dtype
+        self.init_prim_io_names(inputs=['dy', 'x', 'y'], outputs=['z'])
 
 
-class FastGeLUGrad(PrimitiveWithInfer):
+class FastGeLUGrad(Primitive):
     """Gradients of FastGeLU operation."""
 
     @prim_attr_register
     def __init__(self):
         """init FastGeLUGrad"""
-
-    def infer_shape(self, y_backprop_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_backprop_dtype, x_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("y_backprop", "x"),
-                  (y_backprop_dtype, x_dtype)))
-        return x_dtype
 
 
 class _PoolGrad(PrimitiveWithInfer):
@@ -1250,22 +1213,13 @@ class LayerNormGradGrad(PrimitiveWithInfer):
         return x, dy, gamma
 
 
-class LogSoftmaxGrad(PrimitiveWithInfer):
+class LogSoftmaxGrad(Primitive):
     """Computes gradient for the Log Softmax activation."""
 
     @prim_attr_register
     def __init__(self, axis=-1):
         """Initialize LogSoftmaxGrad"""
         validator.check_value_type("axis", axis, [int], self.name)
-
-    def infer_shape(self, dout, logits):
-        rank = len(logits)
-        validator.check_int_range(self.axis, -rank - 1, rank, Rel.INC_BOTH, 'axis', self.name)
-        return logits
-
-    def infer_dtype(self, dout, logits):
-        validator.check_subclass("logits", logits, mstype.tensor, self.name)
-        return logits
 
 
 class LSTMGradData(PrimitiveWithInfer):

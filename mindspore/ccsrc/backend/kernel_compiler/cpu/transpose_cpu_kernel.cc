@@ -40,8 +40,8 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   axes_ = {tmp.begin(), tmp.end()};
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
-    MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_TRANSPOSE_DIM_SIZE << "D, but got "
-                      << axes_.size() << "D.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the max dimension of input is " << MAX_TRANSPOSE_DIM_SIZE
+                      << "D, but got " << axes_.size() << "D.";
   }
 
   for (size_t i = 0; i < axes_.size(); ++i) {
@@ -65,13 +65,15 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   launch_map_[kNumberTypeUInt32] = &TransposeCPUFwdKernel::LaunchKernel<uint32_t>;
   launch_map_[kNumberTypeUInt64] = &TransposeCPUFwdKernel::LaunchKernel<uint64_t>;
   launch_map_[kNumberTypeFloat32] = &TransposeCPUFwdKernel::LaunchKernel<float>;
+  launch_map_[kNumberTypeFloat64] = &TransposeCPUFwdKernel::LaunchKernel<double>;
   launch_map_[kNumberTypeBool] = &TransposeCPUFwdKernel::LaunchKernel<bool>;
 
   auto iter = launch_map_.find(dtype_);
   if (iter != launch_map_.end()) {
     launch_func_ = iter->second;
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
+                      << TypeIdToType(dtype_)->ToString();
   }
 }
 
@@ -116,13 +118,16 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
     res = DoTransposeUInt64(input_addr, output_addr, output_shape, &transpose_param_);
   } else if constexpr (std::is_same_v<T, float>) {
     res = DoTransposeFp32(input_addr, output_addr, output_shape, &transpose_param_);
+  } else if constexpr (std::is_same_v<T, double>) {
+    res = DoTransposeFloat64(input_addr, output_addr, output_shape, &transpose_param_);
   } else if constexpr (std::is_same_v<T, bool>) {
     res = DoTransposeBool(input_addr, output_addr, output_shape, &transpose_param_);
   } else {
-    MS_LOG(EXCEPTION) << "Transpose not support the type: " << typeid(T).name();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
+                      << typeid(T).name();
   }
   if (res != static_cast<int>(NNACL_OK)) {
-    MS_LOG(EXCEPTION) << "Transpose run failed.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', run failed, error no: " << res;
   }
 }
 
@@ -153,6 +158,8 @@ void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, con
     TransposeDims = &TransposeDimsUInt64;
   } else if constexpr (std::is_same_v<T, float>) {
     TransposeDims = &TransposeDimsFp32;
+  } else if constexpr (std::is_same_v<T, double>) {
+    TransposeDims = &TransposeDimsFloat64;
   } else if constexpr (std::is_same_v<T, bool>) {
     TransposeDims = &TransposeDimsBool;
   }
