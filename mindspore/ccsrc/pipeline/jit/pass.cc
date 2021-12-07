@@ -43,6 +43,7 @@
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/environ_conversion.h"
+#include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -607,6 +608,12 @@ bool SliceRecomputeActivationPass(const ResourcePtr &res) {
   return true;
 }
 
+bool AddCommOpReusePass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  opt::AddCommOpReuseTag(res->func_graph());
+  return true;
+}
+
 bool AddCacheEmbeddingPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -758,7 +765,8 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"add_recomputation", AddRecomputationPass},
                                    {"cse_after_recomputation", OptAfterRecomputeGroup},
                                    {"environ_conv", EnvironConversionPass},
-                                   {"slice_recompute_activation", SliceRecomputeActivationPass}};
+                                   {"slice_recompute_activation", SliceRecomputeActivationPass},
+                                   {"add_comm_op_reuse_tag", AddCommOpReusePass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},

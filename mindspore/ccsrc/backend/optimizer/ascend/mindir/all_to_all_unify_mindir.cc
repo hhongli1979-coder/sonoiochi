@@ -21,6 +21,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "backend/optimizer/common/helper.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -126,6 +127,9 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   AnfAlgo::SetNodeAttr(kAttrSendRankIds, MakeValue<std::vector<int64_t>>(rank_ids), all_to_all_v);
   AnfAlgo::SetNodeAttr(kAttrRecvRankIds, MakeValue<std::vector<int64_t>>(rank_ids), all_to_all_v);
   AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(group), all_to_all_v);
+  if (all_to_all->HasAttr(parallel::COMM_REUSE) && AnfAlgo::GetNodeAttr<bool>(all_to_all, parallel::COMM_REUSE)) {
+    all_to_all_v->AddAttr(parallel::COMM_REUSE, MakeValue(true));
+  }
   MS_LOG(INFO) << "Create AllToAllv success, split count " << split_count << ", rank size " << rank_size;
   return all_to_all_v;
 }

@@ -282,6 +282,7 @@ void AddGraphToManager(const NotNull<KernelGraphPtr> graph, NotNull<FuncGraphMan
     AddGraphToManager(NOT_NULL(child_graph.lock()), manager, memo);
   }
 }
+
 void CheckControlFlowDynamicShape(std::vector<KernelGraphPtr> all_graphs) {
   if (all_graphs.size() <= 1) {
     return;
