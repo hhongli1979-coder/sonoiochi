@@ -1,7 +1,6 @@
 import numpy as np
 import pandas
 import inspect
-import numpy as np
 from pandas._libs.lib import no_default, is_list_like
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
@@ -378,3 +377,33 @@ class DataFrame(object):
             validate=validate
         )
 
+    def insert(self, loc, column, value, allow_duplicates=False):
+        if not isinstance(loc, int):
+            raise TypeError(f"loc has to be an integer, got {type(loc)}")
+        if loc < 0 or loc > len(self.columns):
+            raise ValueError(f"index out of range")
+        if not allow_duplicates and column in self.columns:
+            raise ValueError(f"Cannot insert {column}, already exists")
+        if isinstance(value, pandas.DataFrame):
+            if len(value.columns) != 1:
+                raise ValueError(
+                    f"Wrong number of items passed {len(value.columns)}, placement implies 1"
+                )
+            value = value.squeeze(axis=1)
+
+        if is_list_like(value):
+            if len(value) != len(self.index):
+                raise ValueError(f"Length of values {len(value)} does not match length of index {len(self.index)}")
+            value = list(value)
+        else:
+            value = [value] * len(self.index)
+
+        backend_frame = qc.insert(
+            df=self,
+            loc=loc,
+            column=column,
+            value=value,
+            allow_duplicates=allow_duplicates,
+        )
+
+        self.backend_frame = backend_frame

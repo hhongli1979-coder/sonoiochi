@@ -166,3 +166,17 @@ class Apply:
                         result_type=self.result_type,
                         args=self.args,
                         **self.kwargs)
+
+
+class Insert:
+    def __init__(self, **kwargs):
+        self.loc = kwargs.get('loc')
+        self.column = kwargs.get('column')
+        self.value = kwargs.get('value')
+        self.allow_duplicates = kwargs.get('allow_duplicates')
+
+    def __call__(self, df):
+        return df.insert(loc=self.loc,
+                         column=self.column,
+                         value=self.value,
+                         allow_duplicates=self.allow_duplicates)

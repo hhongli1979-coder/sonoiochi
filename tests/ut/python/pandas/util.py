@@ -66,7 +66,7 @@ class TestUtil:
                              'value': range(rows)})
         df = (module.DataFrame(pdf1), module.DataFrame(pdf2))
         return df
-    def create_df_apply(self, module):
+    def create_df_small(self, module):
         df = module.DataFrame([[1, 2, 3, 4],
                                [2, 4, 6, 8],
                                [3, 6, 9, 12],

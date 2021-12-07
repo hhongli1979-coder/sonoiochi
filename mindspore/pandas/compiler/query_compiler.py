@@ -290,3 +290,11 @@ class QueryCompiler:
             elif not callable(fn):
                 raise TypeError(f"function type {type(fn)} not supported, should be a str or callable object")
         return func
+
+    @classmethod
+    def insert(cls, df, **kwargs):
+        loc = kwargs.pop('loc')
+        part_loc, internal_loc = df.backend_frame.get_internal_loc(loc, axis=1, allow_append=True)
+        insert_func = ff.insert(loc=internal_loc, **kwargs)
+        frame = df.backend_frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
+        return frame
