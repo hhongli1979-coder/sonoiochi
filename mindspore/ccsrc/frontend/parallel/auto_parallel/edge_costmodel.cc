@@ -374,7 +374,8 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(next_stras.begin(), next_stras.end(),
               [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second < b.second;
+                return a.second != b.second ? a.second < b.second
+                                            : GetStrategyDivergence(a.first) > GetStrategyDivergence(b.first);
               });
     return next_stras[0].first;
   }
@@ -384,7 +385,8 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
   }
   std::sort(next_op_stras.begin(), next_op_stras.end(),
             [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second < b.second;
+              return a.second != b.second ? a.second < b.second
+                                          : GetStrategyDivergence(a.first) > GetStrategyDivergence(b.first);
             });
   return next_op_stras[0].first;
 }
@@ -414,7 +416,8 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(prev_stras.begin(), prev_stras.end(),
               [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second < b.second;
+                return a.second != b.second ? a.second < b.second
+                                            : GetStrategyDivergence(a.first) > GetStrategyDivergence(b.first);
               });
     return prev_stras[0].first;
   }
@@ -424,7 +427,8 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
   }
   std::sort(prev_op_stras.begin(), prev_op_stras.end(),
             [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second < b.second;
+              return a.second != b.second ? a.second < b.second
+                                          : GetStrategyDivergence(a.first) > GetStrategyDivergence(b.first);
             });
   return prev_op_stras[0].first;
 }

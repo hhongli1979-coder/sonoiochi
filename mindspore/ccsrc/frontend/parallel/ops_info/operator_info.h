@@ -330,6 +330,7 @@ std::shared_ptr<Strategys> GenerateBatchStrategiesBySplitFlag(const Shapes &shap
                                                               const std::vector<bool> &split_flag_list);
 std::string StrategyToString(const Strategys &strategy);
 void PrintStrategy(const StrategyPtr &strategy);
+int64_t GetStrategyDivergence(const StrategyPtr &strategy);
 // generate strategies for that all inputs' dimensions are independent, such as: ([a, b, c, d])
 Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &inputs_shape,
                                               const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp_vector);
