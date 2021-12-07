@@ -15,4 +15,4 @@
 # ============================================================================
 
 # an simple tutorial as follows, more parameters can be setting
-LD_LIBRARY_PATH=./lib/ bin/infer -f model/lenet_tod_infer.ms
+LD_LIBRARY_PATH=./lib/ bin/infer -f model/lenet_tod_infer.ms || exit 1
