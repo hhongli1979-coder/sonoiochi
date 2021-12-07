@@ -34,7 +34,6 @@ if(MSLITE_ENABLE_CONVERTER)
     add_dependencies(codegen fbs_inner_src)
     target_link_libraries(codegen PRIVATE ${SECUREC_LIBRARY} wrapper_mid nnacl_mid cpu_ops_mid)
     if(ENABLE_MODEL_OBF)
-        target_link_libraries(codegen PRIVATE
-                ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+        target_link_libraries(codegen PRIVATE msdeobfuscator-lite)
     endif()
 endif()

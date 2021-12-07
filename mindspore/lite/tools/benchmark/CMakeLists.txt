@@ -40,3 +40,8 @@ elseif(MSVC)
 else()
     target_link_libraries(benchmark mindspore-lite mindspore::json pthread)
 endif()
+
+#if (ENABLE_MODEL_OBF)
+#    add_custom_command(TARGET benchmark POST_BUILD
+#        COMMAND cp ${CMAKE_BINARY_DIR}/tools/benchmark/benchmark ${TOP_DIR}/obfuscator/)
+#endif()

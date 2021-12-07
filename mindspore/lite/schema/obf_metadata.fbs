@@ -1,0 +1,37 @@
+namespace mindspore.schema;
+
+enum NodeStat: byte {
+    OBF = 0,
+    JUNK = 1,
+    NOBF = 2,
+}
+
+enum TensorStat: byte {
+    OBF = 0,
+    JUNK = 1,
+    NOBF = 2,
+}
+
+
+table NodeObfMode {
+    typeObf: bool = false;
+    dimMasking: bool = false;
+    inputOutputRandomPerm: bool = false;
+    inputOutputRandomAdd: bool = false;
+}
+
+
+table TensorObfMode {
+    weightMasking: bool = false;
+}
+
+table ObfMetaData {
+    nodeTypes: [NodeStat];
+    primTypes: [uint];
+    tensorTypes: [TensorStat];
+    nodeObf: NodeObfMode;
+    tensorObf: TensorObfMode;
+    maskingValue: [uint];
+}
+
+root_type ObfMetaData;

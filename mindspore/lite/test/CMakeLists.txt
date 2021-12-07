@@ -200,5 +200,5 @@ if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
 endif()
 
 if(ENABLE_MODEL_OBF)
-    target_link_libraries(lite-test ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+    target_link_libraries(lite-test msdeobfuscator-lite)
 endif()
