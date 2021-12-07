@@ -16,6 +16,7 @@
 #include "backend/optimizer/ascend/ir_fission/diag_fission.h"
 #include <algorithm>
 #include <memory>
+#include <complex>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/optimizer/common/helper.h"
