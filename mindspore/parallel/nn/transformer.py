@@ -2015,8 +2015,6 @@ class TransformerEncoder(Cell):
         self.use_moe = (moe_config.expert_num > 1)
         self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
-            raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         for i in range(num_layers):

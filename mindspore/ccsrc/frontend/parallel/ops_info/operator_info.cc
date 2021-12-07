@@ -1065,6 +1065,19 @@ Status GenerateStrategiesForTwoEqualInputs(int64_t stage_id, const Shapes &input
   return SUCCESS;
 }
 
+int64_t GetStrategyDivergence(const StrategyPtr &strategy) {
+  if (strategy == nullptr) {
+    return 0;
+  }
+  int64_t divergence = 1;
+  for (size_t i = 0; i < strategy -> GetInputNumber(); ++i) {
+    for (size_t j = 0; j < strategy->GetInputDim()[i].size(), ++j) {
+      divergence *= strategy->GetInputDim()[i][j];
+    }
+  }
+  return divergence;
+}
+
 // generate strategies for that input0 and input1 have relevant dimensions, and input0 needs to broadcast
 // such as: ([b, c, d], [a, b, c, d]) or ([1, c, d], [a, b, c, d])
 Status GenerateStrategiesForBroadcastLeft(int64_t stage_id, const Shapes &inputs_shape, const Shapes &splittable_inputs,
