@@ -1206,6 +1206,11 @@ std::vector<ActionItem> VmPipeline() {
   // eliminate forward cnode for grad graph
   (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
 
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if ((execution_mode == kPynativeMode) && (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL)) {
+    (void)actions.emplace_back(std::make_pair("eliminate_special_nodes", PynativeElimOpt));
+  }
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_worker()) {

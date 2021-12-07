@@ -24,11 +24,13 @@ import ast
 import importlib
 from collections import OrderedDict
 from functools import wraps
+import numpy as np
 
 from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
+from .parameter import Parameter
 from .tensor import CSRTensor as MsCSRTensor
 from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
@@ -218,6 +220,7 @@ class _MindsporeFunctionExecutor:
         self.obj = None
         if hasattr(obj, fn.__name__):
             self.obj = obj
+        self.shard_parent_obj = obj
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
 
@@ -279,12 +282,21 @@ class _MindsporeFunctionExecutor:
         else:
             self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, args_list, phase, True)
+        # initialize parameter shape after compilation
+        if is_pynative_parallel():
+            obj = self.shard_parent_obj if self.obj is None else self.obj
+            obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
+            obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
+            replace = obj.init_parameters_data(auto_parallel_mode=True)
+            new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
+            self._graph_executor.updata_param_node_default_input(phase, new_param)
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
         if context.get_context("enable_ge"):
             self.build_data_init_graph(phase)
         ms_compile_cache[phase] = phase
         return phase
+
 
     @_wrap_func
     def __call__(self, *args):
@@ -299,8 +311,18 @@ class _MindsporeFunctionExecutor:
             args_list = args_list[1:]
             arg_names = arg_names[1:]
 
-        phase = self.compile(args_list, arg_names, parse_method)
-
+        if is_pynative_parallel():
+            device_num = context.get_auto_parallel_context('device_num')
+            new_args_list = ()
+            for arg in args_list:
+                if isinstance(arg, Parameter):
+                    new_args_list += (arg, )
+                else:
+                    new_shape = (arg.shape[0] * device_num,) + arg.shape[1:]
+                    new_args_list += (MsTensor(np.zeros(shape=new_shape), arg.dtype), )
+            phase = self.compile(new_args_list, arg_names, parse_method)
+        else:
+            phase = self.compile(args_list, arg_names, parse_method)
         if context.get_context("precompile_only"):
             return None
         new_inputs = []
@@ -385,6 +407,8 @@ def ms_function(fn=None, obj=None, input_signature=None):
             process_obj = None
             if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
+            if process_obj is None and is_pynative_parallel():
+                process_obj = obj
             out = _MindsporeFunctionExecutor(func, ms_create_time, input_signature, process_obj)(*args)
             return out
 
@@ -394,6 +418,11 @@ def ms_function(fn=None, obj=None, input_signature=None):
         return wrap_mindspore(fn)
     return wrap_mindspore
 
+def is_pynative_parallel():
+    run_mode = context.get_context('mode')
+    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+    return run_mode == context.PYNATIVE_MODE and parallel_mode in (
+            context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 def _generate_pip_args(obj, *args, method="construct"):
     """Generate arguments for pipeline."""

@@ -206,6 +206,7 @@ class Optimizer(Cell):
         self.hyper_map_reverse = C.HyperMap(None, True)
         self._use_parallel_optimizer()
         self.enable_tuple_broaden = True
+        self.need_update_states_shape = self._is_pynative_parallel()
 
     def _use_parallel_optimizer(self):
         """Indicates whether to use automatic parallelism."""
@@ -652,6 +653,26 @@ class Optimizer(Cell):
             if count == self.dev_num:
                 count = 0
         return rank_list
+
+    def _is_pynative_parallel(self):
+        """
+        Check whether run in PyNative_Mode and SEMI_AUTO/AUTO Parallel
+        Returns:
+             bool, indicate whether satisfy the execution mode.
+        """
+        run_mode = context.get_context('mode')
+        parallel_mode = context.get_auto_parallel_context('parallel_mode')
+        return run_mode == context.PYNATIVE_MODE and parallel_mode in (
+            context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
+
+    def update_opt_states(self, params, *states_tuple):
+        for i in range(len(params)):
+            param = params[i]
+            for states in states_tuple:
+                state = states[i]
+                if param.shape != state.shape:
+                    state.set_data(initializer(state.init, param.shape), True)
+        self.need_update_states_shape = False
 
     def broadcast_params(self, optim_result):
         """

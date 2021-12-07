@@ -150,6 +150,12 @@ static std::set<FuncGraphPtr> FindForwardGraph(const std::vector<AnfNodePtr> &al
 static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   MS_EXCEPTION_IF_NULL(root);
   std::set<FuncGraphPtr> forward_graph_set = FindForwardGraph(all_nodes);
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  bool is_pynative_parallel = (execution_mode == kPynativeMode) && (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL);
+  if (forward_graph_set.empty() && is_pynative_parallel) {
+    forward_graph_set.insert(root);
+  }
   for (auto forward_graph : forward_graph_set) {
     FuncGraphManagerPtr manager = forward_graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
@@ -185,6 +191,59 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
   }
 }
 
+void SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+  root->set_flag(AUTO_PARALLEL, true);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::KPrimShard)) {
+      auto cnode = node->cast<CNodePtr>();
+      auto vnode = cnode->input(1)->cast<ValueNodePtr>();
+      auto in_axes = cnode->input(2)->cast<ValueNodePtr>();
+      auto out_axes = cnode->input(3)->cast<ValueNodePtr>();
+      if (!IsValueNode<ValueTuple>(in_axes)) {
+        MS_LOG(EXCEPTION) << "in_axes should be a tuple.";
+      }
+      auto input_strategy = GetValue<std::vector<std::vector<int64_t>>>(in_axes->value());
+      std::set<CNodePtr> concerned_nodes;
+      ScopeGuard scope_guard(vnode->scope());
+      auto func_graph = GetValueNode<FuncGraphPtr>(vnode);
+      auto parameters = func_graph->parameters();
+      FuncGraphManagerPtr manager = func_graph->manager();
+      for (auto &parameter : parameters) {
+        if (parameter->cast<ParameterPtr>()->name() == "u") {
+          continue;
+        }
+        AnfNodeIndexSet param_sub_set = manager->node_users()[parameter];
+        for (auto &param_pair : param_sub_set) {
+          CNodePtr param_cnode = param_pair.first->cast<CNodePtr>();
+          concerned_nodes.insert(param_cnode);
+        }
+      }
+      for (auto &cnode : concerned_nodes) {
+        auto current_inputs = cnode->inputs();
+        std::vector<ValuePtr> elements;
+        for (size_t i = 1; i < current_inputs.size(); ++i) {
+          auto current_input = current_inputs[i];
+          auto iter = std::find(parameters.begin(), parameters.end(), current_input);
+          if (iter != parameters.end()) {
+            elements.push_back(MakeValue(input_strategy[iter-parameters.begin()]));
+          }
+          else {
+            auto shape = current_input->Shape()->cast<abstract::ShapePtr>();
+            auto dimention = shape->shape().size();
+            std::vector<int64_t> default_strategy(dimention, 1);
+            elements.push_back(MakeValue(default_strategy));
+          }
+        }
+        ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
+        PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+        auto attrs_temp = prim->attrs();
+        attrs_temp[parallel::IN_STRATEGY] = strategy;
+        (void)prim->SetAttrs(attrs_temp);
+      }
+    }
+  }
+}
+
 // Only auto_parallel and semi_auto_parallel support PipelineSplit
 bool PipelineSplit(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -198,6 +257,12 @@ bool PipelineSplit(const ResourcePtr &res) {
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if ((execution_mode == kPynativeMode) && (parallel_mode == SEMI_AUTO_PARALLEL || parallel_mode == AUTO_PARALLEL)) {
+    SetStrategyForShard(root, all_nodes);
+  }
+
   if (!HasVirtualDataset(all_nodes)) {
     InsertVirtualDataset(root, all_nodes);
   }

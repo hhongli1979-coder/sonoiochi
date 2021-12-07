@@ -1119,6 +1119,7 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
+    new_cnode->set_parallel(cnode->is_parallel());
     if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
       new_cnode->set_fullname_with_scope(cnode->input(kFirstDataInputIndex)->fullname_with_scope());
     }
@@ -1247,6 +1248,10 @@ OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInf
 void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                                      std::map<AnfNodePtr, size_t> *parameter_index) {
   size_t index = 0;
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  bool is_parallel_forward_ms_function = !graph->is_bprop() && (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL);
   for (const auto &input_node : graph->inputs()) {
     auto params = AnfAlgo::GetAllOutput(input_node);
     for (const auto &param : params) {
@@ -1259,13 +1264,13 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       // Check shape of input and parameter
       const auto &input_shape = input->shape();
       const auto &param_shape = AnfAlgo::GetOutputInferShape(param, 0);
-      if (input_shape.size() != param_shape.size()) {
+      if (!is_parallel_forward_ms_function && input_shape.size() != param_shape.size()) {
         MS_LOG(EXCEPTION) << "Shape size of input tensor(" << input_shape << ") and parameter(" << param_shape
                           << ") are different, input index: " << index << ", parameter: " << param->DebugString();
       }
       bool is_dynamic = param->Shape()->IsDynamic();
       for (size_t i = 0; i < input_shape.size(); i += 1) {
-        if (input_shape[i] < 0 || (static_cast<size_t>(input_shape[i]) != param_shape[i] && !is_dynamic)) {
+        if (input_shape[i] < 0 || (!is_parallel_forward_ms_function && static_cast<size_t>(input_shape[i]) != param_shape[i] && !is_dynamic)) {
           MS_LOG(EXCEPTION) << "Input tensor shape(" << input_shape << ") and parameter shape(" << param_shape
                             << ") are different, input index: " << index << ", parameter: " << param->DebugString();
         }
@@ -2356,7 +2361,7 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_refcount, &op_output_map);
     HandleOpOutputs(kernel, op_outputs, cnode_refcount, &op_output_map, &graph_output_info);
     // Save grad node to Bucket
-    if (kernel_graph->is_bprop()) {
+    if (kernel_graph->is_bprop() && !kernel->is_parallel()) {
       AddGradAddrToBucket(graph_id, graph_output_info.graph_output_tensors);
     }
   }
@@ -2441,7 +2446,25 @@ std::vector<uint32_t> GenerateBucketSizeList(const KernelGraphPtr &graph, const 
     if (grads_count == 0) {
       MS_LOG(EXCEPTION) << "Bprop graph has no grad";
     }
-    return {grads_count};
+    uint32_t remove_number = 0;
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    auto parallel_mode = parallel_context->parallel_mode();
+    if (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL) {
+      auto ret = graph->get_return();
+      auto current_node = ret->cast<CNodePtr>();
+      while (IsPrimitiveCNode(current_node->input(1), prim::kPrimMakeTuple)) {
+        current_node = current_node->input(1)->cast<CNodePtr>();
+      }
+      auto inputs = current_node->inputs();
+      for (size_t i = 1; i< inputs.size(); i++) {
+        auto cnode = inputs[i]->cast<CNodePtr>();
+        if (cnode->is_parallel()) {
+          remove_number++;
+        }
+      }
+    }
+    return {grads_count - remove_number};
   }
 
   std::vector<uint32_t> bucket_size_list;
@@ -2498,7 +2521,8 @@ void SessionBasic::InitAllBucket(const KernelGraphPtr &graph, const device::Devi
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  if (!pynative_mode || parallel_mode != parallel::DATA_PARALLEL) {
+  if (!pynative_mode || (parallel_mode != parallel::DATA_PARALLEL && parallel_mode != parallel::SEMI_AUTO_PARALLEL &&
+      parallel_mode != parallel::AUTO_PARALLEL)) {
     return;
   }
   SetGraphBpropAttr(graph);
@@ -2540,7 +2564,7 @@ void SessionBasic::AddGradAddrToBucket(const GraphId &graph_id, const std::vecto
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  if (parallel_mode != parallel::DATA_PARALLEL) {
+  if (parallel_mode == parallel::STAND_ALONE) {
     return;
   }
 

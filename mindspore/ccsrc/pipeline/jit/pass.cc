@@ -47,6 +47,7 @@
 #include "pipeline/jit/static_analysis/auto_monad.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
+#include "frontend/optimizer/shard_eliminate.h"
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -353,6 +354,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"shard", opt::OptPassConfig(opt::irpass::ExpandShardPrim())},
                          {"grad", opt::OptPassConfig(opt::irpass::ExpandJPrim())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -430,7 +432,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.updatestate_pure_node_eliminater_,
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
-                                               irpass.special_op_eliminate_,
                                                irpass.get_make_ref_eliminate_,
                                                irpass.incorporate_env_getitem_,
                                                irpass.incorporate_env_getitem_switch_,
@@ -462,12 +463,18 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     {"renormalize", opt::OptPassConfig::Renormalize()},
     {"cse", opt::OptPassConfig(opt::CSEPass(false))},
   });
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (!((execution_mode == kPynativeMode) && (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL))) {
+    map.insert(map.begin()+1, std::make_pair("special_op_eliminate", opt::OptPassConfig({irpass.special_op_eliminate_}, false, true)));
+  }
   return map;
 }
 
 OptPassGroupMap GetOptPassesPynativeElim(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig pynative_eliminate = opt::OptPassConfig({
     irpass.pynative_eliminate_,
+    irpass.special_op_eliminate_,
   });
 
   OptPassGroupMap map({

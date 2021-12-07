@@ -190,6 +190,9 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunInputReplace(const FuncGraphPtr &bp
     MS_EXCEPTION_IF_NULL(output_vnode_i);
     output_vnode_i->set_has_new_value(true);
     manager->Replace(paras[i], output_vnode_i);
+    if (IsPrimitiveCNode(cnode_i, prim::kPrimLoad)) {
+      ++para_ref_size;
+    }
     MS_LOG(DEBUG) << "Replace: " << paras[i]->DebugString() << " with " << output_vnode_i->ToString();
     // Save forward input node when it used in bprop graph.
     if (para_ref_size > 0 && !IsPrimitiveCNode(input_node, prim::kPrimUpdateState)) {

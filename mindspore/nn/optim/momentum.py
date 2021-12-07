@@ -166,6 +166,8 @@ class Momentum(Optimizer):
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
 
     def construct(self, gradients):
+        if self.need_update_states_shape:
+            self.update_opt_states(self.params, self.moments)
         params = self.params
         moments = self.moments
         gradients = self.decay_weight(gradients)
