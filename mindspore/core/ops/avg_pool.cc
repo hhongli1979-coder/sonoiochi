@@ -79,6 +79,14 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
+constexpr int64_t kFormatNCHWIndexN = 0;
+constexpr int64_t kFormatNCHWIndexC = 1;
+constexpr int64_t kFormatNCHWIndexH = 2;
+constexpr int64_t kFormatNCHWIndexW = 3;
+constexpr int64_t kFormatNHWCIndexN = 0;
+constexpr int64_t kFormatNHWCIndexH = 1;
+constexpr int64_t kFormatNHWCIndexW = 2;
+constexpr int64_t kFormatNHWCIndexC = 3;
 abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -98,23 +106,23 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::v
   int64_t stride_h = 0, stride_w = 0;
 
   if (format == NHWC) {
-    batch = in_shape[0];
-    channel = in_shape[3];
-    in_h = in_shape[1];
-    in_w = in_shape[2];
-    kernel_h = kernel_size[1];
-    kernel_w = kernel_size[2];
-    stride_h = strides[1];
-    stride_w = strides[2];
+    batch = in_shape[kFormatNHWCIndexN];
+    channel = in_shape[kFormatNHWCIndexC];
+    in_h = in_shape[kFormatNHWCIndexH];
+    in_w = in_shape[kFormatNHWCIndexW];
+    kernel_h = kernel_size[kFormatNHWCIndexH];
+    kernel_w = kernel_size[kFormatNHWCIndexW];
+    stride_h = strides[kFormatNHWCIndexH];
+    stride_w = strides[kFormatNHWCIndexW];
   } else if (format == NCHW) {
-    batch = in_shape[0];
-    channel = in_shape[1];
-    in_h = in_shape[2];
-    in_w = in_shape[3];
-    kernel_h = kernel_size[2];
-    kernel_w = kernel_size[3];
-    stride_h = strides[2];
-    stride_w = strides[3];
+    batch = in_shape[kFormatNCHWIndexN];
+    channel = in_shape[kFormatNCHWIndexC];
+    in_h = in_shape[kFormatNCHWIndexH];
+    in_w = in_shape[kFormatNCHWIndexW];
+    kernel_h = kernel_size[kFormatNCHWIndexH];
+    kernel_w = kernel_size[kFormatNCHWIndexW];
+    stride_h = strides[kFormatNCHWIndexH];
+    stride_w = strides[kFormatNCHWIndexW];
   }
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
