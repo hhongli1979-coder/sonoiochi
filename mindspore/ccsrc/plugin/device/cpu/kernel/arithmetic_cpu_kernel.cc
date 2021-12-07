@@ -59,6 +59,24 @@ void ElementRealDiv(const T *input1, const T *input2, T *out, size_t size, size_
     out[i] = dividend / divisor;
   }
 }
+
+template <typename T>
+void ElementRealDivComplex(const T *input1, const T *input2, T *out, size_t size, size_t delta_1, size_t delta_2) {
+  size_t idx_1 = 0;
+  size_t idx_2 = 0;
+  auto zero = static_cast<T>(0);
+  for (size_t i = 0; i < size; ++i) {
+    auto dividend = input1[idx_1];
+    auto divisor = input2[idx_2];
+    idx_1 += delta_1;
+    idx_2 += delta_2;
+    if (divisor == zero) {
+      out[i] = std::numeric_limits<T>::quiet_NaN();
+      continue;
+    }
+    out[i] = dividend / divisor;
+  }
+}
 }  // namespace
 
 template <typename T>
@@ -480,6 +498,119 @@ bool ArithmeticCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, co
     compute_func_(this, input1, input2, output);
   }
   return true;
+}
+
+template <typename T>
+void ArithmeticCpuKernelModComplex<T>::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  input_shape1_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  input_shape2_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  if (output_shape_.size() == 0) {
+    (void)output_shape_.insert(output_shape_.begin(), 1);
+  }
+
+  output_size_ = 1;
+  for (size_t i = 0; i < output_shape_.size(); ++i) {
+    output_size_ *= output_shape_[i];
+  }
+
+  op_para_.in_elements_num0_ = 1;
+  for (size_t i = 0; i < input_shape1_.size(); ++i) {
+    op_para_.in_elements_num0_ *= input_shape1_[i];
+  }
+
+  op_para_.in_elements_num1_ = 1;
+  for (size_t i = 0; i < input_shape2_.size(); ++i) {
+    op_para_.in_elements_num1_ *= input_shape2_[i];
+  }
+
+  size_t l = input_shape1_.size();
+  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
+    (void)input_shape1_.insert(input_shape1_.begin(), 1);
+  }
+  l = input_shape2_.size();
+  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
+    (void)input_shape2_.insert(input_shape2_.begin(), 1);
+  }
+  CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
+  CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
+  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+  InitComputeComplexFunc();
+}
+
+template <typename T>
+void ArithmeticCpuKernelModComplex<T>::InitComputeComplexFunc() {
+  if (kernel_name_ == prim::kPrimAssignAdd->name()) {
+    return;
+  }
+  static const std::unordered_map<std::string, TypeComputeComplexFunc> arithmeticMathFuncMap{
+    {prim::kPrimRealDiv->name(), &ArithmeticCpuKernelModComplex<T>::RealDiv}};
+  if (arithmeticMathFuncMap.find(kernel_name_) == arithmeticMathFuncMap.end()) {
+    MS_LOG(EXCEPTION) << "For 'Arithmetic', only supports operators in " << Unorderedmap2Str(arithmeticMathFuncMap)
+                      << ", but got " << kernel_name_;
+  }
+  compute_complex_func_ = arithmeticMathFuncMap.at(kernel_name_);
+}
+
+template <typename T>
+bool ArithmeticCpuKernelModComplex<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                              const std::vector<AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
+  auto *input1 = reinterpret_cast<T *>(inputs[0]->addr);
+  const auto *input2 = reinterpret_cast<T *>(inputs[1]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  if (output_size_ == 0) {
+    MS_LOG(WARNING) << kernel_name_ << " output shape contain 0, output_shape: " << output_shape_;
+    return true;
+  }
+  compute_complex_func_(this, input1, input2, output);
+  return true;
+}
+
+template <typename T>
+void ArithmeticCpuKernelModComplex<T>::RealDiv(const T *input1, const T *input2, T *out) {
+  if (input_shape1_ == input_shape2_) {
+    auto task = [&](size_t start, size_t end) {
+      ElementRealDivComplex<T>(input1 + start, input2 + start, out + start, end - start, 1, 1);
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+    return;
+  }
+  if (op_para_.in_elements_num0_ == 1) {
+    auto task = [&](size_t start, size_t end) {
+      ElementRealDivComplex<T>(input1, input2 + start, out + start, end - start, 0, 1);
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+    return;
+  }
+  if (op_para_.in_elements_num1_ == 1) {
+    auto task = [&](size_t start, size_t end) {
+      ElementRealDivComplex<T>(input1 + start, input2, out + start, end - start, 1, 0);
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+    return;
+  }
+
+  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
+  auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
+    auto iter = base_iter;
+    iter.SetPos(start);
+    for (size_t i = start; i < end; i++) {
+      auto dividend = input1[iter.GetInputPosA()];
+      auto divisor = input2[iter.GetInputPosB()];
+      iter.GenNextPos();
+      auto zero = (T)0;
+      if (divisor == zero) {
+        out[i] = std::numeric_limits<T>::quiet_NaN();
+        continue;
+      }
+      out[i] = dividend / divisor;
+    }
+  };
+  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
 }
 }  // namespace kernel
 }  // namespace mindspore
