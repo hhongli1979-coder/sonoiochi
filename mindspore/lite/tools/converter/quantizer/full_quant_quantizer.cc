@@ -147,7 +147,7 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   if (type_id == kNumberTypeFloat32 && info != nullptr) {
     auto scale = info->GetScale();
     if (scale == 0) {
-      MS_LOG(WARNING) << "The input or output values are very close to 0, so set the scale to 1.";
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << " values are very close to 0, so set the scale to 1.";
       quant_param.scale = 1;
     } else {
       quant_param.scale = scale;
@@ -172,12 +172,12 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight,
-                                      const PrimitivePtr &primitive, bool per_channel, int input_index) const {
+int FullQuantQuantizer::DoParameterWeightQuant(const AnfNodePtr &weight, const PrimitivePtr &primitive,
+                                               bool per_channel, int input_index) const {
   MS_ASSERT(weight != nullptr);
   MS_ASSERT(primitive != nullptr);
   if (!weight->isa<Parameter>()) {
-    MS_LOG(ERROR) << "not a parameter";
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " not a parameter";
     return RET_PARAM_INVALID;
   }
   auto parameter = weight->cast<ParameterPtr>();
@@ -293,7 +293,7 @@ int FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
+int FullQuantQuantizer::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     return RET_ERROR;
@@ -318,6 +318,17 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
     }
     return RET_NO_CHANGE;
   }
+  return RET_OK;
+}
+
+int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
+  auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
+  if (ret != RET_OK) {
+    return ret;
+  }
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  CHECK_NULL_RETURN(primitive);
+  auto op_name = cnode->fullname_with_scope();
   if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
     ret = DoBiasQuant(input_node, primitive);
     if (ret != RET_OK) {
@@ -325,19 +336,28 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
       return ret;
     }
   } else if (CheckNodeInSet(cnode, per_channel_ops_)) {
-    ret = DoWeightQuant(op_name, input_node, primitive, true, input_index);
+    ret = DoParameterWeightQuant(input_node, primitive, true, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   } else {
-    ret = DoWeightQuant(op_name, input_node, primitive, false, input_index);
+    ret = DoParameterWeightQuant(input_node, primitive, false, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   }
   return RET_OK;
+}
+
+int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
+  auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
+  if (ret != RET_OK) {
+    return ret;
+  }
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << " is unspported.";
+  return RET_ERROR;
 }
 
 int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
@@ -394,6 +414,14 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         continue;
       } else if (ret != RET_OK) {
         MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do parameter node quant failed.";
+        return ret;
+      }
+    } else if (input_node->isa<mindspore::ValueNode>()) {
+      ret = DoValueNodeQuant(cnode, input_node, i);
+      if (ret == RET_NO_CHANGE) {
+        continue;
+      } else if (ret != RET_OK) {
+        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do value node quant failed.";
         return ret;
       }
     } else {

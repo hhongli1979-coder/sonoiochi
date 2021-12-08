@@ -75,10 +75,14 @@ class FullQuantQuantizer : public Quantizer {
   int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                          const PrimitivePtr &primitive, bool is_input, size_t index) const;
 
-  int DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight, const PrimitivePtr &primitive,
-                    bool per_channel, int input_index) const;
+  int DoParameterWeightQuant(const AnfNodePtr &weight, const PrimitivePtr &primitive, bool per_channel,
+                             int input_index) const;
 
   int DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+
+  int DoValueNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+
+  int IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
 
   int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
   int Int8Inference();
