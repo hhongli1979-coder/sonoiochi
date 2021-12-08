@@ -16,6 +16,20 @@ class SumCount:
         result = result if self.axis else result.T
         return result
 
+class isna:
+    def __init__(self, **kwargs):
+        pass
+
+    def __call__(self, df):
+        return  pandas.DataFrame(df.isna())
+
+class isin:
+    def __init__(self, **kwargs):
+        self.values = kwargs["values"]
+
+    def __call__(self, df):
+        return  pandas.DataFrame(df.isin(values=self.values))
+
 
 class ReduceMean:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -89,7 +103,6 @@ class Fillna:
 
     def __call__(self, df):
         return pandas.DataFrame(df.fillna(value=self.value, **self.kwargs))
-
 
 class Sum:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):

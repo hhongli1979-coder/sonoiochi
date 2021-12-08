@@ -103,6 +103,20 @@ class QueryCompiler:
         return mpd.Series(backend_frame=frame)
 
     @classmethod
+    def isna(cls, **kwargs):
+        input_dataframe = kwargs.pop("input_dataframe", None)
+        func = ff.isna(**kwargs)
+        frame = input_dataframe.backend_frame.map(func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def isin(cls, **kwargs):
+        input_dataframe = kwargs.pop("input_dataframe", None)
+        func = ff.isin(**kwargs)
+        frame = input_dataframe.backend_frame.map(func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def drop(cls, input_dataframe, index=None, columns=None):
         if index is not None:
             index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(

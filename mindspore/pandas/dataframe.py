@@ -234,6 +234,18 @@ class DataFrame(object):
         output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
         return output_dataframe
 
+    def isna(self):
+        output_dataframe = qc.isna(input_dataframe = self)
+
+        return output_dataframe
+
+
+    def isin(self, values):
+        output_dataframe = qc.isin(input_dataframe = self,
+                                    values = values)
+    
+        return output_dataframe
+
     def drop(self,
              labels=None,
              axis=0,

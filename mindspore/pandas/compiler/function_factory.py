@@ -33,6 +33,14 @@ class FunctionFactory:
         return cls.ff_.Fillna(**kwargs)
 
     @classmethod
+    def isna(cls, **kwargs):
+        return cls.ff_.isna(**kwargs)
+
+    @classmethod
+    def isin(cls, **kwargs):
+        return cls.ff_.isin(**kwargs)
+
+    @classmethod
     def sum(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
         return cls.ff_.Sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
