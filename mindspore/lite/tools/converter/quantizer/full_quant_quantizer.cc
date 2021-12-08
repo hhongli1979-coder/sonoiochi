@@ -147,7 +147,8 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   if (type_id == kNumberTypeFloat32 && info != nullptr) {
     auto scale = info->GetScale();
     if (scale == 0) {
-      MS_LOG(WARNING) << input_node->fullname_with_scope() << " values are very close to 0, so set the scale to 1.";
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << "input index:" << index
+                      << " values are very close to 0, so set the scale to 1.";
       quant_param.scale = 1;
     } else {
       quant_param.scale = scale;
@@ -172,14 +173,10 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoParameterWeightQuant(const AnfNodePtr &weight, const PrimitivePtr &primitive,
+int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const PrimitivePtr &primitive,
                                                bool per_channel, int input_index) const {
-  MS_ASSERT(weight != nullptr);
-  MS_ASSERT(primitive != nullptr);
-  if (!weight->isa<Parameter>()) {
-    MS_LOG(ERROR) << weight->fullname_with_scope() << " not a parameter";
-    return RET_PARAM_INVALID;
-  }
+  CHECK_NULL_RETURN(weight);
+  CHECK_NULL_RETURN(primitive);
   auto parameter = weight->cast<ParameterPtr>();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not cast to Parameter";
@@ -336,13 +333,13 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
       return ret;
     }
   } else if (CheckNodeInSet(cnode, per_channel_ops_)) {
-    ret = DoParameterWeightQuant(input_node, primitive, true, input_index);
+    ret = DoParameterWeightQuant(input_node->cast<ParameterPtr>(), primitive, true, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   } else {
-    ret = DoParameterWeightQuant(input_node, primitive, false, input_index);
+    ret = DoParameterWeightQuant(input_node->cast<ParameterPtr>(), primitive, false, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
