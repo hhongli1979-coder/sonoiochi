@@ -95,3 +95,148 @@ class DataFrameGroupBy(object):
         else:
             output_dataframe = qc.groupby_sum(self, None, self._axis, self._by_dataframe, **kwargs)
         return output_dataframe
+
+    def all(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'all', **kwargs)
+
+    def any(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'any', **kwargs)
+
+    def backfill(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'backfill', **kwargs)
+
+    def bfill(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'bfill', **kwargs)
+
+    def boxplot(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'boxplot', **kwargs)
+
+    def corr(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'corr', **kwargs)
+
+    def corrwith(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'corrwith', **kwargs)
+
+    def cov(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cov', **kwargs)
+
+    def cumcount(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cumcount', **kwargs)
+
+    def cummax(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cummax', **kwargs)
+
+    def cummin(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cummin', **kwargs)
+
+    def cumprod(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cumprod', **kwargs)
+
+    def cumsum(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'cumsum', **kwargs)
+
+    def describe(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'describe', **kwargs)
+
+    def diff(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'diff', **kwargs)
+
+    def ffill(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'ffill', **kwargs)
+
+    def fillna(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'fillna', **kwargs)
+
+    def filter(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'filter', **kwargs)
+
+    def first(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'first', **kwargs)
+
+    def head(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'head', **kwargs)
+
+    def hist(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'hist', **kwargs)
+
+    def idxmax(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'idxmax', **kwargs)
+
+    def idxmin(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'idxmin', **kwargs)
+
+    def last(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'last', **kwargs)
+
+    def mad(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'mad', **kwargs)
+
+    def mean(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'mean', **kwargs)
+
+    def median(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'median', **kwargs)
+
+    def ngroup(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'ngroup', **kwargs)
+
+    def nth(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'nth', **kwargs)
+
+    def nunique(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'nunique', **kwargs)
+
+    def ohlc(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'ohlc', **kwargs)
+
+    def pad(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'pad', **kwargs)
+
+    def pct_change(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'pct_change', **kwargs)
+
+    def plot(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'plot', **kwargs)
+
+    def prod(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'prod', **kwargs)
+
+    def quantile(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'quantile', **kwargs)
+
+    def rank(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'rank', **kwargs)
+
+    def resample(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'resample', **kwargs)
+
+    def sample(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'sample', **kwargs)
+
+    def sem(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'sem', **kwargs)
+
+    def shift(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'shift', **kwargs)
+
+    def size(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'size', **kwargs)
+
+    def skew(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'skew', **kwargs)
+
+    def std(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'std', **kwargs)
+
+    def tail(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'tail', **kwargs)
+
+    def take(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'take', **kwargs)
+
+    def tshift(self, **kwargs):
+        print("Deprecated function in Pandas API since version 1.1.0. Using shift instead.")
+        return qc.groupby_default_to_pandas(self, 'shift', **kwargs)
+
+    def var(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'var', **kwargs)
