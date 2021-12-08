@@ -382,20 +382,63 @@ void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceI
   }
 }
 
+void AclPassImpl::SetAclModelInitOptions(const std::shared_ptr<Ascend710DeviceInfo> &ascend710_info) {
+  if (!acl_model_option_cfg_.fusion_switch_config_file_path.empty()) {
+    ascend710_info->SetFusionSwitchConfigPath(acl_model_option_cfg_.fusion_switch_config_file_path);
+  }
+  if (!acl_model_option_cfg_.op_select_impl_mode.empty()) {
+    ascend710_info->SetOpSelectImplMode(acl_model_option_cfg_.op_select_impl_mode);
+  }
+  if (!acl_model_option_cfg_.buffer_optimize.empty()) {
+    ascend710_info->SetBufferOptimizeMode(acl_model_option_cfg_.buffer_optimize);
+  }
+}
+
+void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<Ascend710DeviceInfo> &ascend710_info) {
+  if (acl_model_option_cfg_.output_type != DataType::kInvalidType) {
+    ascend710_info->SetOutputType(acl_model_option_cfg_.output_type);
+  }
+  if (acl_model_option_cfg_.input_shape_map.size() > 0) {
+    ascend710_info->SetInputShapeMap(acl_model_option_cfg_.input_shape_map);
+  }
+  if (acl_model_option_cfg_.dynamic_batch_size.size() > 0) {
+    ascend710_info->SetDynamicBatchSize(acl_model_option_cfg_.dynamic_batch_size);
+  }
+  if (!acl_model_option_cfg_.input_format.empty()) {
+    ascend710_info->SetInputFormat(acl_model_option_cfg_.input_format);
+  }
+  if (!acl_model_option_cfg_.input_shape.empty()) {
+    ascend710_info->SetInputShape(acl_model_option_cfg_.input_shape);
+  }
+  if (!acl_model_option_cfg_.precision_mode.empty()) {
+    ascend710_info->SetPrecisionMode(acl_model_option_cfg_.precision_mode);
+  }
+  if (!acl_model_option_cfg_.insert_op_config_file_path.empty()) {
+    ascend710_info->SetInsertOpConfigPath(acl_model_option_cfg_.insert_op_config_file_path);
+  }
+}
+
 std::shared_ptr<mindspore::Context> AclPassImpl::CreateModelContext() {
   auto model_context = std::make_shared<mindspore::Context>();
   if (model_context == nullptr) {
     return nullptr;
   }
-  auto ascend310_info = std::make_shared<Ascend310DeviceInfo>();
-  if (ascend310_info == nullptr) {
-    return nullptr;
+  if (device_type_ == "Ascend310") {
+    auto ascend310_info = std::make_shared<Ascend310DeviceInfo>();
+    if (ascend310_info == nullptr) { return nullptr; }
+    ascend310_info->SetDeviceID(acl_model_option_cfg_.device_id);
+    SetAclModelInitOptions(ascend310_info);
+    SetAclModelBuildOptions(ascend310_info);
+    model_context->MutableDeviceInfo().emplace_back(ascend310_info);
   }
-  ascend310_info->SetDeviceID(acl_model_option_cfg_.device_id);
-  SetAclModelInitOptions(ascend310_info);
-  SetAclModelBuildOptions(ascend310_info);
-
-  model_context->MutableDeviceInfo().emplace_back(ascend310_info);
+  if (device_type_ == "Ascend710") {
+    auto ascend710_info = std::make_shared<Ascend710DeviceInfo>();
+    if (ascend710_info == nullptr) { return nullptr; }
+    ascend710_info->SetDeviceID(acl_model_option_cfg_.device_id);
+    SetAclModelInitOptions(ascend710_info);
+    SetAclModelBuildOptions(ascend710_info);
+    model_context->MutableDeviceInfo().emplace_back(ascend710_info);
+  }
   return model_context;
 }
 

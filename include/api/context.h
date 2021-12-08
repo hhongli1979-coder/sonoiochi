@@ -30,6 +30,7 @@ enum DeviceType {
   kKirinNPU,
   kAscend910,
   kAscend310,
+  kAscend710,
   // add new type here
   kInvalidDeviceType = 100,
 };
@@ -487,5 +488,186 @@ void Ascend310DeviceInfo::SetBufferOptimizeMode(const std::string &buffer_optimi
   SetBufferOptimizeMode(StringToChar(buffer_optimize_mode));
 }
 std::string Ascend310DeviceInfo::GetBufferOptimizeMode() const { return CharToString(GetBufferOptimizeModeChar()); }
+
+/// \brief Derived from DeviceInfoContext, The configuration of the model running on the Ascend710. This option is
+/// invalid for MindSpore Lite.
+class MS_API Ascend710DeviceInfo : public DeviceInfoContext {
+ public:
+  /// \brief Get the type of this DeviceInfoContext.
+  ///
+  /// \return Type of this DeviceInfoContext.
+  enum DeviceType GetDeviceType() const override { return DeviceType::kAscend710; };
+
+  /// \brief Set device id.
+  ///
+  /// \param[in] device_id The device id.
+  void SetDeviceID(uint32_t device_id);
+
+  /// \brief Get the device id.
+  ///
+  /// \return The device id.
+  uint32_t GetDeviceID() const;
+
+  /// \brief Set AIPP configuration file path.
+  ///
+  /// \param[in] cfg_path AIPP configuration file path.
+  inline void SetInsertOpConfigPath(const std::string &cfg_path);
+
+  /// \brief Get AIPP configuration file path.
+  ///
+  /// \return AIPP configuration file path.
+  inline std::string GetInsertOpConfigPath() const;
+
+  /// \brief Set format of model inputs.
+  ///
+  /// \param[in] format Optional "NCHW", "NHWC", etc.
+  inline void SetInputFormat(const std::string &format);
+
+  /// \brief Get format of model inputs.
+  ///
+  /// \return The format of model inputs.
+  inline std::string GetInputFormat() const;
+
+  /// \brief Set shape of model inputs.
+  ///
+  /// \param[in] shape e.g. "input_op_name1: 1,2,3,4;input_op_name2: 4,3,2,1".
+  inline void SetInputShape(const std::string &shape);
+
+  /// \brief Get shape of model inputs.
+  ///
+  /// \return The shape of model inputs.
+  inline std::string GetInputShape() const;
+
+  /// \brief Set shape of model inputs.
+  ///
+  /// \param[in] shape e.g. {{1, {1,2,3,4}}, {2, {4,3,2,1}}} means the first input shape 1,2,3,4 and the second input
+  /// shape 4,3,2,1.
+  void SetInputShapeMap(const std::map<int, std::vector<int>> &shape);
+
+  /// \brief Get shape of model inputs.
+  ///
+  /// \return The shape of model inputs.
+  std::map<int, std::vector<int>> GetInputShapeMap() const;
+
+  void SetDynamicBatchSize(const std::vector<size_t> &dynamic_batch_size);
+  inline std::string GetDynamicBatchSize() const;
+
+  /// \brief Set the dynamic image size of model inputs.
+  ///
+  /// \param[in] image size hw e.g. "66,88;32,64" means h1:66,w1:88; h2:32,w2:64.
+  inline void SetDynamicImageSize(const std::string &dynamic_image_size);
+
+  /// \brief Get dynamic image size of model inputs.
+  ///
+  /// \return The image size of model inputs.
+  inline std::string GetDynamicImageSize() const;
+
+  /// \brief Set type of model outputs.
+  ///
+  /// \param[in] output_type FP32, UINT8 or FP16, default as FP32.
+  void SetOutputType(enum DataType output_type);
+
+  /// \brief Get type of model outputs.
+  ///
+  /// \return The set type of model outputs.
+  enum DataType GetOutputType() const;
+
+  /// \brief Set precision mode of model.
+  ///
+  /// \param[in] precision_mode Optional "force_fp16", "allow_fp32_to_fp16", "must_keep_origin_dtype" and
+  /// "allow_mix_precision", "force_fp16" is set as default
+  inline void SetPrecisionMode(const std::string &precision_mode);
+
+  /// \brief Get precision mode of model.
+  ///
+  /// \return The set type of model outputs
+  inline std::string GetPrecisionMode() const;
+
+  /// \brief Set op select implementation mode.
+  ///
+  /// \param[in] op_select_impl_mode Optional "high_performance" and "high_precision", "high_performance" is set as
+  /// default.
+  inline void SetOpSelectImplMode(const std::string &op_select_impl_mode);
+
+  /// \brief Get op select implementation mode.
+  ///
+  /// \return The set op select implementation mode.
+  inline std::string GetOpSelectImplMode() const;
+
+  inline void SetFusionSwitchConfigPath(const std::string &cfg_path);
+  inline std::string GetFusionSwitchConfigPath() const;
+
+  // Optional "l1_optimize", "l2_optimize", "off_optimize" or "l1_and_l2_optimize", default as "l2_optimize"
+  inline void SetBufferOptimizeMode(const std::string &buffer_optimize_mode);
+  inline std::string GetBufferOptimizeMode() const;
+
+ private:
+  void SetInsertOpConfigPath(const std::vector<char> &cfg_path);
+  std::vector<char> GetInsertOpConfigPathChar() const;
+
+  void SetInputFormat(const std::vector<char> &format);
+  std::vector<char> GetInputFormatChar() const;
+
+  void SetInputShape(const std::vector<char> &shape);
+  std::vector<char> GetInputShapeChar() const;
+
+  std::vector<char> GetDynamicBatchSizeChar() const;
+
+  void SetDynamicImageSize(const std::vector<char> &dynamic_image_size);
+  std::vector<char> GetDynamicImageSizeChar() const;
+
+  void SetPrecisionMode(const std::vector<char> &precision_mode);
+  std::vector<char> GetPrecisionModeChar() const;
+
+  void SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode);
+  std::vector<char> GetOpSelectImplModeChar() const;
+
+  void SetFusionSwitchConfigPath(const std::vector<char> &cfg_path);
+  std::vector<char> GetFusionSwitchConfigPathChar() const;
+
+  void SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode);
+  std::vector<char> GetBufferOptimizeModeChar() const;
+};
+
+void Ascend710DeviceInfo::SetInsertOpConfigPath(const std::string &cfg_path) {
+  SetInsertOpConfigPath(StringToChar(cfg_path));
+}
+std::string Ascend710DeviceInfo::GetInsertOpConfigPath() const { return CharToString(GetInsertOpConfigPathChar()); }
+
+void Ascend710DeviceInfo::SetInputFormat(const std::string &format) { SetInputFormat(StringToChar(format)); }
+std::string Ascend710DeviceInfo::GetInputFormat() const { return CharToString(GetInputFormatChar()); }
+
+void Ascend710DeviceInfo::SetInputShape(const std::string &shape) { SetInputShape(StringToChar(shape)); }
+std::string Ascend710DeviceInfo::GetInputShape() const { return CharToString(GetInputShapeChar()); }
+
+std::string Ascend710DeviceInfo::GetDynamicBatchSize() const { return CharToString(GetDynamicBatchSizeChar()); }
+
+void Ascend710DeviceInfo::SetDynamicImageSize(const std::string &dynamic_image_size) {
+  SetDynamicImageSize(StringToChar(dynamic_image_size));
+}
+
+std::string Ascend710DeviceInfo::GetDynamicImageSize() const { return CharToString(GetDynamicImageSizeChar()); }
+
+void Ascend710DeviceInfo::SetPrecisionMode(const std::string &precision_mode) {
+  SetPrecisionMode(StringToChar(precision_mode));
+}
+std::string Ascend710DeviceInfo::GetPrecisionMode() const { return CharToString(GetPrecisionModeChar()); }
+
+void Ascend710DeviceInfo::SetOpSelectImplMode(const std::string &op_select_impl_mode) {
+  SetOpSelectImplMode(StringToChar(op_select_impl_mode));
+}
+std::string Ascend710DeviceInfo::GetOpSelectImplMode() const { return CharToString(GetOpSelectImplModeChar()); }
+
+void Ascend710DeviceInfo::SetFusionSwitchConfigPath(const std::string &cfg_path) {
+  SetFusionSwitchConfigPath(StringToChar(cfg_path));
+}
+std::string Ascend710DeviceInfo::GetFusionSwitchConfigPath() const {
+  return CharToString(GetFusionSwitchConfigPathChar());
+}
+
+void Ascend710DeviceInfo::SetBufferOptimizeMode(const std::string &buffer_optimize_mode) {
+  SetBufferOptimizeMode(StringToChar(buffer_optimize_mode));
+}
+std::string Ascend710DeviceInfo::GetBufferOptimizeMode() const { return CharToString(GetBufferOptimizeModeChar()); }
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_CONTEXT_H

@@ -47,6 +47,18 @@ constexpr auto KModelOptionAscend310FusionSwitchCfgPath = "mindspore.option.asce
 constexpr auto kModelOptionAscend310DynamicBatchSize = "mindspore.option.ascend310.dynamic_batch_size";
 constexpr auto kModelOptionAscend310DynamicImageSize = "mindspore.option.ascend310.dynamic_image_size";
 constexpr auto kModelOptionAscend310BufferOptimize = "mindspore.option.ascend310.buffer_optimize";
+constexpr auto kModelOptionAscend710DeviceID = kModelOptionDeviceID;
+constexpr auto kModelOptionAscend710InsertOpCfgPath = "mindspore.option.ascend710.insert_op_config_file_path";
+constexpr auto kModelOptionAscend710InputFormat = "mindspore.option.ascend710.input_format";
+constexpr auto kModelOptionAscend710InputShapeMap = "mindspore.option.ascend710.input_shape_map";
+constexpr auto kModelOptionAscend710InputShape = "mindspore.option.ascend710.input_shape";
+constexpr auto kModelOptionAscend710OutputType = "mindspore.option.ascend710.output_type";
+constexpr auto kModelOptionAscend710PrecisionMode = "mindspore.option.ascend710.precision_mode";
+constexpr auto kModelOptionAscend710OpSelectImplMode = "mindspore.option.ascend710.op_select_impl_mode";
+constexpr auto KModelOptionAscend710FusionSwitchCfgPath = "mindspore.option.ascend710.fusion_switch_config_file_path";
+constexpr auto kModelOptionAscend710DynamicBatchSize = "mindspore.option.ascend710.dynamic_batch_size";
+constexpr auto kModelOptionAscend710DynamicImageSize = "mindspore.option.ascend710.dynamic_image_size";
+constexpr auto kModelOptionAscend710BufferOptimize = "mindspore.option.ascend710.buffer_optimize";
 
 Context::Context() : data_(std::make_shared<Data>()) {}
 
@@ -525,6 +537,211 @@ std::vector<char> Ascend310DeviceInfo::GetBufferOptimizeModeChar() const {
     return std::vector<char>();
   }
   const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310BufferOptimize);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetDeviceID(uint32_t device_id) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710DeviceID] = device_id;
+}
+
+uint32_t Ascend710DeviceInfo::GetDeviceID() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<uint32_t>(data_, kModelOptionAscend710DeviceID);
+}
+
+void Ascend710DeviceInfo::SetInsertOpConfigPath(const std::vector<char> &cfg_path) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710InsertOpCfgPath] = CharToString(cfg_path);
+}
+std::vector<char> Ascend710DeviceInfo::GetInsertOpConfigPathChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710InsertOpCfgPath);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetInputFormat(const std::vector<char> &format) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710InputFormat] = CharToString(format);
+}
+
+std::vector<char> Ascend710DeviceInfo::GetInputFormatChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710InputFormat);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetInputShape(const std::vector<char> &shape) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710InputShape] = CharToString(shape);
+}
+std::vector<char> Ascend710DeviceInfo::GetInputShapeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710InputShape);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetDynamicBatchSize(const std::vector<size_t> &dynamic_batch_size) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  std::string batchs;
+  for (size_t i = 0; i < dynamic_batch_size.size(); ++i) {
+    if (i != 0) {
+      batchs.push_back(',');
+    }
+    batchs += std::to_string(dynamic_batch_size[i]);
+  }
+  data_->params[kModelOptionAscend710DynamicBatchSize] = batchs;
+}
+
+std::vector<char> Ascend710DeviceInfo::GetDynamicBatchSizeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710DynamicBatchSize);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetDynamicImageSize(const std::vector<char> &dynamic_image_size) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710DynamicImageSize] = CharToString(dynamic_image_size);
+}
+
+std::vector<char> Ascend710DeviceInfo::GetDynamicImageSizeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710DynamicImageSize);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710PrecisionMode] = CharToString(precision_mode);
+}
+
+std::vector<char> Ascend710DeviceInfo::GetPrecisionModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710PrecisionMode);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710OpSelectImplMode] = CharToString(op_select_impl_mode);
+}
+
+std::vector<char> Ascend710DeviceInfo::GetOpSelectImplModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710OpSelectImplMode);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetFusionSwitchConfigPath(const std::vector<char> &cfg_path) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[KModelOptionAscend710FusionSwitchCfgPath] = CharToString(cfg_path);
+}
+std::vector<char> Ascend710DeviceInfo::GetFusionSwitchConfigPathChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, KModelOptionAscend710FusionSwitchCfgPath);
+  return StringToChar(ref);
+}
+
+void Ascend710DeviceInfo::SetInputShapeMap(const std::map<int, std::vector<int>> &shape) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710InputShapeMap] = shape;
+}
+
+std::map<int, std::vector<int>> Ascend710DeviceInfo::GetInputShapeMap() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::map<int, std::vector<int>>();
+  }
+  return GetValue<std::map<int, std::vector<int>>>(data_, kModelOptionAscend710InputShapeMap);
+}
+
+void Ascend710DeviceInfo::SetOutputType(enum DataType output_type) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710OutputType] = output_type;
+}
+
+enum DataType Ascend710DeviceInfo::GetOutputType() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return DataType::kTypeUnknown;
+  }
+  return GetValue<enum DataType>(data_, kModelOptionAscend710OutputType);
+}
+
+void Ascend710DeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend710BufferOptimize] = CharToString(buffer_optimize_mode);
+}
+
+std::vector<char> Ascend710DeviceInfo::GetBufferOptimizeModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend710BufferOptimize);
   return StringToChar(ref);
 }
 }  // namespace mindspore
