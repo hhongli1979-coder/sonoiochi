@@ -404,12 +404,11 @@ class Profiler:
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
 
+        if self._has_started_twice:
+            raise RuntimeError("MD Profiling has finished, repeated start and stop actions are not supported.")
         if not self._has_started:
-            if not self._has_started_twice:
-                self._has_started = True
-                self._has_started_twice = True
-            else:
-                raise RuntimeError("MD Profiling has finished, repeated start and stop actions are not supported.")
+            self._has_started = True
+            self._has_started_twice = True
         else:
             raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
                                "is set to False.")
