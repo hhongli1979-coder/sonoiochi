@@ -20,6 +20,7 @@ igammac_op_info = AiCPURegOp("Igammac") \
     .input(1, "x", "required") \
     .output(0, "z", "required") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
     .get_op_info()
 
 @op_info_register(igammac_op_info)

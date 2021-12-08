@@ -37,7 +37,7 @@ abstract::ShapePtr IgammaGradAInferShape(const PrimitivePtr &primitive,
 TypePtr IgammaGradAInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto a_type = input_args[kInputIndex0]->BuildType();
   auto x_type = input_args[kInputIndex1]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, valid_types, primitive->name());
   return CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_type, valid_types, primitive->name());
 }

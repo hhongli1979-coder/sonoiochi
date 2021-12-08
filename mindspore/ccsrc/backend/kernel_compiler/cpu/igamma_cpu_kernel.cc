@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/igamma.h"
+#include "backend/kernel_compiler/cpu/igamma_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "backend/kernel_compiler/cpu/nnacl/errorcode.h"
@@ -74,7 +74,7 @@ T Lgamma(const T &input) {
     sum += lanczos_coefficient / (input_after_reflect + i + 1);
   }
   T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;
-  T log_t = log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect  / (kLanczosGamma + 0.5));
+  T log_t = log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect / (kLanczosGamma + 0.5));
   T log_y = log_sqrt_two_pi + (input_after_reflect + 0.5 - gamma_plus_onehalf_plus_z / log_t) * log_t + std::log(sum);
   T abs_input = std::abs(input);
   T abs_frac_input = abs_input - std::floor(abs_input);
@@ -241,15 +241,14 @@ void IgammacCFLoop(const std::vector<T> &vals, const int &mode) {
     constexpr int FIVE = 5;
     vals[FIVE] = tmp_var_c;
     if (enabled) {
-      vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,       qkm1,
+      vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,        qkm1,
               pkm2,        qkm2, dpkm2_da,  dqkm2_da,  dpkm1_da,  dqkm1_da,  dans_da_new};
     }
   }
 }
 
 template <typename T>
-T IgammacContinuedFraction(const T &ax, const T &x, const T &a,
-                           const T &enabled, const int &mode) {
+T IgammacContinuedFraction(const T &ax, const T &x, const T &a, const T &enabled, const int &mode) {
   // vals: enabled, ans, t, y, z, c, pkm1, qkm1, pkm2, qkm2
   T y = 1 - a;
   T z = x + y + 1;
