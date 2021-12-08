@@ -261,18 +261,19 @@ class MatrixDiagV3(Primitive):
     """
 
     __mindspore_signature__ = (
-        sig.make_sig('x',  dtype=sig.sig_dtype.T),
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
         sig.make_sig('k'),
         sig.make_sig('num_rows'),
         sig.make_sig('num_cols'),
         sig.make_sig('padding_value', dtype=sig.sig_dtype.T)
     )
+
     @prim_attr_register
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagV3"""
         validator.check_value_type("align", align, [str], self.name)
-        validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
-        self.init_prim_io_names(inputs=['x', 'k','num_rows','num_cols','padding_value'], outputs=['y'])
+        validator.check_string(align, ['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
+        self.init_prim_io_names(inputs=['x', 'k', 'num_rows', 'num_cols', 'padding_value'], outputs=['y'])
 
 
 
@@ -334,16 +335,17 @@ class MatrixDiagPartV3(Primitive):
     """
 
     __mindspore_signature__ = (
-        sig.make_sig('x',  dtype=sig.sig_dtype.T),
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
         sig.make_sig('k'),
         sig.make_sig('padding_value', dtype=sig.sig_dtype.T)
     )
+
     @prim_attr_register
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagPartV3"""
         validator.check_value_type("align", align, [str], self.name)
-        validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
-        self.init_prim_io_names(inputs=['x', 'k','padding_value'], outputs=['y'])
+        validator.check_string(align,['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
+        self.init_prim_io_names(inputs=['x', 'k', 'padding_value'], outputs=['y'])
 
 class MatrixSetDiagV3(Primitive):
     r"""
@@ -412,11 +414,12 @@ class MatrixSetDiagV3(Primitive):
         sig.make_sig('diagonal', dtype=sig.sig_dtype.T),
         sig.make_sig('k')
     )
+
     @prim_attr_register
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixSetDiagV3"""
         validator.check_value_type("align", align, [str], self.name)
-        validator.check_string(align,['LEFT_RIGHT','RIGHT_LEFT','LEFT_LEFT','RIGHT_RIGHT'],'align',self.name)
+        validator.check_string(align,['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
         self.init_prim_io_names(inputs=['x', 'diagonal', 'k'], outputs=['y'])
 
 
