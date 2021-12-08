@@ -147,7 +147,7 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   if (type_id == kNumberTypeFloat32 && info != nullptr) {
     auto scale = info->GetScale();
     if (scale == 0) {
-      MS_LOG(WARNING) << input_node->fullname_with_scope() << "input index:" << index
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << " input index:" << index
                       << " values are very close to 0, so set the scale to 1.";
       quant_param.scale = 1;
     } else {
@@ -177,19 +177,34 @@ int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const
                                                bool per_channel, int input_index) const {
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
-  auto parameter = weight->cast<ParameterPtr>();
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not cast to Parameter";
-    return RET_NULL_PTR;
-  }
-  auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
   }
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
   auto status =
-    FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
+    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
+                                weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QuantFilter failed: " << status;
+    return status;
+  }
+  return RET_OK;
+}
+
+int FullQuantQuantizer::DoValueNodeWeightQuant(const ValueNodePtr &weight, const PrimitivePtr &primitive,
+                                               bool per_channel, int input_index) const {
+  CHECK_NULL_RETURN(weight);
+  CHECK_NULL_RETURN(primitive);
+  auto tensor_info = weight->value()->cast<tensor::TensorPtr>();
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
+    return RET_NULL_PTR;
+  }
+  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
+  auto status =
+    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
                                 weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
@@ -350,9 +365,15 @@ int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const ValueNodeP
   if (ret != RET_OK) {
     return ret;
   }
-  auto float_data = opt::CastToFloat(input_node->value());
-  MS_LOG(ERROR) << cnode->fullname_with_scope() << " is unsupported.";
-  return RET_ERROR;
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  CHECK_NULL_RETURN(primitive);
+  auto op_name = cnode->fullname_with_scope();
+  ret = DoValueNodeWeightQuant(input_node, primitive, false, input_index);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << op_name << " Do value node weight quant failed.";
+    return ret;
+  }
+  return RET_OK;
 }
 
 int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
