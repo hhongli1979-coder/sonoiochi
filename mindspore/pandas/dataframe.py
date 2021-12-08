@@ -106,7 +106,6 @@ class DataFrame(object):
                 "invalid value for result_type, must be one of {None, 'reduce', 'broadcast', 'expand'}"
             )
 
-        # TODO: See if we can get the arguments dictionary work
         if isinstance(func, str) and hasattr(self, func):
             df_method = getattr(self, func)
             params = inspect.signature(df_method).parameters
@@ -354,7 +353,6 @@ class DataFrame(object):
         indicator=False,
         validate=None
     ):
-        # TODO: Support named Series
         if not isinstance(right, DataFrame):
             raise TypeError(f"Can only merge DataFrame objects, a {type(right)} was passed")
 
