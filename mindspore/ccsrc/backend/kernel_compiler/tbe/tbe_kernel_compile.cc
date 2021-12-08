@@ -535,36 +535,54 @@ void TbeKernelCompileManager::Query(const std::string &type) {
   }
 }
 
+KernelPackPtr GetKernelPack(const std::string &json_name) {
+  auto kernel_pack = tbe::TbeUtils::SearchCache(json_name, false);
+  if (kernel_pack == nullptr) {
+    auto *bin_map = tbe::KernelMeta::GetInstance();
+    MS_EXCEPTION_IF_NULL(bin_map);
+    kernel_pack = bin_map->SearchInFile(json_name);
+    if (kernel_pack == nullptr) {
+      MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for:" << json_name;
+    }
+  }
+  return kernel_pack;
+}
+
+
 void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_list) {
   MS_LOG(INFO) << "Gen kernel mod start!";
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfAlgo::GetKernelMod(node) != nullptr) {
+    auto jit = AnfAlgo::GetNeedJit(node);
+    if (!jit && AnfAlgo::GetKernelMod(node) != nullptr) {
       continue;  // kernel mod already exist, continue;
     }
     auto full_name = node->fullname_with_scope();
     auto json_name = full_name_to_json_name_[full_name];
-    auto kernel_pack = tbe::TbeUtils::SearchCache(json_name, false);
-    if (kernel_pack == nullptr) {
-      auto *bin_map = tbe::KernelMeta::GetInstance();
-      MS_EXCEPTION_IF_NULL(bin_map);
-      kernel_pack = bin_map->SearchInFile(json_name);
-      if (kernel_pack == nullptr) {
-        if (op_generalize_fail_.count(node)) {
-          kernel_pack = std::make_shared<KernelPack>();
-        } else {
-          MS_LOG(EXCEPTION) << "Can not find .json file or the .o file for op:" << json_name
-                          << trace::DumpSourceLines(node);
-        }
+    KernelPackPtr kernel_pack;
+    if (op_compile_fail_.count(node)) {
+      kernel_pack = std::make_shared<KernelPack>();
+    } else {
+      kernel_pack = GetKernelPack(json_name);
+    }
+    if (jit) {
+      auto kernel_mod_ptr_ori = AnfAlgo::GetKernelMod(node);
+      MS_EXCEPTION_IF_NULL(kernel_mod_ptr_ori);
+      auto kernel_mod_ptr_tbe = dynamic_cast<TbeKernelMod *>(kernel_mod_ptr_ori);
+      MS_EXCEPTION_IF_NULL(kernel_mod_ptr_tbe);
+      if (kernel_mod_ptr_tbe->GetKernelPack() == kernel_pack) {
+        continue;
       }
     }
+
     auto kernel_info_json = kernel_pack->kernel_json_info();
     auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
 
     auto iter = kernel_io_size_info_.find(json_name);
     if (iter == kernel_io_size_info_.end() || iter->second.json_name != json_name) {
-      MS_LOG(EXCEPTION) << "Can not find node io size info for: " << full_name << trace::DumpSourceLines(node);
+      MS_LOG(EXCEPTION) << "Can not find node io size info for: " << full_name
+                        << "with json_name " << json_name << trace::DumpSourceLines(node);
     }
     kernel_mod_ptr->SetInputSizeList(iter->second.input_size_list);
     kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
@@ -669,7 +687,7 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     full_name_to_json_name_[full_name] = json_name;
     // save all task io size info for gen kernel mod
     SaveIOSizeInfo(kernel_json, json_name);
-    if (op_generalize_fail_.count(node)) {
+    if (op_compile_fail_.count(node)) {
       continue;
     }
     if (job_type == kCompile || job_type == kTune) {
@@ -821,31 +839,35 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const std::vector<CNodePtr
   }
   //Query(kCompile);
   GenKernelMod(nodes);
+  for(auto &node : nodes) {
+    if (op_compile_fail_.count(node)) {
+      if (AnfAlgo::IsDynamicShape(node)) {
+        AnfAlgo::SetNeedJit(true, node.get());
+      }
+    }
+  }
 }
 
 void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
   MS_EXCEPTION_IF_NULL(node);
   std::string job_type = kSyncCompile;
-  bool generalized_success = true;
   OpGeneralizedInfo generalized_res;
   if(!TbeOpGeneralize(node, generalized_res)){
-    op_generalize_fail_.insert(node);
+    op_compile_fail_.insert(node);
     MS_LOG(WARNING) << "Op generalized Failed. [" << node->fullname_with_scope() << "]"; 
-    generalized_success = false;
     // return;
   } else {
-    if (op_generalize_fail_.count(node)) {
-      op_generalize_fail_.erase(node);
+    if (op_compile_fail_.count(node)) {
+      op_compile_fail_.erase(node);
     }
   }
-  if (generalized_success) {
+  if (!op_compile_fail_.count(node)) {
     AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), node);
     AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), node);
     AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), node);
   }
-  if (!generalized_success) {
-    // TODO(hhf) : wait for verify
-    return TbeSingleOpCompile({node});
+  if (op_compile_fail_.count(node)) {
+    return DistributeCompileTask({node}, kCompile);
   }
   auto json_creator = std::make_shared<GeneralizeTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
@@ -857,7 +879,7 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
       tbe::TbeUtils::SearchCache(full_name_to_json_name_[full_name], false) != nullptr) {
     return;  // skip fusion ops
   }
-  if (AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_) {
+  if (!AnfAlgo::GetNeedJit(node) && AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_) {
     return;  // kernel mode exist, no need build
   }
   if (!json_creator->GenJson(node, &kernel_json)) {

@@ -359,6 +359,11 @@ class AnfRuntimeAlgorithm {
   }
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
+  // set need jit
+  static void SetNeedJit(const bool need_jit, AnfNode *node);
+
+  // Get need jit
+  static bool GetNeedJit(const AnfNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

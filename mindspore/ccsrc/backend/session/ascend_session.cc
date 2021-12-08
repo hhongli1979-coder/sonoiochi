@@ -873,7 +873,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   RunOpGenKernelEvent(graph.get());
   AnfAlgo::CacheAddrForGraph(graph);
   // Build dynamic kernel
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->is_dynamic_shape || graph->is_dynamic_shape()) {
     BuildDynamicKernel(graph);
   }
   // load input data to device

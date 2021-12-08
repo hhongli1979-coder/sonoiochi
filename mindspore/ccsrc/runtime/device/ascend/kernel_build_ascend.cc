@@ -81,8 +81,11 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     switch (kernel_type) {
       case KernelType::TBE_KERNEL: {
-        //tbe_nodes.push_back(anf_node);
-        tbe_fuzzy_nodes.push_back(anf_node);
+        if (AnfAlgo::GetCNodeName(anf_node) == kAtomicAddrCleanOpName) {
+          tbe_nodes.push_back(anf_node);
+        } else {
+          tbe_fuzzy_nodes.push_back(anf_node);
+        }
         break;
       }
       case KernelType::AKG_KERNEL: {
@@ -133,9 +136,14 @@ bool KernelBuild(const std::vector<CNodePtr> &kernels) {
   return device::ascend::KernelBuildParallelCompile(kernels);
 }
 
-bool KernelReBuild(const std::vector<CNodePtr> &kernels) {
-  TbeUtils::LoadCache();
-  return device::ascend::KernelBuildParallelCompile(kernels);
+void KernelJitBuild(const CNodePtr &kernel_node) {
+  auto bin_map = kernel::tbe::KernelMeta::GetInstance();
+  auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+  std::vector<CNodePtr> cnodes{kernel_node};
+  build_manager.TbeGeneralizedOpCompile(cnodes);
+  auto config_path = TbeUtils::GetOpDebugPath();
+  std::string dir = config_path + "kernel_meta/";
+  (void)bin_map->ReadIndex(dir);
 }
 
 namespace {

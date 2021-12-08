@@ -2581,5 +2581,20 @@ int64_t AnfRuntimeAlgorithm::GetAttrGroups(const AnfNodePtr &node, const size_t 
   }
   return 1;
 }
+// set need jit
+void AnfRuntimeAlgorithm::SetNeedJit(const bool need_jit, AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  kernel_info->set_need_jit(need_jit);
+}
+
+// Get need jit
+bool AnfRuntimeAlgorithm::GetNeedJit(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  return kernel_info->get_need_jit();
+}
 }  // namespace session
 }  // namespace mindspore

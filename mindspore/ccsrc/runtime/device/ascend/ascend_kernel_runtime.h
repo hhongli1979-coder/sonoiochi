@@ -111,6 +111,7 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool DeleteDumpDir(const std::string &path);
   static int DeleteDumpFile(std::string path);
   static std::string GetRealPath(const std::string &path);
+  void JitProcess(DynamicKernelPtr &dynamic_kernel);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

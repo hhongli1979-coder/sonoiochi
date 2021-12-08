@@ -337,12 +337,14 @@ def generalize_shape_and_range(job: TbeJob):
     build_type = "fuzzily_build"
     op_module_name = compute_op_info["module_name"]
     if is_generalize_func_register_from_c(op_type, op_module_name):
-        # TODO (hhf) : for test
-        # for input_ in inputs:
-        #     for shape_dim in input_["ori_shape"]:
-        #         if shape_dim == -1:
-        #             job.error("generalize_func only support static shape!")
-        #             return False
+        # TODO (hhf) : verify
+        for input_ in inputs:
+            if not input_ or not "ori_shape" in input_:
+                continue
+            for shape_dim in input_["ori_shape"]:
+                if shape_dim < 0:
+                    job.error("generalize_func only support static shape!")
+                    return False
         res = generalize_shape_and_range_from_c((inputs, outputs, attrs), op_type, op_module_name, build_type)
         job.result = res
     else: 

@@ -150,7 +150,7 @@ class TbeKernelCompileManager {
   // for fusion op
   JsonNameMap success_fusion_ops_;
   JsonNameMap all_fusion_ops_;
-  std::set<CNodePtr> op_generalize_fail_;
+  std::set<CNodePtr> op_compile_fail_;
 };
 }  // namespace ascend
 }  // namespace kernel

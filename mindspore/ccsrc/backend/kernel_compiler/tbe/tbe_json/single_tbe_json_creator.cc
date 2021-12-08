@@ -468,6 +468,12 @@ bool GeneralizeTbeJsonCreator::GeneralizeInfoWithDefaultRule(const AnfNodePtr &n
   for (size_t i = 0; i < real_input_num; i++) {
     auto ori_shape = TbeJsonUtils::GetInputOriShapeForTbeBuild(node, i);
     auto shape = TbeJsonUtils::GetInputDeviceShapeForTbeBuild(node, i);
+    // TODO(hhf) : for test
+    // for (const auto &shape_v : shape) {
+    //   if (shape_v == -1) {
+    //     return false;
+    //   }
+    // }
     auto format = AnfAlgo::GetInputFormat(node, i); // wrong format
     format = TbeAdapter::FormatPass(format, ori_shape.size());
     format = (ori_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format; 
