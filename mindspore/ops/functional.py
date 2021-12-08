@@ -18,7 +18,12 @@
 """The names of functional part are summarized here."""
 
 from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common import ms_function
+from mindspore.common import Tensor
+from mindspore.nn.grad.cell_grad import _JvpInner
+from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.ops import _constants
+from mindspore.ops.primitive import constexpr
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
@@ -154,9 +159,30 @@ partial = P.Partial()
 depend = P.Depend()
 identity = P.identity()
 
-grad_by_position = _Grad(get_by_list=False, sens_param=False, get_by_position=True)
+@constexpr
+def _convert_grad_position_type(grad_position):
+    """Check and convert the type and size of grad position index."""
+    if isinstance(grad_position, tuple):
+        for gp in grad_position:
+            if not isinstance(gp, int):
+                raise TypeError(f"For 'F.grad', the element in 'grad_position' should be int, "
+                                f"but got {type(gp).__name__}")
+            if gp < 0:
+                raise ValueError("The element in grad_position must be >= 0.")
+    elif isinstance(grad_position, int):
+        if grad_position < 0:
+            raise ValueError("grad_position must be >= 0.")
+        grad_position = (grad_position,)
+    else:
+        raise TypeError(f"For 'F.grad', the 'grad_position' should be int or tuple, "
+                        f"but got {type(grad_position).__name__}")
+    return grad_position
 
-def grad(fn, grad_position=0):
+
+grad_by_position = _Grad(get_by_list=False, sens_param=False, get_by_position=True)
+grad_by_position_with_sens = _Grad(get_by_list=False, sens_param=True, get_by_position=True)
+
+def grad(fn, grad_position=0, sens_param=False):
     r"""
     A wrapper function to generate the gradient function for the input function.
 
@@ -164,11 +190,151 @@ def grad(fn, grad_position=0):
         fn (Union(Cell, function)): Function to do GradOperation.
         grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
             If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
+        sens_param (bool): Whether to append sensitivity (gradient with respect to output) as input.
+            If sens_param is False, a 'ones_like(outputs)' sensitivity will be attached automatically. Default: False.
 
     Returns:
         Function, returns the gradient function for the input function or cell.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.context as context
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.functional import grad
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y, z):
+        ...         return x*y*z
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
+        >>> z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
+        >>> net = Net()
+        >>> output = grad(net, grad_position=(1, 2))(x, y, z)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  6.00000000e+00],
+         [ 1.50000000e+01, -4.00000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[-2.00000000e+00,  6.00000000e+00],
+         [-3.00000000e+00,  8.00000000e+00]]))
     """
+    grad_position = _convert_grad_position_type(grad_position)
+    if sens_param:
+        return grad_by_position_with_sens(fn, None, grad_position)
     return grad_by_position(fn, None, grad_position)
+
+
+def jvp(fn, inputs, v):
+    """
+    Compute the jacobian-vector-product of the given network.
+
+    Args:
+        fn (Function or Cell): The function or net that takes Tensor inputs and returns a tensor or tuple of Tensors.
+        inputs (Tensor or tuple or list): The inputs to `fn`.
+        v (Tensor or tuple or list): The shape and type of v should be the same as inputs.
+
+    Returns:
+        Tuple, tuple of output and jvp.
+
+        - **netout** (Tensors or Tuple of Tensors) - The output of "fn(inputs)".
+        - **jvp** (Tensors or Tuple of Tensors) - The result of the dot product.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y):
+        ...         return x**3 + y
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+        >>> output = F.jvp(Net(), (x, y), (v, v))
+        >>> print(output[0])
+        [[ 2. 10.]
+         [30. 68.]]
+        >>> print(output[1])
+        [[ 4. 13.]
+         [28. 49.]]
+    """
+    jvp_inner = _JvpInner()
+    @ms_function
+    def _wrap_container(*arg):
+        args = arg[1:]
+        vectors = arg[0]
+        return jvp_inner(fn, vectors, *args)
+    if not isinstance(inputs, (Tensor, tuple, list)):
+        _raise_type_error()
+    if isinstance(inputs, (tuple, list)):
+        return _wrap_container(v, *inputs)
+    return _wrap_container(v, inputs)
+
+
+def vjp(fn, inputs, v):
+    """
+    Compute the vector-jacobian-product of the given network.
+
+    Args:
+        fn (Function or Cell): The function or net that takes Tensor inputs and returns a tensor or tuple of Tensors.
+        inputs (Tensor or tuple or list): The inputs to `fn`.
+        v (Tensor or tuple or list): The shape and type of v should be the same as outputs.
+
+    Returns:
+        Tuple, tuple of output and vjp.
+
+        - **netout** (Tensors or Tuple of Tensors) - The output of "fn(inputs)".
+        - **vjp** (Tensors or Tuple of Tensors) - The result of the dot product.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> class Net(nn.Cell):
+        ...     def construct(self, x, y):
+        ...         return x**3 + y
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+        >>> output = F.vjp(Net(), (x, y), v)
+        >>> print(output[0])
+        [[ 2. 10.]
+         [30. 68.]]
+        >>> print(output[1])
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.00000000e+00,  1.20000000e+01],
+         [ 2.70000000e+01,  4.80000000e+01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.00000000e+00,  1.00000000e+00],
+         [ 1.00000000e+00,  1.00000000e+00]]))
+    """
+    vjp_inner = _VjpInner()
+    @ms_function
+    def wrap_container(*arg):
+        args = arg[:-1]
+        vectors = arg[-1]
+        return vjp_inner(fn, *args, vectors)
+    if not isinstance(inputs, (Tensor, tuple, list)):
+        _raise_type_error()
+    if isinstance(inputs, (tuple, list)):
+        return wrap_container(*inputs, v)
+    return wrap_container(inputs, v)
+
+
+@constexpr
+def _raise_type_error():
+    raise TypeError("The inputs type should be a Tensor, tuple or list of Tensor.")
 
 
 tuple_setitem = Primitive('tuple_setitem')
@@ -254,6 +420,12 @@ make_sparse_tensor = Primitive('MakeSparseTensor')
 sparse_tensor_get_values = Primitive('SparseTensorGetValues')
 sparse_tensor_get_indices = Primitive('SparseTensorGetIndices')
 sparse_tensor_get_dense_shape = Primitive('SparseTensorGetDenseShape')
+
+make_csr_tensor = Primitive('MakeCSRTensor')
+csr_tensor_get_values = Primitive('CSRTensorGetValues')
+csr_tensor_get_indices = Primitive('CSRTensorGetIndices')
+csr_tensor_get_indptr = Primitive('CSRTensorGetIndptr')
+csr_tensor_get_shape = Primitive('CSRTensorGetDenseShape')
 
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)

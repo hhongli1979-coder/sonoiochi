@@ -17,6 +17,7 @@
 #include "runtime/hardware/ascend/ascend_device_context.h"
 #include <algorithm>
 #include <set>
+#include <unordered_map>
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
 #include "utils/context/graph_kernel_flags.h"
@@ -45,11 +46,148 @@
 #include "debug/rdr/graph_recorder.h"
 #endif
 
+#ifndef ENABLE_SECURITY
+#include "profiler/device/ascend/memory_profiling.h"
+#include "runtime/device/ascend/profiling/profiling_manager.h"
+
+using mindspore::device::ascend::ProfilingManager;
+using mindspore::profiler::ascend::MemoryProfiling;
+#endif
+
 namespace mindspore {
 namespace device {
 namespace ascend {
 using KernelGraph = mindspore::session::KernelGraph;
+constexpr size_t kAtomicCleanInputSize = 2;
+namespace {
+CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
+  size_t node_sizes = kernel_nodes.size();
+  if (index >= node_sizes - 1) {
+    MS_LOG(EXCEPTION) << "there is no node after this node:" << kernel_nodes[index]->DebugString();
+  }
+  auto kernel = kernel_nodes[index + 1];
+  if (AnfAlgo::GetCNodeName(kernel) != kLabelSetOpName) {
+    MS_LOG(EXCEPTION) << "the node is not labelset follow labelgoto/labelswitch, node: "
+                      << kernel_nodes[index]->DebugString();
+  }
+  return kernel;
+}
 
+std::vector<CNodePtr> HandleRecursiveCall(const std::vector<CNodePtr> &kernel_cnodes, const uint32_t &back_label,
+                                          uint32_t *index, std::vector<CNodePtr> *back) {
+  MS_EXCEPTION_IF_NULL(index);
+  MS_EXCEPTION_IF_NULL(back);
+  std::vector<CNodePtr> front;
+  std::vector<CNodePtr> back_temp;
+  bool back_flag = false;
+  uint32_t i = *index;
+  while (i < kernel_cnodes.size()) {
+    if (!back_flag) {
+      front.emplace_back(kernel_cnodes[i]);
+    } else {
+      back->emplace_back(kernel_cnodes[i]);
+    }
+    if (AnfAlgo::HasNodeAttr(kAttrRecursiveEnd, kernel_cnodes[i])) {
+      *index = i;
+      back->insert(back->end(), back_temp.begin(), back_temp.end());
+      return front;
+    }
+    if (AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i])) {
+      back_flag = true;
+      if (!AnfAlgo::IsLabelIndexInNode(kernel_cnodes[i], back_label)) {
+        auto temp = HandleRecursiveCall(kernel_cnodes, back_label, &(++i), &back_temp);
+        front.insert(front.end(), temp.begin(), temp.end());
+      }
+    }
+    i++;
+  }
+  return front;
+}
+
+void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (!kernel_graph->recursive_call()) {
+    return;
+  }
+  auto kernel_cnodes = kernel_graph->mem_reuse_exec_order();
+  std::vector<CNodePtr> mem_reuse_order;
+  mem_reuse_order.reserve(kernel_cnodes.size());
+  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
+    if (!AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
+      mem_reuse_order.emplace_back(kernel_cnodes[i]);
+      continue;
+    }
+    auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
+    std::vector<CNodePtr> back;
+    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
+    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
+    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
+  }
+  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
+}
+
+void GetSubGraphExecOrder(const KernelGraph *kernel_graph, uint32_t index, const CNodePtr &back_node,
+                          std::vector<CNodePtr> *mem_reuse_order) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(mem_reuse_order);
+  auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(back_node, kAttrLabelIndex);
+  auto kernel_cnodes = kernel_graph->execution_order();
+  for (auto i = index; i < kernel_cnodes.size(); i++) {
+    mem_reuse_order->emplace_back(kernel_cnodes[i]);
+    if (AnfAlgo::IsLabelIndexInNode(kernel_cnodes[i], label_id)) {
+      return;
+    }
+  }
+}
+
+void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (!kernel_graph->subgraph_multi_call()) {
+    return;
+  }
+  std::unordered_map<uint32_t, uint32_t> label_id_index_map;
+  auto kernel_cnodes = kernel_graph->execution_order();
+  std::vector<CNodePtr> mem_reuse_order;
+  for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
+    mem_reuse_order.emplace_back(kernel_cnodes[i]);
+    if (AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelSwitch) &&
+        !AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i]) &&
+        !AnfAlgo::HasNodeAttr(kAttrReturn, kernel_cnodes[i])) {
+      auto label_list = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(kernel_cnodes[i], kAttrLabelSwitchList);
+      for (auto label_id : label_list) {
+        if (label_id_index_map.find(label_id) == label_id_index_map.end()) {
+          continue;
+        }
+        auto back_node = GetNextLabelSet(kernel_cnodes, i);
+        GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &mem_reuse_order);
+      }
+      continue;
+    }
+    if (AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelGoto) &&
+        !AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i]) &&
+        !AnfAlgo::HasNodeAttr(kAttrReturn, kernel_cnodes[i])) {
+      auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
+      if (label_id_index_map.find(label_id) == label_id_index_map.end()) {
+        continue;
+      }
+      auto back_node = GetNextLabelSet(kernel_cnodes, i);
+      GetSubGraphExecOrder(kernel_graph, label_id_index_map[label_id], back_node, &mem_reuse_order);
+      continue;
+    }
+    if (AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelSet) &&
+        !AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i])) {
+      auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
+      if (label_id_index_map.find(label_id) != label_id_index_map.end()) {
+        MS_LOG(EXCEPTION) << "Two labelsets with same label id.";
+      }
+      label_id_index_map[label_id] = i;
+      continue;
+    }
+  }
+  kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
+  UnfoldRecursiveExecOrder(kernel_graph);
+}
+}  // namespace
 #ifndef ENABLE_SECURITY
 void DumpInit(uint32_t device_id) {
   auto &json_parser = DumpJsonParser::GetInstance();
@@ -74,6 +212,7 @@ void DumpSetup(const KernelGraphPtr &graph) {
 void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
   MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(graph);
+  E2eDump::DumpRunIter(graph, rank_id);
   E2eDump::DumpData(graph.get(), rank_id);
   MS_LOG(DEBUG) << "Finish!";
 }
@@ -144,6 +283,7 @@ void AscendDeviceContext::Initialize() {
 #ifndef ENABLE_SECURITY
   DumpInit(rank_id_);
 #endif
+  compute_stream_ = runtime_instance_->compute_stream();
   initialized_ = true;
   MS_LOG(INFO) << "Status record: Initialize success.";
 }
@@ -156,6 +296,8 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Status record: Destroy start...";
   rank_id_ = 0;
   if (runtime_instance_) {
+    // TODO(lzlang): Destroy runtime instance after fully support MindRT, otherwise runtime will be destructed
+    // repeatedly. runtime_instance_->ReleaseDeviceRes();
     runtime_instance_ = nullptr;
   }
   initialized_ = false;
@@ -270,10 +412,21 @@ void AscendDeviceContext::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
   memo_.clear();
   AssignInputMemory(root_graph, NOT_NULL(&memo_));
   device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*root_graph.get());
+  InitMemReuseExecOrder(root_graph.get().get());
   runtime_instance_->AssignStaticMemoryOutput(*root_graph.get());
   mem_manager_->ResetDynamicMemory();
   runtime_instance_->AssignDynamicMemory(*root_graph.get());
   runtime_instance_->UpdateRefNodeOutputMem(*root_graph.get());
+
+#ifndef ENABLE_SECURITY
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
+    uint64_t mem_size = runtime_instance_->GetMsUsedHbmSize();
+    MemoryProfiling::GetInstance().SetDeviceMemSize(mem_size);
+    if (MemoryProfiling::GetInstance().NeedSaveMemoryProfiling()) {
+      MemoryProfiling::GetInstance().SaveMemoryProfiling();
+    }
+  }
+#endif
 }
 
 void AscendDeviceContext::AssignInputMemory(const NotNull<KernelGraphPtr> &graph,
@@ -346,9 +499,6 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
     (void)gettimeofday(&start_time, nullptr);
 #endif
     MS_EXCEPTION_IF_NULL(runtime_instance_);
-#ifndef ENABLE_SECURITY
-    DumpSetup(graph);
-#endif
     {
       std::lock_guard<std::mutex> locker(launch_mutex_);
       ret = runtime_instance_->RunTask(*graph);
@@ -364,6 +514,9 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
     (void)gettimeofday(&end_time, nullptr);
     uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
     cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+#ifndef ENABLE_SECURITY
+    DumpSetup(graph);
+#endif
     MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
 #endif
   } else {
@@ -387,7 +540,13 @@ bool AscendDeviceContext::SyncStream(size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   return runtime_instance_->SyncStream();
 }
-bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const { return true; }
+
+bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+}
+
 bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const { return true; }
 
 // kernel by kernel mode interface
@@ -411,13 +570,95 @@ std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, ui
 bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                        const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                        bool is_dynamic_shape) const {
-  MS_LOG(ERROR) << "!!! Ascend with MindRT not support kernel by kernel mode. !!! ";
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+  BindDeviceToCurrentThread();
+
+  if (!LaunchAtomicClean(kernel, workspace, outputs)) {
+    MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
+    return false;
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  std::vector<AddressPtr> real_inputs;
+  auto input_num = AnfAlgo::GetInputTensorNum(kernel);
+  if (input_num != inputs.size()) {
+    MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
+    return false;
+  }
+
+  for (size_t i = 0; i < input_num; ++i) {
+    auto real_index = AnfAlgo::GetRealInputIndex(kernel, i);
+    if (real_index >= input_num) {
+      MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
+      return false;
+    }
+    real_inputs.push_back(inputs[real_index]);
+  }
+
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+  auto ret = kernel_mod->Launch(real_inputs, workspace, outputs, compute_stream_);
+  if (!ret) {
+    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+    return false;
+  }
+
+  // Sync running.
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !SyncStream()) {
+    return false;
+  }
   return true;
 }
 
 bool AscendDeviceContext::BindDeviceToCurrentThread() const {
-  runtime_instance_->SetContext();
+  if (initialized_) {
+    runtime_instance_->SetContext();
+  }
   return true;
+}
+
+bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
+                                            const std::vector<AddressPtr> &outputs) const {
+  auto iter = node_atomics_.find(node);
+  if (iter == node_atomics_.end()) {
+    return true;
+  }
+  auto atomic_node = iter->second.at(0);
+  vector<AddressPtr> atomic_inputs;
+  // The output addr need to clean
+  MS_EXCEPTION_IF_NULL(atomic_node);
+  if (atomic_node->inputs().size() != kAtomicCleanInputSize) {
+    MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
+  }
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, node)) {
+    auto clean_output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
+    for (auto output_index : clean_output_indexes) {
+      if (output_index >= outputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid output_index:" << output_index << " except less than " << outputs.size();
+      }
+      atomic_inputs.push_back(outputs[output_index]);
+    }
+  }
+
+  // The workspace addr need to clean
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, node)) {
+    auto clean_workspace_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicWorkspaceIndexs);
+    for (auto workspace_index : clean_workspace_indexes) {
+      if (workspace_index >= workspace.size()) {
+        MS_LOG(EXCEPTION) << "Invalid workspace_index:" << workspace_index << " except less than " << workspace.size();
+      }
+      atomic_inputs.push_back(workspace[workspace_index]);
+    }
+  }
+  // Launch Atomic Node
+  auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->Launch(atomic_inputs, {}, {}, compute_stream_);
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);

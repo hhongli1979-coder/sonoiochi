@@ -25,16 +25,23 @@
 
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
+#include "minddata/dataset/engine/perf/auto_tune.h"
 #include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 
 namespace mindspore {
 namespace dataset {
 class DatasetNode;
 class TreeModifier;
+class ToDevice;
+class IteratorConsumer;
 
 class TreeAdapter {
 #ifndef ENABLE_SECURITY
   friend ProfilingManager;
+  friend TreeConsumer;
+  friend ToDevice;
+  friend IteratorConsumer;
+  friend AutoTune;
 #endif
   friend TreeModifier;
 

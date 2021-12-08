@@ -23,8 +23,8 @@
 #include <mutex>
 #include <string>
 #include <utility>
-#include <unordered_set>
 
+#include "utils/hash_set.h"
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
@@ -33,6 +33,7 @@
 #include "utils/symbolic.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/pipeline.h"
 #include "utils/convert_utils.h"
 #include "utils/convert_utils_py.h"
 #include "utils/ms_context.h"
@@ -48,7 +49,7 @@ namespace mindspore {
 namespace abstract {
 using mindspore::parse::PyObjectWrapper;
 
-std::unordered_set<std::string> prims_to_skip_undetermined_infer{
+mindspore::HashSet<std::string> prims_to_skip_undetermined_infer{
   "MakeTuple", "make_list", "Switch", "env_setitem", "env_getitem", "Load", "UpdateState"};
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -274,9 +275,8 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &ref) -> AbstractBasePtr { return ref->ObtainEvalResult()->abstract(); });
 
-  ScopePtr scope = kDefaultScope;
-  scope = out_conf->node()->scope();
-  ScopeGuard scope_guard(scope);
+  ScopeGuard scope_guard(out_conf->node()->scope());
+  TraceGuard trace_guard(std::make_shared<TraceMixedPrecision>(out_conf->node()->debug_info()));
 
   FuncGraphPtr func_graph = out_node->func_graph();
   constexpr size_t source_node_index = 2;
@@ -445,6 +445,36 @@ void ConvertAbstractFunctionToPython(const AbstractBasePtr &abs_base, py::dict *
     }
   }
 }
+
+bool CheckType(const TypePtr &expected_type, const TypePtr &x) {
+  // As x and predicate both are mindspore type statically, here we only to judge whether
+  // x is predicate or is a subclass of predicate.
+  return IsIdentidityOrSubclass(x, expected_type);
+}
+
+// Join all types in args_type_list;
+TypePtr TypeJoin(const TypePtrList &args_type_list) {
+  if (args_type_list.empty()) {
+    MS_LOG(EXCEPTION) << "args_type_list is empty";
+  }
+
+  TypePtr type_tmp = args_type_list[0];
+  for (std::size_t i = 1; i < args_type_list.size(); i++) {
+    type_tmp = abstract::TypeJoin(type_tmp, args_type_list[i]);
+  }
+  return type_tmp;
+}
+
+TypePtr CheckTypeList(const TypePtr &predicate, const TypePtrList &args_type_list) {
+  MS_EXCEPTION_IF_NULL(predicate);
+  for (const auto &arg_type : args_type_list) {
+    MS_EXCEPTION_IF_NULL(arg_type);
+    if (!CheckType(predicate, arg_type)) {
+      MS_LOG(EXCEPTION) << "The expected is " << predicate->ToString() << ", not " << arg_type->ToString();
+    }
+  }
+  return TypeJoin(args_type_list);
+}
 }  // end anonymous namespace
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
@@ -459,6 +489,11 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
     dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
   } else if (abs_base->isa<AbstractSparseTensor>()) {
     auto arg = dyn_cast<AbstractSparseTensor>(abs_base);
+    dic[ATTR_SHAPE] = arg->shape()->shape();
+    dic[ATTR_DTYPE] = arg->BuildType();
+    dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
+  } else if (abs_base->isa<AbstractCSRTensor>()) {
+    auto arg = dyn_cast<AbstractCSRTensor>(abs_base);
     dic[ATTR_SHAPE] = arg->shape()->shape();
     dic[ATTR_DTYPE] = arg->BuildType();
     dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
@@ -861,8 +896,6 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   // An external type.
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
   MS_EXCEPTION_IF_NULL(args_spec_list[1]);
-  MS_LOG(DEBUG) << "Args[0]: " << args_spec_list[0]->ToString();
-  MS_LOG(DEBUG) << "Args[1]: " << args_spec_list[1]->ToString();
   auto data_value = args_spec_list[0]->BuildValue();
   MS_EXCEPTION_IF_NULL(data_value);
   if (!data_value->isa<parse::NameSpace>()) {
@@ -890,6 +923,9 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   auto new_node = parse::ResolveSymbol(func_graph->manager(), name_space, symbol, out_node);
   if (new_node == nullptr) {
     MS_LOG(EXCEPTION) << "Resolve node failed";
+  }
+  if (pipeline::GetJitLevel() == "o0" && IsValueNode<FuncGraph>(new_node)) {
+    UpdateDebugInfo(GetValueNode<FuncGraphPtr>(new_node), out_node->scope(), out_node->debug_info());
   }
 
   // Replace old node with the resolved new node in order list.
@@ -964,6 +1000,9 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
     // composite registered in standard_method_map go to this branch
     converted_value = prim::GetPythonOps(require.cast<std::string>());
     MS_EXCEPTION_IF_NULL(converted_value);
+    if (pipeline::GetJitLevel() == "o0" && converted_value->isa<FuncGraph>()) {
+      UpdateDebugInfo(converted_value->cast<FuncGraphPtr>(), out_conf->node()->scope(), out_conf->node()->debug_info());
+    }
     if (!converted_value->isa<Primitive>()) {
       AddToManager(engine, converted_value->cast<FuncGraphPtr>());
     }
@@ -1000,6 +1039,8 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
 
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
   MS_EXCEPTION_IF_NULL(args_spec_list[1]);
+  MS_LOG(DEBUG) << "Args[0]: " << args_spec_list[0]->ToString();
+  MS_LOG(DEBUG) << "Args[1]: " << args_spec_list[1]->ToString();
   TypePtr data_type = args_spec_list[0]->BuildType();
   ValuePtr item_value = args_spec_list[1]->BuildValue();
   ScopePtr scope = kDefaultScope;
@@ -1223,6 +1264,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     }
 
     // Process the object.
+    TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
     ValuePtr converted_ret = nullptr;
     bool converted = parse::ConvertData(obj, &converted_ret, true);
     if (!converted) {
@@ -1334,11 +1376,23 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString()
                   << ", filtered_local_dict:" << filtered_local_dict->ToString();
     ValuePtr local_dict_value = filtered_local_dict->BuildValue();
-    py::object local_params_dict = ValueToPyData(local_dict_value);
+    py::dict local_params_dict = ReCheckLocalDict(filtered_local_dict);
     MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << local_dict_value->ToString() << " -> "
                   << py::str(local_params_dict);
     params[1] = local_params_dict;
     return params;
+  }
+
+  py::dict ReCheckLocalDict(const AbstractDictionaryPtr &filtered_local_dict) const {
+    const auto &keys_values = filtered_local_dict->elements();
+    py::dict local_params_dict;
+    for (auto &key_value : keys_values) {
+      ValuePtr element_value = key_value.second->BuildValue();
+      MS_EXCEPTION_IF_NULL(element_value);
+      auto py_data = ValueToPyData(element_value);
+      local_params_dict[py::str(key_value.first)] = py_data;
+    }
+    return local_params_dict;
   }
 
   AbstractDictionaryPtr FilterParameters(const AbstractDictionaryPtr &abstract_dict) const {
@@ -1429,13 +1483,13 @@ class PartialEvaluator : public Evaluator {
     if (cnode == nullptr) {
       MS_LOG(EXCEPTION) << "Cnode is nullptr";
     }
+
+    ScopeGuard scope_guard(out_conf->node()->scope());
+    TraceGuard trace_guard(std::make_shared<TraceDoSignature>(out_conf->node()->debug_info()));
     std::vector<AnfNodePtr> new_nodes_inputs = cnode->inputs();
     auto new_signature_value = std::make_shared<prim::DoSignatureMetaFuncGraph>("signature", signature_value);
     new_nodes_inputs[1] = NewValueNode(new_signature_value);
     FuncGraphPtr func_graph = cnode->func_graph();
-
-    ScopePtr scope = out_conf->node()->scope();
-    ScopeGuard scope_guard(scope);
     MS_EXCEPTION_IF_NULL(func_graph);
     CNodePtr new_cnode = func_graph->NewCNode(std::move(new_nodes_inputs));
     AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
@@ -1450,29 +1504,30 @@ struct PrimitiveImplInferValue {
   bool in_white_list_;        // true if this Primitive in white list, else false.
 };
 
-using PrimitiveToImplMap = std::unordered_map<PrimitivePtr, PrimitiveImplInferValue, PrimitiveHasher, PrimitiveEqual>;
+using PrimitiveToImplMap = mindspore::HashMap<PrimitivePtr, PrimitiveImplInferValue, PrimitiveHasher, PrimitiveEqual>;
 PrimitiveToImplMap &GetUniformPrimitiveToImplMap() {
-  static PrimitiveToImplMap uniform_prim_implement_map = {
-    {prim::kPrimScalarAdd, {prim::ScalarAdd, true, nullptr, true}},
-    {prim::kPrimScalarSub, {prim::ScalarSub, true, nullptr, true}},
-    {prim::kPrimScalarMul, {prim::ScalarMul, true, nullptr, true}},
-    {prim::kPrimScalarDiv, {prim::ScalarDiv, true, nullptr, true}},
-    {prim::kPrimScalarMod, {prim::ScalarMod, true, nullptr, true}},
-    {prim::kPrimScalarPow, {prim::ScalarPow, true, nullptr, true}},
-    {prim::kPrimScalarFloordiv, {prim::ScalarFloordiv, true, nullptr, true}},
-    {prim::kPrimScalarUadd, {prim::ScalarUAdd, true, nullptr, true}},
-    {prim::kPrimScalarUsub, {prim::ScalarUSub, true, nullptr, true}},
-    {prim::kPrimScalarLog, {prim::ScalarLog, true, nullptr, true}},
-    {prim::kPrimScalarEq, {prim::ScalarEq, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimScalarLt, {prim::ScalarLt, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimScalarGt, {prim::ScalarGt, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimScalarNe, {prim::ScalarNe, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimScalarLe, {prim::ScalarLe, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimScalarGe, {prim::ScalarGe, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimBoolNot, {prim::BoolNot, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimBoolAnd, {prim::BoolAnd, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimBoolEq, {prim::BoolEq, true, std::make_shared<Bool>(), true}},
-    {prim::kPrimBoolOr, {prim::BoolOr, true, std::make_shared<Bool>(), true}},
+  using R = PrimitiveToImplMap::mapped_type;
+  static PrimitiveToImplMap uniform_prim_implement_map{
+    {prim::kPrimScalarAdd, R{prim::ScalarAdd, true, nullptr, true}},
+    {prim::kPrimScalarSub, R{prim::ScalarSub, true, nullptr, true}},
+    {prim::kPrimScalarMul, R{prim::ScalarMul, true, nullptr, true}},
+    {prim::kPrimScalarDiv, R{prim::ScalarDiv, true, nullptr, true}},
+    {prim::kPrimScalarMod, R{prim::ScalarMod, true, nullptr, true}},
+    {prim::kPrimScalarPow, R{prim::ScalarPow, true, nullptr, true}},
+    {prim::kPrimScalarFloordiv, R{prim::ScalarFloordiv, true, nullptr, true}},
+    {prim::kPrimScalarUadd, R{prim::ScalarUAdd, true, nullptr, true}},
+    {prim::kPrimScalarUsub, R{prim::ScalarUSub, true, nullptr, true}},
+    {prim::kPrimScalarLog, R{prim::ScalarLog, true, nullptr, true}},
+    {prim::kPrimScalarEq, R{prim::ScalarEq, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimScalarLt, R{prim::ScalarLt, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimScalarGt, R{prim::ScalarGt, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimScalarNe, R{prim::ScalarNe, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimScalarLe, R{prim::ScalarLe, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimScalarGe, R{prim::ScalarGe, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimBoolNot, R{prim::BoolNot, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimBoolAnd, R{prim::BoolAnd, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimBoolEq, R{prim::BoolEq, true, std::make_shared<Bool>(), true}},
+    {prim::kPrimBoolOr, R{prim::BoolOr, true, std::make_shared<Bool>(), true}},
   };
   return uniform_prim_implement_map;
 }

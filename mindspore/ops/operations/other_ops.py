@@ -415,10 +415,12 @@ class Partial(Primitive):
         >>> partial_show_input = partial(show_input, Tensor(1))
         >>> output1 = partial_show_input(Tensor(2), Tensor(3))
         >>> print(output1)
-        (1, 2, 3)
+        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 2), Tensor(shape=[], dtype=Int64,
+         value= 3))
         >>> output2 = partial_show_input(Tensor(3), Tensor(4))
         >>> print(output2)
-        (1, 3, 4)
+        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 3), Tensor(shape=[], dtype=Int64,
+         value= 4))
     """
 
     # Side effect will propagated from the first argument to return value.
@@ -538,10 +540,25 @@ class CheckBprop(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = ops.CheckBprop()
+        ...     def construct(self, x, y):
+        ...         return self.op(x, y)
+        ...
+        >>> net = Net()
         >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> out = ops.CheckBprop()(input_x, input_y)
+        >>> output = net(input_x, input_y)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  2.00000000e+00],
+         [ 2.00000000e+00,  2.00000000e+00]]),)
     """
 
     @prim_attr_register
@@ -841,9 +858,10 @@ class UpdateModel(PrimitiveWithInfer):
     UpdateModel for federated learning worker.
     """
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, encrypt_mode=""):
         self.add_prim_attr("primitive_target", "CPU")
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('encrypt_mode', encrypt_mode)
         self.init_prim_io_names(inputs=["weights"], outputs=["result"])
 
     def infer_shape(self, weights):
@@ -867,6 +885,40 @@ class GetModel(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, weights):
+        return mstype.float32
+
+
+class ExchangeKeys(PrimitiveWithInfer):
+    """
+    Exchange pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
+class GetKeys(PrimitiveWithInfer):
+    """
+    Get pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
         return mstype.float32
 
 

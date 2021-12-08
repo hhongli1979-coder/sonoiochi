@@ -26,6 +26,7 @@ class Loss(Metric):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore
         >>> from mindspore import nn, Tensor
         >>>
         >>> x = Tensor(np.array(0.2), mindspore.float32)
@@ -33,6 +34,8 @@ class Loss(Metric):
         >>> loss.clear()
         >>> loss.update(x)
         >>> result = loss.eval()
+        >>> print(result)
+        0.20000000298023224
     """
     def __init__(self):
         super(Loss, self).__init__()
@@ -54,10 +57,10 @@ class Loss(Metric):
 
         Raises:
             ValueError: If the length of inputs is not 1.
-            ValueError: If the dimension of loss is not 1.
+            ValueError: If the dimension of loss is not 1 or 0.
         """
         if len(inputs) != 1:
-            raise ValueError('The length of inputs must be 1, but got {}'.format(len(inputs)))
+            raise ValueError("For 'Loss.update', it needs 1 input (loss), but got {}".format(len(inputs)))
 
         loss = self._convert_data(inputs[0])
 
@@ -65,7 +68,8 @@ class Loss(Metric):
             loss = loss.reshape(1)
 
         if loss.ndim != 1:
-            raise ValueError("The dimension of loss must be 1, but got {}".format(loss.ndim))
+            raise ValueError("For 'Loss.update', the dimension of your input (loss) must be 1, "
+                             "but got {}.".format(loss.ndim))
 
         loss = loss.mean(-1)
         self._sum_loss += loss
@@ -76,11 +80,12 @@ class Loss(Metric):
         Calculates the average of the loss.
 
         Returns:
-            Float, the average of the loss.
+            numpy.float64. The average of the loss.
 
         Raises:
             RuntimeError: If the total number is 0.
         """
         if self._total_num == 0:
-            raise RuntimeError('The total number can not be 0.')
+            raise RuntimeError("The 'Loss' can not be calculated, because the number of samples is 0, please "
+                               "check whether has called update method before calling eval method.")
         return self._sum_loss / self._total_num

@@ -21,8 +21,8 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include <unordered_map>
 #include <map>
+#include "utils/hash_map.h"
 #include "runtime/framework/graph_compiler.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/data_source_actor.h"
@@ -68,6 +68,8 @@ class DataPrepareActor : public DebugAwareActor {
  private:
   friend class GraphScheduler;
 
+  void UpdateDynamicShape(const AnfNodePtr &input_node, const TensorPtr &input_tensor);
+
   void PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                        OpContext<DeviceTensor> *const context);
   void PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -97,6 +99,8 @@ class DataPrepareActor : public DebugAwareActor {
                                        const DeviceContext *device_context,
                                        const HostParameterToWeight &host_parameter_to_weights,
                                        OpContext<DeviceTensor> *const context);
+  void PrepareDataForControlValueNode(const KernelWithIndex &node_with_index, const DeviceContext *device_context,
+                                      OpContext<DeviceTensor> *const context);
 
   const GraphCompilerInfo *graph_compiler_info_;
   GraphExecutionStrategy strategy_;

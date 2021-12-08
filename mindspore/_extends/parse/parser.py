@@ -511,6 +511,7 @@ def eval_script(exp_str, params):
     if len(params) != 2:
         raise ValueError(f"eval_script(), params tuple length is wrong, params: {params}")
 
+    # Eval function parses the expression argument and evaluates it as a python expression.
     logger.debug(f"exp_str: '{exp_str}', params: '{params}'")
     global_params = params[0]
     local_params = params[1]
@@ -521,8 +522,11 @@ def eval_script(exp_str, params):
             ". You can try to turn off the Fallback feature by 'export ENV_SUPPORT_FALLBACK=0'."
         logger.error(error_info)
         raise e
+
+    # Check the result of eval.
     if obj is None:
         raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
+    # Convert set to tuple.
     if isinstance(obj, set):
         obj = tuple(obj)
     return obj
@@ -611,11 +615,11 @@ class Parser:
             value = self.global_namespace[var]
             if self.is_unsupported_namespace(value):
                 error_info = f"The builtin function '{var}' of python is not supported in graph mode."
-                return None, var, error_info
+                return None, error_info
             return self.global_namespace, var
 
         error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
-        return None, var, error_info
+        return None, error_info
 
     def is_unsupported_builtin_type(self, value_type):
         """To check if not supported builtin type"""
@@ -681,7 +685,7 @@ class Parser:
             return True
         # Support nn.layer. To check if exclude other module.
         if rightmost_name in self.ms_nn_ns:
-            logger.info(f"Found '{name}'({rightmost_name}) in nn namespace: {str(self.ms_nn_ns)}.")
+            logger.debug(f"Found '{name}'({rightmost_name}) in nn namespace: {str(self.ms_nn_ns)}.")
             return True
         if rightmost_name in trope_ns:
             logger.debug(f"Found '{name}'({rightmost_name}) in trope namespace: {str(trope_ns)}.")
@@ -707,11 +711,12 @@ class Parser:
                 return self.global_namespace, var, value
             if not self.is_supported_namespace_module(value):  # Check if support including instance of types.ModuleType
                 return self.global_namespace, var, value
-            return self.global_namespace, var
+            supported = True
+            return self.global_namespace, var, value, supported
 
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")
-        return None, var, error_info
+        return None, error_info
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""

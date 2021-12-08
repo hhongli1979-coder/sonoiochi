@@ -32,6 +32,8 @@ echo 'run common ut tests'
 
 # test cases of Converter
 ## ./lite-test --gtest_filter="TestTfliteParser*"
+./lite-test --gtest_filter="ConvActFusionInoutTest*"
+./lite-test --gtest_filter="ConvBiasFusionInoutTest*"
 
 # test cases of framework
 
@@ -90,3 +92,7 @@ echo 'Optimize Allocator'
 
 echo 'Runtime config file test'
 ./lite-test --gtest_filter="MixDataTypeTest.Config1"
+
+echo 'run c api ut test'
+./lite-test --gtest_filter="TensorCTest.*"
+./lite-test --gtest_filter="ContextCTest.*"

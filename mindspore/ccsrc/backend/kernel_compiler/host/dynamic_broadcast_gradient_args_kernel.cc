@@ -16,6 +16,7 @@
 
 #include "backend/kernel_compiler/host/dynamic_broadcast_gradient_args_kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -124,10 +125,11 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   auto shape_x = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   auto type_x = AnfAlgo::GetOutputInferDataType(cnode, index);
   if (type_x != TypeId::kNumberTypeInt64) {
-    MS_LOG(EXCEPTION) << "Input x type must be int64, but :" << type_x;
+    MS_LOG(EXCEPTION) << "Input x type must be int64, but got " << type_x << trace::DumpSourceLines(cnode);
   }
   if (shape_x.size() != 1) {
-    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but " << shape_x.size() << "-D.";
+    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size()
+                      << trace::DumpSourceLines(cnode);
   }
 
   size_t x_num = shape_x[0];
@@ -149,22 +151,15 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
 size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &grad_reduce_idx, size_t index,
                       size_t input_num) {
   std::vector<int64_t> output;
-  size_t idx_num = grad_reduce_idx[index].size();
-
-  for (size_t k = 0; k < idx_num; ++k) {
-    output.push_back(grad_reduce_idx[index][idx_num - 1 - k]);
+  size_t out_size = grad_reduce_idx[index].size();
+  for (size_t k = 0; k < out_size; ++k) {
+    output.push_back(grad_reduce_idx[index][out_size - 1 - k]);
   }
-
+  if (out_size == 0) {
+    return out_size;
+  }
   auto out_addr = AnfAlgo::GetOutputAddr(cnode, index);
   MS_EXCEPTION_IF_NULL(out_addr);
-
-  size_t out_size = idx_num;
-  if (idx_num == 0) {
-    out_size = input_num;
-    for (size_t k = 0; k < input_num; ++k) {
-      output.push_back(k);
-    }
-  }
 
   std::vector<int64_t> out_shape{SizeToLong(out_size)};
   auto output_type = TypeId::kNumberTypeInt64;
@@ -191,7 +186,8 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != kInputNum) {
-    MS_LOG(EXCEPTION) << "Invalid Input Num:" << input_num;
+    MS_LOG(EXCEPTION) << "Invalid input num, should be " << kInputNum << ", but got " << input_num
+                      << trace::DumpSourceLines(cnode);
   }
 
   std::vector<std::vector<int64_t>> input_shapes(kInputNum);

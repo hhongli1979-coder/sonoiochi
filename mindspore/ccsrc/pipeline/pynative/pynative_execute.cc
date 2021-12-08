@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,9 +20,10 @@
 #include <set>
 #include <memory>
 #include <sstream>
-#include <unordered_set>
 #include <algorithm>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "debug/trace.h"
 #include "debug/anf_ir_dump.h"
 #include "pybind_api/api_register.h"
@@ -82,8 +83,8 @@ const std::set<std::string> kVmOperators = {"make_ref", "HookBackward", "InsertG
                                             "mixed_precision_cast"};
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 const char kGrad[] = "grad";
-std::shared_ptr<session::SessionBasic> kSession = nullptr;
-std::shared_ptr<compile::MindRTBackend> mind_rt_backend = nullptr;
+std::map<std::string, std::shared_ptr<session::SessionBasic>> kSessionBackends;
+std::map<std::string, std::shared_ptr<compile::MindRTBackend>> kMindRtBackends;
 PyObjectIdCache g_pyobj_id_cache;
 
 template <typename T, typename... Args>
@@ -178,11 +179,11 @@ std::string GetId(const py::handle &obj) {
   }
 
   if (py::isinstance<Cell>(obj) || py::isinstance<py::function>(obj)) {
-    const auto &it = g_pyobj_id_cache.find(obj);
+    auto it = g_pyobj_id_cache.find(obj);
     if (it == g_pyobj_id_cache.end()) {
-      auto &&id = GetPyObjId(obj);
-      g_pyobj_id_cache[obj] = id;
-      return std::move(id);
+      auto id = GetPyObjId(obj);
+      g_pyobj_id_cache.emplace(obj, id);
+      return id;
     } else {
       return it->second;
     }
@@ -192,7 +193,7 @@ std::string GetId(const py::handle &obj) {
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
-                  std::unordered_map<SignatureEnumDType, std::vector<size_t>> *type_indexes) {
+                  mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> *type_indexes) {
   MS_EXCEPTION_IF_NULL(type_indexes);
   for (size_t i = 0; i < dtypes.size(); ++i) {
     auto it = type_indexes->find(dtypes[i]);
@@ -223,9 +224,44 @@ TypeId JudgeMaxType(TypeId max_type, bool has_scalar_float32, bool has_scalar_in
   return max_type;
 }
 
+std::string GetCurrentDeviceTarget(const std::string &device_target, const PrimitivePyPtr &op_prim) {
+  MS_EXCEPTION_IF_NULL(op_prim);
+  const auto &attr_map = op_prim->attrs();
+  auto iter = attr_map.find("primitive_target");
+  if (iter != attr_map.end()) {
+    return GetValue<std::string>(iter->second);
+  }
+  return device_target;
+}
+
+session::SessionPtr GetCurrentSession(const std::string &device_target, uint32_t device_id) {
+  auto iter = kSessionBackends.find(device_target);
+  if (iter == kSessionBackends.end()) {
+    auto session = session::SessionFactory::Get().Create(device_target);
+    MS_EXCEPTION_IF_NULL(session);
+    session->Init(device_id);
+    kSessionBackends[device_target] = session;
+    return session;
+  } else {
+    return iter->second;
+  }
+}
+
+compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target, uint32_t device_id) {
+  auto iter = kMindRtBackends.find(device_target);
+  if (iter == kMindRtBackends.end()) {
+    auto backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id);
+    MS_EXCEPTION_IF_NULL(backend);
+    kMindRtBackends[device_target] = backend;
+    return backend;
+  } else {
+    return iter->second;
+  }
+}
+
 void GetDstType(const py::tuple &py_args,
-                const std::unordered_map<SignatureEnumDType, std::vector<size_t>> &type_indexes,
-                std::unordered_map<SignatureEnumDType, TypeId> *dst_type) {
+                const mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> &type_indexes,
+                mindspore::HashMap<SignatureEnumDType, TypeId> *dst_type) {
   for (auto it = type_indexes.begin(); it != type_indexes.end(); (void)++it) {
     const auto &type = it->first;
     const auto &indexes = it->second;
@@ -341,7 +377,9 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
       has_const_input = true;
       auto dtype = input_tensors[index]->Dtype();
       MS_EXCEPTION_IF_NULL(dtype);
-      if (dtype->type_id() == kNumberTypeInt64) {
+      if (dtype->type_id() == kNumberTypeBool) {
+        buf << *reinterpret_cast<bool *>(input_tensors[index]->data_c());
+      } else if (dtype->type_id() == kNumberTypeInt64) {
         buf << *reinterpret_cast<int *>(input_tensors[index]->data_c());
       } else if (dtype->type_id() == kNumberTypeFloat32 || dtype->type_id() == kNumberTypeFloat16) {
         buf << *reinterpret_cast<float *>(input_tensors[index]->data_c());
@@ -393,7 +431,8 @@ py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
 }
 
 bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_index, const PrimitivePtr &op_prim,
-                                  const std::unordered_set<size_t> &input_attrs) {
+                                  const mindspore::HashSet<size_t> &input_attrs, std::vector<size_t> *input_to_attr_idx,
+                                  std::vector<string> *input_to_attr_name) {
   MS_EXCEPTION_IF_NULL(op_prim);
   const auto &input_names_value = op_prim->GetAttr(kAttrInputNames);
   if (input_names_value == nullptr) {
@@ -408,6 +447,8 @@ bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_i
     const auto &value = PyObjToValue(input_object);
     auto input_name = input_names_vec[input_index];
     op_prim->AddAttr(input_name, value);
+    input_to_attr_idx->push_back(input_index);
+    input_to_attr_name->push_back(input_name);
     return true;
   }
   return false;
@@ -475,6 +516,9 @@ void ConvertPyObjectToTensor(const py::object &input_object, const PrimitivePtr 
     double input_value = py::cast<py::float_>(input_object);
     tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
     *tensor_mask = kValueNodeTensorMask;
+  } else if (py::isinstance<py::bool_>(input_object)) {
+    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<bool>(input_object), kBool);
+    *tensor_mask = kValueNodeTensorMask;
   } else if (py::isinstance<py::int_>(input_object)) {
     tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
     *tensor_mask = kValueNodeTensorMask;
@@ -512,7 +556,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   bool reg_exist = false;
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
-    std::unordered_set<size_t> attr_indexes;
+    mindspore::HashSet<size_t> attr_indexes;
     opt::GetCustomOpAttrIndex(op_prim, &attr_indexes);
     if (!attr_indexes.empty()) {
       reg_exist = true;
@@ -543,10 +587,13 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     MS_LOG(EXCEPTION) << "The op input size " << input_num << ", but the size of input mask "
                       << op_run_info->inputs_mask.size();
   }
+  std::vector<size_t> input_to_attr_idx;
+  std::vector<string> input_to_attr_name;
   for (size_t index = 0; index < input_num; ++index) {
     // convert const input to attr
     if (reg_exist &&
-        RunOpConvertConstInputToAttr(op_run_info->op_inputs[index], index, op_prim, reg.GetConstInputAttrInfo())) {
+        RunOpConvertConstInputToAttr(op_run_info->op_inputs[index], index, op_prim, reg.GetConstInputAttrInfo(),
+                                     &input_to_attr_idx, &input_to_attr_name)) {
       continue;
     }
     // convert const and tuple input to tensor
@@ -556,6 +603,13 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     op_run_info->inputs_mask[index] = tensor_mask;
     std::vector<int64_t> new_mask(input_tensors->size() - tensors_mask->size(), tensor_mask);
     tensors_mask->insert(tensors_mask->end(), new_mask.begin(), new_mask.end());
+  }
+  bool exec_on_ascend =
+    (op_prim->HasAttr(kAttrPrimitiveTarget) && GetValue<string>(op_prim->GetAttr(kAttrPrimitiveTarget)) == "Ascend") ||
+    ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  if (!input_to_attr_idx.empty() && exec_on_ascend) {
+    op_prim->set_attr(kAttrInputToAttrIdx, MakeValue(input_to_attr_idx));
+    op_prim->set_attr(kAttrInputToAttrName, MakeValue(input_to_attr_name));
   }
   op_prim->EndRecordAddAttr();
 }
@@ -747,9 +801,15 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
                   << new_tensor->GetShapeAndDataTypeInfo();
     pre_tensor->set_shape(new_tensor->shape());
     pre_tensor->set_data_type(new_tensor->data_type());
-    if (device_target != kCPUDevice) {
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_target != kCPUDevice && device_address->DeviceType() != device::DeviceAddressType::kCPU) {
       pre_tensor->set_device_address(new_tensor->device_address());
       continue;
+    }
+    for (auto &item : kMindRtBackends) {
+      MS_EXCEPTION_IF_NULL(item.second);
+      item.second->SyncLazyTasks();
     }
     // Replace data in device address when run in CPU device.
     if (pre_tensor->device_address() != nullptr) {
@@ -769,6 +829,11 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
         auto ret_code = std::memcpy(old_ptr, new_ptr, old_device_address->GetSize());
         MS_EXCEPTION_IF_CHECK_FAIL(ret_code == old_ptr, "Memory copy failed");
       }
+    } else {
+      pre_tensor->set_device_address(device_address);
+      pre_tensor->data_sync();
+      pre_tensor->set_device_address(nullptr);
+      pre_tensor->set_sync_status(kNeedSyncHostToDevice);
     }
   }
 }
@@ -810,6 +875,10 @@ py::object GetDstType(const TypeId &type_id) {
   }
   MS_EXCEPTION_IF_NULL(value);
   return py::cast(value);
+}
+
+bool IsPyObjTypeInvalid(const py::object &obj) {
+  return !py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj);
 }
 }  // namespace
 
@@ -1231,7 +1300,7 @@ py::object ForwardExecutor::DoParamMixPrecisionCastTuple(bool *is_cast, const py
 }
 
 void ForwardExecutor::DoSignatureCast(const PrimitivePyPtr &prim,
-                                      const std::unordered_map<SignatureEnumDType, TypeId> &dst_type,
+                                      const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
                                       const std::vector<SignatureEnumDType> &dtypes,
                                       const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -1276,7 +1345,7 @@ void ForwardExecutor::DoSignatureCast(const PrimitivePyPtr &prim,
       continue;
     }
 
-    if (!py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj)) {
+    if (IsPyObjTypeInvalid(obj)) {
       MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i << "th input " << signature[i].name
                               << " is a not support implicit conversion. "
                               << "Its type is " << py::cast<std::string>(obj.attr("__class__").attr("__name__"))
@@ -1346,10 +1415,10 @@ void ForwardExecutor::SetImplicitCast(const OpExecInfoPtr &op_exec_info) {
                                << "signature size " << sig_size;
     }
     std::vector<SignatureEnumDType> dtypes;
-    std::unordered_map<SignatureEnumDType, std::vector<size_t>> type_indexes;
+    mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> type_indexes;
     bool has_dtype_sig = GetSignatureType(op_exec_info->py_primitive, &dtypes);
     if (has_dtype_sig) {
-      std::unordered_map<SignatureEnumDType, TypeId> dst_type;
+      mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
       GetTypeIndex(dtypes, &type_indexes);
       GetDstType(op_exec_info->op_inputs, type_indexes, &dst_type);
       DoSignatureCast(op_exec_info->py_primitive, dst_type, dtypes, op_exec_info);
@@ -1362,7 +1431,7 @@ void ForwardExecutor::SetImplicitCast(const OpExecInfoPtr &op_exec_info) {
       return;
     }
     MS_LOG(DEBUG) << "Do signature for " << op_exec_info->op_name << " with cache";
-    std::unordered_map<SignatureEnumDType, TypeId> dst_type;
+    mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
     GetDstType(op_exec_info->op_inputs, it->second.type_indexes, &dst_type);
     DoSignatureCast(op_exec_info->py_primitive, dst_type, it->second.dtypes, op_exec_info);
   }
@@ -1464,7 +1533,7 @@ AnfNodePtr GradExecutor::GetObjNode(const py::object &obj, const std::string &ob
     return para_node;
   }
   // Create tuple get item node for multiple output CNode
-  return CreateTupleGetItemNode(obj, obj_id);
+  return CreateTupleGetItemNode(obj_id);
 }
 
 AnfNodePtr GradExecutor::MakeValueNode(const py::object &obj, const std::string &obj_id) {
@@ -1512,13 +1581,14 @@ AnfNodePtr GradExecutor::CreateMakeTupleNode(const py::object &obj, const std::s
     if (grad_is_running_ && !bprop_grad_stack_.empty() && !bprop_grad_stack_.top().second) {
       MS_LOG(DEBUG) << "Running custom bprop, no need to do GradPynativeOp.";
     } else {
-      ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args, PyObjToValue(value_outs));
+      (void)ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args, PyObjToValue(value_outs));
     }
   }
   return cnode;
 }
 
-AnfNodePtr GradExecutor::CreateTupleGetItemNode(const py::object &obj, const std::string &obj_id) {
+AnfNodePtr GradExecutor::CreateTupleGetItemNode(const std::string &obj_id) {
+  // obj_id is obtained by calling the 'GetId()'
   auto graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(graph_info);
   if (graph_info->node_map.find(obj_id) == graph_info->node_map.end()) {
@@ -1826,7 +1896,7 @@ void GradExecutor::UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_e
 void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const {
   MS_EXCEPTION_IF_NULL(resource);
   // Get all tensors id of forward op
-  std::unordered_set<std::string> forward_op_tensor_id;
+  mindspore::HashSet<std::string> forward_op_tensor_id;
   const auto &op_info_with_tensor_id = top_cell()->op_info_with_tensor_id();
   for (const auto &record : op_info_with_tensor_id) {
     std::for_each(record.second.begin(), record.second.end(),
@@ -1989,21 +2059,28 @@ py::object ForwardExecutor::RunOpInVM(const OpExecInfoPtr &op_exec_info, Pynativ
   return std::move(tuple_result);
 }
 
+void ForwardExecutor::CheckIfNeedSyncForHeterogeneous(const std::string &cur_target) {
+  if (last_target_ != "Unknown" && last_target_ != cur_target) {
+    auto executor = PynativeExecutor::GetInstance();
+    executor->Sync();
+  }
+  last_target_ = cur_target;
+}
+
 py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *status) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_EXCEPTION_IF_NULL(status);
+  compile::SetMindRTEnable();
   MS_LOG(DEBUG) << "Start run op [" << op_exec_info->op_name << "] with backend policy ms";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  compile::SetMindRTEnable();
+  const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto enable_mind_rt = ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
 
-  if (kSession == nullptr && !ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    kSession = session::SessionFactory::Get().Create(device_target);
-    MS_EXCEPTION_IF_NULL(kSession);
-    kSession->Init(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
-  }
+  std::string cur_target = GetCurrentDeviceTarget(device_target, op_exec_info->py_primitive);
+  CheckIfNeedSyncForHeterogeneous(cur_target);
 
   std::vector<tensor::TensorPtr> input_tensors;
   std::vector<int64_t> tensors_mask;
@@ -2014,37 +2091,40 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
   GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask, &graph_info);
 #if defined(__APPLE__)
   session::OpRunInfo op_run_info = {op_exec_info->op_name,
-                                    op_exec_info->py_primitive,
+                                    op_exec_info->py_primitive.get(),
                                     op_exec_info->abstract,
                                     op_exec_info->is_dynamic_shape,
                                     op_exec_info->is_mixed_precision_cast,
                                     op_exec_info->lazy_build,
                                     op_exec_info->next_op_name,
-                                    static_cast<int>(op_exec_info->next_input_index)};
+                                    static_cast<int>(op_exec_info->next_input_index),
+                                    graph_info,
+                                    tensors_mask,
+                                    input_tensors};
 #else
   session::OpRunInfo op_run_info = {op_exec_info->op_name,
-                                    op_exec_info->py_primitive,
+                                    op_exec_info->py_primitive.get(),
                                     op_exec_info->abstract,
                                     op_exec_info->is_dynamic_shape,
                                     op_exec_info->is_mixed_precision_cast,
                                     op_exec_info->lazy_build,
                                     op_exec_info->next_op_name,
-                                    op_exec_info->next_input_index};
+                                    op_exec_info->next_input_index,
+                                    graph_info,
+                                    tensors_mask,
+                                    input_tensors};
 #endif
-  VectorRef outputs;
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    kSession->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
-  } else {
-    if (mind_rt_backend == nullptr) {
-      const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      mind_rt_backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id);
-    }
 
+  VectorRef outputs;
+  if (!enable_mind_rt || cur_target == "Ascend") {
+    auto cur_session = GetCurrentSession(cur_target, device_id);
+    MS_EXCEPTION_IF_NULL(cur_session);
+    cur_session->RunOp(&op_run_info, &outputs);
+  } else {
+    auto cur_mind_rt_backend = GetMindRtBackend(cur_target, device_id);
+    MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
     mindspore::ScopedLongRunning long_running;
-    const compile::ActorInfo &actor_info =
-      mind_rt_backend->CompileGraph(op_run_info, graph_info, &tensors_mask, &input_tensors);
-    mind_rt_backend->RunGraph(actor_info, &op_run_info, &tensors_mask, &input_tensors, &outputs);
+    cur_mind_rt_backend->RunOp(&op_run_info, &outputs);
   }
 
   if (op_exec_info->is_dynamic_shape) {
@@ -2478,7 +2558,12 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
   auto bprop_func_cellid = GetId(bprop_func);
   bprop_cell_list_.emplace_back(bprop_func_cellid);
   auto fake_prim = std::make_shared<PrimitivePy>(prim::kPrimHookBackward->name());
+  if (py::isinstance<Cell>(cell)) {
+    auto cell_ptr = py::cast<CellPtr>(cell);
+    fake_prim->set_bprop_cls_name(cell_ptr->name());
+  }
   fake_prim->set_hook(bprop_func);
+
   const auto &cell_id = GetCellId(cell, args);
   (void)fake_prim->AddAttr("cell_id", MakeValue(cell_id));
   (void)fake_prim->AddAttr(parse::CUSTOM_BPROP_NAME, MakeValue(true));
@@ -2926,8 +3011,8 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const p
   auto second_graph_info = top_cell()->graph_info_map().at(second_df_builder);
   MS_EXCEPTION_IF_NULL(second_graph_info);
 
-  std::unordered_set<std::string> params_weights_set;
-  std::unordered_set<std::string> params_inputs_set;
+  mindspore::HashSet<std::string> params_weights_set;
+  mindspore::HashSet<std::string> params_inputs_set;
   for (const auto &sec : second_graph_info->params) {
     if (sec.second->has_default()) {
       params_weights_set.emplace(sec.first);
@@ -3221,6 +3306,10 @@ void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) {
 void PynativeExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear all res";
   session::PynativeTaskManager::GetInstance().Reset();
+  for (auto &item : kMindRtBackends) {
+    MS_EXCEPTION_IF_NULL(item.second);
+    item.second->ClearOpBuilderResource();
+  }
   SetLazyBuild(false);
   cell_depth_ = 0;
 
@@ -3238,8 +3327,8 @@ void PynativeExecutor::ClearRes() {
   }
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
-  kSession = nullptr;
-  mind_rt_backend = nullptr;
+  kSessionBackends.clear();
+  kMindRtBackends.clear();
   g_pyobj_id_cache.clear();
 }
 
@@ -3278,18 +3367,22 @@ void PynativeExecutor::Sync() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
+  ExecuteAllTask();
+
   if (!ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    if (kSession == nullptr) {
-      MS_EXCEPTION(NotExistsError) << "No session has been created!";
+    for (auto &item : kSessionBackends) {
+      MS_EXCEPTION_IF_NULL(item.second);
+      item.second->SyncStream();
     }
-    kSession->SyncStream();
   } else {
-    std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    const auto &device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-    MS_EXCEPTION_IF_NULL(device_context);
-    (void)device_context->SyncStream();
+    for (auto &item : kMindRtBackends) {
+      MS_EXCEPTION_IF_NULL(item.second);
+      item.second->SyncStream();
+    }
+    for (auto &item : kSessionBackends) {
+      MS_EXCEPTION_IF_NULL(item.second);
+      item.second->SyncStream();
+    }
   }
 }
 
@@ -3311,7 +3404,13 @@ void PynativeExecutor::ExitCell() {
 
 bool PynativeExecutor::IsTopCell() const { return cell_depth_ == 0; }
 
-void PynativeExecutor::ExecuteAllTask() { session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks(); }
+void PynativeExecutor::ExecuteAllTask() {
+  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
+  for (auto &item : kMindRtBackends) {
+    MS_EXCEPTION_IF_NULL(item.second);
+    item.second->SyncLazyTasks();
+  }
+}
 
 REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                          (void)py::class_<PynativeExecutor, std::shared_ptr<PynativeExecutor>>(*m, "PynativeExecutor_")

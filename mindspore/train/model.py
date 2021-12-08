@@ -14,12 +14,15 @@
 # ============================================================================
 """Model."""
 from collections.abc import Iterable
+from functools import wraps
 
 import os
 import math
 import numpy as np
 
 from mindspore import log as logger
+from .serialization import save_checkpoint
+from .callback._checkpoint import ModelCheckpoint
 from ..common.tensor import Tensor
 from ..nn.metrics import get_metrics
 from .._checkparam import check_input_data, check_output_data, Validator
@@ -37,7 +40,7 @@ from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
-from ..common.api import _pynative_executor
+from ..common.api import _pynative_executor, _cell_graph_executor
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -56,40 +59,96 @@ class _StepSync(Callback):
         _pynative_executor.sync()
 
 
+def _check_bpckpt_file_name_if_same_exist(directory, prefix):
+    """Check if there is a exception checkpoint file with the same name."""
+    files = os.listdir(directory)
+    suffix_num = 0
+    pre_len = len(prefix)
+    for filename in files:
+        if filename[-16:] != "_breakpoint.ckpt":
+            continue
+        # find same prefix file
+        if filename.find(prefix) == 0 and not filename[pre_len].isalpha():
+            # add the max suffix + 1
+            index = filename[pre_len:].find("-")
+            if index == 0:
+                suffix_num = max(suffix_num, 1)
+            elif index != -1:
+                num = filename[pre_len+1:pre_len+index]
+                if num.isdigit():
+                    suffix_num = max(suffix_num, int(num)+1)
+    if suffix_num != 0:
+        prefix = prefix + "_" + str(suffix_num)
+    return prefix
+
+
+def _save_final_ckpt(func):
+    """
+    Decorator function, which saves the current checkpoint when an exception occurs during training.
+    """
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        obj = None
+        if kwargs['callbacks']:
+            if isinstance(kwargs['callbacks'], ModelCheckpoint):
+                obj = kwargs['callbacks']
+            if isinstance(kwargs['callbacks'], list):
+                for item in kwargs['callbacks']:
+                    if isinstance(item, ModelCheckpoint):
+                        obj = item
+        if obj and obj._config and obj._config.exception_save:
+            try:
+                func(self, *args, **kwargs)
+            except BaseException as e:
+                prefix = _check_bpckpt_file_name_if_same_exist(obj._directory, obj._exception_prefix)
+                cur_ckpoint_file = prefix + "-" + str(self._current_epoch_num) + "_" \
+                    + str(self._current_step_num) + "_breakpoint.ckpt"
+                cur_file = os.path.join(obj._directory, cur_ckpoint_file)
+                save_checkpoint(self._train_network, cur_file, obj._config.integrated_save, obj._config.async_save,
+                                obj._append_dict, obj._config.enc_key, obj._config.enc_mode)
+                raise e
+        else:
+            func(self, *args, **kwargs)
+    return wrapper
+
+
 class Model:
     """
     High-Level API for training or inference.
 
-    `Model` groups layers into an object with training and inference features.
+    `Model` groups layers into an object with training and inference features based on the arguments.
 
     Args:
         network (Cell): A training or testing network.
-        loss_fn (Cell): Objective function, if loss_fn is None, the
-                             network should contain the logic of loss and grads calculation,
-                             and parallel if needed. Default: None.
-        optimizer (Cell): Optimizer for updating the weights. Default: None.
-        metrics (Union[dict, set]): A Dictionary or a set of metrics to be evaluated by the model during
-                        training and inference. eg: {'accuracy', 'recall'}. Default: None.
+        loss_fn (Cell): Objective function. If `loss_fn` is None, the `network` should contain the calculation of loss
+                        and parallel if needed. Default: None.
+        optimizer (Cell): Optimizer for updating the weights. If `optimizer` is None, the `network` needs to
+                          do backpropagation and update weights. Default value: None.
+        metrics (Union[dict, set]): A Dictionary or a set of metrics for model evaluation.
+                                    eg: {'accuracy', 'recall'}. Default: None.
         eval_network (Cell): Network for evaluation. If not defined, `network` and `loss_fn` would be wrapped as
                              `eval_network` . Default: None.
-        eval_indexes (list): When defining the `eval_network`, if `eval_indexes` is None, all outputs of the
-                             `eval_network` would be passed to metrics, otherwise `eval_indexes` must contain three
-                             elements, including the positions of loss value, predicted value and label. The loss
-                             value would be passed to the `Loss` metric, the predicted value and label would be passed
-                             to other metric. Default: None.
-        amp_level (str): Option for argument `level` in `mindspore.amp.build_train_network` , level for mixed
+        eval_indexes (list): It is used when eval_network is defined. If `eval_indexes` is None by default, all outputs
+                             of the `eval_network` would be passed to metrics. If `eval_indexes` is set, it must contain
+                             three elements: the positions of loss value, predicted value and label in outputs of the
+                             `eval_network`. In this case, the loss value will be passed to the `Loss` metric, the
+                             predicted value and label will be passed to other metrics.
+                             :func: `mindindex.nn.metric.set_indexes` is recommended instead of `eval_indexes`.
+                             Default: None.
+        amp_level (str): Option for argument `level` in :func:`mindspore.build_train_network`, level for mixed
             precision training. Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
 
             - O0: Do not change.
             - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.
-            - O3: Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
-            - auto: Set to level to recommended level in different devices. Set level to O2 on GPU, Set
-              level to O3 Ascend. The recommended level is chosen by the export experience, cannot
-              always general. User should specify the level for special network.
+            - O3: Cast network to float16 and add property `keep_batchnorm_fp32=False` to
+              :func:`mindspore.build_train_network`.
+            - auto: Set level to recommended level in different devices. Set level to O2 on GPU, set
+              level to O3 on Ascend. The recommended level is chosen by the export experience, not applicable to all
+              scenarios. User should specify the level for special network.
 
-            O2 is recommended on GPU, O3 is recommended on Ascend.The more detailed explanation of `amp_level` setting
-            can be found at `mindspore.amp.build_train_network` .
-        boost_level (str): Option for argument `level` in `mindspore.boost` , level for boost mode
+            O2 is recommended on GPU, O3 is recommended on Ascend. The more detailed explanation of `amp_level` setting
+            can be found at `mindspore.build_train_network`.
+        boost_level (str): Option for argument `level` in `mindspore.boost`, level for boost mode
             training. Supports ["O0", "O1", "O2"]. Default: "O0".
 
             - O0: Do not change.
@@ -97,7 +156,9 @@ class Model:
               the accuracy is the same as the original accuracy.
             - O2: Enable the boost mode, the performance is improved by about 30%, and
               the accuracy is reduced by less than 3%.
+
             If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.
+
     Examples:
         >>> from mindspore import Model, nn
         >>>
@@ -157,6 +218,8 @@ class Model:
         self._train_network = self._build_train_network()
         self._build_eval_network(metrics, self._eval_network, eval_indexes)
         self._build_predict_network()
+        self._current_epoch_num = 0
+        self._current_step_num = 0
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -196,7 +259,8 @@ class Model:
         if not hasattr(dataset, '__model_hash__'):
             dataset.__model_hash__ = hash(self)
         if hasattr(dataset, '__model_hash__') and dataset.__model_hash__ != hash(self):
-            raise RuntimeError('The Dataset cannot be bound to different models, please create a new dataset.')
+            raise RuntimeError("The dataset object had been used in other model by model.train(...), "
+                               "please create a new dataset.")
 
     def _build_boost_network(self, kwargs):
         """Build the boost network."""
@@ -443,6 +507,7 @@ class Model:
                 self._eval_network.compile(*inputs)
                 break
 
+    @_save_final_ckpt
     def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
         """
         Training.
@@ -552,6 +617,8 @@ class Model:
             dataset_helper = train_dataset._dataset_helper
         for i in range(epoch):
             cb_params.cur_epoch_num = i + 1
+            self._current_epoch_num = cb_params.cur_epoch_num
+            self._current_step_num = 0
             list_callback.epoch_begin(run_context)
             dataset_helper, train_network = self._exec_preprocess(is_train=True,
                                                                   dataset=train_dataset,
@@ -565,13 +632,14 @@ class Model:
 
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
-                cb_params.train_dataset_element = inputs
-                list_callback.step_begin(run_context)
-                outputs = self._train_network(*inputs)
                 if is_graph:
                     cb_params.cur_step_num += dataset_helper.sink_size()
                 else:
                     cb_params.cur_step_num += 1
+                self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+                cb_params.train_dataset_element = inputs
+                list_callback.step_begin(run_context)
+                outputs = self._train_network(*inputs)
                 cb_params.net_outputs = outputs
                 list_callback.step_end(run_context)
                 if _is_role_pserver():
@@ -613,6 +681,8 @@ class Model:
         should_stop = False
         for i in range(epoch):
             cb_params.cur_epoch_num = i + 1
+            self._current_epoch_num = cb_params.cur_epoch_num
+            self._current_step_num = 0
 
             list_callback.epoch_begin(run_context)
 
@@ -624,6 +694,7 @@ class Model:
                                      "two elements, but got {}, please check the number of elements "
                                      "returned by 'train_dataset'".format(len_element))
                 cb_params.cur_step_num += 1
+                self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
                 cb_params.train_dataset_element = next_element
                 list_callback.step_begin(run_context)
@@ -655,40 +726,46 @@ class Model:
 
     def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
         """
-        Training API where the iteration is controlled by python front-end.
+        Training API.
 
         When setting pynative mode or CPU, the training process will be performed with dataset not sink.
 
         Note:
             If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, the step_end method of the Callback class will be executed when
-            the epoch_end method is called.
+
+            When dataset_sink_mode is True, the `step_end` method of the instance of Callback will be called at the end
+            of epoch.
+
             If dataset_sink_mode is True, dataset will be bound to this model and cannot be used by other models.
+
             If sink_size > 0, each epoch of the dataset can be traversed unlimited times until you get sink_size
             elements of the dataset. The next epoch continues to traverse from the end position of the previous
-            traversal. The interface builds the computational graphs and then executes the computational graphs.
-            However, when the 'model.build' is executed first, it only performs the graphs execution.
+            traversal.
+
+            The interface builds the computational graphs and then executes the computational graphs. However, when
+            the `Model.build` is executed first, it only performs the graphs execution.
 
         Args:
-            epoch (int): Generally, total number of iterations on the data per epoch.
-                         When dataset_sink_mode is set to true and sink_size>0, each epoch sink sink_size
-                         steps on the data instead of total number of iterations.
-            train_dataset (Dataset): A training dataset iterator. If there is no
-                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be
-                                     returned and passed to the network. Otherwise, a tuple (data, label) should
-                                     be returned. The data and label would be passed to the network and loss
-                                     function respectively.
+            epoch (int): Total training epochs. Generally, train network will be trained on complete dataset per epoch.
+                         If `dataset_sink_mode` is set to True and `sink_size` is greater than 0, each epoch will
+                         train `sink_size` steps instead of total steps of dataset.
+            train_dataset (Dataset): A training dataset iterator. If `loss_fn` is defined, the data and label will be
+                                     passed to the `network` and the `loss_fn` respectively, so a tuple (data, label)
+                                     should be returned from dataset. If there is multiple data or labels, set `loss_fn`
+                                     to None and implement calculation of loss in `network`,
+                                     then a tuple (data1, data2, data3, ...) with all data returned from dataset will be
+                                     passed to the `network`.
             callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
                                                             which should be executed while training.
                                                             Default: None.
             dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink. Default: True.
-            sink_size (int): Control the amount of data in each sink.
+            sink_size (int): Control the amount of data in each sink. `sink_size` is invalid if `dataset_sink_mode`
+                             is False.
                              If sink_size = -1, sink the complete dataset for each epoch.
                              If sink_size > 0, sink sink_size data for each epoch.
-                             If dataset_sink_mode is False, set sink_size as invalid.
                              Default: -1.
 
         Examples:
@@ -730,26 +807,34 @@ class Model:
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
 
-    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1):
+    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None):
         """
         Build computational graphs and data graphs with the sink mode.
 
         .. warning::
-            This is an experimental prototype that is subject to change and/or deletion.
+            This is an experimental prototype that is subject to change or deletion.
 
         Note:
-            Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.
-            The interface builds the computational graphs, when the interface is executed first,
-            'model.train' only performs the graphs execution.
+            The interface builds the computational graphs, when the interface is executed first, 'Model.train' only
+            performs the graphs execution. Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.
             It only supports dataset sink mode.
 
         Args:
             train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
-                                     initialized. Default: None.
+                                     built. Default: None.
             valid_dataset (Dataset): An evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
-                                     will be initialized, and `metrics` in `Model` can not be None. Default: None.
+                                     will be built, and `metrics` in `Model` can not be None. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
             epoch (int): Control the training epochs. Default: 1.
+            jit_config (Union[str, str]): Control the jit config.
+                                          By default, if set to None, the graph will compile as the default behavior.
+                                          You can customize the compile config with a dictionary.
+                                          For example, you can set {'jit_level': 'o0'} to control the jit level.
+                                          The data that supports control is shown below. Default: None.
+
+                                          - jit_level (string): Control the graph compile optimize level.
+                                            Optional: o0/o1. Default: o1. If set to o0, the graph compiling will pass
+                                            the combine like graph phase.
 
         Examples:
             >>> from mindspore import Model, nn, FixedLossScaleManager
@@ -765,6 +850,8 @@ class Model:
             >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
         """
+        if jit_config is not None:
+            _cell_graph_executor.set_jit_config(jit_config)
         self._init(train_dataset, valid_dataset, sink_size, epoch)
 
     def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
@@ -841,21 +928,24 @@ class Model:
 
     def eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True):
         """
-        Evaluation API where the iteration is controlled by python front-end.
+        Evaluation API.
 
         Configure to pynative mode or CPU, the evaluating process will be performed with dataset non-sink mode.
 
         Note:
             If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            When dataset_sink_mode is True, the step_end method of the Callback class will be executed when
-            the epoch_end method is called.
+
             If dataset_sink_mode is True, dataset will be bound to this model and cannot be used by other models.
+
+            The interface builds the computational graphs and then executes the computational graphs. However, when
+            the `Model.build` is executed first, it only performs the graphs execution.
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model.
-            callbacks (Optional[list(Callback)]): List of callback objects which should be executed
-                while training. Default: None.
+            callbacks (Optional[list(Callback), Callback]): List of callback objects or callback object,
+                                                            which should be executed while evaluation.
+                                                            Default: None.
             dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
                 Default: True.
 
@@ -915,11 +1005,6 @@ class Model:
         """
         Generate output predictions for the input samples.
 
-        Data could be a single tensor, a list of tensor, or a tuple of tensor.
-
-        Note:
-            This is a pre-compile function. The arguments should be the same as model.predict() function.
-
         Args:
             predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
@@ -974,7 +1059,7 @@ class Model:
 
     def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
         """
-        Generate parameter layout for the train network in auto or semi auto parallel mode.
+        Generate parameter layout for the train network in 'AUTO_PARALLEL' or 'SEMI_AUTO_PARALLEL' mode.
         Only dataset sink mode is supported for now.
 
         .. warning::
@@ -1040,7 +1125,7 @@ class Model:
 
     def infer_predict_layout(self, *predict_data):
         """
-        Generate parameter layout for the predict network in auto or semi auto parallel mode.
+        Generate parameter layout for the predict network in 'AUTO_PARALLEL' or 'SEMI_AUTO_PARALLEL' mode.
 
         Data could be a single tensor or multiple tensors.
 
@@ -1055,7 +1140,7 @@ class Model:
             Using as one of input parameters of load_distributed_checkpoint, always.
 
         Raises:
-            RuntimeError: If get_context is not GRAPH_MODE.
+            RuntimeError: If not in GRAPH_MODE.
 
         Examples:
             >>> # This example should be run with multiple devices. Refer to the tutorial > Distributed Training on
@@ -1097,17 +1182,32 @@ class Model:
 
     @property
     def train_network(self):
-        """Get the model's train_network."""
+        """
+        Get the model's train network.
+
+        Returns:
+            Object, the instance of train network.
+        """
         return self._train_network
 
     @property
     def predict_network(self):
-        """Get the model's predict_network."""
+        """
+        Get the model's predict network.
+
+        Returns:
+            Object, the instance of predict network.
+        """
         return self._predict_network
 
     @property
     def eval_network(self):
-        """Get the model's eval_network."""
+        """
+        Get the model's eval network.
+
+        Returns:
+            Object, the instance of evaluate network.
+        """
         return self._eval_network
 
 

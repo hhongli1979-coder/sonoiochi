@@ -14,7 +14,7 @@
 # ============================================================================
 """
 Parallel Loss for the Parallel Training
-This is an experimental interface that is subject to change and/or deletion.
+This is an experimental interface that is subject to change or deletion.
 """
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
@@ -66,7 +66,8 @@ class CrossEntropyLoss(Cell):
     def __init__(self, parallel_config=default_dpmp_config):
         super(CrossEntropyLoss, self).__init__()
         if not isinstance(parallel_config, OpParallelConfig):
-            raise TypeError("Input args parallel_config must be the type OpParallelConfig.")
+            raise TypeError("The type of parameter 'parallel_config' must be OpParallelConfig, "
+                            "but got the type: {}.".format(type(parallel_config)))
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel
         self.sum = P.ReduceSum().shard(((dp, mp),))

@@ -45,6 +45,8 @@
 #define C64NUM 64
 #define TILE_NUM 8
 
+#define FP16_DATA_TYPE_LEN 2
+
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
 #define MSCEIL(x) (int)((x) + (((x) - (int)(x)) > 0 ? 1 : 0))
@@ -81,6 +83,7 @@
 #define FIFTH_INPUT 4
 #define SIXTH_INPUT 5
 
+#define DIMENSION_0D 0
 #define DIMENSION_1D 1
 #define DIMENSION_2D 2
 #define DIMENSION_3D 3
@@ -108,6 +111,7 @@
 #define kDefaulLiteMaxSpinCount 300000
 #define kDefaulLiteMinSpinCount 1
 #define kDefaulLiteIosSpinCount 1
+#define DEFAULT_GROUP_NAME_LEN 101
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)

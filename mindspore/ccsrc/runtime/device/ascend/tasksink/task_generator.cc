@@ -278,7 +278,7 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
 
 #ifndef ENABLE_SECURITY
   ProfilingUtils::SetGraphKernelName(graph_id, kernel_name_list);
-  if (ProfilingManager::GetInstance().IsProfiling()) {
+  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     ProfilingUtils::SetGraphProfilingCNode(graph_id, profiling_cnode_list);
   }
 #endif
@@ -325,7 +325,7 @@ void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
-                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+                  << "please recompile the source codes with '-D on' option.";
 }
 void TaskGenerator::DumpTaskInfo(const string &real_filename,
                                  const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
@@ -335,7 +335,7 @@ void TaskGenerator::DumpTaskInfo(const string &real_filename,
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
-                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+                  << "please recompile the source codes with '-D on' option.";
 }
 #endif
 

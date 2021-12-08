@@ -27,6 +27,7 @@
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/profile.h"
 #if !defined(_WIN32) && !defined(_WIN64)
 #include "utils/signal_util.h"
 #endif
@@ -214,6 +215,11 @@ void GraphScheduler::Clear() {
   ClearAllActors();
 }
 
+void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  control_node_scheduler_.ClearActorData(actor_set->control_actors_.get());
+}
+
 using DataArrowLinkFunc = void (GraphScheduler::*)(AbstractActor *const, AbstractActor *const, const KernelWithIndex &,
                                                    const KernelWithIndex &, const KernelGraphPtr &);
 static std::map<KernelTransformType, DataArrowLinkFunc> kKernelTypeToLinkFunc;
@@ -335,7 +341,8 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   }
 }
 
-void GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
+void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceContext *> &device_contexts,
+                         const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const std::vector<TensorPtr> &input_tensors_with_value_node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
@@ -357,17 +364,26 @@ void GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
   }
 
   // Trigger data prepare actor running.
-  Async(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors, &op_context);
+  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
+  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
+  MS_EXCEPTION_IF_NULL(thread_pool);
+  if (actor_set->is_multi_thread_execution_) {
+    thread_pool->SetSpinCountMaxValue();
+  }
+  ActorDispatcher::is_multi_thread_execution(actor_set->is_multi_thread_execution_);
+  double start_time = GetTime();
+  ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
+                        &op_context);
 
   // Get the run result.
   auto result_future = result[0].GetFuture();
   result_future.Wait();
   MsException::Instance().CheckException();
+  thread_pool->SetSpinCountMinValue();
   if (!result_future.IsOK()) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
 #endif
-
     // When temporary variable 'op_context' has beed set failed status, the main thread need wait other threads until
     // they finish respective task, otherwise segmentation fault will happen when these task access 'op_context',
     // because it has been destroyed.
@@ -376,8 +392,76 @@ void GraphScheduler::Run(const ActorSet *actor_set, const std::vector<std::vecto
     std::condition_variable thread_blocker;
     const int64_t kTimeToWait = 2;
     thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
-
     MS_LOG(EXCEPTION) << op_context.error_info_;
+  }
+
+  // Sync device stream.
+  if (strategy == GraphExecutionStrategy::kPipeline) {
+    std::set<DeviceContext *> sync_stream_device_contexts;
+    for (auto &device_context : device_contexts) {
+      MS_EXCEPTION_IF_NULL(device_context);
+      if ((sync_stream_device_contexts.count(device_context) == 0) && (!device_context->SyncStream())) {
+        MS_LOG(EXCEPTION) << "Sync stream failed:" << device_context->device_context_key().ToString();
+      }
+      (void)sync_stream_device_contexts.insert(device_context);
+    }
+  }
+
+  double end_time = GetTime();
+  const size_t kSecondsToMilliseconds = 1000;
+  SetActorExecutionStrategy(actor_set, strategy, (end_time - start_time) * kSecondsToMilliseconds);
+}
+
+void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
+                                               double execution_time) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(actor_set->loop_count_actor_);
+  ++actor_set->execution_count_;
+  MS_LOG(DEBUG) << "Execution count: " << actor_set->execution_count_ << ", execution time cost: " << execution_time
+                << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
+#if defined(_WIN32) || defined(_WIN64)
+  return;
+#endif
+
+  // The step mode uses the default multi thread.
+  if (strategy == GraphExecutionStrategy::kStep) {
+    return;
+  }
+
+  // The constraint condition of not supporting the single thread execution.
+  if ((actor_set->control_actors_ != nullptr) || (actor_set->copy_actors_.size() > 0) ||
+      (actor_set->super_kernel_actors_.size() > 0) || (actor_set->loop_count_actor_->loop_count() > 1) ||
+      (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
+    return;
+  }
+
+  if ((actor_set->is_multi_thread_execution_) &&
+      (actor_set->execution_count_ >= ActorDispatcher::kMultiThreadExecutionCountBegin) &&
+      (actor_set->execution_count_ <= ActorDispatcher::kMultiThreadExecutionCountEnd)) {
+    actor_set->multi_thread_execution_time_ += execution_time;
+    if (actor_set->execution_count_ == ActorDispatcher::kMultiThreadExecutionCountEnd) {
+      actor_set->multi_thread_execution_time_ /=
+        (ActorDispatcher::kMultiThreadExecutionCountEnd - ActorDispatcher::kMultiThreadExecutionCountBegin + 1);
+      actor_set->is_multi_thread_execution_ = false;
+    }
+    return;
+  }
+
+  if ((!actor_set->is_multi_thread_execution_) &&
+      (actor_set->execution_count_ >= ActorDispatcher::kSingleThreadExecutionCountBegin) &&
+      (actor_set->execution_count_ <= ActorDispatcher::kSingleThreadExecutionCountEnd)) {
+    actor_set->single_thread_execution_time_ += execution_time;
+    if (actor_set->execution_count_ == ActorDispatcher::kSingleThreadExecutionCountEnd) {
+      actor_set->single_thread_execution_time_ /=
+        (ActorDispatcher::kSingleThreadExecutionCountEnd - ActorDispatcher::kSingleThreadExecutionCountBegin + 1);
+      actor_set->is_multi_thread_execution_ =
+        (actor_set->multi_thread_execution_time_ <= actor_set->single_thread_execution_time_) ? true : false;
+      MS_LOG(INFO) << "Multi thread execution time cost: " << actor_set->multi_thread_execution_time_
+                   << " ms, single thread execution time cost: " << actor_set->single_thread_execution_time_
+                   << " ms, decide to use multi thread execution or not: " << actor_set->is_multi_thread_execution_
+                   << ".";
+    }
+    return;
   }
 }
 
@@ -426,16 +510,13 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
         continue;
       }
 
-      auto kernel_type = KernelTransformType::kUnknown;
-      std::string kernel_name = "";
-      FetchKernelTransformTypeAndName(output_kernel, graph, graph_compiler_info, &kernel_type, &kernel_name);
-      if (kernel_name == "") {
+      auto kernel_type = FetchKernelTransformType(output_kernel, graph, graph_compiler_info.origin_parameters_order_);
+      auto output_actor = FetchActor(kernel_type, graph_compiler_info.name_, output_kernel, graph);
+      if (output_actor == nullptr) {
         MS_LOG(INFO) << "The graph " << graph->graph_id() << " output node:" << output_kernel->fullname_with_scope()
                      << " with index:" << output_with_index.second
                      << " is not actor, and the kernel type is:" << kernel_type;
       }
-
-      auto output_actor = dynamic_cast<AbstractActor *>(FetchActor(kernel_name));
       auto output_actor_name = (output_actor != nullptr) ? output_actor->GetAID().Name() : "";
       (void)graph_output_to_actor_.emplace(origin_output_with_index, GraphOutputPair(output_actor, output_with_index));
       MS_LOG(INFO) << "Cache the graph " << graph->graph_id() << " output node:" << output_kernel->fullname_with_scope()
@@ -448,26 +529,30 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
 
 void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
-  std::vector<KernelActor *> auto_monad_actors;
+  std::vector<AbstractActor *> auto_monad_actors;
   std::vector<CNodePtr> communication_nodes;
 
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
+    if (graph->execution_order().empty()) {
+      MS_LOG(INFO) << "The graph " << graph->graph_id() << " is an empty graph and skips linking.";
+      continue;
+    }
     if (graph->is_executing_sink()) {
-      LinkDataArrowInSinkMode(graph, graph_compiler_info);
+      LinkDataArrowInSinkMode(graph, graph_compiler_info, &auto_monad_actors);
     } else {
       LinkDataArrowInNonSinkMode(graph, graph_compiler_info, &auto_monad_actors, &communication_nodes);
     }
   }
+
+  LinkGlobalControlArrow(actor_set, communication_nodes, auto_monad_actors, graph_compiler_info);
+  LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
 
   // Link the arrow in the control flow scene.
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline &&
       graph_compiler_info.control_node_parser_ != nullptr && graph_compiler_info.control_node_parser_->IsInited()) {
     control_node_scheduler_.Link(actor_set, graph_compiler_info);
   }
-
-  LinkGlobalControlArrow(actor_set, communication_nodes, auto_monad_actors, graph_compiler_info);
-  LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -475,7 +560,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
   std::vector<DataSourceActorPtr> data_source_actors;
   HostQueueDSActorPtr host_queue_ds_actor = nullptr;
   size_t data_node_position = 0;
-  std::unordered_map<AnfNodePtr, size_t> front_node_position_temp_map;
+  mindspore::HashMap<AnfNodePtr, size_t> front_node_position_temp_map;
 
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
@@ -483,13 +568,21 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     MS_EXCEPTION_IF_NULL(graph);
     // Build host queue data source actor.
     const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
+    const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
 
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
 
-      if (IsHostQueueDSActor(input_node, graph, graph_compiler_info.origin_parameters_order_,
-                             graph_compiler_info.strategy_)) {
+      if (IsHostQueueDSActor(input_node, graph, root_parameters, graph_compiler_info.strategy_)) {
+        // In control flow, parameters from subgraph need not init in data source actor.
+        if (graph_compiler_info.control_node_parser_->IsInited()) {
+          auto node_with_index = graph->GetElementInTupleBackendFrontIndexMap(input_node);
+          if (node_with_index.first != nullptr && node_with_index.first->isa<Parameter>() &&
+              find(root_parameters.begin(), root_parameters.end(), node_with_index.first) == root_parameters.end())
+            continue;
+        }
+
         if (host_queue_ds_actor == nullptr) {
           auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
           MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
@@ -549,7 +642,8 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     if (IsPersistentDeviceTensor(parameter)) {
       continue;
     }
-    auto backend_iter = front_to_backend_parameter.find(parameter);
+
+    auto backend_iter = front_to_backend_parameter.find({parameter, 0});
     if (backend_iter == front_to_backend_parameter.end() || backend_iter->second.empty()) {
       MS_LOG(EXCEPTION) << "Cannot find backend node for front node:" << AnfAlgo::GetNodeDebugString(parameter);
     }
@@ -563,18 +657,17 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
       (void)data_source_actors.emplace_back(host_queue_ds_actor);
     }
 
-    if (host_queue_ds_actor->data_node_position_map_.find(parameter) !=
-        host_queue_ds_actor->data_node_position_map_.end()) {
+    auto &node_map = host_queue_ds_actor->data_node_position_map_;
+    if (node_map.find(parameter) != node_map.end()) {
       continue;
     }
-
     const auto &backend_node = backend_iter->second.begin()->first;
     auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
     if (iter != host_queue_ds_actor->data_nodes_.end()) {
-      (void)host_queue_ds_actor->data_node_position_map_.emplace(parameter,
-                                                                 iter - host_queue_ds_actor->data_nodes_.begin());
+      (void)node_map.emplace(parameter, iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
-      (void)host_queue_ds_actor->data_node_position_map_.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
+      (void)node_map.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
+      (void)node_map.emplace(backend_iter->second.begin()->first, host_queue_ds_actor->data_nodes_.size());
       (void)host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.begin()->first);
       (void)host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.begin()->second);
     }
@@ -624,6 +717,11 @@ std::vector<SuperKernelActorPtr> GraphScheduler::BuildSuperKernelActor(const Gra
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
     if (!graph->is_executing_sink()) {
+      continue;
+    }
+
+    if (graph->execution_order().empty()) {
+      MS_LOG(INFO) << "The graph " << graph->graph_id() << " is an empty graph and skips building.";
       continue;
     }
 
@@ -749,30 +847,21 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
     }
 
     if ((kernel_actor->input_datas_num_ == 0) && (kernel_actor->input_controls_num_ == 0)) {
-      // Check whether the kernel actor belongs to the root graph.
-      // In general, all no input nodes belong to the root funcgraph, and the corresponding gather actor should be
-      // empty. In control flow, the control arrow of the no input node in the sub funcgraph should be sent by the
-      // gather actor and should not be placed in the no input list.
-      MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
-      const auto &graph = kernel_actor->kernel_->func_graph();
-      if (graph != nullptr) {
-        const auto &kernel_graph = dynamic_cast<KernelGraph *>(graph.get());
-        MS_EXCEPTION_IF_NULL(kernel_graph);
-        const auto func_graph = kernel_graph->GetFuncGraph();
-        if (func_graph != nullptr && FetchActor(func_graph->ToString()) != nullptr) {
-          continue;
-        }
-      }
-
       (void)no_input_kernel_actors.emplace_back(kernel_actor);
     }
   }
   return no_input_kernel_actors;
 }
 
-void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph,
-                                             const GraphCompilerInfo &graph_compiler_info) {
+void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
+                                             std::vector<AbstractActor *> *const auto_monad_actors) {
   MS_EXCEPTION_IF_NULL(graph);
+  // The data arrow linking is taken over by the control flow.
+  if (graph_compiler_info.control_node_parser_ != nullptr &&
+      graph_compiler_info.control_node_parser_->IsControlFlowDataArrow(graph, nullptr)) {
+    return;
+  }
+
   auto to_actor_name = graph->ToString() + "_SuperKernelActor";
   auto to_actor = dynamic_cast<SuperKernelActor *>(FetchActor(to_actor_name));
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -781,35 +870,31 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph,
   for (size_t node_index = 0; node_index < input_nodes.size(); ++node_index) {
     auto &input_node = input_nodes[node_index];
     MS_EXCEPTION_IF_NULL(input_node);
-    UpdateRefCount(input_node, 0, true);
-
-    auto kernel_type = KernelTransformType::kUnknown;
-    std::string kernel_name = "";
-    FetchKernelTransformTypeAndName(input_node, graph, graph_compiler_info, &kernel_type, &kernel_name);
-    if (kernel_type == KernelTransformType::kDeviceTensorStore) {
-      continue;
+    if (HasAbstractMonad(input_node)) {
+      MS_LOG(INFO) << "The graph:" << graph->graph_id()
+                   << " has abstract monad input node:" << input_node->DebugString() << ", input index:" << node_index;
+      LinkControlArrowByAutoMonad(to_actor, input_node, graph);
+      (void)auto_monad_actors->emplace_back(to_actor);
+      continue;  // No data arrow for monad input.
     }
 
-    auto from_actor = dynamic_cast<AbstractActor *>(FetchActor(kernel_name));
+    UpdateRefCount(input_node, 0, true);
     KernelWithIndex from_kernel_with_output_idx = std::make_pair(input_node, 0);
     KernelWithIndex to_kernel_with_input_idx = std::make_pair(input_node, node_index);
-    if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {
-      MS_LOG(EXCEPTION) << "Invalid from node:" << input_node->fullname_with_scope() << ", type:" << kernel_type;
-    }
-    (this->*kKernelTypeToLinkFunc[kernel_type])(from_actor, to_actor, from_kernel_with_output_idx,
-                                                to_kernel_with_input_idx, graph);
+    // The gather of linking data arrows of kernel by the different from kernel type.
+    LinkDataArrow(to_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
   }
 }
 
 void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
                                                 const GraphCompilerInfo &graph_compiler_info,
-                                                std::vector<KernelActor *> *const auto_monad_actors,
+                                                std::vector<AbstractActor *> *const auto_monad_actors,
                                                 std::vector<CNodePtr> *const communication_nodes) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(auto_monad_actors);
   MS_EXCEPTION_IF_NULL(communication_nodes);
 
-  const std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {
     prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad};
   auto &execution_order = graph->execution_order();
   // Foreach the execution order to link the actors.
@@ -837,6 +922,11 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
 
       KernelWithIndex from_kernel_with_output_idx = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       KernelWithIndex to_kernel_with_input_idx = std::make_pair(kernel, i);
+      // The data arrow linking is taken over by the control flow.
+      if (graph_compiler_info.control_node_parser_ != nullptr &&
+          graph_compiler_info.control_node_parser_->IsControlFlowDataArrow(graph, from_kernel_with_output_idx.first)) {
+        continue;
+      }
       // The gather of linking data arrows of kernel by the different from kernel type.
       LinkDataArrow(kernel_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
     }
@@ -846,7 +936,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   LinkControlArrowBySendRecvNodes(graph);
 }
 
-void GraphScheduler::LinkDataArrow(KernelActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
+void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
                                    const KernelGraphPtr &graph, const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx) {
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -854,19 +944,18 @@ void GraphScheduler::LinkDataArrow(KernelActor *const to_actor, const GraphCompi
 
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  if (graph_compiler_info.control_node_parser_ != nullptr &&
-      graph_compiler_info.control_node_parser_->IsControlFlowDataArrow(graph, from_kernel)) {
+  auto kernel_type = FetchKernelTransformType(from_kernel, graph, graph_compiler_info.origin_parameters_order_,
+                                              graph_compiler_info.strategy_);
+  auto from_actor = FetchActor(kernel_type, graph_compiler_info.name_, from_kernel, graph);
+
+  if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {
+    if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
+      MS_LOG(WARNING) << "Invalid from node:" << from_kernel->fullname_with_scope() << ", type:" << kernel_type;
+    }
     return;
   }
-
-  auto kernel_type = KernelTransformType::kUnknown;
-  std::string kernel_name = "";
-  FetchKernelTransformTypeAndName(from_kernel, graph, graph_compiler_info, &kernel_type, &kernel_name);
-  auto from_actor = dynamic_cast<AbstractActor *>(FetchActor(kernel_name));
-  if (kKernelTypeToLinkFunc.count(kernel_type) > 0) {
-    (this->*kKernelTypeToLinkFunc[kernel_type])(from_actor, to_actor, from_kernel_with_output_idx,
-                                                to_kernel_with_input_idx, graph);
-  }
+  (this->*kKernelTypeToLinkFunc[kernel_type])(from_actor, to_actor, from_kernel_with_output_idx,
+                                              to_kernel_with_input_idx, graph);
 }
 
 void GraphScheduler::LinkDataArrowForDeviceTensorStore(AbstractActor *const, AbstractActor *const to_actor,
@@ -998,8 +1087,7 @@ void GraphScheduler::LinkDataArrowForKernelActor(AbstractActor *const from_actor
                  << ", aggregate input index: " << to_kernel_with_input_idx.second
                  << ", skip node: " << from_kernel->fullname_with_scope()
                  << ", real node: " << real_from_kernel_with_output_idx.first->fullname_with_scope();
-    real_from_actor =
-      dynamic_cast<AbstractActor *>(FetchActor(real_from_kernel_with_output_idx.first->fullname_with_scope()));
+    real_from_actor = FetchActor(real_from_kernel_with_output_idx.first->fullname_with_scope());
     MS_EXCEPTION_IF_NULL(real_from_actor);
   }
 
@@ -1089,7 +1177,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
     return;
   }
 
-  const std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> recursion_prims = {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> recursion_prims = {
     prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad, prim::kPrimMakeTuple};
   // Get the real depend input by monad node which needs to link the control arrow.
   std::vector<AnfNodePtr> real_depend_inputs;
@@ -1120,6 +1208,9 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
       auto front_output_with_index = graph->GetFrontNodeByInternalParameter(real_depend_kernel);
       MS_EXCEPTION_IF_NULL(front_output_with_index.first);
       if (graph_output_to_actor_.count(front_output_with_index) == 0) {
+        if (AnfAlgo::IsCallNode(front_output_with_index.first)) {
+          continue;
+        }
         MS_LOG(EXCEPTION) << "Can't find graph output by front node:" << front_output_with_index.first->DebugString();
       }
       real_depend_kernel = graph_output_to_actor_[front_output_with_index].second.first;
@@ -1128,6 +1219,13 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
                    << real_depend_input_with_idx.first->DebugString()
                    << ", front output node: " << front_output_with_index.first->fullname_with_scope()
                    << ", backend output node: " << real_depend_kernel->fullname_with_scope();
+      auto from_actor = graph_output_to_actor_[front_output_with_index].first;
+      if (from_actor != nullptr) {
+        MS_LOG(INFO) << "Link control arrow by auto monad from actor:  " << from_actor->GetAID().Name()
+                     << ", to actor: " << to_actor->GetAID().Name() << " for the graph: " << graph->graph_id();
+        AddControlArrow(from_actor, to_actor);
+        continue;
+      }
     }
 
     // The monad node and make tuple node need recursion.
@@ -1136,7 +1234,8 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
       continue;
     }
 
-    auto from_actor = dynamic_cast<KernelActor *>(FetchActor(real_depend_kernel->fullname_with_scope()));
+    auto type = FetchKernelTransformType(real_depend_kernel, nullptr);
+    auto from_actor = FetchActor(type, "", real_depend_kernel);
     if (from_actor == nullptr) {
       MS_LOG(DEBUG) << "Link control arrow by auto monad from depend node:" << real_depend_kernel->fullname_with_scope()
                     << " is not actor for the graph: " << graph->graph_id();
@@ -1234,7 +1333,7 @@ void GraphScheduler::LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph
 }
 
 void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set, const std::vector<CNodePtr> &communication_nodes,
-                                            const std::vector<KernelActor *> &auto_monad_actors,
+                                            const std::vector<AbstractActor *> &auto_monad_actors,
                                             const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
 
@@ -1249,7 +1348,8 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set, const std
 
   // Link the control arrows of data prepare actor, which depends on the no input kernel actors.
   if ((graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) || (!IsSingleOpActorSet(actor_set))) {
-    LinkControlArrowForDataPrepareActor(actor_set->data_prepare_actor_.get(), actor_set);
+    LinkControlArrowForDataPrepareActor(actor_set->data_prepare_actor_.get(), actor_set,
+                                        graph_compiler_info.control_node_parser_);
   }
 
   LinkControlArrowForLoopCountActor(actor_set->loop_count_actor_.get(), actor_set,
@@ -1288,9 +1388,11 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
 }
 
 void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_prepare_actor,
-                                                         const ActorSet *actor_set) {
+                                                         const ActorSet *actor_set,
+                                                         const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(data_prepare_actor);
   MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(parser);
 
   // Data prepare actor --> data source actor.
   for (auto &data_source_actor : actor_set->data_source_actors_) {
@@ -1298,10 +1400,13 @@ void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_
     AddControlArrow(data_prepare_actor, data_source_actor.get());
   }
 
-  // Data prepare actor --> no input kernel actor.
-  for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
-    MS_EXCEPTION_IF_NULL(no_input_kernel_actor);
-    AddControlArrow(data_prepare_actor, no_input_kernel_actor.get());
+  // In control flow, control arrow of no input kernel actor needs to be connected to the corresponding entrance actor.
+  if (!parser->IsInited()) {
+    // Data prepare actor --> no input kernel actor.
+    for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {
+      MS_EXCEPTION_IF_NULL(no_input_kernel_actor);
+      AddControlArrow(data_prepare_actor, no_input_kernel_actor.get());
+    }
   }
 
   // Data prepare actor --> loop count actor.
@@ -1327,17 +1432,12 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
       (void)no_output_actors.emplace_back(super_actor.get());
     }
   }
-
-  // In control flow scenario, no output actor needs to be connected to the corresponding exit actor, not loop count.
-  if (!parser->IsInited()) {
-    for (auto &kernel_actor : actor_set->kernel_actors_) {
-      // The no output kernel control side in subgraph needs to be connected to the corresponding output switch actor.
-      if ((kernel_actor->output_data_arrows_.size() == 0) && (kernel_actor->output_control_arrows_.size() == 0)) {
-        (void)no_output_actors.emplace_back(kernel_actor.get());
-      }
+  for (auto &kernel_actor : actor_set->kernel_actors_) {
+    // The no output kernel control side in subgraph needs to be connected to the corresponding output switch actor.
+    if ((kernel_actor->output_data_arrows_.size() == 0) && (kernel_actor->output_control_arrows_.size() == 0)) {
+      (void)no_output_actors.emplace_back(kernel_actor.get());
     }
   }
-
   for (auto &data_actor : actor_set->data_source_actors_) {
     if ((data_actor->output_data_arrows_.size() == 0) && (data_actor->output_control_arrows_.size() == 0)) {
       (void)no_output_actors.emplace_back(data_actor.get());
@@ -1350,8 +1450,11 @@ void GraphScheduler::LinkControlArrowForLoopCountActor(LoopCountActor *loop_coun
   }
 
   // No output actor --> loop count actor.
-  for (auto &no_output_actor : no_output_actors) {
-    AddControlArrow(no_output_actor, loop_count_actor);
+  // In control flow scenario, no output actor needs to be connected to the corresponding exit actor, not loop count.
+  if (!parser->IsInited()) {
+    for (auto &no_output_actor : no_output_actors) {
+      AddControlArrow(no_output_actor, loop_count_actor);
+    }
   }
 
   // Loop count actor --> output actor.
@@ -1414,11 +1517,9 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
         }
 
         // The graph output is from kernel actor or data source actor.
-        auto kernel_type = KernelTransformType::kUnknown;
-        std::string kernel_name = "";
-        FetchKernelTransformTypeAndName(output_with_index.first, graph, graph_compiler_info, &kernel_type,
-                                        &kernel_name);
-        auto from_actor = dynamic_cast<AbstractActor *>(FetchActor(kernel_name));
+        auto kernel_type = FetchKernelTransformType(
+          output_with_index.first, graph, graph_compiler_info.origin_parameters_order_, graph_compiler_info.strategy_);
+        auto from_actor = FetchActor(kernel_type, graph_compiler_info.name_, output_with_index.first, graph);
         if (from_actor == nullptr) {
           continue;
         }
@@ -1438,18 +1539,18 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
   }
 }
 
-void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<KernelActor *> &auto_monad_actors) {
+void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors) {
   const size_t kNeedUpdateDeviceTensorStoreNum = 2;
-  for (auto &kernel_actor : auto_monad_actors) {
-    MS_EXCEPTION_IF_NULL(kernel_actor);
-    for (auto &device_tensor_store_key : kernel_actor->device_tensor_store_keys_) {
+  for (auto &auto_monad_actor : auto_monad_actors) {
+    MS_EXCEPTION_IF_NULL(auto_monad_actor);
+    for (auto &device_tensor_store_key : auto_monad_actor->device_tensor_store_keys_) {
       auto device_tensors = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get());
       if (device_tensors.size() < kNeedUpdateDeviceTensorStoreNum) {
         continue;
       }
 
       // Create the copy actor.
-      std::string name = "copy_from:" + kernel_actor->GetAID().Name() +
+      std::string name = "copy_from:" + auto_monad_actor->GetAID().Name() +
                          "_device_tensor_store:" + device_tensor_store_key.second->fullname_with_scope();
       if (FetchActor(name) != nullptr) {
         continue;
@@ -1461,7 +1562,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
 
       // Set the member of the copy actor.
       (void)copy_actor->device_tensor_store_keys_.emplace_back(0, device_tensor_store_key.second);
-      auto input_device_context = kernel_actor->device_contexts_[0];
+      auto input_device_context = auto_monad_actor->device_contexts_[0];
       (void)copy_actor->device_contexts_.emplace_back(input_device_context);
       auto another_device_tensor = (device_tensors[0]->DeviceType() == input_device_context->GetDeviceAddressType())
                                      ? device_tensors[1]
@@ -1473,17 +1574,17 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ke
       MS_EXCEPTION_IF_NULL(another_device_context);
       (void)copy_actor->device_contexts_.emplace_back(another_device_context);
 
-      MS_LOG(INFO) << "The kernel actor: " << kernel_actor->GetAID().Name()
-                   << "has control arrows number:" << kernel_actor->output_control_arrows_.size();
-      // Link from copy actor to kernel actor users.
-      for (auto &output_contorl : kernel_actor->output_control_arrows_) {
+      MS_LOG(INFO) << "The auto monad actor: " << auto_monad_actor->GetAID().Name()
+                   << "has control arrows number:" << auto_monad_actor->output_control_arrows_.size();
+      // Link from copy actor to auto monad actor users.
+      for (auto &output_contorl : auto_monad_actor->output_control_arrows_) {
         (void)copy_actor->output_control_arrows_.emplace_back(output_contorl);
       }
-      // Move the control arrows from kernel actor to kernel actor users.
-      kernel_actor->output_control_arrows_.clear();
+      // Move the control arrows from auto monad actor to auto monad actor users.
+      auto_monad_actor->output_control_arrows_.clear();
 
-      // Link from kernel actor to copy actor.
-      AddControlArrow(kernel_actor, copy_actor.get());
+      // Link from auto monad actor to copy actor.
+      AddControlArrow(auto_monad_actor, copy_actor.get());
     }
   }
 }
@@ -1534,10 +1635,6 @@ void GraphScheduler::AddResultArrow(AbstractActor *const from_actor, OutputActor
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The output actor need use the relevant information of node to create output tensor.
   device_tensor->SetNodeIndex(from_kernel, from_output_index);
-
-  if (from_actor->type_ == KernelTransformType::kSuperKernelActor) {
-    (void)to_actor->output_address_persisted_nodes_.insert(from_kernel);
-  }
 
   // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
   UpdateRefCount(device_tensor.get(), true);
@@ -1622,6 +1719,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       }
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
       const auto &front_node = FetchFrontNodeByBackendNode(value_node, graph);
+      device_tensor->SetNodeIndex(value_node, 0);
       AddDeviceTensorStore(front_node.get(), device_tensor);
     }
 
@@ -1648,6 +1746,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       if (IsPersistentDeviceTensor(input_node)) {
+        device_tensor->SetNodeIndex(input_node, 0);
         AddDeviceTensorStore(front_node.get(), device_tensor);
       }
 
@@ -1661,57 +1760,10 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
                      << ", type:" << device_context->GetDeviceAddressType();
         auto other_type_device_tensor = device_context->CreateDeviceAddress(
           nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id());
+        other_type_device_tensor->SetNodeIndex(input_node, 0);
         AddDeviceTensorStore(front_node.get(), other_type_device_tensor);
       }
     }
-  }
-
-  // In control flow, there may be some value nodes that is not in the kernel graph and needs to be placed
-  // in the tensor store separately.
-  for (const auto &value_node : graph_compiler_info.control_node_parser_->front_value_nodes_) {
-    MS_EXCEPTION_IF_NULL(value_node.first);
-    auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node.first, 0, false);
-    AddDeviceTensorStore(value_node.first.get(), device_tensor);
-  }
-}
-
-void GraphScheduler::FetchKernelTransformTypeAndName(const AnfNodePtr &node, const KernelGraphPtr &graph,
-                                                     const GraphCompilerInfo &graph_compiler_info,
-                                                     KernelTransformType *const kernel_type,
-                                                     std::string *const kernel_name) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(kernel_type);
-  MS_EXCEPTION_IF_NULL(kernel_name);
-  // In sink mode, the data exchange between child graphs is expressed as parameters. These parameters are stored
-  // in the graph and should be obtained from the super kernel actor.
-  if (graph->is_executing_sink() && ((node == nullptr) || node->isa<CNode>() || graph->IsChildGraphResult(node))) {
-    *kernel_type = KernelTransformType::kSuperKernelActor;
-    *kernel_name = graph->ToString() + "_SuperKernelActor";
-    return;
-  }
-
-  MS_EXCEPTION_IF_NULL(node);
-  if (IsDeviceQueueDSActor(node, graph_compiler_info.strategy_)) {
-    *kernel_type = KernelTransformType::kDeviceDataSourceActor;
-    *kernel_name = graph_compiler_info.name_ + "_DeviceDSActor" + "_" + std::to_string(graph->graph_id());
-  } else if (IsHostQueueDSActor(node, graph, graph_compiler_info.origin_parameters_order_,
-                                graph_compiler_info.strategy_)) {
-    *kernel_type = KernelTransformType::kHostDataSourceActor;
-    *kernel_name = graph_compiler_info.name_ + "_HostDSActor";
-  } else if (IsKernelActor(node, graph_compiler_info.strategy_)) {
-    *kernel_type = KernelTransformType::kKernelActor;
-    *kernel_name = node->fullname_with_scope();
-  } else if (IsInternalParameter(node, graph)) {
-    *kernel_type = KernelTransformType::kInternalParameter;
-    *kernel_name = "";
-  } else if (IsPersistentDeviceTensor(node)) {
-    *kernel_type = KernelTransformType::kDeviceTensorStore;
-    *kernel_name = "";
-  } else {
-    // May exist the from kernel that no need link in the pynative mode.
-    MS_LOG(DEBUG) << "Invalid from kernel: " << node->DebugString();
-    *kernel_type = KernelTransformType::kUnknown;
-    *kernel_name = "";
   }
 }
 
@@ -1736,7 +1788,11 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   DumpDSActors(actor_set->data_source_actors_, ofs);
   DumpKernelActors(actor_set->kernel_actors_, ofs);
   DumpSuperKernelActors(actor_set->super_kernel_actors_, ofs);
-  DumpNoInputKernelActors(actor_set->no_input_kernel_actors_, ofs);
+  // The on input kernel actors are taken over by control actor in the control flow scene.
+  if ((graph_compiler_info.control_node_parser_ == nullptr) ||
+      (!graph_compiler_info.control_node_parser_->IsInited())) {
+    DumpNoInputKernelActors(actor_set->no_input_kernel_actors_, ofs);
+  }
   DumpCopyActors(actor_set->copy_actors_, ofs);
   DumpLoopCountActor(actor_set->loop_count_actor_, ofs);
   DumpOutputActor(actor_set->output_actor_, ofs);
@@ -1766,7 +1822,8 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
         MS_EXCEPTION_IF_NULL(device_tensor);
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
             << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
-            << "\tdevice_type:" << device_tensor->DeviceType() << "\n ";
+            << "\tdevice_type:" << device_tensor->DeviceType()
+            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
       }
     }
 
@@ -1789,7 +1846,8 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
         MS_EXCEPTION_IF_NULL(device_tensor);
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
             << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
-            << "\tdevice_type:" << device_tensor->DeviceType() << "\n ";
+            << "\tdevice_type:" << device_tensor->DeviceType()
+            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
       }
     }
     ofs << "\n";

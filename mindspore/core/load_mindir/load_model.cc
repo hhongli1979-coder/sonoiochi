@@ -123,8 +123,8 @@ bool MindIRLoader::ParseGraphProto(mind_ir::GraphProto *graph, const std::string
   return true;
 }
 
-std::vector<std::shared_ptr<FuncGraph>> MindIRLoader::LoadMindIRs(std::vector<std::string> file_names) {
-  std::vector<std::shared_ptr<FuncGraph>> funcgraph_vec;
+std::vector<FuncGraphPtr> MindIRLoader::LoadMindIRs(std::vector<std::string> file_names) {
+  std::vector<FuncGraphPtr> funcgraph_vec;
   MS_LOG(DEBUG) << "Load multiple MindIR files.";
   for (const auto &file_name : file_names) {
     MS_LOG(DEBUG) << "Load " << file_name;
@@ -133,7 +133,24 @@ std::vector<std::shared_ptr<FuncGraph>> MindIRLoader::LoadMindIRs(std::vector<st
   return funcgraph_vec;
 }
 
-std::shared_ptr<FuncGraph> MindIRLoader::LoadMindIR(const std::string &file_name) {
+FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size) {
+  /* mindir -> func_graph
+   * only support lite */
+  mind_ir::ModelProto model;
+  auto ret = model.ParseFromArray(buffer, size);
+  if (!ret) {
+    MS_LOG(ERROR) << "ParseFromArray failed.";
+    return nullptr;
+  }
+
+  MSANFModelParser model_parser;
+  model_parser.SetLite();
+  FuncGraphPtr func_graph = model_parser.Parse(model);
+
+  return func_graph;
+}
+
+FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name) {
   if (file_name.length() > PATH_MAX) {
     MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
     return nullptr;
@@ -212,7 +229,10 @@ std::shared_ptr<FuncGraph> MindIRLoader::LoadMindIR(const std::string &file_name
   if (is_lite_) {
     model_parser.SetLite();
   }
-  FuncGraphPtr dstgraph_ptr = model_parser.Parse(origin_model);
+  FuncGraphPtr dstgraph_ptr = model_parser.Parse(origin_model, weights_value_map_);
+  if (need_layout_) {
+    layout_map_ = model_parser.ParseLayout(origin_model);
+  }
   return dstgraph_ptr;
 }
 
@@ -288,7 +308,7 @@ std::string LoadPreprocess(const std::string &file_name) {
   return origin_model.preprocessor();
 }
 
-std::shared_ptr<FuncGraph> ConvertStreamToFuncGraph(const char *buf, const size_t buf_size, bool is_lite) {
+FuncGraphPtr ConvertStreamToFuncGraph(const char *buf, const size_t buf_size, bool is_lite) {
   MS_EXCEPTION_IF_NULL(buf);
   std::string str(buf, buf_size);
   mind_ir::ModelProto model_;

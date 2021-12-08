@@ -80,8 +80,8 @@ bool BpropMindirDirExists() {
 }
 
 // Get the serializable bprop list from the module mindspore.ops.bprop_mindir in python.
-std::unordered_set<std::string> GetSerializableBpropList() {
-  std::unordered_set<std::string> serializable_bprop_list;
+mindspore::HashSet<std::string> GetSerializableBpropList() {
+  mindspore::HashSet<std::string> serializable_bprop_list;
   if (!BpropMindirDirExists()) {
     return serializable_bprop_list;
   }
@@ -93,26 +93,30 @@ std::unordered_set<std::string> GetSerializableBpropList() {
   }
 
   auto ops_list = serializable_bprop_ops_attr.cast<py::list>();
-  for (size_t i = 0; i < ops_list.size(); ++i) {
-    auto prim_adapter = ops_list[i].cast<PrimitivePyAdapterPtr>();
-    if (prim_adapter == nullptr) {
-      MS_LOG(EXCEPTION) << "The python obj in serializable bprop list should be a Primitive, but it is "
-                        << py::str(ops_list[i]);
+  for (auto op : ops_list) {
+    if (py::isinstance<py::str>(op)) {
+      serializable_bprop_list.insert(op.cast<std::string>());
+      continue;
     }
-    serializable_bprop_list.insert(prim_adapter->name());
+    py::object prim_name = op.attr("__name__");
+    if (!py::isinstance<py::str>(prim_name)) {
+      MS_LOG(WARNING) << "The name of obj " << py::str(op) << " to be exported to mindir should be a string";
+      continue;
+    }
+    serializable_bprop_list.insert(prim_name.cast<std::string>());
   }
   return serializable_bprop_list;
 }
 
 bool IsSerializableBprop(const std::string &prim_name) {
-  static std::unordered_set<std::string> serializable_bprop_list = GetSerializableBpropList();
+  static mindspore::HashSet<std::string> serializable_bprop_list = GetSerializableBpropList();
   return std::any_of(serializable_bprop_list.begin(), serializable_bprop_list.end(),
                      [&prim_name](const std::string &serializable_bprop_prim_name) {
                        return prim_name == serializable_bprop_prim_name;
                      });
 }
 
-void GetFilesHash(const std::string &dir, std::unordered_map<std::string, std::string> *bprop_hash_to_file) {
+void GetFilesHash(const std::string &dir, mindspore::HashMap<std::string, std::string> *bprop_hash_to_file) {
   if (dir.empty()) {
     MS_LOG(ERROR) << "The directory path is empty.";
     return;
@@ -139,13 +143,13 @@ void GetFilesHash(const std::string &dir, std::unordered_map<std::string, std::s
       continue;
     }
     auto real_path = std::string(dir) + "/" + filename->d_name;
-    bprop_hash_to_file->insert(std::make_pair(system::sha256::GetHashFromFile(real_path), real_path));
+    (void)bprop_hash_to_file->emplace(system::sha256::GetHashFromFile(real_path), real_path);
   }
   closedir(open_dir);
 }
 
-std::unordered_map<std::string, std::string> GetAllBpropFileHash() {
-  std::unordered_map<std::string, std::string> bprop_hash_to_file;
+mindspore::HashMap<std::string, std::string> GetAllBpropFileHash() {
+  mindspore::HashMap<std::string, std::string> bprop_hash_to_file;
   auto bprop_dir = GetBpropDir();
   auto realpath = FileUtils::GetRealPath(common::SafeCStr(bprop_dir));
   if (!realpath.has_value()) {
@@ -185,20 +189,23 @@ FuncGraphPtr ImportBpropFromMindIR(const PrimitivePtr &prim) {
   }
   MindIRLoader mindir_loader;
   auto bprop_fg = mindir_loader.LoadMindIR(bprop_mindir_realpath.value());
+  if (bprop_fg == nullptr) {
+    MS_LOG(WARNING) << "Failed to load the bprop mindir " << bprop_mindir_realpath.value();
+    return nullptr;
+  }
   if (!CheckBpropHash(bprop_fg->bprop_hash())) {
     MS_LOG(EXCEPTION) << "The bprop mindir files are not up to date.";
   }
   return bprop_fg;
 }
 
-void ExportBpropToMindIR(const PrimitivePtr &prim, const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(prim);
+void ExportBpropToMindIR(const std::string &prim_name, const FuncGraphPtr &func_graph) {
   std::string bprop_dir = GetBpropDir();
   auto bprop_mindir_path = bprop_dir + kBpropMindIRDir;
   std::optional<std::string> bprop_mindir_realpath =
-    Common::CreatePrefixPath(bprop_mindir_path + prim->name() + kBpropMindIRSuffix, true);
+    Common::CreatePrefixPath(bprop_mindir_path + prim_name + kBpropMindIRSuffix, true);
   if (!bprop_mindir_realpath.has_value()) {
-    MS_LOG(ERROR) << "Failed to get the realpath of bprop mindir: " << bprop_mindir_path << prim->name()
+    MS_LOG(ERROR) << "Failed to get the realpath of bprop mindir: " << bprop_mindir_path << prim_name
                   << kBpropMindIRSuffix;
     return;
   }
@@ -207,14 +214,14 @@ void ExportBpropToMindIR(const PrimitivePtr &prim, const FuncGraphPtr &func_grap
     MS_LOG(ERROR) << "Open cache file '" << bprop_mindir_realpath.value() << "' failed!" << ErrnoToString(errno);
     return;
   }
-  ModelProtoPtr fg_model = GetBinaryProto(func_graph, false);
+  ModelProtoPtr fg_model = GetBinaryProto(func_graph);
   if (fg_model == nullptr) {
     MS_LOG(ERROR) << "Get binary proto for graph " << func_graph->ToString() << " failed.";
     fout.close();
     return;
   }
   if (!fg_model->SerializeToOstream(&fout)) {
-    MS_LOG(ERROR) << "Failed to cache the bprop of op \"" << prim->name() << "\" to file \""
+    MS_LOG(ERROR) << "Failed to cache the bprop of op \"" << prim_name << "\" to file \""
                   << bprop_mindir_realpath.value() << "\".";
     fout.close();
     return;
@@ -228,7 +235,7 @@ AnfNodePtr GetPythonOps(const FuncGraphPtr &fg, const AnfNodePtr &origin_node, c
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(prim);
   // DoSignaturePrimitive to the pair of primitive name and module name.
-  static std::unordered_map<std::string, std::pair<std::string, std::string>> python_ops{
+  static mindspore::HashMap<std::string, std::pair<std::string, std::string>> python_ops{
     {"S-Prim-zeros_like_leaf", {"zeros_like", ""}},
     {"S-Prim-getitem", {"getitem", "mindspore.ops.composite.multitype_ops.getitem_impl"}}};
   auto iter = python_ops.find(prim->name());
@@ -286,45 +293,62 @@ std::string GetBpropFileHash(const py::function &fn) {
   }
   return "";
 }
+
+bool NeedExportBpropMindIR(const std::string &prim_name, const std::string &current_hash) {
+  static std::string bprop_mindir_path = GetBpropDir() + kBpropMindIRDir;
+  std::optional<std::string> bprop_mindir_realpath =
+    FileUtils::GetRealPath(common::SafeCStr(bprop_mindir_path + prim_name + kBpropMindIRSuffix));
+  bool bprop_cache_file_exists = bprop_mindir_realpath.has_value() && Common::FileExists(bprop_mindir_realpath.value());
+  if (!bprop_cache_file_exists) {
+    return true;
+  }
+  MindIRLoader mindir_loader;
+  auto bprop_fg = mindir_loader.LoadMindIR(bprop_mindir_realpath.value());
+  if (bprop_fg == nullptr) {
+    MS_LOG(WARNING) << "Failed to load the bprop mindir " << bprop_mindir_realpath.value();
+    return true;
+  }
+  return bprop_fg->bprop_hash() != current_hash;
+}
 #endif
 }  // namespace
 
 #ifndef _WIN32
-// Given a python primitive, export a mindir file from the bprop defined in python.
+// Given a python primitive or string, export a mindir file from the bprop defined in python.
 void KPrim::ExportBpropMindir(const py::object &obj) {
-  auto prim_adapter = obj.cast<PrimitivePyAdapterPtr>();
-  if (prim_adapter == nullptr) {
-    MS_LOG(EXCEPTION) << "The python obj to be exported to bprop mindir should be a Primitive, but it is "
-                      << py::str(obj);
+  std::string prim_name;
+  if (!py::isinstance<py::str>(obj)) {
+    py::object obj_name = obj.attr("__name__");
+    if (!py::isinstance<py::str>(obj_name)) {
+      MS_LOG(EXCEPTION) << "The name of obj " << py::str(obj) << " to be exported to mindir should be a string";
+    }
+    prim_name = obj_name.cast<std::string>();
+  } else {
+    prim_name = obj.cast<std::string>();
   }
-  auto prim = prim_adapter->attached_primitive();
-  if (prim == nullptr) {
-    prim = std::make_shared<PrimitivePy>(obj, prim_adapter);
-    prim_adapter->set_attached_primitive(prim);
-  }
-
   // Get the bprop function from python.
-  py::function fn = prim->cast<PrimitivePyPtr>()->GetBpropFunction();
-  if (py::isinstance<py::none>(fn)) {
-    fn = GetBpropFunction(prim->name());
-  }
+  py::function fn = GetBpropFunctionByObj(obj);
   if (!fn || py::isinstance<py::none>(fn)) {
-    MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim->name() << ".";
+    MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim_name << ".";
   }
   std::string bprop_hash = GetBpropFileHash(fn);
   if (bprop_hash.empty()) {
-    MS_LOG(EXCEPTION) << "Fail to get the file hash for " << prim->name();
+    MS_LOG(EXCEPTION) << "Fail to get the file hash for " << prim_name;
+  }
+  // If the bprop file hash has not changed, we don't need to export a new mindir.
+  if (!NeedExportBpropMindIR(prim_name, bprop_hash)) {
+    return;
   }
   // Parse and resolve.
   auto func_graph = parse::ParsePythonCode(fn);
   if (func_graph == nullptr) {
-    MS_LOG(EXCEPTION) << "Fail to parse bprop function for " << prim->name() << ".";
+    MS_LOG(EXCEPTION) << "Fail to parse bprop function for " << prim_name << ".";
   }
   auto res = std::make_shared<pipeline::Resource>();
   (void)parse::ResolveFuncGraph(func_graph, res);
 
   func_graph->set_bprop_hash(bprop_hash);
-  ExportBpropToMindIR(prim, func_graph);
+  ExportBpropToMindIR(prim_name, func_graph);
 }
 #endif
 
@@ -383,7 +407,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim, const pipeline::ResourceB
     std::string bprop_hash = GetBpropFileHash(fn);
     if (!bprop_hash.empty()) {
       func_graph->set_bprop_hash(bprop_hash);
-      ExportBpropToMindIR(prim, func_graph);
+      ExportBpropToMindIR(prim->name(), func_graph);
     }
   }
 #endif
@@ -527,7 +551,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   }
 
   AdjustForAutoMonad(prim, bprop_fg);
-  std::unordered_map<std::string, ValuePtr> primal_attrs;
+  mindspore::HashMap<std::string, ValuePtr> primal_attrs;
   std::vector<NodeDebugInfoPtr> primal_debug_infos = GeneratePrimalDebugInfo(value_node, resources);
   if (cnode != nullptr) {
     primal_attrs = cnode->primal_attrs();

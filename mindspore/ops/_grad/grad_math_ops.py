@@ -27,8 +27,9 @@ from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
-from ..operations._inner_ops import DynamicStitch
+from ..operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs
 from ...common import Tensor
+from .._utils.utils import is_shape_unknown
 
 shape_op = P.Shape()
 dyn_shape_op = P.DynamicShape()
@@ -40,6 +41,23 @@ is_sub_class = P.IsSubClass()
 to_array = P.TupleToArray()
 real_div = P.RealDiv()
 
+
+def dyn_binop_grad_common(x, y, dx, dy):
+    """
+    Common grad definition for binary operations when the input is dynamic shape.
+
+    The function is usually used in backprop op to reduce additional dimensions created by broadcasting.
+    """
+    shape_of_x = dyn_shape_op(x)
+    shape_of_y = dyn_shape_op(y)
+    rx, ry = DynamicBroadcastGradientArgs()(shape_of_x, shape_of_y)
+    dx = reduce_sum(dx, rx)
+    dy = reduce_sum(dy, ry)
+    reduce_dx = reshape(dx, shape_of_x)
+    reduce_dy = reshape(dy, shape_of_y)
+    return reduce_dx, reduce_dy
+
+
 def binop_grad_common(x, y, dx, dy):
     """
     Common grad definition for binary operations.
@@ -48,21 +66,31 @@ def binop_grad_common(x, y, dx, dy):
     """
     shape_of_x = shape_op(x)
     shape_of_y = shape_op(y)
-    rx = broadcast_gradient_args(shape_of_x, shape_of_y)
     # if input shape is the same as dout shape, do not need to reduce
     reduce_dx = dx
     reduce_dy = dy
-    if rx[0]:
-        # if dx is scalar whose shape is (), do not need reduce
-        if shape_op(dx):
-            dx = reduce_sum(dx, rx[0])
-        reduce_dx = reshape(dx, shape_of_x)
-    if rx[1]:
-        # if dy is scalar whose shape is (), do not need reduce
-        if shape_op(dy):
-            dy = reduce_sum(dy, rx[1])
-        reduce_dy = reshape(dy, shape_of_y)
-    return reduce_dx, reduce_dy
+    if not (is_shape_unknown(shape_of_x) or is_shape_unknown(shape_of_y)):
+        rx = broadcast_gradient_args(shape_of_x, shape_of_y)
+        if rx[0]:
+            # if dx is scalar whose shape is (), do not need reduce
+            if shape_op(dx):
+                dx = reduce_sum(dx, rx[0])
+            reduce_dx = reshape(dx, shape_of_x)
+        if rx[1]:
+            # if dy is scalar whose shape is (), do not need reduce
+            if shape_op(dy):
+                dy = reduce_sum(dy, rx[1])
+            reduce_dy = reshape(dy, shape_of_y)
+        return reduce_dx, reduce_dy
+    if not shape_of_x or not shape_of_y:
+        # x or y is scalar
+        if not shape_of_x:
+            reduce_dx = reduce_sum(dx, ())
+        if not shape_of_y:
+            reduce_dy = reduce_sum(dy, ())
+        return reduce_dx, reduce_dy
+
+    return dyn_binop_grad_common(x, y, dx, dy)
 
 
 def _dyn_reduced_shape(input_shape, axis):
@@ -89,7 +117,7 @@ def _dyn_reduced_shape(input_shape, axis):
 def _sum_grad(x, axis, dout):
     """Grad definition for `Sum` operation."""
     input_shape = shape_op(x)
-    if -1 in input_shape:
+    if is_shape_unknown(input_shape):
         input_shape = dyn_shape_op(x)
         output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
         tile_scaling = real_div(input_shape, output_shape_kept_dims)
@@ -346,6 +374,7 @@ def get_bprop_ceil(self):
 
 
 @bprop_getters.register(P.FloorDiv)
+@bprop_getters.register(P.FloorDiv.__name__)
 def get_bprop_floordiv(self):
     """Grad definition for `FloorDiv` operation."""
 
@@ -368,6 +397,7 @@ def get_bprop_floormod(self):
 
 
 @bprop_getters.register(P.TruncateDiv)
+@bprop_getters.register(P.TruncateDiv.__name__)
 def get_bprop_truncate_div(self):
     """Grad definition for `TruncateDiv` operation."""
 
@@ -619,6 +649,7 @@ def get_bprop_expm1(self):
 
 
 @bprop_getters.register(P.Minimum)
+@bprop_getters.register(P.Minimum.__name__)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
     input_grad = G.MinimumGrad()
@@ -631,6 +662,7 @@ def get_bprop_minimum(self):
 
 
 @bprop_getters.register(P.Maximum)
+@bprop_getters.register(P.Maximum.__name__)
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
     input_grad = G.MaximumGrad()
@@ -740,6 +772,7 @@ def get_bprop_cumprod(self):
 
 
 @bprop_getters.register(P.ReduceAll)
+@bprop_getters.register(P.ReduceAll.__name__)
 def get_bprop_reduceall(self):
     """Grad definition for `ReduceAll` operation."""
 
@@ -750,6 +783,7 @@ def get_bprop_reduceall(self):
 
 
 @bprop_getters.register(P.ReduceAny)
+@bprop_getters.register(P.ReduceAny.__name__)
 def get_bprop_reduceany(self):
     """Grad definition for `ReduceAny` operation."""
 
@@ -834,6 +868,7 @@ def get_bprop_reduce_mean(self):
 
 
 @bprop_getters.register(P.IsFinite)
+@bprop_getters.register(P.IsFinite.__name__)
 def get_bprop_isfinite(self):
     """Grad definition for `IsFinite` operation."""
 
@@ -844,6 +879,7 @@ def get_bprop_isfinite(self):
 
 
 @bprop_getters.register(P.IsNan)
+@bprop_getters.register(P.IsNan.__name__)
 def get_bprop_isnan(self):
     """Grad definition for `IsNan` operation."""
 
@@ -854,6 +890,7 @@ def get_bprop_isnan(self):
 
 
 @bprop_getters.register(P.IsInf)
+@bprop_getters.register(P.IsInf.__name__)
 def get_bprop_isinf(self):
     """Grad definition for `IsInf` operation."""
 
@@ -864,6 +901,7 @@ def get_bprop_isinf(self):
 
 
 @bprop_getters.register(P.Equal)
+@bprop_getters.register(P.Equal.__name__)
 def get_bprop_equal(self):
     """Grad definition for `Equal` operation."""
 
@@ -874,6 +912,7 @@ def get_bprop_equal(self):
 
 
 @bprop_getters.register(P.NotEqual)
+@bprop_getters.register(P.NotEqual.__name__)
 def get_bprop_not_equal(self):
     """Grad definition for `NotEqual` operation."""
 
@@ -884,6 +923,7 @@ def get_bprop_not_equal(self):
 
 
 @bprop_getters.register(P.ApproximateEqual)
+@bprop_getters.register(P.ApproximateEqual.__name__)
 def get_bprop_approximate_equal(self):
     """Grad definition for `ApproximateEqual` operation."""
 
@@ -894,6 +934,7 @@ def get_bprop_approximate_equal(self):
 
 
 @bprop_getters.register(P.Greater)
+@bprop_getters.register(P.Greater.__name__)
 def get_bprop_greater(self):
     """Grad definition for `Greater` operation."""
 
@@ -904,6 +945,7 @@ def get_bprop_greater(self):
 
 
 @bprop_getters.register(P.GreaterEqual)
+@bprop_getters.register(P.GreaterEqual.__name__)
 def get_bprop_greater_equal(self):
     """Grad definition for `GreaterEqual` operation."""
 
@@ -914,6 +956,7 @@ def get_bprop_greater_equal(self):
 
 
 @bprop_getters.register(P.Less)
+@bprop_getters.register(P.Less.__name__)
 def get_bprop_less(self):
     """Grad definition for `Less` operation."""
 
@@ -924,6 +967,7 @@ def get_bprop_less(self):
 
 
 @bprop_getters.register(P.LessEqual)
+@bprop_getters.register(P.LessEqual.__name__)
 def get_bprop_less_equal(self):
     """Grad definition for `LessEqual` operation."""
 
@@ -934,6 +978,7 @@ def get_bprop_less_equal(self):
 
 
 @bprop_getters.register(P.LogicalNot)
+@bprop_getters.register(P.LogicalNot.__name__)
 def get_bprop_logical_not(self):
     """Grad definition for `LogicalNot` operation."""
 
@@ -944,6 +989,7 @@ def get_bprop_logical_not(self):
 
 
 @bprop_getters.register(P.LogicalAnd)
+@bprop_getters.register(P.LogicalAnd.__name__)
 def get_bprop_logical_and(self):
     """Grad definition for `LogicalAnd` operation."""
 
@@ -954,6 +1000,7 @@ def get_bprop_logical_and(self):
 
 
 @bprop_getters.register(P.LogicalOr)
+@bprop_getters.register(P.LogicalOr.__name__)
 def get_bprop_logical_or(self):
     """Grad definition for `LogicalOr` operation."""
 
@@ -994,6 +1041,7 @@ def get_bprop_npu_clear_float_status(self):
 
 
 @bprop_getters.register(P.AssignAdd)
+@bprop_getters.register(P.AssignAdd.__name__)
 def get_bprop_assign_add(self):
     """Grad definition for `AssignAdd` operation."""
 
@@ -1004,6 +1052,7 @@ def get_bprop_assign_add(self):
 
 
 @bprop_getters.register(P.AssignSub)
+@bprop_getters.register(P.AssignSub.__name__)
 def get_bprop_assign_sub(self):
     """Grad definition for `AssignSub` operation."""
 
@@ -1254,6 +1303,7 @@ def get_bprop_scalar_addn(self):
 
 
 @bprop_getters.register(P.Sign)
+@bprop_getters.register(P.Sign.__name__)
 def get_bprop_sign(self):
     """Generate bprop for Sign"""
 
@@ -1264,6 +1314,7 @@ def get_bprop_sign(self):
 
 
 @bprop_getters.register(P.Round)
+@bprop_getters.register(P.Round.__name__)
 def get_bprop_round(self):
     """Generate bprop for Round"""
 
@@ -1389,6 +1440,7 @@ def get_bprop_inv(self):
 
 
 @bprop_getters.register(P.LinSpace)
+@bprop_getters.register(P.LinSpace.__name__)
 def get_bprop_lin_space(self):
     """Grad definition for `LinSpace` operation."""
 

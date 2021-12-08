@@ -17,16 +17,40 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MPI_COLLECTIVE_COMM_LIB_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MPI_COLLECTIVE_COMM_LIB_H_
 
+#include <map>
 #include <memory>
 #include <vector>
 #include <string>
 #include "runtime/hardware/collective/collective_communication_lib.h"
 #include "runtime/hardware/cpu/mpi_communication_group.h"
 
+#ifndef EXPORT_MPI_WRAPPER
+#define EXPORT_MPI_WRAPPER __attribute__((visibility("default")))
+#endif
+
 namespace mindspore {
 namespace device {
 namespace cpu {
-class MPICollectiveCommLib : public CollectiveCommunicationLib {
+// Map of collective operation data type to MPI data type.
+const std::map<TypeId, MPI_Datatype> kMPIDataTypeMap = {{TypeId::kNumberTypeInt8, MPI_BYTE},
+                                                        {TypeId::kNumberTypeUInt8, MPI_UNSIGNED_CHAR},
+                                                        {TypeId::kNumberTypeInt32, MPI_INT},
+                                                        {TypeId::kNumberTypeInt, MPI_INT},
+                                                        {TypeId::kNumberTypeUInt32, MPI_UNSIGNED},
+                                                        {TypeId::kNumberTypeInt64, MPI_LONG_LONG},
+                                                        {TypeId::kNumberTypeUInt64, MPI_UNSIGNED_LONG_LONG},
+                                                        {TypeId::kNumberTypeFloat32, MPI_FLOAT},
+                                                        {TypeId::kNumberTypeFloat, MPI_FLOAT},
+                                                        {TypeId::kNumberTypeFloat64, MPI_DOUBLE}};
+
+// Map of reduce type to MPI reduce type.
+const std::map<CollectiveOpReduceType, MPI_Op> kMPIReduceTypeMap = {{CollectiveOpReduceType::Reduce_Sum, MPI_SUM},
+                                                                    {CollectiveOpReduceType::Reduce_Prod, MPI_PROD},
+                                                                    {CollectiveOpReduceType::Reduce_Min, MPI_MIN},
+                                                                    {CollectiveOpReduceType::Reduce_Max, MPI_MAX}};
+
+constexpr char kMPIGlobalGroupName[] = "mpi_world_group";
+class EXPORT_MPI_WRAPPER MPICollectiveCommLib : public CollectiveCommunicationLib {
  public:
   static MPICollectiveCommLib &GetInstance() {
     static MPICollectiveCommLib instance;
@@ -39,12 +63,14 @@ class MPICollectiveCommLib : public CollectiveCommunicationLib {
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
 
  private:
-  MPICollectiveCommLib() = default;
+  MPICollectiveCommLib();
   ~MPICollectiveCommLib() override = default;
 
   MPI_Group world_group_;
 };
 }  // namespace cpu
+
+extern "C" EXPORT_MPI_WRAPPER CollectiveCommunicationLib *communication_lib_instance();
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MPI_COLLECTIVE_COMM_LIB_H_

@@ -25,7 +25,6 @@ Common imported modules in corresponding API examples are as follows:
 import os
 import platform
 import random
-import time
 import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
@@ -34,7 +33,8 @@ __all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'se
            'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
            'get_monitor_sampling_interval', 'set_callback_timeout', 'get_callback_timeout',
            'set_auto_num_workers', 'get_auto_num_workers', 'set_enable_shared_mem', 'get_enable_shared_mem',
-           'set_sending_batches', 'load', '_init_device_info']
+           'set_sending_batches', 'load', '_init_device_info', 'set_enable_autotune', 'get_enable_autotune',
+           'set_autotune_interval', 'get_autotune_interval']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -411,18 +411,76 @@ def load(file):
     _config.load(file)
 
 
-def _stop_dataset_profiler():
+def set_enable_autotune(enable):
     """
-    Mainly for stop dataset profiler.
+    Set the default state of AutoTune flag. If it is True, will facilitate users to improve
+    performance for a given workload by automatically finding the better settings for data pipeline.
+
+    Args:
+        enable (bool): Whether to use AutoTune feature when running data pipeline.
+
+    Raises:
+        TypeError: If enable is not a boolean data type.
+
+    Examples:
+        >>> # Enable AutoTune
+        >>> ds.config.set_enable_autotune(True)
+    """
+    if not isinstance(enable, bool):
+        raise TypeError("enable must be of type bool.")
+    _config.set_enable_autotune(enable)
+
+
+def get_enable_autotune():
+    """
+    Get the default state of AutoTune enabled variable.
 
     Returns:
-        bool, whether the profiler file has generated.
-    """
+        bool, the state of AutoTune enabled variable (default=True).
 
-    while not _config.get_profiler_file_status():
-        _config.stop_dataset_profiler(True)
-        logger.warning("Profiling: waiting for dataset part profiling stop.")
-        time.sleep(1)
+    Examples:
+        >>> # Get the flag of AutoTune feature.
+        >>> autotune_flag = ds.config.get_enable_autotune()
+    """
+    return _config.get_enable_autotune()
+
+
+def set_autotune_interval(interval):
+    """
+    Set the interval (in steps) for data pipeline autotuning. Setting interval to 0
+    configures autotune to run after every epoch instead of after a certain number of steps.
+    Default value is set to 0, meaning epoch based autotuning.
+
+    Args:
+        interval (int): Interval (in steps) to to serve as gap for consecutive AutoTune runs.
+
+    Raises:
+        ValueError: If interval is invalid when interval < 0 or interval > MAX_INT_32.
+
+    Examples:
+        >>> # Set a new global configuration value for the autotuning interval.
+        >>> ds.config.set_autotune_interval(30)
+    """
+    if not isinstance(interval, int):
+        raise TypeError("interval must be of type int.")
+    if interval < 0 or interval > INT32_MAX:
+        raise ValueError("Interval given is not within the required range.")
+    _config.set_autotune_interval(interval)
+
+
+def get_autotune_interval():
+    """
+    Get the global configuration of pipeline autotuning step interval.
+
+    Returns:
+        int, interval (in steps) for data pipeline autotuning.
+
+    Examples:
+        >>> # Get the global configuration of the autotuning interval.
+        >>> # If set_autotune_interval() is never called before, the default value(30) will be returned.
+        >>> autotune_interval = ds.config.get_autotune_interval()
+    """
+    return _config.get_autotune_interval()
 
 
 def get_enable_shared_mem():
@@ -437,9 +495,9 @@ def get_enable_shared_mem():
         >>> # Get the flag of shared memory feature.
         >>> shared_mem_flag = ds.config.get_enable_shared_mem()
     """
-    # For windows we forbid shared mem function temporarily
-    if platform.system().lower() == 'windows':
-        logger.warning("For windows we forbid shared mem function temporarily.")
+    # For windows and macos we forbid shared mem function temporarily
+    if platform.system().lower() in {"windows", "darwin"}:
+        logger.warning("For windows and macos we forbid shared mem function temporarily.")
         return False
     return _config.get_enable_shared_mem()
 
@@ -486,3 +544,37 @@ def set_sending_batches(batch_num):
     if not isinstance(batch_num, int):
         raise TypeError("batch_num must be an int dtype.")
     _config.set_sending_batches(batch_num)
+
+
+def set_auto_offload(offload):
+    """
+    Set the automatic offload flag of the dataset. If set_auto_offload is True,
+    automatically offload as many dataset operations from the CPU to the Device (GPU or Ascend).
+
+    Args:
+        offload (bool): Whether to use the automatic offload feature.
+
+    Raises:
+        TypeError: If offload is not a boolean data type.
+
+    Examples:
+        >>> # Enable automatic offload feature
+        >>> ds.config.set_auto_offload(True)
+    """
+    if not isinstance(offload, bool):
+        raise TypeError("offload must be a bool dtype")
+    _config.set_auto_offload(offload)
+
+
+def get_auto_offload():
+    """
+    Get the state of the automatic offload flag (True or False)
+
+    Returns:
+        bool, Whether the automatic offload feature is enabled.
+
+    Example:
+        >>> # Get the global configuration of the automatic offload feature.
+        >>> auto_offload = ds.config.get_auto_offload()
+    """
+    return _config.get_auto_offload()

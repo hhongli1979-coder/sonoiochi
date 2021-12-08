@@ -64,7 +64,9 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
   }
 
   if (actor->output_data_arrows().size() != actor->output_data_nodes().size()) {
-    MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output nodes.";
+    MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output nodes, arrow num:"
+                      << actor->output_data_arrows().size() << " node num:" << actor->output_data_nodes().size()
+                      << " for actor:" << actor->GetAID().Name();
   }
   if (actor->output_data_arrows().size() > 0) {
     ofs << "\t\toutput_data_arrows:" << actor->output_data_arrows().size() << "\n ";
@@ -178,31 +180,39 @@ void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) {
 }
 
 void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
-  const auto &output_data_arrows = actor->output_data_arrows();
-  if (output_data_arrows.size() > 0) {
-    ofs << "\t\t\toutput_data_arrows:" << output_data_arrows.size() << "\n ";
-    for (const auto &data_arrow : output_data_arrows) {
-      MS_EXCEPTION_IF_NULL(data_arrow);
-      ofs << "\t\t\t\tfrom_output_index:" << data_arrow->from_output_index_
-          << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
-          << "\n";
+  MS_EXCEPTION_IF_NULL(actor);
+  DumpAbstractActor(actor, ofs);
+  const auto &local_partials = actor->local_partials();
+  if (local_partials.size() > 0) {
+    ofs << "\t\t\tlocal partial num:" << local_partials.size() << "\n ";
+    for (const auto &local_partial : local_partials) {
+      MS_EXCEPTION_IF_NULL(local_partial.second->func_graph_);
+      ofs << "\t\t\t\tlocal partial index:" << local_partial.first
+          << "\tgraph:" << local_partial.second->func_graph_->ToString()
+          << "\tparameter num:" << local_partial.second->device_tensors_.size() << "\n";
     }
   }
 
-  const auto &output_control_arrows = actor->output_control_arrows();
-  if (output_control_arrows.size() > 0) {
-    ofs << "\t\t\toutput_control_arrows:" << output_control_arrows.size() << "\n ";
-    for (const auto &aid : output_control_arrows) {
-      ofs << "\t\t\t\tto_actor_name:" << aid.Name() << "\n";
+  if (actor->input_partial_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_partial_arrow_actor:" << actor->input_partial_arrow_aids().size() << "\n ";
+    for (const auto &input_partial_arrow_aid : actor->input_partial_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << input_partial_arrow_aid.Name() << "\n";
+    }
+  }
+
+  if (actor->input_branch_id_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_branch_id_arrow_actor:" << actor->input_branch_id_arrow_aids().size() << "\n ";
+    for (const auto &input_branch_id_arrow_aid : actor->input_branch_id_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << input_branch_id_arrow_aid.Name() << "\n";
     }
   }
 
   const auto &output_partial_arrows = actor->output_partial_arrows();
   if (output_partial_arrows.size() > 0) {
-    ofs << "\t\t\toutput_partial_arrows:" << output_partial_arrows.size() << "\n ";
+    ofs << "\t\toutput_partial_arrows:" << output_partial_arrows.size() << "\n ";
     for (const auto &partial_arrow : output_partial_arrows) {
       MS_EXCEPTION_IF_NULL(partial_arrow);
-      ofs << "\t\t\t\tfrom_output_index:" << partial_arrow->from_output_index_
+      ofs << "\t\t\tfrom_output_index:" << partial_arrow->from_output_index_
           << "\tto_actor_name:" << partial_arrow->to_op_id_.Name()
           << "\tto_input_index:" << partial_arrow->to_input_index_ << "\n";
     }
@@ -210,31 +220,32 @@ void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
 
   const auto &output_branch_id_arrows = actor->output_branch_id_arrows();
   if (output_branch_id_arrows.size() > 0) {
-    ofs << "\t\t\toutput_branch_id_arrows:" << output_branch_id_arrows.size() << "\n ";
+    ofs << "\t\toutput_branch_id_arrows:" << output_branch_id_arrows.size() << "\n ";
     for (const auto &aid : output_branch_id_arrows) {
-      ofs << "\t\t\t\tto_actor_name:" << aid.Name() << "\n";
+      ofs << "\t\t\tto_actor_name:" << aid.Name() << "\n";
     }
   }
 }
 
 void DumpSwitchActor(const SwitchActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\ttactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
   DumpControlActor(actor, ofs);
 }
 
 void DumpGatherActor(const GatherActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\t\tbranch id:" << actor->branch_id() << '\n';
   DumpControlActor(actor, ofs);
 
   const auto &output_data_with_branch_id_arrows = actor->output_data_with_branch_id_arrows();
   if (output_data_with_branch_id_arrows.size() > 0) {
-    ofs << "\t\t\toutput_data_with_branch_id_arrows:" << output_data_with_branch_id_arrows.size() << "\n ";
+    ofs << "\t\toutput_data_with_branch_id_arrows:" << output_data_with_branch_id_arrows.size() << "\n ";
     for (const auto &output_data_with_branch_id_arrow : output_data_with_branch_id_arrows) {
-      ofs << "\t\t\t\tbranch funcgraph:" << output_data_with_branch_id_arrow.first->ToString() << "\n";
+      ofs << "\t\t\tbranch funcgraph:" << output_data_with_branch_id_arrow.first->ToString() << "\n";
       for (const auto &arrow : output_data_with_branch_id_arrow.second) {
-        ofs << "\t\t\t\t\tto actor:" << arrow << "\n";
+        ofs << "\t\t\t\tto actor:" << arrow << "\n";
       }
     }
   }
@@ -242,23 +253,30 @@ void DumpGatherActor(const GatherActor *actor, std::ofstream &ofs) {
 
 void DumpEntranceActor(const EntranceActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
   DumpControlActor(actor, ofs);
+
+  if (actor->loop_body_input_control_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_loop_body_control_arrow_actors:" << actor->loop_body_input_control_arrow_aids().size() << "\n ";
+    for (const auto &loop_body_input_control_arrow_aid : actor->loop_body_input_control_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << loop_body_input_control_arrow_aid.Name() << "\n";
+    }
+  }
 }
 
 void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
   DumpControlActor(actor, ofs);
 
   const auto &output_branch_data_arrows = actor->output_branch_data_arrows();
   if (output_branch_data_arrows.size() > 0) {
-    ofs << "\t\t\toutput_branch_data_arrows:" << output_branch_data_arrows.size() << "\n ";
+    ofs << "\t\toutput_branch_data_arrows:" << output_branch_data_arrows.size() << "\n ";
     for (const auto &output_branch_data_arrow : output_branch_data_arrows) {
-      ofs << "\t\t\t\tbranch id:" << output_branch_data_arrow.first << "\n";
+      ofs << "\t\t\tbranch id:" << output_branch_data_arrow.first << "\n";
       for (const auto &arrow : output_branch_data_arrow.second) {
         MS_EXCEPTION_IF_NULL(arrow);
-        ofs << "\t\t\t\t\tfrom_output_index:" << arrow->from_output_index_
+        ofs << "\t\t\t\tfrom_output_index:" << arrow->from_output_index_
             << "\tto_actor_name:" << arrow->to_op_id_.Name() << "\tto_input_index:" << arrow->to_input_index_ << "\n";
       }
     }
@@ -266,12 +284,12 @@ void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
 
   const auto &output_branch_partial_arrows = actor->output_branch_partial_arrows();
   if (output_branch_partial_arrows.size() > 0) {
-    ofs << "\t\t\toutput_branch_partial_arrows:" << output_branch_partial_arrows.size() << "\n ";
+    ofs << "\t\toutput_branch_partial_arrows:" << output_branch_partial_arrows.size() << "\n ";
     for (const auto &output_branch_partial_arrow : output_branch_partial_arrows) {
-      ofs << "\t\t\t\tbranch id:" << output_branch_partial_arrow.first << "\n";
+      ofs << "\t\t\tbranch id:" << output_branch_partial_arrow.first << "\n";
       for (const auto &arrow : output_branch_partial_arrow.second) {
         MS_EXCEPTION_IF_NULL(arrow);
-        ofs << "\t\t\t\t\tfrom_output_index:" << arrow->from_output_index_
+        ofs << "\t\t\t\tfrom_output_index:" << arrow->from_output_index_
             << "\tto_actor_name:" << arrow->to_op_id_.Name() << "\tto_input_index:" << arrow->to_input_index_ << "\n";
       }
     }
@@ -279,11 +297,11 @@ void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
 
   const auto &output_branch_control_arrows = actor->output_branch_control_arrows();
   if (output_branch_control_arrows.size() > 0) {
-    ofs << "\t\t\toutput_branch_control_arrows:" << output_branch_control_arrows.size() << "\n ";
+    ofs << "\t\toutput_branch_control_arrows:" << output_branch_control_arrows.size() << "\n ";
     for (const auto &output_branch_control_arrow : output_branch_control_arrows) {
-      ofs << "\t\t\t\tbranch id:" << output_branch_control_arrow.first << "\n";
+      ofs << "\t\t\tbranch id:" << output_branch_control_arrow.first << "\n";
       for (const auto &arrow : output_branch_control_arrow.second) {
-        ofs << "\t\t\t\t\tto actor:" << arrow << "\n";
+        ofs << "\t\t\t\tto actor:" << arrow << "\n";
       }
     }
   }
@@ -291,42 +309,47 @@ void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
 
 void DumpStackActor(const StackActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tactor_name:" << actor->GetAID().Name() << '\n';
+  ofs << "\tactor_name:" << actor->GetAID().Name() << '\n';
   DumpControlActor(actor, ofs);
 }
 
 void DumpSwitchActors(const std::vector<SwitchActorPtr> &actors, std::ofstream &ofs) {
-  ofs << "\n\n\t[Switch actors:" << actors.size() << "]\n";
+  ofs << "\n\n[Switch actors:" << actors.size() << "]\n";
   for (const auto &switch_actor : actors) {
     DumpSwitchActor(switch_actor.get(), ofs);
+    ofs << "\n";
   }
 }
 
 void DumpGatherActors(const std::vector<GatherActorPtr> &actors, std::ofstream &ofs) {
-  ofs << "\n\n\t[Gather actors:" << actors.size() << "]\n";
+  ofs << "\n\n[Gather actors:" << actors.size() << "]\n";
   for (const auto &gather_actor : actors) {
     DumpGatherActor(gather_actor.get(), ofs);
+    ofs << "\n";
   }
 }
 
 void DumpEntranceActors(const std::vector<EntranceActorPtr> &actors, std::ofstream &ofs) {
-  ofs << "\n\n\t[Entrance actors:" << actors.size() << "]\n";
+  ofs << "\n\n[Entrance actors:" << actors.size() << "]\n";
   for (const auto &entrance_actor : actors) {
     DumpEntranceActor(entrance_actor.get(), ofs);
+    ofs << "\n";
   }
 }
 
 void DumpExitActors(const std::vector<ExitActorPtr> &actors, std::ofstream &ofs) {
-  ofs << "\n\n\t[Exit actors:" << actors.size() << "]\n";
+  ofs << "\n\n[Exit actors:" << actors.size() << "]\n";
   for (const auto &exit_actor : actors) {
     DumpExitActor(exit_actor.get(), ofs);
+    ofs << "\n";
   }
 }
 
 void DumpStackActors(const std::vector<StackActorPtr> &actors, std::ofstream &ofs) {
-  ofs << "\n\n\t[Stack actors:" << actors.size() << "]\n";
+  ofs << "\n\n[Stack actors:" << actors.size() << "]\n";
   for (const auto &stack_actor : actors) {
     DumpStackActor(stack_actor.get(), ofs);
+    ofs << "\n";
   }
 }
 }  // namespace
@@ -360,6 +383,9 @@ void DumpLoopCountActor(const LoopCountActorPtr &actor, std::ofstream &ofs) {
   DumpAbstractActor(actor.get(), ofs);
 
   ofs << "\t\t\tto_data_prepare_actor:" << actor->data_prepare_aid().Name() << "\n";
+  for (auto &entrance_aid : actor->entrance_aids()) {
+    ofs << "\t\t\tto_entrance_actor:" << entrance_aid.Name() << "\n";
+  }
 }
 
 void DumpOutputActor(const OutputActorPtr &actor, std::ofstream &ofs) {
@@ -372,12 +398,6 @@ void DumpOutputActor(const OutputActorPtr &actor, std::ofstream &ofs) {
       << "\toutputs_num:" << actor->outputs_num() << "\n";
 
   DumpAbstractActor(actor.get(), ofs);
-
-  ofs << "\t\toutput_address_persisted_nodes:" << actor->output_address_persisted_nodes().size() << "\n ";
-  for (const auto &output_address_persisted_node : actor->output_address_persisted_nodes()) {
-    MS_EXCEPTION_IF_NULL(output_address_persisted_node);
-    ofs << "\t\t\toutput_address_persisted_node_name:" << output_address_persisted_node->fullname_with_scope() << "\n";
-  }
 }
 
 void DumpDSActors(const std::vector<DataSourceActorPtr> &actors, std::ofstream &ofs) {
@@ -430,11 +450,11 @@ void DumpControlActors(const ControlActorSetPtr &control_actor_set, std::ofstrea
     return;
   }
 
+  DumpEntranceActors(control_actor_set->entrance_actors_, ofs);
   DumpSwitchActors(control_actor_set->switch_actors_, ofs);
   DumpGatherActors(control_actor_set->gather_actors_, ofs);
-  DumpEntranceActors(control_actor_set->entrance_actors_, ofs);
-  DumpExitActors(control_actor_set->exit_actors_, ofs);
   DumpStackActors(control_actor_set->stack_actors_, ofs);
+  DumpExitActors(control_actor_set->exit_actors_, ofs);
 }
 }  // namespace runtime
 }  // namespace mindspore
