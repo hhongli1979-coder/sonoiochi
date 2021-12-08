@@ -169,6 +169,7 @@ from .div_ds import _div_ds_tbe
 from .log import _log_tbe
 from .xdivy import _xdivy_tbe
 from .xlogy import _xlogy_tbe
+from .xlogy_ds import _xlogy_ds_tbe
 from .floor_div import _floor_div_tbe
 from .zeros_like import _zeros_like_tbe
 from .zeros_like_ds import _zeros_like_ds_tbe

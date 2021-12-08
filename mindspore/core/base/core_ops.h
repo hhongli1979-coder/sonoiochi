@@ -579,7 +579,7 @@ inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite"
 inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
 inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
 inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
-
+inline const PrimitivePtr kPrimXlogy = std::make_shared<Primitive>("Xlogy");
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
 inline const PrimitivePtr kPrimSwitch = std::make_shared<Primitive>("Switch");
