@@ -64,12 +64,12 @@ class LogSpace(Primitive):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> logspace = ops.LogSpace()
+        >>> base = 10
+        >>> steps = 10
+        >>> logspace = ops.LogSpace(steps, base, dtype=1)
         >>> start = Tensor(1, mindspore.float32)
-        >>> stop = Tensor(10, mindspore.float32)
-        >>> base = Tensor(10, mindspore.float32)
-        >>> steps = 5
-        >>> output = linspace(start, stop, num)
+        >>> end = Tensor(10, mindspore.float32) 
+        >>> output = logspace(start, end)
         >>> print(output)
         [ 1.    3.25  5.5   7.75 10.  ]
     """

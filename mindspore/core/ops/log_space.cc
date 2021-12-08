@@ -36,15 +36,15 @@ abstract::ShapePtr LogSpaceInferShape(const PrimitivePtr &primitive, const std::
 TypePtr LogSpaceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,
-                                         kUInt16, kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};  std::map<std::string, TypePtr> types;
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};  
+  std::map<std::string, TypePtr> types;
   (void)types.emplace("start", input_args[0]->BuildType());
   (void)types.emplace("end", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   auto dtype_attr = prim->GetAttr("dtype");
    MS_EXCEPTION_IF_NULL(dtype_attr);
   auto dtype_vaule = static_cast<int>(GetValue<int64_t>(prim->GetAttr("dtype")));
-  MS_LOG(INFO) << "The cache kernel not found[" << dtype_vaule;
+  MS_LOG(INFO) << "dtype_vaule is " << dtype_vaule;
  
 //   auto dtype = dtype_attr->cast<TypePtr>();
 //   MS_EXCEPTION_IF_NULL(dtype);
