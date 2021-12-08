@@ -5565,3 +5565,127 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+class Igamma(Primitive):
+    r"""
+    Calculates lower regularized incomplete Gamma function.
+    The lower regularized incomplete Gamma function is defined as:
+
+    .. math::
+        P(a, x) = gamma(a, x) / Gamma(a) = 1 - Q(a, x)
+
+    where
+
+    .. math::
+        gamma(a, x) = \int_0^x t^{a-1} \exp^{-t} dt
+
+    is the lower incomplete Gamma function.
+
+    Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
+          the same dtype with `x`.
+        - **x** (Tensor) - The input tensor. With float32 data type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If dtype of input x and a is not float16 nor float32,
+                   or if x has different dtype with a.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igamma = nn.IGamma()
+        >>> output = igamma(a, x)
+        >>> print (output)
+        [0.593994  0.35276785  0.21486944  0.13337152]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Igamma"""
+
+class IgammaGradA(Primitive):
+    r"""
+    Computes the gradient of igamma(a, x) wrt a.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
+          the same dtype with `x`.
+        - **x** (Tensor) - The input tensor. With float32 data type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If dtype of input x and a is not float16 nor float32,
+                   or if x has different dtype with a.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igammagrada = P.IGammaGradA()
+        >>> output = igammagrada(a, x)
+        >>> print (output)
+        [-0.29400462 -0.20153049 -0.13028386 -0.08352189]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize IgammaGradA"""
+
+class Igammac(Primitive):
+    r"""
+   Compute the upper regularized incomplete Gamma function Q(a, x).
+
+    The upper regularized incomplete Gamma function is defined as:
+
+    \(Q(a, x) = Gamma(a, x) / Gamma(a) = 1 - P(a, x)\)
+
+    where
+
+    \(Gamma(a, x) = int_{x}^{\infty} t^{a-1} exp(-t) dt\)
+
+    is the upper incomplete Gama function.
+
+    Note, above P(a, x) (Igamma) is the lower regularized complete Gamma function.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
+          the same dtype with `x`.
+        - **x** (Tensor) - The input tensor. With float32 data type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If dtype of input x and a is not float16 nor float32,
+                   or if x has different dtype with a.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igammac = P.IGammac()
+        >>> output = igammac(a, x)
+        >>> print (output)
+        [0.40600586 0.6472318  0.78513026 0.8666282 ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Igammac"""
