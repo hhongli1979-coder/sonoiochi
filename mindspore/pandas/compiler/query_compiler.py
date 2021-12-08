@@ -1,5 +1,6 @@
 import numpy as np
 import pandas
+from pandas.api.types import is_list_like
 
 import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
@@ -91,7 +92,6 @@ class QueryCompiler:
             frame = input_dataframe.backend_frame.map(map_func)
         return mpd.DataFrame(backend_frame=frame)
 
-
     @classmethod
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         if min_count > 0:
@@ -157,26 +157,18 @@ class QueryCompiler:
         left_index = kwargs.get('left_index')
         right_index = kwargs.get('right_index')
         how = kwargs.get('how')
+        on = kwargs.get('on')
         left_on = kwargs.get('left_on')
-
-        def sort_result_inner(backend_frame):
-            pandas_frame = backend_frame.to_pandas()
-            # TODO: Directly call left.loc when our Indexing module is ready
-            key = left.backend_frame.to_pandas().loc[:, left_on]
-            key.drop_duplicates(inplace=True)
-            key.reset_index(inplace=True, drop=True)
-            lkey = {v: k for k, v in key.to_dict().items()}
-            pandas_frame.sort_values(
-                ignore_index=True,
-                kind="mergesort",
-                by=left_on,
-                inplace=True,
-                key=lambda x: x.map(lkey)
-            )
-            return pandas_frame
+        right_on = kwargs.get('right_on')
 
         if left_index or right_index or how in ['outer', 'cross']:
             return cls.default_to_pandas(left, cls.merge, **kwargs)
+        if not ((on and not left_on and not right_on)
+                or (not on and left_on and right_on)
+                or (not on and not left_on and not right_on)):
+            raise pandas.errors.MergeError('Can only pass argument "on" OR '
+                                           '"left_on" and "right_on", not a '
+                                           'combination of both.')
 
         right = kwargs.pop('right')
         sort = kwargs.pop('sort')
@@ -188,18 +180,37 @@ class QueryCompiler:
             apply_func = ff.merge(left, **kwargs)
             frame = right.backend_frame.apply_on_axis(apply_func, axis=1)
 
+        if on:
+            by = on
+        else:
+            if how == 'right':
+                by = right_on
+            else:
+                by = left_on
+        if not is_list_like(by):
+            by = [by]
+        pandas_frame = frame.to_pandas()
         if sort:
-            pandas_frame = frame.sort_values(
+            pandas_frame.sort_values(
                 ignore_index=True,
                 kind="mergesort",
-                by=left_on,
+                by=by,
                 inplace=True
             )
         else:
-            if how == 'inner':
-                pandas_frame = sort_result_inner(frame)
+            if how == 'inner' and len(by) == 1:
+                key = left.backend_frame.to_pandas().loc[:, by[0]]
+                key.drop_duplicates(inplace=True)
+                key.reset_index(inplace=True, drop=True)
+                lkey = {v: k for k, v in key.to_dict().items()}
+                pandas_frame.sort_values(
+                    ignore_index=True,
+                    kind="mergesort",
+                    by=by,
+                    inplace=True,
+                    key=lambda x: x.map(lkey)
+                )
             else:
-                pandas_frame = frame.to_pandas()
                 pandas_frame.reset_index(inplace=True, drop=True)
 
         return mpd.DataFrame(pandas_frame)
@@ -302,17 +313,17 @@ class QueryCompiler:
 
     @classmethod
     def _validate_string_func(cls, func):
-        # Try get function by name from pandas.DataFrame
+        # Try get function by name from pandas.DataFrame.
         f = getattr(pandas.DataFrame, func, None)
         if f is not None:
             return f
 
-        # Try get function by name from numpy
+        # Try get function by name from numpy.
         f = getattr(np, func, None)
         if f is not None:
             return f
 
-        # Unknown function name
+        # Unknown function name.
         raise AttributeError(f"{func} is not a valid function")
 
     @classmethod

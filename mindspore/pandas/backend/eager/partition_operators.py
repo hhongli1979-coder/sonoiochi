@@ -51,17 +51,18 @@ def to_pandas(partitions):
     output_df = pandas.concat(row_dfs)
     return output_df
 
-def axis_partition(partitions, axis, apply_func=None, **kwargs):
-    """Perform repartitioning along given axis
+
+def axis_partition(partitions, axis, apply_func=None):
+    """Perform repartitioning along given axis.
 
     Args:
-        partitions: the input partitions
+        partitions: the input partitions.
         axis: {0, 1}
-            0 for column partitions, 1 for row partitions
-        apply_func: function apply to the axis partition. Default None
+            0 for column partitions, 1 for row partitions.
+        apply_func: function apply to the axis partition. Default None.
 
     Return:
-        output_partitions: a numpy array of partitions
+        output_partitions: a numpy array of partitions.
     """
     num_rows, num_cols = partitions.shape
     if axis == 0:
@@ -71,19 +72,17 @@ def axis_partition(partitions, axis, apply_func=None, **kwargs):
             coord = (0, j)
             data_r, data_c = data.shape
             if apply_func is not None:
-                output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c).apply(apply_func=apply_func, **kwargs)
-            else:
-                output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
-    elif axis == 1:
+                data = apply_func(data)
+            output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+    else:
         output_parts = np.ndarray((num_rows, 1), dtype=object)
         for i in range(num_rows):
             data = pandas.concat([part.get() for part in partitions[i, :]], axis=axis)
             coord = (i, 0)
             data_r, data_c = data.shape
             if apply_func is not None:
-                output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c).apply(apply_func=apply_func, **kwargs)
-            else:
-                output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+                data = apply_func(data)
+            output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
 
