@@ -109,6 +109,7 @@ constexpr auto kDropoutDoMask = "DropoutDoMask";
 constexpr auto kDropout = "Dropout";
 constexpr auto kDropoutGrad = "DropoutGrad";
 constexpr auto kConv2DTranspose = "Conv2DTranspose";
+constexpr auto kTripletMarginLoss = "TripletMarginLoss";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 
@@ -362,6 +363,7 @@ inline const PrimitivePtr kPrimSoftMarginLossGrad = std::make_shared<Primitive>(
 inline const PrimitivePtr kPrimSoftmaxCrossEntropyWithLogits =
   std::make_shared<Primitive>("SoftmaxCrossEntropyWithLogits");
 inline const PrimitivePtr kPrimL2Loss = std::make_shared<Primitive>("L2Loss");
+inline const PrimitivePtr kPrimTripletMarginLoss = std::make_shared<Primitive>("TripletMarginLoss");
 inline const PrimitivePtr kPrimSigmoidCrossEntropyWithLogits =
   std::make_shared<Primitive>("SigmoidCrossEntropyWithLogits");
 inline const PrimitivePtr kPrimSigmoidCrossEntropyWithLogitsGrad =
