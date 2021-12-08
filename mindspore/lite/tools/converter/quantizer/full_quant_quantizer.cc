@@ -314,7 +314,8 @@ int FullQuantQuantizer::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNod
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
+int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node,
+                                             size_t input_index) {
   auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
   if (ret != RET_OK) {
     return ret;
@@ -323,19 +324,19 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
   if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
-    ret = DoParameterBiasQuant(input_node->cast<ParameterPtr>(), primitive);
+    ret = DoParameterBiasQuant(input_node, primitive);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   } else if (CheckNodeInSet(cnode, per_channel_ops_)) {
-    ret = DoParameterWeightQuant(input_node->cast<ParameterPtr>(), primitive, true, input_index);
+    ret = DoParameterWeightQuant(input_node, primitive, true, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   } else {
-    ret = DoParameterWeightQuant(input_node->cast<ParameterPtr>(), primitive, false, input_index);
+    ret = DoParameterWeightQuant(input_node, primitive, false, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -344,12 +345,13 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
+int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &input_node, size_t input_index) {
   auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
   if (ret != RET_OK) {
     return ret;
   }
-  MS_LOG(ERROR) << cnode->fullname_with_scope() << " is unspported.";
+  auto float_data = opt::CastToFloat(input_node->value());
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << " is unsupported.";
   return RET_ERROR;
 }
 
@@ -402,7 +404,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         }
       }
     } else if (input_node->isa<mindspore::Parameter>()) {
-      ret = DoParameterNodeQuant(cnode, input_node, i);
+      ret = DoParameterNodeQuant(cnode, input_node->cast<ParameterPtr>(), i);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
@@ -410,7 +412,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         return ret;
       }
     } else if (input_node->isa<mindspore::ValueNode>()) {
-      ret = DoValueNodeQuant(cnode, input_node, i);
+      ret = DoValueNodeQuant(cnode, input_node->cast<ValueNodePtr>(), i);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
