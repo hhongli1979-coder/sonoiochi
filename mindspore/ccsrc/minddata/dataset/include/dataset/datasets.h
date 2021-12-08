@@ -4437,6 +4437,95 @@ inline std::shared_ptr<DatasetCache> MS_API CreateDatasetCache(session_id_type i
 inline std::shared_ptr<ZipDataset> MS_API Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   return std::make_shared<ZipDataset>(datasets);
 }
+
+/// \class VCTKDataset
+/// \brief A source dataset for reading and parsing vctk dataset.
+class MS_API VCTKDataset : public Dataset {
+ public:
+  /// \brief Constructor of VCTKDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2'.
+  /// \param[in] extensions The extensions of audio file. Only support ".flac" now.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+  ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset.
+  /// \param[in] cache Tensor cache to use.
+  VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+              const std::vector<char> &extensions, const std::shared_ptr<Sampler> &sampler,
+              const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of VCTKDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2'.
+  /// \param[in] extensions The extensions of audio file. Only support support ".flac" now.
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+              const std::vector<char> &extensions, const std::reference_wrapper<Sampler> sampler,
+              const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of VCTKDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2'.
+  /// \param[in] extensions The extensions of audio file. Only support ".flac" now.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+              const std::vector<char> &extensions, const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of VCTKDataset.
+  ~VCTKDataset() = default;
+};
+
+/// \brief Function to create a VCTKDataset.
+/// \notes The generated dataset has five columns ["waveform", "sample_rate", "utterance", "speaker_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2' (default = "all").
+/// \param[in] extensions The extensions of audio file. Only support ".flac" now (default = ".flac").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the VCTKDataset.
+inline std::shared_ptr<VCTKDataset> MS_API
+VCTK(const std::string &dataset_dir, const std::string &mic_id = "mic2", const std::string &extensions = ".flac",
+     const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+     const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<VCTKDataset>(StringToChar(dataset_dir), StringToChar(mic_id), StringToChar(extensions),
+                                       sampler, cache);
+}
+
+/// \brief Function to create a VCTKDataset.
+/// \notes The generated dataset has five columns ["waveform", "sample_rate", "utterance", "speaker_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2'.
+/// \param[in] extensions The extensions of audio file. Only support ".flac" now.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the VCTKDataset.
+inline std::shared_ptr<VCTKDataset> MS_API VCTK(const std::string &dataset_dir, const std::string &mic_id,
+                                                const std::string &extensions, Sampler *sampler,
+                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<VCTKDataset>(StringToChar(dataset_dir), StringToChar(mic_id), StringToChar(extensions),
+                                       sampler, cache);
+}
+
+/// \brief Function to create a VCTKDataset.
+/// \notes The generated dataset has five columns ["waveform", "sample_rate", "utterance", "speaker_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] mic_id The mic_id of audio file, can be 'mic1' or 'mic2'.
+/// \param[in] extensions The extensions of audio file. Only support ".flac" now.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the VCTKDataset.
+inline std::shared_ptr<VCTKDataset> MS_API VCTK(const std::string &dataset_dir, const std::string &mic_id,
+                                                const std::string &extensions,
+                                                const std::reference_wrapper<Sampler> sampler,
+                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<VCTKDataset>(StringToChar(dataset_dir), StringToChar(mic_id), StringToChar(extensions),
+                                       sampler, cache);
+}
 }  // namespace dataset
 }  // namespace mindspore
 

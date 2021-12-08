@@ -16,6 +16,23 @@
 
 #include "minddata/dataset/audio/kernels/audio_utils.h"
 
+#ifndef _WIN32
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libswscale/swscale.h>
+#include <libswresample/swresample.h>
+#include <libavutil/imgutils.h>
+#include <libavutil/samplefmt.h>
+#include <libavutil/timestamp.h>
+#include <libavutil/opt.h>
+#ifdef __cplusplus
+};
+#endif
+#endif
+
 #include <Eigen/Dense>
 #include <fstream>
 
@@ -841,6 +858,187 @@ Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, 
 
   return Status::OK();
 }
+
+#ifndef _WIN32
+// Extract a single sample and convert to float.
+float getSample(const AVCodecContext *avCodecCtx, uint8_t *buffer, int32_t sampleIndex) {
+  float ret = 0;
+  const float kMaxVal = 32767.0;
+  const int32_t kDataMove = 2;
+  if (!av_get_bytes_per_sample(avCodecCtx->sample_fmt)) {
+    return 0;
+  }
+  char bl = (buffer)[kDataMove * sampleIndex];
+  char bh = (buffer)[kDataMove * sampleIndex + 1];
+  // FLAC aduio files is little-endian, so we should convert the two bytes of data into int16_t based
+  // on the low 8 bits and the high 8 bits.
+  int16_t val = static_cast<int16_t>(((bh & 0x00ff) << 8) | (bl & 0x00ff));
+  // Data normalization: Convert the data from the interval [-32768,32767] to the interval [-1,1].
+  ret = val / kMaxVal;
+
+  return ret;
+}
+
+// Write the frame to an output vector.
+void handleFrame(const AVCodecContext *avCodecCtx, const AVFrame *frame, std::vector<float> *output) {
+  // => frame->extended_data[0] contains data of all channels.
+  for (int32_t s = 0; s < frame->nb_samples; ++s) {
+    for (int32_t c = 0; c < avCodecCtx->channels; ++c) {
+      float sample = getSample(avCodecCtx, frame->extended_data[0], s * avCodecCtx->channels + c);
+      (*output).push_back(sample);
+    }
+  }
+}
+
+// Find the first audio stream and returns its index. If there is no audio stream returns -1.
+int32_t findAVStreamIndex(const AVFormatContext *avFmCtx) {
+  int32_t index = -1;
+  for (int32_t i = 0; i < avFmCtx->nb_streams; ++i) {
+    if (avFmCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+      index = i;
+      break;
+    }
+  }
+  return index;
+}
+
+// Receive as many frames as available and handle them.
+int32_t receiveAndHandle(AVCodecContext *avCodecCtx, AVFrame *frame, std::vector<float> *output) {
+  int32_t wrong = 0;
+  // Read the packets from the decoder.
+  while ((wrong = avcodec_receive_frame(avCodecCtx, frame)) == 0) {
+    // Let's handle the frame in a function.
+    handleFrame(avCodecCtx, frame, output);
+    // Free any buffers and reset the fields to default values.
+    av_frame_unref(frame);
+  }
+  return wrong;
+}
+
+// Drain any buffered frames.
+void drainDecoder(AVCodecContext *avCodecCtx, AVFrame *frame, std::vector<float> *output) {
+  // Some codecs may buffer frames. Sending NULL activates drain-mode.
+  avcodec_send_packet(avCodecCtx, NULL);
+  // Read the remaining packets from the decoder.
+  receiveAndHandle(avCodecCtx, frame, output);
+}
+
+Status ReadFlacFile(const Path &flac_file_path, std::vector<float> *waveform_vec, int32_t *sample_rate) {
+  RETURN_UNEXPECTED_IF_NULL(waveform_vec);
+  RETURN_UNEXPECTED_IF_NULL(sample_rate);
+  std::string filename = flac_file_path.ToString();
+  int32_t wrong = 0;
+  std::string err_message;
+  AVFormatContext *avFormatCtx = NULL;
+  // Open the file and read the header.
+  if ((wrong = avformat_open_input(&avFormatCtx, filename.c_str(), NULL, 0)) != 0) {
+    err_message = "avformat_open_input() failed.";
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+  // In case the file had no header, read some frames and find out which format and codecs are used.
+  // This does not consume any data. Any read packets are buffered for later use.
+  avformat_find_stream_info(avFormatCtx, NULL);
+
+  // Try to find an audio stream.
+  int32_t avStreamIndex = findAVStreamIndex(avFormatCtx);
+  if (avStreamIndex == -1) {
+    // No audio stream was found.
+    std::string nb_streams;
+    std::stringstream ss;
+    ss << (avFormatCtx->nb_streams);
+    ss >> nb_streams;
+    err_message = "None of the available" + nb_streams + " streams are audio streams.\n";
+    avformat_close_input(&avFormatCtx);
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+
+  // Prepare decode.
+  const AVCodec *codec = avcodec_find_decoder(avFormatCtx->streams[avStreamIndex]->codecpar->codec_id);
+  if (codec == NULL) {
+    // Decoder not found.
+    err_message = "avcodec_find_decoder() fail.\n";
+    avformat_close_input(&avFormatCtx);
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+
+  // Initialize codec context for the decoder.
+  AVCodecContext *avCodecCtx = avcodec_alloc_context3(codec);
+  if (avCodecCtx == NULL) {
+    // Error. Cleaning up...
+    avformat_close_input(&avFormatCtx);
+    err_message = "avcodec_alloc_context3() fail.\n";
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+
+  // Fill the parameters.
+  if ((wrong = avcodec_parameters_to_context(avCodecCtx, avFormatCtx->streams[avStreamIndex]->codecpar)) != 0) {
+    // Error. Cleaning up...
+    avcodec_close(avCodecCtx);
+    avcodec_free_context(&avCodecCtx);
+    avformat_close_input(&avFormatCtx);
+    err_message = "avcodec_parameters_to_context() fail.\n";
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+
+  avCodecCtx->request_sample_fmt = av_get_alt_sample_fmt(avCodecCtx->sample_fmt, 0);
+  *sample_rate = avCodecCtx->sample_rate;
+
+  // Start to decode.
+  if ((wrong = avcodec_open2(avCodecCtx, codec, NULL)) != 0) {
+    avcodec_close(avCodecCtx);
+    avcodec_free_context(&avCodecCtx);
+    avformat_close_input(&avFormatCtx);
+    err_message = "avcodec_open2() fail.\n";
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+
+  AVFrame *frame = NULL;
+  if ((frame = av_frame_alloc()) == NULL) {
+    avcodec_close(avCodecCtx);
+    avcodec_free_context(&avCodecCtx);
+    avformat_close_input(&avFormatCtx);
+    err_message = "av_frame_alloc() fail.\n";
+    RETURN_STATUS_UNEXPECTED(err_message);
+  }
+  // Prepare the packet.
+  AVPacket packet;
+  av_init_packet(&packet);
+  // use "break", Don't return in order to clean up nicely.
+  while ((wrong = av_read_frame(avFormatCtx, &packet)) != AVERROR_EOF) {
+    if (wrong != 0) {
+      // Read error.
+      break;
+    }
+    if (packet.stream_index != avStreamIndex) {
+      // Does the packet belong to the correct stream?
+      av_packet_unref(&packet);
+      continue;
+    }
+    // We have a valid packet => send it to the decoder.
+    if ((wrong = avcodec_send_packet(avCodecCtx, &packet)) == 0) {
+      // The packet was sent successfully. We don't need it anymore.
+      av_packet_unref(&packet);
+    } else {
+      // Send error.
+      break;
+    }
+    // Receive and handle frames.
+    if ((wrong = receiveAndHandle(avCodecCtx, frame, waveform_vec)) != AVERROR(EAGAIN)) {
+      // Receive error.
+      break;
+    }
+  }
+
+  // Finished. Cleaning up...
+  drainDecoder(avCodecCtx, frame, waveform_vec);
+  av_frame_free(&frame);
+  avcodec_close(avCodecCtx);
+  avcodec_free_context(&avCodecCtx);
+  avformat_close_input(&avFormatCtx);
+
+  return Status::OK();
+}
+#endif
 
 Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate) {
   RETURN_UNEXPECTED_IF_NULL(waveform_vec);
