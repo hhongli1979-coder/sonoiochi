@@ -177,14 +177,14 @@ int Calibrator::CollectDataDistribution(
     MS_CHECK_GT(elem_count, 0, RET_ERROR);
     std::vector<float> data(tensor_data, tensor_data + elem_count);
     if (collect_type == MIN_MAX) {
-      MS_CHECK_GE(i, (*diverg_info_map)[node_name].size(), RET_ERROR);
+      MS_CHECK_LT(i, (*diverg_info_map)[node_name].size(), RET_ERROR);
       auto ret = RecordMaxMinValue(data, (*diverg_info_map)[node_name][i]);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << tensor->tensor_name() << " record max min value failed.";
         return RET_ERROR;
       }
     } else if (collect_type == KL_BIN) {
-      MS_CHECK_GE(i, (*diverg_info_map)[node_name].size(), RET_ERROR);
+      MS_CHECK_LT(i, (*diverg_info_map)[node_name].size(), RET_ERROR);
       auto ret = UpdateDataFrequency(data, (*diverg_info_map)[node_name][i]);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << tensor->tensor_name() << " update data frequency failed.";

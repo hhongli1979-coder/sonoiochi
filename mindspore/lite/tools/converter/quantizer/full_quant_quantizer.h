@@ -84,7 +84,7 @@ class FullQuantQuantizer : public Quantizer {
 
   int IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
 
-  int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
+  int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
   int Int8Inference();
   int BiasCorrection(const FuncGraphPtr &func_graph);
   int BiasCorrection(const FuncGraphPtr &func_graph, const CNodePtr &cnode);

@@ -198,14 +198,10 @@ int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive) {
-  if (primitive == nullptr || bias == nullptr) {
-    MS_LOG(ERROR) << "null pointer!";
-    return RET_NULL_PTR;
-  }
-  auto bias_parameter_ptr = bias->cast<ParameterPtr>();
-  MS_ASSERT(bias_parameter_ptr != nullptr);
-  auto bias_default_param = bias_parameter_ptr->default_param();
+int FullQuantQuantizer::DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive) {
+  CHECK_NULL_RETURN(bias);
+  CHECK_NULL_RETURN(primitive);
+  auto bias_default_param = bias->default_param();
   auto bias_param = bias_default_param->cast<tensor::TensorPtr>();
   MS_ASSERT(bias_parameter != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
@@ -272,18 +268,18 @@ int FullQuantQuantizer::DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &
     return RET_ERROR;
   }
   // set dtype
-  auto abstractBase = bias_parameter_ptr->abstract();
+  auto abstractBase = bias->abstract();
   if (abstractBase == nullptr) {
-    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << bias_parameter_ptr->name();
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << bias->name();
     return RET_ERROR;
   }
   if (!utils::isa<abstract::AbstractTensorPtr>(abstractBase)) {
-    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << bias_parameter_ptr->name();
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << bias->name();
     return RET_ERROR;
   }
   auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
   if (abstractTensor == nullptr || abstractTensor->element() == nullptr) {
-    MS_LOG(ERROR) << "abstractTensor is nullptr" << bias_parameter_ptr->name();
+    MS_LOG(ERROR) << "abstractTensor is nullptr" << bias->name();
     return RET_NULL_PTR;
   }
   abstractTensor->element()->set_type(TypeIdToType(kNumberTypeInt32));
@@ -327,7 +323,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const AnfNod
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
   if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
-    ret = DoBiasQuant(input_node, primitive);
+    ret = DoParameterBiasQuant(input_node->cast<ParameterPtr>(), primitive);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -851,7 +847,7 @@ int FullQuantQuantizer::BiasCorrection(const FuncGraphPtr &func_graph, const CNo
     }
     parameter->set_name("added_" + op_name + "_bias");
     cnode->add_input(parameter);
-    status = DoBiasQuant(parameter, primitive);
+    status = DoParameterBiasQuant(parameter, primitive);
     if (status != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return RET_ERROR;
