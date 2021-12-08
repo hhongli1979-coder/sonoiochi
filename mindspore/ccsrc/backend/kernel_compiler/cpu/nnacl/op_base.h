@@ -48,6 +48,7 @@
 #define C48NUM 48
 #define C56NUM 56
 #define C64NUM 64
+#define C128NUM 128
 #define TILE_NUM 8
 
 #define FP16_DATA_TYPE_LEN 2

@@ -142,6 +142,20 @@ void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int col, int row)
   }
 }
 
+void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int col, int row) {
+  // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
+  int row_block_num = UP_DIV(row, C16NUM);
+  int row_block = C4NUM;
+  for (int i = 0; i < row_block_num; i += row_block) {
+    row_block = MSMIN(C4NUM, row_block_num - i);  // max_tile = 4
+    int row_remainder = MSMIN(row_block * C16NUM, row - i * C16NUM);
+    for (int oc = 0; oc < col; ++oc) {
+      memcpy(dst_ptr, src_ptr + oc * row + i * C16NUM, row_remainder * sizeof(float));
+      dst_ptr += row_block * C16NUM;
+    }
+  }
+}
+
 #ifdef ENABLE_ARM64
 void RowMajor2Col12Major_arm64(const float *src_c, float *dst_c, size_t col) {
   size_t stride = col * sizeof(float);
@@ -697,6 +711,25 @@ void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int row, int col)
       }
     }
 #endif
+    for (; r < row_num; r++) {
+      for (int c = 0; c < col; ++c) {
+        dst[c * dst_stride + r] = src[r * col + c];
+      }
+    }
+  }
+}
+
+void RowMajor2Col64Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+  // Not exactly aligned to 64, but aligned to 48 or 32 or 16 If 64 is not met.
+  int all_block_num = UP_DIV(row, C16NUM);
+  int cur_block = C4NUM;
+  for (int i = 0; i < all_block_num; i += cur_block) {
+    cur_block = MSMIN(C4NUM, all_block_num - i);  // max_tile = 4
+    int dst_stride = cur_block * C16NUM;
+    int row_num = MSMIN(dst_stride, row - i * C8NUM);
+    const float *src = src_ptr + i * C16NUM * col;
+    float *dst = dst_ptr + i * C16NUM * col;
+    int r = 0;
     for (; r < row_num; r++) {
       for (int c = 0; c < col; ++c) {
         dst[c * dst_stride + r] = src[r * col + c];
