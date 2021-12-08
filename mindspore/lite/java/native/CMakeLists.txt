@@ -68,6 +68,11 @@ set(JNI_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_config.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_session.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/graph.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_model.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_context.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_ms_tensor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_config.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
   )
 
