@@ -149,7 +149,7 @@ void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
 template <typename T>
 T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled, const int &mode) {
   std::vector<T> vals = {enabled, a, 1, 1, x, 0, 0};
-  IgammaSeriesLoop<T>(vals, mode);
+  IgammaSeriesLoop<T>(&vals, mode);
 
   T ans = vals[3];
   T dans_da = vals[6];
@@ -266,7 +266,7 @@ T IgammacContinuedFraction(const T &ax, const T &x, const T &a, const T &enabled
   T dans_da = (dpkm1_da - ans * dqkm1_da) / qkm1;
   std::vector<T> vals = {enabled, ans,  t,        y,        z,        c,        pkm1,   qkm1,
                          pkm2,    qkm2, dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da};
-  IgammacCFLoop<T>(vals, mode);
+  IgammacCFLoop<T>(&vals, mode);
   ans = vals[1];
   if (mode == VALUE) {
     return ans * ax;
