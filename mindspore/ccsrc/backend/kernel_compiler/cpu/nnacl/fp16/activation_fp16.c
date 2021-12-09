@@ -19,74 +19,86 @@
 #include "nnacl/fp16/exp_fp16.h"
 #include "nnacl/errorcode.h"
 
-int ReluFp16(const float16_t *src, float16_t *dst, int ele_num) {
+int ReluFp16(const float16_t *src, float16_t *dst, int length) {
   int offset = 0;
 #ifdef ENABLE_NEON
   float16x8_t zero = vdupq_n_f16(0);
-  for (; offset <= ele_num - C8NUM; offset += C8NUM) {
+  for (; offset <= length - C8NUM; offset += C8NUM) {
     float16x8_t src_value = vld1q_f16(src + offset);
     float16x8_t rst_value = vmaxq_f16(src_value, zero);
     vst1q_f16(dst + offset, rst_value);
   }
 #endif
-  for (; offset < ele_num; offset++) {
+  for (; offset < length; offset++) {
     dst[offset] = src[offset] < 0.0f ? 0.0f : src[offset];
   }
   return NNACL_OK;
 }
 
-int Relu6Fp16(const float16_t *data, float16_t *dst, int ele_num) {
+int ReluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return ReluFp16(src, dst, length);
+}
+
+int Relu6Fp16(const float16_t *src, float16_t *dst, int length) {
   int offset = 0;
 #ifdef ENABLE_NEON
   float16x8_t zero_data = vdupq_n_f16(0);
   float16x8_t six_data = vdupq_n_f16(6);
-  for (; offset <= ele_num - C8NUM; offset += C8NUM) {
-    float16x8_t relu6_data = vld1q_f16(data + offset);
+  for (; offset <= length - C8NUM; offset += C8NUM) {
+    float16x8_t relu6_data = vld1q_f16(src + offset);
     relu6_data = vmaxq_f16(relu6_data, zero_data);
     relu6_data = vminq_f16(relu6_data, six_data);
     vst1q_f16(dst + offset, relu6_data);
   }
 #endif
-  for (; offset < ele_num; offset++) {
-    dst[offset] = data[offset] < 0.0f ? 0.0f : data[offset];
+  for (; offset < length; offset++) {
+    dst[offset] = src[offset] < 0.0f ? 0.0f : src[offset];
     dst[offset] = dst[offset] > 6.0f ? 6.0f : dst[offset];
   }
   return NNACL_OK;
 }
 
-int LReluFp16(const float16_t *src, float16_t *dst, int ele_num, float16_t alpha) {
+int Relu6Fp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return Relu6Fp16(src, dst, length);
+}
+
+int LReluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
   int i = 0;
 #ifdef ENABLE_NEON
-  int ele_c8 = DOWN_ROUND(ele_num, C8NUM);
+  int ele_c8 = DOWN_ROUND(length, C8NUM);
   for (; i < ele_c8; i += C8NUM) {
     float16x8_t src_tmp = vld1q_f16(src + i);
-    float16x8_t mul_tmp = vmulq_n_f16(src_tmp, alpha);
+    float16x8_t mul_tmp = vmulq_n_f16(src_tmp, param->alpha_);
     uint16x8_t mask = vcgtq_f16(src_tmp, vdupq_n_f16(0.0f));
     vst1q_f16(dst + i, vbslq_f16(mask, src_tmp, mul_tmp));
   }
 #endif
-  for (; i < ele_num; ++i) {
-    dst[i] = src[i] > (float16_t)0.0f ? src[i] : (src[i] * alpha);
+  for (; i < length; ++i) {
+    dst[i] = src[i] > (float16_t)0.0f ? src[i] : (src[i] * param->alpha_);
   }
   return NNACL_OK;
 }
 
-int SigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
+int SigmoidFp16(const float16_t *src, float16_t *dst, int length) {
   int i = 0;
 #ifdef ENABLE_NEON
-  int count = (ele_num / C4NUM) * C4NUM;
+  int count = (length / C4NUM) * C4NUM;
   for (; i < count; i += C4NUM) {
     float32x4_t tmp;
     simd_exp(vnegq_f32(vcvt_f32_f16(vld1_f16(src + i))), (float *)&tmp);
     vst1_f16(dst + i, vcvt_f16_f32(MS_DIVQ_F32(vdupq_n_f32(1.0f), vaddq_f32(vdupq_n_f32(1.0f), tmp))));
   }
 #endif
-  for (; i < ele_num; ++i) {
+  for (; i < length; ++i) {
     float temp;
     single_exp(-src[i], &temp);
     dst[i] = (float16_t)1.0f / ((float16_t)1.0f + temp);
   }
   return NNACL_OK;
+}
+
+int SigmoidFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return SigmoidFp16(src, dst, length);
 }
 
 float16_t TanhOptFp16(float16_t src) {
@@ -102,7 +114,7 @@ float16_t TanhOptFp16(float16_t src) {
   }
 }
 
-int TanhFp16(const float16_t *src, float16_t *dst, int ele_num) {
+int TanhFp16(const float16_t *src, float16_t *dst, int length) {
   int i = 0;
 #ifdef ENABLE_NEON
   static float32x4_t paramv[] = {{378.0f, 378.0f, 378.0f, 378.0f},
@@ -113,7 +125,7 @@ int TanhFp16(const float16_t *src, float16_t *dst, int ele_num) {
                                  {62370.0f, 62370.0f, 62370.0f, 62370.0f}};
   float32x4_t neg_one = {-1.0f, -1.0f, -1.0f, -1.0f};
   float32x4_t pos_one = {1.0f, 1.0f, 1.0f, 1.0f};
-  int count = (ele_num / C4NUM) * C4NUM;
+  int count = (length / C4NUM) * C4NUM;
   for (; i < count; i += C4NUM) {
     float32x4_t input = vcvt_f32_f16(vld1_f16(src + i));
     float32x4_t square = vmulq_f32(input, input);
@@ -126,7 +138,7 @@ int TanhFp16(const float16_t *src, float16_t *dst, int ele_num) {
     vst1_f16(dst + i, vcvt_f16_f32(vminq_f32(vmaxq_f32(MS_DIVQ_F32(a, b), neg_one), pos_one)));
   }
 #endif
-  for (; i < ele_num; ++i) {
+  for (; i < length; ++i) {
     float input = src[i];
     float square = input * input;
     float a = (((square + 378.0f) * square + 17325.0f) * square + 135135.0f) * input;
@@ -138,20 +150,24 @@ int TanhFp16(const float16_t *src, float16_t *dst, int ele_num) {
   return NNACL_OK;
 }
 
-int HSwishFp16(const float16_t *src, float16_t *dst, int ele_num) {
+int TanhFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return TanhFp16(src, dst, length);
+}
+
+int HSwishFp16(const float16_t *src, float16_t *dst, int length) {
   int i = 0;
 #ifdef ENABLE_NEON
   const MS_FLOAT16X8 zero_data = vdupq_n_f16(0);
   const MS_FLOAT16X8 three_data = vdupq_n_f16(3);
   const MS_FLOAT16X8 six_data = vdupq_n_f16(6);
-  for (; i <= ele_num - C8NUM; i += C8NUM) {
+  for (; i <= length - C8NUM; i += C8NUM) {
     MS_FLOAT16X8 in_data = MS_LDQ_F16(src + i);
     MS_FLOAT16X8 tmp = MS_MAXQ_F16(in_data + three_data, zero_data);
     tmp = MS_MINQ_F16(tmp, six_data);
     MS_STQ_F16(dst + i, vmulq_f16(in_data, MS_DIVQ_F16(tmp, six_data)));
   }
 #endif
-  for (; i < ele_num; ++i) {
+  for (; i < length; ++i) {
     float16_t in = src[i];
     float16_t relu6 = MSMIN(MSMAX(in + 3.0f, 0.0f), 6.0f);
     dst[i] = in * relu6 / (float16_t)6.0f;
@@ -159,25 +175,33 @@ int HSwishFp16(const float16_t *src, float16_t *dst, int ele_num) {
   return NNACL_OK;
 }
 
-int SwishFp16(const float16_t *src, float16_t *dst, int ele_num) {
-  int ret = SigmoidFp16(src, dst, ele_num);
+int HSwishFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return HSwishFp16(src, dst, length);
+}
+
+int SwishFp16(const float16_t *src, float16_t *dst, int length) {
+  int ret = SigmoidFp16(src, dst, length);
   if (ret != NNACL_OK) {
     return NNACL_ERR;
   }
   int index = 0;
-  for (; index < ele_num; index++) {
+  for (; index < length; index++) {
     dst[index] = src[index] * dst[index];
   }
   return NNACL_OK;
 }
 
-int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
+int SwishFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return SwishFp16(src, dst, length);
+}
+
+int HSigmoidFp16(const float16_t *src, float16_t *dst, int length) {
   int offset = 0;
 #ifdef ENABLE_NEON
   const MS_FLOAT16X8 zero_data = vdupq_n_f16(0);
   const MS_FLOAT16X8 three_data = vdupq_n_f16(3);
   const MS_FLOAT16X8 six_data = vdupq_n_f16(6);
-  for (; offset <= ele_num - C8NUM; offset += C8NUM) {
+  for (; offset <= length - C8NUM; offset += C8NUM) {
     MS_FLOAT16X8 relu6_data = MS_LDQ_F16(src + offset) + three_data;
     relu6_data = MS_MAXQ_F16(relu6_data, zero_data);
     relu6_data = MS_MINQ_F16(relu6_data, six_data);
@@ -185,7 +209,7 @@ int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
   }
 #endif
 
-  for (; offset < ele_num; offset++) {
+  for (; offset < length; offset++) {
     float16_t tmp = (src[offset] + 3.0 < 0.0) ? 0.0 : src[offset] + 3.0;
     dst[offset] = ((tmp < 6.0) ? tmp : 6.0) / 6.0;
   }
@@ -193,33 +217,37 @@ int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
   return NNACL_OK;
 }
 
-int HardTanhFp16(const float16_t *src, int length, float16_t *dst, float min_val, float max_val) {
-  if (max_val <= min_val) {
+int HSigmoidFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return HSigmoidFp16(src, dst, length);
+}
+
+int HardTanhFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  if (param->max_val_ <= param->min_val_) {
     return NNACL_ERR;
   }
   int i = 0;
-  if (min_val == FLT_MIN) {
+  if (param->min_val_ == FLT_MIN) {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] > max_val ? max_val : src[i];
+      dst[i] = src[i] > param->max_val_ ? param->max_val_ : src[i];
     }
-  } else if (max_val == FLT_MAX) {
+  } else if (param->max_val_ == FLT_MAX) {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] < min_val ? min_val : src[i];
+      dst[i] = src[i] < param->min_val_ ? param->min_val_ : src[i];
     }
   } else {
     for (i = 0; i < length; ++i) {
-      dst[i] = src[i] < min_val ? min_val : (src[i] > max_val ? max_val : src[i]);
+      dst[i] = src[i] < param->min_val_ ? param->min_val_ : (src[i] > param->max_val_ ? param->max_val_ : src[i]);
     }
   }
   return NNACL_OK;
 }
 
-int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate) {
+int GeluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
   if (src == NULL || dst == NULL) {
     return NNACL_ERR;
   }
   int i = 0;
-  if (approximate) {
+  if (param->approximate_) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #ifdef ENABLE_NEON
     int C8 = DOWN_ROUND(length, C8NUM);
@@ -251,7 +279,20 @@ int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate)
   return NNACL_OK;
 }
 
-int EluFp16(const float16_t *src, int length, float16_t *dst, float16_t alpha) {
+int SoftplusFp16(const float16_t *src, float16_t *dst, int length) {
+  int i = 0;
+  for (; i < length; ++i) {
+    single_exp_fp16(src[i], dst + i);
+    dst[i] = log1p(dst[i]);
+  }
+  return NNACL_OK;
+}
+
+int SoftplusFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
+  return SoftplusFp16(src, dst, length);
+}
+
+int EluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param) {
   int i = 0;
 #ifdef ENABLE_NEON
   float16x8_t one = MS_MOVQ_F16(1.0f);
@@ -259,13 +300,13 @@ int EluFp16(const float16_t *src, int length, float16_t *dst, float16_t alpha) {
     float16x8_t src_tmp = MS_LDQ_F16(src + i);
     float16x8_t exp_tmp = VexpFp16(src_tmp);  // exp(x)
     exp_tmp = MS_SUBQ_F16(exp_tmp, one);      // exp(x) - 1
-    float16x8_t elu_tmp = MS_MULQ_N_F16(exp_tmp, alpha);
+    float16x8_t elu_tmp = MS_MULQ_N_F16(exp_tmp, param->alpha_);
     uint16x8_t mask = MS_CMPGTQ_F16(src_tmp, MS_MOVQ_F16(0.0f));
     MS_STQ_F16(dst + i, vbslq_f16(elu_tmp, src_tmp, mask));
   }
 #endif
   for (; i < length; ++i) {
-    dst[i] = src[i] > 0 ? src[i] : (expm1(src[i]) * alpha);
+    dst[i] = src[i] > 0 ? src[i] : (expm1(src[i]) * param->alpha_);
   }
   return NNACL_OK;
 }

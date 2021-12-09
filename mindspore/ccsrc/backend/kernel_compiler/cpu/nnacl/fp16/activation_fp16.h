@@ -20,21 +20,31 @@
 #include "nnacl/op_base.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 #include "nnacl/int8/fixed_point.h"
+#include "nnacl/fp32/activation_fp32.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int ReluFp16(const float16_t *src, float16_t *dst, int ele_num);
-int Relu6Fp16(const float16_t *data, float16_t *dst, int ele_num);
-int LReluFp16(const float16_t *src, float16_t *dst, int ele_num, float16_t alpha);
-int SigmoidFp16(const float16_t *src, float16_t *dst, int ele_num);
-int TanhFp16(const float16_t *src, float16_t *dst, int ele_num);
-int HSwishFp16(const float16_t *src, float16_t *dst, int ele_num);
-int HSigmoidFp16(const float16_t *src, float16_t *dst, int ele_num);
-int SwishFp16(const float16_t *src, float16_t *dst, int ele_num);
-int HardTanhFp16(const float16_t *src, int length, float16_t *dst, float min_val, float max_val);
-int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate);
-int EluFp16(const float16_t *src, int length, float16_t *dst, float16_t alpha);
+int ReluFp16(const float16_t *src, float16_t *dst, int length);
+int Relu6Fp16(const float16_t *src, float16_t *dst, int length);
+int SigmoidFp16(const float16_t *src, float16_t *dst, int length);
+int TanhFp16(const float16_t *src, float16_t *dst, int length);
+int HSwishFp16(const float16_t *src, float16_t *dst, int length);
+int HSigmoidFp16(const float16_t *src, float16_t *dst, int length);
+int SwishFp16(const float16_t *src, float16_t *dst, int length);
+
+int ReluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int Relu6Fp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int LReluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int SigmoidFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int TanhFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int HSwishFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int HSigmoidFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int SwishFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int HardTanhFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int GeluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int SoftplusFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
+int EluFp16WithParam(const float16_t *src, int length, float16_t *dst, ActivationParameter *param);
 #ifdef __cplusplus
 }
 #endif
