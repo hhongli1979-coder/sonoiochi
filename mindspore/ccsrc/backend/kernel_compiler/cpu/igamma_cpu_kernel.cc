@@ -418,7 +418,7 @@ bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &i
   int64_t in1_elements_nums = get_element_num(x_shape);
   int64_t data_num = get_element_num(z_shape);
   int64_t type =
-    in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
+    in0_elements_nums == in1_elements_nums ? kSameShape : (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
   if (data_num < kParallelDataNums) {
     SpecialCompute(type, 0, data_num, in0, in1, out0);
   } else {
