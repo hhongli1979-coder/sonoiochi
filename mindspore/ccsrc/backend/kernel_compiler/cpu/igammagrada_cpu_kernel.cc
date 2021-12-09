@@ -73,7 +73,6 @@ T Lgamma(const T &input) {
     sum += lanczos_coefficient / (input_after_reflect + i + 1);
   }
 
-
   T gamma_plus_onehalf_plus_z = kLanczosGamma + 0.5 + input_after_reflect;
 
   T log_t = log_lanczos_gamma_plus_one_half + std::log1pf(input_after_reflect / (kLanczosGamma + 0.5));
