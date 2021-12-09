@@ -60,7 +60,7 @@ class TestAicpuParser(TestCase):
 
     def test_aicpu_parser(self):
         """Test the class of Aicpu Parser."""
-        data = DataPreProcessParser(self.profiling_dir, self.output_file)
+        data = DataPreProcessParser(self.profiling_dir, self.output_file, None)
         data.execute()
         expect_result = get_result(self.expect_file)
         result = get_result(self.output_file)
@@ -70,6 +70,6 @@ class TestAicpuParser(TestCase):
     def test_aicpu_parser_file_not_exist(self):
         """Test the class of Aicpu Parser."""
         profiling_dir = os.path.realpath(os.path.join(self.profiling_dir, 'data'))
-        data = DataPreProcessParser(profiling_dir, self.output_file)
+        data = DataPreProcessParser(profiling_dir, self.output_file, None)
         data.execute()
         shutil.rmtree(self.output_path)
