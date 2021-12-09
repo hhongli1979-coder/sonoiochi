@@ -342,3 +342,7 @@ class QueryCompiler:
             axis,
         )
         return mpd.DataFrame(backend_frame=frame)
+
+    def indexing(cls, input_dataframe, row_ids, col_ids):
+        frame = input_dataframe.backend_frame.mask(rows_index=row_ids, columns_index=col_ids)
+        return mpd.DataFrame(frame)
