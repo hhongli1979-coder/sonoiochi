@@ -389,7 +389,8 @@ MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, M
   if (!ret.IsOk()) {
     MS_LOG(ERROR) << "Predict fail, ret :" << ret;
   }
-  return static_cast<MSStatus>(ret.StatusCode());
+  // return static_cast<MSStatus>(ret.StatusCode());
+  return kMSStatusLiteNullptr;
 }
 
 MSTensorHandleArray MSModelGetInputs(const MSModelHandle model) {

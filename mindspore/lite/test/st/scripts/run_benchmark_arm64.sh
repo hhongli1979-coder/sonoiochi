@@ -17,8 +17,10 @@ function Run_Converter() {
     if [[ $1 == "arm64_fp16" ]]; then
         # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
         Convert "${fp16_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm64_fail_not_return
+        Convert "${models_c_api_config}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm64_fail_not_return
     else
         Convert "${fp32_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm64_fail_not_return
+        Convert "${models_c_api_config}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm64_fail_not_return
     fi
 }
 
@@ -28,14 +30,16 @@ function Run_arm64() {
     if [[ $backend == "arm64_mindir" ]]; then
       fp32_cfg_file_list+=("$models_compatibility_config")
     fi
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${fp32_cfg_file_list[*]}" . '/data/local/tmp' $run_arm64_fp32_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${fp32_cfg_file_list[*]}" . '/data/local/tmp' $run_arm64_fp32_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_arm64_fp32_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return 'C'
 }
 
 # Run on arm64_fp16 platform:
 function Run_arm64_fp16() {
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${fp16_cfg_file_list[*]}" . '/data/local/tmp' $run_arm64_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${fp16_cfg_file_list[*]}" . '/data/local/tmp' $run_arm64_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_arm64_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm64_fail_not_return 'C'
 }
 
 basepath=$(pwd)
@@ -97,6 +101,7 @@ models_weightquant_8bit_config=${basepath}/../config/models_weightquant_8bit.cfg
 models_compatibility_config=${basepath}/../config/models_compatibility.cfg
 models_process_only_config=${basepath}/../config/models_process_only.cfg
 models_process_only_fp16_config=${basepath}/../config/models_process_only_fp16.cfg
+models_c_api_config=${basepath}/../config/models_c_api.cfg
 
 # Prepare the config file list
 fp32_cfg_file_list=()

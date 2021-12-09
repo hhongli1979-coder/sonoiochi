@@ -133,7 +133,7 @@ function Push_Files() {
 
 # Run converted models:
 function Run_Benchmark() {
-  # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn;
+  # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
   local cfg_file_list cfg_file_name line_info model_info spec_acc_limit model_name input_num input_shapes spec_threads \
         extra_info benchmark_mode infix mode model_file input_files output_file data_path threads acc_limit enableFp16 \
         run_result cfg_file
@@ -219,6 +219,9 @@ function Run_Benchmark() {
       if [[ ${benchmark_mode} = "calib" || ${benchmark_mode} = "calib+loop" ]]; then
         echo "$6 $7 ${mode} run calib: ${model_name}, accuracy limit:${acc_limit}" >> "$4"
         if [[ $6 == "arm64" || $6 == "arm32" ]]; then
+          if [[ ${10} != "" ]]; then
+              echo 'export MSLITE_API_TYPE=${10}' > adb_run_cmd.txt
+          fi
           echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
           echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
           echo './benchmark --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='$7' --numThreads='${threads} >> adb_run_cmd.txt
@@ -245,6 +248,9 @@ function Run_Benchmark() {
           input_files=""
         fi
         if [[ $6 == "arm64" || $6 == "arm32" ]]; then
+          if [[ ${10} != "" ]]; then
+              echo 'export MSLITE_API_TYPE=${10}' > adb_run_cmd.txt
+          fi
           echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
           echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
           echo './benchmark --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --enableFp16='${enableFp16}' --warmUpLoopCount=0 --loopCount=2 --device='$7' --numThreads='${threads} >> adb_run_cmd.txt

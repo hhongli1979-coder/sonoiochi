@@ -19,6 +19,7 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $gpu_fail_not_return
+    Convert "${models_c_api_config}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $gpu_fail_not_return
 }
 
 # Run on gpu platform:
@@ -26,8 +27,9 @@ function Run_gpu() {
     # Prepare the config file list
     local gpu_cfg_file_list=("$models_gpu_fp32_config" "$models_gpu_fp16_config" "$models_gpu_weightquant_config")
     # Run converted models:
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${gpu_cfg_file_list[*]}" . '/data/local/tmp' $run_gpu_log_file $run_benchmark_result_file 'arm64' 'GPU' $device_id $gpu_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${gpu_cfg_file_list[*]}" . '/data/local/tmp' $run_gpu_log_file $run_benchmark_result_file 'arm64' 'GPU' $device_id $gpu_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_gpu_log_file $run_benchmark_result_file 'arm64' 'GPU' $device_id $gpu_fail_not_return 'C'
 }
 
 
@@ -130,6 +132,7 @@ models_gpu_fp32_config=${basepath}/../config/models_gpu_fp32.cfg
 models_gpu_fp16_config=${basepath}/../config/models_gpu_fp16.cfg
 models_gpu_weightquant_config=${basepath}/../config/models_weightquant_8bit_gpu.cfg
 models_mindrt_parallel_config=${basepath}/../config/models_mindrt_parallel.cfg
+models_c_api_config=${basepath}/../config/models_c_api.cfg
 
 ms_models_path=${basepath}/ms_models
 

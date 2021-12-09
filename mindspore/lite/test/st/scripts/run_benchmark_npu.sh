@@ -19,6 +19,7 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${npu_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $npu_fail_not_return
+    Convert "${models_c_api_config}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $npu_fail_not_return
 }
 
 # Run on npu platform:
@@ -26,8 +27,9 @@ function Run_npu() {
     # Prepare the config file list
     local npu_cfg_file_list=("$models_npu_config" "$models_npu_fp16_config" "$models_npu_weightquant_config" "$models_kirin_posttraining_config")
     # Run converted models:
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${npu_cfg_file_list[*]}" . '/data/local/tmp' $run_npu_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id $npu_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${npu_cfg_file_list[*]}" . '/data/local/tmp' $run_npu_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id $npu_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_npu_log_file $run_benchmark_result_file 'arm64' 'NPU' $device_id $npu_fail_not_return 'C'
 }
 
 basepath=$(pwd)
@@ -74,6 +76,7 @@ models_npu_config=${basepath}/../config/models_npu.cfg
 models_npu_fp16_config=${basepath}/../config/models_npu_fp16.cfg
 models_npu_weightquant_config=${basepath}/../config/models_weightquant_8bit_npu.cfg
 models_kirin_posttraining_config=${basepath}/../config/models_kirin_posttraining.cfg
+models_c_api_config=${basepath}/../config/models_c_api.cfg
 
 ms_models_path=${basepath}/ms_models
 
