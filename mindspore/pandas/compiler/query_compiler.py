@@ -1,6 +1,5 @@
 import numpy as np
 import pandas
-from pandas.api.types import is_list_like
 
 import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
@@ -153,23 +152,12 @@ class QueryCompiler:
 
     @classmethod
     def merge(cls, **kwargs):
-        left = kwargs.pop('left')
-        left_index = kwargs.get('left_index')
-        right_index = kwargs.get('right_index')
         how = kwargs.get('how')
         on = kwargs.get('on')
         left_on = kwargs.get('left_on')
         right_on = kwargs.get('right_on')
-
-        if left_index or right_index or how in ['outer', 'cross']:
-            return cls.default_to_pandas(left, cls.merge, **kwargs)
-        if not ((on and not left_on and not right_on)
-                or (not on and left_on and right_on)
-                or (not on and not left_on and not right_on)):
-            raise pandas.errors.MergeError('Can only pass argument "on" OR '
-                                           '"left_on" and "right_on", not a '
-                                           'combination of both.')
-
+        suffixes = kwargs.get('suffixes')
+        left = kwargs.pop('left')
         right = kwargs.pop('right')
         sort = kwargs.pop('sort')
 
@@ -180,16 +168,18 @@ class QueryCompiler:
             apply_func = ff.merge(left, **kwargs)
             frame = right.backend_frame.apply_on_axis(apply_func, axis=1)
 
+        pandas_frame = frame.to_pandas()
+        columns = pandas_frame.columns
         if on:
-            by = on
+            if how == 'right':
+                by = [o if o in columns else o + suffixes[1] for o in on]
+            else:
+                by = [o if o in columns else o + suffixes[0] for o in on]
         else:
             if how == 'right':
-                by = right_on
+                by = [o if o in columns else o + suffixes[1] for o in right_on]
             else:
-                by = left_on
-        if not is_list_like(by):
-            by = [by]
-        pandas_frame = frame.to_pandas()
+                by = [o if o in columns else o + suffixes[0] for o in left_on]
         if sort:
             pandas_frame.sort_values(
                 ignore_index=True,
@@ -198,7 +188,7 @@ class QueryCompiler:
                 inplace=True
             )
         else:
-            if how == 'inner' and len(by) == 1:
+            if how == 'inner':
                 key = left.backend_frame.to_pandas().loc[:, by[0]]
                 key.drop_duplicates(inplace=True)
                 key.reset_index(inplace=True, drop=True)
