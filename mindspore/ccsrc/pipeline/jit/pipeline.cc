@@ -1172,7 +1172,6 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
-
     // generate IR file in dot format, which can be converted to svg file using graphviz dot command
     draw::Draw(base_name + ".dot", graph);
     // generate IR file in human readable format

@@ -325,6 +325,7 @@ ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodeP
   }
   repl_node_[param] = node;
   repl_map_node_[func_graph][node] = param;
+  MS_LOG(DEBUG) << func_graph->ToString() << std::hex << " old:" << node.get() << " new:" << param.get() << std::dec;
   return param;
 }
 

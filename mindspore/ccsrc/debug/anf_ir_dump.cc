@@ -205,7 +205,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
       PrintKernelFormatAndType(buffer, format, type, shape);
       buffer << "  :  IsWeight:" << std::boolalpha << AnfAlgo::IsParameterWeight(parameter_ptr);
     }
-    buffer << std::endl;
+    buffer << " @" << std::hex << parameter_ptr.get() << std::dec << std::endl;
 
     if (para_map != nullptr) {
       (*para_map)[p] = para++;
@@ -264,7 +264,7 @@ void DumpOperands(const AnfNodePtr &nd, OrderedMap<AnfNodePtr, int32_t> *para_ma
       }
       if (in->isa<Parameter>()) {
         if (!(*para_map)[in]) {
-          gsub->buffer << "%para_" << in->ToString();
+          gsub->buffer << "%para_" << in->ToString() << " NotFound @" << std::hex << in.get() << std::dec;
         } else {
           gsub->buffer << "%para" << (*para_map)[in] << "_" << in->ToString();
         }
@@ -590,7 +590,7 @@ void SetDumpConfigByString(const std::string &str, DumpConfig *dump_config) {
     {kDumpConfigLineLevel0, kOff}, {kDumpConfigLineLevel1, kTopStack}, {kDumpConfigLineLevel2, kWholeStack}};
   auto it = dump_level_map.find(str);
   if (it != dump_level_map.end()) {
-    dump_config->enable_dump_pass_ir = it->second;
+    dump_config->dump_line_level = it->second;
     return;
   }
   if (str == kDumpConfigDisableBackend) {
@@ -598,7 +598,19 @@ void SetDumpConfigByString(const std::string &str, DumpConfig *dump_config) {
     return;
   }
   if (str == kDumpConfigEnablePassIR) {
-    dump_config->enable_dump_pass_ir = true;
+    dump_config->dump_pass_ir_file_type = kDumpPassIRType | kDumpPassDOCType | kDumpPassDATType;
+    return;
+  }
+  if (str == kDumpConfigPassIRType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassIRType;
+    return;
+  }
+  if (str == kDumpConfigPassDOCType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassDOCType;
+    return;
+  }
+  if (str == kDumpConfigPassDATType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassDATType;
     return;
   }
 }
@@ -607,7 +619,7 @@ DumpConfig GetDumpConfig() {
   static std::vector<HashSet<std::string>> config_white_list = {
     {kDumpConfigLineLevel0, kDumpConfigLineLevel1, kDumpConfigLineLevel2},
     {kDumpConfigDisableBackend},
-    {kDumpConfigEnablePassIR}};
+    {kDumpConfigEnablePassIR, kDumpConfigPassIRType, kDumpConfigPassDOCType, kDumpConfigPassDATType}};
   static DumpConfig dump_config;
   static bool parsed = false;
   if (parsed) {
@@ -659,7 +671,11 @@ DumpConfig GetDumpConfig() {
              << "[1]: " << kDumpConfigLineLevel1 << "\n"
              << "[2]: " << kDumpConfigLineLevel2 << "\n"
              << "[3]: " << kDumpConfigDisableBackend << "\n"
-             << "[4]: " << kDumpConfigEnablePassIR;
+             << "[4]: " << kDumpConfigEnablePassIR << "\n"
+             << "[5]: " << kDumpConfigPassIRType << "\n"
+             << "[6]: " << kDumpConfigPassDATType << "\n"
+             << "[7]: " << kDumpConfigPassDOCType << "\n";
+
       MS_LOG(WARNING) << "Illegal dump config:\n" << substr << "\n" << buffer.str();
       return {};
     }

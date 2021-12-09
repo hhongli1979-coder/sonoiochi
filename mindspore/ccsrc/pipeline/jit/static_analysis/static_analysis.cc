@@ -169,13 +169,13 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &
   if (result != nullptr) {
     return result;
   }
-  MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
+  MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->UID();
   result = Eval(conf);
   if (result == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
-  MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->ToString()
-                << ", result: " << result->abstract().get() << ", " << result->abstract()->ToString();
+  MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->UID() << ", result: " << result->abstract().get()
+                << ", " << result->abstract()->ToString();
   SaveEvalResultInCache(conf, result);
   return result;
 }
@@ -193,7 +193,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   }
   MS_LOG(DEBUG) << buffer.str();
 #endif
-  MS_LOG(DEBUG) << "Begin Eval NodeConfig " << conf->ToString();
+  MS_LOG(DEBUG) << "Begin Eval NodeConfig " << conf->UID();
   MS_EXCEPTION_IF_NULL(node);
   if (node->abstract() != nullptr) {
     MS_LOG(DEBUG) << "Return old abstract: " << node->DebugString();
@@ -211,7 +211,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString()
                       << "(type:" << node->type_name()
                       << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
-                      << " conf: " << conf->ToString();
+                      << " conf: " << conf->UID();
   }
 
 #ifdef DEBUG
@@ -221,7 +221,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
                       << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 #endif
-  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
+  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->UID() << ", res: " << eval_result->abstract()->ToString();
   return eval_result;
 }
 
