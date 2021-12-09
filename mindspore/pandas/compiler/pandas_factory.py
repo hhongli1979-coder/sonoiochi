@@ -53,7 +53,7 @@ class ReduceMean:
 
 class GroupbyCount:
     def __init__(self, **kwargs):
-        self.axis = kwargs["axis"]
+        self.kwargs = kwargs
 
     def __call__(self, df, by):
         if isinstance(by, pandas.DataFrame):
@@ -68,7 +68,8 @@ class GroupbyCount:
 
 class GroupbyReduceSum:
     def __init__(self, **kwargs):
-        self.axis = kwargs["axis"]
+        self.kwargs = kwargs
+        self.by_names = kwargs['by_names']
 
     def __call__(self, df):
         output_index_names = df.index.names
@@ -78,12 +79,13 @@ class GroupbyReduceSum:
         else:
             output_df_index = pandas.MultiIndex.from_tuples(output_df.index, name=output_index_names)
             output = pandas.DataFrame(output_df, index=output_df_index)
+            output = output.reorder_levels(self.by_names).sort_index()
             return output
 
 
 class GroupbySum:
     def __init__(self, **kwargs):
-        self.axis = kwargs["axis"]
+        self.kwargs = kwargs
 
     def __call__(self, df, by):
         if isinstance(by, pandas.DataFrame):

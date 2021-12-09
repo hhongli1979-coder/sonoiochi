@@ -86,6 +86,11 @@ class TestUtil:
     def create_single_column_df(self, module):
         df = module.DataFrame([1, 3, 5, 4])
         return df
+    
+    def create_df_gb_frame(self, module):
+        np_data = np.array([[1, 2, 1, 2, 1, 2], [3, 3, 4, 4, 5, 5], [6, 3, 7, 8, 9, 10]])
+        df = module.DataFrame(np_data)
+        return df
 
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):

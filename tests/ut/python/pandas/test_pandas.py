@@ -53,28 +53,28 @@ def test_cumsum():
         return df
     TESTUTIL.compare(test_cumsum)
 
-def test_gb():
+def test_groupby():
 
     def test_gb_only(df):
-            return df.groupby(by=by_keys)
+        return df.groupby(by=by_keys)
     def test_gb_count(df):
-            return df.groupby(by=by_keys).count()
+        return df.groupby(by=by_keys).count()
     def test_gb_size(df):
-            return df.groupby(by=by_keys).size()
+        return df.groupby(by=by_keys).size()
     def test_gb_min(df):
-            return df.groupby(by=by_keys).min()
+        return df.groupby(by=by_keys).min()
     def test_gb_max(df):
-            return df.groupby(by=by_keys).max()
+        return df.groupby(by=by_keys).max()
     def test_gb_sum(df):
-            return df.groupby(by=by_keys).sum()
+        return df.groupby(by=by_keys).sum()
     def test_gb_prod(df):
-            return df.groupby(by=by_keys).prod()
+        return df.groupby(by=by_keys).prod()
     def test_gb_mean(df):
-            return df.groupby(by=by_keys).mean()
+        return df.groupby(by=by_keys).mean()
     def test_gb_cumsum(df):
-            return df.groupby(by=by_keys).cumsum()
+        return df.groupby(by=by_keys).cumsum()
     def test_gb_median(df):
-            return df.groupby(by=by_keys).median()
+        return df.groupby(by=by_keys).median()
     by_keys = '1'
     ##error saying DataFrameGroupBy doesn' thave method to_numpy ## TESTUTIL.compare(test_gb_only)
     TESTUTIL.compare(test_gb_count)
@@ -85,6 +85,14 @@ def test_gb():
     #TESTUTIL.compare(test_gb_prod)
     #TESTUTIL.compare(test_gb_cumsum)
     #TESTUTIL.compare(test_gb_median)
+
+def test_groupby_multicol():
+    def groupby_multicol_sum(df):
+        return df.groupby([0, 1]).sum()
+    def groupby_multicol_count(df):
+        return df.groupby([1, 0]).count()
+    TESTUTIL.compare(groupby_multicol_sum, create_fn=TESTUTIL.create_df_gb_frame)
+    TESTUTIL.compare(groupby_multicol_count, create_fn=TESTUTIL.create_df_gb_frame)
 
 def test_merge():
 
@@ -183,9 +191,10 @@ if __name__ == "__main__":
     ##Currently fails due to Series issue with to_numpy()...
     test_mean()
     test_fillna()
-    test_gb()
+    test_groupby()
     test_merge()
     test_cumsum()
     test_apply()
     test_insert()
+    test_groupby_multicol()
 

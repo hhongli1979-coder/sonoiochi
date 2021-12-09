@@ -41,12 +41,12 @@ class QueryCompiler:
         return frame
 
     @classmethod
-    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by, **kwargs):
+    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
         """
         input_dataframe: DataFrameGroupBy type
         """
         map_func = ff.gb_count()
-        reduce_func = ff.gb_reduce_sum()
+        reduce_func = ff.gb_reduce_sum(by_names=by_names)
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
@@ -54,12 +54,12 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def groupby_sum(cls, input_dataframe, masked_dataframe, axis, by, **kwargs):
+    def groupby_sum(cls, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
         """
         input_dataframe: DataFrameGroupBy type
         """
         map_func = ff.gb_sum()
-        reduce_func = ff.gb_reduce_sum()
+        reduce_func = ff.gb_reduce_sum(by_names=by_names)
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
