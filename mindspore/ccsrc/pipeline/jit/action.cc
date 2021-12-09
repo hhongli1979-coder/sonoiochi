@@ -112,10 +112,9 @@ void ResetMindRTEnable(const ResourcePtr &res) {
       // No control flow && control flow without while need multigraph-sink, so enable mindrt.
       // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
       if (!common::kEnableAscendSubGraphMindRT) {
-        auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
         std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
         std::string backend = context_ptr->backend_policy();
-        if (!func_graph->ContainMultiTarget() && task_sink &&
+        if (!func_graph->ContainMultiTarget() &&
             context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
           auto graphs = manager->func_graphs();
           bool exist_while =
