@@ -170,11 +170,16 @@ class DeviceContext {
     }
   }
 
+  virtual void InsertEventForMultiStreamGraph(const KernelGraphPtr &graph) {}
+
  protected:
   DeviceContextKey device_context_key_;
 
   // The collective communication library.
   CollectiveCommunicationLib *collective_comm_lib_;
+
+  // Event for multi-stream
+  std::map<uint32_t, std::shared_ptr<DeviceEvent>> graph_event_;
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 }  // namespace device

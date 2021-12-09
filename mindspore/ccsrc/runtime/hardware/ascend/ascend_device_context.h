@@ -129,6 +129,8 @@ class AscendDeviceContext : public DeviceContext {
   // dump all graphs.
   void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs) const override;
 
+  void InsertEventForMultiStreamGraph(const KernelGraphPtr &graph) override;
+
  private:
   // Graph loader interface
   void AllocateGraphMemory(const NotNull<KernelGraphPtr> &root_graph) const;
