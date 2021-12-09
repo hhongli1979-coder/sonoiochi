@@ -598,11 +598,19 @@ void SetDumpConfigByString(const std::string &str, DumpConfig *dump_config) {
     return;
   }
   if (str == kDumpConfigEnablePassIR) {
-    dump_config->dump_pass_ir_level = kDumpPassIR;
+    dump_config->dump_pass_ir_file_type = kDumpPassIRType | kDumpPassDOCType | kDumpPassDATType;
     return;
   }
-  if (str == kDumpConfigEnablePassSimpleIR) {
-    dump_config->dump_pass_ir_level = kDumpPassSimpleIR;
+  if (str == kDumpConfigPassIRType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassIRType;
+    return;
+  }
+  if (str == kDumpConfigPassDOCType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassDOCType;
+    return;
+  }
+  if (str == kDumpConfigPassDATType) {
+    dump_config->dump_pass_ir_file_type |= kDumpPassDATType;
     return;
   }
 }
@@ -611,7 +619,7 @@ DumpConfig GetDumpConfig() {
   static std::vector<HashSet<std::string>> config_white_list = {
     {kDumpConfigLineLevel0, kDumpConfigLineLevel1, kDumpConfigLineLevel2},
     {kDumpConfigDisableBackend},
-    {kDumpConfigEnablePassSimpleIR, kDumpConfigEnablePassIR}};
+    {kDumpConfigEnablePassIR, kDumpConfigPassIRType, kDumpConfigPassDOCType, kDumpConfigPassDATType}};
   static DumpConfig dump_config;
   static bool parsed = false;
   if (parsed) {
@@ -663,8 +671,11 @@ DumpConfig GetDumpConfig() {
              << "[1]: " << kDumpConfigLineLevel1 << "\n"
              << "[2]: " << kDumpConfigLineLevel2 << "\n"
              << "[3]: " << kDumpConfigDisableBackend << "\n"
-             << "[4]: " << kDumpConfigEnablePassSimpleIR << "\n"
-             << "[5]: " << kDumpConfigEnablePassIR;
+             << "[4]: " << kDumpConfigEnablePassIR << "\n"
+             << "[5]: " << kDumpConfigPassIRType << "\n"
+             << "[6]: " << kDumpConfigPassDATType << "\n"
+             << "[7]: " << kDumpConfigPassDOCType << "\n";
+
       MS_LOG(WARNING) << "Illegal dump config:\n" << substr << "\n" << buffer.str();
       return {};
     }

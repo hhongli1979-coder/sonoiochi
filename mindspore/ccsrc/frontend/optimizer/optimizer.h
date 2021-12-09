@@ -195,14 +195,15 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
           };
           use_profile ? (WITH(MsProfile::GetProfile()->Step(pass_names_[i])) opt_func) : opt_func();
 #ifdef ENABLE_DUMP_IR
-          static const auto dump_pass_ir_level = GetDumpConfig().dump_pass_ir_level;
-          if (dump_pass_ir_level >= kDumpPassSimpleIR &&
-              MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+          static const auto dump_pass_ir_file_type = GetDumpConfig().dump_pass_ir_file_type;
+          if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
             auto fg_name =
               "opt_substep_" + name_ + "_r" + std::to_string(counter) + "_" + std::to_string(i) + "_" + pass_names_[i];
             MS_LOG(DEBUG) << "The opt " << name_ << " round " << counter << " OptPass " << pass_names_[i] << " end.";
-            DumpIR(fg_name + ".ir", func_graph);
-            if (dump_pass_ir_level >= kDumpPassIR &&
+            if (dump_pass_ir_file_type & kDumpPassIRType) {
+              DumpIR(fg_name + ".ir", func_graph);
+            }
+            if (dump_pass_ir_file_type & kDumpPassDATType &&
                 MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
               func_graph->DumpFuncGraph(fg_name);
               ExportIR(fg_name + ".dat", func_graph);

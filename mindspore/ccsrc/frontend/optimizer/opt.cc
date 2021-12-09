@@ -301,13 +301,14 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
       changes = changes || change;
       loop = loop || change;
 #ifdef ENABLE_DUMP_IR
-      static const auto dump_pass_ir_level = GetDumpConfig().dump_pass_ir_level;
-      if (dump_pass_ir_level >= kDumpPassSimpleIR &&
-          MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      static const auto dump_pass_ir_file_type = GetDumpConfig().dump_pass_ir_file_type;
+      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
         auto fg_name = optimizer->name() + "_r" + std::to_string(optimizer->CurPass_.counter) + "_" +
                        optimizer->CurPass_.name + "_" + substitution->name_;
-        DumpIR(fg_name + ".ir", func_graph);
-        if (dump_pass_ir_level >= kDumpPassIR &&
+        if (dump_pass_ir_file_type & kDumpPassIRType) {
+          DumpIR(fg_name + ".ir", func_graph);
+        }
+        if (dump_pass_ir_file_type & kDumpPassDATType &&
             MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
           func_graph->DumpFuncGraph(fg_name);
           ExportIR(fg_name + ".dat", func_graph);

@@ -48,10 +48,6 @@ std::vector<PrimitivePtr> FindPrimtive(const FuncGraphPtr &graph, const std::str
 void DumpGraph(const FuncGraphPtr &root, const std::string &name) {
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    if (GetDumpConfig().dump_pass_ir_level == kDumpPassSimpleIR) {
-      DumpIR(name + ".ir", root);
-      return;
-    }
     draw::Draw(name + ".dot", root);
     DumpIR(name + ".ir", root);
     ExportIR(name + ".dat", root);
