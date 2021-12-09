@@ -2791,7 +2791,7 @@ class MulNoNan(_MathBinaryOp):
         return None
 
 
-class FloorDiv(_MathBinaryOp):
+class FloorDiv(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
 
@@ -2833,6 +2833,10 @@ class FloorDiv(_MathBinaryOp):
         [ 0  1 -1]
     """
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FloorDiv."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class TruncateDiv(_MathBinaryOp):
     """
