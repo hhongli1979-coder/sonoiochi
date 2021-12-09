@@ -374,9 +374,41 @@ class DataFrame(object):
     ):
         if not isinstance(right, DataFrame):
             raise TypeError(f"Can only merge DataFrame objects, a {type(right)} was passed")
-
         if how not in ['left', 'inner', 'outer', 'right', 'cross']:
-            raise TypeError(f"Unknown type of merge {how}, should be in {{'left', 'inner', 'outer', 'right', 'cross'}}")
+            raise TypeError(f"Unknown type of merge {how}, should be in "
+                            f"{{'left', 'inner', 'outer', 'right', 'cross'}}")
+        if left_index or right_index or how in ['outer', 'cross']:
+            return qc.default_to_pandas(
+                self,
+                self.merge,
+                right=right,
+                how=how,
+                on=on,
+                left_on=left_on,
+                right_on=right_on,
+                left_index=left_index,
+                right_index=right_index,
+                sort=sort,
+                suffixes=suffixes,
+                copy=copy,
+                indicator=indicator,
+                validate=validate
+            )
+        if not ((on and not left_on and not right_on)
+                or (not on and left_on and right_on)
+                or (not on and not left_on and not right_on)):
+            raise pandas.errors.MergeError('Can only pass argument "on" OR'
+                                           '"left_on" and "right_on", not a '
+                                           'combination of both.')
+
+        if on:
+            if not is_list_like(on):
+                on = [on]
+        else:
+            if not is_list_like(left_on):
+                left_on = [left_on]
+            if not is_list_like(right_on):
+                right_on = [right_on]
 
         return qc.merge(
             left=self,
