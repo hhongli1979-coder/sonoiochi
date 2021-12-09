@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,42 +24,71 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto value_ptr = primitive->GetAttr(kShape);
-  auto input_x = GetValue<std::vector<int64_t>>(value_ptr);
-  CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, "input_x", SizeToLong(input_x.size()),
-                              prim_name);
-  auto outer_dim_offset = input_x.size() - x_shape.size();
-  bool flag = true;
-  if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
-    flag = false;
-  } else {
-    flag = true;
-  }
+  //获取输入张量的shape
+  auto input_ptr = CheckAndConvertUtils::GetTensorInputShape("BroadcastTo", input_args, 0);
+  auto input_shape = input_ptr->shape();
+  auto input_min_shape = input_ptr->min_shape();
+  auto input_max_shape = input_ptr->max_shape();
+  std::cout<<"输入的input_shape是："<<input_shape<<std::endl
+      <<" 输入的input_min_shape是："<<input_min_shape<<std::endl
+      <<" 输入的input_max_shape是："<<input_max_shape<<std::endl;
 
-  if (flag) {
-    for (size_t i = 0; i < input_x.size(); i++) {
-      if (input_x[i] == -1) {
-        if (i < outer_dim_offset) {
-          MS_EXCEPTION(ValueError) << " -1 in init shape is in an incompatible "
-                                      "location with given input tensor, -1 index in init shape: "
-                                   << i << " but -1 can only be in index" << x_shape.size()
-                                   << "onwards for this input.";
-        }
-        input_x[i] = x_shape[i - outer_dim_offset];
+  //获取目标shape
+  auto targetPtr = input_args[1]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(targetPtr);
+  auto targetValuePtr = targetPtr->BuildValue();
+  MS_EXCEPTION_IF_NULL(targetValuePtr);
+  auto targetTensor = targetValuePtr->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(targetTensor);
+  auto targetData = reinterpret_cast<int *>(targetTensor->data_c());
+  std::vector<int64_t> target_shape;
+  target_shape.push_back(static_cast<int64_t>(*(targetData)));
+  targetData=targetData+1;
+  target_shape.push_back(static_cast<int64_t>(*(targetData)));
+  std::cout<<"目标shape是："<<target_shape<<", "<<target_shape[0]<<","<<target_shape[1]<<std::endl;
+
+  //定义动态情况下输出shape组合
+  ShapeVector out_shape = {};
+  ShapeVector out_min_shape = {};
+  ShapeVector out_max_shape = {};
+
+  if(input_ptr->IsDynamic()){
+    std::cout<<"输入张量是动态的"<<input_shape<<std::endl;
+    MS_EXCEPTION(ValueError)<<"不支持广播！";
+  }else{
+    std::cout<<"输入张量是静态的"<<input_shape<<std::endl;
+    auto outer_dim_offset=target_shape.size()-input_shape.size();
+      bool flag = true;
+      if (target_shape.end() == find(target_shape.begin(), target_shape.end(), -1)) {
+        flag = false;
+      } else {
+        flag = true;
       }
-    }
-  }
-  auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
-  (void)primitive->AddAttr("shape", MakeValue(input_x));
-  for (size_t i = 0; i < x_shape.size(); i++) {
-    if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
-      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
-                               << input_args[0]->BuildShape()->ToString()
+      if (flag) {
+        for (size_t i = 0; i < target_shape.size(); i++) {
+          if (target_shape[i] == -1) {
+            if (i < outer_dim_offset) {
+              MS_EXCEPTION(ValueError) << " -1 in init shape is in an incompatible "
+                                          "location with given input tensor, -1 index in init shape: "
+                                       << i << " but -1 can only be in index" << input_shape.size()
+                                       << "onwards for this input.";
+            }
+            target_shape[i] = input_shape[i - outer_dim_offset];
+          }
+        }
+      }
+      auto x_shape_ptr = std::make_shared<abstract::Shape>(target_shape);
+      (void)primitive->AddAttr("shape", MakeValue(target_shape));
+      for (size_t i = 0; i < input_shape.size(); i++) {
+        if (target_shape[i + outer_dim_offset] != input_shape[i] && (input_shape[i] != 1||input_shape[i] != -1)) {
+          MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                                   << input_args[0]->BuildShape()->ToString()
                                << ", target shape: " << x_shape_ptr->ToString();
-    }
+           }
+      }
+    return x_shape_ptr;
   }
-  return x_shape_ptr;
+  return {};
 }
 
 TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -74,7 +103,6 @@ TypePtr BroadcastToInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 }  // namespace
 
 void BroadcastTo::Init(const std::vector<int64_t> &shape) { set_shape(shape); }
-
 void BroadcastTo::set_shape(const std::vector<int64_t> &shape) {
   (void)CheckAndConvertUtils::CheckInteger(kShapeSize, SizeToLong(shape.size()), kGreaterThan, 0, name());
   (void)AddAttr(kShape, MakeValue(shape));
