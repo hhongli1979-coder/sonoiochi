@@ -422,3 +422,19 @@ class DataFrame(object):
         axis = self._get_axis_number(axis)
         output_dataframe = qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option, ascending=ascending, pct=pct)
         return output_dataframe
+
+    @property
+    def loc(self):
+        from .index import _Loc
+        return _Loc(self)
+
+    @property
+    def iloc(self):
+        from .index import _ILoc
+        return _ILoc(self)
+
+    def head(self, n=5):
+        return self.iloc[:n]
+
+    def tail(self, n=5):
+        return self.iloc[-n:]
