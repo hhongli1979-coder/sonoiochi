@@ -1756,7 +1756,9 @@ void ClearResAtexit() {
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
+  MS_LOG(INFO) << "Start clearing GraphExecutorPy...";
   pipeline::GraphExecutorPy::ClearRes();
+  MS_LOG(INFO) << "End clearing GraphExecutorPy...";
   pipeline::ReclaimOptimizer();
 
   MS_LOG(INFO) << "Start clear PynativeExecutor...";
