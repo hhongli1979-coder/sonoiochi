@@ -43,7 +43,6 @@ class DataFrame(object):
         output_dataframe = qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         return output_dataframe
 
-
     def fillna(self,
                value=None,
                method=None,
@@ -88,7 +87,7 @@ class DataFrame(object):
         return output_dataframe
 
     def __repr__(self):
-        #print partitions for debugging
+        # print partitions for debugging
         for row_parts in self.backend_frame.partitions:
             for part in row_parts:
                 print("partition data type: ", type(part.data))
@@ -133,35 +132,40 @@ class DataFrame(object):
     def to_numpy(self):
         return self.backend_frame.to_numpy()
 
-    def to_csv(self, 
-               path_or_buf=None, 
-               sep=',', 
-               na_rep='', 
-               float_format=None, 
-               columns=None, 
-               header=True, 
-               index=True, 
-               index_label=None, 
-               mode='w', 
-               encoding=None, 
-               compression='infer', 
-               quoting=None, 
-               quotechar='"', 
-               line_terminator=None, 
-               chunksize=None, 
-               date_format=None, 
-               doublequote=True, 
-               escapechar=None, 
-               decimal='.', 
-               errors='strict', 
+    def to_csv(self,
+               path_or_buf=None,
+               sep=',',
+               na_rep='',
+               float_format=None,
+               columns=None,
+               header=True,
+               index=True,
+               index_label=None,
+               mode='w',
+               encoding=None,
+               compression='infer',
+               quoting=None,
+               quotechar='"',
+               line_terminator=None,
+               chunksize=None,
+               date_format=None,
+               doublequote=True,
+               escapechar=None,
+               decimal='.',
+               errors='strict',
                storage_options=None):
-        
+
         if chunksize is not None:
             raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement chunksize yet")
         if storage_options is not None:
             raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement storage_options yet")
-        
-        return self.backend_frame.to_csv(path_or_buf=path_or_buf, sep=sep, na_rep=na_rep, float_format=float_format, columns=columns, header=header, index=index, index_label=index_label, mode=mode, encoding=encoding, compression=compression, quoting=quoting, quotechar=quotechar, line_terminator=line_terminator, chunksize=chunksize, date_format=date_format, doublequote=doublequote, escapechar=escapechar, decimal=decimal, errors=errors, storage_options=storage_options)
+
+        return self.backend_frame.to_csv(path_or_buf=path_or_buf, sep=sep, na_rep=na_rep, float_format=float_format,
+                                         columns=columns, header=header, index=index, index_label=index_label,
+                                         mode=mode, encoding=encoding, compression=compression, quoting=quoting,
+                                         quotechar=quotechar, line_terminator=line_terminator, chunksize=chunksize,
+                                         date_format=date_format, doublequote=doublequote, escapechar=escapechar,
+                                         decimal=decimal, errors=errors, storage_options=storage_options)
 
     def __array__(self):
         return self.to_numpy()
@@ -170,16 +174,16 @@ class DataFrame(object):
         return qc.from_numpy(result)
 
     def groupby(
-        self,
-        by=None,
-        axis=0,
-        level=None,
-        as_index=True,
-        sort=True,
-        group_keys=True,
-        squeeze: bool = no_default,
-        observed=False,
-        dropna=True,
+            self,
+            by=None,
+            axis=0,
+            level=None,
+            as_index=True,
+            sort=True,
+            group_keys=True,
+            squeeze: bool = no_default,
+            observed=False,
+            dropna=True,
     ):
         from .groupby import DataFrameGroupBy
 
@@ -215,7 +219,6 @@ class DataFrame(object):
             dropna=dropna
         )
 
-
     def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):
         if axis is None:
             axis = 0
@@ -230,19 +233,19 @@ class DataFrame(object):
         if numeric_only is None:
             numeric_only = True
 
-        output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+        output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count,
+                                  **kwargs)
         return output_dataframe
 
     def isna(self):
-        output_dataframe = qc.isna(input_dataframe = self)
+        output_dataframe = qc.isna(input_dataframe=self)
 
         return output_dataframe
 
-
     def isin(self, values):
-        output_dataframe = qc.isin(input_dataframe = self,
-                                    values = values)
-    
+        output_dataframe = qc.isin(input_dataframe=self,
+                                   values=values)
+
         return output_dataframe
 
     def drop(self,
@@ -253,6 +256,10 @@ class DataFrame(object):
              level=None,
              inplace=False,
              errors="raise"):
+        if level is not None:
+            return qc.default_to_pandas(df=self, df_method=self.drop, labels=labels, axis=axis, index=index,
+                                        columns=columns,
+                                        level=level, inplace=inplace, errors=errors)
         if level is not None:
             raise TypeError("You have to supply one of by and level")
 
@@ -351,19 +358,19 @@ class DataFrame(object):
         return output_dataframe
 
     def merge(
-        self,
-        right,
-        how='inner',
-        on=None,
-        left_on=None,
-        right_on=None,
-        left_index=False,
-        right_index=False,
-        sort=False,
-        suffixes=('_x', '_y'),
-        copy=True,
-        indicator=False,
-        validate=None
+            self,
+            right,
+            how='inner',
+            on=None,
+            left_on=None,
+            right_on=None,
+            left_index=False,
+            right_index=False,
+            sort=False,
+            suffixes=('_x', '_y'),
+            copy=True,
+            indicator=False,
+            validate=None
     ):
         if not isinstance(right, DataFrame):
             raise TypeError(f"Can only merge DataFrame objects, a {type(right)} was passed")
@@ -420,5 +427,6 @@ class DataFrame(object):
 
     def rank(self, axis=0, method="average", numeric_only=None, na_option="keep", ascending=True, pct=False):
         axis = self._get_axis_number(axis)
-        output_dataframe = qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option, ascending=ascending, pct=pct)
+        output_dataframe = qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option,
+                                   ascending=ascending, pct=pct)
         return output_dataframe
