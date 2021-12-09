@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameIgamma = "Igammac";
+constexpr auto kNameIgammac = "Igammac";
 
 class MS_CORE_API Igammac : public PrimitiveC {
  public:
