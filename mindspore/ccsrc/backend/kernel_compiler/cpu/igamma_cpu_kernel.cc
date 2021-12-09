@@ -241,7 +241,7 @@ void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
     constexpr int FIVE = 5;
     vals[FIVE] = tmp_var_c;
     if (enabled) {
-      vals = {conditional, ans, tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,        qkm1,
+      vals = {conditional, ans,  tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,        qkm1,
               pkm2,        qkm2, dpkm2_da,  dqkm2_da,  dpkm1_da,  dqkm1_da,  dans_da_new};
     }
   }
@@ -369,8 +369,8 @@ bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inp
  * 4. the shapes of input1 and input2 are different
  **/
 template <typename T>
-void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end,
-                    const T *input1, const T *input2, T *output) {
+void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end, const T *input1, const T *input2,
+                                        T *output) {
   switch (type) {
     case kSameShape: {
       auto cur_input1 = input1 + start;
@@ -416,13 +416,11 @@ bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &i
   int64_t in1_elements_nums = get_element_num(x_shape);
   int64_t data_num = get_element_num(z_shape);
   int64_t type =
-   in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
+    in0_elements_nums == in1_elements_nums ? kSameShape: (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
   if (data_num < kParallelDataNums) {
     SpecialCompute(type, 0, data_num, in0, in1, out0);
   } else {
-    auto shard_igamma = [&](int64_t start, int64_t end) {
-      SpecialCompute(type, start, end, in0, in1, out0 + start);
-    };
+    auto shard_igamma = [&](int64_t start, int64_t end) { SpecialCompute(type, start, end, in0, in1, out0 + start); };
     ParallelLaunchAutoSearch(shard_igamma, data_num, this, &parallel_search_info_);
   }
   return true;
