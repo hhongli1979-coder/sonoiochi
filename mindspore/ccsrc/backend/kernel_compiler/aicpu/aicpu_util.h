@@ -73,9 +73,9 @@ constexpr auto kScatterElements = "ScatterElements";
 constexpr auto kIgamma = "Igamma";
 constexpr auto kIgammac = "Igammac";
 constexpr auto kIgammagGradA = "IgammaGradA";
-const std::set<std::string> kCpuKernelOps{kIdentity, kMaskedSelect, kMaskedSelectGrad, kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad,
-                                          kScatterElements, kIgamma, kIgammac, kIgammaGradA};
+const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                          kIgamma,       kIgammac,        kIgammaGradA};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
                                             kPadAndShift, kDropout3D,      kDropout2D};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext, kInitData, kRandomChoiceWithMask};
