@@ -72,7 +72,7 @@ constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
 constexpr auto kIgamma = "Igamma";
 constexpr auto kIgammac = "Igammac";
-constexpr auto kIgammagGradA = "IgammaGradA";
+constexpr auto kIgammaGradA = "IgammaGradA";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
                                           kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
                                           kIgamma,       kIgammac,        kIgammaGradA};
