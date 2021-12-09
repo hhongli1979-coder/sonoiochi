@@ -820,7 +820,7 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const std::vector<CNodePtr
     TbeGeneralizedOpCompile(node);
   }
   //Query(kCompile);
-  //GenKernelMod(nodes);
+  GenKernelMod(nodes);
 }
 
 void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
@@ -837,6 +837,11 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
     if (op_generalize_fail_.count(node)) {
       op_generalize_fail_.erase(node);
     }
+  }
+  if (generalized_success) {
+    AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), node);
+    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), node);
+    AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), node);
   }
   if (!generalized_success) {
     // TODO(hhf) : wait for verify
@@ -893,7 +898,7 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
   // print message of build
   PrintCompileResult(json_obj);
   //Query(kCompile);
-  GenKernelMod({node});
+  // GenKernelMod({node});
   return;
 }
 

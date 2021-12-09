@@ -713,7 +713,7 @@ void AscendSession::LaunchFunc(const KernelGraphPtr &graph,
   BindAddressToTensor(tensor_to_node);
   RunOpGenKernelEvent(graph.get());
 
-  if (is_dynamic_shape) {
+  if (is_dynamic_shape || graph->is_dynamic_shape()) {
     BuildDynamicKernel(graph);
   }
 
@@ -752,6 +752,9 @@ void AscendSession::BatchBuildKernel(const std::vector<std::shared_ptr<SessionTa
   }
   // Build AtomicClean.
   BuildKernel(atomic_node_to_build);
+  for (auto &graph : graphs) {
+    graph->UpdateGraphDynamicAttr();
+  }
 }
 
 void AscendSession::PrepareForOutputTensor(const KernelGraphPtr &graph,
@@ -1146,6 +1149,7 @@ void AscendSession::AssignStream(NotNull<KernelGraphPtr> kernel_graph) const {
 void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Status record: start build kernel, graph id: " << kernel_graph->graph_id();
   BuildKernel(kernel_graph->execution_order());
+  kernel_graph->UpdateGraphDynamicAttr();
   MS_LOG(INFO) << "Status record: end build kernel, graph id: " << kernel_graph->graph_id();
 }
 

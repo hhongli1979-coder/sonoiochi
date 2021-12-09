@@ -283,7 +283,9 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
   *block_dim = kernel_json_info.block_dim;
   string func_name = kernel_json_info.kernel_name;
   string magic = kernel_json_info.magic;
-  *op_compile_info = kernel_json_info.op_compile_info;
+  if (op_compile_info != nullptr) {
+    *op_compile_info = kernel_json_info.op_compile_info;
+  }
 
   if (!force_reload) {
     // use the cached object.
