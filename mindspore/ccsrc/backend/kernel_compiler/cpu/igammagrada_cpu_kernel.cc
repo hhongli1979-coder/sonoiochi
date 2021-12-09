@@ -88,7 +88,6 @@ T Lgamma(const T &input) {
   return std::isinf(input) ? std::numeric_limits<T>::infinity() : result;
 }
 
-
 template <typename T>
 T Digamma(const T &input) {
   bool need_to_reflect = (input < 0.5);
