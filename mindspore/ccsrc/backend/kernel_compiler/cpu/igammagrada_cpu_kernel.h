@@ -25,6 +25,9 @@
 #include <tuple>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#define VALUE 1
+#define DERIVATIVE 2
+#define SAMPLE_DERIVATIVE 3
 namespace mindspore {
 constexpr size_t kInputNum = 2;
 constexpr size_t kOutputNum = 1;
