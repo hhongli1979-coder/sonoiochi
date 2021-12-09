@@ -27,97 +27,115 @@ class InputM : public Node {
  public:
   InputM(const std::vector<int> dims) : Node(), dims_(dims) { set_primitive(schema::PrimitiveType_NONE); }
   std::vector<int> dims() { return dims_; }
+
  private:
   std::vector<int> dims_;
 };
 
 class ConvM : public Node {
  public:
-  ConvM() { Init(); }
+  ConvM() = delete;
+  explicit ConvM(OpParameter *param) {
+    SetOpParam(param);
+    Init();
+  }
   explicit ConvM(const ConvConfig &cfg);
-  std::string weight_init() { return weight_init_; }
   void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
-  Param *weight() override {return input(1)->node()->data();}
- private:
+  Param *weight() override { return input(1)->node()->data(); }
+  EXPR *Grad(int index, EXPR *expr) override;
+
  private:
   void Init() {
     expr_.SetSize(2);
     set_primitive(schema::PrimitiveType_Conv2DFusion);
+    CreateWeight();
   }
-  std::string weight_init_;
+  void CreateWeight();
 };
 
 class ActM : public Node {
  public:
-  ActM() {Init(); }
+  ActM() { Init(); }
   ActM(schema::ActivationType type) : type_(type) { Init(); }
   schema::ActivationType type_;
 
  private:
-  void Init() {expr_.SetSize(1);
-  set_primitive(schema::PrimitiveType_Activation); }
+  void Init() {
+    expr_.SetSize(1);
+    set_primitive(schema::PrimitiveType_Activation);
+  }
 };
 class DenseM : public Node {
  public:
-  DenseM() { Init(); }
+  DenseM() = delete;
+  DenseM(OpParameter *param) {
+    SetOpParam(param);
+    Init();
+  }
   DenseM(int in, int out, bool has_bias);
-  Param *weight() override {return input(1)->node()->data();}
+  Param *weight() override { return input(1)->node()->data(); }
+  EXPR *Grad(int index, EXPR *expr) override;
+
  private:
   void Init() {
     expr_.SetSize(2);
     set_primitive(schema::PrimitiveType_MatMul);
+    CreateWeights();
   }
+  void CreateWeights();
   int in_;
   int out_;
 };
 
 class SoftmaxCrossEntropyM : public Node {
  public:
-  SoftmaxCrossEntropyM() {expr_.SetSize(1);
-  set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits); }
+  SoftmaxCrossEntropyM() {
+    expr_.SetSize(2);
+    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
+  }
 };
 
 class MaxPoolM : public Node {
  public:
-  MaxPoolM() { 
-  expr_.SetSize(1);
-  set_primitive(schema::PrimitiveType_MaxPoolFusion);
+  MaxPoolM() {
+    expr_.SetSize(1);
+    set_primitive(schema::PrimitiveType_MaxPoolFusion);
   }
 };
 
 class TransposeM : public Node {
  public:
-  TransposeM() { 
-  expr_.SetSize(1);
-  set_primitive(schema::PrimitiveType_Transpose); }
+  TransposeM() {
+    expr_.SetSize(1);
+    set_primitive(schema::PrimitiveType_Transpose);
+  }
 };
 
 class BiasAddM : public Node {
  public:
-  BiasAddM() { 
+  BiasAddM() {
     expr_.SetSize(1);
-    set_primitive(schema::PrimitiveType_BiasAdd); 
-    }
+    set_primitive(schema::PrimitiveType_BiasAdd);
+  }
 };
 
 class ReshapeM : public Node {
  public:
-  ReshapeM() { 
-  expr_.SetSize(1);
-  set_primitive(schema::PrimitiveType_Reshape); 
+  ReshapeM() {
+    expr_.SetSize(1);
+    set_primitive(schema::PrimitiveType_Reshape);
   }
   Param shape;
 };
 
-class AddM: public Node {
-  public:
+class AddM : public Node {
+ public:
   AddM() {
-   expr_.SetSize(2);
-   set_primitive(schema::PrimitiveType_AddFusion);
-   set_name("Add");
+    expr_.SetSize(2);
+    set_primitive(schema::PrimitiveType_AddFusion);
+    set_name("Add");
   }
 };
-
 
 namespace NN {
 Node *Conv(const ConvConfig &cfg);

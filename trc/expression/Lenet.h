@@ -57,24 +57,47 @@ class LenetWithLoss: public Lenet {
   Node *loss_;
 };
 
+class Small: public Net {
+  public:
+  Small(std::string name): Net(name) {
+    fc1_ = NN::Dense(10,10);
+    fc2_ = NN::Dense(10,10);
+    REG(fc1_);
+    REG(fc2_);
+  }
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
+    auto x = (*fc1_)(inputs);
+    auto y = (*fc2_)(x);
+    auto sum = add({x[0],y[0]});
+    return {sum[0]};
+  }
+  private:
+   Node *fc1_;
+   Node *fc2_;
+};
+
 
 class NetWithLoss: public Net {
   public:
     NetWithLoss(std::string file_name): Net("NetWithLoss") {
       Import import;
       net_ = import.ImportMs(file_name);
+      small_ = new Small("small");
       loss_ = NN::SoftmaxCrossEntropy();
       REG(loss_);
+      REG(small_);
       REG(net_);
     }
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
     EXPR *input = inputs[0];
     EXPR *label = inputs[1];
     auto x = (*net_)({input});
+    x = (*small_)(x);
     x = (*loss_)({x[0], label});
     return x;
 }
 private:
    Node *loss_;
    Net *net_;
+   Net *small_;
 };

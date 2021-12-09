@@ -43,9 +43,9 @@ int main(int argc, char *argv[]) {
   } else {
     auto netloss = new NetWithLoss(argv[1]);
     auto x = (*netloss)({input, label});
-    netloss->PrintDot();
+    // netloss->PrintDot();
     netloss->BuildGrad();
-    netloss->PrintDot();    
+    netloss->PrintDot(); 
     delete netloss;
   }
   return 0;

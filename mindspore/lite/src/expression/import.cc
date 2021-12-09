@@ -41,8 +41,7 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
   auto param = GetAttr(cnode->primitive());
   switch (cnode->primitive()->value_type()) {
     case mindspore::schema::PrimitiveType_Conv2DFusion: {
-      auto conv_node = new ConvM();
-      conv_node->SetOpParam(param);
+      auto conv_node = new ConvM(param);
       conv_node->LoadTensors(value_tensors);
       node = conv_node;
     } break;
@@ -52,10 +51,12 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
       node = opNode;
     } break;
     case mindspore::schema::PrimitiveType_MatMul: {
-      auto OpNode = new DenseM();
-      OpNode->SetOpParam(param);
-      auto data = value_tensors.at(0)->data();
-      OpNode->weight()->Copy(data->data(), data->size());
+      auto OpNode = new DenseM(param);
+      auto tensor = value_tensors.at(0);
+      auto data = tensor->data();
+      auto weights = OpNode->input(1)->node();
+      weights->set_name(tensor->name()->str());
+      weights->data()->Copy(data->data(), data->size());
       node = OpNode;
     } break;
     case mindspore::schema::PrimitiveType_MaxPoolFusion: {

@@ -61,7 +61,7 @@ void ExportConv::MakeEntry(Net *net, EXPR *expr) {
   auto weights = conv->input(1)->node();
   auto weights_data = weights->data();
   auto wtensor =
-    CreateTensor(conv->name() + weights->name(), lite::NodeType_ValueNode, kNumberTypeFloat32, dims, weights_data->data());
+    CreateTensor(weights->name(), lite::NodeType_ValueNode, kNumberTypeFloat32, dims, weights_data->data());
   std::vector<uint32_t> output_idx = {static_cast<uint32_t>(id + 1)};
   // create node
   auto cnode = CreateNode(expr->node(), input_idx, output_idx);

@@ -21,6 +21,7 @@
 #include <string>
 #include <iostream>
 #include <memory>
+#include <stdlib.h>
 #include "inner/model_generated.h"
 #include "src/expression/param.h"
 #include "src/expression/expr.h"
@@ -31,9 +32,9 @@ namespace lite {
 
 class Node {
  public:
-  Node(const std::string name) : name_(name) {}
+  Node(const std::string name) : opParam_(nullptr,free), name_(name) {expr_.set_node(this);}
   virtual ~Node();
-  Node(){expr_.set_node(this);}
+  Node(): Node("") {}
   EXPR *create(std::string name) {
     expr_.set_node(this);
     name_ = name;
@@ -50,20 +51,27 @@ class Node {
   std::vector<EXPR *> construct(const std::initializer_list<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
-  virtual void RenameOps(std::string name) {}
+  virtual void RenameOps(std::string name);
   size_t Load(std::string file_name, size_t offset = 0) {return  offset;}
-  const OpParameter *OpParam() { return opParam_; }
-  void SetOpParam(OpParameter *opParam) { opParam_ = opParam; }
-  void SetOpParam(void *opParam) { opParam_ = reinterpret_cast<OpParameter *>(opParam); }
+  OpParameter *OpParam() { return opParam_.get(); }
+  void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
+  void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam)); }
+  template<typename T>
+  void CloneOpParam(std::shared_ptr<OpParameter> opParam) {
+    auto t = reinterpret_cast<T *>(opParam.get());
+    auto obj = new T(*t); // copy content
+    opParam_.reset(reinterpret_cast<OpParameter *>(obj));
+    }
   virtual Param *weight() { return nullptr; }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
   EXPR *expr() { return &expr_; }
   std::vector<EXPR *> inputs() { return expr_.params(); }
   EXPR *input(int idx) {return expr_.params().at(idx);}
-  void BuildGrads(EXPR *expr) {}
+  void CreateWeights(int index, std::vector<int> dims ,std::string name);
+  virtual EXPR *Grad(int index, EXPR *expr) {return expr;}
   Param *data() {return &data_;}
  protected:
-  OpParameter *opParam_ = nullptr;
+  std::shared_ptr<OpParameter> opParam_;
   EXPR expr_;
  private:
   Param data_;

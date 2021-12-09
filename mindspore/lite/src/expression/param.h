@@ -11,11 +11,12 @@ namespace lite {
 class Param {
  public:
   enum Mode { NORMAL, UNIFORM, ONES, ZEROS, NOT_SUPPORTED };
-  int Fill(size_t size, Mode type);
+  int Fill(Mode type);
   static Mode String2Enum(std::string);
   std::vector<uint8_t> data() {return data_;}
   size_t Load(std::string file_name, size_t offset = 0) { return data_.size() * sizeof(float); }
   size_t Load(std::ifstream &s, int offset = 0) { return data_.size() * sizeof(float); }
+  void SetSize(size_t size) {size_=size;}
   template <typename T>
   void Copy(const T *data, size_t size) {
   auto cast_data = reinterpret_cast<const uint8_t *>(data);
@@ -26,6 +27,7 @@ template <typename T>
     Copy<T>(data.data(), data.size());
   }
   private:
+  size_t size_;
   std::vector<uint8_t> data_;
 };
 

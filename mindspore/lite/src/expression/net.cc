@@ -79,21 +79,39 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
 int Net::BuildGrad() {
   auto NetOrder = Sort();
   std::map<EXPR *, EXPR *> backprop;
+  std::map<EXPR *, int> ref_count;
+  // initial state
+  for (auto output : output_) {
+    outmap_[output].push_back(output);
+    backprop[output] = output;
+  }
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
-    EXPR *grad = nullptr;
-    for (auto input : node->inputs()) {
+    if (node->primitive() == schema::PrimitiveType_NONE) continue;
+    for (size_t i = 0; i < node->inputs().size(); i++) {
+      EXPR *yt = nullptr;
       for (auto output : outmap_[node->expr()]) {
-        if (grad == nullptr) {
-          grad = backprop[output];
+        if (yt == nullptr) {
+          yt = backprop[output];
         } else {
-          std::vector<EXPR *> vec = {grad, backprop[output]};
-          grad = add(vec).front();
+          std::vector<EXPR *> vec = {yt, backprop[output]};
+          yt = add(vec).front();
         }
-        backprop[input] = grad;
+      }
+      auto inGrad = node->Grad(i, yt);
+      auto input = node->input(i);
+      backprop[input] = inGrad;
+      ref_count[inGrad] = 0;
+      for (auto &in : inGrad->params()) {
+        ref_count[in]++;
       }
     }
-    node->BuildGrads(grad);
+  }
+  // find leafs
+  for (auto &ref : ref_count) {
+    if (ref.second == 0) {
+      output_.push_back(ref.first);
+    }
   }
   return RET_OK;
 }
