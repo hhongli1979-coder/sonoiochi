@@ -88,6 +88,7 @@ class DataFrame(object):
 
     def __repr__(self):
         # print partitions for debugging
+        '''
         for row_parts in self.backend_frame.partitions:
             for part in row_parts:
                 print("partition data type: ", type(part.data))
@@ -96,7 +97,11 @@ class DataFrame(object):
                 print('frame type = ', type(part.data))
                 print("index = ", part.index)
                 print("columns = ", part.columns)
+        '''
         return self.backend_frame.to_pandas().__repr__()
+
+    def to_pandas(self):
+        return self.backend_frame.to_pandas()
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
         axis = self._get_axis_number(axis)

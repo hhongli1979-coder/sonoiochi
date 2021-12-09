@@ -4,7 +4,8 @@ import numpy as np
 import pandas
 
 from .partition import Partition
-from .partition_operators import mask, groupby_reduce
+## These operators do not have parallel implementation, fall back to single thread
+from .partition_operators import mask, groupby_reduce, to_pandas
 
 from multiprocessing import Process, Array
 from ctypes import c_bool
@@ -61,12 +62,6 @@ def repartition(partitions, output_shape):
             output_partitions[output_part.coord] = output_part
 
     return output_partitions
-
-
-def to_pandas(partitions):
-    row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
-    output_df = pandas.concat(row_dfs)
-    return output_df
 
 def axis_partition(partitions, axis, apply_func=None):
     """Perform repartitioning along given axis

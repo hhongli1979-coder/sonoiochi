@@ -107,13 +107,16 @@ class EagerFrame(BaseFrame):
         """
 
         output_partitions = ops.axis_partition(self.partitions, axis=axis, apply_func=func)
-        if isinstance(output_partitions[0][0].data, pandas.Series):
-            return pandas.concat([part.data for part in output_partitions.flatten()])
+        if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
+             output_partitions = output_partitions.transpose()
+        # can't return real pandas.Series here.... 
+        # return pandas.concat([part.data for part in output_partitions.flatten()])
 
         result = EagerFrame(output_partitions)
         return result
 
     def to_numpy(self):
+        '''
         print("in eager_frame, partitions is ")
         for row_part in self.partitions:
             for part in row_part:
@@ -122,6 +125,7 @@ class EagerFrame(BaseFrame):
                     print("part.data is :", part.data)
                 except:
                     print("part has no data")
+        '''
         return ops.to_numpy(self.partitions)
 
     def to_csv(self, path_or_buf=None, **kwargs):
@@ -139,3 +143,98 @@ class EagerFrame(BaseFrame):
     def fold(self, fold_func, axis=0):
         output_partitions = ops.fold(self.partitions, fold_func, axis)
         return EagerFrame(output_partitions)
+
+    def get_internal_loc(self, loc, axis, allow_append=False):
+        """Get the partition location and location inside the partition given a global location.
+
+        Args:
+            loc (int): The location in the frame on axis.
+            axis (int {0, 1}): The axis to calculate internal location on.
+            allow_append (bool, default False): Determines if loc can be the length of index/columns.
+
+        Returns:
+            part_loc (int): the indice of row/column partition that loc falls into.
+            internal_loc (int): the indice of item inside the partition.
+
+        Raises:
+            ValueError: When loc is out of range.
+        """
+        if loc < 0:
+            raise ValueError(f"loc should be 0 or a positive integer, got {loc}")
+
+        part_loc = -1
+        part_start = -1
+        part_end = 0
+        if axis == 0:
+            for part in self.partitions[:, 0]:
+                part_loc += 1
+                part_start = part_end
+                part_end += len(part.index)
+                if part_start <= loc < part_end:
+                    return part_loc, loc - part_start
+            if allow_append and loc == part_end:
+                return part_loc, loc - part_start
+            else:
+                raise ValueError(f"loc {loc} out of range")
+        else:
+            for part in self.partitions[0]:
+                part_loc += 1
+                part_start = part_end
+                part_end += len(part.columns)
+                if part_start <= loc < part_end:
+                    return part_loc, loc - part_start
+            if allow_append and loc == part_end:
+                return part_loc, loc - part_start
+            else:
+                raise ValueError(f"loc {loc} out of range")
+
+    def apply_select_indice_axis(self, func, indice, axis):
+        """Apply func to the row or column partition specified by the indice.
+
+        Args:
+            func (callable): The function to apply.
+            indice (int): The indice of the partition on thi given axis.
+            axis (int, {0, 1}): 0 for column partition, 1 for row partition.
+
+        Returns:
+            EagerFrame.
+
+        Raises:
+            ValueError: If the output has a different number of rows/columns with the input.
+        """
+        partition_shape = self.partitions.shape
+        if axis == 0:
+            column_df_parts = [part.get() for part in self.partitions[:, indice]]
+            column_df_lens = [len(df.index) for df in column_df_parts]
+            column_df = pandas.concat(column_df_parts, axis=axis)
+            len_rows = len(column_df.index)
+            output_df = func(column_df)
+            # If func is an inplace operation
+            if output_df is None:
+                output_df = column_df
+            if len(output_df.index) != len_rows:
+                raise ValueError(f"Index length mismatch, should be {len_rows}, got {len(output_df.index)}")
+            pos = 0
+            for i in range(partition_shape[0]):
+                data = output_df.iloc[pos:pos+column_df_lens[i], :]
+                data_r, data_c = data.shape
+                self.partitions[i, indice] = Partition(data, coord=(i, indice), num_rows=data_r, num_cols=data_c)
+                pos += column_df_lens[i]
+        else:
+            row_df_parts = [part.get() for part in self.partitions[indice, :]]
+            row_df_lens = [len(df.columns) for df in row_df_parts]
+            row_df = pandas.concat(row_df_parts, axis=axis)
+            len_cols = len(row_df.columns)
+            output_df = func(row_df)
+            # If func is an inplace operation
+            if output_df is None:
+                output_df = row_df
+            if len(output_df.index) != len_cols:
+                raise ValueError(f"Column length mismatch, should be {len_cols}, got {len(output_df.columns)}")
+            pos = 0
+            for i in range(partition_shape[1]):
+                data = output_df.iloc[:, pos:pos + row_df_lens[i]]
+                data_r, data_c = data.shape
+                self.partitions[indice, i] = Partition(data, coord=(indice, i), num_rows=data_r, num_cols=data_c)
+                pos += row_df_lens[i]
+        return self
