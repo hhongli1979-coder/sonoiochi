@@ -97,6 +97,12 @@ class TestUtil:
         if create_fn == None:
             create_fn = self.default_create_fn
 
+        module = pd
+        df = create_fn(module)
+        if prep_fn != None:
+            df = prep_fn(df)
+        df = function(df)
+
         module = ms_pd
         df = create_fn(module)
         if prep_fn != None:
@@ -108,9 +114,10 @@ class TestUtil:
         if prep_fn != None:
             df = prep_fn(df)
         df = function(df)
-        # print("df_ms -----",df_ms)
-        # print("df pandas ---- ",df)
-        assert (np.all(df_ms.to_numpy() == df.to_numpy()))
+        #print("df_ms -----",df_ms)
+        #print("df pandas ---- ",df)
+        #print(df.compare(df_ms.to_pandas()))
+        assert df.equals(df_ms.to_pandas())
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
         import time
@@ -118,11 +125,11 @@ class TestUtil:
             create_fn = self.default_create_fn
         module = ms_pd
         module_name = "mindspore.pandas"
-        modules = [(ms_pd, "mindspore.pandas"), (pd, "original_pandas")]
+        modules = [(pd, "original_pandas"), (ms_pd, "mindspore.pandas")]
         print("TESTING FN: ", function.__name__)
         print("create function is", create_fn.__name__)
-        print("module, create_time, function_time, prep_time,total_time")
-        df_prev = None
+        print("function_name, module, create_time, function_time, prep_time,total_time")
+        have_orig_df = False
         for module, name in modules:
             t1 = time.time()
             df = create_fn(module)
@@ -136,10 +143,12 @@ class TestUtil:
             prep_time = t3 - t2
             function_time = t4 - t3
             total_time = t4 - t1
-            print(name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
-            if df_prev != None:
-                assert (np.all(df.to_numpy() == df_prev.to_numpy()))
-            df_prev = df
+            print("##",function.__name__, ",", name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
+            if have_orig_df:
+                assert df_orig.equals(df.to_pandas())
+            else:
+                have_orig_df = True
+                df_orig = df
 
 
 TESTUTIL = TestUtil()

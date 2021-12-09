@@ -47,8 +47,11 @@ def repartition(partitions, output_shape):
         return None
 
 def to_pandas(partitions):
-    row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
-    output_df = pandas.concat(row_dfs)
+    if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
+        output_df = pandas.concat([row_part[0].get() for row_part in partitions]) 
+    else:
+        row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
+        output_df = pandas.concat(row_dfs)
     return output_df
 
 
