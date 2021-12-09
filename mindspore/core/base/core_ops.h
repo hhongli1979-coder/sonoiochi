@@ -582,17 +582,10 @@ inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite"
 inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
 inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
 inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
-<<<<<<< HEAD
 inline const PrimitivePtr kPrimXdivy = std::make_shared<Primitive>("Xdivy");
-=======
 inline const PrimitivePtr kPrimIgamma = std::make_shared<Primitive>("Igamma");
-<<<<<<< HEAD
->>>>>>> f5f03195a1 (Files)
-=======
 inline const PrimitivePtr kPrimIgammac = std::make_shared<Primitive>("Igammac");
 inline const PrimitivePtr kPrimIgammaGradA = std::make_shared<Primitive>("IgammaGradA");
->>>>>>> 6812c4bcc1 (igamma files)
-
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
 inline const PrimitivePtr kPrimSwitch = std::make_shared<Primitive>("Switch");
