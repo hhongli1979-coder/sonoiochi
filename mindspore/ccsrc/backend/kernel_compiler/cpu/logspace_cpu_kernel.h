@@ -18,12 +18,14 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LOGSPACE_CPU_KERNEL_H_
 
 #include <vector>
-
+#include <unordered_map>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
+
+template <typename S, typename T>
 class LogSpaceCPUKernel : public CPUKernel {
  public:
   LogSpaceCPUKernel() = default;
@@ -31,39 +33,34 @@ class LogSpaceCPUKernel : public CPUKernel {
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  
-  TypeId dtype_{kTypeUnknown};
-  TypeId input_dtype_{kTypeUnknown};
   size_t steps = 10;
   size_t base = 10;
-  size_t output_size_{0};
 };
 
-MS_REG_CPU_KERNEL(
+MS_REG_CPU_KERNEL_T_S(
   LogSpace,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  LogSpaceCPUKernel);
+  LogSpaceCPUKernel, float, float);
 
-MS_REG_CPU_KERNEL(
+MS_REG_CPU_KERNEL_T_S(
   LogSpace,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat16),
-  LogSpaceCPUKernel);
+  LogSpaceCPUKernel, float, float16);
 
-MS_REG_CPU_KERNEL(
+MS_REG_CPU_KERNEL_T_S(
   LogSpace,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-  LogSpaceCPUKernel);
+  LogSpaceCPUKernel, float16, float16);
 
-MS_REG_CPU_KERNEL(
+MS_REG_CPU_KERNEL_T_S(
   LogSpace,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat32),
-  LogSpaceCPUKernel);
+  LogSpaceCPUKernel, float16, float);
+
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MASKED_SELECTED_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LOGSPACE_CPU_KERNEL_H_

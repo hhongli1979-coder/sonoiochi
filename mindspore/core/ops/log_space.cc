@@ -42,13 +42,17 @@ TypePtr LogSpaceInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   (void)types.emplace("end", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   auto dtype_attr = prim->GetAttr("dtype");
-   MS_EXCEPTION_IF_NULL(dtype_attr);
+  MS_EXCEPTION_IF_NULL(dtype_attr);
+  // if (!dtype_attr->isa<Type>()) {
+  //   MS_EXCEPTION(TypeError) << "Attr " << dtype << " should be a mindspore data type.";
+  // }
+  // auto infer_type = dtype_attr->cast<TypePtr>();
+  // MS_EXCEPTION_IF_NULL(infer_type);
+  // MS_LOG(ERROR) << "infer_type is " << infer_type;
+  // return infer_type;
   auto dtype_vaule = static_cast<int>(GetValue<int64_t>(prim->GetAttr("dtype")));
   MS_LOG(INFO) << "dtype_vaule is " << dtype_vaule;
- 
-//   auto dtype = dtype_attr->cast<TypePtr>();
-//   MS_EXCEPTION_IF_NULL(dtype);
-//   (void)CheckAndConvertUtils::CheckTypeValid("output", dtype, valid_types, prim_name);
+  // dtype, valid_types, prim_name);
   auto dtype = GetValue<int64_t>(prim->GetAttr("dtype"));
   if(dtype == 1){
     return kFloat16;
@@ -66,7 +70,6 @@ AbstractBasePtr LogSpaceInfer(const abstract::AnalysisEnginePtr &, const Primiti
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, op_name);
   auto infer_type = LogSpaceInferType(primitive, input_args);
   auto infer_shape = LogSpaceInferShape(primitive, input_args);
-  MS_LOG(ERROR) << "end!!!!!!!!!!!!!!!!!![";
   return abstract::MakeAbstract(infer_shape, infer_type);
 
 }
