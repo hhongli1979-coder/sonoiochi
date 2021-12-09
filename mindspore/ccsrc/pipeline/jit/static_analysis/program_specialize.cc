@@ -854,8 +854,8 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (val->isa<AnyValue>()) {
       return nullptr;
     }
-    // keep primitive 'depend' not to be optimized
-    if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
+    // keep primitive 'depend' and 'stop_gradient' not to be optimized
+    if (IsPrimitiveCNode(origin_node, prim::kPrimDepend) || IsPrimitiveCNode(origin_node, prim::kPrimStopGradient)) {
       return nullptr;
     }
     return BuildValueNode(val, ival);
