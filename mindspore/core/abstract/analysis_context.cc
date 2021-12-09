@@ -113,8 +113,7 @@ bool AnalysisContext::IsDummyContext() {
   return parent_ == nullptr && func_graph_ == nullptr && args_spec_list_.empty();
 }
 
-const AnalysisContextPtr kDummyAnalysisContext =
-  AnalysisContext::CreateContext(nullptr, nullptr, AbstractBasePtrList());
+const AnalysisContextPtr kDummyAnalysisContext = AnalysisContext::DummyContext();
 
 bool AnalysisContext::operator==(const AnalysisContext &other) const {
   if (func_graph_ != other.func_graph_) {
@@ -205,6 +204,8 @@ std::size_t AnalysisContext::hash() {
 
 std::string AnalysisContext::ToString() const {
   std::ostringstream buffer;
+  const int max_args_len = 3;
+  buffer << std::hex << this << std::dec << " ";
   buffer << "{";
   if (func_graph_ != nullptr) {
     buffer << "Func Graph: " << func_graph_->ToString();
@@ -214,9 +215,13 @@ std::string AnalysisContext::ToString() const {
   for (const auto &arg : args_spec_list_) {
     buffer << "[" << i << "]: " << arg->ToString() << ", ";
     i++;
+    if (i > max_args_len) {
+      buffer << "..." << args_spec_list_.size();
+      break;
+    }
   }
   if (parent_ != nullptr) {
-    buffer << "Parent: " << parent_->ToString();
+    buffer << "Parent: " << std::hex << parent_.get() << std::dec;
   }
   buffer << "}";
   return buffer.str();

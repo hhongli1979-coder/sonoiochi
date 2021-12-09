@@ -148,8 +148,9 @@ class AnfNodeConfig : public Config {
       return false;
     }
     if (context_->IsDummyContext() && other.context_->IsDummyContext()) {
-      return node_ == other.node_;
+      return true;
     }
+
     // Don't check `func_graph_` equality.
     return context_ == other.context_;
   }
@@ -158,6 +159,12 @@ class AnfNodeConfig : public Config {
     std::ostringstream buffer;
     buffer << "Node: " << node_ << "/" << node_->DebugString() << "-uid(" << node_->UniqueId()
            << "), Context: " << context_ << "/" << context_->ToString() << ", FuncGraph: " << func_graph_->ToString();
+    return buffer.str();
+  }
+
+  std::string UID() const {
+    std::ostringstream buffer;
+    buffer << std::hex << node_.get() << "-" << context_.get() << std::dec;
     return buffer.str();
   }
 

@@ -30,10 +30,14 @@ auto constexpr kDumpConfigLineLevel1 = "LINE_LEVEL1";
 auto constexpr kDumpConfigLineLevel2 = "LINE_LEVEL2";
 auto constexpr kDumpConfigDisableBackend = "DISABLE_BACKEND";
 auto constexpr kDumpConfigEnablePassIR = "ENABLE_PASS_IR";
-typedef struct {
+auto constexpr kDumpConfigEnablePassSimpleIR = "ENABLE_PASS_SIMPLE_IR";
+auto constexpr kDumpPassSimpleIR = 1;
+auto constexpr kDumpPassIR = 2;
+
+typedef struct tagDumpConfig {
   LocDumpMode dump_line_level = kInValid;
   bool disable_backend_dump = false;
-  bool enable_dump_pass_ir = false;
+  int dump_pass_ir_level = 0;
 } DumpConfig;
 
 constexpr char PARALLEL_STRATEGY[] = "strategy";
