@@ -115,14 +115,14 @@ T Digamma(const T &input) {
 
 template <typename T>
 void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
-  while (vals[0]) {
+  while (*vals[0]) {
     T enabled = vals[0];
-    T r = vals[1];
-    T c = vals[2];
-    T ans = vals[3];
-    T x = vals[4];
-    T dc_da = vals[5];
-    T dans_da = vals[6];
+    T r = *vals[1];
+    T c = *vals[2];
+    T ans = *vals[3];
+    T x = *vals[4];
+    T dc_da = *vals[5];
+    T dans_da = *vals[6];
 
     r += 1;
     dc_da = dc_da * (x / r) + (-1 * c * x) / (r * r);
@@ -136,9 +136,9 @@ void IgammaSeriesLoop(std::vector<T> *vals, const int &mode) {
       conditional = enabled && (std::abs(dc_da / dans_da) > std::numeric_limits<T>::epsilon());
     }
 
-    vals[0] = conditional;
+    *vals[0] = conditional;
     if (enabled) {
-      vals = {conditional, r, c, ans, x, dc_da, dans_da};
+      *vals = {conditional, r, c, ans, x, dc_da, dans_da};
     }
   }
 }
@@ -169,22 +169,22 @@ T IgammaSeries(const T &ax, const T &x, const T &a, const T &enabled, const int 
 
 template <typename T>
 void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
-  while (vals[0] && vals[5] < 2000) {
-    T enabled = vals[0];
+  while (*vals[0] && *vals[5] < 2000) {
+    T enabled = *vals[0];
     T ans = vals[1];
-    T tmp_var_t = vals[2];
-    T tmp_var_y = vals[3];
-    T tmp_var_z = vals[4];
-    T tmp_var_c = vals[5];
-    T pkm1 = vals[6];
-    T qkm1 = vals[7];
-    T pkm2 = vals[8];
-    T qkm2 = vals[9];
-    T dpkm2_da = vals[10];
-    T dqkm2_da = vals[11];
-    T dpkm1_da = vals[12];
-    T dqkm1_da = vals[13];
-    T dans_da = vals[14];
+    T tmp_var_t = *vals[2];
+    T tmp_var_y = *vals[3];
+    T tmp_var_z = *vals[4];
+    T tmp_var_c = *vals[5];
+    T pkm1 = *vals[6];
+    T qkm1 = *vals[7];
+    T pkm2 = *vals[8];
+    T qkm2 = *vals[9];
+    T dpkm2_da = *vals[10];
+    T dqkm2_da = *vals[11];
+    T dpkm1_da = *vals[12];
+    T dqkm1_da = *vals[13];
+    T dans_da = *vals[14];
 
     tmp_var_c += 1;
     tmp_var_y += 1;
@@ -235,12 +235,12 @@ void IgammacCFLoop(std::vector<T> *vals, const int &mode) {
       conditional = enabled && (grad_conditional > std::numeric_limits<T>::epsilon());
     }
 
-    vals[0] = conditional;
+    *vals[0] = conditional;
     constexpr int FIVE = 5;
-    vals[FIVE] = tmp_var_c;
+    *vals[FIVE] = tmp_var_c;
     if (enabled) {
-      vals = {conditional, ans,  tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,       qkm1,
-              pkm2,        qkm2, dpkm2_da,  dqkm2_da,  dpkm1_da,  dqkm1_da,  dans_da_new};
+      *vals = {conditional, ans,  tmp_var_t, tmp_var_y, tmp_var_z, tmp_var_c, pkm1,       qkm1,
+               pkm2,        qkm2, dpkm2_da,  dqkm2_da,  dpkm1_da,  dqkm1_da,  dans_da_new};
     }
   }
 }
