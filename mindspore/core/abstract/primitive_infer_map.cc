@@ -73,7 +73,9 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeVec{2}},
                                                         {kUnsortedSegmentMin, ShapeVec{2}},
                                                         {kUnsortedSegmentMax, ShapeVec{2}},
-Z
+                                                        {kMatrixDiagV3, ShapeVec{1, 2, 3}},
+                                                        {kMatrixDiagPartV3, ShapeVec{1}},
+                                                        {kMatrixSetDiagV3, ShapeVec{2}},
                                                         {kGather, ShapeVec{2}},
                                                         {kGatherV2, ShapeVec{2}},
                                                         {kDynamicShape, ShapeVec{0}},
