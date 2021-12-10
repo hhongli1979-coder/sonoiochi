@@ -142,15 +142,18 @@ void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
   HeartbeatRespMessage heartbeat_resp_message;
   heartbeat_resp_message.set_persistent_cmd(PersistentCommand::DEFAULT);
 
-  NodeRole node_role = (node_manager_.QueryNodeInfo(node_id)).node_role_;
-  // The worker role does not support disaster recovery for the time being.
-  if (node_role == NodeRole::SERVER && persistent_cmd_ == PersistentCommand::BEGIN_PERSIST) {
-    if (!node_manager_.IsNodePersisting(node_id)) {
-      heartbeat_resp_message.set_persistent_cmd(PersistentCommand::BEGIN_PERSIST);
-      node_manager_.AddPersistingNode(node_id);
-    }
-    if (node_manager_.IsAllNodeInPersisting()) {
-      persistent_cmd_ = PersistentCommand::DEFAULT;
+  NodeInfo nodeInfo = node_manager_.QueryNodeInfo(node_id);
+  if (nodeInfo.node_id_ != "") {
+    NodeRole node_role = nodeInfo.node_role_;
+    // The worker role does not support disaster recovery for the time being.
+    if (node_role == NodeRole::SERVER && persistent_cmd_ == PersistentCommand::BEGIN_PERSIST) {
+      if (!node_manager_.IsNodePersisting(node_id)) {
+        heartbeat_resp_message.set_persistent_cmd(PersistentCommand::BEGIN_PERSIST);
+        node_manager_.AddPersistingNode(node_id);
+      }
+      if (node_manager_.IsAllNodeInPersisting()) {
+        persistent_cmd_ = PersistentCommand::DEFAULT;
+      }
     }
   }
 
@@ -198,6 +201,7 @@ void SchedulerNode::InitCommandHandler() {
   handlers_[NodeCommand::SCALE_OUT_DONE] = &SchedulerNode::ProcessScaleOutDone;
   handlers_[NodeCommand::SCALE_IN_DONE] = &SchedulerNode::ProcessScaleInDone;
   handlers_[NodeCommand::SEND_EVENT] = &SchedulerNode::ProcessSendEvent;
+  handlers_[NodeCommand::EARLY_STOP] = &SchedulerNode::ProcessEarlyStop;
 }
 
 void SchedulerNode::CreateTcpServer() {
@@ -1018,13 +1022,6 @@ void SchedulerNode::ProcessQueryInstance(const std::shared_ptr<HttpMessageHandle
   MS_EXCEPTION_IF_NULL(resp);
 
   RequestProcessResult status(RequestProcessResultCode::kSuccess);
-
-  status = CheckIfClusterReady();
-  if (status != RequestProcessResultCode::kSuccess) {
-    resp->ErrorResponse(HTTP_BADREQUEST, status);
-    return;
-  }
-
   uint64_t request_id = AddMessageTrack(node_manager_.server_num());
 
   std::unordered_map<uint32_t, VectorPtr> outputs;
@@ -1363,6 +1360,54 @@ void SchedulerNode::SetRegisterConnectionFd(const std::shared_ptr<TcpConnection>
   }
   MS_LOG(INFO) << "register client fd:" << fd << ", register client id:" << node_id;
   register_connection_fd_[fd] = node_id;
+}
+
+void SchedulerNode::ProcessEarlyStop(const std::shared_ptr<TcpServer> &server,
+                                     const std::shared_ptr<TcpConnection> &conn,
+                                     const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(server);
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  std::unique_lock<std::mutex> locker(early_stop_mutex_);
+
+  EarlyStopMessage early_stop_message;
+  CHECK_RETURN_TYPE(early_stop_message.ParseFromArray(data, SizeToInt(size)));
+  std::string early_stop_node_id = early_stop_message.node_id();
+  MS_LOG(INFO) << "received the early stop message from node id: " << early_stop_node_id;
+
+  int32_t total_worker_num = node_manager_.worker_num() - 1;
+  int32_t total_server_num = node_manager_.server_num();
+
+  node_manager_.set_worker_num(total_worker_num);
+  node_manager_.set_total_node_num(total_worker_num + total_server_num);
+  MS_LOG(INFO) << "The total worker num:" << total_worker_num << ", the total server num:" << total_server_num;
+
+  node_manager_.ResetMetadataForEarlyStop(early_stop_node_id);
+  node_manager_.UpdateNodesInfo();
+  auto node_infos = node_manager_.nodes_info();
+  for (const auto &kvs : node_infos) {
+    auto client = GetOrCreateClient(kvs.second);
+    MS_EXCEPTION_IF_NULL(client);
+    SendMetadata(client, kvs.second.rank_id_);
+  }
+
+  // send early stop async to server
+  uint64_t request_id = AddMessageTrack(node_manager_.server_num());
+  for (const auto &kvs : node_infos) {
+    if (kvs.second.node_role_ == NodeRole::SERVER) {
+      auto client = GetOrCreateClient(kvs.second);
+      MS_EXCEPTION_IF_NULL(client);
+      instance_manager_->EarlyStopAsync(client, node_manager_, request_id, node_info_);
+    }
+  }
+
+  std::string resp_data;
+  if (!server->SendMessage(conn, meta, Protos::PROTOBUF, resp_data.data(), resp_data.size())) {
+    MS_LOG(WARNING) << "Send early stop response failed.";
+  }
+  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
+  PersistMetaData();
 }
 }  // namespace core
 }  // namespace ps

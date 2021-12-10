@@ -43,6 +43,8 @@ enum NodeCommand {
   SCHEDULER_RECOVERY = 13;
   // This command is used to send prepare building network msg.
   PREPARE_BUILDING_NETWORK = 14;
+  // This command is used to update cluster after some node set early stop.
+  EARLY_STOP = 15;
 }
 
 enum NodeRole {
@@ -207,4 +209,9 @@ message EventRespMessage {
 
 message ScaleInFinishMessage {
   bool is_all_nodes_registered = 1;
+}
+
+message EarlyStopMessage {
+  // the current Node unique id:0,1,2...
+  string node_id = 1;
 }

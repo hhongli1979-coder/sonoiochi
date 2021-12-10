@@ -22,7 +22,7 @@ from mindspore.train.callback import Callback
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator, Rel
 
-
+import time
 class _StartFLJob(nn.Cell):
     """
     StartFLJob for Federated Learning Worker.
@@ -79,6 +79,16 @@ class _GetKeys(nn.Cell):
     def construct(self):
         return self.get_keys()
 
+class _EarlyStop(nn.Cell):
+    """
+    Early stop for Federated Learning Worker.
+    """
+    def __init__(self):
+        super(_EarlyStop, self).__init__()
+        self.early_stop = P.EarlyStop()
+
+    def construct(self):
+        return self.early_stop()
 
 class FederatedLearningManager(Callback):
     """
@@ -100,7 +110,7 @@ class FederatedLearningManager(Callback):
         This is an experimental prototype that is subject to change.
     """
 
-    def __init__(self, model, sync_frequency, sync_type='fixed', **kwargs):
+    def __init__(self, model, sync_frequency, fl_iteration_num, sync_type='fixed', **kwargs):
         super(FederatedLearningManager, self).__init__()
         server_mode = context.get_fl_context("server_mode")
         if server_mode not in ("FEDERATED_LEARNING", "HYBRID_TRAINING"):
@@ -113,6 +123,8 @@ class FederatedLearningManager(Callback):
         self._next_sync_iter_id = self._sync_frequency
         self._sync_type = sync_type
         self._global_step = 0
+        self._fl_iteration_num = fl_iteration_num
+        self._total_step = self._fl_iteration_num * self._sync_frequency
         self._data_size = 0
         self._encrypt_type = kwargs.get("encrypt_type", "NOT_ENCRYPT")
         if self._encrypt_type != "NOT_ENCRYPT" and self._encrypt_type != "STABLE_PW_ENCRYPT":
@@ -266,5 +278,8 @@ class FederatedLearningManager(Callback):
                     self._as_analyze_gradient()
                     self._round_id += 1
                     self._as_set_last_param()
-
+                if self._global_step == self._total_step:
+                    time.sleep(60)
+                    earlyStop = _EarlyStop()
+                    earlyStop()
                 print("sync step is: {}".format(self._global_step))
