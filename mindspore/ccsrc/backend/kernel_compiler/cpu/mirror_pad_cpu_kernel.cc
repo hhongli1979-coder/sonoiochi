@@ -42,6 +42,11 @@ void MirrorPadCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::string mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  auto pad_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
+  if (pad_dtype != kNumberTypeInt64) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the  type of 'paddings' should be 'Int64', but got "
+                  << TypeIdLabel(pad_dtype);
+  }
   if (mode == "REFLECT") {
     mode_ = 0;
   } else if (mode == "SYMMETRIC") {

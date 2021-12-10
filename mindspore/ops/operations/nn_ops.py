@@ -4149,6 +4149,7 @@ class MirrorPad(PrimitiveWithInfer):
         validator.check_subclass("input_x", input_x['dtype'], mstype.tensor, self.name)
         validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
         x_shape = list(input_x['shape'])
+        validator.check_tensor_dtype_valid("paddings", paddings['value'], mstype.number, self.name)
         paddings_value = paddings['value'].asnumpy()
         paddings_size = paddings_value.size
         validator.check_int(paddings_size, len(x_shape) * 2, Rel.EQ, 'paddings.shape', self.name)

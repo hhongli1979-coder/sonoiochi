@@ -57,244 +57,246 @@ void MirrorPadGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::string mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (mode == "REFLECT") {
-    mode_ = 0;
-  } else if (mode == "SYMMETRIC") {
-    mode_ = 1;
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' should be 'REFLECT' or 'SYMMETRIC', but got "
-                      << mode;
-  }
-
-  std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  shape_size_ = input_shape.size();
-  if (shape_size_ == 4) {  // shape adjustment from 2d/3d to 4d
-  } else if (shape_size_ == 3) {
-    (void)input_shape.insert(input_shape.begin(), 1);  // batch padding
-    shape_size_ = 4;
-  } else if (shape_size_ == 2) {
-    (void)input_shape.insert(input_shape.begin(), 2, 1);  // channel padding
-    shape_size_ = 4;
-  }
-
-  for (size_t i = 0; i < shape_size_; ++i) {
-    tensor_size_ *= input_shape[i];
-    input_shape_.push_back(SizeToLong(input_shape[i]));
-  }
-
-  std::vector<size_t> padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  num_paddings_ = SizeToLong(padding_shape[0]);
-
-  std::vector<size_t> output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-
-  if (output_shape.size() == 4) {
-  } else if (output_shape.size() == 3) {
-    (void)output_shape.insert(output_shape.begin(), 1);  // batch padding
-  } else if (output_shape.size() == 2) {
-    (void)output_shape.insert(output_shape.begin(), 2, 1);  // channel padding
-  }
-  for (auto x : output_shape) {
-    output_size_ *= x;
-    output_shape_.push_back(SizeToLong(x));
-  }
-
-  for (int i = 0; i < 2; i++) {
-    workspace_size_ *= output_shape[i];
-    workspace_size_ *= input_shape[i + 2];
-  }
-
-  int64_t max_width = input_shape_[3];
-  int64_t max_height = input_shape_[2];
-  // basic error check for padding value
-  if (mode_ == 1) {  // symmetric
-    max_width = max_width + (2 * max_width);
-    max_height = max_height + (2 * max_height);
-  } else {  // reflect
-    max_width = max_width + (2 * (max_width - 1));
-    max_height = max_height + (2 * (max_height - 1));
-  }
-
-  if (output_shape_[(output_shape_.size() - 2)] > max_height ||
-      output_shape_[(output_shape_.size() - 2) + 1] > max_width) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the 'paddings' should be not too high for input Tensor on 1 or more dimensions";
-  }
-}
-
-bool MirrorPadGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                    const std::vector<kernel::AddressPtr> &workspace,
-                                    const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMirrorPadGradInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMirrorPadGradOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat16) {
-    LaunchKernel<float16>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat32) {
-    LaunchKernel<float>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat64) {
-    LaunchKernel<double>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt32) {
-    LaunchKernel<int>(inputs, workspace, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be float16, float32, float64, or int32, but got "
-                      << TypeIdLabel(dtype_);
-  }
-
-  return true;
-}
-
-template <typename T>
-void MirrorPadGradCPUKernel::InitWorkspaceSize() {
-  (void)workspace_size_list_.emplace_back(workspace_size_ * sizeof(T));
-}
-
-void MirrorPadGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
-  if (dtype_ == kNumberTypeFloat16) {
-    InitWorkspaceSize<float16>();
-  } else if (dtype_ == kNumberTypeFloat32) {
-    InitWorkspaceSize<float>();
-  } else if (dtype_ == kNumberTypeFloat64) {
-    InitWorkspaceSize<double>();
-  } else if (dtype_ == kNumberTypeInt32) {
-    InitWorkspaceSize<int>();
-  }
-}
-
-template <typename T>
-void MirrorPadGradCPUKernel::MirrorPadGrad_Width_Height(const size_t size, const T *interim_dy, const int64_t dx_height,
-                                                        const int64_t dx_width, const int64_t dy_height,
-                                                        const int64_t dy_width, const int64_t padd_dim,
-                                                        const int64_t *paddings_arg, int64_t mode, T *dx) const {
-  int64_t paddings[MAX_PADDINGS * PADDING_SIZE];  // local and fixed size to keep in registers
-  for (int i = 0; i < MAX_PADDINGS * PADDING_SIZE; i++) {
-    paddings[i] = 0;  // init all to 0
-  }
-  extract_paddings(paddings_arg, padd_dim, paddings);
-  // Create required anchor points for non-mirrored data inside new tensor
-  int64_t ap1_x = paddings[WIDTH];
-  int64_t ap2_x = paddings[WIDTH] + dx_width - 1;
-  int64_t ap1_y = paddings[HEIGHT];
-  int64_t ap2_y = paddings[HEIGHT] + dx_height - 1;
-
-  for (size_t pos = 0; pos < size; ++pos) {
-    int64_t dx_block_num = (SizeToLong(pos) / dx_width) / dx_height;
-    const int64_t grad_x = (SizeToLong(pos) % dx_width) + paddings[WIDTH];
-    const int64_t grad_y = ((SizeToLong(pos) / dx_width) % dx_height) + paddings[HEIGHT];
-
-    // copy position's own value into output
-    dx[pos] = interim_dy[(dx_block_num * dy_height + grad_y) * dy_width + grad_x];
-
-    int64_t x_dist_1 = (ap1_x - grad_x - mode);
-    int64_t y_dist_1 = (ap1_y - grad_y - mode);
-    int64_t x_dist_2 = (ap2_x - grad_x + mode);
-    int64_t y_dist_2 = (ap2_y - grad_y + mode);
-    int64_t axis_dist[] = {x_dist_1, x_dist_2, y_dist_1, y_dist_2};
-    int64_t anch_point[] = {ap1_x, ap2_x, ap1_y, ap2_y};
-    bool x_axis_check[] = {true, true, false, false};  // true - update X , false - update Y
-
-    int64_t temp_x = 0;
-    int64_t temp_y = 0;
-    // mirroring in axis lines
-    for (int x = 0; x < 4; x++) {
-      if (axis_dist[x] != 0) {
-        if (x_axis_check[x]) {
-          temp_y = grad_y;
-          temp_x = anch_point[x] + axis_dist[x];
-        } else {
-          temp_x = grad_x;
-          temp_y = anch_point[x] + axis_dist[x];
-        }
-        if (range_check(temp_x, temp_y, dy_width, dy_height)) {
-          dx[pos] = dx[pos] + interim_dy[(dx_block_num * dy_height + temp_y) * dy_width + temp_x];
-        }
-      }
+  auto pad_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
+  if (pad_dtype != kNumberTypeInt64) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the  type of 'paddings' should be 'Int64', but got "
+                  << TypeIdLabel(pad_dtype);
+    if (mode == "REFLECT") {
+      mode_ = 0;
+    } else if (mode == "SYMMETRIC") {
+      mode_ = 1;
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' should be 'REFLECT' or 'SYMMETRIC', but got "
+                        << mode;
     }
-    // mirroring at corners
-    for (int x = 0; x < 2; x++) {
-      for (int y = 2; y < 4; y++) {
-        if ((axis_dist[x] != 0) && (axis_dist[y] != 0)) {
-          temp_x = anch_point[x] + axis_dist[x];
-          temp_y = anch_point[y] + axis_dist[y];
+
+    std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    shape_size_ = input_shape.size();
+    if (shape_size_ == 4) {  // shape adjustment from 2d/3d to 4d
+    } else if (shape_size_ == 3) {
+      (void)input_shape.insert(input_shape.begin(), 1);  // batch padding
+      shape_size_ = 4;
+    } else if (shape_size_ == 2) {
+      (void)input_shape.insert(input_shape.begin(), 2, 1);  // channel padding
+      shape_size_ = 4;
+    }
+
+    for (size_t i = 0; i < shape_size_; ++i) {
+      tensor_size_ *= input_shape[i];
+      input_shape_.push_back(SizeToLong(input_shape[i]));
+    }
+
+    std::vector<size_t> padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    num_paddings_ = SizeToLong(padding_shape[0]);
+
+    std::vector<size_t> output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+
+    if (output_shape.size() == 4) {
+    } else if (output_shape.size() == 3) {
+      (void)output_shape.insert(output_shape.begin(), 1);  // batch padding
+    } else if (output_shape.size() == 2) {
+      (void)output_shape.insert(output_shape.begin(), 2, 1);  // channel padding
+    }
+    for (auto x : output_shape) {
+      output_size_ *= x;
+      output_shape_.push_back(SizeToLong(x));
+    }
+
+    for (int i = 0; i < 2; i++) {
+      workspace_size_ *= output_shape[i];
+      workspace_size_ *= input_shape[i + 2];
+    }
+
+    int64_t max_width = input_shape_[3];
+    int64_t max_height = input_shape_[2];
+    // basic error check for padding value
+    if (mode_ == 1) {  // symmetric
+      max_width = max_width + (2 * max_width);
+      max_height = max_height + (2 * max_height);
+    } else {  // reflect
+      max_width = max_width + (2 * (max_width - 1));
+      max_height = max_height + (2 * (max_height - 1));
+    }
+
+    if (output_shape_[(output_shape_.size() - 2)] > max_height ||
+        output_shape_[(output_shape_.size() - 2) + 1] > max_width) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the 'paddings' should be not too high for input Tensor on 1 or more dimensions";
+    }
+  }
+
+  bool MirrorPadGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                      const std::vector<kernel::AddressPtr> &workspace,
+                                      const std::vector<kernel::AddressPtr> &outputs) {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMirrorPadGradInputsNum, kernel_name_);
+    CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMirrorPadGradOutputsNum, kernel_name_);
+    if (dtype_ == kNumberTypeFloat16) {
+      LaunchKernel<float16>(inputs, workspace, outputs);
+    } else if (dtype_ == kNumberTypeFloat32) {
+      LaunchKernel<float>(inputs, workspace, outputs);
+    } else if (dtype_ == kNumberTypeFloat64) {
+      LaunchKernel<double>(inputs, workspace, outputs);
+    } else if (dtype_ == kNumberTypeInt32) {
+      LaunchKernel<int>(inputs, workspace, outputs);
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the dtype of 'input_x' should be float16, float32, float64, or int32, but got "
+                        << TypeIdLabel(dtype_);
+    }
+
+    return true;
+  }
+
+  template <typename T>
+  void MirrorPadGradCPUKernel::InitWorkspaceSize() {
+    (void)workspace_size_list_.emplace_back(workspace_size_ * sizeof(T));
+  }
+
+  void MirrorPadGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
+    CPUKernel::InitInputOutputSize(kernel_node);
+    if (dtype_ == kNumberTypeFloat16) {
+      InitWorkspaceSize<float16>();
+    } else if (dtype_ == kNumberTypeFloat32) {
+      InitWorkspaceSize<float>();
+    } else if (dtype_ == kNumberTypeFloat64) {
+      InitWorkspaceSize<double>();
+    } else if (dtype_ == kNumberTypeInt32) {
+      InitWorkspaceSize<int>();
+    }
+  }
+
+  template <typename T>
+  void MirrorPadGradCPUKernel::MirrorPadGrad_Width_Height(
+    const size_t size, const T *interim_dy, const int64_t dx_height, const int64_t dx_width, const int64_t dy_height,
+    const int64_t dy_width, const int64_t padd_dim, const int64_t *paddings_arg, int64_t mode, T *dx) const {
+    int64_t paddings[MAX_PADDINGS * PADDING_SIZE];  // local and fixed size to keep in registers
+    for (int i = 0; i < MAX_PADDINGS * PADDING_SIZE; i++) {
+      paddings[i] = 0;  // init all to 0
+    }
+    extract_paddings(paddings_arg, padd_dim, paddings);
+    // Create required anchor points for non-mirrored data inside new tensor
+    int64_t ap1_x = paddings[WIDTH];
+    int64_t ap2_x = paddings[WIDTH] + dx_width - 1;
+    int64_t ap1_y = paddings[HEIGHT];
+    int64_t ap2_y = paddings[HEIGHT] + dx_height - 1;
+
+    for (size_t pos = 0; pos < size; ++pos) {
+      int64_t dx_block_num = (SizeToLong(pos) / dx_width) / dx_height;
+      const int64_t grad_x = (SizeToLong(pos) % dx_width) + paddings[WIDTH];
+      const int64_t grad_y = ((SizeToLong(pos) / dx_width) % dx_height) + paddings[HEIGHT];
+
+      // copy position's own value into output
+      dx[pos] = interim_dy[(dx_block_num * dy_height + grad_y) * dy_width + grad_x];
+
+      int64_t x_dist_1 = (ap1_x - grad_x - mode);
+      int64_t y_dist_1 = (ap1_y - grad_y - mode);
+      int64_t x_dist_2 = (ap2_x - grad_x + mode);
+      int64_t y_dist_2 = (ap2_y - grad_y + mode);
+      int64_t axis_dist[] = {x_dist_1, x_dist_2, y_dist_1, y_dist_2};
+      int64_t anch_point[] = {ap1_x, ap2_x, ap1_y, ap2_y};
+      bool x_axis_check[] = {true, true, false, false};  // true - update X , false - update Y
+
+      int64_t temp_x = 0;
+      int64_t temp_y = 0;
+      // mirroring in axis lines
+      for (int x = 0; x < 4; x++) {
+        if (axis_dist[x] != 0) {
+          if (x_axis_check[x]) {
+            temp_y = grad_y;
+            temp_x = anch_point[x] + axis_dist[x];
+          } else {
+            temp_x = grad_x;
+            temp_y = anch_point[x] + axis_dist[x];
+          }
           if (range_check(temp_x, temp_y, dy_width, dy_height)) {
             dx[pos] = dx[pos] + interim_dy[(dx_block_num * dy_height + temp_y) * dy_width + temp_x];
           }
         }
       }
-    }
-  }
-}
-
-template <typename T>
-void MirrorPadGradCPUKernel::MirrorPadGradBatchChannel(const size_t size, T *dy, T *interim_dy,
-                                                       const int64_t dx_batches, const int64_t dx_channels,
-                                                       const int64_t dy_height, const int64_t dy_width,
-                                                       const int64_t padd_dim, const int64_t *paddings_arg,
-                                                       int64_t mode) const {
-  int64_t paddings[MAX_PADDINGS * PADDING_SIZE];  // local and fixed size to keep in registers
-  for (int i = 0; i < MAX_PADDINGS * PADDING_SIZE; i++) {
-    paddings[i] = 0;  // init all to 0
-  }
-  extract_paddings(paddings_arg, padd_dim, paddings);
-  // Create anchor points for non mirrored data inside new tensor
-  int64_t ap1_channel = paddings[CHANNEL];
-  int64_t ap2_channel = paddings[CHANNEL] + dx_channels - 1;
-  int64_t ap1_batch = paddings[BATCH];
-  int64_t ap2_batch = paddings[BATCH] + dx_batches - 1;
-  int64_t dy_channels = dx_channels + paddings[CHANNEL] + paddings[CHANNEL + RIGHT];
-  int64_t dy_batches = dx_batches + paddings[BATCH] + paddings[RIGHT];
-
-  for (size_t pos = 0; pos < size; ++pos) {
-    int64_t block_num = (SizeToLong(pos) / dy_width) / dy_height;
-    // Select exact position inside the dy_interim array
-    const int64_t interim_x = SizeToLong(pos) % dy_width;
-    const int64_t interim_y = (SizeToLong(pos) / dy_width) % dy_height;
-    const int64_t interim_channel = block_num % dx_channels;
-    const int64_t interim_batch = block_num / dx_channels;
-    interim_dy[pos] = T(0);  // init
-    // map cur interim channel and batch to equivalent in padded dy array
-    const int64_t equiv_dy_channel = interim_channel + paddings[CHANNEL];
-    const int64_t equiv_dy_batch = interim_batch + paddings[BATCH];
-    int64_t target_batch = 0;
-    int64_t target_channel = 0;
-    int64_t equiv_block_num = 0;
-    equiv_block_num = ((equiv_dy_batch * dy_channels) + equiv_dy_channel);
-    // generate values to sweep over all possible mirrored points
-    int64_t batch_offsets[] = {2 * (ap1_batch - equiv_dy_batch) - mode, 0, 2 * (ap2_batch - equiv_dy_batch) + mode};
-    int64_t channel_offsets[] = {2 * (ap1_channel - equiv_dy_channel) - mode, 0,
-                                 2 * (ap2_channel - equiv_dy_channel) + mode};
-    for (int64_t b_adjust : batch_offsets) {
-      for (int64_t c_adjust : channel_offsets) {
-        target_batch = equiv_dy_batch + b_adjust;
-        target_channel = equiv_dy_channel + c_adjust;
-        // bounds check - if within bounds, mirrored value exists - copy dy
-        if ((target_batch < 0) || (target_batch > (dy_batches - 1)) || (target_channel < 0) ||
-            (target_channel > (dy_channels - 1))) {
-          continue;  // no mirrored value with these target values
+      // mirroring at corners
+      for (int x = 0; x < 2; x++) {
+        for (int y = 2; y < 4; y++) {
+          if ((axis_dist[x] != 0) && (axis_dist[y] != 0)) {
+            temp_x = anch_point[x] + axis_dist[x];
+            temp_y = anch_point[y] + axis_dist[y];
+            if (range_check(temp_x, temp_y, dy_width, dy_height)) {
+              dx[pos] = dx[pos] + interim_dy[(dx_block_num * dy_height + temp_y) * dy_width + temp_x];
+            }
+          }
         }
-        equiv_block_num = ((target_batch * dy_channels) + target_channel);
-        // Copy data and set value at input to 0 to avoid duplicates in reflect mode
-        interim_dy[pos] = T(interim_dy[pos] + dy[(equiv_block_num * dy_height + interim_y) * dy_width + interim_x]);
-        dy[(equiv_block_num * dy_height + interim_y) * dy_width + interim_x] = T(0);
       }
     }
   }
-}
 
-template <typename T>
-void MirrorPadGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &workspace,
-                                          const std::vector<AddressPtr> &outputs) const {
-  auto *inputs_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto *paddings = reinterpret_cast<int64_t *>(inputs[1]->addr);
-  auto *interim = reinterpret_cast<T *>(workspace[0]->addr);
-  auto *outputs_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  template <typename T>
+  void MirrorPadGradCPUKernel::MirrorPadGradBatchChannel(
+    const size_t size, T *dy, T *interim_dy, const int64_t dx_batches, const int64_t dx_channels,
+    const int64_t dy_height, const int64_t dy_width, const int64_t padd_dim, const int64_t *paddings_arg, int64_t mode)
+    const {
+    int64_t paddings[MAX_PADDINGS * PADDING_SIZE];  // local and fixed size to keep in registers
+    for (int i = 0; i < MAX_PADDINGS * PADDING_SIZE; i++) {
+      paddings[i] = 0;  // init all to 0
+    }
+    extract_paddings(paddings_arg, padd_dim, paddings);
+    // Create anchor points for non mirrored data inside new tensor
+    int64_t ap1_channel = paddings[CHANNEL];
+    int64_t ap2_channel = paddings[CHANNEL] + dx_channels - 1;
+    int64_t ap1_batch = paddings[BATCH];
+    int64_t ap2_batch = paddings[BATCH] + dx_batches - 1;
+    int64_t dy_channels = dx_channels + paddings[CHANNEL] + paddings[CHANNEL + RIGHT];
+    int64_t dy_batches = dx_batches + paddings[BATCH] + paddings[RIGHT];
 
-  MirrorPadGradBatchChannel(workspace_size_, inputs_addr, interim, output_shape_[0], output_shape_[1], input_shape_[2],
-                            input_shape_[3], num_paddings_, paddings, mode_);
+    for (size_t pos = 0; pos < size; ++pos) {
+      int64_t block_num = (SizeToLong(pos) / dy_width) / dy_height;
+      // Select exact position inside the dy_interim array
+      const int64_t interim_x = SizeToLong(pos) % dy_width;
+      const int64_t interim_y = (SizeToLong(pos) / dy_width) % dy_height;
+      const int64_t interim_channel = block_num % dx_channels;
+      const int64_t interim_batch = block_num / dx_channels;
+      interim_dy[pos] = T(0);  // init
+      // map cur interim channel and batch to equivalent in padded dy array
+      const int64_t equiv_dy_channel = interim_channel + paddings[CHANNEL];
+      const int64_t equiv_dy_batch = interim_batch + paddings[BATCH];
+      int64_t target_batch = 0;
+      int64_t target_channel = 0;
+      int64_t equiv_block_num = 0;
+      equiv_block_num = ((equiv_dy_batch * dy_channels) + equiv_dy_channel);
+      // generate values to sweep over all possible mirrored points
+      int64_t batch_offsets[] = {2 * (ap1_batch - equiv_dy_batch) - mode, 0, 2 * (ap2_batch - equiv_dy_batch) + mode};
+      int64_t channel_offsets[] = {2 * (ap1_channel - equiv_dy_channel) - mode, 0,
+                                   2 * (ap2_channel - equiv_dy_channel) + mode};
+      for (int64_t b_adjust : batch_offsets) {
+        for (int64_t c_adjust : channel_offsets) {
+          target_batch = equiv_dy_batch + b_adjust;
+          target_channel = equiv_dy_channel + c_adjust;
+          // bounds check - if within bounds, mirrored value exists - copy dy
+          if ((target_batch < 0) || (target_batch > (dy_batches - 1)) || (target_channel < 0) ||
+              (target_channel > (dy_channels - 1))) {
+            continue;  // no mirrored value with these target values
+          }
+          equiv_block_num = ((target_batch * dy_channels) + target_channel);
+          // Copy data and set value at input to 0 to avoid duplicates in reflect mode
+          interim_dy[pos] = T(interim_dy[pos] + dy[(equiv_block_num * dy_height + interim_y) * dy_width + interim_x]);
+          dy[(equiv_block_num * dy_height + interim_y) * dy_width + interim_x] = T(0);
+        }
+      }
+    }
+  }
 
-  MirrorPadGrad_Width_Height(output_size_, interim, output_shape_[2], output_shape_[3], input_shape_[2],
-                             input_shape_[3], num_paddings_, paddings, mode_, outputs_addr);
-}
+  template <typename T>
+  void MirrorPadGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &workspace,
+                                            const std::vector<AddressPtr> &outputs) const {
+    auto *inputs_addr = reinterpret_cast<T *>(inputs[0]->addr);
+    auto *paddings = reinterpret_cast<int64_t *>(inputs[1]->addr);
+    auto *interim = reinterpret_cast<T *>(workspace[0]->addr);
+    auto *outputs_addr = reinterpret_cast<T *>(outputs[0]->addr);
+
+    MirrorPadGradBatchChannel(workspace_size_, inputs_addr, interim, output_shape_[0], output_shape_[1],
+                              input_shape_[2], input_shape_[3], num_paddings_, paddings, mode_);
+
+    MirrorPadGrad_Width_Height(output_size_, interim, output_shape_[2], output_shape_[3], input_shape_[2],
+                               input_shape_[3], num_paddings_, paddings, mode_, outputs_addr);
+  }
 }  // namespace kernel
 }  // namespace mindspore
