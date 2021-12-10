@@ -37,10 +37,19 @@
 #include "nlohmann/json.hpp"
 #include "debug/debugger/tensor_summary.h"
 #include "utils/file_utils.h"
-#include "linux/limits.h"
+#include "climits"
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {
 #endif
+
+namespace {
+#ifdef __APPLE__
+constexpr int kStrErrorNone = 0;
+#else
+constexpr char *kStrErrorNone = nullptr;
+#endif
+}  // namespace
+
 DebugServices::DebugServices() { tensor_loader_ = std::make_shared<TensorLoader>(); }
 
 DebugServices::DebugServices(const DebugServices &other) {
@@ -298,9 +307,9 @@ void DebugServices::SetCheckWatchpointsResult(
 }
 
 #ifdef OFFLINE_DBG_MODE
-void DebugServices::ProcessCheckpointsOutofMemory(
-  const bool no_mem_to_read, const std::vector<watchpoint_t> watchpoints_to_check, int chunk_id,
-  partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
+void DebugServices::CheckOutofMemoryandNoValue(
+  const bool no_mem_to_read, const bool error_on_no_value, const std::vector<watchpoint_t> watchpoints_to_check,
+  int chunk_id, partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
   partitioned_numbers *const chunk_conditions, partitioned_id *const chunk_watchpoint_id,
   partitioned_parameters *const chunk_parameters, partitioned_error_code *const chunk_error_codes,
   partitioned_numbers *const chunk_exec_orders, partitioned_names *const chunk_time_stamp,
@@ -309,15 +318,21 @@ void DebugServices::ProcessCheckpointsOutofMemory(
   const std::string time_stamp, const std::string &qualified_tensor_name, const std::string &tensor_slot,
   const unsigned int device_id_val, const unsigned int root_graph_id_val,
   const std::vector<parameter_t> &parameter_list) {
+  bool set_is_needed = no_mem_to_read || error_on_no_value;
+  int32_t error_code_to_set = 0;
   if (no_mem_to_read) {
     // bit 3 denotes failed to load tensor because tensor is oversized and no enough memory to fit in
-    int32_t oversize_error_code = ITensorSummary::OUT_OF_MEMORY;
+    error_code_to_set = ITensorSummary::OUT_OF_MEMORY;
+  } else if (error_on_no_value) {
+    error_code_to_set = ITensorSummary::NO_VALUE;
+  }
+  if (set_is_needed) {
     for (auto &wp : watchpoints_to_check) {
       SetCheckWatchpointsResult(chunk_id, chunk_names, chunk_slots, chunk_conditions, chunk_watchpoint_id,
                                 chunk_parameters, chunk_error_codes, chunk_exec_orders, chunk_time_stamp,
                                 chunk_device_id, chunk_root_graph_id, device_id, root_graph_id, exec_order, time_stamp,
                                 qualified_tensor_name, tensor_slot, wp, device_id_val, root_graph_id_val,
-                                parameter_list, oversize_error_code);
+                                parameter_list, error_code_to_set);
     }
   }
 }
@@ -335,6 +350,45 @@ void DebugServices::SetTensorToNotInUse(const std::shared_ptr<TensorData> &tenso
 }
 #endif
 
+#ifdef ONLINE_DBG_MODE
+bool DebugServices::CompareCurrentRootGraph(uint32_t id) {
+  auto debugger = Debugger::GetInstance();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto cur_root_graph_id = debugger->GetCurrentRootGraphId();
+  if ((device_target == kGPUDevice && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) ||
+      device_target == kAscendDevice) {
+    if (cur_root_graph_id != id) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const void *DebugServices::PreparePrevTensor(uint32_t *prev_num_elements, const std::string &tensor_name) {
+  std::shared_ptr<TensorData> prev_tensor_data;
+  if (!CompareCurrentRootGraph(Debugger::GetInstance()->GetPrevRootGraphId())) {
+    // not supporting watchpoints that need prev tensor for multi root graph networks.
+    MS_LOG(DEBUG) << "Previous root graph is different from current root graph, setting prev_tensor to nullptr.";
+    prev_tensor_data = nullptr;
+  } else {
+    prev_tensor_data = tensor_loader_->GetPrevTensor(tensor_name);
+  }
+  if (prev_tensor_data) {
+    *prev_num_elements = prev_tensor_data->GetNumElements();
+    return prev_tensor_data->GetDataPtr();
+  }
+  return nullptr;
+}
+#endif
+
+void DebugServices::CheckHistoryErrorCode(int *error_code, bool history_not_found) {
+  // check history error_code only for offline debugger
+  if (history_not_found) {
+    *error_code = ITensorSummary::HISTORY_NOT_FOUND;  // error code for history not found
+  }
+}
 void DebugServices::CheckWatchpointsForTensor(
   partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
   partitioned_numbers *const chunk_conditions, partitioned_id *const chunk_watchpoint_id,
@@ -344,7 +398,7 @@ void DebugServices::CheckWatchpointsForTensor(
   int end, int chunk_id, const bool init_dbg_suspend, const bool step_end, const bool recheck,
   partitioned_id *const chunk_device_id, partitioned_id *const chunk_root_graph_id,
   std::vector<uint64_t> *const chunk_tensor_byte_size, partitioned_names *const chunk_time_stamp,
-  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id) {
+  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
   int list_size = tensor_list->size();
   if (end > list_size) {
     end = list_size;
@@ -374,11 +428,12 @@ void DebugServices::CheckWatchpointsForTensor(
                      async_file_pool, &result_list, &no_mem_to_read);
     tensor = result_list[0];
     if (!tensor->GetByteSize()) {
-      ProcessCheckpointsOutofMemory(
-        no_mem_to_read, watchpoints_to_check, chunk_id, chunk_names, chunk_slots, chunk_conditions, chunk_watchpoint_id,
-        chunk_parameters, chunk_error_codes, chunk_exec_orders, chunk_time_stamp, chunk_device_id, chunk_root_graph_id,
-        device_id, root_graph_id, tensor->GetExecutionOrder(), tensor->GetTimeStamp(), qualified_tensor_name,
-        tensor_slot, tensor->GetDeviceId(), tensor->GetRootGraphId(), std::vector<parameter_t>());
+      CheckOutofMemoryandNoValue(no_mem_to_read, error_on_no_value, watchpoints_to_check, chunk_id, chunk_names,
+                                 chunk_slots, chunk_conditions, chunk_watchpoint_id, chunk_parameters,
+                                 chunk_error_codes, chunk_exec_orders, chunk_time_stamp, chunk_device_id,
+                                 chunk_root_graph_id, device_id, root_graph_id, tensor->GetExecutionOrder(),
+                                 tensor->GetTimeStamp(), qualified_tensor_name, tensor_slot, tensor->GetDeviceId(),
+                                 tensor->GetRootGraphId(), std::vector<parameter_t>());
       tensor.reset();
       continue;
     }
@@ -396,13 +451,14 @@ void DebugServices::CheckWatchpointsForTensor(
     bool history_not_found = 0;
     previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed, &prev_num_elements, &history_not_found);
 #else
-    std::shared_ptr<TensorData> prev_tensor_data = tensor_loader_->GetPrevTensor(tensor_name);
-    if (prev_tensor_data) {
-      previous_tensor_ptr = prev_tensor_data->GetDataPtr();
-      prev_num_elements = prev_tensor_data->GetNumElements();
+    if (!CompareCurrentRootGraph(tensor->GetRootGraphId())) {
+      MS_LOG(DEBUG)
+        << "Current root_graph_id is different from tensor's root_graph_id, skipping checkwatchpoints for tensor: "
+        << tensor->GetName();
+      continue;
     }
+    previous_tensor_ptr = PreparePrevTensor(&prev_num_elements, tensor_name);
 #endif
-
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, prev_num_elements, tensor_dtype);
@@ -422,9 +478,7 @@ void DebugServices::CheckWatchpointsForTensor(
         is_hit = std::get<ITensorSummary::eHitPos>(item);
         error_code = std::get<ITensorSummary::eErrorCodePos>(item);
 #ifdef OFFLINE_DBG_MODE
-        if (history_not_found) {
-          error_code = ITensorSummary::HISTORY_NOT_FOUND;  // error code for history not found
-        }
+        CheckHistoryErrorCode(&error_code, history_not_found);
 #endif
         parameter_list = std::get<ITensorSummary::eParamListPos>(item);
       }
@@ -437,7 +491,6 @@ void DebugServices::CheckWatchpointsForTensor(
           tensor->GetDeviceId(), tensor->GetRootGraphId(), parameter_list, error_code);
       }
     }
-
 #ifdef OFFLINE_DBG_MODE
     SetTensorToNotInUse(tensor, previous_tensor_ptr);
     // in offline mode remove the need for the data
@@ -445,13 +498,14 @@ void DebugServices::CheckWatchpointsForTensor(
 #endif
   }
 }
+
 void DebugServices::CheckWatchpoints(
   std::vector<std::string> *const name, std::vector<std::string> *const slot, std::vector<int> *const condition,
   std::vector<unsigned int> *const watchpoint_id, std::vector<std::vector<parameter_t>> *const parameters,
   std::vector<int32_t> *const error_codes, const std::vector<std::string> &op_overflows,
   const std::vector<std::string> &async_file_pool, std::vector<std::shared_ptr<TensorData>> *const tensor_list,
   const bool init_dbg_suspend, const bool step_end, const bool recheck, std::vector<unsigned int> *const device_id,
-  std::vector<unsigned int> *const root_graph_id) {
+  std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
   std::lock_guard<std::mutex> lg(lock_);
   auto t1 = std::chrono::high_resolution_clock::now();
   if (watchpoint_table_.empty()) {
@@ -500,7 +554,7 @@ void DebugServices::CheckWatchpoints(
       std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
       &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
       &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck, &chunk_device_id,
-      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id));
+      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id, error_on_no_value));
     begin = end;
   }
 
@@ -587,7 +641,7 @@ void DebugServices::ReadTensorFromNpy(const std::string &tensor_name, const std:
     const int kMaxFilenameLength = 128;
     char err_info[kMaxFilenameLength];
     auto ret = strerror_r(errno, err_info, sizeof(err_info));
-    if (ret != nullptr) {
+    if (ret != kStrErrorNone) {
       MS_LOG(ERROR) << " ErrInfo:" << ret;
     }
     return;
@@ -704,12 +758,19 @@ void DebugServices::ProcessConvertToHostFormat(const std::vector<std::string> &f
   std::string real_dump_iter_dir = RealPath(dump_key);
   DIR *d_handle = opendir(real_dump_iter_dir.c_str());
   if (d_handle == nullptr) {
-    MS_LOG(ERROR) << "Directory does not exist in ConvertToHostFormat.";
+    MS_LOG(INFO) << "Directory does not exist in ConvertToHostFormat.";
     return;
   }
   struct dirent *dir = nullptr;
   while ((dir = readdir(d_handle)) != nullptr) {
-    if (dir->d_type == DT_REG) {
+    struct stat st;
+    std::string name = real_dump_iter_dir + std::string("/") + std::string(dir->d_name);
+    int ret = stat(name.c_str(), &st);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "stat error, ret is: " << ret;
+      (void)closedir(d_handle);
+      return;
+    } else if (S_ISREG(st.st_mode)) {
       std::string candidate = dir->d_name;
       for (const std::string &file_to_find : files_after_convert_in_dir) {
         std::string file_n = file_to_find;
@@ -782,7 +843,7 @@ void DebugServices::ConvertReadTensors(std::vector<std::string> backend_name, st
     std::string abspath = RealPath(specific_dump_dir);
     DIR *d = opendir(abspath.c_str());
     if (d == nullptr) {
-      MS_LOG(ERROR) << "Directory does not exist in ConvertReadTensors.";
+      MS_LOG(INFO) << "Directory does not exist in ConvertReadTensors.";
       return;
     }
     ProcessConvertList(prefix_dump_file_name, file_format, specific_dump_dir, &dir_to_files_map, result_list);
@@ -803,7 +864,7 @@ void DebugServices::ConvertWatchPointNodes(const std::vector<std::tuple<std::str
     std::string abspath = RealPath(specific_dump_dir);
     DIR *d = opendir(abspath.c_str());
     if (d == nullptr) {
-      MS_LOG(ERROR) << "Directory " << specific_dump_dir.c_str() << " does not exist in ConvertWatchPointNodes.";
+      MS_LOG(INFO) << "Directory " << specific_dump_dir.c_str() << " does not exist in ConvertWatchPointNodes.";
       return;
     }
     ProcessConvertList(dump_name, file_format, specific_dump_dir, &dir_to_files_map, result_list);
@@ -820,7 +881,14 @@ void DebugServices::ProcessConvertList(const std::string &prefix_dump_file_name,
   DIR *d = opendir(specific_dump_dir.c_str());
   struct dirent *dir = nullptr;
   while ((dir = readdir(d)) != nullptr) {
-    if (dir->d_type != DT_REG) {
+    struct stat st;
+    std::string name = specific_dump_dir + std::string("/") + std::string(dir->d_name);
+    int ret = stat(name.c_str(), &st);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "stat error, ret is: " << ret;
+      (void)closedir(d);
+      return;
+    } else if (!(S_ISREG(st.st_mode))) {
       continue;
     }
     std::string file_name = dir->d_name;
@@ -916,7 +984,14 @@ std::vector<uint32_t> DebugServices::GetDumpRankIdList() {
   }
   struct dirent *dir = nullptr;
   while ((dir = readdir(d_handle)) != nullptr) {
-    if (dir->d_type == DT_DIR) {
+    struct stat st;
+    std::string name = dump_dir + std::string("/") + std::string(dir->d_name);
+    int ret = stat(name.c_str(), &st);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "stat error, ret is: " << ret;
+      (void)closedir(d_handle);
+      return rank_id_list;
+    } else if (S_ISDIR(st.st_mode)) {
       std::string rank_dir_name = dir->d_name;
       if (GetRankOrGraphId("rank", rank_dir_name) != UINT32_MAX) {
         rank_id_list.push_back(GetRankOrGraphId("rank", rank_dir_name));
@@ -940,7 +1015,14 @@ void DebugServices::CheckDumpGraphIdList(std::vector<uint32_t> rank_id_list) {
     }
     struct dirent *direc = nullptr;
     while ((direc = readdir(d_handle_rank)) != nullptr) {
-      if (direc->d_type == DT_DIR) {
+      struct stat st;
+      std::string name = abspath + std::string("/") + std::string(direc->d_name);
+      int ret = stat(name.c_str(), &st);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "stat error, ret is: " << ret;
+        (void)closedir(d_handle_rank);
+        return;
+      } else if (S_ISDIR(st.st_mode)) {
         std::string graph_dir = direc->d_name;
         if (graph_dir == "." || graph_dir == "..") {
           continue;
@@ -973,7 +1055,7 @@ void DebugServices::ReadGraphsHistory(uint32_t rank_id, uint32_t root_graph_id) 
   std::string file_to_check = "ms_global_execution_order_graph_" + std::to_string(root_graph_id) + ".csv";
   DIR *d_handle = opendir(exec_order_path.c_str());
   if (d_handle == nullptr) {
-    MS_LOG(ERROR) << "Directory does not exist.";
+    MS_LOG(ERROR) << "Execution order directory does not exist.";
     return;
   }
   // read file and store the info
@@ -1014,7 +1096,7 @@ void DebugServices::ReadGraphRunIter(std::string file_path, std::tuple<uint32_t,
     MS_LOG(ERROR) << "Failed to open file (In ReadGraphRunIter) " << file_path << " Errno:" << errno;
     const int kMaxFilenameLength = NAME_MAX;
     char err_info[kMaxFilenameLength];
-    if (strerror_r(errno, err_info, sizeof(err_info)) != nullptr) {
+    if (strerror_r(errno, err_info, sizeof(err_info)) != kStrErrorNone) {
       MS_LOG(ERROR) << " ErrInfo:" << strerror_r(errno, err_info, sizeof(err_info));
     }
 
@@ -1145,7 +1227,7 @@ void DebugServices::ReadFileAndAddToTensor(const bool found, const std::vector<s
                                            std::vector<std::shared_ptr<TensorData>> *result_list) {
   std::string time_stamp = "";
   std::string type_name = "";
-  uint64_t data_size = 0;
+  size_t data_size = 0;
   std::vector<int64_t> shape;
   std::vector<char> *buffer = nullptr;
   if (found) {
@@ -1177,7 +1259,14 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
   } else {
     struct dirent *dir = nullptr;
     while ((dir = readdir(d)) != nullptr) {
-      if (dir->d_type == DT_REG) {
+      struct stat st;
+      std::string name = abspath + std::string("/") + std::string(dir->d_name);
+      int ret = stat(name.c_str(), &st);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "stat error, ret is: " << ret;
+        (void)closedir(d);
+        return;
+      } else if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         std::string stripped_file_name = GetStrippedFilename(file_name);
         if (stripped_file_name.empty()) {
@@ -1247,23 +1336,26 @@ std::string DebugServices::GetStrippedFilename(const std::string &file_name) {
 }
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
-  unsigned int iteration, std::vector<std::string> *const async_file_pool) {
+  unsigned int iteration, std::vector<std::string> *const async_file_pool, bool error_on_no_value) {
   // get a list of nodes and the devices they are on to monitor
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   std::map<std::tuple<uint32_t, uint32_t>, std::vector<std::tuple<std::string, bool>>> rank_and_graph_to_nodes =
     GetAllWpNodes();
-
   // scan each device/iteration dir for the watched nodes for each device, and add to tensor_list
   // as they are found
   for (auto const &rank_and_graph_item : rank_and_graph_to_nodes) {
     std::tuple<uint32_t, uint32_t> rank_and_graph = rank_and_graph_item.first;
     uint32_t rank_id = std::get<0>(rank_and_graph);
     uint32_t root_graph_id = std::get<1>(rank_and_graph);
-    std::vector<std::tuple<std::string, bool>> wp_nodes = rank_and_graph_item.second;
-    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
-
     std::string specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(rank_id) + "/" + net_name_ + "/" +
                                     std::to_string(root_graph_id) + "/" + IterationString(iteration);
+    std::string real_dump_dir = RealPath(specific_dump_dir);
+    if (real_dump_dir.empty()) {
+      MS_LOG(INFO) << "Dump dir " << specific_dump_dir << " doesn't exist. Skit it.";
+      continue;
+    }
+    std::vector<std::tuple<std::string, bool>> wp_nodes = rank_and_graph_item.second;
+    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
 
     // convert node names to dump style
     for (auto node : wp_nodes) {
@@ -1285,12 +1377,12 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 
     if (is_sync_mode_) {
       // search files in dir for the one that meets the filename prefix and read the file into memory
-      std::string abspath = RealPath(specific_dump_dir);
-      ProcessTensorDataSync(proto_to_dump, abspath, specific_dump_dir, iteration, rank_id, root_graph_id, &tensor_list);
+      ProcessTensorDataSync(proto_to_dump, real_dump_dir, iteration, rank_id, root_graph_id, &tensor_list,
+                            error_on_no_value);
     } else {
       // convert all files in proto_to_dump to npy and add to pool of async file names
-      ConvertWatchPointNodes(proto_to_dump, specific_dump_dir, async_file_pool);
-      GetTensorDataInfoAsync(proto_to_dump, specific_dump_dir, iteration, rank_id, root_graph_id, *async_file_pool,
+      ConvertWatchPointNodes(proto_to_dump, real_dump_dir, async_file_pool);
+      GetTensorDataInfoAsync(proto_to_dump, real_dump_dir, iteration, rank_id, root_graph_id, *async_file_pool,
                              &tensor_list);
     }
   }
@@ -1299,20 +1391,27 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 }
 
 void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::string, std::string>> &proto_to_dump,
-                                          const std::string &abspath, const std::string &specific_dump_dir,
-                                          unsigned int iteration, unsigned int device_id, unsigned int root_graph_id,
-                                          std::vector<std::shared_ptr<TensorData>> *const tensor_list) {
-  DIR *d = opendir(abspath.c_str());
+                                          const std::string &specific_dump_dir, unsigned int iteration,
+                                          unsigned int device_id, unsigned int root_graph_id,
+                                          std::vector<std::shared_ptr<TensorData>> *const tensor_list,
+                                          bool error_on_no_value) {
+  DIR *d = opendir(specific_dump_dir.c_str());
   if (d == nullptr) {
-    MS_LOG(ERROR) << "Directory " << specific_dump_dir.c_str() << " does not exist in ReadNeededDumpedTensors.";
+    MS_LOG(INFO) << "Directory " << specific_dump_dir.c_str() << " does not exist in ProcessTensorDataSync.";
   } else {
     struct dirent *dir = nullptr;
     while ((dir = readdir(d)) != nullptr) {
-      if (dir->d_type == DT_REG) {
+      struct stat st;
+      std::string name = specific_dump_dir + std::string("/") + std::string(dir->d_name);
+      int ret = stat(name.c_str(), &st);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "stat error, ret is: " << ret;
+        (void)closedir(d);
+        return;
+      } else if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         for (auto &node : proto_to_dump) {
           std::string dump_name = std::get<1>(node);
-
           std::string stripped_file_name = GetStrippedFilename(file_name);
           if (stripped_file_name.empty() || stripped_file_name.length() <= dump_name.length()) {
             continue;
@@ -1359,6 +1458,14 @@ void DebugServices::ReadNodesTensors(const std::vector<std::string> &name, std::
     if (std::get<1>(result) == nullptr) {
       continue;
     }
+#ifdef ONLINE_DBG_MODE
+    if (!CompareCurrentRootGraph(std::get<1>(result)->GetRootGraphId())) {
+      MS_LOG(INFO) << "tensor root_graph_id: " << std::get<1>(result)->GetRootGraphId()
+                   << " is different from cur_root_graph_id: " << Debugger::GetInstance()->GetCurrentRootGraphId()
+                   << ".";
+      MS_LOG(INFO) << "Not reading tensor: " << std::get<0>(result) << ".";
+    }
+#endif
     (void)ret_name->emplace_back(std::get<0>(result));
     (void)data_ptr->emplace_back(reinterpret_cast<const char *>(std::get<1>(result)->GetDataPtr()));
     (void)data_size->emplace_back(std::get<1>(result)->GetByteSize());
@@ -1413,6 +1520,10 @@ bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNode
 #endif
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetTensor() const { return tensor_loader_->GetTensor(); }
+
+std::shared_ptr<TensorData> DebugServices::GetTensor(const std::string &tensor_name) const {
+  return tensor_loader_->GetTensor(tensor_name);
+}
 
 void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor(); }
 
@@ -1483,30 +1594,126 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNod
 }
 #endif
 
-bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int device_id, unsigned int root_graph_id,
-                                    unsigned int iteration) {
-  std::replace(node_name_to_find.begin(), node_name_to_find.end(), '/', '_');
-  std::vector<std::string> op_names;
-  std::string overflow_bin_path;
-
+std::string GetOnlineOpOverflowDir() {
+  // only called for online debugger mode
+  // get operator overflow directory for current iteration
+  std::string overflow_bin_path = "";
 #ifdef ONLINE_DBG_MODE
   if (DumpJsonParser::GetInstance().path().empty()) {
-    // Dump config is not set.
-    return false;
+    MS_LOG(INFO) << "Dump config is not set.";
+    return "";
   }
   auto debugger = Debugger::GetInstance();
-  overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(debugger->GetGraphPtr()->root_graph_id());
+  MS_EXCEPTION_IF_NULL(debugger);
+  auto cur_graph = debugger->GetGraphPtr();
+  if (cur_graph == nullptr) {
+    return "";
+  }
+  overflow_bin_path = DumpJsonParser::GetInstance().GetOpOverflowBinPath(cur_graph->root_graph_id());
   auto realpath = FileUtils::GetRealPath(overflow_bin_path.c_str());
   if (!realpath.has_value()) {
     MS_LOG(INFO) << "Get real path failed for overflow_bin_path.";
-    return false;
+    return "";
   }
   overflow_bin_path = realpath.value() + '/';
+#endif
+  return overflow_bin_path;
+}
+
+void DebugServices::AddOpOverflowOpNames(const std::string overflow_bin_path, std::vector<std::string> *op_names) {
+  MS_EXCEPTION_IF_NULL(op_names);
+  std::map<std::pair<uint64_t, uint64_t>, std::string> task_stream_to_opname;
+  std::vector<std::pair<uint64_t, uint64_t>> task_stream_hit;
+  const std::string overflow_file_prefix = "Opdebug.Node_OpDebug.";
+
+  MS_LOG(INFO) << "Processing bin file path " << overflow_bin_path;
+
+  DIR *d = opendir(overflow_bin_path.c_str());
+  if (d == nullptr) {
+    MS_LOG(INFO) << "OverFlow bin directory does not exist!";
+  } else {
+    struct dirent *dir = nullptr;
+    while ((dir = readdir(d)) != nullptr) {
+      struct stat st;
+      std::string name = overflow_bin_path + std::string("/") + std::string(dir->d_name);
+      int ret = stat(name.c_str(), &st);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "stat error, ret is: " << ret;
+        (void)closedir(d);
+        return;
+      } else if (S_ISREG(st.st_mode)) {
+        // form fully qualified filename
+        std::string file_path = name;
+        std::string file_name = dir->d_name;
+        // attempt to read the file
+        std::ifstream infile;
+        infile.open(file_path.c_str(), std::ios::ate | std::ios::binary | std::ios::in);
+        if (!infile.is_open()) {
+          MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name << " Errno:" << errno;
+          continue;
+        }
+
+        std::string node_name;
+        uint64_t task_id = 0;
+        uint64_t stream_id = 0;
+        // detect overflow bin file
+        if (file_name.rfind(overflow_file_prefix, 0) == 0) {
+          if (!GetTaskIdStreamId(file_name, overflow_file_prefix, &task_id, &stream_id)) {
+            continue;
+          }
+          MS_LOG(INFO) << "Overflow bin file " << file_name << ", task_id " << task_id << ", stream_id " << stream_id
+                       << ".";
+          task_stream_hit.push_back(std::make_pair(task_id, stream_id));
+        } else {
+          // regular bin file
+          bool success_parse = GetAttrsFromFilename(file_name, &node_name, &task_id, &stream_id);
+          if (success_parse) {
+            task_stream_to_opname[std::make_pair(task_id, stream_id)] = node_name;
+          }
+        }
+        infile.close();
+      }
+    }
+    (void)closedir(d);
+  }
+
+  // find the op_names with an overflow hit
+  for (auto &task_stream : task_stream_hit) {
+    auto op_name = task_stream_to_opname[task_stream];
+    if (!op_name.empty()) {
+      MS_LOG(INFO) << "Operation overflow detected in " << op_name;
+      op_names->push_back(op_name);
+    }
+  }
+}
+
+bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int device_id, unsigned int root_graph_id,
+                                    unsigned int iteration) {
+  std::string overflow_bin_path = "";
+#ifdef ONLINE_DBG_MODE
+  overflow_bin_path = GetOnlineOpOverflowDir();
 #else
   overflow_bin_path = dump_dir_ + "/rank_" + std::to_string(device_id) + "/" + net_name_ + "/" +
                       std::to_string(root_graph_id) + "/" + IterationString(iteration) + "/";
   overflow_bin_path = RealPath(overflow_bin_path);
 #endif
+  if (overflow_bin_path.empty()) {
+    MS_LOG(INFO) << "Get real path failed for overflow_bin_path.";
+    return false;
+  }
+  // remove kernel_graph_#
+  std::string op_name_find_with_path = RemoveKernelGraphPrefix(node_name_to_find);
+  std::replace(op_name_find_with_path.begin(), op_name_find_with_path.end(), '/', '_');
+
+  // remove path
+  size_t last_slash = node_name_to_find.rfind("/");
+  std::string op_name_find = "";
+  if (last_slash != std::string::npos) {
+    op_name_find = node_name_to_find.substr(last_slash + 1);
+  }
+
+  std::replace(node_name_to_find.begin(), node_name_to_find.end(), '/', '_');
+  std::vector<std::string> op_names;
 
   overflow_wp_lock_.lock();
 
@@ -1516,87 +1723,20 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
     MS_LOG(INFO) << "Found already computed overflows for " << overflow_bin_path;
     op_names = overflow_ops_[overflow_bin_path];
   } else {
-    std::map<std::pair<uint64_t, uint64_t>, std::string> task_stream_to_opname;
-    std::vector<std::pair<uint64_t, uint64_t>> task_stream_hit;
-    const std::string overflow_file_prefix = "Opdebug.Node_OpDebug.";
-
-    MS_LOG(INFO) << "Processing bin file path " << overflow_bin_path;
-
-    std::string abspath = RealPath(overflow_bin_path);
-    DIR *d = opendir(abspath.c_str());
-    if (d == nullptr) {
-      MS_LOG(ERROR) << "OverFlow bin directory does not exist!";
-    } else {
-      struct dirent *dir = nullptr;
-      while ((dir = readdir(d)) != nullptr) {
-        if (dir->d_type == DT_REG) {
-          // form fully qualified  filename
-          std::string file_path = overflow_bin_path;
-          std::string file_name = dir->d_name;
-          (void)file_path.append(file_name);
-          // attempt to read the file
-          std::ifstream infile;
-          infile.open(file_path.c_str(), std::ios::ate | std::ios::binary | std::ios::in);
-          if (!infile.is_open()) {
-            MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name << " Errno:" << errno;
-            continue;
-          }
-
-          std::string node_name;
-          uint64_t task_id = 0;
-          uint64_t stream_id = 0;
-          // detect overflow bin file
-          if (file_name.rfind(overflow_file_prefix, 0) == 0) {
-            // start of op overflow data in bin file
-            const uint32_t offset = 321;
-            (void)infile.seekg(offset, std::ios::beg);
-            std::vector<char> buffer;
-            // size of op overflow info section
-            const size_t buf_size = 256;
-            buffer.resize(buf_size);
-            (void)infile.read(buffer.data(), buf_size);
-            if (infile.gcount() != buf_size) {
-              MS_LOG(ERROR) << "The file: " << file_path << "may be damaged!";
-              continue;
-            }
-            const uint8_t stream_id_offset = 16;
-            const uint8_t task_id_offset = 24;
-            // The stream_id and task_id in the dump file are 8 byte fields for extensibility purpose, but only hold 4
-            // byte values currently.
-            stream_id = BytestoUInt64(std::vector<char>(buffer.begin() + stream_id_offset, buffer.end()));
-            task_id = BytestoUInt64(std::vector<char>(buffer.begin() + task_id_offset, buffer.end()));
-            MS_LOG(INFO) << "Overflow bin file " << file_name << ", task_id " << task_id << ", stream_id " << stream_id
-                         << ".";
-            task_stream_hit.push_back(std::make_pair(task_id, stream_id));
-          } else {
-            // regular bin file
-            bool success_parse = GetAttrsFromAsyncFilename(file_name, &node_name, &task_id, &stream_id);
-            if (success_parse) {
-              task_stream_to_opname[std::make_pair(task_id, stream_id)] = node_name;
-            }
-          }
-          infile.close();
-        }
-      }
-      (void)closedir(d);
-    }
-
-    // find the op_names with an overflow hit
-    for (auto &task_stream : task_stream_hit) {
-      auto op_name = task_stream_to_opname[task_stream];
-      if (!op_name.empty()) {
-        MS_LOG(INFO) << "Operation overflow detected in " << op_name;
-        op_names.push_back(op_name);
-      }
-    }
-
+    AddOpOverflowOpNames(overflow_bin_path, &op_names);
     overflow_ops_[overflow_bin_path] = op_names;
   }
 
   overflow_wp_lock_.unlock();
 
-  // determine if overflow wp has been triggered for node_name_to_find
-  if (find(op_names.begin(), op_names.end(), node_name_to_find) != op_names.end()) {
+  // determine if overflow wp has been triggered for the op name with path (from bin file)
+  if (find(op_names.begin(), op_names.end(), op_name_find_with_path) != op_names.end()) {
+    MS_LOG(INFO) << "Operation overflow watchpoint triggered for  " << node_name_to_find;
+    return true;
+  }
+
+  // determine if overflow wp has been triggered for the op name (from npy file)
+  if (find(op_names.begin(), op_names.end(), op_name_find) != op_names.end()) {
     MS_LOG(INFO) << "Operation overflow watchpoint triggered for  " << node_name_to_find;
     return true;
   }
@@ -1604,15 +1744,50 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
   return false;
 }
 
-bool DebugServices::GetAttrsFromAsyncFilename(const std::string &file_name, std::string *const node_name,
-                                              uint64_t *task_id, uint64_t *stream_id) {
-  // get the node_name, task_id, and stream_id from async dump filename
-  // node_type.node_name.task_id.stram_id.timestamp
-  // WARNING: node_name may have dots in it
-  size_t fourth_dot = file_name.rfind(".");
-  size_t third_dot = file_name.rfind(".", fourth_dot - 1);
-  size_t second_dot = file_name.rfind(".", third_dot - 1);
+std::string DebugServices::RemoveKernelGraphPrefix(std::string node_name_to_find) {
+  std::string op_name_to_find = node_name_to_find;
+  const std::string kernel_prefix = "kernel_graph_";
+  if (node_name_to_find.rfind(kernel_prefix, 0) == 0) {
+    auto start_of_op_name = node_name_to_find.find("/", kernel_prefix.length());
+    if (start_of_op_name != std::string::npos) {
+      op_name_to_find = node_name_to_find.substr(start_of_op_name + 1);
+    }
+  }
+  return op_name_to_find;
+}
+
+bool DebugServices::GetTaskIdStreamId(std::string file_name, std::string overflow_file_prefix, uint64_t *task_id,
+                                      uint64_t *stream_id) {
+  size_t task_pos_start = overflow_file_prefix.length();
+  size_t task_pos_end = file_name.find(".", task_pos_start);
+  if (task_pos_end == std::string::npos) {
+    MS_LOG(ERROR) << "Cannot extract task_id from filename: " << file_name;
+    return false;
+  }
+
+  size_t stream_pos_start = task_pos_end + 1;
+  size_t stream_pos_end = file_name.find(".", stream_pos_start);
+  if (stream_pos_end == std::string::npos) {
+    MS_LOG(ERROR) << "Cannot extract stream_id from filename: " << file_name;
+    return false;
+  }
+
+  std::string task_id_str = file_name.substr(task_pos_start, task_pos_end - task_pos_start);
+  std::string stream_id_str = file_name.substr(stream_pos_start, stream_pos_end - stream_pos_start);
+  *task_id = std::stoull(task_id_str);
+  *stream_id = std::stoull(stream_id_str);
+
+  return true;
+}
+
+bool DebugServices::GetAttrsFromFilename(const std::string &file_name, std::string *const node_name, uint64_t *task_id,
+                                         uint64_t *stream_id) {
+  // get the node_name, task_id, and stream_id from dump filename
+  // node_type.node_name.task_id.stream_id.{etcetera}
   size_t first_dot = file_name.find(".");
+  size_t second_dot = file_name.find(".", first_dot + 1);
+  size_t third_dot = file_name.find(".", second_dot + 1);
+  size_t fourth_dot = file_name.find(".", third_dot + 1);
 
   // check if dots were found
   if (first_dot == std::string::npos || second_dot == std::string::npos || third_dot == std::string::npos ||
@@ -1620,16 +1795,11 @@ bool DebugServices::GetAttrsFromAsyncFilename(const std::string &file_name, std:
     return false;
   }
 
-  // check if its not an async bin file
-  if (file_name.substr(fourth_dot) == ".npy") {
-    return false;
-  }
-
   // get node_name
   if (first_dot < second_dot) {
     *node_name = file_name.substr(first_dot + 1, second_dot - first_dot - 1);
   } else {
-    MS_LOG(ERROR) << "Async filename parse error to get node_name.";
+    MS_LOG(ERROR) << "filename parse error to get node_name.";
     return false;
   }
 
@@ -1646,7 +1816,7 @@ bool DebugServices::GetAttrsFromAsyncFilename(const std::string &file_name, std:
       return false;
     }
   } else {
-    MS_LOG(ERROR) << "Async filename parse error to get task_id.";
+    MS_LOG(ERROR) << "filename parse error to get task_id.";
     return false;
   }
 
@@ -1663,7 +1833,7 @@ bool DebugServices::GetAttrsFromAsyncFilename(const std::string &file_name, std:
       return false;
     }
   } else {
-    MS_LOG(ERROR) << "Async filename parse error to get stream_id.";
+    MS_LOG(ERROR) << "filename parse error to get stream_id.";
     return false;
   }
 
@@ -1689,7 +1859,7 @@ std::string DebugServices::RealPath(const std::string &input_path) {
       MS_LOG(EXCEPTION) << "The length of file name : " << file_name.length() << " exceeds limit: " << NAME_MAX;
     }
     if (realpath(prefix_path.c_str(), real_path) == nullptr) {
-      MS_LOG(ERROR) << "The dir " << prefix_path << " does not exist.";
+      MS_LOG(INFO) << "The dir " << prefix_path << " does not exist.";
       return "";
     }
 
@@ -1708,7 +1878,11 @@ std::string DebugServices::RealPath(const std::string &input_path) {
 }
 
 uint64_t DebugServices::BytestoUInt64(const std::vector<char> &buffer) {
+#if defined(__APPLE__)
+  return *reinterpret_cast<const uint64_t *>(buffer.data());
+#else
   return le64toh(*reinterpret_cast<const uint64_t *>(buffer.data()));
+#endif
 }
 
 bool DebugServices::TensorExistsInCurrent(const std::string &tensor_name) {

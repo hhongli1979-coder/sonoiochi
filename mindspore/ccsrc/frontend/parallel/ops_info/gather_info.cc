@@ -25,7 +25,7 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/context.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "utils/ms_context.h"
 #endif
@@ -38,7 +38,7 @@ Status GatherInfo::GetManualSplitWithoutOffsetAttr() {
     manual_split_ = true;
     MS_EXCEPTION_IF_NULL(manual_split_without_offset_iter->second);
     if (manual_split_without_offset_iter->second->cast<ValueTuplePtr>() == nullptr) {
-      MS_LOG(ERROR) << name_ << ": Manual split without offset strategy's format is wrong! Need ValueSequeue";
+      MS_LOG(ERROR) << name_ << ": Manual split without offset strategy's format is wrong! Need ValueSequence";
       return FAILED;
     }
     std::vector<ValuePtr> value_vector = manual_split_without_offset_iter->second->cast<ValueTuplePtr>()->value();
@@ -74,14 +74,14 @@ Status GatherInfo::GetManualSplitAttr() {
     manual_split_ = true;
     auto var = manual_split_with_offset_iter->second->cast<ValueTuplePtr>();
     if (var == nullptr) {
-      MS_LOG(ERROR) << name_ << ": Manual split with offset strategy's format is wrong! Need ValueSequeue";
+      MS_LOG(ERROR) << name_ << ": Manual split with offset strategy's format is wrong! Need ValueSequence";
       return FAILED;
     }
 
     MS_LOG(INFO) << name_ << ": manual split with offset strategy " << var->ToString();
     for (auto &ele : var->value()) {
-      if (!ele->isa<ValueSequeue>()) {
-        MS_LOG(ERROR) << name_ << ": Manual split with offset strategy's format is wrong! Need ValueSequeue";
+      if (!ele->isa<ValueSequence>()) {
+        MS_LOG(ERROR) << name_ << ": Manual split with offset strategy's format is wrong! Need ValueSequence";
         return FAILED;
       }
       std::vector<ValuePtr> value_vector = ele->cast<ValueTuplePtr>()->value();
@@ -160,7 +160,7 @@ Status GatherInfo::GetAttrs() {
   if (std::find(inputs_shape_[1].begin(), inputs_shape_[1].end(), -1) != inputs_shape_[1].end()) {
     dynamic_shape_indices_ = true;
   }
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   bool enable_sparse = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_SPARSE);
   if (ps::PsDataPrefetch::GetInstance().cache_enable() && enable_sparse) {
@@ -487,6 +487,36 @@ void GatherInfo::InferInputsTensorMap() {
   inputs_tensor_map_.emplace_back(std::move(tensor_map_index));
 }
 
+Shape GatherInfo::InferOutputsTensorMapSplitAxis() {
+  Shape tensor_map_out;
+  size_t param_size = inputs_shape_.at(0).size();
+  size_t index_size = inputs_shape_.at(1).size();
+  if (axis_ == 0) {
+    if ((dynamic_shape_indices_ && target_ != CPU) || axis_split_forward_allreduce_) {
+      // the output is repeat calculation
+      tensor_map_out.insert(tensor_map_out.end(), MAP_NONE);
+    } else {
+      tensor_map_out.insert(tensor_map_out.end(), param_size - 1);
+    }
+    tensor_map_out.insert(tensor_map_out.end(), index_size - 1, MAP_NONE);
+    for (size_t i = 1; i < param_size; ++i) {
+      tensor_map_out.push_back(param_size - 1 - i);
+    }
+  } else {
+    for (size_t i = 0; i < param_size; ++i) {
+      if (i == LongToSize(axis_)) {
+        tensor_map_out.insert(tensor_map_out.end(), index_size, MAP_NONE);
+      } else {
+        if (i == 0 && dynamic_shape_indices_ && target_ != CPU) {
+          tensor_map_out.push_back(MAP_NONE);
+        }
+        tensor_map_out.push_back(SizeToLong(i));
+      }
+    }
+  }
+  return tensor_map_out;
+}
+
 void GatherInfo::InferOutputsTensorMap() {
   // infer output tensor map
   size_t param_size = inputs_shape_.at(0).size();
@@ -507,29 +537,7 @@ void GatherInfo::InferOutputsTensorMap() {
     }
   } else {
     // param_strategy(axis) is not 1
-    if (axis_ == 0) {
-      if ((dynamic_shape_indices_ && target_ != CPU) || axis_split_forward_allreduce_) {
-        // the output is repeat calculation
-        tensor_map_out.insert(tensor_map_out.end(), MAP_NONE);
-      } else {
-        tensor_map_out.insert(tensor_map_out.end(), param_size - 1);
-      }
-      tensor_map_out.insert(tensor_map_out.end(), index_size - 1, MAP_NONE);
-      for (size_t i = 1; i < param_size; ++i) {
-        tensor_map_out.push_back(param_size - 1 - i);
-      }
-    } else {
-      for (size_t i = 0; i < param_size; ++i) {
-        if (i == LongToSize(axis_)) {
-          tensor_map_out.insert(tensor_map_out.end(), index_size, MAP_NONE);
-        } else {
-          if (i == 0 && dynamic_shape_indices_ && target_ != CPU) {
-            tensor_map_out.push_back(MAP_NONE);
-          }
-          tensor_map_out.push_back(SizeToLong(i));
-        }
-      }
-    }
+    tensor_map_out = InferOutputsTensorMapSplitAxis();
   }
   (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
 }
@@ -637,7 +645,7 @@ Status GatherInfo::InferBias() {
         rank = rank % (params_strategy[0] * params_strategy[1]);
       }
     }
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       bias_ = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
       return SUCCESS;
@@ -851,8 +859,8 @@ Status GatherInfo::ComputeReplaceOp() {
   return SUCCESS;
 }
 
-Status GatherInfo::Init(const StrategyPtr &strategy) {
-  if (InitWithAutoRepeatCalc(strategy) != SUCCESS) {
+Status GatherInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+  if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Init failed.";
     return FAILED;
   }
@@ -864,8 +872,8 @@ Status GatherInfo::Init(const StrategyPtr &strategy) {
   return SUCCESS;
 }
 
-Status GatherInfo::InitForCostModel(const StrategyPtr &strategy) {
-  if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
+Status GatherInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+  if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     if (is_auto_parallel_) {
       MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
     } else {

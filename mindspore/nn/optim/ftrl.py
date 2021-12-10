@@ -98,23 +98,24 @@ class FTRL(Optimizer):
             \end{cases}\\
         \end{array}
 
-    :math:`m` represents `accum`, :math:`g` represents `grads`, :math:`t` represents updating step,
-    :math:`u` represents `linear`, :math:`p` represents `lr_power`, :math:`\alpha` represents `learning_rate`,
-    :math:`\omega` represents `params`.
+    :math:`m` represents accumulators, :math:`g` represents `grads`, :math:`t` represents the current step,
+    :math:`u` represents the linear coefficient to be updated,, :math:`p` represents `lr_power`, :math:`\alpha`
+    represents `learning_rate`, :math:`\omega` represents `params`.
 
     Note:
-        The sparse strategy is applied while the SparseGatherV2 operator being used for forward network.
-        The sparse feature is under continuous development. If the sparse strategy wants to be executed on the host,
-        set the target to the CPU.
+        The sparse strategy is applied while the SparseGatherV2 operator is used for forward network. If the sparse
+        strategy wants to be executed on the host, set the target to the CPU.
+        The sparse feature is under continuous development.
 
-        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the parameters without 'beta'
-        or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When parameters
-        are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be applied.
+        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
+        'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        applied.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
-          `parameters` is a list of `dict`, the "params", "weight_decay", "grad_centralization" and "order_params" are
-          the keys can be parsed.
+            `params` is a list of `dict`, the string "params", "weight_decay", "grad_centralization" and "order_params"
+            are the keys can be parsed.
 
             - params: Required. Parameters in current group. The value must be a list of `Parameter`.
 
@@ -133,7 +134,7 @@ class FTRL(Optimizer):
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
-        initial_accum (float): The starting value for accumulators, must be zero or positive values. Default: 0.1.
+        initial_accum (float): The starting value for accumulators `m`, must be zero or positive values. Default: 0.1.
         learning_rate (float): The learning rate value, must be zero or positive, dynamic learning rate is currently
             not supported. Default: 0.001.
         lr_power (float): Learning rate power controls how the learning rate decreases during training, must be less
@@ -154,7 +155,7 @@ class FTRL(Optimizer):
           in optimizer.
 
     Outputs:
-        tuple[Parameter], the updated parameters, the shape is the same as `params`.
+        Tuple[Parameter], the updated parameters, the shape is the same as `params`.
 
     Raises:
         TypeError: If `initial_accum`, `learning_rate`, `lr_power`, `l1`, `l2` or `loss_scale` is not a float.
@@ -182,7 +183,8 @@ class FTRL(Optimizer):
         >>> optim = nn.FTRL(group_params, learning_rate=0.1, weight_decay=0.0)
         >>> # The conv_params's parameters will use default learning rate of 0.1 and weight decay of 0.01 and grad
         >>> # centralization of True.
-        >>> # The no_conv_params's parameters will use default weight decay of 0.0 and grad centralization of False.
+        >>> # The no_conv_params's parameters will use default learning rate of 0.1 will use default weight decay
+        >>> # of 0.0 and grad centralization of False.
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
@@ -237,10 +239,12 @@ class FTRL(Optimizer):
         optimizer operation.
         """
         if not isinstance(value, str):
-            raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
+            raise TypeError("For 'FTRL', the property 'target' must be string type, "
+                            "but got type {}.".format(type(value)))
 
         if value not in ('CPU', 'Ascend', 'GPU'):
-            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
+            raise ValueError("For 'FTRL', the property 'target' must be 'CPU', 'Ascend' or 'GPU', "
+                             "but got {}".format(value))
 
         if value == 'CPU':
             self.sparse_opt = P.FusedSparseFtrl(self.lr, self.l1, self.l2, self.lr_power, self.use_locking)

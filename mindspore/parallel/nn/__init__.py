@@ -14,8 +14,8 @@
 # ============================================================================
 """
 NOTE:
-    Transformer Networks
-    This is an experimental interface that is subject to change and/or deletion.
+    Transformer Networks.
+    This is an experimental interface that is subject to change or deletion.
 """
 from .transformer import *
 from .moe import *

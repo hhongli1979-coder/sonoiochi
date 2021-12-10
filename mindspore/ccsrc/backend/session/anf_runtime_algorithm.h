@@ -23,8 +23,8 @@
 #include <tuple>
 #include <utility>
 #include <memory>
-#include <unordered_set>
 #include <map>
+#include <optional>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
@@ -35,11 +35,11 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "base/core_ops.h"
 #include "utils/contract.h"
+#include "utils/anf_utils.h"
 #include "backend/session/kernel_graph.h"
 
 namespace mindspore {
 namespace session {
-using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 using AnfVisitFuncion = std::function<Any(const AnfNodePtr &node, int index)>;
 using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
@@ -83,8 +83,7 @@ class AnfRuntimeAlgorithm {
                                                      prim::kPrimMakeTuple});
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
-  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node,
-                                                            std::set<AnfNodePtr> *visited_call_nodes = nullptr);
+  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
@@ -200,6 +199,7 @@ class AnfRuntimeAlgorithm {
                                                     bool skip_nop_node = true);
   static DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &anf_node, size_t input_idx,
                                                        bool skip_nop_node = true);
+  static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
@@ -236,10 +236,6 @@ class AnfRuntimeAlgorithm {
   static kernel::KernelMod *GetKernelMod(const AnfNodePtr &node);
   // set kernel mod
   static void SetKernelMod(const kernel::KernelModPtr &kernel_mod, AnfNode *node);
-  // checkout whether the anf node is a real kernel that can run on device,parameter and constant is real kernel too
-  static bool IsRealKernel(const AnfNodePtr &node);
-  // checkout whether the anf node is a real kernel that is a cnode and can run on device
-  static bool IsRealCNodeKernel(const AnfNodePtr &node);
   // checkout whether the anf node is a graph kernel.
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
@@ -292,6 +288,7 @@ class AnfRuntimeAlgorithm {
   static bool IsCondControlKernel(const CNodePtr &node);
   static bool IsIndependentNode(const CNodePtr &node);
   static bool GetBooleanAttr(const AnfNodePtr &node, const std::string &attr);
+  static std::optional<string> GetDumpFlag(const AnfNodePtr &node);
   static void GetRealDynamicShape(const std::vector<size_t> &shape, NotNull<std::vector<int64_t> *> dynamic_shape);
   static std::vector<int64_t> GetInputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetInputMinShape(const AnfNodePtr &anf_node, size_t index);
@@ -321,7 +318,6 @@ class AnfRuntimeAlgorithm {
     }
     return result;
   }
-  static bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
 
   // Judge a control operator need be compiled into kernel graph rather than be cut into single op and
   // executed in vm. For example, the operator "bprop_cut" will be compiled into kernel graph and be launch
@@ -337,16 +333,26 @@ class AnfRuntimeAlgorithm {
   // 1. First input of node is a cnode.
   // 2. First input of node is a funcgraph value node.
   static bool IsCallNode(const AnfNodePtr &node);
-  // Find all funcgraphs that the call node will call.
-  static std::set<FuncGraphPtr> GetFuncGraphbyCallNode(const AnfNodePtr &node, size_t call_depth = 1);
-  // Check whether node has a partial structure, a node is a partial structure whicih:
-  // 1. a partial cnode.
-  // 2. a funcgraph value node.
-  static bool IsPartial(const AnfNodePtr &node);
-  // Get funcgraph in partial structure.
-  // Depth represents the number of layers of the call. When the first input of the call node is a call node,
-  // the funcgraph in the return value of the inner call needs to be returned.
-  static FuncGraphPtr GetFuncGraphFromPartial(const AnfNodePtr &node, size_t depth = 1);
+  // Get the output number according to abstract, when there is a tuple in abstract, it needs to get recursively.
+  static size_t GetOutputNumByAbstract(const AbstractBasePtr &node_abstract);
+  // Fetch all outputs of call node.
+  static std::vector<KernelWithIndex> GetAllOutputByCallNode(const KernelWithIndex &output_with_index);
+
+  static inline bool IsAllgather(const CNodePtr &cnode) { return GetCNodeName(cnode) == kAllGatherOpName; }
+
+  static inline bool IsFusion(const CNodePtr &cnode) {
+    return HasNodeAttr(kAttrFusion, cnode) && GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0;
+  }
+
+  static inline bool IsFromParallelOptimizer(const CNodePtr &cnode) {
+    auto primitive = GetCNodePrimitive(cnode);
+    return (primitive != nullptr) && primitive->instance_name().find("parallel_optimizer") != std::string::npos;
+  }
+
+  static inline bool IsRecompute(const CNodePtr &cnode) {
+    auto attr_dup = cnode->GetAttr(kAttrDuplicated);
+    return attr_dup != nullptr && GetValue<bool>(attr_dup);
+  }
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

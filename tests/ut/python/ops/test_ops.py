@@ -1283,6 +1283,10 @@ test_case_math_ops = [
         'block': LaplaceNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
         'skip': ['backward']}),
+    ('LpNorm', {
+        'block': P.LpNorm(axis=[0, 1], p=2, keep_dims=False),
+        'desc_inputs': [Tensor([[[0, 1], [2, 3]], [[4, 5], [6, 7]]], mstype.float32)],
+        'desc_bprop': [Tensor([1, 2], mstype.float32)]}),
     ('Gamma', {
         'block': GammaNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
@@ -2176,6 +2180,10 @@ test_case_nn_ops = [
         'desc_const': [0],
         'desc_inputs': [[3, 2]],
         'desc_bprop': [[3, 2]]}),
+    ('Cummin', {
+        'block': inner.Cummin(axis=0),
+        'desc_inputs': [[1, 3, 3, 3]],
+        'skip': ['backward']}),
     ('ApplyFtrl', {
         'block': ApplyFtrlNet(),
         'desc_inputs': [[3, 3]],

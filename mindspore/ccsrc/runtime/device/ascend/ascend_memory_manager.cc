@@ -15,10 +15,10 @@
  */
 #include <string>
 #include "runtime/device/ascend/ascend_memory_manager.h"
-#include "runtime/device/ascend/ascend_memory_pool.h"
 #include "runtime/device/ascend/ascend_memory_adapter.h"
 #include "utils/ms_context.h"
 #include "runtime/mem.h"
+#include "acl/acl_rt.h"
 #ifndef ENABLE_SECURITY
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "profiler/device/ascend/memory_profiling.h"
@@ -41,15 +41,20 @@ void AscendMemoryManager::ClearGlobalIdleMem() { AscendMemoryPool::GetInstance()
 
 uint64_t AscendMemoryManager::GetMsMaxMemSize() { return AscendMemAdapter::GetInstance().MaxHbmSizeForMs(); }
 
+uint64_t AscendMemoryManager::GetMsUsedHbmSize() { return AscendMemAdapter::GetInstance().GetMsUsedHbmSize(); }
+
 void *AscendMemoryManager::MallocDevice(size_t size) {
   auto align_size = GetCommonAlignSize(size);
   return AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
 }
 
-void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
+void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem) {
   auto align_size = GetCommonAlignSize(size);
-  const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
-  MS_EXCEPTION_IF_NULL(device_addr);
+  const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem);
+  if (device_addr == nullptr) {
+    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+                      << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+  }
   return device_addr;
 }
 
@@ -67,7 +72,7 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
   MS_LOG(INFO) << "Malloc Memory for Static: size[" << align_size << "] communication_mem:" << communication_mem;
 
 #ifndef ENABLE_SECURITY
-  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable() && graph_id != kInvalidGraphId) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized() && graph_id != kInvalidGraphId) {
     auto node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
     if (node == nullptr) {
       node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
@@ -79,7 +84,10 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
 #endif
 
   uint8_t *alloc_address = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
-  MS_EXCEPTION_IF_NULL(alloc_address);
+  if (alloc_address == nullptr) {
+    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+                      << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+  }
   // create protect area [kMemAlignSize -- data -- kMemAlignSize] for communication node memory
   return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
 }
@@ -102,7 +110,7 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
 void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   MemoryManager::MallocSomasDynamicMem(graph);
 #ifndef ENABLE_SECURITY
-  if (MemoryProfiling::GetInstance().IsMemoryProfilingEnable()) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
     MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
     somas_reuse_util_ptr_->ConvertToProfilingNode(graph.graph_id());
   }
@@ -114,27 +122,30 @@ void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &grap
 uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
   auto align_size = GetCommunicationAlignSize(size);
   uint8_t *base_ptr = reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size));
-  MS_EXCEPTION_IF_NULL(base_ptr);
+  if (base_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+                      << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+  }
   return base_ptr + kMemAlignSize;
 }
 
 size_t AscendMemoryManager::GetAvailableMemSize() {
   auto available_mem_size = AscendMemoryPool::GetInstance().free_mem_size() +
-                            AscendMemoryPool::GetInstance().total_mem_statistics() -
-                            AscendMemoryPool::GetInstance().used_mem_statistics();
+                            AscendMemoryPool::GetInstance().TotalMemStatistics() -
+                            AscendMemoryPool::GetInstance().TotalUsedMemStatistics();
   return available_mem_size;
 }
 
 void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   if (stream == nullptr) {
-    auto ret_rt_memcpy = rtMemcpy(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE);
+    auto ret_rt_memcpy = aclrtMemcpy(device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpy failed.";
+      MS_EXCEPTION(DeviceProcessError) << "SwapIn aclrtMemcpy failed.";
     }
   } else {
-    auto ret_rt_memcpy = rtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, RT_MEMCPY_HOST_TO_DEVICE, stream);
+    auto ret_rt_memcpy = aclrtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapIn rtMemcpyAsync failed.";
+      MS_EXCEPTION(DeviceProcessError) << "SwapIn aclrtMemcpyAsync failed.";
     }
     if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
@@ -144,14 +155,14 @@ void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t 
 
 void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
   if (stream == nullptr) {
-    auto ret_rt_memcpy = rtMemcpy(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST);
+    auto ret_rt_memcpy = aclrtMemcpy(host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpy failed.";
+      MS_EXCEPTION(DeviceProcessError) << "SwapOut aclrtMemcpy failed.";
     }
   } else {
-    auto ret_rt_memcpy = rtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, RT_MEMCPY_DEVICE_TO_HOST, stream);
+    auto ret_rt_memcpy = aclrtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "SwapOut rtMemcpyAsync failed.";
+      MS_EXCEPTION(DeviceProcessError) << "SwapOut aclrtMemcpyAsync failed.";
     }
     if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";

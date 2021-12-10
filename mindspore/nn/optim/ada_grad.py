@@ -54,19 +54,20 @@ class Adagrad(Optimizer):
         \end{array}
 
     :math:`h` represents the cumulative sum of gradient squared,
-    :math:`g` represents `gradients`,
+    :math:`g` represents `grads`,
     :math:`lr` represents `learning_rate`,
     :math:`w` represents `params`.
 
     Note:
-        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the parameters without 'beta'
-        or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When parameters
-        are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be applied.
+        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
+        'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        applied.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
-          `parameters` is a list of `dict`, the "params", "lr", "weight_decay", "grad_centralization" and
-          "order_params" are the keys can be parsed.
+            `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
+            "order_params" are the keys can be parsed.
 
             - params: Required. Parameters in current group. The value must be a list of `Parameter`.
 

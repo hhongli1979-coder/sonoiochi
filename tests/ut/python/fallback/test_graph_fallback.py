@@ -60,7 +60,6 @@ def use_tensor_with_mstype():
     return me_x
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
 def test_tensor_with_mstype():
     """
     Feature: JIT Fallback
@@ -68,6 +67,36 @@ def test_tensor_with_mstype():
     Expectation: No exception.
     """
     print(use_tensor_with_mstype())
+
+
+@ms_function
+def use_tuple_of_tensor():
+    me_x = (Tensor(1), Tensor(1))
+    return me_x
+
+
+def test_tuple_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test tuple of tensor in graph mode.
+    Expectation: No exception.
+    """
+    print(use_tuple_of_tensor())
+
+
+@ms_function
+def use_list_of_tensor():
+    me_x = [Tensor(1), Tensor(1)]
+    return me_x
+
+
+def test_list_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test list of tensor in graph mode.
+    Expectation: No exception.
+    """
+    print(use_list_of_tensor())
 
 
 class Net(nn.Cell):
@@ -141,7 +170,6 @@ def test_div_mod_func2_tensor():
     assert "Not support Tensor or variable type as input during running JIT Fallback, but got" in str(err.value)
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def select_func(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -160,7 +188,6 @@ def test_select_func():
     print(select_func(cond, x, y))
 
 
-# Not interpret 'Tensor'.
 @ms_function
 def select_func2(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -179,7 +206,6 @@ def test_select_func2():
     print(select_func2(cond, x, y))
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def slice_func(a, b):
     a[1:3, ::] = b
@@ -190,86 +216,6 @@ def test_slice_func():
     a = Tensor(np.arange(60).reshape(3, 4, 5), dtype=mstype.float32)
     b = Tensor([1], dtype=mstype.float32)
     print(slice_func(a, b))
-
-
-@ms_function
-def np_fallback_func_tensor_index(x):
-    array_x = tuple([2, 3, 4, 5])
-    np_x = np.array(array_x).astype(np.float32)
-    me_x = Tensor(np_x)
-    me_x = me_x + me_x
-    return me_x[x]
-
-
-# NameError: name 'array_x' is not defined.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_fallback_func_tensor_index():
-    """
-    Feature: Fallback feature: support Tensor index.
-    Description: Fallback feature: support Tensor index.
-    Expectation: Fallback feature: support Tensor index.
-    """
-    x = Tensor(1, mstype.int32)
-    output = np_fallback_func_tensor_index(x)
-    output_expect = Tensor(6, mstype.float32)
-    assert output == output_expect
-
-
-class ControlNet(nn.Cell):
-    def __init__(self):
-        super(ControlNet, self).__init__()
-
-    def inner_function_1(self, a, b):
-        return a + b
-
-    def inner_function_2(self, a, b):
-        return a - b
-
-    def construct(self, x):
-        a = Tensor(np.array(4), mstype.int32)
-        b = Tensor(np.array(5), mstype.int32)
-        if a + b > x:
-            return self.inner_function_1(a, b)
-        return self.inner_function_2(a, b)
-
-
-# NameError: name 'mstype' is not defined.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_fallback_control_sink_tensor():
-    """
-    Feature: Fallback feature: support define Tensor in Class construct.
-    Description: Fallback feature: support define Tensor in Class construct.
-    Expectation: Fallback feature: support define Tensor in Class construct.
-    """
-    x = Tensor(np.array(1), mstype.int32)
-    net = ControlNet()
-    output = net(x)
-    output_expect = Tensor(9, mstype.int32)
-    assert output == output_expect
-
-
-# NameError: name 'mytype' is not defined
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_list():
-    """
-    Feature: Fallback feature
-    Description: support Basic method of Tensor list.
-    Expectation: No exception.
-    """
-    @ms_function
-    def np_tensor_list():
-        a = Tensor(np.array(4), mstype.int32)
-        b = Tensor(np.array(5), mstype.int32)
-        c = Tensor(np.array(6), mstype.int32)
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        tensor_list.append(tensor_list[-1] + c)
-        return tensor_list
-
-    tensor_list = np_tensor_list()
-    print("tensor_list:", tensor_list)
-    assert len(tensor_list) == 3
 
 
 # EvalCNode: This may be not defined, or it can't be a operator.
@@ -297,3 +243,26 @@ def test_np_tensor_add():
     tensor_list = np_tensor_add()
     print("tensor_list:", tensor_list)
     assert tensor_list[-1] == 11
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_binop_new_tensor():
+    """
+    Feature: Fallback feature
+    Description: support binop's interpreted nodes.
+    Expectation: No exception.
+    """
+    class BinOpNet(nn.Cell):
+        def __init__(self):
+            super(BinOpNet, self).__init__()
+
+        def construct(self):
+            np_array = np.array(9)
+            res = Tensor(np_array) + Tensor(np_array)
+            return res
+
+    net = BinOpNet()
+    print(net())

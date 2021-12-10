@@ -23,6 +23,7 @@
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
+#include "utils/trace_base.h"
 #include "base/core_ops.h"
 
 namespace mindspore {
@@ -152,7 +153,7 @@ AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, co
     return nullptr;
   }
   MS_EXCEPTION_IF_NULL(next_node);
-  if (!next_node->isa<CNode>() || !AnfAlgo::IsRealKernel(next_node)) {
+  if (!next_node->isa<CNode>() || !AnfUtils::IsRealKernel(next_node)) {
     return nullptr;
   }
   auto next_cnode = next_node->cast<CNodePtr>();
@@ -180,7 +181,7 @@ AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, co
   AnfAlgo::SetSelectKernelBuildInfo(*alternative_kernel_info, next_cnode.get());
   if (AnfAlgo::GetInputTensorNum(node) < kCastInputTensorNum) {
     MS_LOG(EXCEPTION) << "Op[" << node->DebugString() << "] has wrong input num:" << AnfAlgo::GetInputTensorNum(node)
-                      << ", should be not less than " << kCastInputTensorNum;
+                      << ", should be not less than " << kCastInputTensorNum << trace::DumpSourceLines(node);
   }
   return node->input(1);
 }
@@ -208,7 +209,7 @@ bool GetPriorOp(const AnfNodePtr &x_node, CNodePtr *prior_op, bool *single_outpu
       *output_idx = LongToSize(GetValue<int64_t>(value_ptr->value()));
       *single_output = false;
     }
-    return AnfAlgo::IsRealKernel(*prior_op);
+    return AnfUtils::IsRealKernel(*prior_op);
   }
   return false;
 }

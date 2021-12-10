@@ -13,24 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "include/api/context.h"
+#include "src/cxx_api/context.h"
 #include <string>
 #include <memory>
-#ifndef SUPPORT_NNIE
-#include <any>
-#else
-#include <experimental/any>
-#endif
 #include "include/api/types.h"
 #include "include/api/data_type.h"
 #include "src/runtime/inner_allocator.h"
 #include "src/common/log_adapter.h"
+#include "src/delegate/tensorrt/distribution/distribution_base.h"
 
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
+#ifdef ENABLE_OPENGL_TEXTURE
+constexpr auto kModelOptionGPUEnableEnableGLTexture = "mindspore.option.gpu.enable_gl_texture_";
+#endif
 constexpr auto kModelOptionGPUDeviceID = "mindspore.option.gpu.device_id";
+constexpr auto kModelOptionGPURankID = "mindspore.option.gpu.rank_id";
+constexpr auto kModelOptionGPUGroupSize = "mindspore.option.gpu.group_size";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
 constexpr auto kModelOptionProvider = "mindspore.option.provider";
 constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
@@ -45,27 +45,10 @@ constexpr auto kModelOptionAscend310PrecisionMode = "mindspore.option.ascend310.
 constexpr auto kModelOptionAscend310OpSelectImplMode = "mindspore.option.ascend310.op_select_impl_mode";
 constexpr auto KModelOptionAscend310FusionSwitchCfgPath = "mindspore.option.ascend310.fusion_switch_config_file_path";
 constexpr auto kModelOptionAscend310DynamicBatchSize = "mindspore.option.ascend310.dynamic_batch_size";
+constexpr auto kModelOptionAscend310DynamicImageSize = "mindspore.option.ascend310.dynamic_image_size";
 constexpr auto kModelOptionAscend310BufferOptimize = "mindspore.option.ascend310.buffer_optimize";
 
-struct Context::Data {
-  std::vector<std::shared_ptr<DeviceInfoContext>> device_info_list;
-  int32_t thread_num = 2;
-  bool enable_parallel_ = false;
-  std::vector<int32_t> affinity_core_list_;
-  int affinity_mode_ = 0;
-  std::shared_ptr<Delegate> delegate = nullptr;
-};
-
-struct DeviceInfoContext::Data {
-#ifndef SUPPORT_NNIE
-  std::map<std::string, std::any> params;
-#else
-  std::map<std::string, std::experimental::any> params;
-#endif
-  std::shared_ptr<Allocator> allocator = nullptr;
-};
-
-Context::Context() : data_(std::shared_ptr<Data>(new (std::nothrow) Data())) {}
+Context::Context() : data_(std::make_shared<Data>()) {}
 
 template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>
 static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
@@ -181,36 +164,38 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
-std::string DeviceInfoContext::GetProvider() const {
+std::vector<char> DeviceInfoContext::GetProviderChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return "";
+    return std::vector<char>();
   }
-  return GetValue<std::string>(data_, kModelOptionProvider);
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionProvider);
+  return StringToChar(ref);
 }
 
-void DeviceInfoContext::SetProvider(const std::string &provider) {
+void DeviceInfoContext::SetProvider(const std::vector<char> &provider) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProvider] = provider;
+  data_->params[kModelOptionProvider] = CharToString(provider);
 }
 
-std::string DeviceInfoContext::GetProviderDevice() const {
+std::vector<char> DeviceInfoContext::GetProviderDeviceChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return "";
+    return std::vector<char>();
   }
-  return GetValue<std::string>(data_, kModelOptionProviderDevice);
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionProviderDevice);
+  return StringToChar(ref);
 }
 
-void DeviceInfoContext::SetProviderDevice(const std::string &device) {
+void DeviceInfoContext::SetProviderDevice(const std::vector<char> &device) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProviderDevice] = device;
+  data_->params[kModelOptionProviderDevice] = CharToString(device);
 }
 
 void DeviceInfoContext::SetAllocator(const std::shared_ptr<Allocator> &allocator) {
@@ -252,6 +237,17 @@ void GPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   }
   data_->params[kModelOptionGPUEnableFP16] = is_fp16;
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+void GPUDeviceInfo::SetEnableGLTexture(bool is_enable_gl_texture) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionGPUEnableEnableGLTexture] = is_enable_gl_texture;
+}
+#endif
+
 bool GPUDeviceInfo::GetEnableFP16() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -259,6 +255,16 @@ bool GPUDeviceInfo::GetEnableFP16() const {
   }
   return GetValue<bool>(data_, kModelOptionGPUEnableFP16);
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+bool GPUDeviceInfo::GetEnableGLTexture() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+  return GetValue<bool>(data_, kModelOptionGPUEnableEnableGLTexture);
+}
+#endif
 
 void KirinNPUDeviceInfo::SetFrequency(int frequency) {
   if (data_ == nullptr) {
@@ -290,6 +296,16 @@ uint32_t GPUDeviceInfo::GetDeviceID() const {
     return 0;
   }
   return GetValue<uint32_t>(data_, kModelOptionGPUDeviceID);
+}
+
+int GPUDeviceInfo::GetRankID() const {
+  data_->params[kModelOptionGPURankID] = lite::GetRankID();
+  return GetValue<int>(data_, kModelOptionGPURankID);
+}
+
+int GPUDeviceInfo::GetGroupSize() const {
+  data_->params[kModelOptionGPUGroupSize] = lite::GetGPUGroupSize();
+  return GetValue<int>(data_, kModelOptionGPUGroupSize);
 }
 
 void GPUDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
@@ -393,6 +409,23 @@ std::vector<char> Ascend310DeviceInfo::GetDynamicBatchSizeChar() const {
     return std::vector<char>();
   }
   const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310DynamicBatchSize);
+  return StringToChar(ref);
+}
+
+void Ascend310DeviceInfo::SetDynamicImageSize(const std::vector<char> &dynamic_image_size) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310DynamicImageSize] = CharToString(dynamic_image_size);
+}
+
+std::vector<char> Ascend310DeviceInfo::GetDynamicImageSizeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310DynamicImageSize);
   return StringToChar(ref);
 }
 

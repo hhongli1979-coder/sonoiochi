@@ -98,11 +98,17 @@ class DeviceAddress : public mindspore::DeviceSync {
   TypeId type_id() const { return type_id_; }
   bool from_mem_pool() const { return from_mem_pool_; }
   void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
+  bool is_ptr_persisted() const { return is_ptr_persisted_; }
+  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
+  bool from_persistent_mem() const { return from_persistent_mem_; }
+  void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
   virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
+  std::string DeviceName() const { return device_name_; }
+  uint32_t DeviceID() const { return device_id_; }
 
   virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
   KernelWithIndex GetNodeIndex() const {
@@ -116,7 +122,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 #ifdef ENABLE_DEBUGGER
   virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
-                             const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev) const {
+                             const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
+                             uint32_t root_graph_id = 0) const {
     return true;
   }
 #endif
@@ -134,10 +141,15 @@ class DeviceAddress : public mindspore::DeviceSync {
   ShapeVector host_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
+  // The device address of the node that owns the device address cannot be updated and replaced.
+  // application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
+  // execution.
+  bool is_ptr_persisted_{false};
 
   // The key of device context.
   std::string device_name_{""};
   uint32_t device_id_{0};
+  bool from_persistent_mem_{false};
 
   friend class KernelRuntime;
   friend class MemoryManager;

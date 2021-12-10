@@ -18,6 +18,7 @@ Testing profiling support in DE
 import json
 import os
 import numpy as np
+import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
@@ -41,6 +42,7 @@ file_name_map_rank_id = {"test_profiling_simple_pipeline": "0",
                          "test_profiling_seq_pipelines_repeat": "9"}
 
 
+@pytest.mark.forked
 class TestMinddataProfilingManager:
     """
     Test MinddataProfilingManager
@@ -53,9 +55,9 @@ class TestMinddataProfilingManager:
         # Get instance pointer for MindData profiling manager
         self.md_profiler = cde.GlobalContext.profiling_manager()
 
-        self._PIPELINE_FILE = "./pipeline_profiling"
-        self._CPU_UTIL_FILE = "./minddata_cpu_utilization"
-        self._DATASET_ITERATOR_FILE = "./dataset_iterator_profiling"
+        self._pipeline_file = "./pipeline_profiling"
+        self._cpu_util_file = "./minddata_cpu_utilization"
+        self._dataset_iterator_file = "./dataset_iterator_profiling"
 
     def setup_method(self):
         """
@@ -64,9 +66,9 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
-        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
+        dataset_iterator_file = self._dataset_iterator_file + "_" + file_id + ".txt"
 
         # Confirm MindData Profiling files do not yet exist
         assert os.path.exists(pipeline_file) is False
@@ -77,8 +79,8 @@ class TestMinddataProfilingManager:
         os.environ['RANK_ID'] = file_id
         os.environ['DEVICE_ID'] = file_id
 
-        # Initialize MindData profiling manager with current working directory
-        self.md_profiler.init("./")
+        # Initialize MindData profiling manager
+        self.md_profiler.init()
 
         # Start MindData Profiling
         self.md_profiler.start()
@@ -87,15 +89,13 @@ class TestMinddataProfilingManager:
         """
         Run after each test function.
         """
-        # Stop MindData Profiling
-        self.md_profiler.stop()
 
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
-        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
+        dataset_iterator_file = self._dataset_iterator_file + "_" + file_id + ".txt"
 
         # Delete MindData profiling files generated from the test.
         os.remove(pipeline_file)
@@ -134,9 +134,9 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
-        dataset_iterator_file = self._DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
+        dataset_iterator_file = self._dataset_iterator_file + "_" + file_id + ".txt"
 
         source = [(np.array([x]),) for x in range(1024)]
         data1 = ds.GeneratorDataset(source, ["data"])
@@ -155,6 +155,10 @@ class TestMinddataProfilingManager:
         for _ in data1:
             pass
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
+
         # Confirm profiling files now exist
         assert os.path.exists(pipeline_file) is True
         assert os.path.exists(cpu_util_file) is True
@@ -170,8 +174,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         source = [(np.array([x]),) for x in range(1024)]
         data1 = ds.GeneratorDataset(source, ["gen"])
@@ -185,6 +189,10 @@ class TestMinddataProfilingManager:
 
         for _ in data3:
             pass
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -211,8 +219,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         # In source1 dataset: Number of rows is 3; its values are 0, 1, 2
         def source1():
@@ -237,6 +245,10 @@ class TestMinddataProfilingManager:
             assert i == t[0][0]
 
         assert num_iter == 10
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         # Confirm pipeline is created with EpochCtrl op
         with open(pipeline_file) as f:
@@ -263,8 +275,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         # In source1 dataset: Number of rows is 10; its values are 0, 1, 2, 3, 4, 5 ... 9
         def source1():
@@ -279,6 +291,10 @@ class TestMinddataProfilingManager:
 
         for _ in data1:
             pass
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -316,6 +332,10 @@ class TestMinddataProfilingManager:
 
         ds.config.set_monitor_sampling_interval(interval_origin)
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
+
     def test_profiling_basic_pipeline(self):
         """
         Test with this basic pipeline
@@ -324,8 +344,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         def source1():
             for i in range(8000):
@@ -346,6 +366,10 @@ class TestMinddataProfilingManager:
             num_iter += 1
 
         assert num_iter == 1000
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -371,8 +395,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         # Create this common pipeline
         # Cifar10 -> Map -> Map -> Batch -> Repeat
@@ -393,6 +417,10 @@ class TestMinddataProfilingManager:
             num_iter += 1
 
         assert num_iter == 750
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -420,8 +448,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         source = [(np.array([x]),) for x in range(64)]
         data1 = ds.GeneratorDataset(source, ["data"])
@@ -434,17 +462,30 @@ class TestMinddataProfilingManager:
             num_iter += 1
         assert num_iter == 2
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
+
         # Confirm pipeline file and CPU util file each have 3 ops
         self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
         self.confirm_cpuutil(3, cpu_util_file)
 
         # Test B - Call create_dict_iterator with num_epochs=1
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs=1,
         # then EpochCtrlOp should not be NOT added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 2
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         # Confirm pipeline file and CPU util file each have 2 ops
         self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
@@ -459,8 +500,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         source = [(np.array([x]),) for x in range(64)]
         data2 = ds.GeneratorDataset(source, ["data"])
@@ -473,17 +514,30 @@ class TestMinddataProfilingManager:
             num_iter += 1
         assert num_iter == 4
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
+
         # Confirm pipeline file and CPU util file each have 2 ops
         self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
         self.confirm_cpuutil(2, cpu_util_file)
 
         # Test B - Call create_dict_iterator with num_epochs>1
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs>1,
         # then EpochCtrlOp should be added to the pipeline
         for _ in data2.create_dict_iterator(num_epochs=2):
             num_iter += 1
         assert num_iter == 4
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         # Confirm pipeline file and CPU util file each have 3 ops
         self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
@@ -498,8 +552,8 @@ class TestMinddataProfilingManager:
         file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
         file_id = file_name_map_rank_id[file_name]
 
-        pipeline_file = self._PIPELINE_FILE + "_" + file_id + ".json"
-        cpu_util_file = self._CPU_UTIL_FILE + "_" + file_id + ".json"
+        pipeline_file = self._pipeline_file + "_" + file_id + ".json"
+        cpu_util_file = self._cpu_util_file + "_" + file_id + ".json"
 
         source = [(np.array([x]),) for x in range(64)]
         data2 = ds.GeneratorDataset(source, ["data"])
@@ -511,16 +565,29 @@ class TestMinddataProfilingManager:
             num_iter += 1
         assert num_iter == 4
 
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
+
         # Confirm pipeline file and CPU util file each have 2 ops
         self.confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
         self.confirm_cpuutil(2, cpu_util_file)
 
         # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         data2 = data2.repeat(5)
         num_iter = 0
         for _ in data2.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 20
+
+        # Stop MindData Profiling and save output files to current working directory
+        self.md_profiler.stop()
+        self.md_profiler.save('./')
 
         # Confirm pipeline file and CPU util file each have 3 ops
         self.confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "RepeatOp"], pipeline_file)

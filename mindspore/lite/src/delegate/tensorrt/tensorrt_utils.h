@@ -23,6 +23,7 @@
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "schema/ops_generated.h"
 #include "nnacl/pack.h"
+#include "src/delegate/tensorrt/distribution/distribution_collective.h"
 
 #define kNCHW_N 0
 #define kNCHW_C 1
@@ -34,6 +35,7 @@
 #define kNHWC_C 3
 
 namespace mindspore::lite {
+struct ITensorHelper;
 struct ActivationParams {
   nvinfer1::ActivationType activation_type;
   bool has_alpha;
@@ -82,7 +84,9 @@ nvinfer1::Weights TransposeWeightFP32(const mindspore::MSTensor &ms_tensor, void
 
 nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor);
 
-void SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
+int SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
+
+int SetCudaDevice(int device_id);
 
 Format GetOutputFormat(Format input_format, nvinfer1::Permutation perm);
 
@@ -94,6 +98,9 @@ void PackNHWCToNCHWFp16(const void *src, void *dst, size_t batch, size_t plane, 
 std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format);
 
 nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode);
+
+nvinfer1::ITensor *PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network,
+                                            const ITensorHelper &input_tensor_helper);
 
 template <typename T1, typename T2>
 bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
@@ -111,6 +118,7 @@ bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
 template <typename T>
 nvinfer1::Dims ConvertCudaDims(const std::vector<T> &shape) {
   nvinfer1::Dims dims{};
+  dims.nbDims = -1;
   if (!shape.empty() && shape.size() <= static_cast<size_t>(dims.MAX_DIMS)) {
     dims.nbDims = shape.size();
     for (int i = 0; i < dims.nbDims; i++) {

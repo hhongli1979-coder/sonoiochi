@@ -29,6 +29,7 @@
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
+#include "minddata/dataset/audio/ir/kernels/compute_deltas_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
 #include "minddata/dataset/audio/ir/kernels/db_to_amplitude_ir.h"
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
@@ -47,6 +48,8 @@
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
+#include "minddata/dataset/audio/ir/kernels/spectrogram_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
@@ -157,6 +160,17 @@ PYBIND_REGISTER(
         auto complex_norm = std::make_shared<audio::ComplexNormOperation>(power);
         THROW_IF_ERROR(complex_norm->ValidateParams());
         return complex_norm;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  ComputeDeltasOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::ComputeDeltasOperation, TensorOperation, std::shared_ptr<audio::ComputeDeltasOperation>>(
+      *m, "ComputeDeltasOperation")
+      .def(py::init([](int32_t win_length, BorderType pad_mode) {
+        auto compute_deltas = std::make_shared<audio::ComputeDeltasOperation>(win_length, pad_mode);
+        THROW_IF_ERROR(compute_deltas->ValidateParams());
+        return compute_deltas;
       }));
   }));
 
@@ -382,6 +396,40 @@ PYBIND_REGISTER(
         auto riaa_biquad = std::make_shared<audio::RiaaBiquadOperation>(sample_rate);
         THROW_IF_ERROR(riaa_biquad->ValidateParams());
         return riaa_biquad;
+      }));
+  }));
+
+PYBIND_REGISTER(SlidingWindowCmnOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::SlidingWindowCmnOperation, TensorOperation,
+                                   std::shared_ptr<audio::SlidingWindowCmnOperation>>(*m, "SlidingWindowCmnOperation")
+                    .def(py::init([](int32_t cmn_window, int32_t min_cmn_window, bool center, bool norm_vars) {
+                      auto sliding_window_cmn = std::make_shared<audio::SlidingWindowCmnOperation>(
+                        cmn_window, min_cmn_window, center, norm_vars);
+                      THROW_IF_ERROR(sliding_window_cmn->ValidateParams());
+                      return sliding_window_cmn;
+                    }));
+                }));
+
+PYBIND_REGISTER(WindowType, 0, ([](const py::module *m) {
+                  (void)py::enum_<WindowType>(*m, "WindowType", py::arithmetic())
+                    .value("DE_BARTLETT", WindowType::kBartlett)
+                    .value("DE_BLACKMAN", WindowType::kBlackman)
+                    .value("DE_HAMMING", WindowType::kHamming)
+                    .value("DE_HANN", WindowType::kHann)
+                    .value("DE_KAISER", WindowType::kKaiser)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(
+  SpectrogramOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::SpectrogramOperation, TensorOperation, std::shared_ptr<audio::SpectrogramOperation>>(
+      *m, "SpectrogramOperation")
+      .def(py::init([](int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                       float power, bool normalized, bool center, BorderType pad_mode, bool onesided) {
+        auto spectrogram = std::make_shared<audio::SpectrogramOperation>(n_fft, win_length, hop_length, pad, window,
+                                                                         power, normalized, center, pad_mode, onesided);
+        THROW_IF_ERROR(spectrogram->ValidateParams());
+        return spectrogram;
       }));
   }));
 

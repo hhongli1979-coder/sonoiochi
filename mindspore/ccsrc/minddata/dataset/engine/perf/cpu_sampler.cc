@@ -129,8 +129,8 @@ Status SystemCpuInfo::SampleAndGetCurrPrevStat(SystemStat *current_stat, SystemS
 Status SystemCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << " sys_cpu_util.size: " << sys_cpu_util_.size();
-  CHECK_FAIL_RETURN_UNEXPECTED(start_index < end_index,
-                               "Expected start_index < end_index. Got start_index: " + std::to_string(start_index) +
+  CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
+                               "Expected start_index <= end_index. Got start_index: " + std::to_string(start_index) +
                                  " end_index: " + std::to_string(end_index));
   CHECK_FAIL_RETURN_UNEXPECTED(
     end_index <= sys_cpu_util_.size(),
@@ -144,8 +144,8 @@ Status SystemCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_index, s
 Status SystemCpuInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint8_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << "sys_cpu_util.size: " << sys_cpu_util_.size();
-  CHECK_FAIL_RETURN_UNEXPECTED(start_index < end_index,
-                               "Expected start_index < end_index. Got start_index: " + std::to_string(start_index) +
+  CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
+                               "Expected start_index <= end_index. Got start_index: " + std::to_string(start_index) +
                                  " end_index: " + std::to_string(end_index));
   CHECK_FAIL_RETURN_UNEXPECTED(
     end_index <= sys_cpu_util_.size(),
@@ -226,6 +226,10 @@ Status ProcessCpuInfo::Sample(uint64_t total_time_elapsed) {
 }
 
 Status ThreadCpuInfo::Sample(uint64_t total_time_elapsed) {
+  if (last_sampling_failed_) {
+    // thread is probably terminated
+    return Status::OK();
+  }
   std::ifstream file("/proc/" + std::to_string(pid_) + "/task/" + std::to_string(tid_) + "/stat");
   if (!file.is_open()) {
     MS_LOG(INFO) << "Failed to open /proc/" << pid_ << "/task/" << tid_ << "/stat file";
@@ -279,8 +283,8 @@ Status MDOperatorCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_inde
                                          std::vector<uint16_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << " op_cpu_util_.size: " << op_cpu_util_.size();
-  CHECK_FAIL_RETURN_UNEXPECTED(start_index < end_index,
-                               "Expected start_index < end_index. Got start_index: " + std::to_string(start_index) +
+  CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
+                               "Expected start_index <= end_index. Got start_index: " + std::to_string(start_index) +
                                  " end_index: " + std::to_string(end_index));
   CHECK_FAIL_RETURN_UNEXPECTED(
     end_index <= op_cpu_util_.size(),
@@ -297,8 +301,8 @@ Status MDOperatorCpuInfo::GetUserCpuUtil(uint64_t start_index, uint64_t end_inde
 Status MDOperatorCpuInfo::GetSysCpuUtil(uint64_t start_index, uint64_t end_index, std::vector<uint16_t> *result) const {
   MS_LOG(DEBUG) << "start_index: " << start_index << " end_index: " << end_index
                 << " op_cpu_util_.size: " << op_cpu_util_.size();
-  CHECK_FAIL_RETURN_UNEXPECTED(start_index < end_index,
-                               "Expected start_index < end_index. Got start_index: " + std::to_string(start_index) +
+  CHECK_FAIL_RETURN_UNEXPECTED(start_index <= end_index,
+                               "Expected start_index <= end_index. Got start_index: " + std::to_string(start_index) +
                                  " end_index: " + std::to_string(end_index));
   CHECK_FAIL_RETURN_UNEXPECTED(
     end_index <= op_cpu_util_.size(),
@@ -361,7 +365,7 @@ Status CpuSampler::UpdateTaskList() {
     }
   }
 
-  if (!fetched_all_python_multiprocesses_) {
+  if (!fetched_all_python_multiprocesses_ && tree->IsPython()) {
     py::gil_scoped_acquire gil_acquire;
     py::module ds = py::module::import("mindspore.dataset.engine.datasets");
     py::tuple process_info = ds.attr("_get_operator_process")();
@@ -386,14 +390,10 @@ Status CpuSampler::UpdateTaskList() {
   return Status::OK();
 }
 
-Status CpuSampler::Init(const std::string &dir_path, const std::string &device_id) {
+Status CpuSampler::Init() {
 #if defined(USING_LINUX)
   main_pid_ = syscall(SYS_getpid);
 #endif
-  auto path = Path(dir_path) / Path("minddata_cpu_utilization_" + device_id + ".json");
-  // remove file if it already exists
-  RETURN_IF_NOT_OK(path.Remove());
-  file_path_ = path.ToString();
   for (auto iter = tree->begin(); iter != tree->end(); iter++) {
     auto op_id = iter->id();
     (void)op_info_by_id_.emplace(std::make_pair(op_id, MDOperatorCpuInfo(op_id)));
@@ -406,15 +406,31 @@ Status CpuSampler::Init(const std::string &dir_path, const std::string &device_i
   return Status::OK();
 }
 
-Status CpuSampler::ChangeFileMode() {
-  if (chmod(common::SafeCStr(file_path_), S_IRUSR | S_IWUSR) == -1) {
-    std::string err_str = "Change file mode failed," + file_path_;
+void CpuSampler::Clear() {
+  ts_.clear();
+  tasks_.clear();
+  main_thread_cpu_info_.reset();
+  main_process_cpu_info_.reset();
+  op_info_by_id_.clear();
+  fetched_all_python_multiprocesses_ = false;
+}
+
+Status CpuSampler::ChangeFileMode(const std::string &dir_path, const std::string &rank_id) {
+  Path path = GetFileName(dir_path, rank_id);
+  std::string file_path = path.ToString();
+  if (chmod(common::SafeCStr(file_path), S_IRUSR | S_IWUSR) == -1) {
+    std::string err_str = "Change file mode failed," + file_path;
     return Status(StatusCode::kMDUnexpectedError, err_str);
   }
   return Status::OK();
 }
 
-Status CpuSampler::SaveToFile() {
+Status CpuSampler::SaveToFile(const std::string &dir_path, const std::string &rank_id) {
+  Path path = GetFileName(dir_path, rank_id);
+  // Remove the file if it exists (from prior profiling usage)
+  RETURN_IF_NOT_OK(path.Remove());
+  std::string file_path = path.ToString();
+
   // construct json obj to write to file
   json output;
   output["cpu_processor_num"] = SystemCpuInfo::num_cpu_;
@@ -448,14 +464,12 @@ Status CpuSampler::SaveToFile() {
   output["time_stamp"] = ts_;
 
   // Discard the content of the file when opening.
-  std::ofstream os(file_path_, std::ios::trunc);
+  std::ofstream os(file_path, std::ios::trunc);
   os << output;
   os.close();
 
   return Status::OK();
 }
-
-Status CpuSampler::Analyze() { return Status::OK(); }
 
 Status CpuSampler::GetOpUserCpuUtil(int32_t op_id, uint64_t start_ts, uint64_t end_ts, std::vector<uint16_t> *result) {
   std::lock_guard<std::mutex> guard(lock_);
@@ -507,6 +521,10 @@ Status CpuSampler::GetSystemSysCpuUtil(uint64_t start_ts, uint64_t end_ts, std::
   auto start_index = std::distance(ts_.begin(), lower);
   auto end_index = std::distance(ts_.begin(), upper);
   return sys_cpu_info_.GetSysCpuUtil(start_index, end_index, result);
+}
+
+Path CpuSampler::GetFileName(const std::string &dir_path, const std::string &rank_id) {
+  return Path(dir_path) / Path("minddata_cpu_utilization_" + rank_id + ".json");
 }
 }  // namespace dataset
 }  // namespace mindspore

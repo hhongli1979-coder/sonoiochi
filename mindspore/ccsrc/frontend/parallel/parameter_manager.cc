@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,9 +24,9 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 
+#include "utils/hash_map.h"
 #include "base/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
@@ -374,7 +374,7 @@ void HandleNoUsedParameter(const FuncGraphPtr &root) {
   }
 }
 
-static bool IsFullySplitParameter(const ParameterPtr &param_ptr) {
+bool IsFullySplitParameter(const ParameterPtr &param_ptr, size_t allow_repeat_num) {
   auto tensor_layout = param_ptr->user_data<parallel::TensorLayout>();
   if (tensor_layout == nullptr) {
     return false;
@@ -391,7 +391,7 @@ static bool IsFullySplitParameter(const ParameterPtr &param_ptr) {
     return false;
   }
 
-  if (group_devices.size() == 1) {
+  if (group_devices.size() <= allow_repeat_num) {
     MS_LOG(INFO) << "The parameter: " << param_ptr->name() << " is fully split";
     return true;
   }
@@ -407,7 +407,7 @@ static void InsertFullySplitParamGradAccu(const std::pair<AnfNodePtr, int> &node
     return;
   }
   OperatorAttrs attrs;
-  auto py_instance = CreatOpInstance(attrs, "_VirtualAdd", "grad_accu");
+  auto py_instance = CreateOpInstance(attrs, "_VirtualAdd", "grad_accu");
   auto value_node = NewValueNode(py_instance);
   std::vector<AnfNodePtr> virtual_node_input = {value_node, cnode->input(IntToSize(node_user.second)), accu_parameter};
   auto graph = cnode->func_graph();
@@ -453,6 +453,8 @@ void HandleFullySplitParameters(const FuncGraphPtr &root) {
 
 void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
+  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
+
   for (auto &cloned_parameter_node : root->parameters()) {
     MS_EXCEPTION_IF_NULL(cloned_parameter_node);
     auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
@@ -512,11 +514,20 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
       // from pipeline or grad accumulation
       if (param_name.find(ACCU_GRADS) != std::string::npos) {
         auto slice_shape = cloned_from_parameter->user_data<TensorLayout>()->slice_shape().array();
-        std::shared_ptr<abstract::BaseShape> parallel_shape = std::make_shared<abstract::Shape>(slice_shape);
+        auto opt_shard_group = tensor_layout->opt_shard_group();
+        auto opt_shard_shape = cloned_from_parameter->user_data<TensorLayout>()->opt_shard_slice_shape();
+        std::shared_ptr<abstract::BaseShape> parallel_shape = nullptr;
+        // set opt shard shape if the pipeline sharding is set
+        if (grad_accumulation_shard && !opt_shard_group.empty()) {
+          parallel_shape = std::make_shared<abstract::Shape>(opt_shard_shape);
+        } else {
+          parallel_shape = std::make_shared<abstract::Shape>(slice_shape);
+        }
         MS_EXCEPTION_IF_NULL(parallel_shape);
         cloned_abstract->set_shape(parallel_shape);
         // in opt shard, accu_grad's shape is different from the original param's shape
-        if (ParallelContext::GetInstance()->enable_parallel_optimizer()) {
+        // if the grad_accumulation_shard is enabled, the accu_grads will be a opt-sharded shape
+        if (!grad_accumulation_shard && ParallelContext::GetInstance()->enable_parallel_optimizer()) {
           TensorLayout new_layout = *tensor_layout;
           new_layout.set_opt_shard_group("");
           tensor_layout = std::make_shared<TensorLayout>(new_layout);
@@ -526,6 +537,13 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
       }
       cloned_parameter->set_user_data<TensorLayout>(tensor_layout);
       cloned_parameter_node->set_abstract(cloned_abstract);
+      // copy the fusion tag
+      auto cloned_param_info = cloned_parameter->param_info();
+      MS_EXCEPTION_IF_NULL(cloned_param_info);
+      auto cloned_from_param_info = cloned_from_parameter->param_info();
+      MS_EXCEPTION_IF_NULL(cloned_from_param_info);
+      cloned_param_info->set_comm_fusion(cloned_from_param_info->comm_fusion());
+
       MS_LOG(INFO) << "The parameter: " << cloned_parameter->name()
                    << " is cloned, the be cloned parameter is: " << cloned_from_parameter->name()
                    << ", clone index is:  " << cloned_index;

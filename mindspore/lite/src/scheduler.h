@@ -35,14 +35,11 @@
 
 namespace mindspore::lite {
 constexpr int kDefaultDeviceType = -1;
-const constexpr int kSwitchTrueBranch = 1;
-const constexpr int kSwitchFalseBranch = 2;
 class Scheduler {
  public:
-  Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
-            std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
-            const std::vector<Tensor *> &output_tensors, bool is_train_session, int *is_infershape,
-            bool *is_control_flow, std::map<std::string, TypeId> *executions,
+  Scheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
+            const std::vector<Tensor *> &input_tensors, const std::vector<Tensor *> &output_tensors,
+            bool is_train_session, int *is_infershape, bool *is_control_flow, std::map<std::string, TypeId> *executions,
             std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
       : context_(ctx),
         ms_context_(ms_ctx),
@@ -128,11 +125,12 @@ class Scheduler {
 #endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   int InferSwitchShape(const Model::Node *node);
-  Model::Node *NodeInputIsSwitch(const Model::Node *node);
+  Model::Node *NodeInputIsSwitchType(const Model::Node *node);
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
   int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
+  int RecordControlFlowLinkInfo();
 #endif
 
 #ifndef DELEGATE_CLIP
@@ -141,8 +139,12 @@ class Scheduler {
   int InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernels);
 #endif
 
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool GetEnableGLTexture() { return context_->GetGpuInfo().enable_gl_texture_; }
+#endif
+
  protected:
-  const InnerContext *context_ = nullptr;
+  InnerContext *context_ = nullptr;
   const mindspore::Context *ms_context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;

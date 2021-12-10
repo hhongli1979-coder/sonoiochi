@@ -19,9 +19,9 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <unordered_map>
 #include <algorithm>
 
+#include "utils/hash_map.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/resource.h"
@@ -40,6 +40,7 @@
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/optimizer/recompute.h"
+#include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -523,7 +524,7 @@ OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &) {
   return map;
 }
 
-static std::unordered_map<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
+static mindspore::HashMap<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
 
 void InitOpt(const ResourcePtr &res) {
   if (g_pass_opts.size() == 0) {
@@ -591,6 +592,12 @@ bool OptPassGradEpilogueGroup(const ResourcePtr &res) { return OptPassGroup(res,
 bool AddRecomputationPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   opt::InsertRecomputedNodes(res->func_graph());
+  return true;
+}
+
+bool SliceRecomputeActivationPass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  opt::SliceRecomputedActivationNodes(res->func_graph());
   return true;
 }
 
@@ -734,7 +741,8 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"tuple_transform", OptPassTransformGraphGroup},
                                    {"add_cache_embedding", AddCacheEmbeddingPass},
                                    {"add_recomputation", AddRecomputationPass},
-                                   {"cse_after_recomputation", OptAfterRecomputeGroup}};
+                                   {"cse_after_recomputation", OptAfterRecomputeGroup},
+                                   {"slice_recompute_activation", SliceRecomputeActivationPass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},

@@ -19,11 +19,9 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-NvidiaCommunicationGroup::NvidiaCommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks,
+NvidiaCommunicationGroup::NvidiaCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
                                                    uint32_t global_rank)
-    : CommunicationGroup(name, group_ranks, global_rank) {
-  collective_comm_lib_ptr_ = CollectiveInitializer::instance().collective_handle();
-}
+    : CommunicationGroup(name, group_ranks, global_rank), unique_id_({}), comm_(nullptr) {}
 
 bool NvidiaCommunicationGroup::Initialize(void *root_info) {
   if (initialized_) {
@@ -32,20 +30,11 @@ bool NvidiaCommunicationGroup::Initialize(void *root_info) {
 
   // The unique id is broadcasted by the root rank.
   unique_id_ = *(static_cast<ncclUniqueId *>(root_info));
-
+  uint32_t group_rank = GetGroupRank(global_rank_);
   // Initialize the NCCL communicator while the group created. Pay attention that 'ncclCommInitRank' should be called
   // after GPU device id is set.
-  MS_EXCEPTION_IF_NULL(collective_comm_lib_ptr_);
-  auto comm_init_rank =
-    reinterpret_cast<NCCLCommInitRank>(dlsym(const_cast<void *>(collective_comm_lib_ptr_), "NCCLCommInitRank"));
-  MS_EXCEPTION_IF_NULL(comm_init_rank);
-
-  MS_LOG(INFO) << "Start initializing NCCL communicator for group " << name_;
-  uint32_t group_rank = GetGroupRank(global_rank_);
-  CHECK_NCCL_RET((*comm_init_rank)(&comm_, SizeToInt(size_), unique_id_, UintToInt(group_rank)),
-                 "Initializing NCCL communicator failed.");
-  MS_LOG(INFO) << "NCCL communicator for group " << name_ << " is successfully initialized.";
-
+  CHECK_RET(ncclCommInitRank(&comm_, static_cast<int>(size_), unique_id_, static_cast<int>(group_rank)), ncclSuccess,
+            "Initializing NCCL communicator failed.");
   initialized_ = true;
   return true;
 }
@@ -55,28 +44,25 @@ bool NvidiaCommunicationGroup::Finalize() {
     return false;
   }
 
-  MS_EXCEPTION_IF_NULL(collective_comm_lib_ptr_);
-  auto comm_abort =
-    reinterpret_cast<NCCLCommAbort>(dlsym(const_cast<void *>(collective_comm_lib_ptr_), "NCCLCommAbort"));
-  MS_EXCEPTION_IF_NULL(comm_abort);
-  auto comm_destroy =
-    reinterpret_cast<NCCLCommDestroy>(dlsym(const_cast<void *>(collective_comm_lib_ptr_), "NCCLCommDestroy"));
-  MS_EXCEPTION_IF_NULL(comm_destroy);
-
-  CHECK_NCCL_RET((*comm_abort)(comm_), "Failed to abort NCCL communicator.");
-  CHECK_NCCL_RET((*comm_destroy)(comm_), "Failed to destroy NCCL communicator.");
+  // Finalize could be called after any exception is thrown. So we use 'ncclCommAbort' instead of 'ncclCommDestroy'
+  // because 'ncclCommAbort' will abort any uncompleted operations before destroying the communicator, e.g.,
+  // ncclAllReduce.
+  CHECK_RET(ncclCommAbort(comm_), ncclSuccess, "Failed to abort NCCL communicator.");
+  CHECK_RET(ncclCommDestroy(comm_), ncclSuccess, "Failed to destroy NCCL communicator.");
   initialized_ = false;
   return true;
 }
 
-void *NvidiaCommunicationGroup::GenerateRootInfo() {
-  MS_EXCEPTION_IF_NULL(collective_comm_lib_ptr_);
-  auto nccl_id_funcptr =
-    reinterpret_cast<NcclUniqueId>(dlsym(const_cast<void *>(collective_comm_lib_ptr_), "nccl_unique_id"));
-  MS_EXCEPTION_IF_NULL(nccl_id_funcptr);
-  unique_id_ = (*nccl_id_funcptr)();
+void *NvidiaCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
+  *root_info_size = sizeof(unique_id_);
+  uint32_t group_rank = GetGroupRank(global_rank_);
+  if (group_rank == 0) {
+    CHECK_RET(ncclGetUniqueId(&unique_id_), ncclSuccess, "Failed to get NCCL unique id.");
+  }
   return &unique_id_;
 }
+
+const ncclComm_t &NvidiaCommunicationGroup::nccl_communicator() const { return comm_; }
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

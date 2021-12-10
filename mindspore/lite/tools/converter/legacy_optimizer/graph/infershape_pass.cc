@@ -17,7 +17,6 @@
 #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
 #include <vector>
 #include <deque>
-#include <set>
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
@@ -33,8 +32,6 @@
 #include "nnacl/op_base.h"
 
 using mindspore::converter::kFmkTypeTf;
-namespace mindspore {
-namespace lite {
 namespace {
 constexpr int DEFAULT_DIM_VALUE = -1;
 constexpr size_t kInitialSize = 1024;
@@ -44,8 +41,11 @@ constexpr int kSwitchInputMinSize = 3;
 constexpr int kTypeIndex = 0;
 constexpr int kElementShapeIndex = 1;
 constexpr int kFirstElementShapeIndex = 2;
-constexpr int kTensorListDatasize = 3;
-
+constexpr int kTensorListDataSize = 3;
+}  // namespace
+namespace mindspore {
+namespace lite {
+namespace {
 void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *output_tensors) {
   if (input_tensors == nullptr) {
     return;
@@ -92,19 +92,19 @@ void ConvertTensorList(const MetaGraphT *graph, uint32_t index, bool *convert_su
     int *data = reinterpret_cast<int *>(tensorT->data.data());
     type = TypeId(data[kTypeIndex]);
     auto basic_data_size = tensorT->data.size() / sizeof(int);
-    if (basic_data_size < static_cast<size_t>(kTensorListDatasize)) {
+    if (basic_data_size < static_cast<size_t>(kTensorListDataSize)) {
       MS_LOG(ERROR) << "tensorlist data length illegal, which should be at least 3, now is " << basic_data_size;
       *convert_succ = false;
       return;
     }
-    if (data[kElementShapeIndex] < 0 || INT_ADD_OVERFLOW(data[kElementShapeIndex], kTensorListDatasize)) {
+    if (data[kElementShapeIndex] < 0 || INT_ADD_OVERFLOW(data[kElementShapeIndex], kTensorListDataSize)) {
       MS_LOG(ERROR) << "int add overflow.";
       *convert_succ = false;
       return;
     }
-    if (static_cast<size_t>((data[kElementShapeIndex] + kTensorListDatasize)) > basic_data_size) {
+    if (static_cast<size_t>((data[kElementShapeIndex] + kTensorListDataSize)) > basic_data_size) {
       MS_LOG(ERROR) << "tensorlist data length illegal. current tensorlist data length should be at least "
-                    << (data[kElementShapeIndex] + kTensorListDatasize) << ", but now is " << basic_data_size;
+                    << (data[kElementShapeIndex] + kTensorListDataSize) << ", but now is " << basic_data_size;
       *convert_succ = false;
       return;
     }
@@ -300,9 +300,8 @@ void PrintTensorShape(const std::vector<Tensor *> &input_tensors, const std::vec
 }
 #endif
 
-int SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors, std::vector<InferTensor> *tensors,
-                size_t i, uint32_t infer_node_index) {
-  auto &node = graph->nodes.at(infer_node_index);
+int SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors,
+                const std::unique_ptr<mindspore::schema::CNodeT> &node, std::vector<InferTensor> *tensors, size_t i) {
   auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
   output_tensor->format = static_cast<schema::Format>(output_tensors[i]->format());
   output_tensor->dataType = output_tensors[i]->data_type();
@@ -312,7 +311,7 @@ int SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors, 
     if (!tensor_list->tensors().empty()) {
       tensor_shape_dims = static_cast<int>(tensor_list->tensors().front()->shape().size());
     }
-    MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW((tensor_shape_dims + kTensorListDatasize), static_cast<int>(sizeof(int))),
+    MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW((tensor_shape_dims + kTensorListDataSize), static_cast<int>(sizeof(int))),
                        RET_ERROR, "int mul overflow");
     if (tensor_list->tensors_data_type() == kTypeUnknown) {
       if (!tensor_list->tensors().empty()) {
@@ -347,6 +346,21 @@ int SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors, 
     return RET_OK;
   }
   tensors->at(node->outputIndex[i]).is_inferred_ = true;
+  return RET_OK;
+}
+
+int CopyOutputShapeToTensorT(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors,
+                             const std::unique_ptr<mindspore::schema::CNodeT> &node,
+                             std::vector<InferTensor> *tensors) {
+  for (uint32_t i = 0; i < output_tensors.size(); i++) {
+    auto output_dims = output_tensors[i]->shape();
+    auto &output_tensorT = graph->allTensors.at(node->outputIndex[i]);
+    output_tensorT->dims.swap(output_dims);
+    if (SetDataType(graph, output_tensors, node, tensors, i) != RET_OK) {
+      MS_LOG(ERROR) << "SetDataType failed.";
+      return RET_ERROR;
+    }
+  }
   return RET_OK;
 }
 
@@ -397,7 +411,29 @@ void InferShapePass::RestoreSubGraphInput(const CNodeT *partial_node, MetaGraphT
   }
 }
 
-int InferShapePass::InferPartialNode(const CNodeT *partial_node, MetaGraphT *graph) {
+int InferShapePass::SetNonTailCallOutputShape(const std::unique_ptr<CNodeT> &call_node, const CNodeT *partial_node,
+                                              MetaGraphT *graph) {
+  auto subgraph_index = PartialGraphIndex(partial_node);
+  auto &subgraph = graph->subGraph.at(subgraph_index);
+  size_t call_node_output_size = call_node->outputIndex.size();
+  size_t subgraph_output_size = subgraph->outputIndices.size();
+  if (subgraph_output_size != call_node_output_size) {
+    MS_LOG(ERROR) << "call node output size: " << call_node_output_size
+                  << " is same as corresponding subgraph output size: " << subgraph_output_size;
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < subgraph_output_size; ++i) {
+    auto &subgraph_output_tensor = graph->allTensors.at(subgraph->outputIndices[i]);
+    auto &call_output_tensor = graph->allTensors.at(call_node->outputIndex[i]);
+    call_output_tensor->format = subgraph_output_tensor->format;
+    call_output_tensor->dims = subgraph_output_tensor->dims;
+    call_output_tensor->dataType = subgraph_output_tensor->dataType;
+  }
+  return RET_OK;
+}
+
+int InferShapePass::InferPartialNode(const bool &is_tail_call, const std::unique_ptr<CNodeT> &call_node,
+                                     const CNodeT *partial_node, MetaGraphT *graph) {
   int64_t subgraph_index = PartialGraphIndex(partial_node);
   int ret = CopyPartialShapeToSubGraph(partial_node, graph);
   if (ret != RET_OK) {
@@ -412,6 +448,14 @@ int InferShapePass::InferPartialNode(const CNodeT *partial_node, MetaGraphT *gra
   }
 
   RestoreSubGraphInput(partial_node, graph);
+
+  if (!is_tail_call) {
+    ret = SetNonTailCallOutputShape(call_node, partial_node, graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "SetNonTailCallOutputShape failed.";
+      return ret;
+    }
+  }
   return ret;
 }
 
@@ -441,43 +485,44 @@ void InferShapePass::InitInferTensor(MetaGraphT *graph) {
   }
 }
 
-int InferShapePass::InferSwitchNode(const std::unique_ptr<CNodeT> &switch_node, MetaGraphT *graph) {
-  if (switch_node->inputIndex.size() < kSwitchInputMinSize) {
-    MS_LOG(ERROR) << "switch node input size: " << switch_node->inputIndex.size() << " is less than three.";
+int InferShapePass::InferSwitchOrSwitchLayerNode(const bool &is_tail_call, const std::unique_ptr<CNodeT> &call_node,
+                                                 const std::unique_ptr<CNodeT> &aim_node, MetaGraphT *graph) {
+  if (aim_node->inputIndex.size() < kSwitchInputMinSize) {
+    MS_LOG(ERROR) << "switch or switch_layer node input size: " << aim_node->inputIndex.size() << " is less than 3.";
     return RET_PARAM_INVALID;
   }
 
-  static std::set<CNodeT *> partial_cnode_inferred{};
-  std::deque<CNodeT *> to_process{};
-  auto true_branch_output_index = switch_node->inputIndex.at(kSwitchTrueIndex);
-  auto false_branch_output_index = switch_node->inputIndex.at(kSwitchFalseIndex);
-  for (auto &node : graph->nodes) {
-    if (node->primitive->value.type != PrimitiveType_PartialFusion) {
-      continue;
-    }
-    if (IsContain(node->outputIndex, true_branch_output_index) &&
-        partial_cnode_inferred.find(node.get()) == partial_cnode_inferred.end()) {
-      to_process.push_back(node.get());
-      partial_cnode_inferred.insert(node.get());
-      break;
+  size_t aim_node_input_size = aim_node->inputIndex.size();
+  std::vector<uint32_t> all_partial_index{};
+  for (size_t i = 1; i < aim_node_input_size; ++i) {
+    all_partial_index.push_back(aim_node->inputIndex.at(i));
+  }
+
+  std::vector<CNodeT *> all_partial_nodes{};
+  for (auto &partial_index : all_partial_index) {
+    for (auto &node : graph->nodes) {
+      if (node->primitive->value.type != PrimitiveType_PartialFusion) {
+        continue;
+      }
+      if (IsContain(node->outputIndex, partial_index)) {
+        all_partial_nodes.push_back(node.get());
+        break;
+      }
     }
   }
-  for (auto &node : graph->nodes) {
-    if (node->primitive->value.type != PrimitiveType_PartialFusion) {
-      continue;
-    }
-    if (IsContain(node->outputIndex, false_branch_output_index) &&
-        partial_cnode_inferred.find(node.get()) == partial_cnode_inferred.end()) {
-      to_process.push_back(node.get());
-      partial_cnode_inferred.insert(node.get());
-      break;
+
+  std::deque<CNodeT *> to_process{};
+  for (auto &partial_node : all_partial_nodes) {
+    if (partial_cnode_inferred_.find(partial_node) == partial_cnode_inferred_.end()) {
+      to_process.push_back(partial_node);
+      partial_cnode_inferred_.insert(partial_node);
     }
   }
 
   while (!to_process.empty()) {
     auto node = to_process.front();
     to_process.pop_front();
-    int ret = InferPartialNode(node, graph);
+    int ret = InferPartialNode(is_tail_call, call_node, node, graph);
     if (ret != RET_OK) {
       MS_LOG(WARNING) << "not support partial infer.";
       return ret;
@@ -493,32 +538,21 @@ int InferShapePass::InferCallNode(const std::unique_ptr<CNodeT> &call_node, Meta
     return RET_PARAM_INVALID;
   }
   auto call_first_input_index = call_node->inputIndex.front();
-  bool find_partial = false;
-  bool find_switch = false;
+  bool is_tail_call = call_node->primitive->value.AsCall()->is_tail_call;
   for (auto &node : graph->nodes) {
-    if (IsContain(node->outputIndex, call_first_input_index) &&
-        node->primitive->value.type == PrimitiveType_PartialFusion) {
-      find_partial = true;
-      int ret = InferPartialNode(node.get(), graph);
-      if (ret != RET_OK) {
-        MS_LOG(WARNING) << "not support partial infer.";
-        return ret;
-      }
-      break;
+    if (!IsContain(node->outputIndex, call_first_input_index)) {
+      continue;
     }
-    if (IsContain(node->outputIndex, call_first_input_index) && node->primitive->value.type == PrimitiveType_Switch) {
-      find_switch = true;
-      int ret = InferSwitchNode(node, graph);
-      if (ret != RET_OK) {
-        MS_LOG(WARNING) << "not support partial infer.";
-        return ret;
-      }
-      break;
+    switch (node->primitive->value.type) {
+      case PrimitiveType_PartialFusion:
+        return InferPartialNode(is_tail_call, call_node, node.get(), graph);
+      case PrimitiveType_Switch:
+      case PrimitiveType_SwitchLayer:
+        return InferSwitchOrSwitchLayerNode(is_tail_call, call_node, node, graph);
+      default:
+        MS_LOG(ERROR) << "not able to call partial or call switch.";
+        return RET_ERROR;
     }
-  }
-  if (!find_partial && !find_switch) {
-    MS_LOG(ERROR) << "not able to call partial or call switch.";
-    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -538,6 +572,7 @@ int InferShapePass::InferSubgraph(const int64_t &subgraph_index, MetaGraphT *gra
   while (!infer_node_indexes.empty()) {
     auto infer_node_index = infer_node_indexes.front();
     auto &node = graph->nodes.at(infer_node_index);
+    infer_node_indexes.erase(infer_node_indexes.begin());
     auto node_type = node->primitive->value.type;
     if (node_type == PrimitiveType_Call) {
       ret = InferCallNode(node, graph);
@@ -547,7 +582,6 @@ int InferShapePass::InferSubgraph(const int64_t &subgraph_index, MetaGraphT *gra
       }
     }
 
-    infer_node_indexes.erase(infer_node_indexes.begin());
     auto input_tensors = ConvertTensorToLiteTensor(graph, node->inputIndex);
     auto output_tensors = ConvertTensorToLiteTensor(graph, node->outputIndex);
     if (output_tensors.empty() || output_tensors.size() != node->outputIndex.size() || input_tensors.empty() ||
@@ -562,17 +596,11 @@ int InferShapePass::InferSubgraph(const int64_t &subgraph_index, MetaGraphT *gra
 #ifdef Debug
       PrintTensorShape(input_tensors, output_tensors);
 #endif
-      // copy output shape to tensorT
-      for (uint32_t i = 0; i < output_tensors.size(); i++) {
-        auto output_dims = output_tensors[i]->shape();
-        auto &output_tensorT = graph->allTensors.at(node->outputIndex[i]);
-        output_tensorT->dims.swap(output_dims);
-        ret = SetDataType(graph, output_tensors, &tensors_, i, infer_node_index);
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << "SetDataType failed: " << ret;
-          FreeTensors(&input_tensors, &output_tensors);
-          return RET_INFER_ERR;
-        }
+      ret = CopyOutputShapeToTensorT(graph, output_tensors, node, &tensors_);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "SetDataType failed: " << ret;
+        FreeTensors(&input_tensors, &output_tensors);
+        return RET_INFER_ERR;
       }
     } else {
       MS_LOG(WARNING) << "InferShape failed, name: " << node->name

@@ -33,10 +33,17 @@ DbgServices &DbgServices::operator=(const DbgServices &other) {
   return *this;
 }
 
+#if !defined(__APPLE__)
 DbgServices::~DbgServices() noexcept {
   MS_LOG(INFO) << "cpp DbgServices object is deleted";
   debug_services_ = nullptr;
 }
+#else
+DbgServices::~DbgServices() {
+  MS_LOG(INFO) << "cpp DbgServices object is deleted";
+  debug_services_ = nullptr;
+}
+#endif
 
 std::string DbgServices::GetVersion() const {
   MS_LOG(INFO) << "get version is called";
@@ -165,7 +172,7 @@ int32_t DbgServices::RemoveWatchpoint(unsigned int id) {
   return 0;
 }
 
-std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iteration) {
+std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iteration, bool error_on_no_value) {
   MS_EXCEPTION_IF_NULL(debug_services_);
   MS_LOG(INFO) << "cpp DbgServices CheckWatchpoint iteration " << iteration;
 
@@ -183,10 +190,11 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
 
   const bool init_dbg_suspend = (iteration == UINT_MAX);
 
-  tensor_list = debug_services_->ReadNeededDumpedTensors(iteration, &file_paths);
+  tensor_list = debug_services_->ReadNeededDumpedTensors(iteration, &file_paths, error_on_no_value);
 
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                    file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id);
+                                    file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
+                                    error_on_no_value);
 
   std::vector<watchpoint_hit_t> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
@@ -335,7 +343,7 @@ std::vector<TensorStatData> DbgServices::ReadTensorsStat(const std::vector<tenso
       AddTensorStatInfo(tensor_statistics, &tensors_read_stat);
       continue;
     }
-    DebugServices::TensorStat tensor_statistics = debug_services_->GetTensorStatistics(result);
+    DebugServices::TensorStat tensor_statistics = DebugServices::GetTensorStatistics(result);
     AddTensorStatInfo(tensor_statistics, &tensors_read_stat);
   }
 

@@ -19,11 +19,10 @@ import numpy as np
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from .. import operations as P
-
-# count_nonzero
 
 
 @constexpr
@@ -103,8 +102,6 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     nonzero_num = cast(reduce_sum(nonzero_val, axis), dtype)
 
     return nonzero_num
-
-# tensor dot
 
 
 @constexpr
@@ -207,7 +204,7 @@ def _validate_axes(x1_shape, x2_shape, axes, prim_name=None):
     for i in range(len(axes[0])):  # sizes already validated
         if x1_shape[axes[0][i]] != x2_shape[axes[1][i]]:
             invalid_a = True
-        if x1_shape[axes[0][i]] != x2_shape[axes[1][len(axes[0])-1-i]]:
+        if x1_shape[axes[0][i]] != x2_shape[axes[1][len(axes[0]) - 1 - i]]:
             invalid_b = True
     if invalid_a and invalid_b:
         raise ValueError(f"{msg_prefix} 'i' should exist such that 'x1_shape[axes[0][i]]' is equal to "
@@ -232,7 +229,7 @@ def _calc_new_shape(shape, axes, position=0):
     return new_shape, transpose_perm, free_dims
 
 
-def tensor_dot(x1, x2, axes, prim_name='tensor_dot'):
+def tensor_dot(x1, x2, axes):
     """
     Computation of Tensor contraction on arbitrary axes between tensors `a` and `b`.
 
@@ -254,7 +251,6 @@ def tensor_dot(x1, x2, axes, prim_name='tensor_dot'):
             tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
             automatically picks up last N dims from `a` input shape and first N dims from `b` input shape in order
             as axes for each respectively.
-        prim_name (str): The name of primitive. Default: 'tensor_dot'.
 
     Inputs:
         - **x1** (Tensor) - First tensor in tensor_dot with datatype float16 or float32
@@ -293,11 +289,11 @@ def tensor_dot(x1, x2, axes, prim_name='tensor_dot'):
     x2_shape = shape_op(x2)
     x1_type = F.dtype(x1)
     x2_type = F.dtype(x2)
-    axes = _check_axes(axes, prim_name)
-    _typecheck_input(x1_type, x2_type, prim_name)
+    axes = _check_axes(axes, 'tensor_dot')
+    _typecheck_input(x1_type, x2_type, 'tensor_dot')
     # input compatibility check & axes format update
-    axes = _axes_int_check(x1_shape, x2_shape, axes, prim_name)
-    _validate_axes(x1_shape, x2_shape, axes, prim_name)
+    axes = _axes_int_check(x1_shape, x2_shape, axes, 'tensor_dot')
+    _validate_axes(x1_shape, x2_shape, axes, 'tensor_dot')
     x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
     x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs
@@ -339,7 +335,7 @@ def _get_transpose_shape(x2_shape):
     return x2_shape_transpose
 
 
-def dot(x1, x2, prim_name=None):
+def dot(x1, x2):
     """
     Computation a dot product between samples in two tensors.
 
@@ -348,7 +344,6 @@ def dot(x1, x2, prim_name=None):
             The rank must be greater than or equal to 2.
         x2 (Tensor): Second tensor in Dot op with datatype float16 or float32,
             The rank must be greater than or equal to 2.
-        prim_name (Union[str, None]): The name of primitive. Default: None.
 
     Inputs:
         - **x1** (Tensor) - First tensor in Dot op with datatype float16 or float32
@@ -421,8 +416,8 @@ def dot(x1, x2, prim_name=None):
     x2_shape = shape_op(x2)
     x1_type = F.dtype(x1)
     x2_type = F.dtype(x2)
-    _typecheck_input_dot(x1_type, x2_type, prim_name)
-    _check_invalid_input(x1_shape, x2_shape, prim_name)
+    _typecheck_input_dot(x1_type, x2_type, 'dot')
+    _check_invalid_input(x1_shape, x2_shape, 'dot')
 
     if len(x1_shape) > 2 or len(x2_shape) > 2:
         x2_shape_transpose = _get_transpose_shape(x2_shape)
@@ -548,27 +543,25 @@ def _get_output_shape(batch_size, x1_ret, x2_ret):
     return output_shape
 
 
-def batch_dot(x1, x2, axes=None, prim_name=None):
+def batch_dot(x1, x2, axes=None):
     """
     Computation of batch dot product between samples in two tensors containing batch dims.
 
     .. math::
         output = x1[batch, :] * x2[batch, :]
 
-    Inputs:
-        - **x1** (Tensor) - First tensor in Batch Dot op with datatype float32 and the rank of `x1` must be greater
+    Args:
+        x1 (Tensor): First tensor in Batch Dot op with datatype float32 and the rank of `x1` must be greater
           than or equal to 2.
-        - **x2** (Tensor) - Second tensor in Batch Dot op with datatype float32. The datatype of `x2` should
+        x2 (Tensor): Second tensor in Batch Dot op with datatype float32. The datatype of `x2` should
           be same as `x1` and the rank of `x2` must be greater than or equal to 2.
-        - **axes** (Union[int, tuple(int), list(int)]) - Single value or tuple/list of length 2 with dimensions
+        axes (Union[int, tuple(int), list(int)]): Single value or tuple/list of length 2 with dimensions
           specified for `a` and `b` each. If single value `N` passed, automatically picks up last N dims from
           `a` input shape and last N dimensions from `b` input shape in order as axes for each respectively.
           Default: None.
-        - **prim_name** (Union[str, None]) - The name of primitive.
-          Default: None.
 
     Outputs:
-        Tensor, batch dot product of `x1` and `x2`.For example: The Shape of output
+        Tensor, batch dot product of `x1` and `x2`. For example: The Shape of output
         for input `x1` shapes (batch, d1, axes, d2) and `x2` shapes (batch, d3, axes, d4) is (batch, d1, d2, d3, d4),
         where d1 and d2 means any number.
 
@@ -630,11 +623,11 @@ def batch_dot(x1, x2, axes=None, prim_name=None):
     x1_type = F.dtype(x1)
     x2_type = F.dtype(x2)
 
-    x1_batch_size, x2_batch_size = _get_batch_size(x1_shape, x2_shape, prim_name)
+    x1_batch_size, x2_batch_size = _get_batch_size(x1_shape, x2_shape, 'batch_dot')
 
-    _typecheck_input_batch_dot(x1_type, x2_type, prim_name)
-    _check_batch_size(x1_batch_size, x2_batch_size, prim_name)
-    axes = _check_axes_for_batch_dot(x1_shape, x2_shape, axes, prim_name)
+    _typecheck_input_batch_dot(x1_type, x2_type, 'batch_dot')
+    _check_batch_size(x1_batch_size, x2_batch_size, 'batch_dot')
+    axes = _check_axes_for_batch_dot(x1_shape, x2_shape, axes, 'batch_dot')
 
     if x1_dim_num == 2:
         x1 = F.expand_dims(x1, 1)
@@ -751,7 +744,7 @@ def _broadcast_to(x, shape_cur, shape_to, ndim_to):
     return F.tile(x, size)
 
 
-def matmul(x1, x2, dtype=None, prim_name=None):
+def matmul(x1, x2, dtype=None):
     """
     Returns the matrix product of two arrays.
 
@@ -770,8 +763,6 @@ def matmul(x1, x2, dtype=None, prim_name=None):
           And the shape of x1 and x2 could be broadcast.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
-        prim_name (Union[str, None]): The name of primitive.
-            Default: None.
 
     Returns:
         Tensor or scalar, the matrix product of the inputs. This is a scalar only
@@ -818,7 +809,7 @@ def matmul(x1, x2, dtype=None, prim_name=None):
     ndim1_orig, ndim2_orig = F.rank(x1), F.rank(x2)
     shape1_orig, shape2_orig = F.shape(x1), F.shape(x2)
     transpose_b = ndim2_orig == 1
-    shape_backbone = _check_matmul_shapes(shape1_orig, shape2_orig, prim_name)
+    shape_backbone = _check_matmul_shapes(shape1_orig, shape2_orig, 'matmul')
     # infers the shape of the output
     shape_out = shape_backbone + _infer_shape_rem(shape1_orig, shape2_orig,
                                                   ndim1_orig, ndim2_orig, transpose_b)
@@ -842,3 +833,71 @@ def matmul(x1, x2, dtype=None, prim_name=None):
     if dtype is not None:
         res = res.astype(dtype)
     return F.reshape(res, shape_out)
+
+
+@constexpr
+def _create_cummin_perm(axis, x_shape):
+    """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
+    len_axis = len(x_shape)
+    if not isinstance(axis, int):
+        raise TypeError(f"The date type of 'axis' should be Int, but got {axis}.")
+    if axis < -len_axis or axis > len_axis:
+        raise ValueError(f"The value of axis should be in [{-len_axis}, {len_axis}], but got {axis}.")
+    prem = [i for i in range(len_axis)]
+    if axis < 0:
+        axis = axis + len_axis
+    prem[0], prem[axis] = axis, 0
+    prem = tuple(prem)
+    return prem
+
+
+def cummin(x, axis):
+    r"""
+    Computation of the cumulative minimum of elements of 'x' in the dimension axis,
+    and the index location of each maximum value found in the dimension 'axis'.
+
+    It returns the cumulative minimum of elements and the index.
+
+    ..math::
+
+        y{i} = min(x{1}, x{2}, ... , x{i})
+
+    Args:
+        x (Tensor): The input tensor, rank of `input_x` > 0.
+        axis (Int): The dimension to do the operation, The axis is in the range from -len(`input_x`.shape)
+          to len(`input_x`.shape) - 1. When it's in the range from 0 to len(`input_x`.shape) - 1, it means starting
+          from the first dimension and counting forwards, When it's less than 0, it means we're counting backwards
+          from the last dimension. for example, -1 means the last dimension.
+
+    Outputs:
+        - **output** (Tensor) - The output tensor of the cumulative minimum of elements.
+        - **indices** (Tensor) - The result tensor of the index of each minimum value been found.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If 'axis' is not a int.
+        ValueError:If 'axis' is out the range of [-len(`input_x`.shape) to len(`input_x`.shape) - 1]
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> a = Tensor([-0.2284, -0.6628,  0.0975,  0.2680, -1.3298, -0.4220], mindspore.float32)
+        >>> output = ops.cummin(a, axis=0)
+        >>> print(output[0])
+        [-0.2284 -0.6628 -0.6628 -0.6628 -1.3298 -1.3298]
+        >>> print(output[1])
+        [0 1 1 1 4 4]
+    """
+    cummin_op = inner.Cummin(axis=0)
+    if axis == 0:
+        out1, out2 = cummin_op(x)
+    else:
+        transpose = P.Transpose()
+        x_shape = P.Shape()(x)
+        prem = _create_cummin_perm(axis, x_shape)
+        x = transpose(x, prem)
+        out1, out2 = cummin_op(x)
+        out1 = transpose(out1, prem)
+        out2 = transpose(out2, prem)
+    return [out1, out2]

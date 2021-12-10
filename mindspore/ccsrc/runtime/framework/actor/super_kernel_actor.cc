@@ -48,32 +48,59 @@ void SuperKernelActor::Init() {
   }
 }
 
+size_t SuperKernelActor::FetchInputNodePosition(const AnfNodePtr &intput_node) {
+  MS_EXCEPTION_IF_NULL(intput_node);
+  MS_EXCEPTION_IF_NULL(graph_);
+
+  auto &input_nodes = graph_->input_nodes();
+  const auto &iter = find(input_nodes.begin(), input_nodes.end(), intput_node);
+  if (iter == input_nodes.end()) {
+    MS_LOG(EXCEPTION) << "Invalid input node:" << intput_node->fullname_with_scope();
+  }
+  return iter - input_nodes.begin();
+}
+
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name() << ") launches graph: " << graph_->graph_id();
-  if (!CheckInputData(context)) {
-    std::string error_info = "Check the input data invalid, graph id: " + graph_->graph_id();
+  MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name()
+               << ") launches graph: " << std::to_string(graph_->graph_id());
+  if (!CopyInputData(context)) {
+    std::string error_info = "Copy the input data failed, graph id: " + std::to_string(graph_->graph_id());
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
   try {
     auto ret = device_contexts_[0]->LaunchGraph(graph_);
     if (!ret) {
-      std::string error_info = "Launch graph failed, graph id: " + graph_->graph_id();
+      std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
-    std::string error_info = "Launch graph exception, graph id: " + graph_->graph_id();
+    std::string error_info = "Launch graph exception, graph id: " + std::to_string(graph_->graph_id());
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
+
+  for (auto item : ref_node_addr_map_) {
+    MS_EXCEPTION_IF_NULL(item.first);
+    MS_EXCEPTION_IF_NULL(item.second);
+    auto formal_param_addr = AnfAlgo::GetMutableOutputAddr(item.first, 0, false);
+    MS_EXCEPTION_IF_NULL(formal_param_addr);
+    MS_LOG(INFO) << "The input ref_node: " << item.first->DebugString()
+                 << " need copy back, from address: " << formal_param_addr->GetPtr()
+                 << " to address: " << item.second->GetPtr() << ".";
+    if (!Copy(item.second, formal_param_addr.get())) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
+    }
+  }
+  ref_node_addr_map_.clear();
 
   PostRun(context);
 }
 
-bool SuperKernelActor::CheckInputData(const OpContext<DeviceTensor> *context) {
+bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
   const auto &data_iter = input_op_datas_.find(context->sequential_num_);
@@ -82,20 +109,55 @@ bool SuperKernelActor::CheckInputData(const OpContext<DeviceTensor> *context) {
   }
 
   auto &input_nodes = graph_->input_nodes();
+  // Copy input data.
   for (auto &input_data : data_iter->second) {
     MS_EXCEPTION_IF_NULL(input_data);
     if (IntToSize(input_data->index_) >= input_nodes.size()) {
-      MS_LOG(ERROR) << "The input index:" << input_data->index_ << "is out of range:" << input_nodes.size();
+      MS_LOG(ERROR) << "The input index:" << input_data->index_ << "is out of range:" << input_nodes.size() << ".";
       return false;
     }
     auto input_node = input_nodes[input_data->index_];
+    MS_EXCEPTION_IF_NULL(input_node);
     auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
+    auto &input_device_tensor = input_data->data_;
+    MS_EXCEPTION_IF_NULL(input_device_tensor);
+    if (input_device_tensor->GetPtr() == device_address->GetPtr()) {
+      continue;
+    }
 
-    MS_EXCEPTION_IF_NULL(input_data->data_);
-    if (input_data->data_->GetPtr() != device_address->GetPtr()) {
-      MS_LOG(ERROR) << "The input data address:" << input_data->data_->GetPtr()
-                    << " is not equal to the graph node address:" << device_address->GetPtr();
+    MS_LOG(INFO) << "The input data of node:" << input_node->DebugString()
+                 << " need copy from address:" << input_device_tensor->GetPtr()
+                 << ", type:" << input_device_tensor->DeviceType() << " to address:" << device_address->GetPtr()
+                 << ", type:" << device_address->DeviceType() << ".";
+    if (!Copy(device_address.get(), input_device_tensor)) {
+      MS_LOG(ERROR) << "Copy data failed.";
+      return false;
+    }
+    if (HasAbstractRef(input_node) && ref_node_addr_map_.count(input_node) == 0) {
+      ref_node_addr_map_[input_node] = input_device_tensor;
+    }
+  }
+
+  // Check device tensor store.
+  for (auto &device_tensor_store_key : device_tensor_store_keys_) {
+    auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
+                                                                      device_contexts_[0]->GetDeviceAddressType());
+    MS_EXCEPTION_IF_NULL(input_device_tensor);
+    if (device_tensor_store_key.first >= input_nodes.size()) {
+      MS_LOG(ERROR) << "The input index:" << device_tensor_store_key.first << "is out of range:" << input_nodes.size();
+      return false;
+    }
+    auto input_node = input_nodes[device_tensor_store_key.first];
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (input_device_tensor->GetPtr() != device_address->GetPtr()) {
+      MS_LOG(ERROR) << "The input data of node:" << input_node->DebugString()
+                    << " device address:" << input_device_tensor->GetPtr()
+                    << ", type:" << input_device_tensor->DeviceType()
+                    << " is not equal to the graph node device address:" << device_address->GetPtr()
+                    << ", type:" << device_address->DeviceType() << ".";
       return false;
     }
   }

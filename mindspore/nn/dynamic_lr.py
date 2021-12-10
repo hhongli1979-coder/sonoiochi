@@ -22,16 +22,17 @@ def piecewise_constant_lr(milestone, learning_rates):
     r"""
     Get piecewise constant learning rate.
 
-    Calculate learning rate by given `milestone` and `learning_rates`. Let the value of `milestone` be
-    :math:`(M_1, M_2, ..., M_N)` and the value of `learning_rates` be :math:`(x_1, x_2, ..., x_N)`. N is the length of
-    `milestone`. Let the output learning rate be `y`.
+    Calculate learning rate by the given `milestone` and `learning_rates`. Let the value of `milestone` be
+    :math:`(M_1, M_2, ..., M_t, ..., M_N)` and the value of `learning_rates` be :math:`(x_1, x_2, ..., x_t, ..., x_N)`.
+    N is the length of `milestone`. Let the output learning rate be `y`, then for the i-th step, the formula of
+    computing decayed_learning_rate[i] is:
 
     .. math::
         y[i] = x_t,\ for\ i \in [M_{t-1}, M_t)
 
     Args:
         milestone (Union[list[int], tuple[int]]): A list of milestone. This list is a monotone increasing list.
-            Every element is a milestone step, and must be greater than 0.
+            Every element in the list must be greater than 0.
         learning_rates (Union[list[float], tuple[float]]): A list of learning rates.
 
     Returns:
@@ -47,15 +48,20 @@ def piecewise_constant_lr(milestone, learning_rates):
     validator.check_value_type('milestone', milestone, (tuple, list))
     validator.check_value_type('learning_rates', learning_rates, (tuple, list))
     if len(milestone) != len(learning_rates):
-        raise ValueError('The size of `milestone` must be same with the size of `learning_rates`.')
-
+        raise ValueError("For 'piecewise_constant_lr', "
+                         "the size of 'milestone' must be same with the size of 'learning_rates', "
+                         "but got 'milestone' size: {}, 'learning_rates' size: {}."
+                         .format(len(milestone), len(learning_rates)))
     lr = []
     last_item = 0
     for i, item in enumerate(milestone):
         validator.check_positive_int(item, f'milestone[{i}]')
         validator.check_is_float(learning_rates[i], f'learning_rates[{i}]')
         if item < last_item:
-            raise ValueError(f'The value of milestone[{i}] must be greater than milestone[{i - 1}]')
+            raise ValueError(f"For 'piecewise_constant_lr', "
+                             f"the value of milestone[{i}] must be greater than milestone[{i - 1}], "
+                             f"but got milestone[{i}]: {milestone[i]}, "
+                             f"milestone[{i - 1}]: {milestone[i - 1]}.")
         lr += [learning_rates[i]] * (item - last_item)
         last_item = item
 
@@ -210,7 +216,7 @@ def cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch):
     For the i-th step, the formula of computing decayed_learning_rate[i] is:
 
     .. math::
-        decayed\_learning\_rate[i] = min\_learning\_rate + 0.5 * (max\_learning\_rate - min\_learning\_rate) *
+        decayed\_learning\_rate[i] = min\_lr + 0.5 * (max\_lr - min\_lr) *
         (1 + cos(\frac{current\_epoch}{decay\_epoch}\pi))
 
     Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`.
@@ -236,7 +242,8 @@ def cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch):
         [0.1, 0.1, 0.05500000000000001, 0.05500000000000001, 0.01, 0.01]
     """
     if not isinstance(min_lr, float):
-        raise TypeError("min_lr must be float.")
+        raise TypeError("For 'cosine_decay_lr', the argument 'min_lr' must be type of float, "
+                        "but got 'min_lr' type: {}.".format(type(min_lr)))
     validator.check_non_negative_float(min_lr, "min_lr", None)
     validator.check_positive_float(max_lr, 'max_lr')
     validator.check_is_float(max_lr, 'max_lr')
@@ -244,8 +251,8 @@ def cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch):
     validator.check_positive_int(step_per_epoch, 'step_per_epoch')
     validator.check_positive_int(decay_epoch, 'decay_epoch')
     if min_lr >= max_lr:
-        raise ValueError('The `max_lr` should be greater than the `min_lr`.')
-
+        raise ValueError("For 'cosine_decay_lr', the 'max_lr' should be greater than the 'min_lr', "
+                         "but got 'max_lr' value: {}, 'min_lr' value: {}.".format(max_lr, min_lr))
     delta = 0.5 * (max_lr - min_lr)
     lr = []
     for i in range(total_step):
@@ -307,7 +314,8 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
     validator.check_positive_float(learning_rate, 'learning_rate')
     validator.check_is_float(learning_rate, 'learning_rate')
     if not isinstance(end_learning_rate, float):
-        raise TypeError("end_learning_rate must be float.")
+        raise TypeError("For 'polynomial_decay_lr', the argument 'end_learning_rate' must be type of float, "
+                        "but got 'end_learning_rate' type: {}.".format(type(end_learning_rate)))
     validator.check_non_negative_float(end_learning_rate, "end_learning_rate", None)
     validator.check_positive_float(power, 'power')
     validator.check_is_float(power, 'power')
@@ -337,7 +345,7 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
     For the i-th step, the formula of computing warmup_learning_rate[i] is:
 
     .. math::
-        warmup\_learning\_rate[i] = learning\_rate * tmp\_epoch / tmp\_warmup\_epoch
+        warmup\_learning\_rate[i] = learning\_rate * tmp\_epoch / warmup\_epoch
 
     Where :math:`tmp\_epoch=min(current\_epoch, warmup\_epoch),\ current\_epoch=floor(\frac{i}{step\_per\_epoch})`
 
@@ -360,7 +368,8 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
         [0.0, 0.0, 0.05, 0.05, 0.1, 0.1]
     """
     if not isinstance(learning_rate, float):
-        raise TypeError("learning_rate must be float.")
+        raise TypeError("For 'warmup_lr', the argument 'learning_rate' must be type of float, "
+                        "but got 'learning_rate' type: {}.".format(type(learning_rate)))
     validator.check_non_negative_float(learning_rate, "learning_rate", None)
     validator.check_positive_int(warmup_epoch, 'warmup_epoch')
     validator.check_positive_int(total_step, 'total_step')

@@ -68,11 +68,11 @@ def _check_parallel_envs():
     import os
     rank_id_str = os.getenv("RANK_ID")
     if not rank_id_str:
-        raise RuntimeError("Environment variables RANK_ID has not been exported")
+        raise RuntimeError("Environment variables RANK_ID has not been exported, please export variables 'RANK_ID'.")
     try:
         int(rank_id_str)
     except ValueError:
-        print("RANK_ID should be number")
+        print("Environment variables 'RANK_ID' should be number, but got the type : {}".format(type(rank_id_str)))
     finally:
         pass
     rank_table_file_str = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
@@ -89,7 +89,8 @@ def init(backend_name=None):
     Note:
         The full name of HCCL is Huawei Collective Communication Library.
         The full name of NCCL is NVIDIA Collective Communication Library.
-        This method should be used after set_context.
+        This method should be used after set_context. The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         backend_name (str): Backend, using HCCL/NCCL. If the `backend_name` is None, system will recognize
@@ -120,14 +121,16 @@ def init(backend_name=None):
         elif device_target == "GPU":
             backend_name = "nccl"
         else:
-            raise RuntimeError("Device target {} is not supported in parallel initialization, "
-                               "please use Ascend or GPU.".format(device_target))
+            raise RuntimeError("For 'set_context', the argument 'device_target' {} is not supported in "
+                               "parallel initialization, please use Ascend or GPU.".format(device_target))
     if not isinstance(backend_name, str):
-        raise TypeError("Backend name must be a string, but got {}".format(type(backend_name)))
+        raise TypeError("For 'init', the argument 'backend_name' must be a string, "
+                        "but got the type : {}".format(type(backend_name)))
 
     if backend_name == "hccl":
         if device_target != "Ascend":
-            raise RuntimeError("Device target should be 'Ascend' to init hccl, but got {}".format(device_target))
+            raise RuntimeError("For 'init', the argument  'backend_name' should be 'Ascend' to init hccl, "
+                               "but got {}".format(device_target))
         if not mpi_init:
             _check_parallel_envs()
             GlobalComm.BACKEND = Backend("hccl")
@@ -142,7 +145,8 @@ def init(backend_name=None):
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
         GlobalComm.INITED = True
     else:
-        raise RuntimeError("Backend name {} is not supported.".format(backend_name))
+        raise RuntimeError("For 'init', the argument 'backend_name' must be nccl while 'device_target' is GPU, "
+                           "but got the 'backend_name' : hccl.")
 
 
 def release():
@@ -150,7 +154,8 @@ def release():
     Release distributed resource. e.g. HCCL/NCCL.
 
     Note:
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.managerment.
 
     Raises:
         RuntimeError: If failed to release distributed resource.
@@ -168,7 +173,8 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
     Get the rank ID for the current device in the specified collective communication group.
 
     Note:
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -189,7 +195,8 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
     >>> # the result is the rank_id in world_group
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_rank', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_rank_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -199,7 +206,8 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         GPU version of MindSpore doesn't support this method.
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -223,7 +231,8 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
         local_rank is: 1, world_rank is 9
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_local_rank', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_local_rank_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -232,7 +241,8 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
     Get the rank size of the specified collective communication group.
 
     Note:
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables before
+        running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -256,7 +266,8 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
         group_size is: 8
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_group_size', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_size_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -266,7 +277,8 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         GPU version of MindSpore doesn't support this method.
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables before
+        running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         group (str): The communication group to work on. The group is created by create_group
@@ -289,7 +301,8 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
         local_rank_size is: 8
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_local_rank_size', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_local_size_helper(group=_get_group(group), backend=GlobalComm.BACKEND)
 
 
@@ -301,7 +314,8 @@ def get_world_rank_from_group_rank(group, group_rank_id):
     Note:
         GPU version of MindSpore doesn't support this method.
         The parameter group should not be "hccl_world_group".
-        This method should be used after init().
+        This method should be used after init(). The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.managerment.
 
     Args:
         group (str): The communication group to work on. The group is created by create_group.
@@ -328,7 +342,8 @@ def get_world_rank_from_group_rank(group, group_rank_id):
         world_rank_id is: 4
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_world_rank_from_group_rank', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_world_rank_from_group_rank_helper(group=group, group_rank_id=group_rank_id, backend=GlobalComm.BACKEND)
 
 
@@ -341,6 +356,8 @@ def get_group_rank_from_world_rank(world_rank_id, group):
         GPU version of MindSpore doesn't support this method.
         The parameter group should not be "hccl_world_group".
         This method should be used after init().
+        The user needs to preset communication environment variables before running the following example, please see
+        the docstring of the mindspore.managerment.
 
     Args:
         world_rank_id (int): A rank ID in the world communication group.
@@ -367,7 +384,8 @@ def get_group_rank_from_world_rank(world_rank_id, group):
         group_rank_id is: 1
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'get_group_rank_from_world_rank', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     return _get_group_rank_from_world_rank_helper(world_rank_id=world_rank_id, group=group, backend=GlobalComm.BACKEND)
 
 
@@ -377,12 +395,11 @@ def create_group(group, rank_ids):
 
     Note:
         GPU version of MindSpore doesn't support this method.
-
         The size of rank_ids should be larger than 1, rank_ids should not have duplicate data.
-
         This method should be used after init().
-
         Only support global single communication group in PyNative mode.
+        The user needs to preset communication environment variables before running the following example, please see
+        the docstring of the mindspore.managerment.
 
     Args:
         group (str): The name of the communication group to be created.
@@ -405,7 +422,8 @@ def create_group(group, rank_ids):
         >>> allreduce = ops.AllReduce(group)
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'create_group', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     _create_group_helper(group, rank_ids, backend=GlobalComm.BACKEND)
 
 
@@ -427,5 +445,6 @@ def destroy_group(group):
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
     """
     if not isinstance(group, str):
-        raise TypeError("Group name must be a string, but got {}".format(type(group)))
+        raise TypeError("For 'destroy_group', the argument 'group' must be type of string, "
+                        "but got 'group' type : {}.".format(type(group)))
     _destroy_group_helper(group, backend=GlobalComm.BACKEND)

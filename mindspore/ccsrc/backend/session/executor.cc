@@ -23,7 +23,7 @@
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -248,7 +248,7 @@ std::vector<std::shared_ptr<RunGraphTask>> Executor::GetReadyTasksFromPendingLis
     auto task = *iter;
     if (IsTaskReady(task)) {
       (void)ready_tasks.emplace_back(task);
-      pending_tasks_.erase(iter++);
+      iter = pending_tasks_.erase(iter);
     } else {
       ++iter;
     }

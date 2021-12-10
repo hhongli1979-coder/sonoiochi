@@ -338,11 +338,15 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 
   virtual Status SendQuitFlagToWorker(int32_t worker_id) { return Status::OK(); }
 
+  virtual Status SendWaitFlagToWorker(int32_t worker_id) { return Status::OK(); }
+
   // \brief Add callback to DatasetOp, only MapOp supports Callback at the moment
   void AddCallbacks(std::vector<std::shared_ptr<DSCallback>> callbacks) { callback_manager_.AddCallbacks(callbacks); }
 
   // \brief Remove all callbacks from DatasetOp
   void ClearCallbacks() { callback_manager_.ClearCallbacks(); }
+
+  virtual bool IsPython() const { return false; }
 
  protected:
   // \brief Removes a parent operator from this operator

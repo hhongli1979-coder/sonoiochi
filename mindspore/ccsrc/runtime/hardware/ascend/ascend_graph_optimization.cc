@@ -51,12 +51,33 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   OptimizeGraphWithDeviceInfo(graph);
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
+  // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
+  memo_.clear();
   MS_LOG(INFO) << "Status record: end optimize graph. graph id: " << graph->graph_id();
+}
+
+void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  opt::RunOpAscendBackendIRFusionOptimization(graph);
+  SelectKernel(graph);
+  opt::RunOpAscendBackendOptimization(graph);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // Cannot Hide nop node in PyNative mode.
+  // If there is more than one node in the graph,
+  // and one of the nodes is a nop node, the node will be hidden.
+  // The DAG of Actors will be invalid(lack an input edge).
 }
 
 void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  HandleControlFlow(NOT_NULL(graph));
+  CheckControlFlowDynamicShape(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    HandleControlFlow(NOT_NULL(graph));
+  }
 
   // add all graphs to manager first, so that don't have to make new manager in following passes.
   auto manager = Manage(graph, true);
@@ -71,6 +92,9 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   MS_EXCEPTION_IF_NULL(graph);
   memo_.clear();
   HardWareOptimization(graph);
+  // copy child graph ref output map to father graph ref output map
+  memo_.clear();
+  UpdateRefOutputMap(graph);
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
 }
 
@@ -89,7 +113,10 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  opt::HideNopNode(graph.get());
+  // TODO(sida): do not hide nop op in kernel_by_kernel mode
+  if (graph->is_executing_sink()) {
+    opt::HideNopNode(graph.get());
+  }
 
   auto execution_order = graph->execution_order();
   AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
@@ -112,9 +139,6 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
 
 void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: start post optimization. graph id: " << graph->graph_id();
-  // copy child graph ref output map to father graph ref output map
-  memo_.clear();
-  UpdateRefOutputMap(graph);
   graph->SetInputNodes();
   graph->SetOptimizerFlag();
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
@@ -281,6 +305,42 @@ void AscendGraphOptimization::SetOperatorInfo(const std::vector<CNodePtr> &nodes
     }
     MS_LOG(DEBUG) << "Select ApplyKernel: " << node->DebugString();
   }
+}
+
+void AscendGraphOptimization::GetAllGraphs(const KernelGraphPtr &root_graph) {
+  if (memo_.find(root_graph) != memo_.end()) {
+    return;
+  }
+  memo_.insert(root_graph);
+  auto node_list = TopoSort(root_graph->get_return());
+  for (auto node : node_list) {
+    if (!IsValueNode<FuncGraph>(node)) {
+      continue;
+    }
+    auto child_graph = GetValueNode<FuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(child_graph);
+    auto child_kernel_graph = child_graph->cast<KernelGraphPtr>();
+    MS_EXCEPT_CHECK_NULL(child_kernel_graph);
+    GetAllGraphs(child_kernel_graph);
+  }
+}
+
+void AscendGraphOptimization::CheckControlFlowDynamicShape(const KernelGraphPtr &root_graph) {
+  MS_EXCEPT_CHECK_NULL(root_graph);
+  memo_.clear();
+  GetAllGraphs(root_graph);
+  if (memo_.size() <= 1) {
+    memo_.clear();
+    return;
+  }
+
+  for (auto &graph : memo_) {
+    if (graph->is_dynamic_shape()) {
+      MS_LOG(EXCEPTION) << "Dynamic shape is not supported with control flow(loop control statements and conditions "
+                           "control statements).";
+    }
+  }
+  memo_.clear();
 }
 
 }  // namespace ascend

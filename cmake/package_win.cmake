@@ -12,21 +12,23 @@ set(CPACK_TEMPORARY_PACKAGE_FILE_NAME ${CMAKE_SOURCE_DIR}/build/package/mindspor
 set(CPACK_TEMPORARY_INSTALL_DIRECTORY ${CMAKE_SOURCE_DIR}/build/package/mindspore)
 set(CPACK_PACK_ROOT_DIR ${BUILD_PATH}/package/)
 set(CPACK_CMAKE_SOURCE_DIR ${CMAKE_SOURCE_DIR})
+set(CPACK_PYTHON_EXE ${Python3_EXECUTABLE})
+set(CPACK_PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
 
 if(ENABLE_GPU)
   set(CPACK_MS_BACKEND "ms")
   set(CPACK_MS_TARGET "gpu or cpu")
   if(BUILD_DEV_MODE)
     # providing cuda11 version of dev package only
-    set(CPACK_MS_PACKAGE_NAME "mindspore-cuda11-dev")
+    set(CPACK_MS_PACKAGE_NAME "mindspore_cuda11_dev")
   else()
-    set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
+    set(CPACK_MS_PACKAGE_NAME "mindspore_gpu")
   endif()
 elseif(ENABLE_CPU)
   set(CPACK_MS_BACKEND "ms")
   set(CPACK_MS_TARGET "cpu")
   if(BUILD_DEV_MODE)
-    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+    set(CPACK_MS_PACKAGE_NAME "mindspore_dev")
   else()
     set(CPACK_MS_PACKAGE_NAME "mindspore")
   endif()
@@ -34,7 +36,7 @@ else()
   set(CPACK_MS_BACKEND "debug")
   set(CPACK_MS_TARGET "ascend or gpu or cpu")
   if(BUILD_DEV_MODE)
-    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+    set(CPACK_MS_PACKAGE_NAME "mindspore_dev")
   else()
     set(CPACK_MS_PACKAGE_NAME "mindspore")
   endif()
@@ -140,6 +142,11 @@ if(ENABLE_MPI)
       DESTINATION ${INSTALL_LIB_DIR}
       COMPONENT mindspore
     )
+    install(
+      TARGETS mpi_collective
+      DESTINATION ${INSTALL_LIB_DIR}
+      COMPONENT mindspore
+    )
   endif()
 endif()
 
@@ -147,6 +154,11 @@ if(ENABLE_GPU)
   if(ENABLE_MPI)
     install(
       TARGETS gpu_collective
+      DESTINATION ${INSTALL_LIB_DIR}
+      COMPONENT mindspore
+    )
+    install(
+      TARGETS nvidia_collective
       DESTINATION ${INSTALL_LIB_DIR}
       COMPONENT mindspore
     )
@@ -193,7 +205,6 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/ops
   ${CMAKE_SOURCE_DIR}/mindspore/communication
   ${CMAKE_SOURCE_DIR}/mindspore/profiler
-  ${CMAKE_SOURCE_DIR}/mindspore/explainer
   ${CMAKE_SOURCE_DIR}/mindspore/compression
   ${CMAKE_SOURCE_DIR}/mindspore/run_check
   DESTINATION ${INSTALL_PY_DIR}

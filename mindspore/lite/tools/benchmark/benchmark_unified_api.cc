@@ -21,12 +21,15 @@
 #include <algorithm>
 #include <utility>
 #include <functional>
+#include <iomanip>
+#include <limits>
 #include "include/context.h"
 #include "include/ms_tensor.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
+#include "tools/common/string_util.h"
 #ifdef ENABLE_ARM64
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -43,6 +46,25 @@ constexpr int kDumpInputsAndOutputs = 0;
 constexpr int kDumpOutputs = 2;
 
 namespace lite {
+int BenchmarkUnifiedApi::LoadInput() {
+  if (flags_->in_data_file_.empty()) {
+    auto status = GenerateInputData();
+    if (status != 0) {
+      std::cerr << "Generate input data error " << status << std::endl;
+      MS_LOG(ERROR) << "Generate input data error " << status;
+      return status;
+    }
+  } else {
+    auto status = ReadInputFile();
+    if (status != 0) {
+      std::cerr << "ReadInputFile error, " << status << std::endl;
+      MS_LOG(ERROR) << "ReadInputFile error, " << status;
+      return status;
+    }
+  }
+  return RET_OK;
+}
+
 int BenchmarkUnifiedApi::GenerateInputData() {
   for (auto &tensor : ms_inputs_for_api_) {
     if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
@@ -120,43 +142,28 @@ int BenchmarkUnifiedApi::ReadInputFile() {
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name,
-                                        const std::vector<size_t> &dims) {
-  std::string line;
-  getline(in_file_stream, line);
-  std::stringstream line_stream(line);
-  if (this->benchmark_data_.find(tensor_name) != this->benchmark_data_.end()) {
-    return RET_OK;
+int BenchmarkUnifiedApi::GetDataTypeByTensorName(const std::string &tensor_name) {
+  return static_cast<int>(ms_model_.GetOutputByTensorName(tensor_name).DataType());
+}
+
+void BenchmarkUnifiedApi::UpdateDistributionName(const std::shared_ptr<mindspore::Context> &context,
+                                                 std::string *name) {
+  if (flags_->device_ != "GPU") {
+    return;
   }
-  mindspore::MSTensor tensor = ms_model_.GetOutputByTensorName(tensor_name);
-  if (tensor == nullptr) {
-    MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
-    return RET_ERROR;
+
+  auto device_info = context->MutableDeviceInfo().front();
+  GPUDeviceInfo *gpu_info = reinterpret_cast<GPUDeviceInfo *>(device_info.get());
+  auto rank_id = gpu_info->GetRankID();
+  if (rank_id == 0) {
+    return;
   }
-  std::vector<float> data;
-  std::vector<std::string> strings_data;
-  size_t shape_size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<size_t>());
-  if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
-    strings_data.push_back(line);
-    for (size_t i = 1; i < shape_size; i++) {
-      getline(in_file_stream, line);
-      strings_data.push_back(line);
-    }
-  } else {
-    for (size_t i = 0; i < shape_size; i++) {
-      float tmp_data;
-      line_stream >> tmp_data;
-      data.push_back(tmp_data);
-    }
-  }
-  auto *check_tensor = new (std::nothrow) CheckTensor(dims, data, strings_data);
-  if (check_tensor == nullptr) {
-    MS_LOG(ERROR) << "New CheckTensor failed, tensor name: " << tensor_name;
-    return RET_ERROR;
-  }
-  this->benchmark_tensor_names_.push_back(tensor_name);
-  this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
-  return RET_OK;
+
+  *name = name->replace(name->find("."), sizeof('.'), to_string(rank_id) + ".");
+
+  MS_LOG(INFO) << "Update distribution info: " << *name;
+  std::cout << "Update distribution info: " << *name << std::endl;
+  return;
 }
 
 void BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context> &context) {
@@ -237,6 +244,55 @@ int BenchmarkUnifiedApi::CompareOutput() {
   return RET_OK;
 }
 
+int BenchmarkUnifiedApi::CompareOutputByCosineDistance(float cosine_distance_threshold) {
+  std::cout << "================ Comparing Output data ================" << std::endl;
+  float total_cosine_distance = 0;
+  int total_size = 0;
+  // check the output tensor name.
+  if (this->benchmark_tensor_names_ != ms_model_.GetOutputTensorNames()) {
+    MS_LOG(ERROR) << "The output tensor name is wrong.";
+    return RET_ERROR;
+  }
+  for (const auto &calib_tensor : benchmark_data_) {
+    std::string tensor_name = calib_tensor.first;
+    mindspore::MSTensor tensor = ms_model_.GetOutputByTensorName(tensor_name);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
+      return RET_ERROR;
+    }
+    int ret;
+    if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
+      std::vector<std::string> output_strings = MSTensor::TensorToStrings(tensor);
+      ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
+    } else {
+      ret = CompareDataGetTotalCosineDistanceAndSize(tensor_name, &tensor, &total_cosine_distance, &total_size);
+    }
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Error in CompareData";
+      std::cerr << "Error in CompareData" << std::endl;
+      std::cout << "=======================================================" << std::endl << std::endl;
+      return ret;
+    }
+  }
+  float mean_cosine_distance;
+  if (total_size != 0) {
+    mean_cosine_distance = total_cosine_distance / float_t(total_size);
+  } else {
+    mean_cosine_distance = CosineErrMaxVal;
+  }
+  mean_cosine_distance = 1 - mean_cosine_distance;
+  std::cout << "Cosine distance of all nodes/tensors: " << std::setprecision(std::numeric_limits<double>::digits10)
+            << mean_cosine_distance << std::endl;
+  std::cout << "=======================================================" << std::endl << std::endl;
+
+  if (mean_cosine_distance < cosine_distance_threshold) {
+    MS_LOG(ERROR) << "cosine distance of all nodes/tensors is too small: " << mean_cosine_distance;
+    std::cerr << "Mean cosine distance of all nodes/tensors is too small: " << mean_cosine_distance << std::endl;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int BenchmarkUnifiedApi::CompareDataGetTotalBiasAndSize(const std::string &name, mindspore::MSTensor *tensor,
                                                         float *total_bias, int *total_size) {
   float bias = 0;
@@ -280,6 +336,66 @@ int BenchmarkUnifiedApi::CompareDataGetTotalBiasAndSize(const std::string &name,
     return RET_ERROR;
   }
   *total_bias += bias;
+  *total_size += 1;
+  return RET_OK;
+}
+
+int BenchmarkUnifiedApi::CompareDataGetTotalCosineDistanceAndSize(const std::string &name, mindspore::MSTensor *tensor,
+                                                                  float *total_cosine_distance, int *total_size) {
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "tensor is nullptr.";
+    return RET_ERROR;
+  }
+  if (total_cosine_distance == nullptr) {
+    MS_LOG(ERROR) << "total_cosine_distance is nullptr.";
+    return RET_ERROR;
+  }
+  if (total_size == nullptr) {
+    MS_LOG(ERROR) << "total_size is nullptr.";
+    return RET_ERROR;
+  }
+  float bias = 0;
+  auto mutableData = tensor->MutableData();
+  if (mutableData == nullptr) {
+    MS_LOG(ERROR) << "mutableData is nullptr.";
+    return RET_ERROR;
+  }
+  int res = RET_OK;
+  switch (static_cast<int>(tensor->DataType())) {
+    case TypeId::kNumberTypeFloat:
+    case TypeId::kNumberTypeFloat32: {
+      res = CompareDatabyCosineDistance<float>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    case TypeId::kNumberTypeInt8: {
+      res = CompareDatabyCosineDistance<int8_t>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    case TypeId::kNumberTypeUInt8: {
+      res = CompareDatabyCosineDistance<uint8_t>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    case TypeId::kNumberTypeInt32: {
+      res = CompareDatabyCosineDistance<int32_t>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    case TypeId::kNumberTypeInt16: {
+      res = CompareDatabyCosineDistance<int16_t>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    case TypeId::kNumberTypeBool: {
+      res = CompareDatabyCosineDistance<bool>(name, tensor->Shape(), mutableData, &bias);
+      break;
+    }
+    default:
+      MS_LOG(ERROR) << "Datatype " << static_cast<int>(tensor->DataType()) << " is not supported.";
+      return RET_ERROR;
+  }
+  if (res != RET_OK) {
+    MS_LOG(ERROR) << "CompareData failed, name: " << name;
+    return RET_ERROR;
+  }
+  *total_cosine_distance += 1 - bias;
   *total_size += 1;
   return RET_OK;
 }
@@ -393,6 +509,14 @@ int BenchmarkUnifiedApi::MarkAccuracy() {
     std::cerr << "Compare output error " << status << std::endl;
     return status;
   }
+#ifdef SUPPORT_34XX
+  status = CompareOutputByCosineDistance(this->flags_->cosine_distance_threshold_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Compare output error by consine distance " << status;
+    std::cerr << "Compare output error by consine distance" << status << std::endl;
+    return status;
+  }
+#endif
   return RET_OK;
 }
 
@@ -459,6 +583,10 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 
   (void)InitMSContext(context);
 
+  (void)UpdateDistributionName(context, &flags_->model_file_);
+  (void)UpdateDistributionName(context, &flags_->benchmark_data_file_);
+  (void)UpdateDistributionName(context, &flags_->config_file_);
+
   if (!flags_->config_file_.empty()) {
     auto config_ret = ms_model_.LoadConfig(flags_->config_file_);
     if (config_ret != kSuccess) {
@@ -501,13 +629,6 @@ int BenchmarkUnifiedApi::RunBenchmark() {
   }
   if (!flags_->benchmark_data_file_.empty()) {
     status = MarkAccuracy();
-    for (auto &data : benchmark_data_) {
-      data.second->shape.clear();
-      data.second->data.clear();
-      delete data.second;
-      data.second = nullptr;
-    }
-    benchmark_data_.clear();
     if (status != 0) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
       std::cout << "Run MarkAccuracy error: " << status << std::endl;

@@ -3,6 +3,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 add_subdirectory(samplers)
 
 set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
+        ag_news_node.cc
         album_node.cc
         celeba_node.cc
         cifar100_node.cc
@@ -11,12 +12,15 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         clue_node.cc
         coco_node.cc
         csv_node.cc
+        dbpedia_node.cc
         div2k_node.cc
         emnist_node.cc
         fake_image_node.cc
         fashion_mnist_node.cc
         flickr_node.cc
         image_folder_node.cc
+        kmnist_node.cc
+        lj_speech_node.cc
         manifest_node.cc
         minddata_node.cc
         mnist_node.cc
@@ -25,10 +29,15 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         qmnist_node.cc
         random_node.cc
         sbu_node.cc
+        speech_commands_node.cc
+        stl10_node.cc
+        tedlium_node.cc
         text_file_node.cc
         tf_record_node.cc
         usps_node.cc
         voc_node.cc
+        yelp_review_node.cc
+        yes_no_node.cc
         )
 
 if(ENABLE_PYTHON)

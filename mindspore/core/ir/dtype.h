@@ -26,7 +26,6 @@
 #include <string>
 #include <vector>
 #include <type_traits>
-#include <unordered_map>
 #include <algorithm>
 #include "base/base.h"
 #include "ir/named.h"
@@ -437,6 +436,7 @@ inline const TypePtr kKeyword = std::make_shared<Keyword>();
 inline const TypePtr kTensorType = std::make_shared<TensorType>();
 inline const TypePtr kTensorTypeFP16 = std::make_shared<TensorType>(std::make_shared<Float>(16));
 inline const TypePtr kTensorTypeFP32 = std::make_shared<TensorType>(std::make_shared<Float>(32));
+inline const TypePtr kCSRTensorType = std::make_shared<CSRTensorType>();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_

@@ -17,7 +17,6 @@
 import functools
 import mindspore.common._monad as monad
 from mindspore import log as logger
-from mindspore.common._decorator import deprecated
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
@@ -69,53 +68,6 @@ class Assign(Primitive):
         """Initialize Assign."""
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
-
-
-class InplaceAssign(PrimitiveWithInfer):
-    """
-    Inplace assign `Parameter` with a value.
-    This primitive can only use in graph kernel.
-
-    InplaceAssign is deprecated from version 1.3 and will be removed in a future version, use Assign instead.
-
-    Inputs:
-        - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to be assigned.
-        - **depend** (Tensor) - The dependent tensor to keep this op connected in graph.
-
-    Outputs:
-        Tensor, has the same type as original `variable`.
-
-    Raises:
-        TypeError: If `value` or `depend` is not a Tensor.
-
-    Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.inplace_assign = ops.InplaceAssign()
-        ...
-        ...     def construct(self, x):
-        ...         val = x - 1.0
-        ...         ret = x + 2.0
-        ...         return self.inplace_assign(x, val, ret)
-        ...
-        >>> x = Tensor([2.0], mindspore.float32)
-        >>> net = Net()
-        >>> output = net(x)
-        >>> print(output)
-    """
-    @deprecated("1.3", "Assign", False)
-    @ prim_attr_register
-    def __init__(self):
-        """Initialize InplaceAssign."""
-        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
-
-    def infer_shape(self, x, y, z):
-        return z
-
-    def infer_dtype(self, x, y, z):
-        return z
 
 
 class Load(PrimitiveWithCheck):
@@ -415,10 +367,12 @@ class Partial(Primitive):
         >>> partial_show_input = partial(show_input, Tensor(1))
         >>> output1 = partial_show_input(Tensor(2), Tensor(3))
         >>> print(output1)
-        (1, 2, 3)
+        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 2), Tensor(shape=[], dtype=Int64,
+         value= 3))
         >>> output2 = partial_show_input(Tensor(3), Tensor(4))
         >>> print(output2)
-        (1, 3, 4)
+        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 3), Tensor(shape=[], dtype=Int64,
+         value= 4))
     """
 
     # Side effect will propagated from the first argument to return value.
@@ -538,10 +492,25 @@ class CheckBprop(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = ops.CheckBprop()
+        ...     def construct(self, x, y):
+        ...         return self.op(x, y)
+        ...
+        >>> net = Net()
         >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> out = ops.CheckBprop()(input_x, input_y)
+        >>> output = net(input_x, input_y)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  2.00000000e+00],
+         [ 2.00000000e+00,  2.00000000e+00]]),)
     """
 
     @prim_attr_register
@@ -841,9 +810,10 @@ class UpdateModel(PrimitiveWithInfer):
     UpdateModel for federated learning worker.
     """
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, encrypt_mode=""):
         self.add_prim_attr("primitive_target", "CPU")
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('encrypt_mode', encrypt_mode)
         self.init_prim_io_names(inputs=["weights"], outputs=["result"])
 
     def infer_shape(self, weights):
@@ -867,6 +837,40 @@ class GetModel(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, weights):
+        return mstype.float32
+
+
+class ExchangeKeys(PrimitiveWithInfer):
+    """
+    Exchange pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+
+class GetKeys(PrimitiveWithInfer):
+    """
+    Get pairwise public keys for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
         return mstype.float32
 
 

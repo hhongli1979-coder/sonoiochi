@@ -15,6 +15,7 @@
  */
 
 #include "src/delegate/tensorrt/op/cast_tensorrt.h"
+#include <cuda_runtime.h>
 #include <numeric>
 #include <memory>
 #include <functional>
@@ -58,7 +59,7 @@ int CastTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   auto type_data = static_cast<const int *>(type_tensor.Data().get());
   DataType data_type = static_cast<DataType>(type_data[0]);
-  MS_LOG(INFO) << op_name_ << " cast to data type(43 float): " << type_data[0];
+  MS_LOG(DEBUG) << op_name_ << " cast to data type(43 float): " << type_data[0];
   nvinfer1::DataType dest_datatype = ConvertDataType(data_type);
   auto plugin = std::make_shared<CastPlugin>(op_name_, tensorrt_in_tensors_[0].trt_tensor_->getType(), dest_datatype);
   nvinfer1::IPluginV2Layer *cast_layer = network->addPluginV2(inputTensors, 1, *plugin);
@@ -69,7 +70,8 @@ int CastTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   nvinfer1::ITensor *cast_out = cast_layer->getOutput(0);
   cast_layer->setName(op_name_.c_str());
   cast_out->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{cast_out, tensorrt_in_tensors_[0].format_});
+  this->AddInnerOutTensors(
+    ITensorHelper{cast_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   return RET_OK;
 }
 

@@ -22,13 +22,14 @@
 #include <vector>
 #include <memory>
 #include "runtime/hardware/collective/communication_group.h"
+#include "utils/dlopen_macro.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 class MPICommunicationGroup : public CommunicationGroup {
  public:
-  explicit MPICommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks,
+  explicit MPICommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
                                  uint32_t global_rank);
 
   ~MPICommunicationGroup() override = default;
@@ -44,16 +45,6 @@ class MPICommunicationGroup : public CommunicationGroup {
   MPI_Comm group_communicator_;
 };
 using MPICommunicationGroupPtr = std::shared_ptr<MPICommunicationGroup>;
-
-#define CHECK_MPI_RET(expression, message) \
-  do {                                     \
-    {                                      \
-      auto ret = (expression);             \
-      if (ret != MPI_SUCCESS) {            \
-        MS_LOG(EXCEPTION) << (message);    \
-      }                                    \
-    }                                      \
-  } while (false)
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore
