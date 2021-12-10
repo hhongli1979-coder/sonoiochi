@@ -561,7 +561,11 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       return;
     }
     if (NodeOutputDeviceAddressExist(node, 0)) {
-      return;
+      const auto &address = AnfAlgo::GetOutputAddr(node, 0);
+      MS_EXCEPTION_IF_NULL(address);
+      if (address->GetPtr() != nullptr) {
+        return;
+      }
     }
     auto input_param = node->cast<ParameterPtr>();
     if (input_param != nullptr && !input_param->IsUsedByRealKernelInGraph(graph.graph_id())) {
