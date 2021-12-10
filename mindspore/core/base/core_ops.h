@@ -111,6 +111,7 @@ constexpr auto kDropoutGrad = "DropoutGrad";
 constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
+constexpr auto kMultilabelMarginLoss = "MultilabelMarginLoss";
 
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
@@ -437,6 +438,7 @@ inline const PrimitivePtr kPrimApplyKerasMomentum = std::make_shared<Primitive>(
 inline const PrimitivePtr kPrimLARSUpdate = std::make_shared<Primitive>("LARSUpdate");
 inline const PrimitivePtr kPrimApplyAddSign = std::make_shared<Primitive>("ApplyAddSign");
 inline const PrimitivePtr kPrimApplyAdagrad = std::make_shared<Primitive>("ApplyAdagrad");
+inline const PrimitivePtr kPrimMultilabelMarginLoss = std::make_shared<Primitive>("MultilabelMarginLoss");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
