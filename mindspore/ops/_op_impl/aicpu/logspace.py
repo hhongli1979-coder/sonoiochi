@@ -23,7 +23,6 @@ logspace_op_info = AiCPURegOp("LogSpace") \
     .output(0, "y", "required") \
     .attr("steps", "int") \
     .attr("base", "int") \
-    .attr("dtype", "int") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F32_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F16_Default) \

@@ -75,9 +75,11 @@ class LogSpace(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, steps, base, dtype):
+    def __init__(self, steps, base, dtype=mstype.float32):
         """Initialize Logspace."""
         validator.check_value_type("steps", steps, [int], self.name)
         validator.check_value_type("base", base, [int], self.name)
-        validator.check_value_type("dtype", dtype, [int], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['start', 'end'], outputs=['y'])

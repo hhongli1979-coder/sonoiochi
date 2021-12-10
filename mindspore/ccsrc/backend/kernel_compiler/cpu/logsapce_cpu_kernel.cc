@@ -39,11 +39,11 @@ void LogSpaceCPUKernel<S, T>::InitKernel(const CNodePtr &kernel_node) {
   auto input_shape_size_2 = input_shape_2.size();
   if (input_shape_size_1 > 0) {
     MS_LOG(ERROR) << "Start input is " << input_shape_size_1
-                  << "-D, but LogSapce supports only 1-D & 0-D  inputs.";
+                  << "-D, but LogSapce supports only 0-D  inputs.";
   }
   if (input_shape_size_2 > 0) {
     MS_LOG(ERROR) << "End input is " << input_shape_size_2
-                  << "-D, but LogSapce supports only 1-D & 0-D  inputs.";
+                  << "-D, but LogSapce supports only 0-D  inputs.";
   }
   steps = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "steps");
   if (steps < 0) {

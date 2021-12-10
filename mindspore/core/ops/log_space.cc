@@ -28,6 +28,16 @@ namespace ops {
 abstract::ShapePtr LogSpaceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   // check
+  auto start_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto start_shape = start_shape_map[kShape];
+  if (start_shape.size() != 0) {
+    MS_EXCEPTION(ValueError) << "The dim of start must be 0.";
+  }
+  auto end_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
+  auto end_shape = end_shape_map[kShape];
+  if (end_shape.size() != 0) {
+    MS_EXCEPTION(ValueError) << "The dim of end must be 0.";
+  }
   int64_t shape_value = GetValue<int64_t>(primitive->GetAttr("steps"));
   std::vector<int64_t> state_shape = {shape_value};
   return std::make_shared<abstract::Shape>(state_shape);
@@ -43,23 +53,9 @@ TypePtr LogSpaceInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   auto dtype_attr = prim->GetAttr("dtype");
   MS_EXCEPTION_IF_NULL(dtype_attr);
-  // if (!dtype_attr->isa<Type>()) {
-  //   MS_EXCEPTION(TypeError) << "Attr " << dtype << " should be a mindspore data type.";
-  // }
-  // auto infer_type = dtype_attr->cast<TypePtr>();
-  // MS_EXCEPTION_IF_NULL(infer_type);
-  // MS_LOG(ERROR) << "infer_type is " << infer_type;
-  // return infer_type;
-  auto dtype_vaule = static_cast<int>(GetValue<int64_t>(prim->GetAttr("dtype")));
-  MS_LOG(INFO) << "dtype_vaule is " << dtype_vaule;
-  // dtype, valid_types, prim_name);
-  auto dtype = GetValue<int64_t>(prim->GetAttr("dtype"));
-  if(dtype == 1){
-    return kFloat16;
-  }
-  else{
-    return kFloat32;
-  }
+  auto infer_type = dtype_attr->cast<TypePtr>();
+  MS_EXCEPTION_IF_NULL(infer_type);
+  return infer_type;
 }
 
 AbstractBasePtr LogSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
