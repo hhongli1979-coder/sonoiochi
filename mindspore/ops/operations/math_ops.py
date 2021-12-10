@@ -5583,3 +5583,52 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Betainc(Primitive):
+    r"""
+    Compute the regularized incomplete beta integral
+
+    The regularized incomplete beta integral is defined as:
+
+    .. math::
+
+        I_{x}(a, b)=\frac{B(x ; a, b)}{B(a, b)}
+
+    where
+    
+    .. math::
+
+        B(x ; a, b)=\int_{0}^{x} t^{a-1}(1-t)^{b-1} d t
+
+    is the incomplete beta function and B(a, b) is the complete beta function
+
+    Inputs:
+        - **a** (Tensor) - A Tensor of type float32 or float64.
+        - **b** (Tensor) - A Tensor, has the same type as a.
+        - **x** (Tensor) - A Tensor, has the same type as a.
+
+    Outputs:
+        A Tensor, has the same type as a.
+
+    Raises:
+        TypeError: If dtype of a is not float32 or float64.
+        TypeError: If dtype of b is not the same type as a.
+        TypeError: If dtype of x is not the same type as a.
+        
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Example:
+        >>> a = Tensor(np.array([1,1,1]), mindspore.float32)
+        >>> b = Tensor(np.array([1,1,1]), mindspore.float32)
+        >>> x = Tensor(np.array([1,1,1]), mindspore.float32)
+        >>> betainc = P.Betainc()
+        >>> print(betainc(a, b, x))
+        [1. 1. 1.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Betainc"""

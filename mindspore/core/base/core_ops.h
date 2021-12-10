@@ -68,6 +68,7 @@ constexpr auto kTrunc = "Trunc";
 constexpr auto kLpNorm = "LpNorm";
 constexpr auto kSquare = "Square";
 constexpr auto kReal = "Real";
+constexpr auto kBetainc = "Betainc";
 constexpr auto kGer = "Ger";
 
 // Arrays
@@ -574,6 +575,7 @@ inline const PrimitivePtr kPrimIsInf = std::make_shared<Primitive>("IsInf");
 inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite");
 inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
 inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
+inline const PrimitivePtr kPrimBetainc = std::make_shared<Primitive>("Betainc");
 inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
 
 // Statements
