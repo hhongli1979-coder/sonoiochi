@@ -30,12 +30,14 @@ class QueryCompiler:
             index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(
                 input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
         else:
-            index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
+            index_numeric_indices = None
+            #index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
         if columns is not None:
             columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(
                 input_dataframe._columns[~input_dataframe._columns.isin(columns)].unique()))
         else:
-            columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
+            columns_numeric_indices = None
+            #columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
         frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices,
                                                     columns_index=columns_numeric_indices)
         return frame

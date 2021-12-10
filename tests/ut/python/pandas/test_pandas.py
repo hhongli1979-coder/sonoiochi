@@ -29,14 +29,18 @@ def test_fillna():
     def test_fillna_fn(df):
         df = df.fillna(0)
         return df
-    #In future use a prep function to add some nan so we can scale and test large-scale tests
-    #def prep_fn(df):
-    #    df.loc[1][1] = np.nan
-    #    return df
 
-    print("test_fillna using custom create dataframe so perf will not test large scale test")
-    TESTUTIL.compare(test_fillna_fn, create_fn = TESTUTIL.create_df_readcsv_nan)
-    #TESTUTIL.compare(test_fn, prep_fn = prep_fn, create_fn = create_fn)
+    TESTUTIL.compare(test_fillna_fn, TESTUTIL.create_df_range_float)
+
+def test_isna():
+    """
+    Test fillna
+    """
+    def test_isna_fn(df):
+        df = df.isna()
+        return df
+
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
 
 def test_mean():
     def test_mean_fn(df):
@@ -75,7 +79,8 @@ def test_groupby():
         return df.groupby(by=by_keys).cumsum()
     def test_gb_median(df):
         return df.groupby(by=by_keys).median()
-    by_keys = '1'
+
+    by_keys = 'A'
     ##error saying DataFrameGroupBy doesn' thave method to_numpy ## TESTUTIL.compare(test_gb_only)
     TESTUTIL.compare(test_gb_count)
     #TESTUTIL.compare(test_gb_size)
@@ -111,10 +116,9 @@ def test_merge():
 
     TESTUTIL.compare(test_merge_left, create_fn=TESTUTIL.create_df_merge)
     TESTUTIL.compare(test_merge_inner, create_fn=TESTUTIL.create_df_merge)
-    ##failing  TESTUTIL.compare(test_merge_right, create_fn=TESTUTIL.create_df_merge)
     TESTUTIL.compare(test_merge_outer, create_fn=TESTUTIL.create_df_merge)
 
-def test_apply():
+def test_apply(run_long=True):
 
     def test_numpy_universal(df):
         return df.apply(np.sqrt)
@@ -136,16 +140,17 @@ def test_apply():
         return df.apply({'A': ["cumsum", np.sqrt],
                          'B': [np.sin, np.cos]}, axis=0)
 
-    TESTUTIL.compare(test_numpy_universal, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_numpy_reduce_0, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_numpy_reduce_1, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_lambda_listlike, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_result_type_expand, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_small)
-    ## todo, test is failing
-    ## TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_numpy_universal, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_numpy_reduce_0, create_fn=TESTUTIL.create_df_range)
+    if run_long:
+        TESTUTIL.compare(test_numpy_reduce_1, create_fn=TESTUTIL.create_df_range)
+        TESTUTIL.compare(test_lambda_listlike, create_fn=TESTUTIL.create_df_range)
+        TESTUTIL.compare(test_result_type_expand, create_fn=TESTUTIL.create_df_range)
+        TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_range)
+        ##for some reason dict_functionn fails with large table.. it works for functionaal test though
+        TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_range)
 
 def test_insert():
 
@@ -153,20 +158,23 @@ def test_insert():
         df.insert(loc=2, column="inserted", value=256)
         return df
     def test_insert_list(df):
-        df.insert(loc=2, column="inserted", value=[1, 4, 2, 8, 5, 7])
+        row,col = df.shape
+        df.insert(loc=2, column="inserted", value=range(row))
+        #df.insert(loc=2, column="inserted", value=[1, 4, 2, 8, 5, 7])
         return df
     def test_insert_series(df):
-        df.insert(loc=2, column="inserted", value=pandas.Series([1, 4, 2, 8, 5, 7]))
+        row,col = df.shape
+        df.insert(loc=2, column="inserted", value=pandas.Series(range(row)))
         return df
     def test_insert_df(df):
-        df.insert(loc=2, column="inserted", value=pandas.DataFrame([1, 4, 2, 8, 5, 7]))
+        row,col = df.shape
+        df.insert(loc=2, column="inserted", value=pandas.DataFrame(range(row)))
         return df
 
-    TESTUTIL.compare(test_insert_int, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_insert_list, create_fn=TESTUTIL.create_df_small)
-    TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_small)
-    ##todo: test now fails
-    ##TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_insert_int, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_insert_list, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_range)
 
 def test_rank():
 
@@ -176,27 +184,47 @@ def test_rank():
 
     TESTUTIL.compare(test_rank, create_fn=TESTUTIL.create_single_column_df)
 
+def test_isin():
+
+    def test_isin_list(df):
+        df = df.isin([7,8,9])
+        return df
+
+    TESTUTIL.compare(test_isin_list, create_fn=TESTUTIL.create_df_range)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv_file", default="", type=str)
     parser.add_argument("--performance", default=True, type=bool)
+    parser.add_argument("--rows", default=-1, type=int)
+    parser.add_argument("--partitions", default=-1, type=int)
     parser.add_argument("--by_keys", type=str)
+
     args = parser.parse_args()
     if args.performance == True:
+        print("Running in performance mode with largeer table")
         TESTUTIL.set_perf_mode()
+    if args.rows != -1:
+        TESTUTIL.set_size(rows=args.rows)
+    if args.partitions != -1:
+        ms_pd.config.partition_shape = (args.partitions, args.partitions)
 
     if args.csv_file != "":
         print("Using file ", args.csv_file)
         TESTUTIL.set_filename(args.csv_file)
 
-    ##Currently fails due to Series issue with to_numpy()...
     test_mean()
     test_fillna()
     test_groupby()
     test_merge()
     test_cumsum()
-    test_apply()
+    if args.performance == True:
+        test_apply(run_long=False)
+    else:
+        test_apply(run_long=True)
     test_insert()
-    test_groupby_multicol()
+    ##multicol is too slow to run on large dataset
+    if args.performance != True:
+        test_groupby_multicol()
 

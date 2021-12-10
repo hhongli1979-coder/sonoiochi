@@ -10,11 +10,13 @@ class Series(object):
 
     def __repr__(self):
         #print partitions for debugging
+        '''
         for row_parts in self.backend_frame.partitions:
             for part in row_parts:
                 print('coord = ', part.coord)
                 print(part.data)
                 print('frame type = ', type(part.data))
+        '''
         return self.backend_frame.to_pandas().__repr__()
     def to_numpy(self):
         return self.backend_frame.to_pandas().to_numpy().flatten()
