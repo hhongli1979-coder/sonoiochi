@@ -185,9 +185,6 @@ constexpr auto kSpaceToBatchOpName = "SpaceToBatch";
 constexpr auto kBatchToSpaceOpName = "BatchToSpace";
 constexpr auto kSpaceToDepthOpName = "SpaceToDepth";
 constexpr auto kPadOpName = "Pad";
-constexpr auto kMatrixDiagPartV3OpName = "MatrixDiagPartV3";
-constexpr auto kMatrixDiagV3OpName = "MatrixDiagV3";
-constexpr auto kMatrixSetDiagV3OpName = "MatrixSetDiagV3";
 constexpr auto kConv2DTransposeOpName = "Conv2DTranspose";
 constexpr auto kConv2DBackpropInputOpName = "Conv2DBackpropInput";
 constexpr auto kConv2DBackpropFilterOpName = "Conv2DBackpropFilter";
@@ -715,8 +712,7 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName,       kComputeAccidentalHitsOpName, kSubAndFilterOpName,
                                               kPadAndShiftOpName,  kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
-                                              kMaskedSelectOpName, kDynamicStitchOpName,         kMatrixDiagV3OpName,
-                                              kMatrixDiagPartV3OpName, kMatrixSetDiagV3OpName,   kGetNextOpName};
+                                              kMaskedSelectOpName, kDynamicStitchOpName,         kGetNextOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
