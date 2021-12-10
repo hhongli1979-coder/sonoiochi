@@ -159,7 +159,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       return std::make_shared<abstract::Shape>(out_shape);
     }
   }
-  MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k must be tensor.";
+  MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k , num_rows and num_cols must be tensor.";
 }
 
 TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
