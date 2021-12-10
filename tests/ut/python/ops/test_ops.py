@@ -1091,6 +1091,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class NthElementNet(nn.Cell):
+    def __init__(self):
+        super(NthElementNet, self).__init__()
+        self.nth_element = P.NthElement()
+        self.n = Tensor(1, mstype.int32)
+
+    def construct(self, input_x):
+        out = self.nth_element(input_x, self.n)
+        return out
+
 test_case_math_ops = [
     ('FractionalMaxPool', {
         'block': FractionalMaxPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
@@ -2511,6 +2521,10 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32)),
                         Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))],
         'desc_bprop': [Tensor(np.arange(-1, 1, 0.25).reshape((2, 2, 2, 1, 1)).astype(np.float32))]}),
+    ('NthElement', {
+        'block': NthElementNet(),
+        'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
+        'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
 ]
 
 test_case_array_ops = [
