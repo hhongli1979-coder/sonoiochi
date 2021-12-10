@@ -1092,7 +1092,7 @@ def parse_print(print_file_name):
         List, element of list is Tensor.
 
     Raises:
-        ValueError: The print file may be empty, please make sure enter the correct file name.
+        ValueError: The print file may be empty, please make sure to enter the correct file name.
 
     Examples:
         >>> import numpy as np
@@ -1123,7 +1123,7 @@ def parse_print(print_file_name):
     print_file_path = os.path.realpath(print_file_name)
 
     if os.path.getsize(print_file_path) == 0:
-        raise ValueError("For 'parse_print', the print file may be empty, please make sure enter the correct "
+        raise ValueError("For 'parse_print', the print file may be empty, please make sure to enter the correct "
                          "'print_file_name'.")
 
     logger.info("Execute load print process.")
