@@ -67,3 +67,7 @@ class FunctionFactory:
     @classmethod
     def rank(cls, **kwargs):
         return cls.ff_.Rank(**kwargs)
+
+    @classmethod
+    def to_datetime(cls, **kwargs):
+        return cls.ff_.ToDateTime(**kwargs)

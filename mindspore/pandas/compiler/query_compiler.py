@@ -349,3 +349,9 @@ class QueryCompiler:
     def indexing(cls, indexer, row_ids, col_ids):
         frame = indexer._backend_frame.mask(rows_index=row_ids, columns_index=col_ids)
         return mpd.DataFrame(frame)
+
+    @classmethod
+    def to_datetime(cls, input_dataframe, **kwargs):
+        reduce_fun = ff.to_datetime(**kwargs)
+        frame = input_dataframe.backend_frame.fold(reduce_fun, axis=1)
+        return mpd.Series(backend_frame=frame)
