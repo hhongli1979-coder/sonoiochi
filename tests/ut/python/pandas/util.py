@@ -33,6 +33,9 @@ class TestUtil:
     def set_perf_mode(self):
         self.default_compare_fn = self.run_all_compare_time
 
+    def set_groupby_mode(self):
+        self.default_compare_fn = self.run_all_compare_time_groupby
+
     def set_filename(self, filename):
         self.filename = filename
 
@@ -146,6 +149,41 @@ class TestUtil:
             print("##",function.__name__, ",", name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
             if have_orig_df:
                 assert df_orig.equals(df.to_pandas())
+            else:
+                have_orig_df = True
+                df_orig = df
+
+    def run_all_compare_time_groupby(self, function, create_fn=None, prep_fn=None):
+        import time
+        if create_fn == None:
+            create_fn = self.default_create_fn
+        module = ms_pd
+        module_name = "mindspore.pandas"
+        modules = [(pd, "original_pandas"), (ms_pd, "mindspore.pandas")]
+        print("TESTING FN: ", function.__name__)
+        print("create function is", create_fn.__name__)
+        print("function_name, module, create_time, function_time, prep_time,total_time")
+        have_orig_df = False
+        for module, name in modules:
+            t1 = time.time()
+            df = create_fn(module)
+            t2 = time.time()
+            if prep_fn != None:
+                df = prep_fn(df)
+            t3 = time.time()
+            df = function(df)
+            t4 = time.time()
+            create_time = t2 - t1
+            prep_time = t3 - t2
+            function_time = t4 - t3
+            total_time = t4 - t1
+            print("##",function.__name__, ",", name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
+            if have_orig_df:
+                df_np = df.to_numpy()
+                df_orig_np = df_orig.to_numpy()
+                if isinstance(df_orig, pd.Series):
+                    df_np = np.squeeze(df_np)
+                assert (np.all(df_np == df_orig_np))
             else:
                 have_orig_df = True
                 df_orig = df

@@ -173,8 +173,14 @@ class DataFrameGroupBy(object):
     def mad(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'mad', **kwargs)
 
+    def max(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'max', **kwargs)
+
     def mean(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'mean', **kwargs)
+
+    def min(self, **kwargs):
+        return qc.groupby_default_to_pandas(self, 'min', **kwargs)
 
     def median(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'median', **kwargs)
