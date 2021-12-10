@@ -226,3 +226,7 @@ def to_csv(parts, path_or_buf, **kwargs):
       processes[i].join()
 
     return None
+
+def fold(partitions, fold_func, axis=0):
+    output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
+    return output_partitions

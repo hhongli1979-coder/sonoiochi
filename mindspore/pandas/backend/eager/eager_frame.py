@@ -2,13 +2,11 @@ import pandas
 import numpy as np
 from .partition import Partition
 import mindspore.pandas as mpd
-from mindspore.pandas.backend.util import *
+from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
+import mindspore.pandas.backend.eager.multithread_operators as mt_ops
+import mindspore.pandas.backend.eager.partition_operators as st_ops
 
-if mpd.config.concurrency == "multithread":
-    import mindspore.pandas.backend.eager.multithread_operators as ops
-else:
-    import mindspore.pandas.backend.eager.partition_operators as ops
 
 
 class EagerFrame(BaseFrame):
@@ -18,6 +16,11 @@ class EagerFrame(BaseFrame):
         ----------
         partitions: numpy 2D array
         """
+        if mpd.config.concurrency == "multithread":
+            self.ops = mt_ops
+        else:
+            self.ops = st_ops
+
         #create an empty frame
         if partitions is None:
             self.partitions = np.array([Partition(pandas.DataFrame())])
@@ -56,7 +59,7 @@ class EagerFrame(BaseFrame):
             error("{} type column is not implemented. ".format(type(column0)))
 
     def __getitem__(self, axis, key):
-        df = ops.to_pandas(self.partitions)
+        df = self.ops.to_pandas(self.partitions)
         if axis == 0:
             return df[key]
         else:
@@ -80,20 +83,20 @@ class EagerFrame(BaseFrame):
         return output_partitions
 
     def map(self, map_func):
-        output_partitions = ops.map(self.partitions, map_func)
+        output_partitions = self.ops.map(self.partitions, map_func)
         return EagerFrame(output_partitions)
 
     def map_reduce(self, map_func, reduce_func, axis=0):
-        mapped_partitions = ops.map(self.partitions, map_func)
-        reduced_partitions = ops.reduce(mapped_partitions, reduce_func, axis=axis)
+        mapped_partitions = self.ops.map(self.partitions, map_func)
+        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
         return EagerFrame(reduced_partitions)
 
     def repartition(self, output_shape):
-        output_partitions = ops.repartition(self.partitions, output_shape)
+        output_partitions = self.ops.repartition(self.partitions, output_shape)
         return EagerFrame(output_partitions)
 
     def to_pandas(self):
-        return ops.to_pandas(self.partitions)
+        return self.ops.to_pandas(self.partitions)
 
     def apply_on_axis(self, func, axis):
         """Apply the given function along axis
@@ -106,9 +109,9 @@ class EagerFrame(BaseFrame):
             An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
         """
 
-        output_partitions = ops.axis_partition(self.partitions, axis=axis, apply_func=func)
-        if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
-             output_partitions = output_partitions.transpose()
+        output_partitions = self.ops.axis_partition(self.partitions, axis=axis, apply_func=func)
+        #if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
+        #     output_partitions = output_partitions.transpose()
         # can't return real pandas.Series here.... 
         # return pandas.concat([part.data for part in output_partitions.flatten()])
 
@@ -126,22 +129,22 @@ class EagerFrame(BaseFrame):
                 except:
                     print("part has no data")
         '''
-        return ops.to_numpy(self.partitions)
+        return self.ops.to_numpy(self.partitions)
 
     def to_csv(self, path_or_buf=None, **kwargs):
-        return ops.to_csv(self.partitions, path_or_buf, **kwargs)
+        return self.ops.to_csv(self.partitions, path_or_buf, **kwargs)
 
     def mask(self, rows_index, columns_index):
-        output_partitions = ops.mask(self.partitions, rows_index, columns_index)
+        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index)
         return EagerFrame(output_partitions)
 
     def groupby_reduce(self, axis, keys, map_func, reduce_func, new_index=None, new_columns=None):
-        mapped_partitions = ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
-        output_partitions = ops.groupby_reduce(mapped_partitions, axis, reduce_func)
+        mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
+        output_partitions = self.ops.groupby_reduce(mapped_partitions, axis, reduce_func)
         return EagerFrame(output_partitions)
 
     def fold(self, fold_func, axis=0):
-        output_partitions = ops.fold(self.partitions, fold_func, axis)
+        output_partitions = self.ops.fold(self.partitions, fold_func, axis)
         return EagerFrame(output_partitions)
 
     def get_internal_loc(self, loc, axis, allow_append=False):

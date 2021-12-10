@@ -14,16 +14,21 @@
 # ==============================================================================
 import numpy as np
 import pytest
+import os
 # import mindspore.dataset as ds
 import mindspore.pandas as ms_pd
 import pandas as pd
+import string
 
 
 class TestUtil:
     def __init__(self):
         self.filename = "../data/dataset/testCSV/basic.csv"
-        self.default_create_fn = self.create_df_readcsv
+        self.default_create_fn = self.create_df_range
         self.default_compare_fn = self.run_compare
+        self.rows=100
+        self.columns = 4
+        self.unique = 5
 
     ## This is main function the user should call to test their function
     def compare(self, function, create_fn=None, prep_fn=None):
@@ -32,6 +37,21 @@ class TestUtil:
     ##high level options to set
     def set_perf_mode(self):
         self.default_compare_fn = self.run_all_compare_time
+        self.rows=10000000
+        #self.rows=100000000
+        self.columns=50
+        self.unique = 50
+        print("setting rows ", self.rows, " columns ", self.columns, " unique ", self.unique)
+
+    def set_size(self, rows=None, cols=None, unique=None):
+        if rows != None:
+            self.rows = rows
+        if cols != None:
+            self.columns = cols
+        if unique != None:
+            self.unique = unique
+        print("setting rows ", self.rows, " columns ", self.columns, " unique ", self.unique)
+
 
     def set_groupby_mode(self):
         self.default_compare_fn = self.run_all_compare_time_groupby
@@ -58,13 +78,39 @@ class TestUtil:
         return df
 
     def create_df_array(self, module, rows=100000000, columns=100):
+        ##Function is too slow!!!
         min_val = 0
-        max_val = 5000
-        data = np.random.randint(min_val, max_val, size=(rows, columns))
+        max_val = self.unique
+        np.random.seed(100)
+        data = np.random.randint(min_val, max_val, size=(self.rows, self.columns))
         df = module.DataFrame(data)
         return df
 
+    def create_df_range(self, module):
+    #def create_df_array(self, module, rows=100000000, columns=100):
+        data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
+        data = data * 3
+        ##create duplicate row
+        data[1] = data[3]
+        columns = [ chr(i) for i in range(65,65+self.columns)] 
+        df = module.DataFrame(data, columns=columns)
+        return df
+
+    def create_df_range_float(self, module):
+    #def create_df_array(self, module, rows=100000000, columns=100):
+        data = np.arange(self.rows*self.columns,0,-1, np.float64).reshape(self.rows, self.columns)
+        data = data * 3
+        ##create duplicate row and nan
+        data[1] = data[3]
+        data[4][1] = np.nan
+        data[5][3] = np.nan
+        columns = [ chr(i) for i in range(65,65+self.columns)] 
+        df = module.DataFrame(data, columns=columns)
+        return df
+
+
     def create_df_merge(self, module, rows=96, seed=921):
+        '''
         import random
         random.seed(seed)
         index = [f"row{i}" for i in range(50)] * 3
@@ -74,6 +120,17 @@ class TestUtil:
                              'value': range(rows)})
         pdf2 = pd.DataFrame({'rkey': rkey,
                              'value': range(rows)})
+        '''
+        ##have keys in differen order in each table
+        lkey = np.arange(0, self.rows, 1)
+        rkey = np.arange(self.rows,0, -1)
+        ##create a couple of duplicate keys to check functionality 
+        lkey[1] = lkey[5]
+        rkey[1] = rkey[5]
+        pdf1 = pd.DataFrame({'lkey': lkey,
+                             'value': range(self.rows)})
+        pdf2 = pd.DataFrame({'rkey': rkey,
+                             'value': range(self.rows)})
         df = (module.DataFrame(pdf1), module.DataFrame(pdf2))
         return df
 
@@ -87,12 +144,20 @@ class TestUtil:
         return df
 
     def create_single_column_df(self, module):
-        df = module.DataFrame([1, 3, 5, 4])
+        data = np.arange(self.rows,0,-1)
+        data = data * 3
+        df = module.DataFrame(data)
         return df
     
     def create_df_gb_frame(self, module):
-        np_data = np.array([[1, 2, 1, 2, 1, 2], [3, 3, 4, 4, 5, 5], [6, 3, 7, 8, 9, 10]])
-        df = module.DataFrame(np_data)
+        ##column 0 has all unique values, column 1 has num_gb_rows unique values
+        data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
+        data = data * 3
+        num_gb_rows = 5
+        for i in range(num_gb_rows):
+            data[i::num_gb_rows,1] = 1000 + i
+        #data = np.array([[1, 2, 1, 2, 1, 2], [3, 3, 4, 4, 5, 5], [6, 3, 7, 8, 9, 10]])
+        df = module.DataFrame(data)
         return df
 
     ##built in function and performance compare functions
@@ -127,13 +192,29 @@ class TestUtil:
         if create_fn == None:
             create_fn = self.default_create_fn
         module = ms_pd
-        module_name = "mindspore.pandas"
-        modules = [(pd, "original_pandas"), (ms_pd, "mindspore.pandas")]
+        #os.environ["MODIN_ENGINE"] = "ray"
+        ray_engine = "python"
+        os.environ["MODIN_ENGINE"] = ray_engine
+        import modin.pandas as modin_pd
+        modules = [
+                      (pd, "original_pandas", "", ""), 
+                      (ms_pd, "mindspore.pandas","multithread", (16,16) ),
+                      (ms_pd, "mindspore.pandas","multithread", (4,4) ),
+                      (ms_pd, "mindspore.pandas","multithread", (16,1) ),
+                      (ms_pd, "mindspore.pandas","singlethread",(1,1) ),
+                      (modin_pd, "modin pandas", ray_engine, "")
+                  ]
+        #modules = [(modin_pd, "modin pandas", "ray")]
+        #modules = [(pd, "original_pandas", ""), (ms_pd, "mindspore.pandas","multithread" ),(ms_pd, "mindspore.pandas","singlethread" ), (modin_pd, "modin pandas", "python")]
         print("TESTING FN: ", function.__name__)
         print("create function is", create_fn.__name__)
         print("function_name, module, create_time, function_time, prep_time,total_time")
         have_orig_df = False
-        for module, name in modules:
+        for module, name, extra, part_size in modules:
+            if name == "mindspore.pandas":
+                print("setting mindspore config, old val", module.config.concurrency, "new val", extra)
+                module.config.concurrency = extra
+                module.config.partition_shape = part_size
             t1 = time.time()
             df = create_fn(module)
             t2 = time.time()
@@ -146,9 +227,13 @@ class TestUtil:
             prep_time = t3 - t2
             function_time = t4 - t3
             total_time = t4 - t1
-            print("##",function.__name__, ",", name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
+            print("##",function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
             if have_orig_df:
-                assert df_orig.equals(df.to_pandas())
+                if name != "modin pandas":
+                    #print("df_orig ----", df_orig)
+                    #print("df ----", df)
+                    #print(df_orig.compare(df.to_pandas()))
+                    assert df_orig.equals(df.to_pandas())
             else:
                 have_orig_df = True
                 df_orig = df

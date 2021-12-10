@@ -14,8 +14,8 @@ def read_csv(filepath):
     return output_frame
 
 
-def from_numpy(input_array):
-    pandas_df = pandas.DataFrame(input_array)
+def from_numpy(input_array, index, columns):
+    pandas_df = pandas.DataFrame(input_array, index=index, columns=columns)
     partition = Partition(pandas_df, (0,0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
     output_frame = EagerFrame(np.array([[partition]])) #single partition
 
@@ -56,7 +56,7 @@ def from_pandas(pandas_df):
 
 def create_backend_frame(data, index, columns):
     if isinstance(data, np.ndarray):
-        return from_numpy(data)
+        return from_numpy(data, index=index, columns=columns)
     else:
         pandas_df = pandas.DataFrame(data, index=index, columns=columns)
         return from_pandas(pandas_df)

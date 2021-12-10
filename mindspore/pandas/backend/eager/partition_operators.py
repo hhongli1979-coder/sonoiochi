@@ -49,6 +49,8 @@ def repartition(partitions, output_shape):
 def to_pandas(partitions):
     if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
         output_df = pandas.concat([row_part[0].get() for row_part in partitions]) 
+    elif isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[0] == 1:
+        output_df = pandas.concat([col_part.get() for col_part in partitions[0]]) 
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
@@ -157,15 +159,39 @@ def mask(partitions, rows_index, columns_index):
     if columns_index is not None:
         columns_partition_index_dict = get_dict_of_partition_index(partitions, partition_column_widths, columns_index)
 
-    output_partitions = np.array(
-        [
+    ##optimize the case where we select all rows
+    if rows_index is None and columns_index is not None:
+        output_partitions = np.array(
             [
-                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
-                for col_idx, col_internal_indices in columns_partition_index_dict.items()
+                [
+                    partitions[row_idx][col_idx].mask(None, col_internal_indices)
+                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
+                ]
+                for row_idx in range(partitions.shape[0])
             ]
-            for row_idx, row_internal_indices in rows_partition_index_dict.items()
-        ]
-    )
+        )
+    elif columns_index is None and rows_index is not None:
+        output_partitions = np.array(
+            [
+                [
+                    partitions[row_idx][col_idx].mask(row_internal_indices, None)
+                    for col_idx in range(partitions.shape[1])
+                ]
+                for row_idx, row_internal_indices in rows_partition_index_dict.items()
+            ]
+        )
+    else:
+        output_partitions = np.array(
+            [
+                [
+                    partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
+                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
+                ]
+                for row_idx, row_internal_indices in rows_partition_index_dict.items()
+            ]
+         )
+    ## Since whole partitions could be dropped above, need to make sure coord index is correct now
+    reset_coord(output_partitions)
     
     return output_partitions
 
@@ -223,3 +249,9 @@ def groupby_reduce(partitions, axis, reduce_func):
 def fold(partitions, fold_func, axis=0):
     output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
     return output_partitions
+
+def reset_coord(partitions):
+    num_rows, num_cols = partitions.shape
+    for r in range(num_rows):
+        for c in range(num_cols):
+            partitions[r][c].coord = (r,c)
