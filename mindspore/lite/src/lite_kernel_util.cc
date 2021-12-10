@@ -294,6 +294,74 @@ kernel::SubGraphKernel *CreateCustomSubGraph(std::vector<kernel::LiteKernel *> &
 }
 }  // namespace
 
+kernel::SubGraphKernel *LiteKernelUtil::CreateSubGraphKernelDo(const std::vector<kernel::LiteKernel *> &kernels,
+                                                               std::vector<kernel::LiteKernel *> *input_kernels,
+                                                               std::vector<kernel::LiteKernel *> *output_kernels,
+                                                               mindspore::kernel::Kernel *inner_kernel,
+                                                               kernel::SubGraphType type) {
+  if (type == kernel::kCustomSubGraph) {
+    auto sub_graph = CreateCustomSubGraph(std::move(*input_kernels), std::move(*output_kernels), kernels, inner_kernel);
+    if (sub_graph == nullptr) {
+      MS_LOG(ERROR) << "Create CustomSubGraph failed";
+    }
+    return sub_graph;
+  }
+  if (type == kernel::kGpuFp16SubGraph || type == kernel::kGpuFp32SubGraph) {
+#if GPU_OPENCL
+    auto sub_graph = new (std::nothrow) kernel::OpenCLSubGraph(*input_kernels, *output_kernels, kernels, inner_kernel);
+    if (sub_graph == nullptr) {
+      MS_LOG(ERROR) << "Create OpenCLSubGraph failed";
+    }
+    return sub_graph;
+#else
+    return nullptr;
+#endif
+  }
+  if (type == kernel::kCpuFP16SubGraph) {
+#ifdef ENABLE_FP16
+    auto sub_graph = new (std::nothrow) kernel::CpuFp16SubGraph(*input_kernels, *output_kernels, kernels, inner_kernel);
+    if (sub_graph == nullptr) {
+      MS_LOG(ERROR) << "FP16 subgraph new failed.";
+    }
+    return sub_graph;
+#else
+    MS_LOG(ERROR) << "FP16 subgraph is not supported!";
+    return nullptr;
+#endif
+  }
+
+  if (type == kernel::kCpuFP32SubGraph) {
+    auto sub_graph = new (std::nothrow) kernel::CpuFp32SubGraph(*input_kernels, *output_kernels, kernels, inner_kernel);
+    if (sub_graph == nullptr) {
+      MS_LOG(ERROR) << "FP32 subgraph new failed.";
+    }
+    return sub_graph;
+  }
+  return nullptr;
+}
+
+int LiteKernelUtil::CheckInputsTensors(const std::vector<kernel::LiteKernel *> &input_kernels,
+                                       const std::vector<kernel::LiteKernel *> &kernels,
+                                       const std::vector<lite::Tensor *> &input_tensors) {
+  for (auto in_kernel : input_kernels) {
+    for (auto input : in_kernel->in_tensors()) {
+      if (input->category() == lite::Category::CONST_TENSOR || input->category() == lite::Category::CONST_SCALAR ||
+          std::find(input_tensors.begin(), input_tensors.end(), input) != input_tensors.end()) {
+        continue;
+      }
+      bool found_input = std::any_of(kernels.begin(), kernels.end(), [&input](const kernel::LiteKernel *subgraph) {
+        return std::any_of(subgraph->out_tensors().begin(), subgraph->out_tensors().end(),
+                           [&input](const lite::Tensor *tensor) { return input == tensor; });
+      });
+      if (!found_input) {
+        MS_LOG(ERROR) << in_kernel->name() << "input tensor(" << input->tensor_name() << ") not found.";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 kernel::SubGraphKernel *LiteKernelUtil::CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
                                                              const std::vector<lite::Tensor *> *in_tensors,
                                                              const std::vector<lite::Tensor *> *out_tensors,
@@ -314,59 +382,33 @@ kernel::SubGraphKernel *LiteKernelUtil::CreateSubGraphKernel(const std::vector<k
   } else {
     output_tensors = SubgraphOutputTensors(kernels);
   }
-  auto inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, input_tensors, output_tensors, &context);
-  if (inner_kernel == nullptr) {
-    return nullptr;
-  }
+
   std::vector<kernel::LiteKernel *> input_kernels = SubgraphInputNodes(kernels);
   std::vector<kernel::LiteKernel *> output_kernels = SubgraphOutputNodes(kernels);
-  kernel::SubGraphKernel *sub_graph = nullptr;
-  if (type == kernel::kCustomSubGraph) {
-    sub_graph = CreateCustomSubGraph(std::move(input_kernels), std::move(output_kernels), kernels, inner_kernel);
+
+  if (CheckInputsTensors(input_kernels, kernels, input_tensors) != RET_OK) {
+    MS_LOG(ERROR) << "SubGraph input tensor not found.";
+    return nullptr;
   }
-  if (type == kernel::kGpuFp16SubGraph || type == kernel::kGpuFp32SubGraph) {
-#if GPU_OPENCL
-    sub_graph = new (std::nothrow) kernel::OpenCLSubGraph(input_kernels, output_kernels, kernels, inner_kernel);
-    if (sub_graph == nullptr) {
-      MS_LOG(ERROR) << "Create OpenCLSubGraph failed";
-      delete inner_kernel;
-      return nullptr;
-    }
-#else
+
+  auto inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, input_tensors, output_tensors, &context);
+  if (inner_kernel == nullptr) {
+    MS_LOG(ERROR) << "malloc inner_kernel failed.";
+    return nullptr;
+  }
+  kernel::SubGraphKernel *sub_graph =
+    CreateSubGraphKernelDo(kernels, &input_kernels, &output_kernels, inner_kernel, type);
+  if (sub_graph == nullptr) {
+    MS_LOG(ERROR) << "create sub graph failed.";
     delete inner_kernel;
     return nullptr;
-#endif
   }
   if (type == kernel::kCpuFP16SubGraph) {
-#ifdef ENABLE_FP16
-    sub_graph = new (std::nothrow) kernel::CpuFp16SubGraph(input_kernels, output_kernels, kernels, inner_kernel);
-    if (sub_graph == nullptr) {
-      MS_LOG(ERROR) << "FP16 subgraph new failed.";
-      delete inner_kernel;
-      return nullptr;
-    }
     for (auto out_tensor : output_tensors) {
       if (out_tensor->data_type() == kNumberTypeFloat32) {
         out_tensor->set_data_type(kNumberTypeFloat16);
       }
     }
-#else
-    delete inner_kernel;
-    MS_LOG(ERROR) << "FP16 subgraph is not supported!";
-    return nullptr;
-#endif
-  }
-  if (type == kernel::kCpuFP32SubGraph) {
-    sub_graph = new (std::nothrow) kernel::CpuFp32SubGraph(input_kernels, output_kernels, kernels, inner_kernel);
-    if (sub_graph == nullptr) {
-      MS_LOG(ERROR) << "FP32 subgraph new failed.";
-      delete inner_kernel;
-      return nullptr;
-    }
-  }
-  if (sub_graph == nullptr) {
-    MS_LOG(ERROR) << "create sub graph failed.";
-    return nullptr;
   }
   sub_graph->set_context(&context);
   sub_graph->SetSchemaVersion(schema_version);

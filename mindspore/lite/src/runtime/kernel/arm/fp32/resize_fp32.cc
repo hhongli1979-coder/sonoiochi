@@ -34,6 +34,8 @@ using mindspore::schema::PrimitiveType_Resize;
 namespace mindspore::kernel {
 namespace {
 constexpr int kResizeSizeDouble = 2;
+constexpr size_t kShape4dDims = 4;
+constexpr int kBicubicMultipleSize = 4;
 }  // namespace
 
 int ResizeCPUKernel::Prepare() {
@@ -95,10 +97,10 @@ void ResizeCPUKernel::CalTmpBufferLen(int *x_len, int *y_len, int *x_weight_len,
     *y_weight_len = new_height_;
   }
   if (method_ == static_cast<int>(schema::ResizeMethod_CUBIC)) {
-    *x_len = new_width_ * 4;
-    *y_len = new_height_ * 4;
-    *x_weight_len = new_width_ * 4;
-    *y_weight_len = new_height_ * 4;
+    *x_len = new_width_ * kBicubicMultipleSize;
+    *y_len = new_height_ * kBicubicMultipleSize;
+    *x_weight_len = new_width_ * kBicubicMultipleSize;
+    *y_weight_len = new_height_ * kBicubicMultipleSize;
   }
 }
 
@@ -181,6 +183,10 @@ int ResizeCPUKernel::RunImpl(int task_id) {
   MSLITE_CHECK_PTR(output_data);
 
   auto input_shape = input->shape();
+  if (input_shape.size() != kShape4dDims) {
+    MS_LOG(ERROR) << "Resize only supports 4D data.";
+    return RET_ERROR;
+  }
   int unit = UP_DIV(new_height_, op_parameter_->thread_num_);
   int h_begin = unit * task_id;
   int h_end = std::min(h_begin + unit, new_height_);

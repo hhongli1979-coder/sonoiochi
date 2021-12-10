@@ -102,16 +102,25 @@ void DeConvolutionWinogradCPUKernel::FreeDeconvParam() {
 int DeConvolutionWinogradCPUKernel::InitParameter() {
   deconv_param_->input_plane_ = conv_param_->input_h_ * conv_param_->input_w_;
   deconv_param_->output_plane_ = conv_param_->output_h_ * conv_param_->output_w_;
+  if (deconv_param_->output_plane_ < 0) {
+    MS_LOG(ERROR) << "deconvolution output_plane calculation error!";
+    return RET_NULL_PTR;
+  }
 
   deconv_param_->in_tile_w_count_ = UP_DIV(conv_param_->input_w_, DECONV_WINOGRAD_DEFAULT_UNIT);
   deconv_param_->in_tile_h_count_ = UP_DIV(conv_param_->input_h_, DECONV_WINOGRAD_DEFAULT_UNIT);
 
   deconv_param_->in_tile_count_ =
     UP_DIV(deconv_param_->in_tile_w_count_ * deconv_param_->in_tile_h_count_, DECONV_WINOGRAD_DEFAULT_TILE);
+  if (deconv_param_->in_tile_count_ < 0) {
+    MS_LOG(ERROR) << "deconvolution in_tile_count error!";
+    return RET_NULL_PTR;
+  }
   deconv_param_->thread_num_ = MSMAX(1, op_parameter_->thread_num_);
   deconv_param_->thread_num_ = MSMIN(deconv_param_->thread_num_, deconv_param_->in_tile_count_);
 
   thread_num_hw_ = MSMIN(op_parameter_->thread_num_, deconv_param_->output_plane_);
+
   thread_stride_hw_ = UP_DIV(deconv_param_->output_plane_, thread_num_hw_);
 
   int size = deconv_param_->thread_num_ * DECONV_WINOGRAD_DEFAULT_UNIT * DECONV_WINOGRAD_DEFAULT_UNIT *
@@ -165,6 +174,10 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
         return RET_NULL_PTR;
       }
     } else {
+      if (deconv_param_->oc_div_ * unit.w_size_ * unit.h_size_ * tile_num_ < 0) {
+        MS_LOG(ERROR) << "tmp_buffer size calculation error!";
+        return RET_NULL_PTR;
+      }
       unit.tmp_buffer_ = malloc(deconv_param_->thread_num_ * deconv_param_->oc_div_ * unit.w_size_ * unit.h_size_ *
                                 DECONV_WINOGRAD_DEFAULT_TILE * tile_num_ * sizeof(float));
       if (unit.tmp_buffer_ == nullptr) {
