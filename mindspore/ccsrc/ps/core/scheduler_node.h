@@ -152,6 +152,9 @@ class SchedulerNode : public Node {
   // check whether the node id is legal.
   RequestProcessResult CheckIfNodeIdLegal(const std::vector<std::string> &node_ids);
 
+  void ProcessEarlyStop(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
+                        const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size);
+
   void StartRestfulServer(const std::string &address, std::uint16_t port, size_t thread_num = 10);
 
   void StopRestfulServer();
@@ -178,7 +181,7 @@ class SchedulerNode : public Node {
   std::unique_ptr<std::thread> update_persistent_cmd_thread_;
   std::condition_variable persistent_cmd_cv_;
   std::mutex persistent_cmd_mutex_;
-
+  std::mutex early_stop_mutex_;
   mindspore::HashMap<NodeCommand, ResponseHandler> handlers_;
 
   NodeManager node_manager_;

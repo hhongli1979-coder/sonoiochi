@@ -152,6 +152,22 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
   return true;
 }
 
+bool FLWorker::SendToScheduler(std::string nodeCommandStr) {
+  // If the worker is in safemode, do not communicate with scheduler.
+  while (safemode_.load()) {
+    std::this_thread::yield();
+  }
+  if (nodeCommandStr == "earlyStop") {
+    if (!worker_node_->SendEarlyStop()) {
+      MS_LOG(ERROR) << "Sending early stop message to scheduler failed.";
+      return false;
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The nodeCommand:" << nodeCommandStr << " is not supported!";
+  }
+  return true;
+}
+
 uint32_t FLWorker::server_num() const { return server_num_; }
 
 uint32_t FLWorker::worker_num() const { return worker_num_; }

@@ -324,11 +324,6 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
   iteration_num_ = 1;
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   ModelStore::GetInstance().Reset();
-  if (metrics_ != nullptr) {
-    if (!metrics_->Clear()) {
-      MS_LOG(WARNING) << "Clear metrics file failed.";
-    }
-  }
 
   // Update the hyper-parameters on server and reinitialize rounds.
   if (!UpdateHyperParams(new_instance_json)) {
@@ -754,6 +749,7 @@ bool Iteration::UpdateHyperParams(const nlohmann::json &json) {
 }
 
 bool Iteration::ReInitRounds() {
+  MS_LOG(INFO) << "start reinitializing for updating hyper-parameters.";
   size_t start_fl_job_threshold = ps::PSContext::instance()->start_fl_job_threshold();
   float update_model_ratio = ps::PSContext::instance()->update_model_ratio();
   size_t update_model_threshold = static_cast<size_t>(std::ceil(start_fl_job_threshold * update_model_ratio));
@@ -782,6 +778,26 @@ bool Iteration::ReInitRounds() {
     MS_LOG(ERROR) << "Reinitializing executor failed.";
     return false;
   }
+  return true;
+}
+
+bool Iteration::HandleEarlyStop(std::string *result) {
+  std::unique_lock<std::mutex> lock(early_stop_mtx_);
+
+  // Reset current instance.
+  instance_state_ = InstanceState::kDisable;
+  Server::GetInstance().WaitExitSafeMode();
+  MS_LOG(INFO) << "Proceed to a new start_fl_job_threshold and update_model_threshold.";
+  uint64_t start_fl_job_threshold_ = ps::PSContext::instance()->start_fl_job_threshold();
+  ps::PSContext::instance()->set_start_fl_job_threshold(start_fl_job_threshold_ - 1);
+
+  // Update the hyper-parameters on server and reinitialize rounds.
+  if (!ReInitRounds()) {
+    *result = "Reinitializing rounds failed.";
+    return false;
+  }
+
+  instance_state_ = InstanceState::kRunning;
   return true;
 }
 }  // namespace server

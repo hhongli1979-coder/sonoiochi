@@ -25,6 +25,7 @@ void NodeManager::InitNode() {
   meta_data_ = std::make_unique<ClusterMetadata>(PSContext::instance()->cluster_config().initial_worker_num,
                                                  PSContext::instance()->cluster_config().initial_server_num);
   MS_EXCEPTION_IF_NULL(meta_data_);
+  initial_worker_node_num_ = PSContext::instance()->cluster_config().initial_worker_num;
   total_node_num_ = initial_total_node_num_;
 }
 
@@ -243,6 +244,12 @@ void NodeManager::UpdateCluster() {
       SizeToInt(finish_nodes_id_.size()) == current_node_num_) {
     UpdateClusterState(ClusterState::CLUSTER_EXIT);
   }
+
+  // 3. update cluster early stop num
+  if (early_stop_nodes_set_.size() == initial_worker_node_num_) {
+    MS_LOG(WARNING) << "The workers are all early stop.";
+    UpdateClusterState(ClusterState::CLUSTER_EXIT);
+  }
 }
 
 void NodeManager::CheckClusterTimeout() {
@@ -256,7 +263,13 @@ void NodeManager::CheckClusterTimeout() {
   }
 }
 
-void NodeManager::AddFinishNode(const std::string &finish_message) { finish_nodes_id_.insert(finish_message); }
+void NodeManager::AddFinishNode(const std::string &node_id) {
+  if (early_stop_nodes_set_.count(node_id) > 0) {
+    MS_LOG(WARNING) << node_id << "is in early stop nodes set.";
+    return;
+  }
+  finish_nodes_id_.insert(node_id);
+}
 
 void NodeManager::AddScaleOutDoneNode(const std::string &node_id) { scale_out_done_nodes_id_.insert(node_id); }
 
@@ -359,10 +372,11 @@ bool NodeManager::IsNodeRegistered(const std::string &node_id) {
   return false;
 }
 
-const NodeInfo &NodeManager::QueryNodeInfo(const std::string &node_id) const {
+const NodeInfo NodeManager::QueryNodeInfo(const std::string &node_id) const {
   auto iter = registered_nodes_info_.find(node_id);
   if (iter == registered_nodes_info_.end()) {
-    MS_LOG(EXCEPTION) << "Cannot find node of id: " << node_id;
+    MS_LOG(WARNING) << "Cannot find node of id: " << node_id;
+    return NodeInfo();
   }
   return iter->second;
 }
@@ -405,6 +419,15 @@ void NodeManager::set_next_server_rank_id(const int32_t &next_server_rank_id) {
   this->next_server_rank_id_ = next_server_rank_id;
 }
 void NodeManager::setPersistCallback(const OnPersist &onPersist) { this->onPersist = onPersist; }
+
+void NodeManager::UpdateMetadataForEarlyStop(const std::string early_stop_node_id) {
+  MS_LOG(INFO) << "update metadata for early stop node id.";
+  registered_nodes_info_.erase(early_stop_node_id);
+  ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
+  clusterConfig.initial_registered_nodes_infos.erase(early_stop_node_id);
+  heartbeats_.erase(early_stop_node_id);
+  early_stop_nodes_set_.insert(early_stop_node_id);
+}
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

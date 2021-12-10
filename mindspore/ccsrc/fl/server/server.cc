@@ -370,6 +370,8 @@ void Server::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunic
                                     std::bind(&Server::HandleQueryInstanceRequest, this, std::placeholders::_1));
   communicator->RegisterMsgCallBack("syncAfterRecover",
                                     std::bind(&Server::HandleSyncAfterRecoveryRequest, this, std::placeholders::_1));
+  communicator->RegisterMsgCallBack("earlyStop",
+                                    std::bind(&Server::HandleEarlyStopRequest, this, std::placeholders::_1));
 }
 
 void Server::InitExecutor() {
@@ -648,6 +650,24 @@ void Server::HandleSyncAfterRecoveryRequest(const std::shared_ptr<ps::core::Mess
       MS_LOG(ERROR) << "Sync after recovery failed.";
       return;
     }
+  }
+}
+
+void Server::HandleEarlyStopRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(iteration_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_with_server_);
+  auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
+  MS_LOG(INFO) << "Begin to handle early stop request";
+  std::string response;
+  bool res = iteration_->HandleEarlyStop(&response);
+  if (!res) {
+    MS_LOG(ERROR) << response;
+  }
+  if (!tcp_comm->SendResponse(response.c_str(), response.size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
   }
 }
 }  // namespace server

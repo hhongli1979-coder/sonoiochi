@@ -1012,19 +1012,17 @@ def set_fl_context(**kwargs):
     Set federated learning training mode context.
 
     Args:
-        enable_fl (bool): Whether to enable federated learning training mode.
-                          Default: False.
-        server_mode (str): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
-                              Default: 'FEDERATED_LEARNING'.
-        ms_role (str): The process's role in the federated learning mode,
-                          which must be one of 'MS_SERVER', 'MS_WORKER' and 'MS_SCHED'.
-                          Default: 'MS_SERVER'.
-        worker_num (int): The number of workers. For current version, this must be set to 1 or 0.
+        enable_fl (bool): Whether to enable federated learning training mode. Default: False.
+        server_mode (string): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
+            Default: 'FEDERATED_LEARNING'.
+        ms_role (string): The process's role in the federated learning mode, which must be one of 'MS_SERVER',
+            'MS_WORKER' and 'MS_SCHED'. Default: 'MS_SERVER'.
+        worker_num (int): The number of workers. For current version, this must be set to 1.
         server_num (int): The number of federated learning servers. Default: 0.
-        scheduler_ip (str): The scheduler IP. Default: '0.0.0.0'.
+        scheduler_ip (string): The scheduler IP. Default: '0.0.0.0'.
         scheduler_port (int): The scheduler port. Default: 6667.
-        fl_server_port (int): The http port of the federated learning server.
-                              Normally for each server this should be set to the same value. Default: 6668.
+        fl_server_port (int): The http port of the federated learning server. Normally for each server this should be
+            set to the same value. Default: 6668.
         enable_fl_client (bool): Whether this process is federated learning client. Default: False.
         start_fl_job_threshold (int): The threshold count of startFLJob. Default: 1.
         start_fl_job_time_window (int): The time window duration for startFLJob in millisecond. Default: 3000.
@@ -1039,6 +1037,19 @@ def set_fl_context(**kwargs):
         client_epoch_num (int): Client training epoch number. Default: 25.
         client_batch_size (int): Client training data batch size. Default: 32.
         client_learning_rate (float): Client training learning rate. Default: 0.001.
+        root_first_ca_path (string): Absolute path of the first generation CBG root certificate file, which is used for
+            huks verify. Default: "".
+        root_second_ca_path (string): Absolute path of the second generation CBG root certificate file, which is used
+            for huks verify. Default: "".
+        pki_verify (bool): Whether to enable pki huks verify. Default: false.
+        equip_crl_path (string): Absolute path of the second generation CBG root crl file, which is used for
+            huks verify. Default: "".
+        replay_attack_time_diff (long): The time of replay attack time diff. Default: "60000L".
+        config_file_path (string): Configuration file path used by recovery. Default: "".
+        scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
+        enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: true.
+        client_password (str): Password to decrypt the secret key stored in the client certificate.
+        server_password (str): Password to decrypt the secret key stored in the server certificate.
         worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
                                              server. Default: 65.
         dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
@@ -1047,17 +1058,12 @@ def set_fl_context(**kwargs):
             client number. The smaller the dp_delta, the better the privacy protection effect. Default: 0.01.
         dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
             suggested to be 0.5~2. Default: 1.0.
-        encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
-            'PW_ENCRYPT' or 'STABLE_PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied
-            for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
-            as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
-            model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
-            be applied to protect clients' model from stealing in cross-silo scenario. Default: 'NOT_ENCRYPT'.
-        config_file_path (string): Configuration file path used by recovery. Default: ''.
-        scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
-        enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: true.
-        client_password (str): Password to decrypt the secret key stored in the client certificate.
-        server_password (str): Password to decrypt the secret key stored in the server certificate.
+        encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT' or
+            'PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied for clients and the privacy
+            protection effect would be determined by dp_eps, dp_delta and dp_norm_clip as described above. If
+            'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients' model from stealing.
+            Default: 'NOT_ENCRYPT'.
+        http_url_prefix (string): http url prefix for communication.
 
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.

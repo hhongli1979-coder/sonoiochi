@@ -856,6 +856,20 @@ class ExchangeKeys(PrimitiveWithInfer):
     def infer_dtype(self):
         return mstype.float32
 
+class EarlyStop(PrimitiveWithInfer):
+    """
+    Early Stop for federated learning worker.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=[], outputs=["result"])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
 
 class GetKeys(PrimitiveWithInfer):
     """

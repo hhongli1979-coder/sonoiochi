@@ -628,6 +628,8 @@ void AbstractNode::ProcessHeartbeatResp(const std::shared_ptr<MessageMeta> &meta
       MS_LOG(INFO) << "The nodes:" << timeoutNodeId
                    << "is support recovery, users can pull up this node to restore the cluster.";
     }
+  } else if (current_cluster_state_ == ClusterState::CLUSTER_EXIT) {
+    OnEventCallback(ClusterEvent::NODE_TIMEOUT);
   }
 
   if (!EnableRecovery()) {
@@ -1161,6 +1163,7 @@ void AbstractNode::InitCommandHandler() {
   handlers_[NodeCommand::SCALE_OUT_DONE] = nullptr;
   handlers_[NodeCommand::SCALE_IN_DONE] = nullptr;
   handlers_[NodeCommand::SEND_EVENT] = nullptr;
+  handlers_[NodeCommand::EARLY_STOP] = nullptr;
 }
 
 void AbstractNode::InitServerHandler() {
@@ -1331,6 +1334,28 @@ void AbstractNode::ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnec
   } else {
     MS_LOG(INFO) << "prepare for building network success.";
   }
+}
+
+bool AbstractNode::SendEarlyStop() {
+  MS_EXCEPTION_IF_NULL(client_to_scheduler_);
+  auto message_meta = std::make_shared<MessageMeta>();
+  MS_EXCEPTION_IF_NULL(message_meta);
+  message_meta->set_cmd(NodeCommand::EARLY_STOP);
+  message_meta->set_rank_id(node_info_.rank_id_);
+
+  EarlyStopMessage early_stop_message;
+  early_stop_message.set_node_id(node_info_.node_id_);
+
+  MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << " the node id:" << node_info_.node_id_ << " begin to send early stop message to the scheduler!";
+
+  if (!SendMessageSync(client_to_scheduler_, message_meta, Protos::PROTOBUF,
+                       early_stop_message.SerializeAsString().data(), early_stop_message.ByteSizeLong())) {
+    MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                  << " the node id:" << node_info_.node_id_ << " send early stop to scheduler timeout!";
+    return false;
+  }
+  return true;
 }
 }  // namespace core
 }  // namespace ps

@@ -45,6 +45,7 @@ class NodeManager {
  public:
   NodeManager()
       : initial_total_node_num_(0),
+        initial_worker_node_num_(0),
         total_node_num_(-1),
         current_node_num_(-1),
         next_worker_rank_id_(-1),
@@ -66,7 +67,7 @@ class NodeManager {
 
   void UpdateCluster();
   void CheckClusterTimeout();
-  void AddFinishNode(const std::string &finish_message);
+  void AddFinishNode(const std::string &node_id);
 
   // After the scheduler receives the scale_out_done node, it will save this node.
   void AddScaleOutDoneNode(const std::string &node_id);
@@ -124,7 +125,7 @@ class NodeManager {
   void setPersistCallback(const OnPersist &onPersist);
 
   // Query node information by node id.
-  const NodeInfo &QueryNodeInfo(const std::string &node_id) const;
+  const NodeInfo QueryNodeInfo(const std::string &node_id) const;
 
   // Determine whether the node is in persistent.
   bool IsNodePersisting(const std::string &node_id) const;
@@ -135,11 +136,14 @@ class NodeManager {
   // Determine whether all nodes that need to be persisted are in persistence.
   bool IsAllNodeInPersisting();
 
+  void UpdateMetadataForEarlyStop(const std::string early_stop_node_id);
+
  private:
   std::mutex node_mutex_;
   std::mutex cluster_mutex_;
 
   uint32_t initial_total_node_num_;
+  uint32_t initial_worker_node_num_;
   int32_t total_node_num_;
   int32_t current_node_num_;
 
@@ -178,6 +182,7 @@ class NodeManager {
   std::deque<uint32_t> recovery_server_rank_id_;
 
   OnPersist onPersist;
+  std::unordered_set<std::string> early_stop_nodes_set_;
 };
 }  // namespace core
 }  // namespace ps
