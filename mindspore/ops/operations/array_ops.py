@@ -252,12 +252,14 @@ class MatrixDiagV3(Primitive):
         >>> matrix_diag_v3 = ops.MatrixDiagV3(align='LEFT_RIGHT')
         >>> output = matrix_diag_v3(x, k, num_rows, num_cols, padding_value)
         >>> print(output)
-        Tensor(np.array([[[1, 8, 11],
-                          [4, 2, 9],
-                          [11, 5, 3]],
-                         [[6, 2, 11],
-                          [9, 7, 3],
-                          [11, 1, 9]]]), mindspore.float32)
+        [[[ 1.  8. 11.]
+          [ 4.  2.  9.]
+          [11.  5.  3.]]
+         [[ 6.  2. 11.]
+          [ 9.  7.  3.]
+          [11.  1.  9.]]]
+        >>> print(output.shape)
+        (2, 3, 3)
     """
 
     __mindspore_signature__ = (
@@ -326,12 +328,14 @@ class MatrixDiagPartV3(Primitive):
         >>> matrix_diag_part_v3 = ops.MatrixDiagPartV3(align='RIGHT_LEFT')
         >>> output = matrix_diag_part_v3(x, k, padding_value)
         >>> print(output)
-        Tensor(np.array([[[9, 9, 4],
-                          [9, 3, 8],
-                          [2, 7, 6]],
-                         [[9, 9, 2],
-                          [9, 3, 4],
-                          [4, 3, 8]]]), mindspore.float32)
+        [[[9. 9. 4.]
+          [9. 3. 8.]
+          [2. 7. 6.]]
+         [[9. 9. 2.]
+          [9. 3. 4.]
+          [4. 3. 8.]]]
+        >>> print(output.shape)
+        (2, 3, 3)
     """
 
     __mindspore_signature__ = (
@@ -401,12 +405,14 @@ class MatrixSetDiagV3(Primitive):
         >>> matrix_set_diag_v3 = ops.MatrixSetDiagV3(align='RIGHT_LEFT')
         >>> output = matrix_set_diag_v3(x, diagonal, k)
         >>> print(output)
-        Tensor(np.array([[[1, 6, 9, 7],
-                          [4, 2, 5, 1],
-                          [7, 5, 3, 8]],
-                         [[6, 5, 1, 7],
-                          [3, 1, 6, 2],
-                          [7, 4, 2, 4]]]), mindspore.float32)
+        [[[1. 6. 9. 7.]
+          [4. 2. 5. 1.]
+          [7. 5. 3. 8.]]
+         [[6. 5. 1. 7.]
+          [3. 1. 6. 2.]
+          [7. 4. 2. 4.]]]
+        >>> print(output.shape)
+        (2, 3, 4)
     """
 
     __mindspore_signature__ = (
