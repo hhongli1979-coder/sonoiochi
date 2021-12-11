@@ -43,10 +43,10 @@ def _fetch_preconditioner(preconditioner, A):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype_tol', [(onp.float32, 1e-5), (onp.float64, 1e-12)])
+@pytest.mark.parametrize('dtype_tol', [(onp.float32, 1e-5)])
 @pytest.mark.parametrize('shape', [(4, 4), (7, 7)])
 @pytest.mark.parametrize('preconditioner', [None, 'identity', 'exact', 'random'])
 @pytest.mark.parametrize('maxiter', [1, 3])
@@ -81,10 +81,10 @@ def test_cg_against_scipy(dtype_tol, shape, preconditioner, maxiter):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+@pytest.mark.parametrize('dtype', [onp.float32])
 @pytest.mark.parametrize('shape', [(2, 2)])
 def test_cg_against_numpy(dtype, shape):
     """

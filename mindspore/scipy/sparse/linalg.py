@@ -312,7 +312,7 @@ class CG(nn.Cell):
             rho_ = mnp.dot(r, z)
             beta = rho_ / rho
             p = z + beta * p
-            rho = rho_.copy()
+            rho = rho_
 
             k += 1
 
