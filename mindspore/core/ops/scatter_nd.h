@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,18 +28,21 @@ namespace ops {
 constexpr auto kNameScatterNd = "ScatterNd";
 /// \brief Scatters a tensor into a new tensor depending on the specified indices.
 /// Refer to Python API @ref mindspore.ops.ScatterNd for more details.
-class MS_CORE_API ScatterNd : public PrimitiveC {
+class ScatterNd : public PrimitiveC {
  public:
   /// \brief Constructor.
   ScatterNd() : PrimitiveC(kNameScatterNd) { InitIOName({"indices", "update", "shape"}, {"output"}); }
+
   /// \brief Destructor.
   ~ScatterNd() = default;
+
   MS_DECLARE_PARENT(ScatterNd, PrimitiveC);
-  /// \brief Init.
-  void Init() {}
 };
+
 AbstractBasePtr ScatterNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
+
+using PrimScatterNdPtr = std::shared_ptr<ScatterNd>;
 }  // namespace ops
 }  // namespace mindspore
 
