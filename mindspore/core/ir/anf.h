@@ -532,6 +532,15 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \return True if is_load_ is set, otherwise false.
   bool get_load_flag() { return is_load_; }
 
+  /// \brief Set run info of this CNode.
+  ///
+  /// \param[in] run_info String.
+  void set_run_info(const std::string &run_info) { run_info_ = run_info; }
+  /// \brief Get run info of this CNode.
+  ///
+  /// \return run info of this CNode.
+  const std::string &run_info() const { return run_info_; }
+
   /// \brief Get func_graph_as_var of this CNode.
   ///
   /// \return func_graph_as_var.
@@ -695,6 +704,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   bool in_forward_flag_ = false;
   bool effect_handled_ = false;
   bool is_load_ = false;
+  std::string run_info_;
   // inputs_value_ store cnode input value and id in pynative mode
   // output_value_ store cnode value and id in pynative mode
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;

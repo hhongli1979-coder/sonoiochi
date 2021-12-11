@@ -1178,18 +1178,39 @@ void SessionBasic::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGrap
 GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
                                              const std::vector<tensor::TensorPtr> &input_tensors) {
   MS_EXCEPTION_IF_NULL(kernel);
-  auto prim = AnfAlgo::GetCNodePrimitive(kernel);
-  MS_EXCEPTION_IF_NULL(prim);
-  const AbstractBasePtr &abstract = kernel->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
   GraphInfo graph_info;
+  if (kernel->run_info().empty()) {
+    auto prim = AnfAlgo::GetCNodePrimitive(kernel);
+    MS_EXCEPTION_IF_NULL(prim);
+    const AbstractBasePtr &abstract = kernel->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+    // get attr info
+    const auto &attr_map = prim->attrs();
+    (void)std::for_each(attr_map.begin(), attr_map.end(), [&](const auto &element) {
+      if (element.second->ToString().empty()) {
+        return;
+      }
+      (void)graph_info.append(element.second->ToString() + "_");
+    });
+    auto build_shape = abstract->BuildShape();
+    MS_EXCEPTION_IF_NULL(build_shape);
+    (void)graph_info.append(build_shape->ToString() + "_");
+    for (size_t output_index = 0; output_index < output_num; output_index += 1) {
+      const auto output_type = AnfAlgo::GetOutputInferDataType(kernel, output_index);
+      (void)graph_info.append(std::to_string(output_type) + "_");
+    }
+    graph_info.append(std::to_string(prim->id()));
+    kernel->set_run_info(graph_info);
+  } else {
+    graph_info = kernel->run_info();
+  }
   // get input tensor info
   for (const auto &tensor : input_tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_shape = tensor->shape();
+    const auto &tensor_shape = tensor->shape();
     (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
-                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
+                        [&graph_info](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
     (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
     if (tensor->device_address() != nullptr) {
       const auto type_id = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id();
@@ -1201,22 +1222,6 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
       (void)graph_info.append(std::to_string(padding_type) + "_");
     }
   }
-  // get attr info
-  const auto &attr_map = prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(), [&](const auto &element) {
-    if (element.second->ToString().empty()) {
-      return;
-    }
-    (void)graph_info.append(element.second->ToString() + "_");
-  });
-  auto build_shape = abstract->BuildShape();
-  MS_EXCEPTION_IF_NULL(build_shape);
-  (void)graph_info.append(build_shape->ToString() + "_");
-  for (size_t output_index = 0; output_index < output_num; output_index += 1) {
-    const auto output_type = AnfAlgo::GetOutputInferDataType(kernel, output_index);
-    (void)graph_info.append(std::to_string(output_type) + "_");
-  }
-  graph_info.append(std::to_string(prim->id()));
   return graph_info;
 }
 
