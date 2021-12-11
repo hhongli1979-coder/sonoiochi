@@ -17,7 +17,7 @@
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 mirror_pad_op_info = AiCPURegOp("MirrorPad") \
     .fusion_type("OPAQUE") \
-    .input(0, "x", "required") \
+    .input(0, "input_x", "required") \
     .input(1, "paddings", "required") \
     .output(0, "y", "required") \
     .attr("mode", "str") \
@@ -29,6 +29,8 @@ mirror_pad_op_info = AiCPURegOp("MirrorPad") \
     .dtype_format(DataType.U16_Default, DataType.I32_Default, DataType.U16_Default) \
     .dtype_format(DataType.U32_Default, DataType.I32_Default, DataType.U32_Default) \
     .dtype_format(DataType.U64_Default, DataType.I32_Default, DataType.U64_Default) \
+    .dtype_format(DataType.C64_Default, DataType.I32_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C128_Default, DataType.I32_Default, DataType.C128_Default) \
     .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
     .dtype_format(DataType.F64_Default, DataType.I32_Default, DataType.F64_Default) \
@@ -43,6 +45,8 @@ mirror_pad_op_info = AiCPURegOp("MirrorPad") \
     .dtype_format(DataType.F16_Default, DataType.I64_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.I64_Default, DataType.F32_Default) \
     .dtype_format(DataType.F64_Default, DataType.I64_Default, DataType.F64_Default) \
+    .dtype_format(DataType.C64_Default, DataType.I64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C128_Default, DataType.I64_Default, DataType.C128_Default) \
     .get_op_info()
 
 
