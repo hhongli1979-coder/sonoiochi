@@ -465,7 +465,7 @@ class Conv2DBackpropFilter(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
+class DepthwiseConv2dNativeBackpropFilter(Primitive):
     """
     Returns the gradient of filter for DepthwiseConv2dNative.
 
@@ -522,19 +522,8 @@ class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
     def __call__(self, x, w_size, dout):
         raise NotImplementedError
 
-    def __infer__(self, x, w_size, dout):
-        w_size_v = w_size['value']
-        args = {'x': x['dtype'], 'dout': dout['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        out = {
-            'value': None,
-            'shape': w_size_v,
-            'dtype': dout['dtype'],
-        }
-        return out
 
-
-class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
+class DepthwiseConv2dNativeBackpropInput(Primitive):
     """
     Returns the gradient of input for DepthwiseConv2dNative.
 
@@ -588,17 +577,6 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
 
     def __call__(self, x_size, w, dout):
         raise NotImplementedError
-
-    def __infer__(self, x_size, w, dout):
-        args = {'w': w['dtype'], 'dout': dout['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        x_size_v = x_size['value']
-        out = {
-            'value': None,
-            'shape': x_size_v,
-            'dtype': dout['dtype'],
-        }
-        return out
 
 
 class DropoutGrad(Primitive):

@@ -52,6 +52,7 @@ constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
 constexpr auto kClip = "clip";
+constexpr auto kChannelMultiplier = "channel_multiplier";
 constexpr auto kCondition = "condition";
 constexpr auto kCrops = "crops";
 constexpr auto kCustom = "custom";
