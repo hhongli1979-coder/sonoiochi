@@ -8990,3 +8990,42 @@ class ApplyKerasMomentum(Primitive):
         """Initialize ApplyKerasMomentum"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
+
+
+class Pdist(Primitive):
+    """
+    Computes the p-norm distance between each pair of row vectors in the input.
+
+    Args:
+        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞].
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor of shape :math:`(N, M)`.
+
+    Outputs:
+        Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is not 2.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+        >>> op = ops.Pdist(p=2.0)
+        >>> y = op(x)
+        >>> print(y)
+        [1.4142137 2.8284273 1.4142137]
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        """Initialize Pdist"""
+        validator.check_value_type("p", p, [float], self.name)
+        validator.check_non_negative_float(p, "p", self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
