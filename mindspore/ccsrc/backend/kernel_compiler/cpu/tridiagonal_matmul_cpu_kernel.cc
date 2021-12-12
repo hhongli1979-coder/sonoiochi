@@ -15,9 +15,9 @@
  */
 
 #include "backend/kernel_compiler/cpu/tridiagonal_matmul_cpu_kernel.h"
-#include "runtime/device/cpu/cpu_device_address.h"
 #include "Eigen/Core"
 #include "Eigen/LU"
+#include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,9 +35,8 @@ void TridiagonalMatMulCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 bool TridiagonalMatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> & /* workspace */,
                                         const std::vector<kernel::AddressPtr> &outputs) {
-  if (inputs.size() != kInputNum || outputs.size() != kOutputNum) {
-    MS_LOG(EXCEPTION) << "TridiagonalMatMul check input and output number failed.";
-  }
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
 
   if (dtype_ == kNumberTypeFloat16) {
     LaunchTridiagonalMatMul<Eigen::half>(inputs, outputs);
@@ -73,10 +72,10 @@ void TridiagonalMatMulCPUKernel::LaunchTridiagonalMatMul(const std::vector<Addre
   MS_EXCEPTION_IF_NULL(rhs_ptr);
   T *y_ptr = reinterpret_cast<T *>(outputs[0]->addr);
   MS_EXCEPTION_IF_NULL(y_ptr);
-  auto superdiag_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
-  auto maindiag_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 1);
-  auto subdiag_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 2);
-  auto rhs_shape = AnfAlgo::GetPrevNodeOutputInferShape(node_, 3);
+  auto superdiag_shape = AnfAlgo::GetInputDeviceShape(node_, 0);
+  auto maindiag_shape = AnfAlgo::GetInputDeviceShape(node_, 1);
+  auto subdiag_shape = AnfAlgo::GetInputDeviceShape(node_, 2);
+  auto rhs_shape = AnfAlgo::GetInputDeviceShape(node_, 3);
   constexpr int position_row = 2;
   constexpr int is_matrix = 2;
   constexpr int position_col = 1;

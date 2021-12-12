@@ -5589,7 +5589,7 @@ class TridiagonalMatMul(Primitive):
         the size of input `subdiag` and the row of input `rhs` are not equal.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> tridiagonalmatmul = ops.TridiagonalMatMul()
