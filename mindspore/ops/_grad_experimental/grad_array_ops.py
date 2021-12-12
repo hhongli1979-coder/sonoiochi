@@ -165,8 +165,8 @@ def get_bprop_matrix_diag_v3(self):
     matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
 
     def bprop(x, k, num_rows, num_cols, padding_value, out, dout):
-        return (matrix_diag_part_v3(x=dout, k=k, padding_value=0), zeros_like(k), zeros_like(num_rows),
-                zeros_like(num_cols), zeros_like(padding_value))
+        return (matrix_diag_part_v3(dout, k, 0), zeros_like(k), zeros_like(num_rows), zeros_like(num_cols),
+                zeros_like(padding_value))
 
     return bprop
 
@@ -180,10 +180,10 @@ def get_bprop_matrix_diag_part_v3(self):
     def bprop(x, k, padding_value, out, dout):
         shape_this = x.get_shape()[-2:]
         if shape_this.is_fully_defined():
-            result = (matrix_diag_v3(x=dout, k=k, num_rows=shape_this[0], num_cols=shape_this[1], padding_value=0),
-                      zeros_like(k), zeros_like(padding_value))
+            result = (matrix_diag_v3(dout, k, shape_this[0], shape_this[1], 0), zeros_like(k),
+                      zeros_like(padding_value))
         else:
-            result = (matrix_set_diag_v3(x=zeros_like(x), diagonal=dout, k=k), zeros_like(k), zeros_like(padding_value))
+            result = (matrix_set_diag_v3(zeros_like(x), dout, k), zeros_like(k), zeros_like(padding_value))
         return result
     return bprop
 
@@ -200,7 +200,7 @@ def get_bprop_matrix_set_diag_v3(self):
     concat = P.Concat()
 
     def bprop(x, diagonal, k, out, dout):
-        diagonal_cal = matrix_diag_part_v3(x=dout, k=k, padding_value=0)
+        diagonal_cal = matrix_diag_part_v3(dout, k, 0)
 
         diagonal_shape = get_sha(diagonal)
         if not diagonal_shape.is_fully_defined():
@@ -223,7 +223,7 @@ def get_bprop_matrix_set_diag_v3(self):
             if index_max != index_min:
                 back = [index_max-index_min+1, max_diag_len]
             diagonal_shape = concat([pre_shape, back])
-        x_cal = matrix_set_diag_v3(x=dout, diagonal=zeros(diagonal_shape, type=dout.dtype), k=k)
+        x_cal = matrix_set_diag_v3(dout, zeros(diagonal_shape, dout.dtype), k)
 
         return x_cal, diagonal_cal, zeros_like(k)
 
