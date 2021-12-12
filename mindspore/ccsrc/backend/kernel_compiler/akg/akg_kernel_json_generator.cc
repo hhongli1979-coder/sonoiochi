@@ -204,8 +204,8 @@ class OpInfoExtractor {
       } else if (v->isa<Type>()) {
         // convert the TypeId to string
         op_attr->set_type("str");
-      } else if (v->isa<ValueSequeue>()) {
-        const auto &vec = v->cast<ValueSequeuePtr>()->value();
+      } else if (v->isa<ValueSequence>()) {
+        const auto &vec = v->cast<ValueSequencePtr>()->value();
         if (vec.empty()) {
           op_attr->set_type("listInt");
         } else if (vec[0]->isa<Int32Imm>() || vec[0]->isa<Int64Imm>()) {
@@ -215,7 +215,7 @@ class OpInfoExtractor {
         }
       }
       if (op_attr->type().empty()) {
-        MS_LOG(WARNING) << "Unknown type, ignore attr: " << name;
+        MS_LOG(DEBUG) << "Unknown type, ignore attr: " << name;
         continue;
       }
       op_info->add_attrs_ptr(op_attr);
@@ -398,7 +398,7 @@ void AkgKernelJsonGenerator::GetAttrJson(const AnfNodePtr &anf_node, const std::
     (*attr_json)[kJsonKeyValue] = GetValue<float>(attr_value);
   } else if (type == "listInt") {
     std::vector<int> list_int;
-    const auto &vals = attr_value->cast<ValueSequeuePtr>()->value();
+    const auto &vals = attr_value->cast<ValueSequencePtr>()->value();
     (void)std::transform(vals.begin(), vals.end(), std::back_inserter(list_int), get_int_value);
     (*attr_json)[kJsonKeyValue] = list_int;
   } else if (type == "listStr") {
@@ -690,13 +690,13 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
     return false;
   }
 
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = op_name + "_";
   (void)kernel_name_.append(std::to_string(hash_id));
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = false;
   if (dump_option_.get_compute_capability) {
     (*kernel_json)[kJsonKeyComputeCapability] = ComputeCapability::Get();
@@ -770,6 +770,7 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   // Add parallel fusion information.
   GenParallelJson(anf_nodes, input_list, output_list, node_json_map, kernel_json);
 
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = "Fused_";
   auto fg = anf_nodes[0]->func_graph();
@@ -795,7 +796,6 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = true;
   (*kernel_json)[kJsonKeyCompositeGraph] = fg->ToString();
   if (dump_option_.get_compute_capability) {

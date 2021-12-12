@@ -325,7 +325,7 @@ class AssignAdd(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class AssignSub(PrimitiveWithInfer):
+class AssignSub(Primitive):
     """
     Updates a `Parameter` by subtracting a value from it.
 
@@ -378,23 +378,15 @@ class AssignSub(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('val', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignSub"""
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['val', 'value'], outputs=['val'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, variable, value):
-        return value
-
-    def infer_dtype(self, variable, value):
-        args = {"variable": variable, "value": value}
-        validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
-        return value
 
 
 class _Reduce(PrimitiveWithInfer):
@@ -1205,7 +1197,7 @@ class LpNorm(Primitive):
 
 class MatMul(PrimitiveWithCheck):
     r"""
-    Multiplies matrix `x` and matrix `y`.
+    Multiplies matrix `a` and matrix `b`.
 
     .. math::
 
@@ -1214,32 +1206,32 @@ class MatMul(PrimitiveWithCheck):
     where the :math:`i,j` indicates the output of the i-th row and j-th column element.
 
     Args:
-        transpose_x (bool): If true, `x` is transposed before multiplication. Default: False.
-        transpose_y (bool): If true, `y` is transposed before multiplication. Default: False.
+        transpose_a (bool): If true, `a` is transposed before multiplication. Default: False.
+        transpose_b (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
-        - **x** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
-          `transpose_x` is True, its shape must be :math:`(N, C)` after transpose.
-        - **y** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
-          `transpose_y` is True, its shape must be :math:`(C, M)` after transpose.
+        - **a** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
+          `transpose_a` is True, its shape must be :math:`(N, C)` after transpose.
+        - **b** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
+          `transpose_b` is True, its shape must be :math:`(C, M)` after transpose.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
 
     Raises:
         TypeError: If `transpose_a` or `transpose_b` is not a bool.
-        ValueError: If the column of matrix dimensions of `x` is not equal to
-                    the row of matrix dimensions of `y`.
-        ValueError: If length of shape of `x` or `y` is not equal to 2.
+        ValueError: If the column of matrix dimensions of `a` is not equal to
+                    the row of matrix dimensions of `b`.
+        ValueError: If length of shape of `a` or `b` is not equal to 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
-        >>> y = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
+        >>> a = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
+        >>> b = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
         >>> matmul = ops.MatMul()
-        >>> output = matmul(x, y)
+        >>> output = matmul(a, b)
         >>> print(output)
         [[3. 3. 3. 3.]]
     """
@@ -2365,7 +2357,7 @@ class Log1p(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class Erf(PrimitiveWithInfer):
+class Erf(Primitive):
     r"""
     Computes the Gauss error function of `x` element-wise.
 
@@ -2381,6 +2373,7 @@ class Erf(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as the `x`.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
@@ -2398,13 +2391,6 @@ class Erf(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Erf"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class Erfc(Primitive):
@@ -3114,7 +3100,7 @@ class Ceil(PrimitiveWithInfer):
         return x_dtype
 
 
-class Xdivy(_MathBinaryOp):
+class Xdivy(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
 
@@ -3150,9 +3136,12 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Xdivy."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class Xlogy(_MathBinaryOp):
     r"""
@@ -4340,7 +4329,7 @@ class Cos(Primitive):
         """Initialize Cos"""
 
 
-class ACos(PrimitiveWithInfer):
+class ACos(Primitive):
     r"""
     Computes arccosine of input tensors element-wise.
 
@@ -4350,13 +4339,15 @@ class ACos(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          The data type should be one of the following types: float16, float32.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4372,13 +4363,7 @@ class ACos(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ACos"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
 class Sin(PrimitiveWithInfer):

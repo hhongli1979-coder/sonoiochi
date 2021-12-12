@@ -92,8 +92,8 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
 FuncGraphWeakPtr Parser::top_func_graph_ = FuncGraphWeakPtr();
 
 Parser::Parser(const std::shared_ptr<ParseFunctionAst> &ast) : ast_(ast) {
-  max_for_loop_count_str_ = common::GetEnv("ENV_FOR_TO_WHILE_LOOP");
-  support_fallback_ = common::GetEnv("ENV_SUPPORT_FALLBACK");
+  max_for_loop_count_str_ = common::GetEnv("DEV_ENV_FOR_TO_WHILE_LOOP");
+  support_fallback_ = common::GetEnv("DEV_ENV_ENABLE_FALLBACK");
   errcode_ = PARSE_SUCCESS;
   BuildMethodMap();
 }
@@ -1038,6 +1038,7 @@ AnfNodePtr Parser::ParseList(const FunctionBlockPtr &block, const py::object &no
   list_vec.emplace_back(make_list_op);
   for (size_t i = 0; i < elts.size(); i++) {
     AnfNodePtr node_ptr = ParseExprNode(block, elts[i]);
+    node_ptr = HandleInterpret(block, node_ptr, elts[i]);
     list_vec.emplace_back(node_ptr);
   }
   CNodePtr list_app = block->func_graph()->NewCNodeInOrder(std::move(list_vec));

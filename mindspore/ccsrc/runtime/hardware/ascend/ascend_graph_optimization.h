@@ -43,6 +43,7 @@ class AscendGraphOptimization {
   AscendGraphOptimization &operator=(const AscendGraphOptimization &) = delete;
 
   void OptimizeGraph(const KernelGraphPtr &graph);
+  void OptimizeSingleOpGraph(const KernelGraphPtr &graph);
   void SetOperatorInfo(const std::vector<CNodePtr> &nodes);
   void UnifyMindIR(const KernelGraphPtr &graph);
 
@@ -62,6 +63,9 @@ class AscendGraphOptimization {
   void HardWareOptimization(const KernelGraphPtr &graph);
   void HandleControlFlow(const NotNull<KernelGraphPtr> graph);
   void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
+
+  void GetAllGraphs(const KernelGraphPtr &root_graph);
+  void CheckControlFlowDynamicShape(const KernelGraphPtr &root_graph);
 
   // Number of operators whose precision changes after select kernel
   size_t raise_precision_count_{0};

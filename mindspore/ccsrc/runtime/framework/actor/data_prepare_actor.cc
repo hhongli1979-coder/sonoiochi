@@ -160,6 +160,29 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 }
+
+void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto ref_node_map = graph->GetRefMap();
+  for (auto iter : ref_node_map) {
+    auto &output_pair = iter.first;
+    auto &input_pair = iter.second;
+    auto &ref_node = output_pair.first;
+    auto output_index = output_pair.second;
+    auto &input_node = input_pair.first;
+    auto input_node_output_index = input_pair.second;
+
+    auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index);
+    auto ref_node_output_addr = AnfAlgo::GetMutableOutputAddr(ref_node, output_index);
+    // Just compare shared_ptr of two DeviceAddress.
+    // The ptr of DeviceAddress may still be nullptr.
+    if (input_addr != ref_node_output_addr) {
+      // The output of RefNode will not be used by subsequent Node.
+      // So update the DeviceAddress of the kernel directly instead of updating the ptr of the DeviceAddress.
+      AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
+    }
+  }
+}
 }  // namespace
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -294,6 +317,11 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       }
       const auto front_node = FetchFrontNodeByBackendNode(input_node, graph);
       PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
+    }
+    // The DeviceAddress of the graph parameter has been updated.
+    // The output address of RefNode needs to be consistent with the address of parameter.
+    if (!graph->is_executing_sink()) {
+      UpdateRefNodeOutputDeviceAddress(graph);
     }
   }
 
@@ -588,8 +616,17 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     }
     MS_EXCEPTION_IF_NULL(host_tensor_address);
     if (host_tensor_address->DeviceType() == device_tensor->DeviceType()) {
-      AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
-      host_tensor_address->SetNodeIndex(backend_node, 0);
+      // In the scenario of training + inference , the device address of the weight node can not be changed when
+      // multi-graphs sink mode is set.
+      if (device_tensor->is_ptr_persisted() && (host_tensor_address != device_tensor)) {
+        if (!Copy(device_tensor.get(), host_tensor_address.get())) {
+          std::string error_info = "Sync data error.";
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+        }
+      } else {
+        AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
+        host_tensor_address->SetNodeIndex(backend_node, 0);
+      }
     } else {
       MS_LOG(INFO) << "The device type is not equal, host tensor type:" << host_tensor_address->DeviceType()
                    << ", device tensor type:" << device_tensor->DeviceType();
@@ -653,7 +690,9 @@ void DataPrepareActor::PrepareDataForControlWeightNode(const AnfNodePtr &node, c
   bool need_update_device_tensor_store = (device_tensors.size() == 0) ? true : false;
   for (auto &device_tensor : device_tensors) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    if (device_tensor->GetPtr() == nullptr) {
+    // Different from CPU、GPU platform, the subgraph weight params device addr of Ascend platform
+    // has already been allocated during the compilation, so these weight params still need to be updated.
+    if (device_tensor->GetPtr() == nullptr || device_tensor->is_ptr_persisted()) {
       need_update_device_tensor_store = true;
       break;
     }
@@ -741,7 +780,8 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
     auto device_address = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
-    if ((tensor_address != nullptr) && (tensor_address->DeviceType() == device_address->DeviceType())) {
+    if ((tensor_address != nullptr) && (tensor_address->DeviceType() == device_address->DeviceType()) &&
+        !device_address->is_ptr_persisted()) {
       AnfAlgo::SetOutputAddr(tensor_address, 0, backend_node.get());
       tensor_address->SetNodeIndex(backend_node, 0);
     }

@@ -134,7 +134,7 @@ def get_bprop_method_of_class(obj, parse_method=None):
 
 # The fallback feature is enabled in default.
 # Not support change the flag during the process is alive.
-support_fallback_ = os.getenv('ENV_SUPPORT_FALLBACK')
+support_fallback_ = os.getenv('DEV_ENV_ENABLE_FALLBACK')
 
 
 def resolve_symbol(namespace, symbol):
@@ -519,7 +519,7 @@ def eval_script(exp_str, params):
         obj = eval(exp_str, global_params, local_params)
     except Exception as e:
         error_info = f"When eval '{exp_str}' by using Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off the Fallback feature by 'export ENV_SUPPORT_FALLBACK=0'."
+            ". You can try to turn off the Fallback feature by 'export DEV_ENV_ENABLE_FALLBACK=0'."
         logger.error(error_info)
         raise e
 
@@ -623,7 +623,7 @@ class Parser:
 
     def is_unsupported_builtin_type(self, value_type):
         """To check if not supported builtin type"""
-        unsupported_builtin_type = (list, tuple, set, dict, slice, bool, int, float, str)
+        unsupported_builtin_type = (list, tuple, set, dict, slice, bool, int, float, str, complex, reversed)
         is_unsupported = value_type in unsupported_builtin_type
         logger.debug(f"value_type: {value_type}, unsupported builtin type: {is_unsupported}.")
         return is_unsupported

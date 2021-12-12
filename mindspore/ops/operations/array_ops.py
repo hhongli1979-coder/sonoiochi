@@ -2028,7 +2028,7 @@ class Tile(PrimitiveWithInfer):
         if not isinstance(base_tensor, Tensor):
             raise TypeError(f"For '{self.name}', the type of 'input_x' should be Tensor, "
                             f"but got {type(base_tensor).__name__}.")
-        if all(v == 1 for v in multiplier):
+        if all(v == 1 for v in multiplier) and len(base_tensor.shape) >= len(multiplier):
             return (True, base_tensor)
         return (False, None)
 
@@ -2301,6 +2301,9 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         >>> # the third number '1' in [0, 1, 1] indicates input_x[2],
         >>> # input_x[0], which is [1, 2, 3] will not be compared to other segment_id.
         >>> # Only the same segment_id will be compared.
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
         >>> num_segments = 2
@@ -2328,7 +2331,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         >>> # and the length of segment_ids should be the same as the first dimension of input_x.
         >>> # Because the segment_ids are different, input_x[0] will not be compared to input_x[1].
         >>> input_x = Tensor(np.array([[[1, 2, 3], [4, 2, 0], [4, 5, 6], [4, 2, 1]],
-        >>>                            [[1, 2, 3], [4, 2, 0], [4, 5, 6], [4, 2, 1]]]).astype(np.float32))
+        ...                            [[1, 2, 3], [4, 2, 0], [4, 5, 6], [4, 2, 1]]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1]).astype(np.int32))
         >>> num_segments = 2
         >>> unsorted_segment_max = ops.UnsortedSegmentMax()
@@ -2998,7 +3001,7 @@ class ReverseV2(PrimitiveWithInfer):
         return x_dtype
 
 
-class Rint(PrimitiveWithInfer):
+class Rint(Primitive):
     """
     Returns an integer that is closest to x element-wise.
 
@@ -3034,12 +3037,6 @@ class Rint(PrimitiveWithInfer):
         """Initialize Rint."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32, mstype.float64], self.name)
-        return x_dtype
 
 
 class Select(Primitive):
@@ -4770,7 +4767,7 @@ class ScatterDiv(_ScatterOp):
     """
 
 
-class ScatterNdAdd(_ScatterNdOp):
+class ScatterNdAdd(Primitive):
     r"""
     Applies sparse addition to individual values or slices in a tensor.
 
@@ -4846,6 +4843,19 @@ class ScatterNdAdd(_ScatterNdOp):
           [0 0 0 0]
           [0 0 0 0]]]
     """
+
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterNdAdd"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterNdSub(_ScatterNdOp):
@@ -5399,7 +5409,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
         return out_shape
 
 
-class BatchToSpaceND(PrimitiveWithInfer):
+class BatchToSpaceND(Primitive):
     r"""
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
@@ -5475,33 +5485,6 @@ class BatchToSpaceND(PrimitiveWithInfer):
             validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
         self.crops = crops
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('input_x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape):
-        x_rank = len(x_shape)
-        validator.check_int(x_rank, 4, Rel.EQ, 'x_shape rank', self.name)
-        out_shape = copy.deepcopy(x_shape)
-
-        block_shape_prod = 1
-        offset = 2
-        for i in range(len(self.block_shape)):
-            block_shape_prod = block_shape_prod * self.block_shape[i]
-            x_block_prod = out_shape[i + offset] * self.block_shape[i]
-            crops_sum = self.crops[i][0] + self.crops[i][1]
-            validator.check("x block shape prod", x_block_prod, 'crops sum', crops_sum, Rel.GT, self.name)
-            out_shape[i + offset] = x_block_prod - crops_sum
-
-        if out_shape[0] % block_shape_prod != 0:
-            raise ValueError(f"For '{self.name}', the 0th dimension of the 'input_x' should be "
-                             f"divisible by block_shape_prod, where block_shape_prod = "
-                             f"'block_shape[0]' * 'block_shape[1]', "
-                             f"but got 0th dimension of the 'input_x': "
-                             f"{out_shape[0]} and the block_shape_prod: {block_shape_prod}.")
-        out_shape[0] = out_shape[0] // block_shape_prod
-        return out_shape
 
 
 class BroadcastTo(Primitive):

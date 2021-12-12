@@ -178,7 +178,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
 
   auto ret = DecompressTensor(*src_tensor, dst_tensor);
   if (ret == RET_NO_CHANGE) {
-    if (src_tensor->length() < dst_tensor->Size()) {
+    if (dst_tensor->Size() == 0 || src_tensor->length() < dst_tensor->Size()) {
       MS_LOG(ERROR) << "Tensor data shape invalid";
       return RET_ERROR;
     }
@@ -1508,7 +1508,7 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     return nullptr;
   }
   if (buf_model_type == mindspore::ModelType::kMindIR) {
-    free(model_buf);
+    delete[] model_buf;
     model_buf = nullptr;
   }
   return lite_buf;
@@ -1530,13 +1530,16 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::Mode
     return RET_ERROR;
   }
   auto ret = session->CompileGraph(model);
+  model->buf = nullptr;
+  if (buf_model_type == mindspore::ModelType::kMindIR) {
+    delete[] lite_buf;
+    lite_buf = nullptr;
+  }
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
-    model->buf = nullptr;
     delete model;
     return RET_ERROR;
   }
-  model->buf = nullptr;
   (reinterpret_cast<lite::LiteSession *>(session))->set_model(model);
   return RET_OK;
 }

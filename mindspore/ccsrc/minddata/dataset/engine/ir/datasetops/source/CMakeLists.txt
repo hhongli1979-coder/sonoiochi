@@ -30,11 +30,13 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         random_node.cc
         sbu_node.cc
         speech_commands_node.cc
+        stl10_node.cc
         tedlium_node.cc
         text_file_node.cc
         tf_record_node.cc
         usps_node.cc
         voc_node.cc
+        yelp_review_node.cc
         yes_no_node.cc
         )
 

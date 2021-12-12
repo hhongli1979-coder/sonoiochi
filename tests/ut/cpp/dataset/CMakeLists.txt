@@ -41,11 +41,13 @@ SET(DE_UT_SRCS
         c_api_dataset_save.cc
         c_api_dataset_sbu_test.cc
         c_api_dataset_speech_commands_test.cc
+        c_api_dataset_stl10_test.cc
         c_api_dataset_tedlium_test.cc
         c_api_dataset_textfile_test.cc
         c_api_dataset_tfrecord_test.cc
         c_api_dataset_usps_test.cc
         c_api_dataset_voc_test.cc
+        c_api_dataset_yelp_review_test.cc
         c_api_dataset_yes_no_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc
@@ -53,6 +55,7 @@ SET(DE_UT_SRCS
         c_api_repeat_test.cc
         c_api_samplers_test.cc
         c_api_text_sentence_piece_vocab_test.cc
+        c_api_text_test.cc
         c_api_text_vocab_test.cc
         c_api_text_test.cc
         c_api_transforms_test.cc
@@ -85,6 +88,7 @@ SET(DE_UT_SRCS
         decode_op_test.cc
         distributed_sampler_test.cc
         equalize_op_test.cc
+        execute_test.cc
         execution_tree_test.cc
         fill_op_test.cc
         c_api_vision_gaussian_blur_test.cc

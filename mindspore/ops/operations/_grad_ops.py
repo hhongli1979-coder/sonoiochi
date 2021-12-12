@@ -34,7 +34,7 @@ class AbsGrad(PrimitiveWithInfer):
         """Initialize AbsGrad"""
 
 
-class ACosGrad(PrimitiveWithInfer):
+class ACosGrad(Primitive):
     """
     Computes ACosGrad of input element-wise.
 
@@ -45,15 +45,6 @@ class ACosGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ACosGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class AcoshGrad(Primitive):
@@ -744,40 +735,20 @@ class NeighborExchangeV2Grad(PrimitiveWithInfer):
         raise NotImplementedError
 
 
-class GeLUGrad(PrimitiveWithInfer):
+class GeLUGrad(Primitive):
     """Gradients of GeLU operation."""
 
     @prim_attr_register
     def __init__(self):
-        """Initialize GeLUGrad"""
-
-    def infer_shape(self, y_backprop_shape, x_shape, y_shape):
-        return x_shape
-
-    def infer_dtype(self, y_backprop_dtype, x_dtype, y_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("y_backprop", "x", "y"),
-                  (y_backprop_dtype, x_dtype, y_dtype)))
-        return x_dtype
+        self.init_prim_io_names(inputs=['dy', 'x', 'y'], outputs=['z'])
 
 
-class FastGeLUGrad(PrimitiveWithInfer):
+class FastGeLUGrad(Primitive):
     """Gradients of FastGeLU operation."""
 
     @prim_attr_register
     def __init__(self):
         """init FastGeLUGrad"""
-
-    def infer_shape(self, y_backprop_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_backprop_dtype, x_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("y_backprop", "x"),
-                  (y_backprop_dtype, x_dtype)))
-        return x_dtype
 
 
 class _PoolGrad(PrimitiveWithInfer):
@@ -1233,22 +1204,13 @@ class LayerNormGradGrad(PrimitiveWithInfer):
         return x, dy, gamma
 
 
-class LogSoftmaxGrad(PrimitiveWithInfer):
+class LogSoftmaxGrad(Primitive):
     """Computes gradient for the Log Softmax activation."""
 
     @prim_attr_register
     def __init__(self, axis=-1):
         """Initialize LogSoftmaxGrad"""
         validator.check_value_type("axis", axis, [int], self.name)
-
-    def infer_shape(self, dout, logits):
-        rank = len(logits)
-        validator.check_int_range(self.axis, -rank - 1, rank, Rel.INC_BOTH, 'axis', self.name)
-        return logits
-
-    def infer_dtype(self, dout, logits):
-        validator.check_subclass("logits", logits, mstype.tensor, self.name)
-        return logits
 
 
 class LSTMGradData(PrimitiveWithInfer):
