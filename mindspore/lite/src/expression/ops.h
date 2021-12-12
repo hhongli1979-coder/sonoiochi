@@ -93,6 +93,7 @@ class SoftmaxCrossEntropyM : public Node {
     expr_.SetSize(2);
     set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
   }
+  // EXPR *Grad(int index, EXPR *expr) override;
 };
 
 class MaxPoolM : public Node {

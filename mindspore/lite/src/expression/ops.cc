@@ -118,7 +118,7 @@ EXPR *DenseM::Grad(int index, EXPR *yt) {
     // input grad
     case 0:
       param->a_transpose_ = true;
-      node->expr()->set_params({input(0), yt});
+      node->expr()->set_params({input(1), yt});
       node->set_name(name() + "/inputGrad");
       break;
     case 1:

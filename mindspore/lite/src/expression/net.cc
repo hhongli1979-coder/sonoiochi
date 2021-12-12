@@ -78,29 +78,31 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
 
 int Net::BuildGrad() {
   auto NetOrder = Sort();
-  std::map<EXPR *, EXPR *> backprop;
+  std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   std::map<EXPR *, int> ref_count;
-  // initial state
-  for (auto output : output_) {
-    outmap_[output].push_back(output);
-    backprop[output] = output;
-  }
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
+    EXPR *yt = nullptr;
     if (node->primitive() == schema::PrimitiveType_NONE) continue;
-    for (size_t i = 0; i < node->inputs().size(); i++) {
-      EXPR *yt = nullptr;
-      for (auto output : outmap_[node->expr()]) {
+    if (outmap_.find(node->expr()) == outmap_.end() || outmap_[node->expr()].size() == 0) {
+      yt = node->expr();
+    } else {
+      for (auto &output : outmap_[node->expr()]) {
+        auto link = std::make_pair(node->expr(), output);
+        auto grad = backprop[link];
         if (yt == nullptr) {
-          yt = backprop[output];
+          yt = grad;
         } else {
-          std::vector<EXPR *> vec = {yt, backprop[output]};
+          std::vector<EXPR *> vec = {yt, grad};
           yt = add(vec).front();
         }
       }
+    }
+    for (size_t i = 0; i < node->inputs().size(); i++) {
       auto inGrad = node->Grad(i, yt);
       auto input = node->input(i);
-      backprop[input] = inGrad;
+      auto link = std::make_pair(input, node->expr());
+      backprop[link] = inGrad;
       ref_count[inGrad] = 0;
       for (auto &in : inGrad->params()) {
         ref_count[in]++;
