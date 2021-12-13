@@ -252,12 +252,9 @@ class MatrixDiagV3(Primitive):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([[[8, 9, 0],
+        >>> x = Tensor(np.array([[8, 9, 0],
         ...                       [1, 2, 3],
-        ...                       [0, 4, 5]],
-        ...                      [[2, 3, 0],
-        ...                       [6, 7, 9],
-        ...                       [0, 9, 1]]]), mindspore.float32)
+        ...                       [0, 4, 5]]), mindspore.float32)
         >>> k =Tensor(np.array([-1, 1]), mindspore.int32)
         >>> num_rows = Tensor(np.array([3]), mindspore.int32)
         >>> num_cols = Tensor(np.array([3]), mindspore.int32)
@@ -265,14 +262,11 @@ class MatrixDiagV3(Primitive):
         >>> matrix_diag_v3 = ops.MatrixDiagV3(align='LEFT_RIGHT')
         >>> output = matrix_diag_v3(x, k, num_rows, num_cols, padding_value)
         >>> print(output)
-        [[[ 1.  8. 11.]
-          [ 4.  2.  9.]
-          [11.  5.  3.]]
-         [[ 6.  2. 11.]
-          [ 9.  7.  3.]
-          [11.  1.  9.]]]
+        [[ 1.  8. 11.]
+         [ 4.  2.  9.]
+         [11.  5.  3.]]
         >>> print(output.shape)
-        (2, 3, 3)
+        (3, 3)
     """
 
     __mindspore_signature__ = (
@@ -338,25 +332,19 @@ class MatrixDiagPartV3(Primitive):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([[[1, 2, 3, 4],
+        >>> x = Tensor(np.array([[1, 2, 3, 4],
         ...                       [5, 6, 7, 8],
-        ...                       [9, 8, 7, 6]],
-        ...                      [[5, 4, 3, 2],
-        ...                       [1, 2, 3, 4],
-        ...                       [5, 6, 7, 8]]]), mindspore.float32)
+        ...                       [9, 8, 7, 6]]), mindspore.float32)
         >>> k =Tensor(np.array([1, 3]), mindspore.int32)
         >>> padding_value = Tensor(np.array([9]), mindspore.float32)
         >>> matrix_diag_part_v3 = ops.MatrixDiagPartV3(align='RIGHT_LEFT')
         >>> output = matrix_diag_part_v3(x, k, padding_value)
         >>> print(output)
-        [[[9. 9. 4.]
-          [9. 3. 8.]
-          [2. 7. 6.]]
-         [[9. 9. 2.]
-          [9. 3. 4.]
-          [4. 3. 8.]]]
+        [[9. 9. 4.]
+         [9. 3. 8.]
+         [2. 7. 6.]]
         >>> print(output.shape)
-        (2, 3, 3)
+        (3, 3)
     """
 
     __mindspore_signature__ = (
@@ -421,32 +409,22 @@ class MatrixSetDiagV3(Primitive):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([[[7, 7, 7, 7],
+        >>> x = Tensor(np.array([[7, 7, 7, 7],
         ...                       [7, 7, 7, 7],
-        ...                       [7, 7, 7, 7]],
-        ...                      [[7, 7, 7, 7],
-        ...                       [7, 7, 7, 7],
-        ...                       [7, 7, 7, 7]]]), mindspore.float32)
-        >>> diagonal = Tensor(np.array([[[0, 9, 1],
+        ...                       [7, 7, 7, 7]]), mindspore.float32)
+        >>> diagonal = Tensor(np.array([[0, 9, 1],
         ...                              [6, 5, 8],
         ...                              [1, 2, 3],
-        ...                              [4, 5, 0]],
-        ...                             [[0, 1, 2],
-        ...                              [5, 6, 4],
-        ...                              [6, 1, 2],
-        ...                              [3, 4, 0]]]), mindspore.float32)
+        ...                              [4, 5, 0]]), mindspore.float32)
         >>> k =Tensor(np.array([-1, 2]), mindspore.int32)
         >>> matrix_set_diag_v3 = ops.MatrixSetDiagV3(align='RIGHT_LEFT')
         >>> output = matrix_set_diag_v3(x, diagonal, k)
         >>> print(output)
-        [[[1. 6. 9. 7.]
-          [4. 2. 5. 1.]
-          [7. 5. 3. 8.]]
-         [[6. 5. 1. 7.]
-          [3. 1. 6. 2.]
-          [7. 4. 2. 4.]]]
+        [[1. 6. 9. 7.]
+         [4. 2. 5. 1.]
+         [7. 5. 3. 8.]]
         >>> print(output.shape)
-        (2, 3, 4)
+        (3, 4)
     """
 
     __mindspore_signature__ = (
