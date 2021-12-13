@@ -75,3 +75,7 @@ class FunctionFactory:
     @classmethod
     def to_datetime(cls, **kwargs):
         return cls.ff_.ToDateTime(**kwargs)
+
+    @classmethod
+    def reindex(cls, **kwargs):
+        return cls.ff_.Reindex(**kwargs)

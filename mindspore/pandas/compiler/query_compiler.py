@@ -362,3 +362,17 @@ class QueryCompiler:
         reduce_fun = ff.to_datetime(**kwargs)
         frame = input_dataframe.backend_frame.fold(reduce_fun, axis=1)
         return mpd.Series(backend_frame=frame)
+
+    @classmethod
+    def reindex(cls, input_dataframe, **kwargs):
+        axis = kwargs.get('axis')
+        labels = kwargs.get('labels')
+        new_index = input_dataframe.index if axis else labels
+        new_columns = labels if axis else input_dataframe.columns
+        apply_func = ff.reindex(**kwargs)
+
+        frame = input_dataframe.backend_frame.apply_on_axis(
+            apply_func,
+            axis,
+        )
+        return mpd.DataFrame(backend_frame=frame)

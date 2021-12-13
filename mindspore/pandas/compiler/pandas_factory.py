@@ -222,3 +222,13 @@ class ToDateTime:
 
     def __call__(self, df):
         return pandas.to_datetime(df.squeeze(axis=1), **self.kwargs)
+
+
+class Reindex:
+    def __init__(self, **kwargs):
+        self.labels = kwargs.pop('labels')
+        self.axis = kwargs.pop('axis')
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame(df.reindex(labels=self.labels, axis=self.axis, **self.kwargs))

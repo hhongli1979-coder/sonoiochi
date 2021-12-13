@@ -485,3 +485,56 @@ class DataFrame(object):
 
     def tail(self, n=5):
         return self.iloc[-n:]
+
+    def reindex(
+            self,
+            labels=None,
+            index=None,
+            columns=None,
+            axis=None,
+            method=None,
+            copy=True,
+            level=None,
+            fill_value=np.nan,
+            limit=None,
+            tolerance=None,
+    ):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        if axis == 0 and labels is not None:
+            index = labels
+        elif labels is not None:
+            columns = labels
+
+        if (
+            level is not None
+            or (index is not None and isinstance(index, pandas.MultiIndex))
+            or (columns is not None and isinstance(columns, pandas.MultiIndex))
+        ):
+            raise TypeError(f"MultiIndex not supported")
+        output_dataframe = None
+        if index is not None:
+            if not isinstance(index, pandas.Index):
+                index = pandas.Index(index)
+            if not index.equals(self.index):
+                output_dataframe = qc.reindex(self, axis=0, labels=index,
+                                              method=method, level=level,
+                                              fill_value=fill_value, limit=limit,
+                                              tolerance=tolerance,)
+        if output_dataframe is None:
+            output_dataframe = self
+        final_output_datafrane = None
+        if columns is not None:
+            if not isinstance(columns, pandas.Index):
+                columns = pandas.Index(columns)
+            if not columns.equals(self.columns):
+                final_output_datafrane = qc.reindex(output_dataframe,
+                                                    axis=1, labels=columns,
+                                                    method=method, level=level,
+                                                    fill_value=fill_value, limit=limit,
+                                                    tolerance=tolerance,)
+        if final_output_datafrane is None:
+            final_output_datafrane = output_dataframe
+        return final_output_datafrane
