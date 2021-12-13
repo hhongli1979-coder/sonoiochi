@@ -71,6 +71,7 @@ constexpr auto kReal = "Real";
 constexpr auto kGer = "Ger";
 
 // Arrays
+constexpr auto kCol2Im = "Col2Im";
 constexpr auto kDynamicShape = "DynamicShape";
 constexpr auto kStack = "Stack";
 constexpr auto kUnstack = "Unstack";
@@ -159,7 +160,7 @@ inline const PrimitivePtr kPrimEqualCount = std::make_shared<Primitive>("EqualCo
 
 inline const PrimitivePtr kPrimDistribute = std::make_shared<Primitive>("distribute");
 inline const PrimitivePtr kPrimIm2Col = std::make_shared<Primitive>("im2col");
-inline const PrimitivePtr kPrimCol2Im = std::make_shared<Primitive>("col2im");
+inline const PrimitivePtr kPrimCol2Im = std::make_shared<Primitive>("Col2Im");
 inline const PrimitivePtr kPrimIm2ColV1 = std::make_shared<Primitive>("im2col_v1");
 inline const PrimitivePtr kPrimCol2ImV1 = std::make_shared<Primitive>("col2im_v1");
 

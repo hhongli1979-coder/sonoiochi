@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """
 Primitive operator classes.
 
@@ -20,109 +19,132 @@ A collection of operators to build neural networks or to compute functions.
 """
 
 from .image_ops import (CropAndResize)
-from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
-                        Diag, DiagPart, DType, ExpandDims, Eye,
-                        Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
-                        IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike,
-                        Rank, Reshape, ResizeNearestNeighbor, ArgMinWithValue, Meshgrid,
-                        SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
-                        ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
-                        Shape, DynamicShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat, Padding,
-                        UniqueWithPad, ScatterNdAdd, ScatterNdSub, ScatterNonAliasingAdd, ReverseV2, Rint,
-                        Squeeze, StridedSlice, Tile, TensorScatterUpdate, TensorScatterAdd, EditDistance, Sort,
-                        Transpose, TruncatedNormal, TupleToArray, UnsortedSegmentMin, UnsortedSegmentMax,
-                        UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
-                        BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
-                        EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
-                        TensorScatterMax, TensorScatterMin, TensorScatterSub, ScatterElements, ExtractVolumePatches)
-from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, AllSwap, ReduceScatter, Broadcast,
-                       _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
-                       _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
-                       _HostAllGather, _HostReduceScatter, _MirrorMicroStepOperator, _MicroStepAllGather)
-from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
-                        TensorSummary, HistogramSummary, Print, Assert)
+from .array_ops import (
+    Argmax, Argmin, Cast, Col2Im, Concat, Pack, Stack, Unpack, Unstack, Diag,
+    DiagPart, DType, ExpandDims, Eye, Fill, Ones, Zeros, GatherNd, GatherV2,
+    Gather, SparseGatherV2, InvertPermutation, IsInstance, IsSubClass,
+    ArgMaxWithValue, OnesLike, ZerosLike, Rank, Reshape, ResizeNearestNeighbor,
+    ArgMinWithValue, Meshgrid, SameTypeShape, ScatterAdd, ScatterSub,
+    ScatterMul, ScatterDiv, ScatterMax, ScatterMin, ScatterUpdate,
+    ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select, Shape,
+    DynamicShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
+    Padding, UniqueWithPad, ScatterNdAdd, ScatterNdSub, ScatterNonAliasingAdd,
+    ReverseV2, Rint, Squeeze, StridedSlice, Tile, TensorScatterUpdate,
+    TensorScatterAdd, EditDistance, Sort, Transpose, TruncatedNormal,
+    TupleToArray, UnsortedSegmentMin, UnsortedSegmentMax, UnsortedSegmentProd,
+    UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch, BatchToSpace,
+    SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate,
+    ReverseSequence, EmbeddingLookup, Unique, GatherD, Identity, Range,
+    MaskedFill, MaskedSelect, SearchSorted, TensorScatterMax, TensorScatterMin,
+    TensorScatterSub, ScatterElements, ExtractVolumePatches)
+from .comm_ops import (AllGather, AllReduce, NeighborExchange,
+                       NeighborExchangeV2, AlltoAll, AllSwap, ReduceScatter,
+                       Broadcast, _MirrorOperator, _MirrorMiniStepOperator,
+                       _MiniStepAllGather, ReduceOp, _VirtualDataset,
+                       _VirtualOutput, _VirtualDiv, _GetTensorSlice,
+                       _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
+                       _HostAllGather, _HostReduceScatter,
+                       _MirrorMicroStepOperator, _MicroStepAllGather)
+from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward,
+                        ScalarSummary, TensorSummary, HistogramSummary, Print,
+                        Assert)
 from .control_ops import GeSwitch, Merge
-from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
-                        MakeRefKey,
-                        FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay)
+from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram,
+                        LambApplyOptimizerAssign, LambApplyWeightAssign,
+                        MakeRefKey, FusedWeightScaleApplyMomentum,
+                        FusedCastAdamWeightDecay)
 
-from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
-                       BitwiseAnd, BitwiseOr, Ger,
-                       BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub,
-                       ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny,
-                       Cos, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod, Ceil,
-                       Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log, Log1p, LogicalAnd, Mod,
-                       LogicalNot, LogicalOr, LpNorm, MatMul, Maximum, MulNoNan,
-                       Minimum, Mul, Neg, NMSWithMask, NotEqual,
-                       NPUAllocFloatStatus, NPUClearFloatStatus, LinSpace,
-                       NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
-                       Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
-                       Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod,
-                       Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps, Tan,
-                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc)
+from .math_ops import (
+    Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2,
+    BatchMatMul, BitwiseAnd, BitwiseOr, Ger, BitwiseXor, Inv, Invert,
+    ApproximateEqual, InplaceAdd, InplaceSub, ReduceMax, ReduceMin, ReduceMean,
+    ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny, Cos, Div,
+    DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv,
+    FloorMod, Ceil, Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log,
+    Log1p, LogicalAnd, Mod, LogicalNot, LogicalOr, LpNorm, MatMul, Maximum,
+    MulNoNan, Minimum, Mul, Neg, NMSWithMask, NotEqual, NPUAllocFloatStatus,
+    NPUClearFloatStatus, LinSpace, NPUGetFloatStatus, Pow, RealDiv, IsNan,
+    IsInf, IsFinite, FloatStatus, Reciprocal, CumSum, HistogramFixedWidth,
+    SquaredDifference, Xdivy, Xlogy, Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e,
+    TruncateDiv, TruncateMod, Square, Sub, TensorAdd, Add, Sign, Round,
+    SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps, Tan, MatrixInverse, IndexAdd,
+    Erfinv, Conj, Real, Imag, Complex, Trunc)
 
-from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
-                         RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
+from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson,
+                         UniformInt, UniformReal, RandomCategorical,
+                         StandardLaplace, Multinomial, UniformCandidateSampler,
                          LogUniformCandidateSampler)
 
-from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
-                     ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
-                     DepthwiseConv2dNative,
-                     DropoutDoMask, Dropout, Dropout2D, Dropout3D, DropoutGenMask, Flatten,
-                     InstanceNorm, BNTrainingReduce, BNTrainingUpdate,
-                     GeLU, Gelu, FastGeLU, FastGelu, Elu, CeLU,
-                     GetNext, L2Normalize, LayerNorm, L2Loss, CTCLoss, CTCLossV2, CTCLossV2Grad, CTCGreedyDecoder,
-                     LogSoftmax, MaxPool3D, AvgPool3D,
-                     MaxPool, DataFormatDimMap,
-                     AvgPool, Conv2DBackpropInput, ComputeAccidentalHits,
-                     MaxPoolWithArgmax, OneHot, Pad, MirrorPad, Mish, PReLU, ReLU, ReLU6, ReLUV2, HSwish, HSigmoid,
-                     ResizeBilinear, Sigmoid, SeLU, HShrink, ApplyKerasMomentum,
-                     SigmoidCrossEntropyWithLogits, NLLLoss, BCEWithLogitsLoss,
-                     SmoothL1Loss, SoftMarginLoss, Softmax, Softsign, Softplus, LRN, RNNTLoss, DynamicRNN, DynamicGRUV2,
-                     SoftmaxCrossEntropyWithLogits, ROIAlign,
-                     SparseSoftmaxCrossEntropyWithLogits, Tanh,
-                     TopK, BinaryCrossEntropy, KLDivLoss, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
-                     ApplyProximalAdagrad, SparseApplyProximalAdagrad, SparseApplyAdagradV2, SparseApplyFtrlV2,
-                     FusedSparseFtrl, FusedSparseProximalAdagrad, SparseApplyRMSProp,
-                     ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2, ApplyAdagradDA,
-                     ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
-                     ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
+from .nn_ops import (
+    LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam,
+    AdamNoUpdateParam, ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D,
+    Conv2DTranspose, Conv3DTranspose, DepthwiseConv2dNative, DropoutDoMask,
+    Dropout, Dropout2D, Dropout3D, DropoutGenMask, Flatten, InstanceNorm,
+    BNTrainingReduce, BNTrainingUpdate, GeLU, Gelu, FastGeLU, FastGelu, Elu,
+    CeLU, GetNext, L2Normalize, LayerNorm, L2Loss, CTCLoss, CTCLossV2,
+    CTCLossV2Grad, CTCGreedyDecoder, LogSoftmax, MaxPool3D, AvgPool3D, MaxPool,
+    DataFormatDimMap, AvgPool, Conv2DBackpropInput, ComputeAccidentalHits,
+    MaxPoolWithArgmax, OneHot, Pad, MirrorPad, Mish, PReLU, ReLU, ReLU6,
+    ReLUV2, HSwish, HSigmoid, ResizeBilinear, Sigmoid, SeLU, HShrink,
+    ApplyKerasMomentum, SigmoidCrossEntropyWithLogits, NLLLoss,
+    BCEWithLogitsLoss, SmoothL1Loss, SoftMarginLoss, Softmax, Softsign,
+    Softplus, LRN, RNNTLoss, DynamicRNN, DynamicGRUV2,
+    SoftmaxCrossEntropyWithLogits, ROIAlign,
+    SparseSoftmaxCrossEntropyWithLogits, Tanh, TopK, BinaryCrossEntropy,
+    KLDivLoss, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
+    ApplyProximalAdagrad, SparseApplyProximalAdagrad, SparseApplyAdagradV2,
+    SparseApplyFtrlV2, FusedSparseFtrl, FusedSparseProximalAdagrad,
+    SparseApplyRMSProp, ApplyAdaMax, ApplyAdadelta, ApplyAdagrad,
+    ApplyAdagradV2, ApplyAdagradDA, ApplyAddSign, ApplyPowerSign,
+    ApplyGradientDescent, ApplyProximalGradientDescent, ApplyRMSProp,
+    ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
 from . import _quant_ops
 from ._quant_ops import *
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
-                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
-                        PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys)
-from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
-                        CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
-                        CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
-                        LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
-                        DetTriangle, ProdForceSeA)
+                        CheckValid, Partial, Depend, identity, CheckBprop,
+                        Push, Pull, PullWeight, PushWeight, PushMetrics,
+                        StartFLJob, UpdateModel, GetModel, PyFunc,
+                        ExchangeKeys, GetKeys)
+from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1,
+                        CusImg2Col, CusMatMulCubeDenseLeft,
+                        CusMatMulCubeFraczRightMul, CusMatMulCube,
+                        CusMatrixCombine, CusTranspose02314,
+                        CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast,
+                        Im2Col, NewIm2Col, LoadIm2Col, UpdateThorGradient,
+                        Cholesky, CholeskyTrsm, DetTriangle, ProdForceSeA)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul)
-from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
-                                   MapUniform, DynamicAssign, PadAndShift)
-from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
-                         DihedralForce, DihedralEnergy, DihedralAtomEnergy, DihedralForceWithAtomEnergy, AngleForce,
-                         AngleEnergy, AngleAtomEnergy, AngleForceWithAtomEnergy, PMEReciprocalForce,
-                         LJForce, LJEnergy, LJForceWithPMEDirectForce, PMEExcludedForce, PMEEnergy, Dihedral14LJForce,
-                         Dihedral14LJForceWithDirectCF, Dihedral14LJEnergy, Dihedral14LJCFForceWithAtomEnergy,
-                         Dihedral14LJAtomEnergy, Dihedral14CFEnergy, Dihedral14CFAtomEnergy,
-                         MDTemperature, MDIterationLeapFrogLiujian,
-                         CrdToUintCrd, MDIterationSetupRandState, TransferCrd, FFT3D, IFFT3D, NeighborListUpdate)
-from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
-                                CalculateNowrapCrd, RefreshBoxmapTimes, Totalc6get, CrdToUintCrdQuarter,
-                                MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
-                                NeighborListRefresh, MDIterationLeapFrog, MDIterationLeapFrogWithMaxVel,
-                                MDIterationGradientDescent, BondForceWithAtomEnergyAndVirial, ConstrainForceCycle,
-                                LJForceWithVirialEnergy, LJForceWithPMEDirectForceUpdate, PMEReciprocalForceUpdate,
-                                PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
-                                Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
-                                ConstrainForceVirial, ConstrainForce, Constrain)
+from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx,
+                                   SubAndFilter, MapUniform, DynamicAssign,
+                                   PadAndShift)
+from .sponge_ops import (
+    BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy,
+    BondForceWithAtomVirial, DihedralForce, DihedralEnergy, DihedralAtomEnergy,
+    DihedralForceWithAtomEnergy, AngleForce, AngleEnergy, AngleAtomEnergy,
+    AngleForceWithAtomEnergy, PMEReciprocalForce, LJForce, LJEnergy,
+    LJForceWithPMEDirectForce, PMEExcludedForce, PMEEnergy, Dihedral14LJForce,
+    Dihedral14LJForceWithDirectCF, Dihedral14LJEnergy,
+    Dihedral14LJCFForceWithAtomEnergy, Dihedral14LJAtomEnergy,
+    Dihedral14CFEnergy, Dihedral14CFAtomEnergy, MDTemperature,
+    MDIterationLeapFrogLiujian, CrdToUintCrd, MDIterationSetupRandState,
+    TransferCrd, FFT3D, IFFT3D, NeighborListUpdate)
+from .sponge_update_ops import (
+    ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
+    CalculateNowrapCrd, RefreshBoxmapTimes, Totalc6get, CrdToUintCrdQuarter,
+    MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
+    NeighborListRefresh, MDIterationLeapFrog, MDIterationLeapFrogWithMaxVel,
+    MDIterationGradientDescent, BondForceWithAtomEnergyAndVirial,
+    ConstrainForceCycle, LJForceWithVirialEnergy,
+    LJForceWithPMEDirectForceUpdate, PMEReciprocalForceUpdate,
+    PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
+    Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate, ConstrainForceVirial,
+    ConstrainForce, Constrain)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
 from .custom_ops import (Custom)
 
 __all__ = [
+    'Col2Im',
     'CeLU',
     'Ger',
     'Unique',
