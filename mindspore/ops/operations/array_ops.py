@@ -218,12 +218,12 @@ class MatrixDiagV3(Primitive):
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 1.
         - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
-            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
-            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
+          the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal) or
+          a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
         - **num_rows** (Tensor) - A Tensor of type int32. The number of rows of the output matrix.
         - **num_cols** (Tensor) - A Tensor of type int32. The number of columns of the output matrix.
         - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal. The number to fill the area
-            outside the specified diagonal band with.
+          outside the specified diagonal band with.
 
     Outputs:
         A Tensor. Has the same type as diagonal.
@@ -302,10 +302,10 @@ class MatrixDiagPartV3(Primitive):
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 2.
         - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
-            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
-            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
+          the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal) or
+          a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
         - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal. The number to fill the area
-            outside the specified diagonal band with.
+          outside the specified diagonal band with.
 
     Outputs:
         A Tensor. Has the same type as diagonal.
@@ -379,10 +379,10 @@ class MatrixSetDiagV3(Primitive):
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
         - **diagonal** (Tensor) - A Tensor which must have the same type as x. Rank r when k is an integer or k[0] ==
-            k[1]. Otherwise, it has rank r+1. k >= 1.
+          k[1]. Otherwise, it has rank r+1. k >= 1.
         - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
-            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
-            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
+          the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal) or
+          a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
 
     Outputs:
         A Tensor. Has the same type as diagonal.
