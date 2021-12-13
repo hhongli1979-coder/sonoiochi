@@ -1,5 +1,5 @@
 import numpy as np
-from pandas.types.api import is_list_like, is_bool, is_scalar
+from pandas.api.types import is_list_like, is_bool, is_scalar
 
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
@@ -23,7 +23,7 @@ class _BaseIndex:
         Returns:
             EagerFrame, the dataframe results.
         """
-        result = qc.indexing(self, row_ids ,col_ids)
+        result = qc.indexing(self, row_ids, col_ids)
         return result
 
     def _get_row_and_column_index(self, key):
@@ -64,9 +64,9 @@ class _BaseIndex:
 
     def _get_qc_axis(self, axis):
         if axis == 0:
-            return qc.index
+            return self._backend_frame.index_from_partitions()
         elif axis == 1:
-            return qc.columns
+            return self._backend_frame.columns_from_partitions()
         else:
             raise ValueError("The axis should be 0 or 1.")
 
@@ -136,9 +136,13 @@ class _Loc(_BaseIndex):
             ids = [x for x, val in enumerate(index) if val]
         elif isinstance(index, slice):
             # If the index is a slice, get all the index ids for the slice
-            ids = axis.slice_indxer(
+            ids = axis.slice_indexer(
                 index.start, index.stop, index.step
             )
+            # FIXME: Reuse line 220-228 might be better
+            ids = list(range(ids.stop))[ids]
+        elif index is None:
+            return index
         else:
             # If the index is scalar or array of labels, get corresponding index ids
             if is_scalar(index):
@@ -215,17 +219,19 @@ class _ILoc(_BaseIndex):
             ids = [x for x, val in enumerate(index) if val]
         elif isinstance(index, slice):
             # If the index is a slice, get all the index ids for the slice
-            start = index.start if index.start > 0 else index.start + len(axis)
-            end = index.end if index.end > 0 else index.end + len(axis)
+            start = index.start if index.start >= 0 else index.start + len(axis)
+            end = index.stop if index.stop > 0 else index.stop + len(axis)
+            step = index.step if index.step is not None else 1
             ids = []
             while start < end:
                 ids.append(start)
-                start += index.step
-            ids = np.array(ids)
+                start += step
+        elif index is None:
+            return index
         else:
             # If the index is scalar or array of integers, return the integer list
             if is_scalar(index):
                 index = np.array([index], dtype=axis.dtype)
-            ids = np.array(index, dtype=axis.dtype)
+            ids = list(index)
 
         return ids

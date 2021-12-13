@@ -20,7 +20,7 @@ import mindspore.pandas as ms_pd
 import pandas as pd
 
 
-from util import TESTUTIL, TestUtil
+from .util import TESTUTIL, TestUtil
 
 def test_fillna():
     """
