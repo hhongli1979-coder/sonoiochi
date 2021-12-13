@@ -217,14 +217,13 @@ class MatrixDiagV3(Primitive):
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 1.
-        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
-            0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
-            single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
-            k[0] must not be larger than k[1].
+        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
+            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
+            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
         - **num_rows** (Tensor) - A Tensor of type int32. The number of rows of the output matrix.
         - **num_cols** (Tensor) - A Tensor of type int32. The number of columns of the output matrix.
-        - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal.
-            The number to fill the area outside the specified diagonal band with.
+        - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal. The number to fill the area
+            outside the specified diagonal band with.
 
     Outputs:
         A Tensor. Has the same type as diagonal.
@@ -234,10 +233,10 @@ class MatrixDiagV3(Primitive):
 
     Raises:
         TypeError: If any input is not a tensor.
-        TypeError: If input x and padding_value are not the same type or cannot convert to one type.
+        TypeError: If input `x` and `padding_value` are not the same type or cannot convert to one type.
         TypeError: If `x` or `padding_value` is not a tensor type.
         TypeError: If `k`, `num_rows` or `num_cols` is not int32 type.
-        ValueError: If number of inputs is not equal to 5.
+        ValueError: If the number of inputs is not equal to 5.
         ValueError: If `align` is not a string or not in the valid range.
         ValueError: If rank of `num_rows` or `num_cols` is not equal to 1.
         ValueError: If rank of `k` is not equal to 1 or 2.
@@ -246,8 +245,8 @@ class MatrixDiagV3(Primitive):
         ValueError: If size of `k` is not equal to 1 or 2.
         ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
         ValueError: If the number of rows or columns is too small.
-        ValueError: If the number of rows or columns is not consistent with the specified k and x(diagonal).
-        ValueError: If the value of k is not illogical with the given or calculated rows and columns.
+        ValueError: If the number of rows or columns is not consistent with the specified `k` and `x`(diagonal).
+        ValueError: If the value of `k` is not illogical with the given or calculated rows and columns.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -292,7 +291,6 @@ class MatrixDiagV3(Primitive):
         self.init_prim_io_names(inputs=['x', 'k', 'num_rows', 'num_cols', 'padding_value'], outputs=['y'])
 
 
-
 class MatrixDiagPartV3(Primitive):
     r"""
     Returns the batched diagonal part of a batched tensor.
@@ -304,17 +302,16 @@ class MatrixDiagPartV3(Primitive):
             align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
             There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT",and "RIGHT_RIGHT".
             "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT",
-             which is the opposite alignment.Default: "RIGHT_LEFT".
+            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
+            opposite alignment. Default: "RIGHT_LEFT".
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 2.
-        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
-            0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
-            single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
-            k[0] must not be larger than k[1].
-        - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal.
-            The number to fill the area outside the specified diagonal band with.
+        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
+            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
+            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
+        - **padding_value** (Tensor) - A Tensor. Must have the same type as diagonal. The number to fill the area
+            outside the specified diagonal band with.
 
     Outputs:
         A Tensor. Has the same type as diagonal.
@@ -326,16 +323,16 @@ class MatrixDiagPartV3(Primitive):
 
     Raises:
         TypeError: If any input is not a tensor.
-        TypeError: If input x and padding_value are not the same type or cannot convert to one type.
+        TypeError: If input `x` and `padding_value` are not the same type or cannot convert to one type.
         TypeError: If `x` or `padding_value` is not a tensor type.
         TypeError: If `k` is not int32 type.
-        ValueError: If number of inputs is not equal to 3.
+        ValueError: If the number of inputs is not equal to 3.
         ValueError: If `align` is not a string or not in the valid range.
         ValueError: If rank of `k` is not equal to 1 or 2.
         ValueError: If rank of `x` is not greater equal to 2.
         ValueError: If size of `k` is not equal to 1 or 2.
         ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
-        ValueError: If the value of k is not illogical with the inner matrix of x.
+        ValueError: If the value of `k` is not illogical with the inner matrix of `x`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -375,6 +372,7 @@ class MatrixDiagPartV3(Primitive):
         validator.check_string(align, ['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
         self.init_prim_io_names(inputs=['x', 'k', 'padding_value'], outputs=['y'])
 
+
 class MatrixSetDiagV3(Primitive):
     r"""
     Returns a batched matrix tensor with new batched diagonal values.
@@ -392,12 +390,11 @@ class MatrixSetDiagV3(Primitive):
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
-        - **diagonal** (Tensor) - A Tensor. Must have the same type as x. Rank r when k is an integer or k[0] == k[1].
-            Otherwise, it has rank r+1. k >= 1.
-        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
-            0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
-            single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
-            k[0] must not be larger than k[1].
+        - **diagonal** (Tensor) - A Tensor which must have the same type as x. Rank r when k is an integer or k[0] ==
+            k[1]. Otherwise, it has rank r+1. k >= 1.
+        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
+            the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal)
+            or a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1].
 
     Outputs:
         A Tensor. Has the same type as diagonal.
@@ -406,19 +403,19 @@ class MatrixSetDiagV3(Primitive):
 
     Raises:
         TypeError: If any input is not a tensor.
-        TypeError: If input x and diagonal are not the same type or cannot convert to one type.
+        TypeError: If input `x` and `diagonal` are not the same type or cannot convert to one type.
         TypeError: If `x` or `diagonal` is not a tensor type.
         TypeError: If `k` is not int32 type.
-        ValueError: If number of inputs is not equal to 3.
+        ValueError: If the number of inputs is not equal to 3.
         ValueError: If `align` is not a string or not in the valid range.
         ValueError: If rank of `k` is not equal to 1 or 2.
         ValueError: If rank of `x` is not greater equal to 2.
         ValueError: If size of `k` is not equal to 1 or 2.
         ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
-        ValueError: If the diagonal rank don't match input x rank..
+        ValueError: If the `diagonal` rank don't match input `x` rank..
         ValueError: If the diagonal.shape[-2] is not equal to num_diags calculated by k[1] - k[0] + 1.
-        ValueError: If the value of k is not illogical with the the inner matrix of x.
-        ValueError: If the diagonal.shape[:-1] is not equal to the longest diagonal determined by k and input(x).
+        ValueError: If the value of `k` is not illogical with the the inner matrix of `x`.
+        ValueError: If the diagonal.shape[:-1] is not equal to the longest diagonal determined by `k` and `x`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
