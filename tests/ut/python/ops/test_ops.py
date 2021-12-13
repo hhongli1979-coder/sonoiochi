@@ -2760,6 +2760,12 @@ test_case_array_ops = [
                         Tensor(10, mstype.float32)],
         'skip': ['backward'],
     }),
+    ('ListDiff', {
+        'block': P.ListDiff(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 4, 5, 6]), mstype.int32),
+                        Tensor(np.array([1, 3, 5]), mstype.int32)],
+        'skip': ['backward'],
+    }),
     ('MaskedFill', {
         'block': P.MaskedFill(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]]), mstype.float32),
