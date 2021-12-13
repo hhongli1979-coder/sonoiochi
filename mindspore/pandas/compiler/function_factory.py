@@ -41,6 +41,10 @@ class FunctionFactory:
         return cls.ff_.isin(**kwargs)
 
     @classmethod
+    def dropna(cls, axis, how, thresh, subset, inplace):
+        return cls.ff_.Dropna(axis, how, thresh, subset, inplace)
+
+    @classmethod
     def sum(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
         return cls.ff_.Sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 

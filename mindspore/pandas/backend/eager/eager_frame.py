@@ -86,6 +86,10 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.map(self.partitions, map_func)
         return EagerFrame(output_partitions)
 
+    def reduce(self, reduce_func, axis=0):
+        output_partitions = self.ops.reduce(self.partitions, reduce_func, axis=axis)
+        return EagerFrame(output_partitions)
+
     def map_reduce(self, map_func, reduce_func, axis=0):
         mapped_partitions = self.ops.map(self.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
