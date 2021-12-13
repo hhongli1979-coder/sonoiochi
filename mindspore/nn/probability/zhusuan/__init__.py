@@ -17,5 +17,5 @@
 from .framework import BayesianNet
 from .variational import ELBO, REINFORCE
 from .evaluation import is_loglikelihood
-from .mcmc import SGLD
+from .mcmc import SGLD, SampleOneLeapFrogStepCell
 from .toolkit import *

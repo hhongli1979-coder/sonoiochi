@@ -16,3 +16,4 @@
 """ Core functionality for Zhusuan """
 
 from .SGLD import SGLD
+from .HMC import SampleOneLeapFrogStepCell

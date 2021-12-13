@@ -65,12 +65,12 @@ class SGLD(Optimizer):
     @opt_init_args_register
     def __init__(self, params, learning_rate=0.1, learning_rate_min=0., step=1, lr_adjust=0.6):
 
-        check_type(learning_rate, float)
-        check_type(learning_rate_min, float)
-        check_type(step, int)
-        check_type(lr_adjust, float)
+        check_type('learning rate', learning_rate, float)
+        check_type('learning rate min', learning_rate_min, float)
+        check_type('step', step, int)
+        check_type('lr_adjust', lr_adjust, float)
         for param in params:
-            check_type(param, Tensor)
+            check_type('param', param, Tensor)
 
         self.weight_decay = 0.0
         self.loss_scale = 1.0

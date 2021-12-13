@@ -52,16 +52,16 @@ class Net(zs.BayesianNet):
         b0 = observed['b0']
         b1 = observed['b1']
 
-        modes, _ = self.normal('w0', mean=self.zeros(w0.shape), sd=self.ones(w0.shape) * 0.1, \
+        nodes, _ = self.normal('w0', mean=self.zeros(w0.shape), sd=self.ones(w0.shape) * 0.1, \
                 sample_shape=(()), observed=observed, nodes=nodes, reparameterize=False,\
                 reduce_sum=(0,1))
-        modes, _ = self.normal('w1', mean=self.zeros(w1.shape), sd=self.ones(w1.shape) * 0.1, \
+        nodes, _ = self.normal('w1', mean=self.zeros(w1.shape), sd=self.ones(w1.shape) * 0.1, \
                 sample_shape=(()), observed=observed, nodes=nodes, reparameterize=False,\
                 reduce_sum=(0,1))
-        modes, _ = self.normal('b0', mean=self.zeros(b0.shape), sd=self.ones(b0.shape), \
+        nodes, _ = self.normal('b0', mean=self.zeros(b0.shape), sd=self.ones(b0.shape), \
                 sample_shape=(()), observed=observed, nodes=nodes, reparameterize=False,
                 reduce_sum=(0,))
-        modes, _ = self.normal('b1', mean=self.zeros(b1.shape), sd=self.ones(b1.shape), \
+        nodes, _ = self.normal('b1', mean=self.zeros(b1.shape), sd=self.ones(b1.shape), \
                 sample_shape=(()), observed=observed, nodes=nodes, reparameterize=False,\
                 reduce_sum=(0,))
 
