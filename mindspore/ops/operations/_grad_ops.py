@@ -684,6 +684,7 @@ class BNTrainingUpdateGrad(PrimitiveWithInfer):
     def infer_dtype(self, grads, x, batch_mean, batch_variance):
         return (batch_mean, batch_variance)
 
+
 class NeighborExchangeV2Grad(PrimitiveWithInfer):
     """"Gradients of NeighborExchangeV2 operation."""
 
@@ -916,6 +917,7 @@ def _get_max_pool3d_grad_pads_by_pad_mode(input_shape, kernel_size, strides, pad
     """
     helper for get max pool3d grad pads by pad_mode
     """
+
     def get_pad(origin_shape, ksize, stride):
         tail = origin_shape % stride
         pad = (ksize - tail) if tail > 0 else (ksize - stride)
@@ -1031,6 +1033,72 @@ class MaxPoolGradWithArgmax(_PoolGrad):
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID"):
         self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
         super(MaxPoolGradWithArgmax, self).__init__(kernel_size, strides, pad_mode)
+
+    def infer_shape(self, x_shape, grad_shape, argmax_shape):
+        if not grad_shape:
+            raise TypeError("The dout of MaxPoolGradWithArgmax should be a Tensor.")
+        return x_shape
+
+    def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
+        return grad_dtype
+
+
+def _check_max_pool_grad_with_argmax_attr(attr, attr_name, op_name):
+    validator.check_value_type(attr_name, attr, (int, tuple, list), op_name)
+    if isinstance(attr, int):
+        attr = (1, attr, attr, 1)
+    elif len(attr) == 2:
+        attr = (1, attr[0], attr[1], 1)
+    validator.check_equal_int(len(attr), 4, f'{attr_name} size', op_name)
+    for item in attr:
+        validator.check_non_negative_int(item, f'{attr} item', op_name)
+    return attr
+
+
+class MaxPoolGradWithArgmaxV1(_PoolGrad):
+    """Computes the gradients of MaxPoolWithArgmaxV1."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pads=0, dtype=3, dilation=0, ceil_mode=False):
+        self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
+        super(MaxPoolGradWithArgmaxV1, self).__init__(kernel_size, strides)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.ceil_mode = ceil_mode
+        self.kernel_size = _check_max_pool_grad_with_argmax_attr(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("ksize", self.kernel_size)
+        self.strides = _check_max_pool_grad_with_argmax_attr(strides, "strides", self.name)
+        self.add_prim_attr("strides", self.strides)
+        self.pads = _check_max_pool_grad_with_argmax_attr(pads, "pads", self.name)
+        self.add_prim_attr("pads", self.pads)
+        self.dilation = _check_max_pool_grad_with_argmax_attr(dilation, "dilation", self.name)
+        self.add_prim_attr("dilation", self.dilation)
+
+    def infer_shape(self, x_shape, grad_shape, argmax_shape):
+        if not grad_shape:
+            raise TypeError("The dout of MaxPoolGradWithArgmax should be a Tensor.")
+        return x_shape
+
+    def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
+        return grad_dtype
+
+
+class MaxPoolGradWithArgmaxV2(_PoolGrad):
+    """Computes the gradients of MaxPoolWithArgmaxV2."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pads=0, dtype=3, dilation=0, ceil_mode=False):
+        self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
+        super(MaxPoolGradWithArgmaxV2, self).__init__(kernel_size, strides)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.ceil_mode = ceil_mode
+        self.kernel_size = _check_max_pool_grad_with_argmax_attr(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("ksize", self.kernel_size)
+        self.strides = _check_max_pool_grad_with_argmax_attr(strides, "strides", self.name)
+        self.add_prim_attr("strides", self.strides)
+        self.pads = _check_max_pool_grad_with_argmax_attr(pads, "pads", self.name)
+        self.add_prim_attr("pads", self.pads)
+        self.dilation = _check_max_pool_grad_with_argmax_attr(dilation, "dilation", self.name)
+        self.add_prim_attr("dilation", self.dilation)
 
     def infer_shape(self, x_shape, grad_shape, argmax_shape):
         if not grad_shape:
@@ -2064,6 +2132,7 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
 
 class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
     """Computes the weight gradients of BasicLSTM."""
+
     @prim_attr_register
     def __init__(self):
         pass

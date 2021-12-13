@@ -491,3 +491,8 @@ from .new_im2col import _new_im2col_tbe
 from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+from .max_pool_with_argmax_v1 import _max_pool_with_argmax_v1_tbe
+from .max_pool_with_argmax_v2 import _max_pool_with_argmax_v2_tbe
+from .max_pool_grad_with_argmax_v1 import _max_pool_grad_with_argmax_v1_tbe
+from .max_pool_grad_with_argmax_v2 import _max_pool_grad_with_argmax_v2_tbe
+

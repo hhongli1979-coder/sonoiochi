@@ -894,6 +894,7 @@ class HSigmoid(Primitive):
         >>> print(result)
         [0.3333 0.1666 0.5    0.8335 0.6665]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize HSigmoid."""
@@ -1806,6 +1807,226 @@ class MaxPoolWithArgmax(_Pool):
     def infer_dtype(self, x_dtype):
         validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
         argmax_dtype = mstype.int32
+        return x_dtype, argmax_dtype
+
+
+def _check_max_pool_with_argmax_attr(attr, attr_name, op_name):
+    validator.check_value_type(attr_name, attr, (int, tuple, list), op_name)
+    if isinstance(attr, int):
+        attr = (1, attr, attr, 1)
+    else:
+        validator.check_equal_int(len(attr), 2, f'{attr_name} size', op_name)
+        attr = (1, attr[0], attr[1], 1)
+    for item in attr:
+        validator.check_non_negative_int(item, f'{attr} item', op_name)
+    return attr
+
+
+class MaxPoolWithArgmaxV1(_Pool):
+    r"""
+    Performs max pooling on the input Tensor and returns both max values and indices.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
+    regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents height and width of the kernel, or a tuple of
+            two int numbers that represent height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same" or "valid".
+            Default: "valid".
+
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **mask** (Tensor) -  Max values' index represented by the mask. Data type is int32.
+
+    Raises:
+        TypeError: If the data type of `x` is neither float16 nor float32.
+        TypeError: If `kernel_size` or `strides` is neither an int nor a tuple.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
+        >>> maxpool_arg_op = ops.MaxPoolWithArgmax(kernel_size=2, strides=1, pads=0)
+        >>> output_tensor, argmax = maxpool_arg_op(x)
+        >>> print(output_tensor)
+        [[[[ 5.  6.  7.]
+           [ 9. 10. 11.]]
+          [[17. 18. 19.]
+           [21. 22. 23.]]
+          [[29. 30. 31.]
+           [33. 34. 35.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pads=0, dtype=3, dilation=1, ceil_mode=False):
+        """Initialize MaxPoolWithArgmaxV2."""
+        super(MaxPoolWithArgmaxV1, self).__init__(kernel_size, strides)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.ceil_mode = ceil_mode
+        self.kernel_size = _check_max_pool_with_argmax_attr(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("ksize", self.kernel_size)
+        self.strides = _check_max_pool_with_argmax_attr(strides, "strides", self.name)
+        self.add_prim_attr("strides", self.strides)
+        self.pads = _check_max_pool_with_argmax_attr(pads, "pads", self.name)
+        self.add_prim_attr("pads", self.pads)
+        self.dilation = _check_max_pool_with_argmax_attr(dilation, "dilation", self.name)
+        self.add_prim_attr("dilation", self.dilation)
+
+    def infer_shape(self, x_shape):
+        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
+        batch, channel, input_h, input_w = x_shape
+        _, pad_h, pad_w, _ = self.pads
+        _,  kernel_h, kernel_w, _ = self.kernel_size
+        _, stride_h, stride_w, _ = self.strides
+        _, dilation_h, dilation_w, _ = self.dilation
+
+        out_h = ((input_h + 2*pad_h - dilation_h * (kernel_h - 1) - 1) / stride_h) + 1
+        out_w = ((input_w + 2*pad_w - dilation_w * (kernel_w - 1) - 1) / stride_w) + 1
+        if self.ceil_mode:
+            out_h = math.ceil(out_h)
+            out_w = math.ceil(out_w)
+        else:
+            out_h = math.floor(out_h)
+            out_w = math.floor(out_w)
+        out_shape = [batch, channel, out_h, out_w]
+        return out_shape, out_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
+        argmax_dtype = mstype.uint16
+        return x_dtype, argmax_dtype
+
+
+class MaxPoolWithArgmaxV2(_Pool):
+    r"""
+    Performs max pooling on the input Tensor and returns both max values and indices.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
+    regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents height and width of the kernel, or a tuple of
+            two int numbers that represent height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same" or "valid".
+            Default: "valid".
+
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          Data type must be float16 or float32.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **mask** (Tensor) -  Max values' index represented by the mask. Data type is int32.
+
+    Raises:
+        TypeError: If the data type of `x` is neither float16 nor float32.
+        TypeError: If `kernel_size` or `strides` is neither an int nor a tuple.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
+        >>> maxpool_arg_op = ops.MaxPoolWithArgmax(kernel_size=2, strides=1, pads=0)
+        >>> output_tensor, argmax = maxpool_arg_op(x)
+        >>> print(output_tensor)
+        [[[[ 5.  6.  7.]
+           [ 9. 10. 11.]]
+          [[17. 18. 19.]
+           [21. 22. 23.]]
+          [[29. 30. 31.]
+           [33. 34. 35.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pads=0, dtype=3, dilation=1, ceil_mode=False):
+        """Initialize MaxPoolWithArgmaxV2."""
+        super(MaxPoolWithArgmaxV2, self).__init__(kernel_size, strides)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.ceil_mode = ceil_mode
+        self.kernel_size = _check_max_pool_with_argmax_attr(kernel_size, "kernel_size", self.name)
+        self.add_prim_attr("ksize", self.kernel_size)
+        self.strides = _check_max_pool_with_argmax_attr(strides, "strides", self.name)
+        self.add_prim_attr("strides", self.strides)
+        self.pads = _check_max_pool_with_argmax_attr(pads, "pads", self.name)
+        self.add_prim_attr("pads", self.pads)
+        self.dilation = _check_max_pool_with_argmax_attr(dilation, "dilation", self.name)
+        self.add_prim_attr("dilation", self.dilation)
+
+    def infer_shape(self, x_shape):
+        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
+        batch, channel, input_h, input_w = x_shape
+        _, pad_h, pad_w, _ = self.pads
+        _,  kernel_h, kernel_w, _ = self.kernel_size
+        _, stride_h, stride_w, _ = self.strides
+        _, dilation_h, dilation_w, _ = self.dilation
+
+        out_h = ((input_h + 2*pad_h - dilation_h * (kernel_h - 1) - 1) / stride_h) + 1
+        out_w = ((input_w + 2*pad_w - dilation_w * (kernel_w - 1) - 1) / stride_w) + 1
+        if self.ceil_mode:
+            out_h = math.ceil(out_h)
+            out_w = math.ceil(out_w)
+        else:
+            out_h = math.floor(out_h)
+            out_w = math.floor(out_w)
+        out_shape = [batch, channel, out_h, out_w]
+        return out_shape, out_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
+        argmax_dtype = mstype.uint16
         return x_dtype, argmax_dtype
 
 
