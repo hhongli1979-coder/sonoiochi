@@ -212,8 +212,7 @@ class MatrixDiagV3(Primitive):
             align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
             There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT", and "RIGHT_RIGHT".
             "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
-            opposite alignment. Default: "RIGHT_LEFT".
+            (right-pads the row). It is the packing format LAPACK uses.
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 1.
@@ -296,8 +295,7 @@ class MatrixDiagPartV3(Primitive):
             align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
             There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT",and "RIGHT_RIGHT".
             "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
-            opposite alignment. Default: "RIGHT_LEFT".
+            (right-pads the row). It is the packing format LAPACK uses.
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r, where r >= 2.
@@ -373,8 +371,7 @@ class MatrixSetDiagV3(Primitive):
             align is a string specifying how superdiagonals and subdiagonals should be aligned, respectively.
             There are four possible alignments: "RIGHT_LEFT" (default), "LEFT_RIGHT", "LEFT_LEFT", and "RIGHT_RIGHT".
             "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left
-            (right-pads the row). It is the packing format LAPACK uses. cuSPARSE uses "LEFT_RIGHT", which is the
-            opposite alignment. Default: "RIGHT_LEFT".
+            (right-pads the row). It is the packing format LAPACK uses.
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
