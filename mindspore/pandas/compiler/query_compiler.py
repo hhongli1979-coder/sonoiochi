@@ -118,6 +118,13 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
+    def dropna(cls, input_dataframe, axis, how, thresh, subset, inplace):
+        func = ff.dropna(axis, how, thresh, subset, inplace)
+        ##change axis since reduce uses axis of 0 as column
+        frame = input_dataframe.backend_frame.reduce(func, axis=axis^1)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def drop(cls, input_dataframe, index=None, columns=None):
         if index is not None:
             index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(

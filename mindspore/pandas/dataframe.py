@@ -244,13 +244,15 @@ class DataFrame(object):
 
     def isna(self):
         output_dataframe = qc.isna(input_dataframe=self)
-
         return output_dataframe
 
     def isin(self, values):
         output_dataframe = qc.isin(input_dataframe=self,
                                    values=values)
+        return output_dataframe
 
+    def dropna(self, axis=0, how='any', thresh=None, subset=None, inplace=False):
+        output_dataframe = qc.dropna(self, axis, how, thresh, subset, inplace)
         return output_dataframe
 
     def drop(self,

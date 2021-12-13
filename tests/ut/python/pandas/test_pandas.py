@@ -42,6 +42,24 @@ def test_isna():
 
     TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
 
+def test_dropna():
+    """
+    Test fillna
+    """
+    def test_dropna_fn(df):
+        df = df.dropna()
+        return df
+    def test_dropna_axis1_fn(df):
+        df = df.dropna(axis=1)
+        return df
+    def test_dropna_how_fn(df):
+        df = df.dropna(how='all')
+        return df
+
+    TESTUTIL.compare(test_dropna_fn, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_dropna_axis1_fn, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_dropna_how_fn, TESTUTIL.create_df_range_float)
+
 def test_mean():
     def test_mean_fn(df):
         df = df.mean()
@@ -149,8 +167,8 @@ def test_apply(run_long=True):
         TESTUTIL.compare(test_lambda_series_with_index, create_fn=TESTUTIL.create_df_range)
         ##for some reason dict_functionn fails with large table.. it works for functionaal test though
         TESTUTIL.compare(test_dict_function, create_fn=TESTUTIL.create_df_range)
+        TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_range)
     TESTUTIL.compare(test_string_function, create_fn=TESTUTIL.create_df_range)
-    TESTUTIL.compare(test_list_function, create_fn=TESTUTIL.create_df_range)
 
 def test_insert():
 
@@ -216,6 +234,8 @@ if __name__ == "__main__":
 
     test_mean()
     test_fillna()
+    test_isna()
+    test_dropna()
     test_groupby()
     test_merge()
     test_cumsum()
@@ -227,4 +247,5 @@ if __name__ == "__main__":
     ##multicol is too slow to run on large dataset
     if args.performance != True:
         test_groupby_multicol()
+
 

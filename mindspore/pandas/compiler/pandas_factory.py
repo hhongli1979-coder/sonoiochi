@@ -30,6 +30,17 @@ class isin:
     def __call__(self, df):
         return  pandas.DataFrame(df.isin(values=self.values))
 
+class Dropna:
+    def __init__(self, axis, how, thresh, subset, inplace):
+        self.axis = axis
+        self.how = how
+        self.thresh = thresh
+        self.subset = subset
+        self.inplace = inplace
+    def __call__(self, df):
+        df = df.dropna(axis=self.axis, how=self.how, thresh=self.thresh,
+                       subset=self.subset, inplace=self.inplace)
+        return df
 
 class ReduceMean:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
