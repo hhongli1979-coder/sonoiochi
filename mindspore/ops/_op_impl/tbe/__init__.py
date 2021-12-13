@@ -491,3 +491,5 @@ from .new_im2col import _new_im2col_tbe
 from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+from .col2im import _col2im_tbe
+from .im2col import _im2col_tbe

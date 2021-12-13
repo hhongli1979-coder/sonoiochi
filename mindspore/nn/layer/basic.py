@@ -32,7 +32,7 @@ from mindspore._checkparam import Rel, Validator
 from ..cell import Cell
 from .activation import get_activation
 
-__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
+__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', "Fold",
            'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll']
 
 
@@ -909,6 +909,96 @@ class ResizeBilinear(Cell):
         shape = bilinear(x.shape, size, scale_factor, align_corners, self.cls_name)
         resize_bilinear = P.ResizeBilinear(shape, align_corners)
         return resize_bilinear(x)
+
+
+class Fold(Cell):
+    r"""
+    Combines patches to images. It is contrary to unfold operation.
+
+    The input tensor must be a 4-D tensor.
+
+    Args:
+        output_size (Union[int, tuple[int], list[int]]) - The size of sliding window, must be a tuple or a list of
+            integers, and the format is [output], [output_size_h, output_size_w] or [N, C, output_size_h, output_size_w]
+        ksizes (Union[int, tuple[int], list[int]]): The size of sliding window, must be a int, tuple or list,
+            and the format is ksize, [ksize_row, ksize_col] or [1, ksize_row, ksize_col, 1].
+        strides (Union[int, tuple[int], list[int]]): Distance between the centers of the two consecutive patches,
+            must be a int, tuple or list, and the format is stride,
+            [ksize_row, ksize_col] or [1, stride_row, stride_col, 1].
+        rates (Union[int, tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
+            pixel positions, must be a int, tuple or list, and the format is
+            rate, [rate_row, rate_col] or [1, rate_row, rate_col, 1].
+        padding (Union[int, tuple[int], list[int]]): The type of padding algorithm. it must be a int, tuple or list and
+           format is padding, [padding_h, padding_w] or [1, padding_h, padding_w, 1], currently only support 0.
+           Default: 0
+
+    Inputs:
+        - **input_x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
+          data type is number.
+
+    Outputs:
+        Tensor, a 4-D tensor whose data type is same as `input_x`,
+        and the shape is [N, C, output_size_h, output_size_w].
+
+        .. math::
+
+            L=\prod_{d}\left[\frac{\text { output_size }[d]+2 \times \text { padding }[d]-\operatorname{dilation}[d]
+            \times(\text { kernel_size }[d]-1)-1}{\operatorname{stride}[d]}+1\right],
+
+    Raises:
+        TypeError: If `ksizes`, `strides` or `rates` is neither a tuple nor list.
+        ValueError: When shape of `ksizes`, `strides` or `rates` is 4 but format not (1, x_row, x_col, 1).
+        ValueError: If the second and third element of `ksizes`, `strides` or `rates` is less than 1. And padding not 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> net = nn.Fold(output_size=[4, 5], ksizes=[2, 2], strides=1, dilation=1, padding=0)
+        >>> input_x = Tensor(np.ones([4, 2, 4, 12]), dtype=mstype.float32)
+        >>> output = net(input_x)
+        >>> print(output.shape)
+        (4, 2, 4, 5)
+    """
+
+    def __init__(self, output_size, ksizes, strides=1, rates=1, padding=0):
+        super(Fold, self).__init__()
+
+        def _check_int_tuple_or_list(arg_name, arg_val, prim_name):
+            Validator.check_value_type(arg_name, arg_val, (int, tuple, list), prim_name)
+
+            if isinstance(arg_val, tuple) or isinstance(arg_val, list):
+                if len(arg_val) != 2 and len(arg_val) != 4:
+                    raise ValueError(f"when {prim_name} attr {arg_name} is a tuple, it must be composed of 2 or 4 int")
+
+                if len(arg_val) == 4:
+                    v0, v1, v2, v3 = arg_val
+                    if v0 != 1 or v3 != 1:
+                        raise ValueError(f"For \'{prim_name}\' the format of {arg_name}s should be [1, {arg_name}_row, "
+                                         f"{arg_name}_col, 1], but got {arg_val}.")
+                    arg_val = (v1, v2)
+
+            if isinstance(arg_val, int):
+                arg_val = (arg_val, arg_val)
+
+            for item in arg_val:
+                Validator.check_non_negative_int(item, arg_name, prim_name)
+            return arg_val
+
+        self.ksizes = _check_int_tuple_or_list("ksize", ksizes, self.cls_name)
+        self.strides = _check_int_tuple_or_list("stride", strides, self.cls_name)
+        self.rates = _check_int_tuple_or_list("rate", rates, self.cls_name)
+        self.output_size = _check_int_tuple_or_list("output_size", output_size, self.cls_name)
+        self.output_size = Tensor(self.output_size, mstype.int32)
+        self.padding = _check_int_tuple_or_list("padding", padding, self.cls_name)
+        for item in self.padding:
+            if item != 0:
+                raise ValueError("Padding vale only currently support 0.")
+        self.col2im = inner.Col2im(kernel_size=self.ksizes, stride=self.strides, padding=(0, 0), dilation=self.rates)
+
+    def construct(self, input_x):
+        result = self.col2im(input_x, self.output_size)
+        return result
 
 
 class Unfold(Cell):
