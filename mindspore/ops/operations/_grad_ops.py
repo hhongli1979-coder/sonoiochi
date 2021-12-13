@@ -59,22 +59,29 @@ class AsinGrad(PrimitiveWithInfer):
     """
     Computes AsinGrad of input element-wise.
 
-    Returns:
+    ..math::
+
+        grad = dy / sqrt(1 - square(x))
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. y = asin(x)
+        - **dy** (Tensor) - The corresponding input gradient.
+
+    Outputs:
         Tensor, has the same type as input.
+
+    Raises:
+        TypeError: If 'x,dy' is not a Tensor.
+        ValueError: If 'x<-1' or 'x>1'.
+
+    Supported Platforms:
+        ''Ascend'' ''GPU'' ''CPU''
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize AsinGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
+        #self.init_prim_io_names(inputs=['x', 'dy'], outputs = ['output'])
 
 
 class AsinhGrad(PrimitiveWithInfer):
