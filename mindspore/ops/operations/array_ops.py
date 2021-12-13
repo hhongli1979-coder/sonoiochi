@@ -372,7 +372,7 @@ class MatrixDiagPartV3(Primitive):
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixDiagPartV3"""
         validator.check_value_type("align", align, [str], self.name)
-        validator.check_string(align,['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
+        validator.check_string(align, ['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
         self.init_prim_io_names(inputs=['x', 'k', 'padding_value'], outputs=['y'])
 
 class MatrixSetDiagV3(Primitive):
@@ -462,7 +462,7 @@ class MatrixSetDiagV3(Primitive):
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixSetDiagV3"""
         validator.check_value_type("align", align, [str], self.name)
-        validator.check_string(align,['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
+        validator.check_string(align, ['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)
         self.init_prim_io_names(inputs=['x', 'diagonal', 'k'], outputs=['y'])
 
 
