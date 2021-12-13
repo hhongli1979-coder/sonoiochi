@@ -550,7 +550,7 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
       }
     }
     auto kernel_info_json = kernel_pack->kernel_json_info();
-    auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack);
+    auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack, node);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
 
     auto iter = kernel_io_size_info_.find(json_name);

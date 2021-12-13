@@ -192,7 +192,9 @@ class KernelMod {
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
-  virtual ~KernelMod() = default;
+  explicit KernelMod(const AnfNodePtr &anf_node_ptr) : anf_node_(anf_node_ptr) {}
+  KernelMod() : anf_node_(nullptr) {}
+  virtual ~KernelMod() { anf_node_ = nullptr; }
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
   void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
@@ -211,6 +213,7 @@ class KernelMod {
   std::string fullname_;
   bool is_monad_{false};
   void *stream_{nullptr};
+  AnfNodePtr anf_node_;
 
  private:
   std::vector<AddressPtr> inputs_addr_;

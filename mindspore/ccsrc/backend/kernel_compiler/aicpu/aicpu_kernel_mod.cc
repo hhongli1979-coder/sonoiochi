@@ -36,13 +36,13 @@ using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 
 namespace mindspore {
 namespace kernel {
-AicpuOpKernelMod::AicpuOpKernelMod() : anf_node_(nullptr) {}
+AicpuOpKernelMod::AicpuOpKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {}
+AicpuOpKernelMod::AicpuOpKernelMod() {}
 
 AicpuOpKernelMod::~AicpuOpKernelMod() {
   args_.clear();
   inputList_.clear();
   outputList_.clear();
-  anf_node_ = nullptr;
   input_size_list_.clear();
   output_size_list_.clear();
   workspace_size_list_.clear();
