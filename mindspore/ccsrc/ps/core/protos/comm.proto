@@ -41,6 +41,8 @@ enum NodeCommand {
   SEND_EVENT = 12;
   // This command is used to send scheduler recovery event.
   SCHEDULER_RECOVERY = 13;
+  // This command is used to send prepare building network msg.
+  PREPARE_BUILDING_NETWORK = 14;
 }
 
 enum NodeRole {
@@ -121,7 +123,6 @@ message HeartbeatRespMessage {
   ClusterState cluster_state = 1;
   repeated ServersMeta servers_meta = 2;
   bool is_worker = 3;
-  bool is_server0 = 4;
   PersistentCommand persistent_cmd = 5;
 }
 

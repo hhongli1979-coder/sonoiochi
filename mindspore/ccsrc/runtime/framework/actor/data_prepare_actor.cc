@@ -320,7 +320,9 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     }
     // The DeviceAddress of the graph parameter has been updated.
     // The output address of RefNode needs to be consistent with the address of parameter.
-    UpdateRefNodeOutputDeviceAddress(graph);
+    if (!graph->is_executing_sink()) {
+      UpdateRefNodeOutputDeviceAddress(graph);
+    }
   }
 
   PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
@@ -605,6 +607,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
           (device_tensor->DeviceType() != device_context->GetDeviceAddressType())) {
         host_tensor_address = device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
                                                                   device_tensor->format(), device_tensor->type_id());
+        host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
         host_tensor_address = device_tensor;
       }

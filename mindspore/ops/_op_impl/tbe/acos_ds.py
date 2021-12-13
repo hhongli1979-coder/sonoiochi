@@ -13,21 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-"""Add op"""
-from mindspore.ops.op_info_register import op_info_register, CpuRegOp, DataType
+"""ACos op"""
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-add_op_info = CpuRegOp("Add") \
-    .input(0, "x1", "required") \
-    .input(1, "x2", "required") \
-    .output(0, "y", "required") \
-    .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
-    .dtype_format(DataType.U32_Default, DataType.U32_Default, DataType.U32_Default) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
+acos_op_info = TBERegOp("ACos") \
+    .fusion_type("ELEMWISE") \
+    .async_flag(False) \
+    .binfile_name("acos.so") \
+    .compute_cost(10) \
+    .kernel_name("acos") \
+    .partial_flag(True) \
+    .dynamic_shape(True)\
+    .op_pattern("formatAgnostic") \
+    .input(0, "x", False, "required", "all") \
+    .output(0, "y", False, "required", "all") \
+    .dtype_format(DataType.F16_None, DataType.F16_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None) \
     .get_op_info()
 
 
-@op_info_register(add_op_info)
-def _add_cpu():
-    """Add cpu register"""
+@op_info_register(acos_op_info)
+def _acos_ds_tbe():
+    """ACos TBE register"""
     return

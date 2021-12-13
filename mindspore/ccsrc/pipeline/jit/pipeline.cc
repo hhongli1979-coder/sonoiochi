@@ -95,6 +95,7 @@ namespace mindspore {
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
+using CSRTensor = mindspore::tensor::CSRTensor;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
@@ -170,7 +171,8 @@ bool CheckArgValid(const py::handle &arg) {
   }
 
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
-         py::isinstance<Number>(arg) || (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
+         py::isinstance<Number>(arg) ||
+         ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
 }
 
 std::string GetCompileExceptionInfo() {
@@ -187,10 +189,11 @@ void SetLoopCount(const ResourcePtr &resource) {
     size_t graph_nums = manager->func_graphs().size();
     int64_t loop_size = ConfigManager::GetInstance().iter_num();
     const auto context_ptr = MsContext::GetInstance();
+    bool enable_mind_rt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
     if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-      resource->set_vm_loop(!context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK), loop_size);
+      resource->set_vm_loop(!(context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || enable_mind_rt), loop_size);
     } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-      bool run_with_mind_rt = graph_nums == 1 || context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+      bool run_with_mind_rt = graph_nums == 1 || enable_mind_rt;
       resource->set_vm_loop(!run_with_mind_rt, loop_size);
     }
     MS_LOG(INFO) << "Change vm_loop_flag to " << resource->vm_loop_flag() << ", set loop_size to " << loop_size;
@@ -1171,16 +1174,16 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
-    // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
-    // generate IR file in human readable format
+    // Generate IR file in human readable format
     if (action_index == action_size - 1) {
       DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
       DumpIR(base_name + ".ir", graph, false, kTopStack);
     }
-    // generate IR file in a heavily commented format, which can also be reloaded
+    // Generate IR file in a heavily commented format, which can also be reloaded
     ExportIR(base_name + ".dat", graph);
+    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
+    draw::Draw(base_name + ".dot", graph);
   }
 }
 #endif
@@ -1795,9 +1798,9 @@ void ClearResAtexit() {
   g_args_cache.clear();
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
-  MS_LOG(INFO) << "Start clear data_converter...";
+  MS_LOG(INFO) << "Start clear ClearObjectCache...";
   parse::data_converter::ClearObjectCache();
-  MS_LOG(INFO) << "End clear data_converter...";
+  MS_LOG(INFO) << "End clear ClearObjectCache...";
 
   MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();

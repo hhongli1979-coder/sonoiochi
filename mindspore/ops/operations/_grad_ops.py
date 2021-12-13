@@ -34,7 +34,7 @@ class AbsGrad(PrimitiveWithInfer):
         """Initialize AbsGrad"""
 
 
-class ACosGrad(PrimitiveWithInfer):
+class ACosGrad(Primitive):
     """
     Computes ACosGrad of input element-wise.
 
@@ -46,15 +46,6 @@ class ACosGrad(PrimitiveWithInfer):
     def __init__(self):
         """Initialize ACosGrad"""
 
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
-
 
 class AcoshGrad(Primitive):
     """Performs grad of Acosh operation."""
@@ -64,26 +55,12 @@ class AcoshGrad(Primitive):
         """Initialize AcoshGrad"""
 
 
-class AsinGrad(PrimitiveWithInfer):
-    """
-    Computes AsinGrad of input element-wise.
-
-    Returns:
-        Tensor, has the same type as input.
-    """
+class AsinGrad(Primitive):
+    """Performs grad of Asin operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AsinGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class AsinhGrad(PrimitiveWithInfer):
@@ -1920,20 +1897,13 @@ class SoftplusGrad(PrimitiveWithInfer):
         return x_dtype
 
 
-class TanhGrad(PrimitiveWithInfer):
+class TanhGrad(Primitive):
     """Computes gradient of hyperbolic tangent of input element-wise."""
 
     @prim_attr_register
     def __init__(self):
-        pass
-
-    def infer_shape(self, out, dout):
-        return out
-
-    def infer_dtype(self, out, dout):
-        args = {"out": out, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return out
+        """Initialize TanhGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
 class MirrorPadGrad(PrimitiveWithInfer):
@@ -2028,7 +1998,7 @@ class RefToEmbed(Primitive):
         pass
 
 
-class AtanGrad(PrimitiveWithInfer):
+class AtanGrad(Primitive):
     """
     Computes AtanGrad of input element-wise.
 
@@ -2039,15 +2009,6 @@ class AtanGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize AtanGrad"""
-
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
 
 
 class BasicLSTMCellCStateGrad(PrimitiveWithInfer):

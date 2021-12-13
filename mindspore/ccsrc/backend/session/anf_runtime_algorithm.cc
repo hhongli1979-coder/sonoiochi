@@ -908,6 +908,14 @@ TypeId AnfRuntimeAlgorithm::GetOutputInferDataType(const TypePtr &type, size_t o
     return elem->type_id();
   }
 
+  if (type_ptr->isa<CSRTensorType>()) {
+    auto tensor_ptr = type_ptr->cast<CSRTensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    TypePtr elem = tensor_ptr->element();
+    MS_EXCEPTION_IF_NULL(elem);
+    return elem->type_id();
+  }
+
   return type_ptr->type_id();
 }
 
@@ -1071,7 +1079,7 @@ void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t out
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set adr" << output_idx << " fail."
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
                       << " trace: " << trace::DumpSourceLines(node);
   }
 }
@@ -1396,6 +1404,18 @@ bool AnfRuntimeAlgorithm::IsLabelIndexInNode(const AnfNodePtr &node, size_t labe
     }
   }
   return false;
+}
+
+bool AnfRuntimeAlgorithm::IsUpdateParameterKernel(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_name = GetCNodeName(node);
+  if (HasNodeAttr(kAttrAsync, node) && GetNodeAttr<bool>(node, kAttrAsync)) {
+    return false;
+  }
+  if (kOptOperatorSet.find(node_name) == kOptOperatorSet.end() && node_name.find("Assign") == string::npos) {
+    return false;
+  }
+  return true;
 }
 
 void AnfRuntimeAlgorithm::SetStreamId(uint32_t stream_id, AnfNode *node) {
@@ -1942,8 +1962,8 @@ void AnfRuntimeAlgorithm::GetRealDynamicShape(const std::vector<size_t> &shape,
   }
 }
 
-std::vector<int64_t> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &sequeue_shape_ptr, size_t index,
-                                              ShapeType type) {
+std::vector<int64_t> GetShapeFromSequenceShape(const abstract::SequenceShapePtr &sequeue_shape_ptr, size_t index,
+                                               ShapeType type) {
   MS_EXCEPTION_IF_NULL(sequeue_shape_ptr);
   auto shape_list = sequeue_shape_ptr->shape();
   if (index >= shape_list.size()) {
@@ -1981,9 +2001,9 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMaxShape(const AnfNodePtr &an
   if (shape->isa<abstract::Shape>()) {
     auto shape_ptr = shape->cast<abstract::ShapePtr>();
     return shape_ptr->max_shape().empty() ? shape_ptr->shape() : shape_ptr->max_shape();
-  } else if (shape->isa<abstract::SequeueShape>()) {
-    auto sequeue_shape_ptr = shape->cast<abstract::SequeueShapePtr>();
-    return GetShapeFromSequeueShape(sequeue_shape_ptr, index, ShapeType::kMaxShape);
+  } else if (shape->isa<abstract::SequenceShape>()) {
+    auto sequeue_shape_ptr = shape->cast<abstract::SequenceShapePtr>();
+    return GetShapeFromSequenceShape(sequeue_shape_ptr, index, ShapeType::kMaxShape);
   } else if (shape->isa<abstract::NoShape>()) {
     return {};
   } else {
@@ -1999,9 +2019,9 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMinShape(const AnfNodePtr &an
   if (shape->isa<abstract::Shape>()) {
     auto shape_ptr = shape->cast<abstract::ShapePtr>();
     return shape_ptr->min_shape().empty() ? shape_ptr->shape() : shape_ptr->min_shape();
-  } else if (shape->isa<abstract::SequeueShape>()) {
-    auto sequeue_shape_ptr = shape->cast<abstract::SequeueShapePtr>();
-    return GetShapeFromSequeueShape(sequeue_shape_ptr, index, ShapeType::kMinShape);
+  } else if (shape->isa<abstract::SequenceShape>()) {
+    auto sequeue_shape_ptr = shape->cast<abstract::SequenceShapePtr>();
+    return GetShapeFromSequenceShape(sequeue_shape_ptr, index, ShapeType::kMinShape);
   } else if (shape->isa<abstract::NoShape>()) {
     return {};
   } else {
@@ -2450,6 +2470,31 @@ bool AnfRuntimeAlgorithm::IsCallNode(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "Invalid call node:" << node->DebugString() << ". trace: " << trace::DumpSourceLines(cnode);
   }
   return inputs[0]->isa<CNode>() || (inputs[0]->isa<ValueNode>() && IsValueNode<FuncGraph>(inputs[0]));
+}
+
+void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &origin_ref_map = graph->GetRefMap();
+  std::map<AnfWithOutIndex, AnfWithOutIndex> new_ref_map;
+  for (const auto &node : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto output_num = AnfAlgo::GetOutputTensorNum(node);
+    if (output_num == 0) {
+      MS_LOG(DEBUG) << "This kernel has no output size.";
+      continue;
+    }
+    for (size_t i = 0; i < output_num; ++i) {
+      session::AnfWithOutIndex out_pair(node, i);
+      auto iter = origin_ref_map.find(out_pair);
+      if (iter != origin_ref_map.end()) {
+        auto ret = new_ref_map.try_emplace(iter->first, iter->second);
+        if (!ret.second) {
+          MS_LOG(WARNING) << "Duplicate ref_map key, node:" << node->fullname_with_scope() << " index:" << i;
+        }
+      }
+    }
+  }
+  graph->set_ref_out_in_map(new_ref_map);
 }
 }  // namespace session
 }  // namespace mindspore

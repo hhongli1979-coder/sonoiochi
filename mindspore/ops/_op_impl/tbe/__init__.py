@@ -23,7 +23,9 @@ from .inplace_sub import _inplace_sub_tbe
 from .abs_grad import _abs_grad_tbe
 from .abs_grad_ds import _abs_grad_ds_tbe
 from .acos import _acos_tbe
+from .acos_ds import _acos_ds_tbe
 from .acos_grad import _acos_grad_tbe
+from .acos_grad_ds import _acos_grad_ds_tbe
 from .acosh import _acosh_tbe
 from .acosh_ds import _acosh_ds_tbe
 from .acosh_grad import _acosh_grad_tbe
@@ -44,6 +46,7 @@ from .apply_adam_ds import _apply_adam_ds_tbe
 from .apply_ada_max import _apply_ada_max_tbe
 from .apply_ada_max_ds import _apply_ada_max_ds_tbe
 from .apply_adadelta import _apply_adadelta_tbe
+from .apply_adadelta_ds import _apply_adadelta_ds_tbe
 from .apply_adagrad import _apply_adagrad_tbe
 from .apply_adagrad_ds import _apply_adagrad_ds_tbe
 from .apply_adagrad_v2 import _apply_adagrad_v2_tbe
@@ -118,6 +121,7 @@ from .relu_grad_v2_ds import _relu_grad_v2_ds_tbe
 from .softmax_cross_entropy_with_logits import _softmax_cross_entropy_with_logits_tbe
 from .softmax_cross_entropy_with_logits_ds import _softmax_cross_entropy_with_logits_ds_tbe
 from .sigmoid_cross_entropy_with_logits import _sigmoid_cross_entropy_with_logits_tbe
+from .sigmoid_cross_entropy_with_logits_ds import _sigmoid_cross_entropy_with_logits_ds_tbe
 from .sigmoid_cross_entropy_with_logits_grad import _sigmoid_cross_entropy_with_logits_grad_tbe
 from .tensor_add import _tensor_add_tbe
 from .tensor_add_ds import _tensor_add_ds_tbe
@@ -168,8 +172,10 @@ from .div import _div_tbe
 from .div_ds import _div_ds_tbe
 from .log import _log_tbe
 from .xdivy import _xdivy_tbe
+from .xdivy_ds import _xdivy_ds_tbe
 from .xlogy import _xlogy_tbe
 from .floor_div import _floor_div_tbe
+from .floor_div_ds import _floor_div_ds_tbe
 from .zeros_like import _zeros_like_tbe
 from .zeros_like_ds import _zeros_like_ds_tbe
 from .neg import _neg_tbe
@@ -194,7 +200,9 @@ from .reduce_sum import _reduce_sum_tbe
 from .reduce_sum_ds import _reduce_sum_ds_tbe
 from .round import _round_tbe
 from .tanh import _tanh_tbe
+from .tanh_ds import _tanh_ds_tbe
 from .tanh_grad import _tanh_grad_tbe
+from .tanh_grad_ds import _tanh_grad_ds_tbe
 from .softmax import _softmax_tbe
 from .softmax_ds import _softmax_ds_tbe
 from .softsign import _softsign_tbe
@@ -234,6 +242,7 @@ from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
 from .sign import _sign_tbe
+from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
 from .clip_by_value import _clip_by_value_tbe
@@ -261,6 +270,7 @@ from .lamb_next_mv_with_decay import _lamb_next_mv_with_decay_tbe
 from .lamb_update_with_lr import _lamb_update_with_lr_tbe
 from .rsqrt import _rsqrt_tbe
 from .sigmoid import _sigmoid_tbe
+from .sigmoid_ds import _sigmoid_ds_tbe
 from .sigmoid_grad import _sigmoid_grad_tbe
 from .resize_nearest_neighbor import _resize_nearest_neighbor_tbe
 from .resize_nearest_neighbor_grad import _resize_nearest_neighbor_grad_tbe
@@ -310,6 +320,7 @@ from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
 from .flatten import _flatten_tbe
+from .flatten_ds import _flatten_ds_tbe
 from .roi_align import _roi_align_tbe
 from .roi_align_grad import _roi_align_grad_tbe
 from .bounding_box_decode import _bounding_box_decode_tbe
@@ -368,12 +379,16 @@ from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
 from .asin import _asin_tbe
+from .asin_ds import _asin_ds_tbe
 from .asin_grad import _asin_grad_tbe
+from .asin_grad_ds import _asin_grad_ds_tbe
 from .asinh import _asinh_tbe
 from .asinh_grad import _asinh_grad_tbe
 from .div_no_nan import _div_no_nan_tbe
 from .atan import _atan_tbe
+from .atan_ds import _atan_ds_tbe
 from .atan_grad import _atan_grad_tbe
+from .atan_grad_ds import _atan_grad_ds_tbe
 from .atanh import _atanh_tbe
 from .cosh import _cosh_tbe
 from .sinh import _sinh_tbe

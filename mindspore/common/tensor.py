@@ -40,6 +40,7 @@ class Tensor(Tensor_):
 
     Args:
         input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): Input data of the tensor.
+            Default: None.
         dtype (:class:`mindspore.dtype`): Input data should be None, bool or numeric type defined in `mindspore.dtype`.
             The argument is used to define the data type of the output tensor. If it is None, the data type of the
             output tensor will be the same as the `input_data`. Default: None.
@@ -49,6 +50,7 @@ class Tensor(Tensor_):
             'init' is used for delayed initialization in parallel mode. Usually, it is not recommended to use
             'init' interface to initialize parameters in other conditions. If 'init' interface is used to initialize
             parameters, the `Tensor.init_data` API needs to be called to convert `Tensor` to the actual data.
+            Default: None.
 
     Outputs:
         Tensor. If `dtype` and `shape` are not set, return a tensor with the same dtype and shape as `input_data`.
@@ -411,7 +413,7 @@ class Tensor(Tensor_):
             ValueError: If the length of the `index` is not equal to self.ndim.
 
         Supported Platforms:
-            ``Ascend`` ``GPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import numpy as np
@@ -2290,7 +2292,7 @@ class CSRTensor(CSRTensor_):
         >>> csr_tensor_2 = CSRTensor(csr_tensor=csr_tensor)
         >>> # access a data member of CSRTensor
         >>> print(indptr == csr_tensor.indptr)
-        >>> [ True  True  True]
+        [ True  True  True]
     """
     def __init__(self, indptr=None, indices=None, values=None, shape=None, csr_tensor=None):
         self.init_finished = False

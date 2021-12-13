@@ -55,21 +55,6 @@ def test_use_monad():
 
 
 @ms_function
-def use_tensor_with_mstype():
-    me_x = Tensor(1, mstype.int32)
-    return me_x
-
-
-def test_tensor_with_mstype():
-    """
-    Feature: JIT Fallback
-    Description: Test tensor with mstype in graph mode.
-    Expectation: No exception.
-    """
-    print(use_tensor_with_mstype())
-
-
-@ms_function
 def use_tuple_of_tensor():
     me_x = (Tensor(1), Tensor(1))
     return me_x
@@ -243,3 +228,106 @@ def test_np_tensor_add():
     tensor_list = np_tensor_add()
     print("tensor_list:", tensor_list)
     assert tensor_list[-1] == 11
+
+
+def test_binop_new_tensor():
+    """
+    Feature: Fallback feature
+    Description: support binop's interpreted nodes.
+    Expectation: No exception.
+    """
+    class BinOpNet(nn.Cell):
+        def __init__(self):
+            super(BinOpNet, self).__init__()
+
+        def construct(self):
+            np_array = np.array(9)
+            res = Tensor(np_array) + Tensor(np_array)
+            return res
+
+    net = BinOpNet()
+    print(net())
+
+
+def test_fallback_tensor_compare():
+    """
+    Feature: Fallback feature
+    Description: support compare op's interpreted nodes.
+    Expectation: No exception.
+    """
+    class CompareNet(nn.Cell):
+        def __init__(self):
+            super(CompareNet, self).__init__()
+
+        def construct(self):
+            np_array_1 = np.array(1)
+            np_array_2 = np.array(2)
+            res = Tensor(np_array_1) < Tensor(np_array_2)
+            return res
+
+    compare_net = CompareNet()
+    print(compare_net())
+
+
+def test_fallback_tensor_not():
+    """
+    Feature: Fallback feature
+    Description: support bool op's interpreted nodes.
+    Expectation: No exception.
+    """
+    class NotNet(nn.Cell):
+        def __init__(self):
+            super(NotNet, self).__init__()
+
+        def construct(self):
+            np_array_1 = np.array(True, dtype=np.bool_)
+            res = not Tensor(np_array_1)
+            return res
+
+    net = NotNet()
+    res = net()
+    print("res:", res)
+
+
+@pytest.mark.skip(reason='Not support graph fallback feature yet')
+def test_fallback_tensor_and():
+    """
+    Feature: Fallback feature
+    Description: support bool op's interpreted nodes.
+    Expectation: No exception.
+    """
+    class AndNet(nn.Cell):
+        def __init__(self):
+            super(AndNet, self).__init__()
+
+        def construct(self):
+            np_array_1 = np.array(True, dtype=np.bool_)
+            np_array_2 = np.array(False, dtype=np.bool_)
+            res = Tensor(np_array_1) and Tensor(np_array_2)
+            return res
+
+    net = AndNet()
+    res = net()
+    print("res:", res)
+
+
+@pytest.mark.skip(reason='Not support graph fallback feature yet')
+def test_fallback_tensor_or():
+    """
+    Feature: Fallback feature
+    Description: support bool op's interpreted nodes.
+    Expectation: No exception.
+    """
+    class OrNet(nn.Cell):
+        def __init__(self):
+            super(OrNet, self).__init__()
+
+        def construct(self):
+            np_array_1 = np.array(True, dtype=np.bool_)
+            np_array_2 = np.array(False, dtype=np.bool_)
+            res = Tensor(np_array_1) or Tensor(np_array_2)
+            return res
+
+    net = OrNet()
+    res = net()
+    print("res:", res)

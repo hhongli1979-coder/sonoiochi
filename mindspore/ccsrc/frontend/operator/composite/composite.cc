@@ -125,14 +125,14 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
                           << item.second->ToString();
       }
       if (lhs->elements().size() != size) {
-        oss << "the length of elements[" << (num - 1) << "] is " << size << ", but got " << lhs->elements().size()
+        oss << "The length of elements[" << (num - 1) << "] is " << size << ", but got " << lhs->elements().size()
             << "\n";
         return true;
       }
       return false;
     });
   if (is_not_same) {
-    MS_LOG(EXCEPTION) << "The lists in HyperMap should have the same length, " << oss.str();
+    MS_LOG(EXCEPTION) << "The lists in HyperMap should have the same length. " << oss.str();
   }
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
@@ -184,14 +184,14 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
                           << item.second->ToString();
       }
       if (lhs->elements().size() != size) {
-        oss << "the length of elements[" << (num - 1) << "] is " << size << ", but got " << lhs->elements().size()
+        oss << "The length of elements[" << (num - 1) << "] is " << size << ", but got " << lhs->elements().size()
             << "\n";
         return true;
       }
       return false;
     });
   if (is_not_same) {
-    MS_LOG(EXCEPTION) << "The length of tuples in HyperMap must be the same, " << oss.str();
+    MS_LOG(EXCEPTION) << "The length of tuples in HyperMap must be the same. " << oss.str();
   }
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
@@ -294,10 +294,10 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
           << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
       int64_t idx = 0;
       for (auto &item : arg_map) {
-        oss << "The type of " << ++idx << " argument is: " << item.second->ToString() << "\n";
+        oss << "The type of " << ++idx << " argument is " << item.second->ToString() << "\n";
       }
       MS_LOG(EXCEPTION) << "The types of arguments in HyperMap must be consistent, "
-                        << "but the types of arguments are inconsistent:\n"
+                        << "but the types of arguments are inconsistent.\n"
                         << oss.str();
     }
   }
@@ -409,7 +409,7 @@ bool CheckSequenceAllTensor(const abstract::AbstractTuplePtr &tuple) {
   return true;
 }
 
-bool CheckTailGradFristSequence(const abstract::AbstractSequeuePtr &sequeue, bool enable_tuple_grad) {
+bool CheckTailGradFristSequence(const abstract::AbstractSequencePtr &sequeue, bool enable_tuple_grad) {
   return sequeue->size() > 1 && (*sequeue)[1] != nullptr &&
          ((*sequeue)[1]->isa<abstract::AbstractUndetermined>() ||
           (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[1]->BuildType() != nullptr &&
@@ -418,8 +418,8 @@ bool CheckTailGradFristSequence(const abstract::AbstractSequeuePtr &sequeue, boo
            CheckSequenceAllTensor((*sequeue)[1]->cast<abstract::AbstractTuplePtr>())));
 }
 
-FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &sequeue,
-                                            const abstract::AbstractSequeuePtr &pos) const {
+FuncGraphPtr Tail::GenerateSequenceFuncGraph(const abstract::AbstractSequencePtr &sequeue,
+                                             const abstract::AbstractSequencePtr &pos) const {
   MS_EXCEPTION_IF_NULL(sequeue);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -510,15 +510,15 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
     if (args_spec_list.size() > 1) {
       AbstractBasePtr pos = args_spec_list[1];
       if (pos->isa<AbstractTuple>() || pos->isa<AbstractList>()) {
-        return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>(),
-                                        pos->cast<abstract::AbstractSequeuePtr>());
+        return GenerateSequenceFuncGraph(a->cast<abstract::AbstractSequencePtr>(),
+                                         pos->cast<abstract::AbstractSequencePtr>());
       }
-      MS_LOG(EXCEPTION) << "'Tail' arg1 must be AbstractTuple or AbstractList, but: " << pos->ToString();
+      MS_LOG(EXCEPTION) << "'Tail' arg1 must be AbstractTuple or AbstractList, but got " << pos->ToString();
     }
-    return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>());
+    return GenerateSequenceFuncGraph(a->cast<abstract::AbstractSequencePtr>());
   }
 
-  MS_LOG(EXCEPTION) << "'Tail' arg0 must be AbstractTuple or AbstractList, but: " << a->ToString();
+  MS_LOG(EXCEPTION) << "'Tail' arg0 must be AbstractTuple or AbstractList, but got " << a->ToString();
 }
 
 REGISTER_PYBIND_DEFINE(

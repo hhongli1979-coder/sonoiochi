@@ -30,7 +30,7 @@ constexpr auto kNameSign = "Sign";
 class Sign: public PrimitiveC {
  public:
 
-  Sign() : PrimitiveC(kNameSign) { InitIOName({"x"}, {"output"}); }
+  Sign() : PrimitiveC(kNameSign) { InitIOName({"x"}, {"y"}); }
 
   ~Sign() = default;
 

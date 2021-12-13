@@ -160,9 +160,7 @@ void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
   std::vector<ServersMeta> servers_meta_list = node_manager_.FetchAllNodesMeta();
 
   *heartbeat_resp_message.mutable_servers_meta() = {servers_meta_list.begin(), servers_meta_list.end()};
-
   heartbeat_resp_message.set_is_worker(node_manager_.IsWorker());
-  heartbeat_resp_message.set_is_server0(node_manager_.IsServer0());
 
   if (!server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
                            heartbeat_resp_message.ByteSizeLong())) {
@@ -302,6 +300,12 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
     }
     node_manager_.UpdateNodesInfo();
     auto node_infos = node_manager_.nodes_info();
+    bool res = SendPrepareBuildingNetwork(node_infos);
+    if (!res) {
+      MS_LOG(ERROR) << "Prepare for building network failed!";
+      return;
+    }
+    MS_LOG(INFO) << "Prepare for building network success.";
     for (const auto &kvs : node_infos) {
       auto client = GetOrCreateClient(kvs.second);
       MS_EXCEPTION_IF_NULL(client);
@@ -450,6 +454,26 @@ void SchedulerNode::ProcessSendEvent(const std::shared_ptr<TcpServer> &server,
     auto client = GetOrCreateClient(kvs.second);
     SendEvent(client, event);
   }
+}
+
+bool SchedulerNode::SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos) {
+  std::string timeoutNodeId = "";
+  for (const auto &kvs : node_infos) {
+    auto client = GetOrCreateClient(kvs.second);
+    auto message_meta = std::make_shared<MessageMeta>();
+    MS_EXCEPTION_IF_NULL(message_meta);
+    message_meta->set_cmd(NodeCommand::PREPARE_BUILDING_NETWORK);
+
+    SendMetadataMessage send_metadata_message;
+    send_metadata_message.set_rank_id(kvs.second.rank_id_);
+    if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, send_metadata_message.SerializeAsString().data(),
+                         send_metadata_message.ByteSizeLong(), kCommTimeoutInThreeSeconds)) {
+      MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(kvs.second.node_role_)
+                    << " the node id:" << kvs.second.node_id_ << " prepare building network timeout!";
+      timeoutNodeId += kvs.second.node_id_ + " ";
+    }
+  }
+  return timeoutNodeId.empty();
 }
 
 void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client, uint32_t rank_id) {
@@ -648,16 +672,16 @@ bool SchedulerNode::Stop() {
       client_thread_->join();
     }
     is_ready_ = true;
+
+    if (update_persistent_cmd_thread_ && update_persistent_cmd_thread_->joinable()) {
+      persistent_cmd_cv_.notify_one();
+      update_persistent_cmd_thread_->join();
+    }
   }
   if (PSContext::instance()->scheduler_manage_port() != 0) {
     MS_LOG(WARNING) << "Stop the restful scheduler http service, the ip is 127.0.0.1 "
                     << ", the port:" << PSContext::instance()->scheduler_manage_port();
     StopRestfulServer();
-  }
-
-  if (update_persistent_cmd_thread_) {
-    persistent_cmd_cv_.notify_one();
-    update_persistent_cmd_thread_->join();
   }
 
   return true;
