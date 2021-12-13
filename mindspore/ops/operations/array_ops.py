@@ -392,8 +392,8 @@ class MatrixSetDiagV3(Primitive):
 
     Inputs:
         - **x** (Tensor) - The diagonal tensor. Rank r+1, where r >= 1.
-        - **diagonal** (Tensor) - 	A Tensor. Must have the same type as x.
-            Rank r when k is an integer or k[0] == k[1]. Otherwise, it has rank r+1. k >= 1.
+        - **diagonal** (Tensor) - A Tensor. Must have the same type as x. Rank r when k is an integer or k[0] == k[1].
+            Otherwise, it has rank r+1. k >= 1.
         - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal,
             0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer (for a
             single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
