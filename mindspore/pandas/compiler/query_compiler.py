@@ -230,13 +230,13 @@ class QueryCompiler:
 
         list_args = list(args)
         for i, arg in enumerate(list_args):
-            if hasattr(arg, "backend_frame"):
-                list_args[i] = arg.backend_frame.to_pandas()
+            if hasattr(arg, "to_pandas"):
+                list_args[i] = arg.to_pandas()
         args = tuple(list_args)
 
         for param_name, param in kwargs.items():
-            if hasattr(param, "backend_frame"):
-                kwargs[param_name] = param.backend_frame.to_pandas()
+            if hasattr(param, "to_pandas"):
+                kwargs[param_name] = param.to_pandas()
 
         try:
             result = getattr(pandas_df, func_name)(*args, **kwargs)

@@ -125,7 +125,7 @@ class DataFrame(object):
             outer_kwargs['raw'] = raw
             outer_kwargs['result_type'] = result_type
             outer_kwargs['args'] = args
-            outer_kwargs['kwargs'] = kwargs
+            outer_kwargs.update(kwargs)
 
             result = qc.apply(self, **outer_kwargs)
 
