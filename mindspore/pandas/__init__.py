@@ -24,9 +24,10 @@ Note:
 
 from .config import *
 from .dataframe import (DataFrame)
+from .general import (to_datetime)
 from .io import (read_csv, from_numpy)
 from .series import (Series)
 
-__all__ = ["DataFrame", "read_csv", "from_numpy", "Series"]
+__all__ = ["DataFrame", "read_csv", "from_numpy", "Series", "to_datetime"]
 
 __all__.sort()

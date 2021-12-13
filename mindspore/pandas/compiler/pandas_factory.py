@@ -215,3 +215,10 @@ class Rank:
     def __call__(self, df):
         return pandas.DataFrame(df.rank(**self.kwargs))
 
+
+class ToDateTime:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.to_datetime(df.squeeze(axis=1), **self.kwargs)
