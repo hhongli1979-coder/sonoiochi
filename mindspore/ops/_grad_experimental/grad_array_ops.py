@@ -165,8 +165,7 @@ def get_bprop_matrix_diag_v3(self):
     matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
 
     def bprop(x, k, num_rows, num_cols, padding_value, out, dout):
-        return (matrix_diag_part_v3(dout, k, 0), zeros_like(k), zeros_like(num_rows), zeros_like(num_cols),
-                zeros_like(padding_value))
+        return (matrix_diag_part_v3(dout, k, 0), None, None, None, None)
 
     return bprop
 
