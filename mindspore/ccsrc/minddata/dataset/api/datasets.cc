@@ -118,6 +118,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/vctk_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yelp_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yes_no_node.h"
@@ -1566,6 +1567,35 @@ VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<c
                                       MapCharToString(class_indexing), decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }  // namespace dataset
+
+#ifndef _WIN32
+VCTKDataset::VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+                         const std::vector<char> &extensions, const std::shared_ptr<Sampler> &sampler,
+                         const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<VCTKNode>(CharToString(dataset_dir), CharToString(mic_id), CharToString(extensions),
+                                       sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+VCTKDataset::VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+                         const std::vector<char> &extensions, const Sampler *sampler,
+                         const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<VCTKNode>(CharToString(dataset_dir), CharToString(mic_id), CharToString(extensions),
+                                       sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+VCTKDataset::VCTKDataset(const std::vector<char> &dataset_dir, const std::vector<char> &mic_id,
+                         const std::vector<char> &extensions, const std::reference_wrapper<Sampler> sampler,
+                         const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<VCTKNode>(CharToString(dataset_dir), CharToString(mic_id), CharToString(extensions),
+                                       sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
 
 RandomDataDataset::RandomDataDataset(const int32_t &total_rows, std::shared_ptr<SchemaObj> schema,
                                      const std::vector<std::vector<char>> &columns_list,
