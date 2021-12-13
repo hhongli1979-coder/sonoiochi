@@ -233,7 +233,21 @@ class MatrixDiagV3(Primitive):
         Otherwise, it has rank r with shape [I, J, ..., L, num_rows, num_cols].
 
     Raises:
+        TypeError: If any input is not a tensor.
+        TypeError: If input x and padding_value are not the same type or cannot convert to one type.
+        TypeError: If `x` or `padding_value` is not a tensor type.
+        TypeError: If `k`, `num_rows` or `num_cols` is not int32 type.
+        ValueError: If number of inputs is not equal to 5.
         ValueError: If `align` is not a string or not in the valid range.
+        ValueError: If rank of `num_rows` or `num_cols` is not equal to 1.
+        ValueError: If rank of `k` is not equal to 1 or 2.
+        ValueError: If rank of `x` is not greater equal to 1. Or the rank of `x` is not greater equal to 2 in case the
+            size of `k` is 2.
+        ValueError: If size of `k` is not equal to 1 or 2.
+        ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
+        ValueError: If the number of rows or columns is too small.
+        ValueError: If the number of rows or columns is not consistent with the specified k and x(diagonal).
+        ValueError: If the value of k is not illogical with the given or calculated rows and columns.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -311,7 +325,17 @@ class MatrixDiagPartV3(Primitive):
         Otherwise, the output tensor has rank r with dimensions [I, J, ..., L, num_diags, max_diag_len]
 
     Raises:
+        TypeError: If any input is not a tensor.
+        TypeError: If input x and padding_value are not the same type or cannot convert to one type.
+        TypeError: If `x` or `padding_value` is not a tensor type.
+        TypeError: If `k` is not int32 type.
+        ValueError: If number of inputs is not equal to 3.
         ValueError: If `align` is not a string or not in the valid range.
+        ValueError: If rank of `k` is not equal to 1 or 2.
+        ValueError: If rank of `x` is not greater equal to 2.
+        ValueError: If size of `k` is not equal to 1 or 2.
+        ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
+        ValueError: If the value of k is not illogical with the inner matrix of x.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -381,7 +405,20 @@ class MatrixSetDiagV3(Primitive):
         The output is a tensor of rank k+1 with dimensions [I, J, ..., L, M, N], the same as input x.
 
     Raises:
+        TypeError: If any input is not a tensor.
+        TypeError: If input x and diagonal are not the same type or cannot convert to one type.
+        TypeError: If `x` or `diagonal` is not a tensor type.
+        TypeError: If `k` is not int32 type.
+        ValueError: If number of inputs is not equal to 3.
         ValueError: If `align` is not a string or not in the valid range.
+        ValueError: If rank of `k` is not equal to 1 or 2.
+        ValueError: If rank of `x` is not greater equal to 2.
+        ValueError: If size of `k` is not equal to 1 or 2.
+        ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
+        ValueError: If the diagonal rank don't match input x rank..
+        ValueError: If the diagonal.shape[-2] is not equal to num_diags calculated by k[1] - k[0] + 1.
+        ValueError: If the value of k is not illogical with the the inner matrix of x.
+        ValueError: If the diagonal.shape[:-1] is not equal to the longest diagonal determined by k and input(x).
 
     Supported Platforms:
         ``Ascend`` ``CPU``
