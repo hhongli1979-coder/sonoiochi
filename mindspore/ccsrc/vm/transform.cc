@@ -585,8 +585,8 @@ BackendPtr CreateBackend() {
         backend->set_is_multi_graph_sink(false);
         context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       } else {
-        auto single_op = common::GetEnv(kGraphOpRun);
-        if (single_op == "1") {
+        auto single_op = common::kEnableGraphSingleOp;
+        if (single_op) {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
         }
         auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
@@ -625,7 +625,7 @@ void SetMindRTEnable() {
       return;
     }
 
-    if ((common::GetEnv(kGraphOpRun) == "1" || common::GetEnv(kEnableMemScheduler) == "1") && target == kAscendDevice) {
+    if (common::GetEnv(kEnableMemScheduler) == "1" && target == kAscendDevice) {
       return;
     }
   } else {
