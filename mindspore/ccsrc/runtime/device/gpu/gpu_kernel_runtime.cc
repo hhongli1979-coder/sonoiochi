@@ -95,15 +95,16 @@ bool GPUKernelRuntime::Init() {
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->MallocDeviceMemory();
-  const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
-  bool collective_inited = CollectiveInitializer::instance().collective_inited();
-  if (collective_inited && collective_handle_ != nullptr) {
-    MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_id_;
-    auto init_nccl_comm_funcptr =
-      reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle_), "InitNCCLComm"));
-    MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
-    (*init_nccl_comm_funcptr)();
-    MS_LOG(INFO) << "End initializing NCCL communicator.";
+  if (CollectiveInitializer::instance().collective_inited()) {
+    auto collective_handle = CollectiveInitializer::instance().collective_handle();
+    if (collective_handle != nullptr) {
+      MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_id_;
+      auto init_nccl_comm_funcptr =
+        reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle), "InitNCCLComm"));
+      MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
+      (*init_nccl_comm_funcptr)();
+      MS_LOG(INFO) << "End initializing NCCL communicator.";
+    }
   }
   device_init_ = true;
 
@@ -421,7 +422,7 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
       current_sum_size = 0;
     }
   }
-  if (max_sum_size > GPUMemoryAllocator::GetInstance().mem_alloc_unit_size()) {
+  if (max_sum_size > GPUMemoryAllocator::GetInstance().MemAllocUnitSize()) {
     size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
     if (unit_size < DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
       MS_LOG(WARNING) << "Current memory unit size [" << unit_size << "] is too small.";
@@ -431,7 +432,7 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
     constexpr float kValidMemoryRatio = 0.9;
     free_mem_size = kValidMemoryRatio * free_mem_size;
     unit_size = std::min(unit_size, free_mem_size);
-    GPUMemoryAllocator::GetInstance().set_mem_alloc_unit_size(unit_size);
+    GPUMemoryAllocator::GetInstance().SetMemAllocUintSize(unit_size);
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,9 +16,10 @@
 
 #ifndef MINDSPORE_CORE_OPS_ASIN_H_
 #define MINDSPORE_CORE_OPS_ASIN_H_
+#include <map>
 #include <vector>
+#include <string>
 #include <memory>
-
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -31,15 +32,13 @@ constexpr auto kNameAsin = "Asin";
 class MS_CORE_API Asin : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Asin() : PrimitiveC(kNameAsin) {}
+  Asin() : PrimitiveC(kNameAsin) { InitIOName({"x"}, {"output"}); }
   /// \brief Destructor.
   ~Asin() = default;
   MS_DECLARE_PARENT(Asin, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Asin for the inputs.
   void Init() {}
 };
-AbstractBasePtr ASinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

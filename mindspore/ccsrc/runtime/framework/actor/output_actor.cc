@@ -15,6 +15,7 @@
  */
 
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -108,7 +109,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   // In the input as output scenario, use the device tensor of node.
-  if (output_node->isa<ValueNode>() || output_node->isa<Parameter>()) {
+  if (IsPersistentDeviceTensor(output_node)) {
     tensor->set_device_address(device_tensor);
     return tensor;
   }
@@ -120,8 +121,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   auto device_context = device_contexts_[output_position];
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->GetDeviceAddressType() != device_tensor->DeviceType()) {
-    MS_LOG(ERROR) << "The device type is wrong.";
-    return nullptr;
+    auto old_device_context = device_context;
+    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_tensor->device_name(), device_tensor->device_id()});
+    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceAddressType()
+                 << " to:" << device_context->GetDeviceAddressType();
   }
 
   // Create the device address and put it into host tensor.
@@ -147,7 +151,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     auto output_index = output_nodes_[i].second;
     auto &tensor = outputs_[i];
     // In the input as output scenario, the output device tensor may come from the input tensor and can't be replaced.
-    if ((output_node == nullptr) || output_node->isa<ValueNode>() || output_node->isa<Parameter>()) {
+    if ((output_node == nullptr) || IsPersistentDeviceTensor(output_node)) {
       continue;
     }
 
@@ -165,6 +169,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     tensor_device_address->ResetRefCount();
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
+    tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
     // The outputs may have the same output node, so need skip when the node has been done.
     if (device_tensor->GetPtr() == nullptr) {
       continue;
@@ -184,11 +189,6 @@ void OutputActor::UpdateOutputDeviceAddress() {
                                                      device_tensor->GetSize(), device_tensor->type_id(),
                                                      device_tensor->GetPtr(), device_tensor->format())) {
         MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->DeviceType();
-      }
-
-      if (common::GetEnv("ENABLE_ASCEND_MINDRT") == "1" || common::kEnableAscendMindRT) {
-        // TODO(jiaorui): will be deleted after pynative mode adaptation
-        tensor->data_sync(false);
       }
     } else {
       // Move the device ptr from device_tensor to tensor_device_address.

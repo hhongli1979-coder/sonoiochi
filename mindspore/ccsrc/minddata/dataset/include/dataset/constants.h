@@ -133,6 +133,15 @@ enum class MS_API FixRotationAngle {
   k270Degree = 8,           ///< Rotate 270 degree.
 };
 
+/// \brief Possible types for windows function.
+enum class MS_API WindowType {
+  kBartlett = 0,  ///< Bartlett window function.
+  kBlackman = 1,  ///< Blackman window function.
+  kHamming = 2,   ///< Hamming window function.
+  kHann = 3,      ///< Hann window function.
+  kKaiser = 4     ///< Kaiser window function.
+};
+
 /// \brief Possible options for Image format types in a batch.
 enum class MS_API ImageBatchFormat {
   kNHWC = 0,  ///< Indicate the input batch is of NHWC format.
@@ -286,7 +295,7 @@ using connection_id_type = uint64_t;
 using session_id_type = uint32_t;
 using row_id_type = int64_t;
 
-constexpr uint32_t kCfgAutoTuneInterval = 100;  // ms
+constexpr uint32_t kCfgAutoTuneInterval = 0;  // default number of steps
 }  // namespace dataset
 }  // namespace mindspore
 

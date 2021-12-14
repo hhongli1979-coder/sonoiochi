@@ -175,7 +175,7 @@ int InnerContext::IsValid() const {
     return RET_NOT_SUPPORT;
   }
   if (this->device_list_.size() > kMaxInnerContextDeviceNums) {
-    MS_LOG(ERROR) << "Not support device list more than 2.";
+    MS_LOG(ERROR) << "Not support device list more than " << kMaxInnerContextDeviceNums;
     return RET_NOT_SUPPORT;
   }
   if (thread_num_ < 1) {
@@ -352,6 +352,22 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
 ThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
 
 bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
+
+std::set<void *> InnerContext::GetLinkInfo(void *pre) const {
+  if (link_info_.find(pre) == link_info_.end()) {
+    MS_LOG(WARNING) << "Not found precursor in link information.";
+    return {};
+  }
+  return link_info_.at(pre);
+}
+
+void InnerContext::SetLinkInfo(void *pre, void *suc) {
+  if (link_info_.find(pre) != link_info_.end()) {
+    link_info_.at(pre).insert(suc);
+  }
+  std::set<void *> suc_set{suc};
+  link_info_[pre] = suc_set;
+}
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
   ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();

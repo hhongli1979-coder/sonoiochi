@@ -382,9 +382,9 @@ void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
                       << saved_data_ << ". Please set saved_data to either statistic, tensor, or full";
   }
   auto context = MsContext::GetInstance();
-  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
-    MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on GPU device, please set "
-                         "saved_data to tensor or use a GPU device";
+  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on GPU and Ascend, please "
+                         "set saved_data to tensor or use a GPU or Ascend device";
   }
 }
 
@@ -656,11 +656,10 @@ void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
   for (const auto &kernel : kernel_graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     auto dump_flag = AnfAlgo::GetDumpFlag(kernel);
-    if (!dump_flag) {
-      continue;
+    if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
+      MS_LOG(DEBUG) << "Dump flag is true for " << GetKernelNodeName(kernel);
+      cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
     }
-    MS_LOG(INFO) << "Dump flag is true for " << GetKernelNodeName(kernel);
-    cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
   }
 }
 

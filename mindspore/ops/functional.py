@@ -27,6 +27,7 @@ from mindspore.ops.primitive import constexpr
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
+from .operations import _csr_ops
 from .composite import _Grad
 from .._c_expression import security
 
@@ -146,6 +147,10 @@ tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
 
+csr_mul = _csr_ops.CSRMul()
+csr_mv = _csr_ops.CSRMV()
+csr_reduce_sum = _csr_ops.CSRReduceSum()
+
 
 def pack(x):
     """Call stack in this pack function."""
@@ -238,8 +243,9 @@ def jvp(fn, inputs, v):
 
     Returns:
         Tuple, tuple of output and jvp.
-        - netout(Tensors or Tuple of Tensors), the output of "fn(inputs)".
-        - jvp(Tensors or Tuple of Tensors), the result of the dot product.
+
+        - **netout** (Tensors or Tuple of Tensors) - The output of "fn(inputs)".
+        - **jvp** (Tensors or Tuple of Tensors) - The result of the dot product.
 
     Raises:
         TypeError: If the input is not a tensor or tuple or list of tensors.
@@ -265,6 +271,7 @@ def jvp(fn, inputs, v):
          [28. 49.]]
     """
     jvp_inner = _JvpInner()
+
     @ms_function
     def _wrap_container(*arg):
         args = arg[1:]
@@ -287,9 +294,10 @@ def vjp(fn, inputs, v):
         v (Tensor or tuple or list): The shape and type of v should be the same as outputs.
 
     Returns:
-        Tuple, tuple of output and jvp.
-        - netout(Tensors or Tuple of Tensors), the output of "fn(inputs)".
-        - vjp(Tensors or Tuple of Tensors), the result of the dot product.
+        Tuple, tuple of output and vjp.
+
+        - **netout** (Tensors or Tuple of Tensors) - The output of "fn(inputs)".
+        - **vjp** (Tensors or Tuple of Tensors) - The result of the dot product.
 
     Raises:
         TypeError: If the input is not a tensor or tuple or list of tensors.
@@ -318,6 +326,7 @@ def vjp(fn, inputs, v):
          [ 1.00000000e+00,  1.00000000e+00]]))
     """
     vjp_inner = _VjpInner()
+
     @ms_function
     def wrap_container(*arg):
         args = arg[:-1]
@@ -469,6 +478,7 @@ tensor_operator_registry.register('gather_nd', gather_nd)
 tensor_operator_registry.register('stack', P.Stack)
 tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('floor', floor)
-
+# support sparse tensor operators
+tensor_operator_registry.register('csr_mul', csr_mul)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

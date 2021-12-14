@@ -316,6 +316,7 @@ Operator CreateVirtualDivOp(int64_t div_num);
 Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &group);
 Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &group);
 Operator CreateAllGatherOp(const std::string &group);
+Operator CreateCastOp(TypePtr type);
 Operator CreateMiniStepAllGatherOp(const std::string &group);
 void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node);
 void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror);
@@ -342,7 +343,10 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
                                        std::vector<StrategyPtr> *sp_vector);
 
 Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
-std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue);
+std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequeue);
+ValuePtr MakeListValue(const std::vector<int64_t> &v);
+ValuePtr MakeTupleListValue(const Shapes &v);
+AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple);
 }  // namespace parallel
 }  // namespace mindspore
 

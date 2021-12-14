@@ -21,6 +21,7 @@ add_library(audio-ir-kernels OBJECT
         fade_ir.cc
         flanger_ir.cc
         frequency_masking_ir.cc
+        gain_ir.cc
         highpass_biquad_ir.cc
         lfilter_ir.cc
         lowpass_biquad_ir.cc
@@ -31,6 +32,7 @@ add_library(audio-ir-kernels OBJECT
         phaser_ir.cc
         riaa_biquad_ir.cc
         sliding_window_cmn_ir.cc
+        spectrogram_ir.cc
         time_masking_ir.cc
         time_stretch_ir.cc
         treble_biquad_ir.cc

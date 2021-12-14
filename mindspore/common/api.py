@@ -32,7 +32,7 @@ from .tensor import Tensor as MsTensor
 from .tensor import CSRTensor as MsCSRTensor
 from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
-from ..parallel._ps_context import _is_role_pserver
+from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
 from .._checkparam import Validator
@@ -124,7 +124,7 @@ def _get_filename_from_trace(trace):
     return filename
 
 
-def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files):
+def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, pkg):
     """Get the dependency files of the network"""
     with open(file_path) as fh:
         root = ast.parse(fh.read(), file_path)
@@ -132,6 +132,8 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
         module_name = ""
         if isinstance(node, ast.ImportFrom):
             module_name = node.module
+            if node.level == 1:
+                module_name = "." + module_name
         elif not isinstance(node, ast.Import):
             continue
         # Do not care the files in mindspore package
@@ -148,10 +150,10 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
                 if not n.name is None:
                     whole_module += "." + n.name
             try:
-                module_spec = importlib.util.find_spec(whole_module)
+                module_spec = importlib.util.find_spec(whole_module, pkg)
             except (ModuleNotFoundError, ValueError):
                 whole_module = whole_module[0:whole_module.rfind('.')]
-                module_spec = importlib.util.find_spec(whole_module)
+                module_spec = importlib.util.find_spec(whole_module, pkg)
             if module_spec is None:
                 continue
             module = importlib.util.module_from_spec(module_spec)
@@ -162,7 +164,8 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
             if not dep_file_path.startswith(python_bin_dir) and not dep_file_path in compile_cache_dep_files:
                 logger.debug(f"dependent file path: {dep_file_path}")
                 compile_cache_dep_files.append(dep_file_path)
-                __get_compile_cache_dep_files(dep_file_path, python_bin_dir, compile_cache_dep_files)
+                __get_compile_cache_dep_files(dep_file_path, python_bin_dir, compile_cache_dep_files,
+                                              module.__package__)
 
 
 def _get_compile_cache_dep_files():
@@ -187,7 +190,7 @@ def _get_compile_cache_dep_files():
     file_path = os.path.realpath(filename)
     logger.debug(f"entry script file path: {file_path}")
     compile_cache_dep_files.append(file_path)
-    __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files)
+    __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, None)
     return compile_cache_dep_files
 
 
@@ -302,7 +305,7 @@ class _MindsporeFunctionExecutor:
             return None
         new_inputs = []
         for i in args_list:
-            if isinstance(i, Tensor):
+            if isinstance(i, (Tensor, CSRTensor)):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -482,6 +485,9 @@ class _PynativeExecutor:
     def check_run(self, grad, obj, *args, **kwargs):
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
+    def set_grad_position(self, grad, grad_position):
+        return self._executor.set_grad_position(grad, grad_position)
+
     def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
@@ -656,9 +662,8 @@ class _CellGraphExecutor:
             _, args_list = _generate_pip_args(obj, *args_full)
 
         enable_ge = context.get_context("enable_ge")
-        use_vm = self._use_vm_mode()
         self._graph_executor.set_weights_values(obj.parameters_dict())
-        result = self._graph_executor.compile(obj, args_list, phase, use_vm)
+        result = self._graph_executor.compile(obj, args_list, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -735,7 +740,7 @@ class _CellGraphExecutor:
         return self._graph_executor.has_compiled(phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_pserver():
+        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 

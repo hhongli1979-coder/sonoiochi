@@ -3,95 +3,92 @@ mindspore.nn.Optimizer
 
 .. py:class:: mindspore.nn.Optimizer(learning_rate, parameters, weight_decay=0.0, loss_scale=1.0)
 
-    ÓÃÓÚ²ÎÊı¸üĞÂµÄÓÅ»¯Æ÷»ùÀà¡£²»ÒªÖ±½ÓÊ¹ÓÃÕâ¸öÀà£¬ÇëÊµÀı»¯ËüµÄÒ»¸ö×ÓÀà¡£
+    ç”¨äºå‚æ•°æ›´æ–°çš„ä¼˜åŒ–å™¨åŸºç±»ã€‚ä¸è¦ç›´æ¥ä½¿ç”¨è¿™ä¸ªç±»ï¼Œè¯·å®ä¾‹åŒ–å®ƒçš„ä¸€ä¸ªå­ç±»ã€‚
 
-    ÓÅ»¯Æ÷Ö§³Ö²ÎÊı·Ö×é¡£µ±²ÎÊı·Ö×éÊ±£¬Ã¿×é²ÎÊı¾ù¿ÉÅäÖÃ²»Í¬µÄÑ§Ï°ÂÊ£¨`lr` £©¡¢È¨ÖØË¥¼õ£¨`weight_decay`£©ºÍÌİ¶ÈÖĞĞÄ»¯£¨`grad_centralization`£©²ßÂÔ¡£
+    ä¼˜åŒ–å™¨æ”¯æŒå‚æ•°åˆ†ç»„ã€‚å½“å‚æ•°åˆ†ç»„æ—¶ï¼Œæ¯ç»„å‚æ•°å‡å¯é…ç½®ä¸åŒçš„å­¦ä¹ ç‡ï¼ˆ`lr` ï¼‰ã€æƒé‡è¡°å‡ï¼ˆ`weight_decay`ï¼‰å’Œæ¢¯åº¦ä¸­å¿ƒåŒ–ï¼ˆ`grad_centralization`ï¼‰ç­–ç•¥ã€‚
 
     .. note::
-        ÔÚ²ÎÊıÎ´·Ö×éÊ±£¬ÓÅ»¯Æ÷ÅäÖÃµÄ `weight_decay` Ó¦ÓÃÓÚÃû³Æº¬ÓĞ"beta"»ò"gamma"µÄÍøÂç²ÎÊı£¬Í¨¹ıÍøÂç²ÎÊı·Ö×é¿Éµ÷ÕûÈ¨ÖØË¥¼õ²ßÂÔ¡£·Ö×éÊ±£¬Ã¿×éÍøÂç²ÎÊı¾ù¿ÉÅäÖÃ `weight_decay` £¬ÈôÎ´ÅäÖÃ£¬Ôò¸Ã×éÍøÂç²ÎÊıÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay`¡£
+        .. include:: mindspore.nn.optim_note_weight_decay.rst
 
-    **²ÎÊı£º**
+    **å‚æ•°ï¼š**
 
-    - **learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
+    - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-      - **float** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£
-      - **int** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£ÕûÊıÀàĞÍ»á±»×ª»»Îª¸¡µãÊı¡£
-      - **Tensor** - ¿ÉÒÔÊÇ±êÁ¿»òÒ»Î¬ÏòÁ¿¡£±êÁ¿ÊÇ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£Ò»Î¬ÏòÁ¿ÊÇ¶¯Ì¬µÄÑ§Ï°ÂÊ£¬µÚi²½½«È¡ÏòÁ¿ÖĞµÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **Iterable** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£µÚi²½½«È¡µü´úÆ÷µÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **LearningRateSchedule** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£ÔÚÑµÁ·¹ı³ÌÖĞ£¬ÓÅ»¯Æ÷½«Ê¹ÓÃ²½Êı£¨step£©×÷ÎªÊäÈë£¬µ÷ÓÃ `LearningRateSchedule` ÊµÀıÀ´¼ÆËãµ±Ç°Ñ§Ï°ÂÊ¡£
-    
-    - **parameters (Union[list[Parameter], list[dict]])** - ±ØĞëÊÇ `Parameter` ×é³ÉµÄÁĞ±í»ò×Öµä×é³ÉµÄÁĞ±í¡£µ±ÁĞ±íÔªËØÊÇ×ÖµäÊ±£¬×ÖµäµÄ¼ü¿ÉÒÔÊÇ"params"¡¢"lr"¡¢"weight_decay"¡¢"grad_centralization"ºÍ"order_params"£º
+      .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
-      - **params** - ±ØÌî¡£µ±Ç°×é±ğµÄÈ¨ÖØ£¬¸ÃÖµ±ØĞëÊÇ `Parameter` ÁĞ±í¡£
-      - **lr** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"lr"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÑ§Ï°ÂÊ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `learning_rate` ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **weight_decay** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"weight_decay¡±£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay` ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£
-      - **grad_centralization** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"grad_centralization"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ£¬¸ÃÖµ±ØĞëÎª²¼¶ûÀàĞÍ¡£Èç¹ûÃ»ÓĞ£¬ÔòÈÏÎª `grad_centralization` ÎªFalse¡£¸Ã²ÎÊı½öÊÊÓÃÓÚ¾í»ı²ã¡£
-      - **order_params** - ¿ÉÑ¡¡£¶ÔÓ¦ÖµÊÇÔ¤ÆÚµÄ²ÎÊı¸üĞÂË³Ğò¡£µ±Ê¹ÓÃ²ÎÊı·Ö×é¹¦ÄÜÊ±£¬Í¨³£Ê¹ÓÃ¸ÃÅäÖÃÏî±£³Ö `parameters` µÄË³ĞòÒÔÌáÉıĞÔÄÜ¡£Èç¹û¼üÖĞ´æÔÚ"order_params"£¬Ôò»áºöÂÔ¸Ã×éÅäÖÃÖĞµÄÆäËû¼ü¡£"order_params"ÖĞµÄ²ÎÊı±ØĞëÔÚÄ³Ò»×é `params` ²ÎÊıÖĞ¡£
+    - **parameters (Union[list[Parameter], list[dict]])** - å¿…é¡»æ˜¯ `Parameter` ç»„æˆçš„åˆ—è¡¨æˆ–å­—å…¸ç»„æˆçš„åˆ—è¡¨ã€‚å½“åˆ—è¡¨å…ƒç´ æ˜¯å­—å…¸æ—¶ï¼Œå­—å…¸çš„é”®å¯ä»¥æ˜¯"params"ã€"lr"ã€"weight_decay"ã€"grad_centralization"å’Œ"order_params"ï¼š
 
-    - **weight_decay** (Union[float, int]) - È¨ÖØË¥¼õµÄÕûÊı»ò¸¡µãÖµ¡£±ØĞëµÈÓÚ»ò´óÓÚ0¡£Èç¹û `weight_decay` ÊÇÕûÊı£¬Ëü½«±»×ª»»Îª¸¡µãÊı¡£Ä¬ÈÏÖµ£º0.0¡£
-    - **loss_scale** (float) - Ìİ¶ÈËõ·ÅÏµÊı£¬±ØĞë´óÓÚ0¡£Èç¹û `loss_scale` ÊÇÕûÊı£¬Ëü½«±»×ª»»Îª¸¡µãÊı¡£Í¨³£Ê¹ÓÃÄ¬ÈÏÖµ£¬½öµ±ÑµÁ·Ê±Ê¹ÓÃÁË `FixedLossScaleManager`£¬ÇÒ `FixedLossScaleManager `µÄ `drop_overflow_update` ÊôĞÔÅäÖÃÎªFalseÊ±£¬´ËÖµĞèÒªÓë `FixedLossScaleManager` ÖĞµÄ `loss_scale` ÏàÍ¬¡£ÓĞ¹Ø¸ü¶àÏêÏ¸ĞÅÏ¢£¬Çë²ÎÔÄclass£º`mindspore.FixedLossScaleManager`¡£Ä¬ÈÏÖµ£º1.0¡£
+      .. include:: mindspore.nn.optim_group_param.rst
+      .. include:: mindspore.nn.optim_group_lr.rst
+      .. include:: mindspore.nn.optim_group_weight_decay.rst
+      .. include:: mindspore.nn.optim_group_gc.rst
+      .. include:: mindspore.nn.optim_group_order.rst
 
-    **Òì³££º**
+    - **weight_decay** (Union[float, int]) - æƒé‡è¡°å‡çš„æ•´æ•°æˆ–æµ®ç‚¹å€¼ã€‚å¿…é¡»ç­‰äºæˆ–å¤§äº0ã€‚å¦‚æœ `weight_decay` æ˜¯æ•´æ•°ï¼Œå®ƒå°†è¢«è½¬æ¢ä¸ºæµ®ç‚¹æ•°ã€‚é»˜è®¤å€¼ï¼š0.0ã€‚
 
-    - **TypeError** - `learning_rate` ²»ÊÇint¡¢float¡¢Tensor¡¢Iterable»òLearningRateSchedule¡£
-    - **TypeError** - `parameters` µÄÔªËØ²»ÊÇParameter»ò×Öµä¡£
-    - **TypeError** - `loss_scale` ²»ÊÇfloat¡£
-    - **TypeError** - `weight_decay` ²»ÊÇfloat»òint¡£
-    - **ValueError** - `loss_scale` Ğ¡ÓÚ»òµÈÓÚ0¡£
-    - **ValueError** - `weight_decay` Ğ¡ÓÚ0¡£
-    - **ValueError** - `learning_rate` ÊÇÒ»¸öTensor£¬µ«ÊÇTensorµÄÎ¬¶È´óÓÚ1¡£
+      .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
-    **Ö§³ÖÆ½Ì¨£º**
+    **å¼‚å¸¸ï¼š**
+
+    - **TypeError** - `learning_rate` ä¸æ˜¯intã€floatã€Tensorã€Iterableæˆ–LearningRateScheduleã€‚
+    - **TypeError** - `parameters` çš„å…ƒç´ ä¸æ˜¯Parameteræˆ–å­—å…¸ã€‚
+    - **TypeError** - `loss_scale` ä¸æ˜¯floatã€‚
+    - **TypeError** - `weight_decay` ä¸æ˜¯floatæˆ–intã€‚
+    - **ValueError** - `loss_scale` å°äºæˆ–ç­‰äº0ã€‚
+    - **ValueError** - `weight_decay` å°äº0ã€‚
+    - **ValueError** - `learning_rate` æ˜¯ä¸€ä¸ªTensorï¼Œä½†æ˜¯Tensorçš„ç»´åº¦å¤§äº1ã€‚
+
+    **æ”¯æŒå¹³å°ï¼š**
 
     ``Ascend``  ``GPU``  ``CPU``
 
     .. py:method:: broadcast_params(optim_result)
 
-        °´²ÎÊı×éµÄË³Ğò½øĞĞ²ÎÊı¹ã²¥¡£
+        æŒ‰å‚æ•°ç»„çš„é¡ºåºè¿›è¡Œå‚æ•°å¹¿æ’­ã€‚
 
-        **²ÎÊı£º**
+        **å‚æ•°ï¼š**
 
-        **optim_result** (bool) - ²ÎÊı¸üĞÂ½á¹û¡£¸ÃÊäÈëÓÃÀ´±£Ö¤²ÎÊı¸üĞÂÍê³Éºó²ÅÖ´ĞĞ²ÎÊı¹ã²¥¡£
+        - **optim_result** (bool) - å‚æ•°æ›´æ–°ç»“æœã€‚è¯¥è¾“å…¥ç”¨æ¥ä¿è¯å‚æ•°æ›´æ–°å®Œæˆåæ‰æ‰§è¡Œå‚æ•°å¹¿æ’­ã€‚
 
-        **·µ»Ø£º**
+        **è¿”å›ï¼š**
 
-        bool£¬×´Ì¬±êÖ¾¡£
+        boolï¼ŒçŠ¶æ€æ ‡å¿—ã€‚
 
     .. py:method:: decay_weight(gradients)
 
-        Ë¥¼õÈ¨ÖØ¡£
+        è¡°å‡æƒé‡ã€‚
 
-        Ò»ÖÖ¼õÉÙÉî¶ÈÑ§Ï°Éñ¾­ÍøÂçÄ£ĞÍ¹ıÄâºÏµÄ·½·¨¡£¼Ì³Ğ  :class:`mindspore.nn.Optimizer` ×Ô¶¨ÒåÓÅ»¯Æ÷Ê±£¬¿Éµ÷ÓÃ¸Ã½Ó¿Ú½øĞĞÈ¨ÖØË¥¼õ¡£
+        ä¸€ç§å‡å°‘æ·±åº¦å­¦ä¹ ç¥ç»ç½‘ç»œæ¨¡å‹è¿‡æ‹Ÿåˆçš„æ–¹æ³•ã€‚ç»§æ‰¿  :class:`mindspore.nn.Optimizer` è‡ªå®šä¹‰ä¼˜åŒ–å™¨æ—¶ï¼Œå¯è°ƒç”¨è¯¥æ¥å£è¿›è¡Œæƒé‡è¡°å‡ã€‚
 
-        **²ÎÊı£º**
+        **å‚æ•°ï¼š**
 
-        **gradients** (tuple[Tensor]) - ÍøÂç²ÎÊıµÄÌİ¶È£¬ĞÎ×´£¨shape£©ÓëÍøÂç²ÎÊıÏàÍ¬¡£
+        - **gradients** (tuple[Tensor]) - ç½‘ç»œå‚æ•°çš„æ¢¯åº¦ï¼Œå½¢çŠ¶ï¼ˆshapeï¼‰ä¸ç½‘ç»œå‚æ•°ç›¸åŒã€‚
 
-        **·µ»Ø£º**
+        **è¿”å›ï¼š**
 
-        tuple[Tensor]£¬Ë¥¼õÈ¨ÖØºóµÄÌİ¶È¡£
+        tuple[Tensor]ï¼Œè¡°å‡æƒé‡åçš„æ¢¯åº¦ã€‚
 
     .. py:method:: get_lr()
 
-        ÓÅ»¯Æ÷µ÷ÓÃ¸Ã½Ó¿Ú»ñÈ¡µ±Ç°²½Öè£¨step£©µÄÑ§Ï°ÂÊ¡£¼Ì³Ğ :class:`mindspore.nn.Optimizer` ×Ô¶¨ÒåÓÅ»¯Æ÷Ê±£¬¿ÉÔÚ²ÎÊı¸üĞÂÇ°µ÷ÓÃ¸Ã½Ó¿Ú»ñÈ¡Ñ§Ï°ÂÊ¡£
+        ä¼˜åŒ–å™¨è°ƒç”¨è¯¥æ¥å£è·å–å½“å‰æ­¥éª¤ï¼ˆstepï¼‰çš„å­¦ä¹ ç‡ã€‚ç»§æ‰¿ :class:`mindspore.nn.Optimizer` è‡ªå®šä¹‰ä¼˜åŒ–å™¨æ—¶ï¼Œå¯åœ¨å‚æ•°æ›´æ–°å‰è°ƒç”¨è¯¥æ¥å£è·å–å­¦ä¹ ç‡ã€‚
 
-        **·µ»Ø£º**
+        **è¿”å›ï¼š**
 
-        float£¬µ±Ç°²½ÖèµÄÑ§Ï°ÂÊ¡£
+        floatï¼Œå½“å‰æ­¥éª¤çš„å­¦ä¹ ç‡ã€‚
 
     .. py:method:: get_lr_parameter(param)
 
-        ÓÃÓÚÔÚÊ¹ÓÃÍøÂç²ÎÊı·Ö×é¹¦ÄÜ£¬ÇÒÎª²»Í¬×é±ğÅäÖÃ²»Í¬µÄÑ§Ï°ÂÊÊ±£¬»ñÈ¡Ö¸¶¨²ÎÊıµÄÑ§Ï°ÂÊ¡£
+        ç”¨äºåœ¨ä½¿ç”¨ç½‘ç»œå‚æ•°åˆ†ç»„åŠŸèƒ½ï¼Œä¸”ä¸ºä¸åŒç»„åˆ«é…ç½®ä¸åŒçš„å­¦ä¹ ç‡æ—¶ï¼Œè·å–æŒ‡å®šå‚æ•°çš„å­¦ä¹ ç‡ã€‚
 
-        **²ÎÊı£º**
+        **å‚æ•°ï¼š**
 
-        **param** (Union[Parameter, list[Parameter]]) - `Parameter` »ò `Parameter` ÁĞ±í¡£
+        - **param** (Union[Parameter, list[Parameter]]) - `Parameter` æˆ– `Parameter` åˆ—è¡¨ã€‚
 
-        **·µ»Ø£º**
+        **è¿”å›ï¼š**
 
-        Parameter£¬µ¥¸ö `Parameter` »ò `Parameter` ÁĞ±í¡£Èç¹ûÊ¹ÓÃÁË¶¯Ì¬Ñ§Ï°ÂÊ£¬·µ»ØÓÃÓÚ¼ÆËãÑ§Ï°ÂÊµÄ `LearningRateSchedule` »ò `LearningRateSchedule` ÁĞ±í¡£
+        Parameterï¼Œå•ä¸ª `Parameter` æˆ– `Parameter` åˆ—è¡¨ã€‚å¦‚æœä½¿ç”¨äº†åŠ¨æ€å­¦ä¹ ç‡ï¼Œè¿”å›ç”¨äºè®¡ç®—å­¦ä¹ ç‡çš„ `LearningRateSchedule` æˆ– `LearningRateSchedule` åˆ—è¡¨ã€‚
 
-        **ÑùÀı£º**
+        **æ ·ä¾‹ï¼š**
 
         >>> from mindspore import nn
         >>> net = Net()
@@ -106,38 +103,30 @@ mindspore.nn.Optimizer
 
     .. py:method:: gradients_centralization(gradients)
 
-        Ìİ¶ÈÖĞĞÄ»¯¡£
+        æ¢¯åº¦ä¸­å¿ƒåŒ–ã€‚
 
-        Ò»ÖÖÓÅ»¯¾í»ı²ã²ÎÊıÒÔÌá¸ßÉî¶ÈÑ§Ï°Éñ¾­ÍøÂçÄ£ĞÍÑµÁ·ËÙ¶ÈµÄ·½·¨¡£¼Ì³Ğ :class:`mindspore.nn.Optimizer` ×Ô¶¨ÒåÓÅ»¯Æ÷Ê±£¬¿Éµ÷ÓÃ¸Ã½Ó¿Ú½øĞĞÌİ¶ÈÖĞĞÄ»¯¡£
+        ä¸€ç§ä¼˜åŒ–å·ç§¯å±‚å‚æ•°ä»¥æé«˜æ·±åº¦å­¦ä¹ ç¥ç»ç½‘ç»œæ¨¡å‹è®­ç»ƒé€Ÿåº¦çš„æ–¹æ³•ã€‚ç»§æ‰¿ :class:`mindspore.nn.Optimizer` è‡ªå®šä¹‰ä¼˜åŒ–å™¨æ—¶ï¼Œå¯è°ƒç”¨è¯¥æ¥å£è¿›è¡Œæ¢¯åº¦ä¸­å¿ƒåŒ–ã€‚
 
-        **²ÎÊı£º**
-        
-        **gradients** (tuple[Tensor]) - ÍøÂç²ÎÊıµÄÌİ¶È£¬ĞÎ×´£¨shape£©ÓëÍøÂç²ÎÊıÏàÍ¬¡£
+        **å‚æ•°ï¼š**
 
-        **·µ»Ø£º**
+        - **gradients** (tuple[Tensor]) - ç½‘ç»œå‚æ•°çš„æ¢¯åº¦ï¼Œå½¢çŠ¶ï¼ˆshapeï¼‰ä¸ç½‘ç»œå‚æ•°ç›¸åŒã€‚
 
-        tuple[Tensor]£¬Ìİ¶ÈÖĞĞÄ»¯ºóµÄÌİ¶È¡£
+        **è¿”å›ï¼š**
+
+        tuple[Tensor]ï¼Œæ¢¯åº¦ä¸­å¿ƒåŒ–åçš„æ¢¯åº¦ã€‚
 
     .. py:method:: scale_grad(gradients)
 
-        ÓÃÓÚÔÚ»ìºÏ¾«¶È³¡¾°»¹Ô­Ìİ¶È¡£
+        ç”¨äºåœ¨æ··åˆç²¾åº¦åœºæ™¯è¿˜åŸæ¢¯åº¦ã€‚
 
-        ¼Ì³Ğ :class:`mindspore.nn.Optimizer` ×Ô¶¨ÒåÓÅ»¯Æ÷Ê±£¬¿Éµ÷ÓÃ¸Ã½Ó¿Ú»¹Ô­Ìİ¶È¡£
+        ç»§æ‰¿ :class:`mindspore.nn.Optimizer` è‡ªå®šä¹‰ä¼˜åŒ–å™¨æ—¶ï¼Œå¯è°ƒç”¨è¯¥æ¥å£è¿˜åŸæ¢¯åº¦ã€‚
 
-        **²ÎÊı£º**
-        
-        **gradients** (tuple[Tensor]) - ÍøÂç²ÎÊıµÄÌİ¶È£¬ĞÎ×´£¨shape£©ÓëÍøÂç²ÎÊıÏàÍ¬¡£
+        **å‚æ•°ï¼š**
 
-        **·µ»Ø£º**
+        - **gradients** (tuple[Tensor]) - ç½‘ç»œå‚æ•°çš„æ¢¯åº¦ï¼Œå½¢çŠ¶ï¼ˆshapeï¼‰ä¸ç½‘ç»œå‚æ•°ç›¸åŒã€‚
 
-        tuple[Tensor]£¬»¹Ô­ºóµÄÌİ¶È¡£
+        **è¿”å›ï¼š**
 
-    .. py:method:: target
-        :property:
+        tuple[Tensor]ï¼Œè¿˜åŸåçš„æ¢¯åº¦ã€‚
 
-        ¸ÃÊôĞÔÓÃÓÚÖ¸¶¨ÔÚÖ÷»ú£¨host£©ÉÏ»¹ÊÇÉè±¸£¨device£©ÉÏ¸üĞÂ²ÎÊı¡£ÊäÈëÀàĞÍÎªstr£¬Ö»ÄÜÊÇ'CPU'£¬'Ascend'»ò'GPU'¡£
-
-    .. py:method:: unique
-        :property:
-
-        ¸ÃÊôĞÔ±íÊ¾ÊÇ·ñÔÚÓÅ»¯Æ÷ÖĞ½øĞĞÌİ¶ÈÈ¥ÖØ£¬Í¨³£ÓÃÓÚÏ¡ÊèÍøÂç¡£Èç¹ûÌİ¶ÈÊÇÏ¡ÊèµÄÔòÉèÖÃÎªTrue¡£Èç¹ûÇ°ÏòÏ¡ÊèÍøÂçÒÑ¶ÔÈ¨ÖØÈ¥ÖØ£¬¼´Ìİ¶ÈÊÇ³íÃÜµÄ£¬ÔòÉèÖÃÎªFalse¡£Î´ÉèÖÃÊ±Ä¬ÈÏÖµÎªTrue¡£
+.. include:: mindspore.nn.optim_target_unique_for_sparse.rst

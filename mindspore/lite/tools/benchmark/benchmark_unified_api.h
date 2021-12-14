@@ -50,19 +50,23 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
  protected:
   int CompareDataGetTotalBiasAndSize(const std::string &name, mindspore::MSTensor *tensor, float *total_bias,
                                      int *total_size);
+  int CompareDataGetTotalCosineDistanceAndSize(const std::string &name, mindspore::MSTensor *tensor,
+                                               float *total_cosine_distance, int *total_size);
   void InitContext(const std::shared_ptr<mindspore::Context> &context);
 
   // call GenerateRandomData to fill inputTensors
+  int LoadInput() override;
   int GenerateInputData() override;
 
   int ReadInputFile() override;
 
-  int ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name,
-                     const std::vector<size_t> &dims) override;
-
   void InitMSContext(const std::shared_ptr<Context> &context);
 
+  int GetDataTypeByTensorName(const std::string &tensor_name) override;
+
   int CompareOutput() override;
+
+  int CompareOutputByCosineDistance(float cosine_distance_threshold);
 
   int InitTimeProfilingCallbackParameter() override;
 
@@ -87,12 +91,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
 
   int MarkAccuracy();
 
-  int CompareOutputByCosineDistance(float cosine_distance_threshold);
-
-  int CompareDataGetTotalCosineDistanceAndSize(const std::string &name, mindspore::MSTensor *tensor,
-                                               float *total_cosine_distance, int *total_size);
-
-  void UpdateDistributionModelName(const std::shared_ptr<mindspore::Context> &context, std::string *name);
+  void UpdateDistributionName(const std::shared_ptr<mindspore::Context> &context, std::string *name);
 
  private:
   mindspore::Model ms_model_;
@@ -100,6 +99,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
 
   MSKernelCallBack ms_before_call_back_ = nullptr;
   MSKernelCallBack ms_after_call_back_ = nullptr;
+
+  float cosine_distance_threshold_ = 0.99;
 };
 
 }  // namespace mindspore::lite

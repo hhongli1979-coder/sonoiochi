@@ -24,6 +24,7 @@ from mindspore.ops import DataType
 from mindspore.common import dtype as mstype
 from mindspore._c_expression import Oplib
 from ._pyfunc_registry import add_pyfunc
+from ._custom_grad import autodiff_bprop
 
 
 class Custom(ops.PrimitiveWithInfer):
@@ -76,7 +77,7 @@ class Custom(ops.PrimitiveWithInfer):
                   then nparam=5
                 - params(void \*\*): a pointer to the array of inputs and outputs' pointer; the pointer type of inputs
                   and outputs is void \* ; suppose the operator has 2 inputs and 3 outputs, then the first input's
-                  pointer is nparam[0] and the second output's pointer is nparam[4]
+                  pointer is params[0] and the second output's pointer is params[3]
                 - ndims(int \*): a pointer to the array of inputs and outputs' dimension num; suppose params[i] is a
                   1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
                 - shapes(int64_t \*\*): a pointer to the array of inputs and outputs' shapes(int64_t \*); the ith
@@ -135,7 +136,7 @@ class Custom(ops.PrimitiveWithInfer):
             represents the registration information of `func` in a specific target. You need to invoke `CustomRegOp`
             or the subclass of `RegOp` to generate the reg info for `func`. Then you can invoke
             `custom_info_register` to bind the reg info to `func` or just pass the reg info to `reg_info` parameter.
-            The `reg_info` parameter takes higher priority then `custom_info_register` and the reg info in a
+            The `reg_info` parameter takes higher priority than `custom_info_register` and the reg info in a
             specific target will be registered only once.
 
             If reg info is not set, then we will infer the data types and formats from the inputs of `Custom` operator.
@@ -160,7 +161,6 @@ class Custom(ops.PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
         >>> import mindspore.ops as ops
         >>> from mindspore.ops import CustomRegOp, custom_info_register, DataType
         >>> from mindspore.common import dtype as mstype
@@ -168,7 +168,7 @@ class Custom(ops.PrimitiveWithInfer):
         >>>
         >>> # Example, func_type = "akg"
         >>> def outer_product(a, b):
-        ...     c = output_tensor((a.shape[0], b.shape[1]), 'float32')
+        ...     c = output_tensor(a.shape, a.dtype)
         ...     for i0 in range(a.shape[0]):
         ...         for i1 in range(b.shape[1]):
         ...             c[i0, i1] = 0.0
@@ -201,19 +201,18 @@ class Custom(ops.PrimitiveWithInfer):
         ... def square_with_bias(input_x, output_y, bias=0.0, kernel_name="square_with_bias"):
         ...     import te.lang.cce
         ...     from te import tvm
-        ...     from topi import generic
         ...     from topi.cce import util
         ...
         ...     shape = input_x.get("shape")
         ...     dtype = input_x.get("dtype").lower()
         ...
         ...     shape = util.shape_refine(shape)
-        ...     data = tvm.placeholder(shape, name="data", dtype=dtype.lower())
+        ...     data = tvm.placeholder(shape, name="data", dtype=dtype)
         ...
         ...     with tvm.target.cce():
         ...         res0 = te.lang.cce.vmul(data, data)
         ...         res = te.lang.cce.vadds(res0, bias)
-        ...         sch = generic.auto_schedule(res)
+        ...         sch = te.lang.cce.auto_schedule(res)
         ...
         ...     config = {"print_ir": False,
         ...               "name": kernel_name,
@@ -224,17 +223,42 @@ class Custom(ops.PrimitiveWithInfer):
         >>> class TbeNet(Cell):
         ...     def __init__(self):
         ...         super(TbeNet, self).__init__()
-        ...         self.square_with_bias = ops.Custom(square_with_bias, out_shape=[2, 3], out_dtype=mstype.float32, \
-        ...                                            func_type="tbe")
+        ...         self.square_with_bias = ops.Custom(square_with_bias, out_shape=lambda x, _: x, \
+        ...                                            out_dtype=lambda x, _: x, func_type="tbe")
         ...     def construct(self, x):
         ...         res = self.square_with_bias(x, 1.0)
         ...         return res
         >>>
+        >>> # Example, func_type = "aicpu"
+        >>> resize_bilinear_op_info = CustomRegOp("ResizeBilinear") \
+        ...     .fusion_type("OPAQUE") \
+        ...     .input(0, "input", "required") \
+        ...     .output(1, "output", "required") \
+        ...     .attr("align_corners", "required", "bool") \
+        ...     .attr("cust_aicpu", "optional", "str", "aicpu_kernels") \
+        ...     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
+        ...     .dtype_format(DataType.F16_Default, DataType.F32_Default) \
+        ...     .target("Ascend") \
+        ...     .get_op_info()
+        >>>
+        >>> @custom_info_register(resize_bilinear_op_info)
+        ... def resize_bilinear_aicpu():
+        ...     return
+        >>>
+        >>> class AicpuNet(Cell):
+        ...     def __init__(self):
+        ...         super(AicpuNet, self).__init__()
+        ...         self.resize_bilinear_op = ops.Custom(resize_bilinear_aicpu, out_shape=[1, 1, 9, 9], \
+        ...                                              out_dtype=mstype.float32, func_type="aicpu")
+        ...     def construct(self, x):
+        ...         res = self.resize_bilinear_op(x, True, "aicpu_kernels")
+        ...         return res
+        >>>
         >>> # Example, func_type = "aot"
         >>> class AOTSingleOutputNet(Cell):
-        ...     def __init__(self, func, out_shapes, out_types, reg=None):
+        ...     def __init__(self, out_shapes, out_types):
         ...         super(AOTSingleOutputNet, self).__init__()
-        ...         self.program = ops.Custom("./reorganize.so:CustomReorganize", (2, 3), mstype.float32, "aot")
+        ...         self.program = ops.Custom("./reorganize.so:CustomReorganize", out_shapes, out_types, "aot")
         ...     def construct(self, x, y):
         ...         return self.program(x, y)
         >>>
@@ -243,9 +267,9 @@ class Custom(ops.PrimitiveWithInfer):
         ...     return (x1 + x2), (x1 - x2)
         >>>
         >>> class PyFuncNet(Cell):
-        ...     def __init__(self, fn, out_shapes, out_types):
-        ...         super().__init__()
-        ...         self.func = ops.Custom(func_multi_output, ((2, 3), (2, 3)), (ms.float32, ms.float32), "pyfunc")
+        ...     def __init__(self):
+        ...         super(PyFuncNet, self).__init__()
+        ...         self.func = ops.Custom(func_multi_output, lambda x, _: (x, x), lambda x, _: (x, x), "pyfunc")
         ...     def construct(self, x1, x2):
         ...         return self.func(x1, x2)
     """
@@ -257,7 +281,7 @@ class Custom(ops.PrimitiveWithInfer):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
 
         self.supported_targets = ["Ascend", "GPU", "CPU"]
-        self.supported_func_type = ["akg", "tbe", "aot", "pyfunc"]
+        self.supported_func_type = ["akg", "tbe", "aicpu", "aot", "pyfunc"]
         self.func = func
         self.func_type = func_type
         self.func_name = ""
@@ -297,6 +321,8 @@ class Custom(ops.PrimitiveWithInfer):
                 self.func_type = "tvm_compute"
             else:
                 self.func_type = "hybrid"
+                if not self.bprop:
+                    self._hybrid_autodiff()
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
 
@@ -368,6 +394,8 @@ class Custom(ops.PrimitiveWithInfer):
         reg_info = info
         if reg_info is None and hasattr(self.func, "reg_info"):
             reg_info = getattr(self.func, "reg_info")
+        if self.func_type == "aicpu" and reg_info is None:
+            raise ValueError("custom aicpu ops must set reg_info, but current reg_info is None.")
         reg_info_list = self._get_expanded_list(reg_info)
         for reg_info in reg_info_list:
             if not isinstance(reg_info, (str, dict)):
@@ -433,11 +461,17 @@ class Custom(ops.PrimitiveWithInfer):
             else:
                 Custom.registered_func[self.func] = [target]
 
+    def _get_op_name(self, reg_info):
+        if self.func_type == "aicpu":
+            self.uniq_name = reg_info["op_name"]
+            self.add_prim_attr("uniq_name", self.uniq_name)
+        return self.uniq_name
+
     def _reformat_reg_info(self, reg_info, target):
         """Reformat registration information."""
         if not isinstance(reg_info, dict):
             raise TypeError("reg_info should be of type dict, but got {}".format(type(reg_info)))
-        reg_info["op_name"] = self.uniq_name
+        reg_info["op_name"] = self._get_op_name(reg_info)
         reg_info["imply_type"] = self._get_imply_type(reg_info, target)
         if not isinstance(reg_info.get("fusion_type"), str) or not reg_info["fusion_type"].strip():
             reg_info["fusion_type"] = "OPAQUE"
@@ -489,7 +523,7 @@ class Custom(ops.PrimitiveWithInfer):
                 reg_info["imply_type"].strip():
             return reg_info["imply_type"]
         # Infer imply_type from func_type
-        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aot": target, "pyfunc": target}
+        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aicpu": "AiCPU", "aot": target, "pyfunc": target}
         return func_type_to_imply_type.get(self.func_type, "AKG")
 
     def _save_attr(self, reg_info):
@@ -571,3 +605,25 @@ class Custom(ops.PrimitiveWithInfer):
                 self.add_prim_attr("primitive_target", "GPU")
             elif registered_targets == ["CPU"]:
                 self.add_prim_attr("primitive_target", "CPU")
+        if callable(self.func) and callable(self.out_shape):
+            if hasattr(self.out_shape, "type") and getattr(self.out_shape, "type") == "autodiff":
+                self.add_prim_attr("autodiff", True)
+        else:
+            self.add_prim_attr("autodiff", False)
+
+    def _hybrid_autodiff(self):
+        """generate backward op for a custom hybrid op"""
+        inputs_num = len(inspect.signature(self.func).parameters)
+        if inputs_num == 0:
+            logger.warning("Function with no input has no backward op.")
+        elif inputs_num > 10:
+            logger.warning("Currently autodiff for function with more than 10 inputs is not supported.")
+        else:
+            grad_func = autodiff_bprop(inputs_num)
+
+            def infer_func(*args):
+                return args[:inputs_num]
+            setattr(infer_func, "type", "autodiff")
+            op = Custom(func=self.func, out_shape=infer_func, out_dtype=infer_func,
+                        func_type="akg", bprop=True)
+            self.bprop = grad_func(op)

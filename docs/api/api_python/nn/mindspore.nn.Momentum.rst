@@ -3,89 +3,87 @@ mindspore.nn.Momentum
 
 .. py:class:: mindspore.nn.Momentum(*args, **kwargs)
 
-    MomentumËã·¨ÓÅ»¯Æ÷¡£
+    Momentumç®—æ³•ä¼˜åŒ–å™¨ã€‚
 
-    ÓĞ¹Ø¸ü¶àÏêÏ¸ĞÅÏ¢£¬Çë²ÎÔÄÂÛÎÄ `On the importance of initialization and momentum in deep learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_¡£
+    æœ‰å…³æ›´å¤šè¯¦ç»†ä¿¡æ¯ï¼Œè¯·å‚é˜…è®ºæ–‡ `On the importance of initialization and momentum in deep learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_ã€‚
 
     .. math::
             v_{t+1} = v_{t} \ast u + grad
 
-    Èç¹û `use_nesterov` ÎªTrue£º
+    å¦‚æœ `use_nesterov` ä¸ºTrueï¼š
 
     .. math::
             p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
 
-    Èç¹û `use_nesterov` ÎªFalse£º
+    å¦‚æœ `use_nesterov` ä¸ºFalseï¼š
 
     .. math::
             p_{t+1} = p_{t} - lr \ast v_{t+1}
 
-    ÆäÖĞ£¬:math:`grad` ¡¢:math:`lr` ¡¢:math:`p` ¡¢:math:`v` ºÍ:math:`u` ·Ö±ğ±íÊ¾Ìİ¶È¡¢Ñ§Ï°ÂÊ¡¢²ÎÊı¡¢¾Ø£¨Moment£©ºÍ¶¯Á¿£¨Momentum£©¡£
+    å…¶ä¸­ï¼Œ:math:`grad` ã€:math:`lr` ã€:math:`p` ã€:math:`v` å’Œ :math:`u` åˆ†åˆ«è¡¨ç¤ºæ¢¯åº¦ã€å­¦ä¹ ç‡ã€å‚æ•°ã€çŸ©ï¼ˆMomentï¼‰å’ŒåŠ¨é‡ï¼ˆMomentumï¼‰ã€‚
 
     .. note::
-        ÔÚ²ÎÊıÎ´·Ö×éÊ±£¬ÓÅ»¯Æ÷ÅäÖÃµÄ `weight_decay` Ó¦ÓÃÓÚÃû³Æº¬ÓĞ"beta"»ò"gamma"µÄÍøÂç²ÎÊı£¬Í¨¹ıÍøÂç²ÎÊı·Ö×é¿Éµ÷ÕûÈ¨ÖØË¥¼õ²ßÂÔ¡£·Ö×éÊ±£¬Ã¿×éÍøÂç²ÎÊı¾ù¿ÉÅäÖÃ `weight_decay` £¬ÈôÎ´ÅäÖÃ£¬Ôò¸Ã×éÍøÂç²ÎÊıÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay` ¡£
+        .. include:: mindspore.nn.optim_note_weight_decay.rst
 
-    **²ÎÊı£º**
-        
-    - **params (Union[list[Parameter], list[dict]]): ±ØĞëÊÇ `Parameter` ×é³ÉµÄÁĞ±í»ò×Öµä×é³ÉµÄÁĞ±í¡£µ±ÁĞ±íÔªËØÊÇ×ÖµäÊ±£¬×ÖµäµÄ¼ü¿ÉÒÔÊÇ"params"¡¢"lr"¡¢"weight_decay"¡¢"grad_centralization"ºÍ"order_params"£º
+    **å‚æ•°ï¼š**
 
-      -** params** - ±ØÌî¡£µ±Ç°×é±ğµÄÈ¨ÖØ£¬¸ÃÖµ±ØĞëÊÇ `Parameter` ÁĞ±í¡£
-      -** lr** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"lr"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÑ§Ï°ÂÊ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `learning_rate` ×÷ÎªÑ§Ï°ÂÊ¡£
-      -** weight_decay** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"weight_decay¡±£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay` ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£
-      -** grad_centralization** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"grad_centralization"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ£¬¸ÃÖµ±ØĞëÎª²¼¶ûÀàĞÍ¡£Èç¹ûÃ»ÓĞ£¬ÔòÈÏÎª `grad_centralization` ÎªFalse¡£¸Ã²ÎÊı½öÊÊÓÃÓÚ¾í»ı²ã¡£
-      -** order_params** - ¿ÉÑ¡¡£¶ÔÓ¦ÖµÊÇÔ¤ÆÚµÄ²ÎÊı¸üĞÂË³Ğò¡£µ±Ê¹ÓÃ²ÎÊı·Ö×é¹¦ÄÜÊ±£¬Í¨³£Ê¹ÓÃ¸ÃÅäÖÃÏî±£³Ö `parameters` µÄË³ĞòÒÔÌáÉıĞÔÄÜ¡£Èç¹û¼üÖĞ´æÔÚ"order_params"£¬Ôò»áºöÂÔ¸Ã×éÅäÖÃÖĞµÄÆäËû¼ü¡£"order_params"ÖĞµÄ²ÎÊı±ØĞëÔÚÄ³Ò»×é `params` ²ÎÊıÖĞ¡£
-    
-    - **learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
+    - **params** (Union[list[Parameter], list[dict]]): å¿…é¡»æ˜¯ `Parameter` ç»„æˆçš„åˆ—è¡¨æˆ–å­—å…¸ç»„æˆçš„åˆ—è¡¨ã€‚å½“åˆ—è¡¨å…ƒç´ æ˜¯å­—å…¸æ—¶ï¼Œå­—å…¸çš„é”®å¯ä»¥æ˜¯"params"ã€"lr"ã€"weight_decay"ã€"grad_centralization"å’Œ"order_params"ï¼š
 
-      - **float** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£
-      - **int** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£ÕûÊıÀàĞÍ»á±»×ª»»Îª¸¡µãÊı¡£
-      - **Tensor** - ¿ÉÒÔÊÇ±êÁ¿»òÒ»Î¬ÏòÁ¿¡£±êÁ¿ÊÇ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£Ò»Î¬ÏòÁ¿ÊÇ¶¯Ì¬µÄÑ§Ï°ÂÊ£¬µÚi²½½«È¡ÏòÁ¿ÖĞµÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **Iterable** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£µÚi²½½«È¡µü´úÆ÷µÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **LearningRateSchedule** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£ÔÚÑµÁ·¹ı³ÌÖĞ£¬ÓÅ»¯Æ÷½«Ê¹ÓÃ²½Êı£¨step£©×÷ÎªÊäÈë£¬µ÷ÓÃ `LearningRateSchedule` ÊµÀıÀ´¼ÆËãµ±Ç°Ñ§Ï°ÂÊ¡£
-    
-    - **momentum** (float) - ¸¡µãÊıÀàĞÍµÄ³¬²Î£¬±íÊ¾ÒÆ¶¯Æ½¾ùµÄ¶¯Á¿¡£±ØĞëµÈÓÚ»ò´óÓÚ0.0¡£
-    - **weight_decay** (int, float) - È¨ÖØË¥¼õ£¨L2 penalty£©Öµ¡£±ØĞë´óÓÚµÈÓÚ0.0¡£Ä¬ÈÏÖµ£º0.0¡£
-    - **loss_scale** (float) - Ìİ¶ÈËõ·ÅÏµÊı£¬±ØĞë´óÓÚ0¡£Èç¹û `loss_scale` ÊÇÕûÊı£¬Ëü½«±»×ª»»Îª¸¡µãÊı¡£Í¨³£Ê¹ÓÃÄ¬ÈÏÖµ£¬½öµ±ÑµÁ·Ê±Ê¹ÓÃÁË `FixedLossScaleManager`£¬ÇÒ `FixedLossScaleManager` µÄ `drop_overflow_update` ÊôĞÔÅäÖÃÎªFalseÊ±£¬´ËÖµĞèÒªÓë `FixedLossScaleManager` ÖĞµÄ `loss_scale` ÏàÍ¬¡£ÓĞ¹Ø¸ü¶àÏêÏ¸ĞÅÏ¢£¬Çë²ÎÔÄclass£º`mindspore.FixedLossScaleManager` ¡£Ä¬ÈÏÖµ£º1.0¡£
-    - **use_nesterov** (bool) - ÊÇ·ñÊ¹ÓÃNesterov Accelerated Gradient (NAG)Ëã·¨¸üĞÂÌİ¶È¡£Ä¬ÈÏÖµ£ºFalse¡£
+      .. include:: mindspore.nn.optim_group_param.rst
+      .. include:: mindspore.nn.optim_group_lr.rst
+      .. include:: mindspore.nn.optim_group_weight_decay.rst
+      .. include:: mindspore.nn.optim_group_gc.rst
+      .. include:: mindspore.nn.optim_group_order.rst
 
-    **ÊäÈë£º**
-    
-    **gradients** (tuple[Tensor]) - `params` µÄÌİ¶È£¬ĞÎ×´£¨shape£©Óë `params` ÏàÍ¬¡£
+    - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-    **Êä³ö£º**
+      .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
-    tuple[bool]£¬ËùÓĞÔªËØ¶¼ÎªTrue¡£
+    - **momentum** (float) - æµ®ç‚¹æ•°ç±»å‹çš„è¶…å‚ï¼Œè¡¨ç¤ºç§»åŠ¨å¹³å‡çš„åŠ¨é‡ã€‚å¿…é¡»ç­‰äºæˆ–å¤§äº0.0ã€‚
+    - **weight_decay** (int, float) - æƒé‡è¡°å‡ï¼ˆL2 penaltyï¼‰å€¼ã€‚å¿…é¡»å¤§äºç­‰äº0.0ã€‚é»˜è®¤å€¼ï¼š0.0ã€‚
 
-    **Òì³££º**
+      .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
-    - **TypeError** - `learning_rate` ²»ÊÇint¡¢float¡¢Tensor¡¢Iterable»òLearningRateSchedule¡£
-    - **TypeError** - `parameters` µÄÔªËØ²»ÊÇ `Parameter` »ò×Öµä¡£
-    - **TypeError** - `loss_scale` »ò `momentum` ²»ÊÇfloat¡£
-    - **TypeError** - `weight_decay` ²»ÊÇfloat»òint¡£
-    - **TypeError** - `use_nesterov` ²»ÊÇbool¡£
-    - **ValueError** - `loss_scale` Ğ¡ÓÚ»òµÈÓÚ0¡£
-    - **ValueError** - `weight_decay` »ò `momentum` Ğ¡ÓÚ0¡£
+    - **use_nesterov** (bool) - æ˜¯å¦ä½¿ç”¨Nesterov Accelerated Gradient (NAG)ç®—æ³•æ›´æ–°æ¢¯åº¦ã€‚é»˜è®¤å€¼ï¼šFalseã€‚
 
-    **Ö§³ÖÆ½Ì¨£º**
-    
+    **è¾“å…¥ï¼š**
+
+    - **gradients** (tuple[Tensor]) - `params` çš„æ¢¯åº¦ï¼Œå½¢çŠ¶ï¼ˆshapeï¼‰ä¸ `params` ç›¸åŒã€‚
+
+    **è¾“å‡ºï¼š**
+
+    tuple[bool]ï¼Œæ‰€æœ‰å…ƒç´ éƒ½ä¸ºTrueã€‚
+
+    **å¼‚å¸¸ï¼š**
+
+    - **TypeError** - `learning_rate` ä¸æ˜¯intã€floatã€Tensorã€Iterableæˆ–LearningRateScheduleã€‚
+    - **TypeError** - `parameters` çš„å…ƒç´ ä¸æ˜¯ `Parameter` æˆ–å­—å…¸ã€‚
+    - **TypeError** - `loss_scale` æˆ– `momentum` ä¸æ˜¯floatã€‚
+    - **TypeError** - `weight_decay` ä¸æ˜¯floatæˆ–intã€‚
+    - **TypeError** - `use_nesterov` ä¸æ˜¯boolã€‚
+    - **ValueError** - `loss_scale` å°äºæˆ–ç­‰äº0ã€‚
+    - **ValueError** - `weight_decay` æˆ– `momentum` å°äº0ã€‚
+
+    **æ”¯æŒå¹³å°ï¼š**
+
     ``Ascend``  ``GPU``  ``CPU``
 
-    **ÑùÀı£º**
-    
+    **æ ·ä¾‹ï¼š**
+
     >>> net = Net()
-    >>> #1) ËùÓĞ²ÎÊıÊ¹ÓÃÏàÍ¬µÄÑ§Ï°ÂÊºÍÈ¨ÖØË¥¼õ
+    >>> #1) æ‰€æœ‰å‚æ•°ä½¿ç”¨ç›¸åŒçš„å­¦ä¹ ç‡å’Œæƒé‡è¡°å‡
     >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
     >>>
-    >>> #2) Ê¹ÓÃ²ÎÊı·Ö×é²¢ÉèÖÃ²»Í¬µÄÖµ
+    >>> #2) ä½¿ç”¨å‚æ•°åˆ†ç»„å¹¶è®¾ç½®ä¸åŒçš„å€¼
     >>> conv_params = list(filter(lambda x: 'conv' in x.name, net.trainable_params()))
     >>> no_conv_params = list(filter(lambda x: 'conv' not in x.name, net.trainable_params()))
     >>> group_params = [{'params': conv_params, 'weight_decay': 0.01, 'grad_centralization':True},
     ...                 {'params': no_conv_params, 'lr': 0.01},
     ...                 {'order_params': net.trainable_params()}]
     >>> optim = nn.Momentum(group_params, learning_rate=0.1, momentum=0.9, weight_decay=0.0)
-    >>> # conv_params²ÎÊı×é½«Ê¹ÓÃÓÅ»¯Æ÷ÖĞµÄÑ§Ï°ÂÊ0.1¡¢¸Ã×éµÄÈ¨ÖØË¥¼õ0.01¡¢¸Ã×éµÄÌİ¶ÈÖĞĞÄ»¯ÅäÖÃTrue¡£
-    >>> # no_conv_params²ÎÊı×é½«Ê¹ÓÃ¸Ã×éµÄÑ§Ï°ÂÊ0.01¡¢ÓÅ»¯Æ÷ÖĞµÄÈ¨ÖØË¥¼õ0.0¡¢Ìİ¶ÈÖĞĞÄ»¯Ê¹ÓÃÄ¬ÈÏÖµFalse¡£
-    >>> # ÓÅ»¯Æ÷°´ÕÕ"order_params"ÅäÖÃµÄ²ÎÊıË³Ğò¸üĞÂ²ÎÊı¡£
+    >>> # conv_paramså‚æ•°ç»„å°†ä½¿ç”¨ä¼˜åŒ–å™¨ä¸­çš„å­¦ä¹ ç‡0.1ã€è¯¥ç»„çš„æƒé‡è¡°å‡0.01ã€è¯¥ç»„çš„æ¢¯åº¦ä¸­å¿ƒåŒ–é…ç½®Trueã€‚
+    >>> # no_conv_paramså‚æ•°ç»„å°†ä½¿ç”¨è¯¥ç»„çš„å­¦ä¹ ç‡0.01ã€ä¼˜åŒ–å™¨ä¸­çš„æƒé‡è¡°å‡0.0ã€æ¢¯åº¦ä¸­å¿ƒåŒ–ä½¿ç”¨é»˜è®¤å€¼Falseã€‚
+    >>> # ä¼˜åŒ–å™¨æŒ‰ç…§"order_params"é…ç½®çš„å‚æ•°é¡ºåºæ›´æ–°å‚æ•°ã€‚
     >>>
     >>> loss = nn.SoftmaxCrossEntropyWithLogits()
     >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)

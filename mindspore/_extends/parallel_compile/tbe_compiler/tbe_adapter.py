@@ -20,6 +20,8 @@ import traceback
 from datetime import datetime
 
 from tbe.common.rl_bank.bank_manager import set_current_op_name
+from tbe.common.repository_manager.interface import cann_kb_unload, cann_kb_load
+from tbe.common.rl_bank.bank_cfg import LocalLock
 from te.platform.cce_conf import te_set_version
 from te.platform.cce_policy import set_L1_info
 from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_single_op_compile_task, import_py_module, \
@@ -71,6 +73,35 @@ def _tune_init(job: TbeJob):
     return res
 
 
+def _cann_kb_load(job: TbeJob):
+    """
+    database load
+    :param job:
+    :return:
+    """
+    soc_version = job.soc_version
+    core_num = job.core_num
+    op_bank_path = job.op_bank_path
+    kb_type = None
+    res = cann_kb_load(soc_version, core_num, op_bank_path, kb_type)
+    return res
+
+
+def _cann_kb_unload(job: TbeJob):
+    """
+    database unload
+    :param job:
+    :return:
+    """
+    if job is None:
+        return 0
+    soc_version = job.soc_version
+    core_num = job.core_num
+    kb_type = None
+    res = cann_kb_unload(soc_version, core_num, kb_type)
+    return res
+
+
 def __directory_creation(path, concat_path):
     """
     Create directory
@@ -89,7 +120,7 @@ def __init_tune_env(job, need_ga):
         import auto_tune.auto_tune_main as at_atm
         from schedule_search.rl_online_tune import rl_tune_init  # pylint: disable=unused-import
         if need_ga:
-            res = at_atm.check_soc_version()
+            res = at_atm.ga_tune_init()
             if not res:
                 job.error("check soc version failed in tune init")
                 job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
@@ -211,9 +242,20 @@ def tbe_initialize(job: TbeJob):
     res = _tune_init(job)
     if not res:
         job.error("Tune init failed")
-    res = _parallel_compilation_init(job)
-    if not res:
-        job.error("Parallel compilation failed")
+    lock_file = os.path.join(job.content["SocInfo"]["op_debug_dir"], "kernel_meta", "file.lock")
+    local_lock = LocalLock(lock_file)
+    try:
+        local_lock.lock()
+        res = _cann_kb_load(job)
+        if res == 1:
+            job.error("Cann kb load failed")
+        res = _parallel_compilation_init(job)
+        if not res:
+            job.error("Parallel compilation failed")
+    except RuntimeError:
+        job.error("Initialize failed with RuntimeError")
+    finally:
+        local_lock.unlock()
     job.result = "Success"
     return res
 
@@ -601,16 +643,21 @@ def get_finish_tasks(source_id):
     return get_finished_compilation_task(source_id)
 
 
-def tbe_finalize(auto_tiling_mode, offline_tune):
+def tbe_finalize(auto_tiling_mode, offline_tune, job: TbeJob):
     """
     finalize tbe parallel compilation resource
     :param auto_tiling_mode: RL/GA/RL,GA
     :param offline_tune: True/False
+    :param job: TbeJob
     :return: None
     """
     deinit_multi_process_env()
     if "RL" in auto_tiling_mode or offline_tune:
         from schedule_search.rl_online_tune import rl_tune_deinit
         rl_tune_deinit()
+    res = _cann_kb_unload(job)
+    if res == 1:
+        job.error("Cann kb unload failed")
+        return False
     clear_fusion_params()
     return True

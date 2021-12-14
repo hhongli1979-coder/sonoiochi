@@ -25,10 +25,8 @@
 #include "minddata/dataset/core/global_context.h"
 #endif
 #include "minddata/dataset/engine/perf/monitor.h"
-#include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/connector_size.h"
 #include "minddata/dataset/engine/perf/cpu_sampler.h"
-#include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/tree_adapter.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -68,7 +66,7 @@ Status Tracing::SaveToFile(const std::string &dir_path, const std::string &rank_
   if (!handle.is_open()) {
     RETURN_STATUS_UNEXPECTED("Profiling file can not be opened.");
   }
-  for (auto value : value_) {
+  for (const auto &value : value_) {
     handle << value << "\n";
   }
   handle.close();
@@ -103,7 +101,7 @@ void Tracing::Record(const int32_t type, const int32_t extra_info, const int32_t
   // Examples:
   // 0 0 20 10 xxx- The 20th batch took 10ms to get data from pipeline.
   // 1 64 20 5 xxx- Connector size is 5 when get the 20th batch.Connector capacity is 64.
-  if (active_ == false) {
+  if (!active_) {
     return;
   }
   TracingRecord record = {type, extra_info, batch_num, value, time_stamp};
@@ -111,7 +109,7 @@ void Tracing::Record(const int32_t type, const int32_t extra_info, const int32_t
   (void)records_.emplace_back(record);
   (void)value_.emplace_back(record.ToString());
   // save timestamp per batch
-  constexpr int32_t RECORDS_PER_STEP = 4;
+  const constexpr int32_t RECORDS_PER_STEP = 4;
   if (records_.size() % RECORDS_PER_STEP == 0) {
     (void)ts_.emplace_back(time_stamp);
   }
@@ -158,7 +156,7 @@ Status Tracing::StepIntervalForTimeRange(uint64_t start_ts, uint64_t end_ts, int
 Status Tracing::GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, int32_t record_offset,
                                          const std::string &field, std::vector<int32_t> *result) {
   std::lock_guard<std::mutex> guard(lock_);
-  constexpr int32_t RECORDS_PER_STEP = 4;
+  const constexpr int32_t RECORDS_PER_STEP = 4;
   auto total_steps = records_.size() / RECORDS_PER_STEP;
   MS_LOG(DEBUG) << "start_step: " << start_step << " end_step: " << end_step;
   CHECK_FAIL_RETURN_UNEXPECTED(start_step <= total_steps,
@@ -220,6 +218,14 @@ Status Tracing::Init() {
   return Status::OK();
 }
 
+size_t Tracing::GetNumberSteps() { return ts_.size(); }
+
+void Tracing::Clear() {
+  value_.clear();
+  records_.clear();
+  ts_.clear();
+}
+
 // Constructor
 ProfilingManager::ProfilingManager()
     : profiling_state_(ProfilingState::kProfilingStateUnBegun), tree_(nullptr), autotuning_(false), profiling_(false) {}
@@ -259,7 +265,7 @@ Status ProfilingManager::LaunchMonitor() {
 }
 
 // Profiling node registration
-Status ProfilingManager::RegisterTracingNode(std::shared_ptr<Tracing> node) {
+Status ProfilingManager::RegisterTracingNode(const std::shared_ptr<Tracing> &node) {
   // Check if node with the same name has already been registered.
   auto exist = tracing_nodes_.find(node->Name());
   if (exist != tracing_nodes_.end()) {
@@ -289,7 +295,7 @@ Status ProfilingManager::GetTracingNode(const std::string &name, std::shared_ptr
 }
 
 // Profiling node registration
-Status ProfilingManager::RegisterSamplingNode(std::shared_ptr<Sampling> node) {
+Status ProfilingManager::RegisterSamplingNode(const std::shared_ptr<Sampling> &node) {
   // Check if node with the same name has already been registered.
   auto exist = sampling_nodes_.find(node->Name());
   if (exist != sampling_nodes_.end()) {
@@ -320,10 +326,10 @@ Status ProfilingManager::GetSamplingNode(const std::string &name, std::shared_pt
 
 Status ProfilingManager::SaveProfilingData(const std::string &dir_path, const std::string &rank_id) {
   MS_LOG(INFO) << "Start to save profiling data.";
-  for (auto node : tracing_nodes_) {
+  for (const auto &node : tracing_nodes_) {
     RETURN_IF_NOT_OK(node.second->SaveToFile(dir_path, rank_id));
   }
-  for (auto node : sampling_nodes_) {
+  for (const auto &node : sampling_nodes_) {
     RETURN_IF_NOT_OK(node.second->SaveToFile(dir_path, rank_id));
   }
   MS_LOG(INFO) << "Save profiling data end.";
@@ -332,10 +338,10 @@ Status ProfilingManager::SaveProfilingData(const std::string &dir_path, const st
 
 Status ProfilingManager::ChangeFileMode(const std::string &dir_path, const std::string &rank_id) {
   MS_LOG(INFO) << "Start to change file mode.";
-  for (auto node : tracing_nodes_) {
+  for (const auto &node : tracing_nodes_) {
     RETURN_IF_NOT_OK(node.second->ChangeFileMode(dir_path, rank_id));
   }
-  for (auto node : sampling_nodes_) {
+  for (const auto &node : sampling_nodes_) {
     RETURN_IF_NOT_OK(node.second->ChangeFileMode(dir_path, rank_id));
   }
   MS_LOG(INFO) << "Change file mode end.";
@@ -344,13 +350,13 @@ Status ProfilingManager::ChangeFileMode(const std::string &dir_path, const std::
 
 #ifndef ENABLE_ANDROID
 Status ProfilingManager::GetUserCpuUtilByEpoch(int32_t epoch_num, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetUserCpuUtilByStep(int32_t start_step, int32_t end_step, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(start_ts, end_ts, result);
 }
@@ -363,13 +369,13 @@ Status ProfilingManager::GetUserCpuUtilByTime(uint64_t start_ts, uint64_t end_ts
 }
 
 Status ProfilingManager::GetSysCpuUtilByEpoch(int32_t epoch_num, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetSysCpuUtilByStep(int32_t start_step, int32_t end_step, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(start_ts, end_ts, result);
 }
@@ -382,14 +388,14 @@ Status ProfilingManager::GetSysCpuUtilByTime(uint64_t start_ts, uint64_t end_ts,
 }
 
 Status ProfilingManager::GetUserCpuUtilByEpoch(int32_t op_id, int32_t epoch_num, std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetUserCpuUtilByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                               std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
@@ -403,14 +409,14 @@ Status ProfilingManager::GetUserCpuUtilByTime(int32_t op_id, uint64_t start_ts, 
 }
 
 Status ProfilingManager::GetSysCpuUtilByEpoch(int32_t op_id, int32_t epoch_num, std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetSysCpuUtilByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                              std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
@@ -465,19 +471,19 @@ Status ProfilingManager::TimeToStepInterval(uint64_t start_ts, uint64_t end_ts, 
     return node->StepIntervalForTimeRange(start_ts, end_ts, start_step, end_step);
   } else {
     return {StatusCode::kMDUnexpectedError,
-            "Cannot find appropriate tracing node to convert step range to time interval."};
+            "Cannot find appropriate tracing node to convert time interval to step range."};
   }
 }
 
 Status ProfilingManager::GetConnectorSizeByEpoch(int32_t op_id, int32_t epoch_num, std::vector<int32_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetConnectorSizeByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetConnectorSizeByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                                 std::vector<int32_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetConnectorSizeByTime(op_id, start_ts, end_ts, result);
 }
@@ -491,7 +497,7 @@ Status ProfilingManager::GetConnectorSizeByTime(int32_t op_id, uint64_t start_ts
 }
 
 Status ProfilingManager::GetPipelineTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetPipelineTimeByStep(start_step, end_step, result);
 }
@@ -507,13 +513,13 @@ Status ProfilingManager::GetPipelineTimeByStep(int32_t start_step, int32_t end_s
 }
 
 Status ProfilingManager::GetPipelineTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetPipelineTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetPushTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetPushTimeByStep(start_step, end_step, result);
 }
@@ -529,13 +535,13 @@ Status ProfilingManager::GetPushTimeByStep(int32_t start_step, int32_t end_step,
 }
 
 Status ProfilingManager::GetPushTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetPushTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetBatchTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetBatchTimeByStep(start_step, end_step, result);
 }
@@ -551,13 +557,13 @@ Status ProfilingManager::GetBatchTimeByStep(int32_t start_step, int32_t end_step
 }
 
 Status ProfilingManager::GetBatchTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetBatchTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetConnectorSizeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetConnectorSizeByStep(start_step, end_step, result);
 }
@@ -573,13 +579,13 @@ Status ProfilingManager::GetConnectorSizeByStep(int32_t start_step, int32_t end_
 }
 
 Status ProfilingManager::GetConnectorSizeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetConnectorSizeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetEmptyQueueFrequencyByEpoch(int32_t epoch_num, float_t *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetEmptyQueueFrequencyByStep(start_step, end_step, result);
 }
@@ -595,13 +601,13 @@ Status ProfilingManager::GetEmptyQueueFrequencyByStep(int32_t start_step, int32_
 }
 
 Status ProfilingManager::GetEmptyQueueFrequencyByTime(uint64_t start_ts, uint64_t end_ts, float_t *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetEmptyQueueFrequencyByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetConnectorCapacityByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetConnectorCapacityByStep(start_step, end_step, result);
 }
@@ -618,9 +624,20 @@ Status ProfilingManager::GetConnectorCapacityByStep(int32_t start_step, int32_t 
 }
 
 Status ProfilingManager::GetConnectorCapacityByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetConnectorCapacityByStep(start_step, end_step, result);
+}
+
+Status ProfilingManager::GetNumberOfProfiledSteps(int32_t *steps) {
+  std::shared_ptr<Tracing> node;
+  if (GetTracingNode(kDeviceQueueTracingName, &node).IsOk() ||
+      GetTracingNode(kDatasetIteratorTracingName, &node).IsOk()) {
+    *steps = node->GetNumberSteps();
+    return Status::OK();
+  } else {
+    return {StatusCode::kMDUnexpectedError, "Cannot find appropriate tracing node"};
+  }
 }
 
 void ProfilingManager::RecordEndOfEpoch(uint32_t step_num) {
@@ -633,12 +650,14 @@ void ProfilingManager::RecordEndOfEpoch(uint32_t step_num) {
 }
 
 Status ProfilingManager::Reset() {
-  tracing_nodes_.clear();
-  sampling_nodes_.clear();
+  for (const auto &node : tracing_nodes_) {
+    node.second->Clear();
+  }
+  for (const auto &node : sampling_nodes_) {
+    node.second->Clear();
+  }
   epoch_end_ts_.clear();
   epoch_end_step_.clear();
-  perf_monitor_.reset();
-  tree_ = nullptr;
   profiling_state_ = ProfilingState::kProfilingStateUnBegun;
   autotuning_ = false;
   profiling_ = false;
@@ -653,6 +672,9 @@ Status ProfilingManager::Init(const bool for_autotune) {
   CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateRunning,
                                "Stop MD Profiler before reinitializing it.");
   Reset();
+  tracing_nodes_.clear();
+  sampling_nodes_.clear();
+  tree_ = nullptr;
   CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ == ProfilingState::kProfilingStateUnBegun,
                                "MD Profiler is in an unexpected state.");
   if (for_autotune) {
@@ -668,8 +690,19 @@ Status ProfilingManager::Init(const bool for_autotune) {
 Status ProfilingManager::Start() {
   CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateRunning,
                                "MD ProfilingManager is already running.");
-  CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateFinished,
-                               "MD ProfilingManager is already finished.");
+  if (profiling_state_ == ProfilingState::kProfilingStateFinished) {
+    // This scenario (start, stop, and then start again) only happens in profiling, not autotune.
+    MS_LOG(INFO) << "MD ProfilingManager had already stopped. Resetting...";
+    Reset();
+    for (const auto &node : sampling_nodes_) {
+      RETURN_IF_NOT_OK(node.second->Init());
+    }
+    for (const auto &node : tracing_nodes_) {
+      RETURN_IF_NOT_OK(node.second->Init());
+    }
+    profiling_ = true;
+    MS_LOG(INFO) << "MD profiler is reset successfully for profiling.";
+  }
 
   profiling_state_ = ProfilingState::kProfilingStateRunning;
   for (const auto &node : tracing_nodes_) {

@@ -3,11 +3,12 @@ mindspore.nn.Adagrad
 
 .. py:class:: mindspore.nn.Adagrad(*args, **kwargs)
 
-    Ê¹ÓÃApplyAdagradËã×ÓÊµÏÖAdagradËã·¨¡£
+    ä½¿ç”¨ApplyAdagradç®—å­å®ç°Adagradç®—æ³•ã€‚
 
-    AdagradÓÃÓÚÔÚÏßÑ§Ï°ºÍËæ»úÓÅ»¯¡£
-    Çë²ÎÔÄÂÛÎÄ`Efficient Learning using Forward-Backward Splitting <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_¡£
-    ¹«Ê½ÈçÏÂ£º
+    Adagradç”¨äºåœ¨çº¿å­¦ä¹ å’Œéšæœºä¼˜åŒ–ã€‚
+    è¯·å‚é˜…è®ºæ–‡ `Efficient Learning using Forward-Backward Splitting <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_ã€‚
+
+    å…¬å¼å¦‚ä¸‹ï¼š
 
     .. math::
         \begin{array}{ll} \\
@@ -15,73 +16,71 @@ mindspore.nn.Adagrad
             w_{t+1} = w_{t} - lr*\frac{1}{\sqrt{h_{t+1}}}*g
         \end{array}
 
-    :math:`h` ±íÊ¾Ìİ¶ÈÆ½·½µÄÀÛ»ıºÍ£¬:math:`g` ±íÊ¾ `grads` ¡£
-    :math:`lr` ´ú±í `learning_rate`£¬:math:`w` ´ú±í `params` ¡£
+    :math:`h` è¡¨ç¤ºæ¢¯åº¦å¹³æ–¹çš„ç´¯ç§¯å’Œï¼Œ:math:`g` è¡¨ç¤º `grads` ã€‚
+    :math:`lr` ä»£è¡¨ `learning_rate`ï¼Œ:math:`w` ä»£è¡¨ `params` ã€‚
 
     .. note::
-        ÔÚ²ÎÊıÎ´·Ö×éÊ±£¬ÓÅ»¯Æ÷ÅäÖÃµÄ `weight_decay` Ó¦ÓÃÓÚÃû³Æº¬ÓĞ"beta"»ò"gamma"µÄÍøÂç²ÎÊı£¬Í¨¹ıÍøÂç²ÎÊı·Ö×é¿Éµ÷ÕûÈ¨ÖØË¥¼õ²ßÂÔ¡£·Ö×éÊ±£¬Ã¿×éÍøÂç²ÎÊı¾ù¿ÉÅäÖÃ `weight_decay` £¬ÈôÎ´ÅäÖÃ£¬Ôò¸Ã×éÍøÂç²ÎÊıÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay` ¡£
+        åœ¨å‚æ•°æœªåˆ†ç»„æ—¶ï¼Œä¼˜åŒ–å™¨é…ç½®çš„ `weight_decay` åº”ç”¨äºåç§°å«æœ‰"beta"æˆ–"gamma"çš„ç½‘ç»œå‚æ•°ï¼Œé€šè¿‡ç½‘ç»œå‚æ•°åˆ†ç»„å¯è°ƒæ•´æƒé‡è¡°å‡ç­–ç•¥ã€‚åˆ†ç»„æ—¶ï¼Œæ¯ç»„ç½‘ç»œå‚æ•°å‡å¯é…ç½® `weight_decay` ï¼Œè‹¥æœªé…ç½®ï¼Œåˆ™è¯¥ç»„ç½‘ç»œå‚æ•°ä½¿ç”¨ä¼˜åŒ–å™¨ä¸­é…ç½®çš„ `weight_decay` ã€‚
 
-    **²ÎÊı£º**
+    **å‚æ•°ï¼š**
 
-    - **params** (Union[list[Parameter], list[dict]]) - ±ØĞëÊÇ `Parameter` ×é³ÉµÄÁĞ±í»ò×Öµä×é³ÉµÄÁĞ±í¡£µ±ÁĞ±íÔªËØÊÇ×ÖµäÊ±£¬×ÖµäµÄ¼ü¿ÉÒÔÊÇ"params"¡¢"lr"¡¢"weight_decay"¡¢"grad_centralization"ºÍ"order_params"£º
+    - **params** (Union[list[Parameter], list[dict]]) - å¿…é¡»æ˜¯ `Parameter` ç»„æˆçš„åˆ—è¡¨æˆ–å­—å…¸ç»„æˆçš„åˆ—è¡¨ã€‚å½“åˆ—è¡¨å…ƒç´ æ˜¯å­—å…¸æ—¶ï¼Œå­—å…¸çš„é”®å¯ä»¥æ˜¯"params"ã€"lr"ã€"weight_decay"ã€"grad_centralization"å’Œ"order_params"ï¼š
 
-      - **params** - ±ØÌî¡£µ±Ç°×é±ğµÄÈ¨ÖØ£¬¸ÃÖµ±ØĞëÊÇ `Parameter` ÁĞ±í¡£
-      - **lr** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"lr"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÑ§Ï°ÂÊ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `learning_rate` ×÷ÎªÑ§Ï°ÂÊ¡£
-      - **weight_decay** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"weight_decay"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£Èç¹ûÃ»ÓĞ£¬ÔòÊ¹ÓÃÓÅ»¯Æ÷ÖĞÅäÖÃµÄ `weight_decay` ×÷ÎªÈ¨ÖØË¥¼õÖµ¡£
-      - **grad_centralization** - ¿ÉÑ¡¡£Èç¹û¼üÖĞ´æÔÚ"grad_centralization"£¬ÔòÊ¹ÓÃ¶ÔÓ¦µÄÖµ£¬¸ÃÖµ±ØĞëÎª²¼¶ûÀàĞÍ¡£Èç¹ûÃ»ÓĞ£¬ÔòÈÏÎª `grad_centralization` ÎªFalse¡£¸Ã²ÎÊı½öÊÊÓÃÓÚ¾í»ı²ã¡£
-      - **order_params** - ¿ÉÑ¡¡£¶ÔÓ¦ÖµÊÇÔ¤ÆÚµÄ²ÎÊı¸üĞÂË³Ğò¡£µ±Ê¹ÓÃ²ÎÊı·Ö×é¹¦ÄÜÊ±£¬Í¨³£Ê¹ÓÃ¸ÃÅäÖÃÏî±£³Ö `parameters` µÄË³ĞòÒÔÌáÉıĞÔÄÜ¡£Èç¹û¼üÖĞ´æÔÚ"order_params"£¬Ôò»áºöÂÔ¸Ã×éÅäÖÃÖĞµÄÆäËû¼ü¡£"order_params"ÖĞµÄ²ÎÊı±ØĞëÔÚÄ³Ò»×é `params` ²ÎÊıÖĞ¡£
-    
-    - **accum** (float) - ÀÛ¼ÓÆ÷ :math:`h` µÄ³õÊ¼Öµ£¬±ØĞë´óÓÚµÈÓÚÁã¡£Ä¬ÈÏÖµ£º0.1¡£
-    - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - Ä¬ÈÏÖµ£º0.001¡£
+      .. include:: mindspore.nn.optim_group_param.rst
+      .. include:: mindspore.nn.optim_group_lr.rst
+      .. include:: mindspore.nn.optim_group_weight_decay.rst
+      .. include:: mindspore.nn.optim_group_gc.rst
+      .. include:: mindspore.nn.optim_group_order.rst
 
-       - **float** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£
-       - **int** - ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£±ØĞë´óÓÚµÈÓÚÁã¡£ÕûÊıÀàĞÍ»á±»×ª»»Îª¸¡µãÊı¡£
-       - **Tensor** - ¿ÉÒÔÊÇ±êÁ¿»òÒ»Î¬ÏòÁ¿¡£±êÁ¿ÊÇ¹Ì¶¨µÄÑ§Ï°ÂÊ¡£Ò»Î¬ÏòÁ¿ÊÇ¶¯Ì¬µÄÑ§Ï°ÂÊ£¬µÚi²½½«È¡ÏòÁ¿ÖĞµÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-       - **Iterable** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£µÚi²½½«È¡µü´úÆ÷µÚi¸öÖµ×÷ÎªÑ§Ï°ÂÊ¡£
-       - **LearningRateSchedule** - ¶¯Ì¬µÄÑ§Ï°ÂÊ¡£ÔÚÑµÁ·¹ı³ÌÖĞ£¬ÓÅ»¯Æ÷½«Ê¹ÓÃ²½Êı£¨step£©×÷ÎªÊäÈë£¬µ÷ÓÃ `LearningRateSchedule` ÊµÀıÀ´¼ÆËãµ±Ç°Ñ§Ï°ÂÊ¡£
-    
-    - **update_slots** (bool) - Èç¹ûÎªTrue£¬Ôò¸üĞÂÀÛ¼ÓÆ÷ :math:`h` ¡£Ä¬ÈÏÖµ£ºTrue¡£
-    - **loss_scale** (float) - Ìİ¶ÈËõ·ÅÏµÊı£¬±ØĞë´óÓÚ0¡£Èç¹û`loss_scale`ÊÇÕûÊı£¬Ëü½«±»×ª»»Îª¸¡µãÊı¡£Í¨³£Ê¹ÓÃÄ¬ÈÏÖµ£¬½öµ±ÑµÁ·Ê±Ê¹ÓÃÁË `FixedLossScaleManager` £¬ÇÒ `FixedLossScaleManager` µÄ `drop_overflow_update` ÊôĞÔÅäÖÃÎªFalseÊ±£¬´ËÖµĞèÒªÓë `FixedLossScaleManager` ÖĞµÄ `loss_scale` ÏàÍ¬¡£ÓĞ¹Ø¸ü¶àÏêÏ¸ĞÅÏ¢£¬Çë²ÎÔÄclass£º`mindspore.FixedLossScaleManager` ¡£Ä¬ÈÏÖµ£º1.0¡£
-    - **weight_decay** (Union[float, int]) - Òª³ËÒÔÈ¨ÖØµÄÈ¨ÖØË¥¼õÖµ£¬±ØĞë´óÓÚµÈÓÚ0.0¡£Ä¬ÈÏÖµ£º0.0¡£
+    - **accum** (float) - ç´¯åŠ å™¨ :math:`h` çš„åˆå§‹å€¼ï¼Œå¿…é¡»å¤§äºç­‰äºé›¶ã€‚é»˜è®¤å€¼ï¼š0.1ã€‚
+    - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - é»˜è®¤å€¼ï¼š0.001ã€‚
 
-    **ÊäÈë£º**
+      .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
-    **grads** (tuple[Tensor]) - ÓÅ»¯Æ÷ÖĞ `params` µÄÌİ¶È£¬ĞÎ×´£¨shape£©Óë `params` ÏàÍ¬¡£
+    - **update_slots** (bool) - å¦‚æœä¸ºTrueï¼Œåˆ™æ›´æ–°ç´¯åŠ å™¨ :math:`h` ã€‚é»˜è®¤å€¼ï¼šTrueã€‚
 
-    **Êä³ö£º**
+    .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
-    Tensor[bool]£¬ÖµÎªTrue¡£
+    - **weight_decay** (Union[float, int]) - è¦ä¹˜ä»¥æƒé‡çš„æƒé‡è¡°å‡å€¼ï¼Œå¿…é¡»å¤§äºç­‰äº0.0ã€‚é»˜è®¤å€¼ï¼š0.0ã€‚
 
-    **Òì³££º**
+    **è¾“å…¥ï¼š**
 
-    - **TypeError** - `learning_rate` ²»ÊÇint¡¢float¡¢Tensor¡¢Iterable»ò `LearningRateSchedule` ¡£
-    - **TypeError** - `parameters` µÄÔªËØÊÇ `Parameter` »ò×Öµä¡£
-    - **TypeError** - `accum` »ò `loss_scale` ²»ÊÇfloat¡£
-    - **TypeError** - `update_slots` ²»ÊÇbool¡£
-    - **TypeError** - `weight_decay` ²»ÊÇfloat»òint¡£
-    - **ValueError** - `loss_scale` Ğ¡ÓÚ»òµÈÓÚ0¡£
-    - **ValueError** - `accum` »ò `weight_decay` Ğ¡ÓÚ0¡£
+    - **grads** (tuple[Tensor]) - ä¼˜åŒ–å™¨ä¸­ `params` çš„æ¢¯åº¦ï¼Œå½¢çŠ¶ï¼ˆshapeï¼‰ä¸ `params` ç›¸åŒã€‚
 
-    **Ö§³ÖÆ½Ì¨£º**
+    **è¾“å‡ºï¼š**
+
+    Tensor[bool]ï¼Œå€¼ä¸ºTrueã€‚
+
+    **å¼‚å¸¸ï¼š**
+
+    - **TypeError** - `learning_rate` ä¸æ˜¯intã€floatã€Tensorã€Iterableæˆ– `LearningRateSchedule` ã€‚
+    - **TypeError** - `parameters` çš„å…ƒç´ æ˜¯ `Parameter` æˆ–å­—å…¸ã€‚
+    - **TypeError** - `accum` æˆ– `loss_scale` ä¸æ˜¯floatã€‚
+    - **TypeError** - `update_slots` ä¸æ˜¯boolã€‚
+    - **TypeError** - `weight_decay` ä¸æ˜¯floatæˆ–intã€‚
+    - **ValueError** - `loss_scale` å°äºæˆ–ç­‰äº0ã€‚
+    - **ValueError** - `accum` æˆ– `weight_decay` å°äº0ã€‚
+
+    **æ”¯æŒå¹³å°ï¼š**
 
     ``Ascend``  ``CPU``  ``GPU``
 
-    **ÑùÀı£º**
+    **æ ·ä¾‹ï¼š**
 
     >>> net = Net()
-    >>> #1) ËùÓĞ²ÎÊıÊ¹ÓÃÏàÍ¬µÄÑ§Ï°ÂÊºÍÈ¨ÖØË¥¼õ
+    >>> #1) æ‰€æœ‰å‚æ•°ä½¿ç”¨ç›¸åŒçš„å­¦ä¹ ç‡å’Œæƒé‡è¡°å‡
     >>> optim = nn.Adagrad(params=net.trainable_params())
     >>>
-    >>> #2) Ê¹ÓÃ²ÎÊı×é²¢ÉèÖÃ²»Í¬µÄÖµ
+    >>> #2) ä½¿ç”¨å‚æ•°ç»„å¹¶è®¾ç½®ä¸åŒçš„å€¼
     >>> conv_params = list(filter(lambda x: 'conv' in x.name, net.trainable_params()))
     >>> no_conv_params = list(filter(lambda x: 'conv' not in x.name, net.trainable_params()))
     >>> group_params = [{'params': conv_params, 'weight_decay': 0.01, 'grad_centralization':True},
     ...                 {'params': no_conv_params, 'lr': 0.01},
     ...                 {'order_params': net.trainable_params()}]
     >>> optim = nn.Adagrad(group_params, learning_rate=0.1, weight_decay=0.0)
-    >>> # conv_params²ÎÊı×é½«Ê¹ÓÃÓÅ»¯Æ÷ÖĞµÄÑ§Ï°ÂÊ0.1¡¢¸Ã×éµÄÈ¨ÖØË¥¼õ0.01¡¢¸Ã×éµÄÌİ¶ÈÖĞĞÄ»¯ÅäÖÃTrue¡£
-    >>> # no_conv_params²ÎÊı×é½«Ê¹ÓÃ¸Ã×éµÄÑ§Ï°ÂÊ0.01¡¢ÓÅ»¯Æ÷ÖĞµÄÈ¨ÖØË¥¼õ0.0¡¢Ìİ¶ÈÖĞĞÄ»¯Ê¹ÓÃÄ¬ÈÏÖµFalse¡£
-    >>> # ÓÅ»¯Æ÷°´ÕÕ"order_params"ÅäÖÃµÄ²ÎÊıË³Ğò¸üĞÂ²ÎÊı¡£
+    >>> # conv_paramså‚æ•°ç»„å°†ä½¿ç”¨ä¼˜åŒ–å™¨ä¸­çš„å­¦ä¹ ç‡0.1ã€è¯¥ç»„çš„æƒé‡è¡°å‡0.01ã€è¯¥ç»„çš„æ¢¯åº¦ä¸­å¿ƒåŒ–é…ç½®Trueã€‚
+    >>> # no_conv_paramså‚æ•°ç»„å°†ä½¿ç”¨è¯¥ç»„çš„å­¦ä¹ ç‡0.01ã€ä¼˜åŒ–å™¨ä¸­çš„æƒé‡è¡°å‡0.0ã€æ¢¯åº¦ä¸­å¿ƒåŒ–ä½¿ç”¨é»˜è®¤å€¼Falseã€‚
+    >>> # ä¼˜åŒ–å™¨æŒ‰ç…§"order_params"é…ç½®çš„å‚æ•°é¡ºåºæ›´æ–°å‚æ•°ã€‚
     >>>
     >>> loss = nn.SoftmaxCrossEntropyWithLogits()
     >>> model = Model(net, loss_fn=loss, optimizer=optim)

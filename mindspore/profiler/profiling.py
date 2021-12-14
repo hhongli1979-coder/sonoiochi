@@ -20,7 +20,7 @@ import json
 from enum import Enum
 
 from mindspore import log as logger, context
-from mindspore.communication.management import GlobalComm, release, get_rank, get_group_size
+from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
@@ -79,6 +79,8 @@ class Profiler:
         profile_communication (bool): Whether to collect communication performance data in a multi devices training,
             collect when True. Default is False. Setting this parameter has no effect during single device training.
         profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.
+        start_profile (bool): The start_profile parameter controls whether to enable or disable performance data
+            collection based on conditions. The default value is True.
 
     Examples:
         >>> import numpy as np
@@ -141,6 +143,7 @@ class Profiler:
         self._get_output_path(kwargs)
         self._profile_communication = False
         self._has_started = False
+        self._has_started_twice = False
         self.start_profile = True
 
         # Setup and start MindData Profiling
@@ -201,6 +204,9 @@ class Profiler:
         profile_memory = "off"
         if self._profile_memory:
             profile_memory = "on"
+        profiler_communication = "off"
+        if self._profile_communication:
+            profiler_communication = "on"
 
         fp_point = os.environ.get("PROFILING_FP_START", "")
         bp_point = os.environ.get("PROFILING_BP_END", "")
@@ -213,7 +219,8 @@ class Profiler:
             "task_trace": "on",
             "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
-            "profile_memory": profile_memory
+            "profile_memory": profile_memory,
+            "hccl": profiler_communication
         }
 
         return profiling_options
@@ -242,8 +249,8 @@ class Profiler:
             hccl_option = {"output": self._output_path, "task_trace": "on"}
             os.environ['PROFILING_OPTIONS'] = json.dumps(hccl_option)
             if not self.start_profile:
-                raise TypeError("The parameter profile_communication can not be True if want to start profiler in the "
-                                "process of training.")
+                raise RuntimeError("The parameter profile_communication can not be True while starting profiler in the "
+                                   "process of training.")
         self._profile_memory = kwargs.pop("profile_memory", False)
         if not isinstance(self._profile_memory, bool):
             raise TypeError("The parameter profile_memory must be bool")
@@ -281,8 +288,6 @@ class Profiler:
 
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
-
-        release()
 
         if self._has_started:
             self.stop()
@@ -399,14 +404,49 @@ class Profiler:
         flops_parser.execute()
 
     def start(self):
-        """Used for Ascend, start profiling."""
+        """
+        Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has already started.
+            RuntimeError: If MD profiling has stopped, repeated start action is not supported.
+            RuntimeError: If the start_profile value is set to False.
+
+        Examples:
+             >>> class StopAtStep(Callback):
+             >>>     def __init__(self, start_step, stop_step):
+             ...         super(StopAtStep, self).__init__()
+             ...         self.start_step = start_step
+             ...         self.stop_step = stop_step
+             ...         self.profiler = Profiler(start_profile=False)
+             ...
+             >>>     def step_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.start_step:
+             ...             self.profiler.start()
+             ...
+             >>>     def step_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.stop_step:
+             ...             self.profiler.stop()
+             ...
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
+        """
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
 
         if not self._has_started:
-            self._has_started = True
+            if not self._has_started_twice:
+                self._has_started = True
+                self._has_started_twice = True
+            else:
+                raise RuntimeError("MD Profiling has finished, repeated start and stop actions are not supported.")
         else:
-            raise RuntimeError("The profiler has already started.")
+            raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
+                               "is set to False.")
 
         self._md_profiler.start()
         self._cpu_profiler.step_profiling_enable(True)
@@ -417,11 +457,39 @@ class Profiler:
             self._ascend_profiler.start()
 
     def stop(self):
-        """Used for Ascend, stop profiling."""
+        """
+        Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has not started, this function is disabled.
+
+        Examples:
+             >>> class StopAtEpoch(Callback):
+             >>>     def init(self, start_epoch, stop_epoch):
+             ...         super(StopAtStep, self).init()
+             ...         self.start_epoch = start_epoch
+             ...         self.stop_epoch = stop_epoch
+             ...         self.profiler = Profiler(start_profile=False)
+             ...
+             >>>     def epoch_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if step_num == self.start_epoch:
+             ...             self.profiler.start()
+             ...
+             >>>     def epoch_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if epoch_num == self.stop_epoch:
+             ...             self.profiler.stop()
+             ...
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
+        """
         if self._has_started:
             self._has_started = False
         else:
-            raise RuntimeError("The profiler has not start, so can not stop.")
+            raise RuntimeError("The profiler has not started, so can not stop.")
 
         self._md_profiler.stop()
         self._md_profiler.save(self._output_path)

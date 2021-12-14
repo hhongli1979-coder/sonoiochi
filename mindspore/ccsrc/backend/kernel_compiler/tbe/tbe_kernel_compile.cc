@@ -213,28 +213,30 @@ std::string GetParaDebugPath() {
 }
 
 std::string GetTbePath() {
-  auto save_path = common::GetEnv(kTBE_IMPL_PATH);
+  auto tbe_path = common::GetEnv(kTBE_IMPL_PATH);
   char real_path[PATH_MAX] = {0};
-  if (!save_path.empty()) {
-    if (realpath(save_path.c_str(), real_path)) {
-      save_path = real_path;
+  if (!tbe_path.empty()) {
+    if (realpath(tbe_path.c_str(), real_path)) {
+      tbe_path = real_path;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTBE_IMPL_PATH << "', the path is " << save_path
+      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTBE_IMPL_PATH << "', the path is " << tbe_path
                         << ". Please check (1) whether the path exists, (2) whether the path has the access "
                            "permission, (3) whether the path is too long. ";
     }
   } else {
     if (realpath(kDefPath, real_path)) {
-      save_path = real_path;
+      tbe_path = real_path;
     } else if (realpath(kBkPath, real_path)) {
-      save_path = real_path;
+      tbe_path = real_path;
     } else {
       MS_LOG(WARNING) << "Invalid path is [" << kDefPath << "] or [" << kBkPath << "]. "
                       << "Please check (1) whether the path exists, (2) whether the path has the access "
                       << "permission, (3) whether the path is too long. ";
+      // unknown TBE_IMPL_PATH
+      tbe_path = "";
     }
   }
-  return save_path;
+  return tbe_path;
 }
 
 std::vector<std::string> GetTuneOpsList(const std::string &d) {
@@ -296,8 +298,8 @@ void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, T
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
     auto json_name = GetJsonValue<std::string>(query_result, kFusionOpName);
-    auto target_job_id = query_result.at(kJobId);
-    auto status = query_result.at(kStatus);
+    auto target_job_id = GetJsonValue<int>(query_result, kJobId);
+    auto status = GetJsonValue<std::string>(query_result, kStatus);
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(query_result, kProcessInfo);
     auto message = FilterExceptionMessage(all_logs);
     // save job status and exception message
@@ -352,8 +354,8 @@ void TbeKernelCompileManager::JsonAssemble(const std::string &job_type, const nl
     (*dst_json)[kJobContent] = job_info;
   } else if (job_type == kQuery) {
     nlohmann::json content;
-    content[kSourceId] = src_json[kSourceId];
-    content[kJobId] = src_json[kJobId];
+    content[kSourceId] = GetJsonValue<int>(src_json, kSourceId);
+    content[kJobId] = GetJsonValue<int>(src_json, kJobId);
     (*dst_json)[kJobContent] = content;
   } else {
     (*dst_json)[kJobContent] = src_json;
@@ -436,7 +438,8 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
   std::vector<size_t> input_size_list;
   std::vector<size_t> output_size_list;
   if (!output_nodes.empty()) {
-    (void)TbeKernelBuild::GetIOSize(json[kOpList], output_nodes, &input_size_list, &output_size_list);
+    (void)TbeKernelBuild::GetIOSize(GetJsonValue<nlohmann::json>(json, kOpList), output_nodes, &input_size_list,
+                                    &output_size_list);
   } else {
     (void)TbeKernelBuild::GetIOSize(json, &input_size_list, &output_size_list);
   }

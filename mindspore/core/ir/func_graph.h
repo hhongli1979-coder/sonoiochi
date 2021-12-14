@@ -153,7 +153,7 @@ class FuncGraphBase : public Value {
   MS_DECLARE_PARENT(FuncGraphBase, Value);
 };
 
-class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfoHolder {
+class FuncGraph : public deprecated::api::FuncGraph, public FuncGraphBase, public EffectInfoHolder {
  public:
   using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
 
@@ -215,8 +215,6 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   void SetDefaultValues(const std::vector<std::string> &name_list, const std::vector<AnfNodePtr> &value_list);
   void ClearDefaultValues();
   size_t GetDefaultValueCount();
-  std::map<std::string, ValuePtr> UpdateHyperParams(
-    const std::unordered_map<std::string, tensor::TensorPtr> &params_init);
   std::map<std::string, AnfNodePtr> &parameter_default_value() { return parameter_default_value_; }
   void set_has_vararg(bool has_) { has_vararg_ = has_; }
   bool has_vararg() const { return has_vararg_; }
@@ -265,7 +263,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   FuncGraphManagerPtr manager() const { return manager_.lock(); }
   void set_manager(const FuncGraphManagerPtr &m) { manager_ = std::weak_ptr<FuncGraphManager>(m); }
 
-  api::FuncGraphManagerPtr get_manager() const final { return manager_.lock(); }
+  deprecated::api::FuncGraphManagerPtr get_manager() const final { return manager_.lock(); }
 
   std::string ToString() const override;
   GraphDebugInfoPtr debug_info();
