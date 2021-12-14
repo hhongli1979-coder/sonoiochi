@@ -270,6 +270,7 @@ inline const PrimitivePtr kPrimSpaceToBatch = std::make_shared<Primitive>("Space
 inline const PrimitivePtr kPrimScatterNd = std::make_shared<Primitive>("ScatterNd");
 inline const PrimitivePtr kPrimScatterNdUpdate = std::make_shared<Primitive>("ScatterNdUpdate");
 inline const PrimitivePtr kPrimScatterNonAliasingAdd = std::make_shared<Primitive>("ScatterNonAliasingAdd");
+inline const PrimitivePtr kPrimScatterNdMin = std::make_shared<Primitive>("ScatterNdMin");
 inline const PrimitivePtr kPrimConstantOfShape = std::make_shared<Primitive>("ConstantOfShape");
 inline const PrimitivePtr kPrimSquaredDifference = std::make_shared<Primitive>("SquaredDifference");
 inline const PrimitivePtr kPrimReverseV2 = std::make_shared<Primitive>("ReverseV2");

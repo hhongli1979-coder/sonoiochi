@@ -4300,6 +4300,71 @@ class ScatterMin(_ScatterOp):
     """
 
 
+class ScatterNdMin(_ScatterNdOp):
+    r"""
+    Updates tensor values by using input indices and value through the minimum operation.
+
+    Using given values to update tensor value through the minimum operation, along with the input indices.
+
+    `input_x` has rank P and `indices` has rank Q where `Q >= 2`.
+
+    `indices` has shape :math:`(i_0, i_1, ..., i_{Q-2}, N)` where `N <= P`.
+
+    The last dimension of `indices` (with length `N` ) indicates slices along the `N` th dimension of `input_x`.
+
+    `updates` is a tensor of rank `Q-1+P-N`. Its shape is:
+    :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
+
+    Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    the relatively highest priority data type. Notice that type Parameter will not be converted.
+
+    Args:
+        use_locking (bool): Whether protect the assignment by a lock. Default: True.
+
+    Inputs:
+        - **input_x** (Parameter) - The target tensor, with data type of Parameter.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        - **indices** (Tensor) - The index of input tensor, with int32 data type.
+        - **updates** (Tensor) - The tensor to be updated to the input tensor, has the same type as input.
+          The shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+
+    Outputs:
+        Parameter, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `input_x` is not a Parameter.
+        TypeError: If 'indices' is not a Tensor.
+        TypeError: If `updates` is not a Tensor.
+        TypeError: If dtype of `input_x` or `indices` or `updates` is not supported.
+        ValueError: If N<2.
+        ValueError: If length of indices is not equal to length of updates.
+        ValueError: If rank of updates is not equal to Q-1+P-N.
+        RuntimeError: If the shape of `updates` is illegal.
+        RuntimeError: If the data type of input_x and updates conversion of Parameter
+                      is required when data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
+        >>> input_x = mindspore.Parameter(Tensor(np_x, mindspore.float32), name="x")
+        >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
+        >>> updates = Tensor(np.array([-2.1, 2.2]), mindspore.float32)
+        >>> op = ops.ScatterNdMin()
+        >>> output = op(input_x, indices, updates)
+        >>> print(output)
+        [[-2.1   0.3   3.6]
+         [0.4  0.5  -3.2]]
+    """
+
+    @prim_attr_register
+    def __init__(self, use_locking=True):
+        """Initialize ScatterNdMin"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+
 class ScatterAdd(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the addition operation.
