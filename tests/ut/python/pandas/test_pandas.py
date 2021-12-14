@@ -259,6 +259,14 @@ def test_select():
     TESTUTIL.compare(test_select_all_but_one)
     TESTUTIL.compare(test_select_numpy)
 
+def test_sort_values():
+
+    def test_sort_values(df):
+        df = df.sort_values(by='1')
+        return df
+
+    TESTUTIL.compare(test_sort_values, create_fn=TESTUTIL.create_df_range)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()

@@ -549,3 +549,8 @@ class DataFrame(object):
         output_dataframe = self.loc[key, :]
         return output_dataframe
 
+    def sort_values(self, by, axis=0, ascending=True, inplace=False, kind='quicksort', na_position='last', ignore_index=False, key=None):
+        if inplace is not False:
+            raise NotImplementedError("sort_values() doesn't support inplace=True yet.")
+        sorted_dataframe = qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
+        return sorted_dataframe
