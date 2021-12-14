@@ -47,10 +47,11 @@ class Net : public Node {
   void PushOp(Node *n) { ops_.push_back(n); }
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
+  std::set<Node *> FindLearnable() override;
   ExportSession *session() { return session_; }
   std::vector<Node *> Sort();
-  std::vector<Param *> params() {return params_;}
-  int BuildGrad();
+  int BuildGrad(Node *optimizer);
+  int BuildGrad(Node *optimizer, std::set<Node *> learnable);
   mindspore::schema::MetaGraphT *MakeMs();
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   std::vector<EXPR *> add(const std::vector<EXPR *> &input) {
@@ -64,7 +65,6 @@ class Net : public Node {
 
  private:
   std::vector<Node *> ops_;
-  std::vector<Param *> params_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression

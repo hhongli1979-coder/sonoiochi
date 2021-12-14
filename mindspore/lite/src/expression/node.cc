@@ -22,8 +22,12 @@ namespace mindspore {
 namespace lite {
 
 std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
-  for (std::size_t i = 0; i < inputs.size(); i++) {
-    expr_.set_params(i, inputs[i]);
+  if (inputs.size() >= expr_.params().size()) {
+    expr_.set_params(inputs);
+  } else {
+    for (std::size_t i = 0; i < inputs.size(); i++) {
+      expr_.set_params(i, inputs[i]);
+    }
   }
   expr_.set_node(this);
   std::vector<EXPR *> res = {&expr_};
@@ -35,12 +39,13 @@ std::vector<EXPR *> Node::construct(const std::initializer_list<EXPR *> &inputs)
   return construct(v);
 }
 
-void Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
+Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
   auto weights = NN::Input(dims);
   weights->set_name(Node::name() + "/" + name);
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
   weights->data()->SetSize(size);
   expr()->set_params(index, weights->expr());
+  return weights;
 }
 
 void Node::RenameOps(std::string name) {

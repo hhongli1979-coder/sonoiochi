@@ -43,6 +43,7 @@ class EXPR {
   bool visited = false;
   void set_params(std::vector<EXPR *> params) { params_ = params; }
   void set_params(int idx, EXPR *expr) { params_[idx] = expr; }
+  void add_params(EXPR *e) {params_.push_back(e);}
   std::vector<EXPR *> params() { return params_; }
   void SetSize(int n) {params_.resize(n);}
 

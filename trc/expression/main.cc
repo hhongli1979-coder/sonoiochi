@@ -9,7 +9,7 @@ std::vector<EXPR *> ForwardExpression(Net *net, std::vector<EXPR *> input) {
 
 std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   auto loss_fn = NN::SoftmaxCrossEntropy();
-  auto optimizer = NN::Adam(net->params(), 0.2);
+  auto optimizer = NN::Adam(0.2);
   auto netTrain = net->TrainNet(optimizer, loss_fn, inputs);
   return netTrain;
 }
@@ -44,7 +44,9 @@ int main(int argc, char *argv[]) {
     auto netloss = new NetWithLoss(argv[1]);
     auto x = (*netloss)({input, label});
     // netloss->PrintDot();
-    netloss->BuildGrad();
+    auto optimizer = NN::Adam(0.2); 
+    // netloss->BuildGrad(optimizer);
+    netloss->BuildGrad(optimizer,netloss->small_->FindLearnable());
     netloss->PrintDot(); 
     delete netloss;
   }

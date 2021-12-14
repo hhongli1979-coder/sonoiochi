@@ -58,13 +58,15 @@ void ConvM::CreateWeight() {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
   std::vector<int> dims = {conv_param->output_channel_, conv_param->input_channel_, conv_param->kernel_h_,
                            conv_param->kernel_w_};
-  Node::CreateWeights(1, dims, "weights");
+  auto node =  Node::CreateWeights(1, dims, "weights");
+  AddLearn(node);
 }
 
 void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {
   auto tensor = value_tensors.at(0);
   auto data = value_tensors.at(0)->data();
   auto weights = input(1)->node();
+ 
   weights->set_name(tensor->name()->str());
   auto weight_data = weights->data();
   weight_data->Copy(data->data(), data->size());
@@ -82,7 +84,7 @@ EXPR *ConvM::Grad(int index, EXPR *yt) {
     case 1:
       node->set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
       node->set_name(name() + "/filterGrad");
-      node->expr()->set_params({yt, expr()});
+      node->expr()->set_params({yt, input(0)});
       break;
   }
   return node->expr();
@@ -106,7 +108,8 @@ DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
 void DenseM::CreateWeights() {
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   std::vector<int> dims = {param->row_, param->col_};
-  Node::CreateWeights(1, dims, "weights");
+  auto node = Node::CreateWeights(1, dims, "weights");
+  AddLearn(node);
 }
 
 EXPR *DenseM::Grad(int index, EXPR *yt) {
@@ -129,6 +132,8 @@ EXPR *DenseM::Grad(int index, EXPR *yt) {
   }
   return node->expr();
 }
+
+
 
 namespace NN {
 Node *Input(const std::vector<int> dims) {
@@ -160,8 +165,11 @@ Node *SoftmaxCrossEntropy() {
   auto s = new SoftmaxCrossEntropyM();
   return s;
 }
-// TODO
-Node *Adam(std::vector<Param *> param, float lr) { return nullptr; }
+
+Node *Adam(float lr) { 
+  auto a = new AdamM(lr);
+  return a;
+ }
 
 };  // namespace NN
 

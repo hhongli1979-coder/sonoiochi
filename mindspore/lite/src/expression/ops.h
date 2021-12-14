@@ -138,6 +138,19 @@ class AddM : public Node {
   }
 };
 
+class AdamM: public Node {
+  public:
+  AdamM(float lr) : lr_(lr) {
+    expr_.SetSize(1);
+    set_primitive(schema::PrimitiveType_Adam);
+    set_name("Adam");
+  }
+  private:
+  float lr_;  
+};
+
+
+
 namespace NN {
 Node *Conv(const ConvConfig &cfg);
 Node *Relu();
@@ -145,7 +158,7 @@ Node *Dense(int in, int out, bool has_bias = false);
 Node *Input(const std::vector<int> dims);
 Node *Add();
 Node *SoftmaxCrossEntropy();
-Node *Adam(std::vector<Param *> params, float lr);
+Node *Adam(float lr);
 };  // namespace NN
 
 }  // namespace lite

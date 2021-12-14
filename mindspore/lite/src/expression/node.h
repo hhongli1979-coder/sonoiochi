@@ -35,6 +35,8 @@ class Node {
   Node(const std::string name) : opParam_(nullptr,free), name_(name) {expr_.set_node(this);}
   virtual ~Node();
   Node(): Node("") {}
+  Node(Node &node) = default;
+  Node(Node *node): Node(*node) {}
   EXPR *create(std::string name) {
     expr_.set_node(this);
     name_ = name;
@@ -67,14 +69,18 @@ class Node {
   EXPR *expr() { return &expr_; }
   std::vector<EXPR *> inputs() { return expr_.params(); }
   EXPR *input(int idx) {return expr_.params().at(idx);}
-  void CreateWeights(int index, std::vector<int> dims ,std::string name);
+  Node *CreateWeights(int index, std::vector<int> dims ,std::string name);
   virtual EXPR *Grad(int index, EXPR *expr) {return expr;}
   Param *data() {return &data_;}
+  void AddLearn(Node *node) {learnable_.insert(node);}
+  bool IsLearn(Node *node) {return learnable_.find(node) != learnable_.end();}
+  virtual std::set<Node *> FindLearnable() {return learnable_;}
  protected:
   std::shared_ptr<OpParameter> opParam_;
   EXPR expr_;
  private:
   Param data_;
+  std::set<Node *> learnable_;
   std::string name_;
   schema::PrimitiveType primitive_;
   

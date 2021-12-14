@@ -76,8 +76,23 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   return res;
 }
 
-int Net::BuildGrad() {
+std::set<Node *> Net::FindLearnable() {
+  std::set<Node *> res;
+  for (auto &node : ops_) {
+    res.merge(node->FindLearnable());
+  }
+ return res;
+}
+
+int Net::BuildGrad(Node *optimizer) {
+  auto learn = FindLearnable();
+  return BuildGrad(optimizer, learn);
+}
+
+
+int Net::BuildGrad(Node *optimizer,std::set<Node *> learn) {
   auto NetOrder = Sort();
+  int id = 1;
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   std::map<EXPR *, int> ref_count;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
@@ -101,18 +116,15 @@ int Net::BuildGrad() {
     for (size_t i = 0; i < node->inputs().size(); i++) {
       auto inGrad = node->Grad(i, yt);
       auto input = node->input(i);
+      if (learn.find(input->node()) != learn.end()) {
+          auto opt = new Node(optimizer);
+          opt->set_name(name()+ "/" + opt->name() + "_" +std::to_string(id));
+          auto optout = (*opt)({inGrad,input});
+          output_.push_back(optout[0]);
+          id++;
+      }
       auto link = std::make_pair(input, node->expr());
       backprop[link] = inGrad;
-      ref_count[inGrad] = 0;
-      for (auto &in : inGrad->params()) {
-        ref_count[in]++;
-      }
-    }
-  }
-  // find leafs
-  for (auto &ref : ref_count) {
-    if (ref.second == 0) {
-      output_.push_back(ref.first);
     }
   }
   return RET_OK;

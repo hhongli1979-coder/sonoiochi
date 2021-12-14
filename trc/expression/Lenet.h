@@ -96,8 +96,8 @@ class NetWithLoss: public Net {
     x = (*loss_)({x[0], label});
     return x;
 }
+  Net *small_;
 private:
    Node *loss_;
-   Net *net_;
-   Net *small_;
+   Net *net_; 
 };
