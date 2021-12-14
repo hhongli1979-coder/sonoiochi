@@ -6876,3 +6876,4 @@ class AffineGrid(Primitive):
         """Initialize Logspace."""
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])
+        self.set_const_input_indexes([1])
