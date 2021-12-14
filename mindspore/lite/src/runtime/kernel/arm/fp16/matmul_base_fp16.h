@@ -51,10 +51,11 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
   void ResizeParameter();
   int InitBufferA();
   int InitBufferB();
-  void InitMatrixA(const void *src_ptr);
-  void InitMatrixB(const void *src_ptr, TypeId data_type);
+  int InitMatrixA(const void *src_ptr);
+  int InitMatrixB(const void *src_ptr, TypeId data_type);
   void FreeResizeBufA();
   void FreeResizeBufB();
+  void FreeBiasBuf();
 
  protected:
   MatMulParameter *params_ = nullptr;
@@ -75,6 +76,8 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
   float16_t *batch_a_ptr_ = nullptr;
   float16_t *batch_b_ptr_ = nullptr;
   float16_t *batch_c_ptr_ = nullptr;
+  int matrix_a_pack_size_ = -1;
+  int matrix_b_pack_size_ = -1;
 };
 }  // namespace mindspore::kernel
 
