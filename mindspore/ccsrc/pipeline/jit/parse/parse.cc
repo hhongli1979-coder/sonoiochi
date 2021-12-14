@@ -433,6 +433,53 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   }
 }
 
+std::string Parser::GetSymbolName(const AnfNodePtr &call_node) {
+  std::string name = "";
+  auto cnode = call_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto inputs = cnode->inputs();
+  auto prim = inputs[0];
+  if (prim->isa<CNode>() && IsValueNode<Primitive>(prim->cast<CNodePtr>()->input(0))) {
+    auto prim_node = prim->cast<CNodePtr>();
+    const size_t symbol_index = 2;
+    if (prim_node->inputs().size() > symbol_index) {
+      auto symbol_input = prim_node->input(symbol_index);
+      auto symbol = GetValueNode<SymbolPtr>(symbol_input);
+      if (symbol) {
+        return symbol->name();
+      }
+    }
+  }
+  return name;
+}
+
+bool Parser::ExistExternalInterpretInput(const AnfNodePtr &call_node) {
+  auto cnode = call_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto inputs = cnode->inputs();
+  for (auto &input : inputs) {
+    // Exist external interpret input
+    if (IsPrimitiveCNode(input, prim::kPrimPyInterpret) && !input->interpret_internal_type()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+AnfNodePtr Parser::HandleExprInterpret(const FunctionBlockPtr &block, AnfNodePtr call_node, const py::object &node) {
+  if (!call_node->isa<CNode>()) {
+    return call_node;
+  }
+  static const std::set<std::string> expr_interpret_names{"print"};
+  std::string name = GetSymbolName(call_node);
+  bool is_interpret = (expr_interpret_names.find(name) != expr_interpret_names.end());
+  if (is_interpret && ExistExternalInterpretInput(call_node)) {
+    call_node->set_interpret(true);
+    call_node = HandleInterpret(block, call_node, node);
+  }
+  return call_node;
+}
+
 // Process the expr statement and expand it
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Expr";
@@ -458,6 +505,8 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     py::object value_object = expand_info[1];
     // Make a Expr CNode.
     AnfNodePtr call_node = ParseExprNode(block, value_object);
+    // If exist interpret node in call_node
+    call_node = HandleExprInterpret(block, call_node, value_object);
     if (py::len(expand_info) == 2) {
       // Expression that not assigned to any variable.
       // This is usually a call with side effects.

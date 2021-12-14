@@ -545,9 +545,6 @@ def eval_script(exp_str, params):
         logger.error(error_info)
         raise e
 
-    # Check the result of eval.
-    if obj is None:
-        raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
     # Convert set to tuple.
     if isinstance(obj, set):
         obj = tuple(obj)
