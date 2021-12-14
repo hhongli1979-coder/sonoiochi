@@ -354,6 +354,8 @@ class QueryCompiler:
 
     @classmethod
     def indexing(cls, indexer, row_ids, col_ids):
+        if row_ids is None and col_ids is None:
+            return mpd.DataFrame(None)
         frame = indexer._backend_frame.mask(rows_index=row_ids, columns_index=col_ids)
         return mpd.DataFrame(frame)
 

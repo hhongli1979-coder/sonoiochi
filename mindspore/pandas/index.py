@@ -139,7 +139,6 @@ class _Loc(_BaseIndex):
             ids = axis.slice_indexer(
                 index.start, index.stop, index.step
             )
-            # FIXME: Reuse line 220-228 might be better
             ids = list(range(ids.stop))[ids]
         elif index is None:
             return index
@@ -148,7 +147,7 @@ class _Loc(_BaseIndex):
             if is_scalar(index):
                 index = np.array([index], dtype=axis.dtype)
             index = np.array(index, dtype=axis.dtype)
-            ids = axis.get_indexer_for(index)
+            ids = list(axis.get_indexer_for(index))
 
         return ids
 
@@ -212,26 +211,21 @@ class _ILoc(_BaseIndex):
         Returns:
             Np.array, the iloc index ids.
         """
-        axis = self._get_qc_axis(axis)
+        axis_index = self._get_qc_axis(axis)
+        axis_len = len(axis_index)
 
         if self._is_boolean_array(index):
             # If the index is boolean array, Get all the ids with True labels
             ids = [x for x, val in enumerate(index) if val]
         elif isinstance(index, slice):
             # If the index is a slice, get all the index ids for the slice
-            start = index.start if index.start >= 0 else index.start + len(axis)
-            end = index.stop if index.stop > 0 else index.stop + len(axis)
-            step = index.step if index.step is not None else 1
-            ids = []
-            while start < end:
-                ids.append(start)
-                start += step
+            ids = list(range(axis_len))[index]
         elif index is None:
             return index
         else:
             # If the index is scalar or array of integers, return the integer list
             if is_scalar(index):
-                index = np.array([index], dtype=axis.dtype)
+                index = np.array([index], dtype=axis_index.dtype)
             ids = list(index)
 
         return ids
