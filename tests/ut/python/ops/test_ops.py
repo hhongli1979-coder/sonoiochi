@@ -500,6 +500,19 @@ class ScatterNdAdd(nn.Cell):
         return out
 
 
+class ScatterNdMax(nn.Cell):
+    """ScatterNdMax net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32):
+        super(ScatterNdMax, self).__init__()
+        self.scatter_nd_max = P.ScatterNdMax()
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_nd_max(self.ref, indices, updates)
+        return out
+
+
 class ScatterSub(nn.Cell):
     """ScatterSub net definition"""
 
@@ -2868,6 +2881,11 @@ test_case_other_ops = [
         'skip': ['backward']}),
     ('ScatterNdSub', {
         'block': ScatterNdAdd((8,)),
+        'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterNdMax', {
+        'block': ScatterNdMax((8,)),
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
                         Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
         'skip': ['backward']}),

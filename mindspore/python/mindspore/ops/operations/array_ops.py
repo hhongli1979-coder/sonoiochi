@@ -4909,6 +4909,98 @@ class ScatterNdSub(_ScatterNdOp):
     """
 
 
+class ScatterNdMax(Primitive):
+    r"""
+    Computes element-wise maximum.
+
+    Using given values to update tensor value through the maximum operation, along with the input indices.
+
+    `input_x` has rank P and `indices` has rank Q where `Q >= 2`.
+
+    `indices` has shape :math:`(i_0, i_1, ..., i_{Q-2}, N)` where `N <= P`.
+
+    The last dimension of `indices` (with length `N` ) indicates slices along the `N` th dimension of `input_x`.
+
+    `updates` is a tensor of rank `Q-1+P-N`. Its shape is:
+    :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
+
+    Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Args:
+        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+
+    Inputs:
+        - **input_x** (Parameter) - The target tensor, with data type of Parameter.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        - **indices** (Tensor) - The index to do max operation whose data type must be mindspore.int32.
+          The rank of indices must be at least 2 and `indices_shape[-1] <= len(shape)`.
+        - **updates** (Tensor) - The tensor doing the max operation with `input_x`,
+          the data type is same as `input_x`, the shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+
+    Outputs:
+        Tensor, the updated `input_x`, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+            If dtype of `indices` is not an int32.
+        ValueError: If the rank of `input_x` is less than 1.
+            If the rank of `indices` is less than 2.
+            If the last dim of `indices` is greater than the rank of `input_x`.
+        ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
+                      is required when data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
+        >>> indices = Tensor(np.array([[2], [4], [1], [7]]), mindspore.int32)
+        >>> updates = Tensor(np.array([6, 7, 8, 9]), mindspore.float32)
+        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> output = scatter_nd_max(input_x, indices, updates)
+        >>> print(output)
+        [1. 8. 6. 4. 7. 6. 7. 9.]
+        >>> input_x = Parameter(Tensor(np.ones((4, 4, 4))*4, mindspore.int8))
+        >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
+        >>> updates = Tensor(np.array([[[1, 2, 3, 4], [5, 6, 7, 8], [8, 7, 6, 5], [4, 3, 2, 1]],
+        ...                            [[-1, -2, -3, -4], [5, 6, 7, 8], [10, 9, 8, 7], [6, 5, 4, 3]]]), mindspore.int8)
+        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> output = scatter_nd_max(input_x, indices, updates)
+        >>> print(output)
+        [[[ 4  4  4  4]
+          [ 5  6  7  8]
+          [ 8  7  6  5]
+          [ 4  4  4  4]]
+         [[ 4  4  4  4]
+          [ 4  4  4  4]
+          [ 4  4  4  4]
+          [ 4  4  4  4]]
+         [[ 4  4  4  4]
+          [ 5  6  7  8]
+          [10  9  8  7]
+          [ 6  5  4  4]]
+         [[ 4  4  4  4]
+          [ 4  4  4  4]
+          [ 4  4  4  4]
+          [ 4  4  4  4]]]
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterNdMax"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
+
+
 class ScatterNonAliasingAdd(Primitive):
     """
     Applies sparse addition to the input using individual values or slices.
