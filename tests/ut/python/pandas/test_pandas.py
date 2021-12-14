@@ -42,6 +42,23 @@ def test_isna():
 
     TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
 
+def test_concat():
+    def test_concat_axis0(module):
+        df1 = TESTUTIL.default_create_fn(module)
+        df2 = TESTUTIL.default_create_fn(module)
+        dflist = [df1,df2]
+        return module.concat(dflist, axis=0)
+    def test_concat_axis1(module):
+        df1 = TESTUTIL.default_create_fn(module)
+        df2 = TESTUTIL.default_create_fn(module)
+        dflist = [df1,df2]
+        return module.concat(dflist, axis=1)
+
+    def test_noop(df):
+        return df
+    TESTUTIL.compare(test_concat_axis0, test_noop)
+    TESTUTIL.compare(test_concat_axis1, test_noop)
+
 def test_dropna():
     """
     Test fillna
@@ -291,6 +308,7 @@ if __name__ == "__main__":
 
     test_mean()
     test_fillna()
+    test_concat()
     test_isna()
     test_dropna()
     test_groupby()

@@ -4,6 +4,7 @@ import pandas
 import mindspore.pandas as mpd
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
+from mindspore.pandas.backend.base_general import BaseGeneral
 
 
 class QueryCompiler:
@@ -382,3 +383,12 @@ class QueryCompiler:
     def sort_values(cls, input_dataframe, by, axis, ascending, inplace, kind, na_position, ignore_index, key):
         sorted_dataframe = cls.default_to_pandas(input_dataframe, df_method=pandas.DataFrame.sort_values, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
+
+    @classmethod
+    def concat(cls, objs, axis=0, **kwargs):
+        backend_df_list = []
+        for obj in objs:
+            backend_df_list.append(obj.backend_frame)
+        concated_frame = BaseGeneral.concat(backend_df_list, axis=axis, **kwargs)
+        return mpd.DataFrame(backend_frame=concated_frame)
+
