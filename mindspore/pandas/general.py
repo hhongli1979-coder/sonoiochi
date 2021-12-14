@@ -43,3 +43,47 @@ def to_datetime(
                                       origin=origin,
                                       cache=cache)
     return output_dataframe
+
+def concat(
+    objs,
+    axis=0,
+    join='outer',
+    ignore_index=False,
+    verify_integrity=False,
+    sort =False,
+    copy=True,
+):
+
+    if objs is None:
+        raise TypeError("missing input argument")
+    elif not isinstance(objs, list):
+        raise TypeError("input argument is not a list")
+    else:
+        if axis is None:
+            axis = 0
+        axis = pandas.DataFrame._get_axis_number(axis)
+        if join is None:
+            join = 'outer'
+
+        if ignore_index is None:
+            ignore_index = False
+
+        if verify_integrity is None:
+            verify_integrity = False
+
+        if sort is None:
+            sort = False
+
+        if copy is None:
+            copy = True
+
+        output = qc.concat(objs=objs,
+            axis=axis,
+            join=join,
+            ignore_index=ignore_index,
+            verify_integrity=verify_integrity,
+            sort =sort,
+            copy=copy,
+        )
+
+    return output

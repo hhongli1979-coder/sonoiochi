@@ -16,5 +16,6 @@
 
 from .eager_frame import *
 from .eager_io import *
+from .eager_general import *
 from .partition import *
 from .partition_operators import *
