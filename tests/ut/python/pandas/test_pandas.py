@@ -210,6 +210,36 @@ def test_isin():
 
     TESTUTIL.compare(test_isin_list, create_fn=TESTUTIL.create_df_range)
 
+def test_reindex():
+
+    new_index = ['Safari', 'Iceweasel', 'Comodo Dragon', 'IE10']
+
+    def test_reindex_for_new_index(df):
+        df = df.reindex(new_index)
+        return df
+
+    def test_reindex_for_fill_zero(df):
+        df = df.reindex(new_index, fill_value=0)
+        return df
+
+    def test_reindex_for_fill_missing(df):
+        df = df.reindex(new_index, fill_value='missing')
+        return df
+
+    def test_reindex_for_columns(df):
+        df = df.reindex(columns=['http_status', 'user_agent'])
+        return df
+
+    def test_reindex_for_axis(df):
+        df = df.reindex(['http_status', 'user_agent'], axis=1)
+        return df
+
+    TESTUTIL.compare(test_reindex_for_new_index, create_fn=TESTUTIL.create_df_reindex)
+    TESTUTIL.compare(test_reindex_for_fill_zero, create_fn=TESTUTIL.create_df_reindex)
+    TESTUTIL.compare(test_reindex_for_fill_missing, create_fn=TESTUTIL.create_df_reindex)
+    TESTUTIL.compare(test_reindex_for_columns, create_fn=TESTUTIL.create_df_reindex)
+    TESTUTIL.compare(test_reindex_for_axis, create_fn=TESTUTIL.create_df_reindex)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -247,5 +277,5 @@ if __name__ == "__main__":
     ##multicol is too slow to run on large dataset
     if args.performance != True:
         test_groupby_multicol()
-
+    test_reindex()
 

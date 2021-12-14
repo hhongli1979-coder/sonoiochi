@@ -160,6 +160,13 @@ class TestUtil:
         df = module.DataFrame(data)
         return df
 
+    def create_df_reindex(self, module):
+        index = ['Firefox', 'Chrome', 'Safari', 'IE10', 'Konqueror']
+        df = module.DataFrame({'http_status': [200, 200, 404, 404, 301],
+                               'response_time': [0.04, 0.02, 0.07, 0.08, 1.0]},
+                               index=index)
+        return df
+
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
         if create_fn == None:
