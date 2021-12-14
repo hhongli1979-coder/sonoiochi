@@ -167,6 +167,12 @@ class TestUtil:
                                index=index)
         return df
 
+    def create_df_setindex(self, module):
+        df = module.DataFrame({'month': [1, 4, 7, 10],
+                               'year': [2012, 2014, 2013, 2014],
+                               'sale': [55, 40, 84, 31]})
+        return df
+
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
         if create_fn == None:

@@ -44,6 +44,16 @@ class EagerFrame(BaseFrame):
         else:
             error("{} type index is not implemented. ".format(type(index0)))
 
+    def set_index(self, new_labels):
+        start = 0
+        for row_parts in self.partitions:
+            row_length = len(row_parts[0].data)
+            end = start + row_length
+            sub_new_labels = new_labels[start:end]
+            for part in row_parts:
+                part.data.index = sub_new_labels
+            start = end
+
     def columns_from_partitions(self):
         column0 = self.partitions[0, 0].columns
         if isinstance(column0, pandas.RangeIndex):
@@ -245,3 +255,19 @@ class EagerFrame(BaseFrame):
                 self.partitions[indice, i] = Partition(data, coord=(indice, i), num_rows=data_r, num_cols=data_c)
                 pos += row_df_lens[i]
         return self
+
+    def to_labels(self, column_list: list, drop: bool = True):
+        extracted_columns = self.get_columns(column_list).to_pandas()
+        if len(column_list) == 1:
+            new_labels = pandas.Index(extracted_columns.squeeze(axis=1))
+        else:
+            raise TypeError(f"MultiIndex not supported")
+
+        if drop:
+            new_columns_list = [i for i in self.columns_from_partitions() if i not in column_list]
+            result = self.get_columns(new_columns_list)
+        else:
+            result = self
+
+        result.set_index(new_labels)
+        return result
