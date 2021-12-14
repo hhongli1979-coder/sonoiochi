@@ -45,8 +45,6 @@ class MemScheduler {
 
   void set_need_record_event(bool flag) { need_record_event_ = flag; }
 
-  bool optimized() const { return optimized_; }
-
   void Update();
 
   void SetMemHandler(const std::shared_ptr<MemHandler> &handler) { mem_handler_ = handler; }
@@ -55,37 +53,53 @@ class MemScheduler {
 
   void *GetOrMalloc(const void *key, size_t mem_size, MemPriority priority = kMemPriorityLow);
 
+  bool HasDeviceMem(const void *key) const { return mem_result_.find(key) != mem_result_.end(); }
+
+  void UpdateHighPriorityMem(const void *key) {
+    if (need_record_event_) {
+      high_priority_updated_step_[key].emplace_back(current_step_);
+    }
+  }
+
   void SetTotalStep(size_t step) {
     total_step_ = step;
     step_events_.resize(total_step_);
   }
 
-  void ResetCurrentStep() { current_step_ = 0; }
+  void Reset() { current_step_ = 0; }
 
   bool PreCompute(void *stream);
 
   bool PostCompute(void *stream);
 
-  void Optimize();
+  bool Optimize();
 
   void Clear();
 
-  bool IsHighPriorityMem(const void *key);
+  void ClearAllocatedMem();
 
-  void SetMemPriority(const void *key, MemPriority priority);
+  void SetOffload(const void *key) { (void)manual_offload_keys_.insert(key); }
+
+  void AddMemNeedInit(const void *key) { high_priority_mem_need_init_.insert(key); }
+
+  void ClearMemNeedInit() { high_priority_mem_need_init_.clear(); }
 
  private:
   void Record(const void *key, const MemEventType &event_type, size_t mem_size = 0);
 
   void OptMemUsage(float mem_used_factor = 1.0f);
 
+  void AdjustFirstEventIndex();
+
   std::map<const void *, MemPriority> mem_priority_;
   std::map<const void *, std::vector<std::shared_ptr<MemEvent>>> mem_events_;
+  std::set<const void *> manual_offload_keys_;
   std::vector<std::vector<std::shared_ptr<MemEvent>>> step_events_;
   std::map<const void *, void *> mem_result_;
   std::map<const void *, void *> init_host_ptr_;
   std::map<const void *, void *> swap_host_ptr_;
-  std::map<const void *, void *> high_priority_device_ptr_;
+  std::map<const void *, std::vector<size_t>> high_priority_updated_step_;
+  std::set<const void *> high_priority_mem_need_init_;
   size_t total_step_{0};
   size_t current_step_{0};
   bool need_record_event_{true};

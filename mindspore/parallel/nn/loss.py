@@ -14,7 +14,7 @@
 # ============================================================================
 """
 Parallel Loss for the Parallel Training
-This is an experimental interface that is subject to change and/or deletion.
+This is an experimental interface that is subject to change or deletion.
 """
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
@@ -37,16 +37,16 @@ class CrossEntropyLoss(Cell):
                                            an instance of `OpParallelConfig` with default args.
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32. the output logits of
+        - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32. The output logits of
           the backbone.
 
         - **labels** (Tensor) - Tensor of shape (N, ). The ground truth label of the sample.
 
-        - **input_mask** (Tensor) - Tensor of shape (N, ). input_mask indicates whether there is padded inputs and for
+        - **input_mask** (Tensor) - Tensor of shape (N, ). input_mask indicates whether there are padded inputs and for
           padded inputs it will not be counted into loss.
 
     Outputs:
-        Tensor. the corresponding cross entropy loss
+        Tensor. The corresponding cross entropy loss
 
     Examples:
         >>> import numpy as np
@@ -66,7 +66,7 @@ class CrossEntropyLoss(Cell):
     def __init__(self, parallel_config=default_dpmp_config):
         super(CrossEntropyLoss, self).__init__()
         if not isinstance(parallel_config, OpParallelConfig):
-            raise TypeError("The type of parameter 'parallel_config' must be OpParallelConfig, "
+            raise TypeError("For 'CrossEntropyLoss', the class variable 'parallel_config' must be OpParallelConfig, "
                             "but got the type: {}.".format(type(parallel_config)))
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel

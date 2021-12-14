@@ -97,7 +97,8 @@ class GraphCompiler {
 
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
-  GraphId CompileGraph(const AnfNodePtrList &nodes, const AnfNodePtrList &outputs, const DeviceContext *device_context);
+  GraphId CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
+                       const DeviceContext *device_context);
 
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
@@ -138,14 +139,16 @@ class GraphCompiler {
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
   void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info, OpRunInfo *run_info,
-                                      GraphInfo *graph_info);
+                                      GraphInfo *graph_info, GraphOutputInfo *const graph_output_info);
 
   // Calculate ref count of PyNative back propagation operators.
-  void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
+  void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count,
+                         std::map<AnfNodePtr, size_t> *forward_output_refcount) const;
 
   // Update ref count of PyNative back propagation operators.
   void UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
                       std::map<KernelWithIndex, size_t> *ref_count,
+                      std::map<AnfNodePtr, size_t> *forward_output_refcount,
                       std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
 
   // Handle single op output tensor and recover output of original complete kernel graph.
@@ -181,10 +184,15 @@ class GraphCompiler {
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
   // Create device address for all anf nodes of graph.
-  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                           bool is_gradient_out) const;
 
   // Create device address for input and output of ops.
-  void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+  void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                                           bool is_gradient_out) const;
+
+  // Set Graph's dependencies for pre_graph and post_graph.
+  void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
 
   // Single op kernel graph cache for PyNative mode.
   mindspore::HashMap<GraphInfo, KernelGraphPtr> run_op_graphs_;

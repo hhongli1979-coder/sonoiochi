@@ -179,6 +179,16 @@ void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
       if (!IsBpropNode(output_node)) {
         continue;
       }
+      if (IsPrimitiveCNode(output_node, prim::kPrimTupleGetItem)) {
+        auto tuple_getitem_users = node_users.find(output_node);
+        if (tuple_getitem_users == node_users.end()) {
+          continue;
+        }
+        for (const auto &user : tuple_getitem_users->second) {
+          target_nodes->insert(user.first->cast<CNodePtr>());
+        }
+        continue;
+      }
       target_nodes->insert(output_node->cast<CNodePtr>());
       if (!inserted) {
         recompute_nodes->insert(node);
@@ -397,6 +407,7 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
     auto depend_node = graph->NewCNode(depend_inputs);
     MS_EXCEPTION_IF_NULL(depend_node);
     depend_node->set_abstract(first_input->abstract());
+    depend_node->AddAttr("recompute_depend", MakeValue(true));
     new_inputs[1] = depend_node;
   }
   auto recomputed_node = CreateNewRecomputedNode(graph, origin_node, new_inputs);

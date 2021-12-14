@@ -26,6 +26,18 @@
 
 namespace mindspore {
 namespace device {
+// The reduce type of collective operations.
+enum CollectiveOpReduceType : int64_t {
+  Reduce_Mean = 0,
+  Reduce_Max = 1,
+  Reduce_Min = 2,
+  Reduce_Prod = 3,
+  Reduce_Sum = 4,
+  Reduce_Sum_Square = 5,
+  Reduce_ASum = 6,
+  Reduce_All = 7
+};
+
 // The base class of collective communication library.
 // For collective communication on the device side like GPU, the entry is NvidiaCollectiveCommLib which calls NCCL.
 // For collective communication on the host side, the entry is MPICollectiveCommLib which call OpenMPI, or
@@ -65,17 +77,37 @@ class CollectiveCommunicationLib {
   // Return communication group pointer.
   virtual CommunicationGroupPtr GetGroup(const std::string &group_name);
 
-  // Primitive of AllGather operation.
+  // Primitive of collective operations.
   virtual bool AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
-                         const std::string &group_name, void *stream) {
+                         const std::string &group_name, void *stream = nullptr) {
+    return true;
+  }
+  virtual bool AllReduce(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                         CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) {
+    return true;
+  }
+  virtual bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                         uint32_t root_rank, const std::string &group_name, void *stream = nullptr) {
+    return true;
+  }
+  virtual bool ReduceScatter(const void *send_buff, void *recv_buff, size_t recv_count, TypeId data_type,
+                             CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) {
     return true;
   }
 
-  // Primitive of Broadcast operation.
-  virtual bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
-                         uint32_t root_rank, const std::string &group_name, void *stream) {
+  virtual bool Send(const void *send_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
+                    void *stream = nullptr) {
     return true;
   }
+
+  virtual bool Recv(void *recv_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
+                    void *stream = nullptr) {
+    return true;
+  }
+
+  // Returns the global group name of this collective communication library. For NCCL, it's 'nccl_world_group'. For
+  // HCCL, it's 'hccl_world_group'.
+  const std::string &global_group_name() const;
 
   // Returns global rank id of this process.
   uint32_t global_rank_id() const;
@@ -89,6 +121,9 @@ class CollectiveCommunicationLib {
  protected:
   // Whether this collective communication library is initialized.
   bool initialized_;
+
+  // The global group name.
+  std::string global_group_name_;
 
   // The global rank id of this process. Normally this range is 0 to `total process number - 1`.
   uint32_t global_rank_id_;

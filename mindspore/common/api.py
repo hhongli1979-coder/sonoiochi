@@ -32,9 +32,10 @@ from .tensor import Tensor as MsTensor
 from .tensor import CSRTensor as MsCSRTensor
 from .._c_expression import generate_arguments_key, GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
-from ..parallel._ps_context import _is_role_pserver
+from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
+from .._checkparam import Validator
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
@@ -117,12 +118,13 @@ def _check_all_tensor(sequence):
     return True
 
 def _get_filename_from_trace(trace):
+    # format: File "xxx.py", line x, in <module>
     strings = trace.strip().split(' ')
     filename = strings[1].rstrip(',').strip('"')
     return filename
 
 
-def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files):
+def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, pkg):
     """Get the dependency files of the network"""
     with open(file_path) as fh:
         root = ast.parse(fh.read(), file_path)
@@ -130,6 +132,8 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
         module_name = ""
         if isinstance(node, ast.ImportFrom):
             module_name = node.module
+            if node.level == 1:
+                module_name = "." + module_name
         elif not isinstance(node, ast.Import):
             continue
         # Do not care the files in mindspore package
@@ -146,10 +150,10 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
                 if not n.name is None:
                     whole_module += "." + n.name
             try:
-                module_spec = importlib.util.find_spec(whole_module)
+                module_spec = importlib.util.find_spec(whole_module, pkg)
             except (ModuleNotFoundError, ValueError):
                 whole_module = whole_module[0:whole_module.rfind('.')]
-                module_spec = importlib.util.find_spec(whole_module)
+                module_spec = importlib.util.find_spec(whole_module, pkg)
             if module_spec is None:
                 continue
             module = importlib.util.module_from_spec(module_spec)
@@ -160,7 +164,8 @@ def __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_f
             if not dep_file_path.startswith(python_bin_dir) and not dep_file_path in compile_cache_dep_files:
                 logger.debug(f"dependent file path: {dep_file_path}")
                 compile_cache_dep_files.append(dep_file_path)
-                __get_compile_cache_dep_files(dep_file_path, python_bin_dir, compile_cache_dep_files)
+                __get_compile_cache_dep_files(dep_file_path, python_bin_dir, compile_cache_dep_files,
+                                              module.__package__)
 
 
 def _get_compile_cache_dep_files():
@@ -171,23 +176,21 @@ def _get_compile_cache_dep_files():
     else:
         return []
     tb = traceback.format_stack()
-    tb.reverse()
     compile_cache_dep_files = []
     filename = None
     # Get the entry script file.
-    for i in range(1, len(tb)):
-        # format: File "xxx.py", line x, in <module>
-        filename = _get_filename_from_trace(tb[i])
-        if i + 1 < len(tb):
-            next_filename = _get_filename_from_trace(tb[i + 1])
-            if next_filename.startswith(python_bin_dir):
-                break
+    entry_id = 0
+    while entry_id < len(tb) and _get_filename_from_trace(tb[entry_id]).startswith(python_bin_dir):
+        logger.debug(f"trace: {tb[entry_id]}")
+        entry_id += 1
+    if entry_id < len(tb):
+        filename = _get_filename_from_trace(tb[entry_id])
     if filename is None:
-        return None
+        return []
     file_path = os.path.realpath(filename)
     logger.debug(f"entry script file path: {file_path}")
     compile_cache_dep_files.append(file_path)
-    __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files)
+    __get_compile_cache_dep_files(file_path, python_bin_dir, compile_cache_dep_files, None)
     return compile_cache_dep_files
 
 
@@ -302,7 +305,7 @@ class _MindsporeFunctionExecutor:
             return None
         new_inputs = []
         for i in args_list:
-            if isinstance(i, Tensor):
+            if isinstance(i, (Tensor, CSRTensor)):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -482,6 +485,9 @@ class _PynativeExecutor:
     def check_run(self, grad, obj, *args, **kwargs):
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
+    def set_grad_position(self, grad, grad_position):
+        return self._executor.set_grad_position(grad, grad_position)
+
     def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
@@ -546,6 +552,11 @@ class _CellGraphExecutor:
     Returns:
         Graph, return the result of pipeline running.
     """
+
+    VALID_JIT_CONFIG_PARAM = ["jit_level"]
+    VALID_JIT_CONFIG_PARAM_VALUE = {
+        "jit_level": ["o0", "o1"]
+    }
 
     def __init__(self):
         # create needed graph by lazy mode
@@ -651,9 +662,8 @@ class _CellGraphExecutor:
             _, args_list = _generate_pip_args(obj, *args_full)
 
         enable_ge = context.get_context("enable_ge")
-        use_vm = self._use_vm_mode()
         self._graph_executor.set_weights_values(obj.parameters_dict())
-        result = self._graph_executor.compile(obj, args_list, phase, use_vm)
+        result = self._graph_executor.compile(obj, args_list, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -730,7 +740,7 @@ class _CellGraphExecutor:
         return self._graph_executor.has_compiled(phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_pserver():
+        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 
@@ -774,6 +784,17 @@ class _CellGraphExecutor:
             return None
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type)
 
+    def get_optimize_graph_proto(self, obj):
+        """Return optimize graph binary proto."""
+        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        if self._graph_executor.has_compiled(exec_id) is False:
+            return None
+        graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
+        if isinstance(graph_proto, str) and graph_proto == "":
+            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
+            graph_proto = obj.get_func_graph_proto()
+        return graph_proto
+
     def export(self, file_name, graph_id):
         """
         Export graph.
@@ -790,6 +811,20 @@ class _CellGraphExecutor:
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         return self._graph_executor.fetch_info_for_quant_export(exec_id)
+
+    def set_jit_config(self, jit_config):
+        """Set jit config."""
+        self._check_jit_config(jit_config)
+        self._graph_executor.set_jit_config(jit_config)
+
+    def _check_jit_config(self, jit_config):
+        """Check the value of jit config."""
+        if not isinstance(jit_config, dict):
+            raise ValueError("The jit_config should be a string.")
+        for param_name, param_value in jit_config.items():
+            Validator.check_string(param_name, self.VALID_JIT_CONFIG_PARAM, "jit_config")
+            Validator.check_string(param_value, self.VALID_JIT_CONFIG_PARAM_VALUE.get(param_name), param_name,
+                                   "jit_config")
 
 
 _cell_graph_executor = _CellGraphExecutor()

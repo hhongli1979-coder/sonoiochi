@@ -53,6 +53,7 @@ struct MixedBitWeightQuantString {
 struct FullQuantString {
   std::string activation_quant_method;
   std::string bias_correction;
+  std::string target_device;
 };
 
 struct RegistryInfoString {

@@ -347,6 +347,15 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
   return op;
 }
 
+Operator CreateCastOp(TypePtr type) {
+  Param param_type = std::make_pair(std::make_pair(DTYPE, type), 2);
+  OperatorAttrs attrs;
+  OperatorParams params = {param_type};
+  OperatorArgs args = std::make_pair(attrs, params);
+  Operator op_cast = std::make_pair(CAST, args);
+  return op_cast;
+}
+
 void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   MS_EXCEPTION_IF_NULL(param_node);
@@ -1428,6 +1437,13 @@ bool OperatorInfo::IsReshape() {
   return false;
 }
 
+bool OperatorInfo::IsTmpIdentity() {
+  if (name_.find(IDENTITY_INFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
 // Keep at most (1.0 / epsilon) number of available strategies for each operator.
 void OperatorInfo::ApproximateStrategies() {
   auto enable_approxi = CostModelContext::GetInstance()->dp_algo_enable_approxi();
@@ -1868,7 +1884,7 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   return attr_iter->second->cast<FP32ImmPtr>()->value();
 }
 
-std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue) {
+std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequeue) {
   MS_EXCEPTION_IF_NULL(sequeue);
   std::vector<ValuePtr> ret;
   if (!sequeue->isa<ValueTuple>() && !sequeue->isa<ValueList>()) {
@@ -1882,6 +1898,25 @@ std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue) {
   }
   auto val = sequeue->cast<ValueListPtr>();
   return val->value();
+}
+
+ValuePtr MakeListValue(const std::vector<int64_t> &v) {
+  std::vector<ValuePtr> list;
+  (void)std::transform(v.begin(), v.end(), std::back_inserter(list), [](int64_t ele) { return MakeValue(ele); });
+  return std::make_shared<ValueSequence>(list);
+}
+
+ValuePtr MakeTupleListValue(const Shapes &v) {
+  std::vector<ValuePtr> tuple;
+  (void)std::transform(v.begin(), v.end(), std::back_inserter(tuple),
+                       [](const std::vector<int64_t> &list) { return MakeListValue(list); });
+  return std::make_shared<ValueTuple>(tuple);
+}
+
+AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple) {
+  auto value_ptr = MakeValue(value_tuple)->cast<ValueTuplePtr>();
+  auto value_node = NewValueNode(value_ptr);
+  return value_node->cast<AnfNodePtr>();
 }
 }  // namespace parallel
 }  // namespace mindspore

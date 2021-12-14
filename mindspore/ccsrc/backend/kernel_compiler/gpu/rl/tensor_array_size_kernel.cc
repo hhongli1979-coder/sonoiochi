@@ -22,8 +22,6 @@
 namespace mindspore {
 namespace kernel {
 using mindspore::device::TensorArrayMgr;
-using mindspore::device::gpu::GPUTensorArray;
-using mindspore::device::gpu::GPUTensorArrayPtr;
 TensorArraySizeKernel::TensorArraySizeKernel() {}
 
 const std::vector<size_t> &TensorArraySizeKernel::GetInputSizeList() const { return input_size_list_; }
@@ -47,8 +45,14 @@ bool TensorArraySizeKernel::Launch(const std::vector<AddressPtr> &inputs, const 
                                    const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   auto handle_addr = GetDeviceAddress<int64_t>(inputs, 0);
   auto out_addr = GetDeviceAddress<int64_t>(outputs, 0);
-  GPUTensorArrayPtr tensors_ =
-    std::dynamic_pointer_cast<GPUTensorArray>(TensorArrayMgr::GetInstance().GetTensorArray(handle_addr));
+  MS_ERROR_IF_NULL(out_addr);
+  MS_ERROR_IF_NULL(handle_addr);
+  int64_t handle = 0;
+  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                             cudaMemcpyAsync(&handle, handle_addr, sizeof(int64_t), cudaMemcpyDeviceToHost,
+                                             reinterpret_cast<cudaStream_t>(stream_ptr)),
+                             "Get handle to host failed");
+  auto tensors_ = TensorArrayMgr::GetInstance().GetTensorArray(handle);
   MS_ERROR_IF_NULL(tensors_);
   int64_t valid_size = SizeToLong(tensors_->GetValidSize());
   MS_LOG(DEBUG) << "Launch TensorArraySize, valid size is " << valid_size;

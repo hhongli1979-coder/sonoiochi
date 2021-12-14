@@ -19,17 +19,23 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     flickr_op.cc
     image_folder_op.cc
     io_block.cc
+    kmnist_op.cc
     lj_speech_op.cc
     mappable_leaf_op.cc
     mnist_op.cc
     nonmappable_leaf_op.cc
+    penn_treebank_op.cc
     photo_tour_op.cc
     places365_op.cc
     qmnist_op.cc
     random_data_op.cc
     sbu_op.cc
+    speech_commands_op.cc
+    stl10_op.cc
+    tedlium_op.cc
     text_file_op.cc
     usps_op.cc
+    yelp_review_op.cc
     yes_no_op.cc
     )
 

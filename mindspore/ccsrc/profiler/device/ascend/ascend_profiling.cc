@@ -19,10 +19,13 @@
 #include "pybind_api/api_register.h"
 #include "utils/log_adapter.h"
 #include "utils/utils.h"
+#include "profiler/device/ascend/memory_profiling.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
+#include "profiler/device/ascend/parallel_strategy_profiling.h"
 #include <nlohmann/json.hpp>
 
 using mindspore::device::ascend::ProfilingManager;
+using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore {
 namespace profiler {
@@ -52,10 +55,14 @@ void AscendProfiler::InitProfiling(const std::string &profiling_path, uint32_t d
   device_id_ = device_id;
   (void)ProfilingManager::GetInstance().InitProfiling(profiling_path, device_id);
 
+  MemoryProfiling::GetInstance().SetMemoryProfilingInitialize(profiling_options_);
+
   aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length());
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofInit function.";
   }
+
+  init_flag_ = true;
 }
 
 uint64_t AscendProfiler::GetOptionsMask() const {
@@ -75,6 +82,9 @@ uint64_t AscendProfiler::GetOptionsMask() const {
 
   if (options_json["aicpu"] == "on") {
     mask |= ACL_PROF_AICPU;
+  }
+  if (options_json["hccl"] == "on") {
+    mask |= ACL_PROF_HCCL_TRACE;
   }
 
   return mask;
@@ -112,6 +122,10 @@ void AscendProfiler::Start() {
   }
   MS_LOG(INFO) << "Start profiling, options mask is " << mask << " aic_metrics is " << aic_metrics;
 
+  MemoryProfiling::GetInstance().StartMemoryProfiling();
+
+  SaveParallelStrategyToFile();
+
   StepProfilingEnable(true);
 }
 
@@ -131,6 +145,8 @@ void AscendProfiler::Stop() {
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
+
+  MemoryProfiling::GetInstance().StopMemoryProfiling();
 
   StepProfilingEnable(false);
 }

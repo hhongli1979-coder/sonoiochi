@@ -16,6 +16,8 @@
 
 #include "src/delegate/npu/op/convolution_npu.h"
 #include "src/delegate/npu/op/convolution_depthwise_npu.h"
+#include "src/delegate/npu/op/convolution_int8_npu.h"
+#include "src/delegate/npu/op/convolution_depthwise_int8_npu.h"
 #include "src/delegate/npu/npu_converter_utils.h"
 namespace mindspore {
 int ConvolutionNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
@@ -181,9 +183,17 @@ NPUOp *GetNPUConvOp(const schema::Primitive *primitive, const std::vector<mindsp
   auto input_channel = in_tensors.front().Shape()[NHWC_C];
   auto output_channel = out_tensors.front().Shape()[NHWC_C];
   if (group == input_channel && group == output_channel) {
-    op = new (std::nothrow) ConvolutionDepthwiseNPUOp(primitive, in_tensors, out_tensors, name);
+    if (in_tensors[1].DataType() == DataType::kNumberTypeInt8) {
+      op = new (std::nothrow) ConvolutionDepthwiseInt8NPUOp(primitive, in_tensors, out_tensors, name);
+    } else {
+      op = new (std::nothrow) ConvolutionDepthwiseNPUOp(primitive, in_tensors, out_tensors, name);
+    }
   } else {
-    op = new (std::nothrow) ConvolutionNPUOp(primitive, in_tensors, out_tensors, name);
+    if (in_tensors[1].DataType() == DataType::kNumberTypeInt8) {
+      op = new (std::nothrow) ConvolutionInt8NPUOp(primitive, in_tensors, out_tensors, name);
+    } else {
+      op = new (std::nothrow) ConvolutionNPUOp(primitive, in_tensors, out_tensors, name);
+    }
   }
 
   if (op == nullptr) {

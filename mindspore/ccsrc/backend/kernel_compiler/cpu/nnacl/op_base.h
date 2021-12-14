@@ -22,6 +22,11 @@
 #include <stdbool.h>
 #include <string.h>
 #include <limits.h>
+
+#ifdef ENABLE_AVX512
+#include "nnacl/intrinsics/ms_simd_avx512_instructions.h"
+#endif
+
 #if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #endif
@@ -83,6 +88,7 @@
 #define FIFTH_INPUT 4
 #define SIXTH_INPUT 5
 
+#define DIMENSION_0D 0
 #define DIMENSION_1D 1
 #define DIMENSION_2D 2
 #define DIMENSION_3D 3

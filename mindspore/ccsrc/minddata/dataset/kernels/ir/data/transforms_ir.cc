@@ -46,6 +46,7 @@
 #endif
 
 #include "minddata/dataset/kernels/ir/validators.h"
+#include "minddata/dataset/util/validators.h"
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/kernels/py_func_op.h"
 #endif
@@ -82,18 +83,21 @@ ConcatenateOperation::ConcatenateOperation(int8_t axis, const std::shared_ptr<Te
 
 Status ConcatenateOperation::ValidateParams() {
   if (axis_ != 0 && axis_ != -1) {
-    std::string err_msg = "Concatenate: Only 1D concatenation supported.";
+    std::string err_msg =
+      "Concatenate: Only 1D concatenation supported, input 'axis' should be 0 or -1, but got:" + std::to_string(axis_);
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (prepend_) {
     if (prepend_->shape().Size() != 1) {
-      std::string err_msg = "Concatenate: Can only prepend 1D arrays.";
+      std::string err_msg = "Concatenate: Can only prepend 1D arrays, rank of input 'prepend' should be 1, but got:" +
+                            std::to_string(prepend_->shape().Size());
       LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
     }
   }
   if (append_) {
     if (append_->shape().Size() != 1) {
-      std::string err_msg = "Concatenate: Can only append 1D arrays.";
+      std::string err_msg = "Concatenate: Can only append 1D arrays, rank of input 'append' should be 1, but got:" +
+                            std::to_string(append_->shape().Size());
       LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
     }
   }
@@ -117,7 +121,7 @@ FillOperation::FillOperation(const std::shared_ptr<Tensor> &fill_value) : fill_v
 
 Status FillOperation::ValidateParams() {
   if (fill_value_->shape() != TensorShape::CreateScalar()) {
-    std::string err_msg = "Fill: fill_value is not a scalar tensor.";
+    std::string err_msg = "Fill: fill_value is not a scalar tensor, got shape:" + fill_value_->shape().ToString();
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
@@ -144,7 +148,8 @@ MaskOperation::MaskOperation(RelationalOp op, const std::shared_ptr<Tensor> &con
 
 Status MaskOperation::ValidateParams() {
   if (!dtype_.IsBool() && !dtype_.IsFloat() && !dtype_.IsInt()) {
-    std::string err_msg = "Mask: Only supports bool or numeric datatype for generated mask type.";
+    std::string err_msg =
+      "Mask: Only supports bool or numeric datatype for generated mask type, but got:" + dtype_.ToString();
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   return Status::OK();
@@ -175,7 +180,7 @@ Status OneHotOperation::to_json(nlohmann::json *out_json) {
 }
 
 Status OneHotOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
-  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("num_classes") != op_params.end(), "Failed tofind num_classes");
+  RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "num_classes", kOneHotOperation));
   int32_t num_classes = op_params["num_classes"];
   *operation = std::make_shared<transforms::OneHotOperation>(num_classes);
   return Status::OK();
@@ -281,7 +286,7 @@ Status TypeCastOperation::to_json(nlohmann::json *out_json) {
 }
 
 Status TypeCastOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
-  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("data_type") != op_params.end(), "Failed tofind data_type");
+  RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "data_type", kTypeCastOperation));
   std::string data_type = op_params["data_type"];
   *operation = std::make_shared<transforms::TypeCastOperation>(data_type);
   return Status::OK();

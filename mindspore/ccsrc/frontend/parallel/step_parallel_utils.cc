@@ -34,6 +34,7 @@
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "ir/param_info.h"
@@ -134,7 +135,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " shape_ptr is nullptr, full name is "
                       << node->fullname_with_scope();
   }
-  auto tuple_shape_ptr = dyn_cast<abstract::SequeueShape>(base_shape_ptr);
+  auto tuple_shape_ptr = dyn_cast<abstract::SequenceShape>(base_shape_ptr);
   if (tuple_shape_ptr != nullptr) {
     auto tuple_shape = tuple_shape_ptr->shape();
     for (auto &shape : tuple_shape) {
@@ -160,7 +161,7 @@ RankList FindCommonMirrorGroup(const FuncGraphPtr &root) {
     }
     size_t allow_repeat_num = 1;
     if (ParallelContext::GetInstance()->enable_parallel_optimizer() &&
-        (!param_ptr->param_info() || !param_ptr->param_info()->parallel_optimizer())) {
+        (!param_ptr->param_info() || param_ptr->param_info()->parallel_optimizer())) {
       if (ParallelContext::GetInstance()->optimizer_weight_shard_size() == -1) {
         MS_LOG(WARNING) << "The parameter :" << param_ptr->fullname_with_scope()
                         << " is fully shard by optimizer parallel,"
@@ -242,9 +243,9 @@ void SetCommunicationOpGroupLabel(std::vector<AnfNodePtr> new_node_input) {
 std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::string &instance_name,
                                        const CNodePtr &node) {
   OperatorArgs arg_replace_op = replace_op.second;
-  ValuePtr pyop_instance = CreatOpInstance(arg_replace_op.first, replace_op.first, instance_name);
+  ValuePtr pyop_instance = CreateOpInstance(arg_replace_op.first, replace_op.first, instance_name);
   if (pyop_instance == nullptr) {
-    MS_LOG(EXCEPTION) << "Failure: " << replace_op.first << " CreatOpInstance failed";
+    MS_LOG(EXCEPTION) << "Failure: " << replace_op.first << " CreateOpInstance failed";
   }
   OperatorParams params = arg_replace_op.second;
   if (node->inputs().size() < 2) {
@@ -281,6 +282,24 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
   }
   SetCommunicationOpGroupLabel(replace_input);
   return replace_input;
+}
+
+void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (!IsPrimitiveCNode(cnode, prim::kPrimStridedSlice)) {
+      continue;
+    }
+    auto slice_prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(slice_prim);
+    if (slice_prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+      SetStridedSliceStrategy(cnode);
+    }
+  }
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -177,12 +177,26 @@ class Primitive(Primitive_):
             for in_ele in in_strategy:
                 if not isinstance(in_ele, tuple):
                     raise TypeError(f'The element of strategy must be tuple type, but got:{type(in_ele)}')
+                for in_value in in_ele:
+                    if not isinstance(in_value, int):
+                        raise TypeError(f'The in_strategy: {in_strategy} of {self.name} is not valid,'
+                                        f' the value of strategy must be int type, but got:{type(in_value)}')
+
         if out_strategy is not None:
             if not isinstance(out_strategy, tuple):
                 raise TypeError(f'out strategy must be tuple type, but got:{type(out_strategy)}')
             for out_ele in out_strategy:
                 if not isinstance(out_ele, tuple):
                     raise TypeError(f'The element of strategy must be tuple type, but got:{type(out_ele)}')
+                for out_value in out_ele:
+                    if not isinstance(out_value, int):
+                        raise TypeError(f'The in_strategy: {out_strategy} of {self.name} is not valid,'
+                                        f' the value of strategy must be int type, but got:{type(out_value)}')
+
+        if in_strategy is None and out_strategy is not None:
+            raise ValueError(f'The out_strategy of {self.name} is {out_strategy}, need to set in_strategy,'
+                             f' but got none')
+
         if not _is_in_auto_parallel_mode():
             if in_strategy is not None:
                 logger.warning(f"The in_strategy: {in_strategy} of {self.name} is not valid in {mode}. "
@@ -190,6 +204,7 @@ class Primitive(Primitive_):
             if out_strategy is not None:
                 logger.warning(f"The out_strategy: {out_strategy} of {self.name} is not valid in {mode}. "
                                f"Please use semi auto or auto parallel mode.")
+
         self.add_prim_attr("in_strategy", in_strategy)
         self.add_prim_attr("out_strategy", out_strategy)
         return self
@@ -206,7 +221,7 @@ class Primitive(Primitive_):
         Examples:
             >>> import mindspore.ops as ops
             >>> a = ops.Add()
-            >>> a.set_prim_instance_name("add")
+            >>> a = a.set_prim_instance_name("add")
             >>> print(a.instance_name)
             add
         """
@@ -589,7 +604,7 @@ def prim_attr_register(fn):
 
     Register the decorator of the built-in operator primitive '__init__'.
     The function will add all the parameters of '__init__' as operator attributes ,
-    and init primtive name.
+    and init primitive name.
 
     Args:
         fn (function): __init__ function of primitive.
@@ -633,38 +648,6 @@ def prim_attr_register(fn):
     return deco
 
 
-def custom_aicpu_register(custom_aicpu_so="mindspore_aicpu_kernels"):
-    """Register custom aicpu attribute.
-
-    Args:
-        custom_aicpu_so (str): Path of the dynamic library loaded by the aicpu ops.
-                               Default: "mindspore_aicpu_kernels"
-    """
-
-    def deco(fn):
-        def wrapper(self, *args, **kwargs):
-            if not isinstance(custom_aicpu_so, str):
-                raise ValueError(f"custom_aicpu_so must be a str, but got {custom_aicpu_so}")
-            class_name = self.__class__.__name__
-            if hasattr(self.__class__, "substitute_name"):
-                class_name = self.__class__.substitute_name
-            if isinstance(self, PrimitiveWithInfer):
-                PrimitiveWithInfer.__init__(self, class_name)
-            elif isinstance(self, PrimitiveWithCheck):
-                PrimitiveWithCheck.__init__(self, class_name)
-            else:
-                Primitive.__init__(self, self.__class__.__name__)
-            attr_name = "cust_aicpu"
-            self.add_prim_attr(attr_name, custom_aicpu_so)
-            self.init_attrs[attr_name] = custom_aicpu_so
-            ret = fn(self, *args, **kwargs)
-            return ret
-
-        return wrapper
-
-    return deco
-
-
 def constexpr(fn=None, get_instance=True, name=None):
     """
     Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
@@ -681,14 +664,14 @@ def constexpr(fn=None, get_instance=True, name=None):
         >>> a = (1, 2)
         >>> # make an operator to calculate tuple len
         >>> @constexpr
-        >>> def tuple_len(x):
+        ... def tuple_len(x):
         ...     return len(x)
         ...
         >>> print(tuple_len(a))
         2
         >>> # make an operator class to calculate tuple len
         >>> @constexpr(get_instance=False, name="TupleLen")
-        >>> def tuple_len_class(x):
+        ... def tuple_len_class(x):
         ...     return len(x)
         ...
         >>> print(tuple_len_class()(a))

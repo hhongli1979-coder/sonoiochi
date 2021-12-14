@@ -199,6 +199,7 @@ class AnfRuntimeAlgorithm {
                                                     bool skip_nop_node = true);
   static DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &anf_node, size_t input_idx,
                                                        bool skip_nop_node = true);
+  static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
@@ -245,6 +246,8 @@ class AnfRuntimeAlgorithm {
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
   static bool IsLabelIndexInNode(const AnfNodePtr &node, size_t label_index);
+  // Check whether the cnode update parameter
+  static bool IsUpdateParameterKernel(const CNodePtr &node);
   // set stream id of kernel,which will be set in stream assign and be used in stream generate
   static void SetStreamId(uint32_t stream_id, AnfNode *node);
   // get stream id
@@ -332,16 +335,6 @@ class AnfRuntimeAlgorithm {
   // 1. First input of node is a cnode.
   // 2. First input of node is a funcgraph value node.
   static bool IsCallNode(const AnfNodePtr &node);
-  // Find all funcgraphs that the call node will call.
-  static std::set<FuncGraphPtr> GetFuncGraphbyCallNode(const AnfNodePtr &node, size_t call_depth = 1);
-  // Check whether node has a partial structure, a node is a partial structure whicih:
-  // 1. a partial cnode.
-  // 2. a funcgraph value node.
-  static bool IsPartial(const AnfNodePtr &node);
-  // Get funcgraph in partial structure.
-  // Depth represents the number of layers of the call. When the first input of the call node is a call node,
-  // the funcgraph in the return value of the inner call needs to be returned.
-  static FuncGraphPtr GetFuncGraphFromPartial(const AnfNodePtr &node, size_t depth = 1);
   // Get the output number according to abstract, when there is a tuple in abstract, it needs to get recursively.
   static size_t GetOutputNumByAbstract(const AbstractBasePtr &node_abstract);
   // Fetch all outputs of call node.
@@ -362,6 +355,8 @@ class AnfRuntimeAlgorithm {
     auto attr_dup = cnode->GetAttr(kAttrDuplicated);
     return attr_dup != nullptr && GetValue<bool>(attr_dup);
   }
+
+  static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

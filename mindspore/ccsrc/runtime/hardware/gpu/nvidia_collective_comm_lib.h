@@ -18,17 +18,39 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_NVIDIA_COLLECTIVE_COMM_LIB_H_
 
 #include <nccl.h>
+#include <map>
 #include <memory>
 #include <vector>
 #include <string>
 #include "runtime/hardware/collective/collective_communication_lib.h"
 #include "runtime/hardware/gpu/nvidia_communication_group.h"
 
+#ifndef EXPORT_NCCL_WRAPPER
+#define EXPORT_NCCL_WRAPPER __attribute__((visibility("default")))
+#endif
+
 namespace mindspore {
 namespace device {
 namespace gpu {
-constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
-class NvidiaCollectiveCommLib : public CollectiveCommunicationLib {
+// Map of collective operation data type to NCCL data type.
+const std::map<TypeId, ncclDataType_t> kNCCLDataTypeMap = {
+  {TypeId::kNumberTypeInt8, ncclChar},       {TypeId::kNumberTypeUInt8, ncclUint8},
+  {TypeId::kNumberTypeInt32, ncclInt32},     {TypeId::kNumberTypeInt, ncclInt},
+  {TypeId::kNumberTypeUInt32, ncclUint32},   {TypeId::kNumberTypeInt64, ncclInt64},
+  {TypeId::kNumberTypeUInt64, ncclUint64},   {TypeId::kNumberTypeFloat16, ncclHalf},
+  {TypeId::kNumberTypeFloat32, ncclFloat32}, {TypeId::kNumberTypeFloat, ncclFloat32},
+  {TypeId::kNumberTypeFloat64, ncclFloat64}};
+
+// Map of reduce type to NCCL reduce type.
+const std::map<CollectiveOpReduceType, ncclRedOp_t> kNCCLReduceTypeMap = {
+  {CollectiveOpReduceType::Reduce_Sum, ncclSum},
+  {CollectiveOpReduceType::Reduce_Prod, ncclProd},
+  {CollectiveOpReduceType::Reduce_Min, ncclMin},
+  {CollectiveOpReduceType::Reduce_Max, ncclMax}};
+
+constexpr char kNCCLGlobalGroupName[] = "nccl_world_group";
+
+class EXPORT_NCCL_WRAPPER NvidiaCollectiveCommLib : public CollectiveCommunicationLib {
  public:
   static NvidiaCollectiveCommLib &GetInstance() {
     static NvidiaCollectiveCommLib instance;
@@ -39,42 +61,55 @@ class NvidiaCollectiveCommLib : public CollectiveCommunicationLib {
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
 
+  // For each collective operation, it has two APIs.
+  // One overrides the base class methods.
+  // The other is provided for kernels to call.
   bool AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
-                 const std::string &group_name, void *stream) override {
-    return true;
-  }
+                 const std::string &group_name, void *stream = nullptr) override;
+  ncclResult_t AllGather(const void *send_buff, void *recv_buff, size_t send_count, ncclDataType_t data_type,
+                         const std::string &group_name, cudaStream_t stream);
+
+  bool AllReduce(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                 CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) override;
+  ncclResult_t AllReduce(const void *send_buff, void *recv_buff, size_t send_count, ncclDataType_t data_type,
+                         ncclRedOp_t reduce_op, const std::string &group_name, cudaStream_t stream);
 
   bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type, uint32_t root_rank,
-                 const std::string &group_name, void *stream) override {
-    return true;
-  }
+                 const std::string &group_name, void *stream = nullptr) override;
+  ncclResult_t Broadcast(const void *send_buff, void *recv_buff, size_t send_count, ncclDataType_t data_type,
+                         uint32_t root_rank, const std::string &group_name, cudaStream_t stream);
+
+  bool ReduceScatter(const void *send_buff, void *recv_buff, size_t recv_count, TypeId data_type,
+                     CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) override;
+  ncclResult_t ReduceScatter(const void *send_buff, void *recv_buff, size_t recv_count, ncclDataType_t data_type,
+                             ncclRedOp_t reduce_op, const std::string &group_name, cudaStream_t stream);
+
+  bool Send(const void *send_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
+            void *stream = nullptr) override;
+  ncclResult_t Send(const void *send_buff, size_t count, ncclDataType_t data_type, uint32_t peer,
+                    const std::string &group_name, cudaStream_t stream);
+
+  bool Recv(void *recv_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
+            void *stream = nullptr) override;
+  ncclResult_t Recv(void *recv_buff, size_t count, ncclDataType_t data_type, uint32_t peer,
+                    const std::string &group_name, cudaStream_t stream);
+
+  ncclResult_t GroupStart();
+  ncclResult_t GroupEnd();
 
  private:
-  NvidiaCollectiveCommLib() = default;
+  NvidiaCollectiveCommLib();
   ~NvidiaCollectiveCommLib() override = default;
+
+  // Check data type of collective operation is valid for NCCL.
+  bool CheckNCCLDataType(TypeId data_type);
+
+  // Check reduce type of collective operation is valid for NCCL.
+  bool CheckNCCLReduceType(CollectiveOpReduceType reduce_op);
 };
 }  // namespace gpu
 
-#ifndef EXPORT_NCCL_WRAPPER
-#define EXPORT_NCCL_WRAPPER __attribute__((visibility("default")))
-#endif
 extern "C" EXPORT_NCCL_WRAPPER CollectiveCommunicationLib *communication_lib_instance();
-extern "C" EXPORT_NCCL_WRAPPER bool InitializeCollectiveLib(uint32_t global_rank = UINT32_MAX,
-                                                            uint32_t global_rank_size = UINT32_MAX);
-extern "C" EXPORT_NCCL_WRAPPER bool FinalizeCollectiveLib();
-extern "C" EXPORT_NCCL_WRAPPER bool CreateCommunicationGroup(const std::string &group_name,
-                                                             const std::vector<uint32_t> &group_ranks);
-extern "C" EXPORT_NCCL_WRAPPER bool DestroyCommunicationGroup(const std::string &group_name);
-extern "C" EXPORT_NCCL_WRAPPER uint32_t GetRankId(const std::string &group_name);
-extern "C" EXPORT_NCCL_WRAPPER uint32_t GetCommunicationGroupSize(const std::string &group_name);
-extern "C" EXPORT_NCCL_WRAPPER bool AssignLocalRank();
-extern "C" EXPORT_NCCL_WRAPPER CommunicationGroupPtr GetGroup(const std::string &group_name);
-extern "C" EXPORT_NCCL_WRAPPER bool AllGather(const void *send_buff, void *recv_buff, size_t send_count,
-                                              mindspore::TypeId data_type, const std::string &group_name, void *stream);
-extern "C" EXPORT_NCCL_WRAPPER bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count,
-                                              mindspore::TypeId data_type, uint32_t root_rank,
-                                              const std::string &group_name, void *stream);
-extern "C" EXPORT_NCCL_WRAPPER uint32_t local_rank_id();
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_NVIDIA_COLLECTIVE_COMM_LIB_H_

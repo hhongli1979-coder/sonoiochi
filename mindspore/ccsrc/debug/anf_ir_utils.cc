@@ -164,7 +164,7 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::MakeListGradient>() || meta_func_graph->isa<prim::TupleAdd>() ||
          meta_func_graph->isa<prim::TupleSlice>() || meta_func_graph->isa<prim::UnpackCall>() ||
          meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
-         meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>();
+         meta_func_graph->isa<prim::ListInsert>() || meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>();
 }
 
 /* inherit relation of MetaFuncGraph
@@ -294,7 +294,7 @@ std::string AnfExporter::GetSymbolicKeyInstanceText(const FuncGraphPtr &func_gra
 std::string AnfExporter::GetSequenceText(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   std::ostringstream oss;
   // Output ValueList, ValueTuple
-  ValueSequeuePtr seq = dyn_cast<ValueSequeue>(value);
+  ValueSequencePtr seq = dyn_cast<ValueSequence>(value);
   MS_EXCEPTION_IF_NULL(seq);
   MS_EXCEPTION_IF_NULL(value);
   bool is_tuple = value->isa<ValueTuple>();
@@ -360,7 +360,7 @@ std::string AnfExporter::GetValueText(const FuncGraphPtr &func_graph, const Valu
   if (value->isa<SymbolicKeyInstance>()) {
     return GetSymbolicKeyInstanceText(func_graph, value->cast<SymbolicKeyInstancePtr>());
   }
-  if (value->isa<ValueSequeue>()) {
+  if (value->isa<ValueSequence>()) {
     return GetSequenceText(func_graph, value);
   }
   if (value->isa<ValueDictionary>()) {
@@ -412,7 +412,7 @@ std::string AnfExporter::GetAnfNodeText(const FuncGraphPtr &func_graph, const An
 }
 
 void AnfExporter::OutputParameters(std::ofstream &ofs, const std::vector<AnfNodePtr> &parameters,
-                                   OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> *param_map) {
+                                   ParamIndexMap *param_map) {
   bool first_flag = true;
   for (const AnfNodePtr &param : parameters) {
     if (first_flag) {
@@ -569,7 +569,7 @@ void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &fun
 
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
   std::vector<AnfNodePtr> parameters = func_graph->parameters();
-  OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> param_map;
+  ParamIndexMap param_map;
 
   if (*(func_graph->switch_input())) {
     ofs << "switch_input: " << *(func_graph->switch_input()) << "\n";

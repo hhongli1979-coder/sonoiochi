@@ -308,9 +308,9 @@ std::vector<int> CastToInt(const ValuePtr &value) {
     return {};
   }
   std::vector<int> cur_value = {};
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    if (!value->cast<ValueSequeuePtr>()->value().empty()) {
-      auto data_type = value->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    if (!value->cast<ValueSequencePtr>()->value().empty()) {
+      auto data_type = value->cast<ValueSequencePtr>()->value().front()->type()->number_type();
       if (data_type == kNumberTypeInt64) {
         auto origin_value = GetValue<std::vector<int64_t>>(value);
         std::transform(origin_value.begin(), origin_value.end(), std::back_inserter(cur_value),
@@ -343,9 +343,15 @@ std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value) {
   }
 
   std::vector<std::vector<int>> result_value;
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    auto data_type =
-      value->cast<ValueSequeuePtr>()->value().front()->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    auto data_type = value->cast<ValueSequencePtr>()
+                       ->value()
+                       .front()
+                       ->cast<ValueSequencePtr>()
+                       ->value()
+                       .front()
+                       ->type()
+                       ->number_type();
     if (data_type == kNumberTypeInt64) {
       auto origin_value = GetValue<std::vector<std::vector<int64_t>>>(value);
       for (auto &i : origin_value) {
@@ -370,9 +376,9 @@ std::vector<float> CastToFloat(const ValuePtr &value) {
     return {};
   }
   std::vector<float> cur_value = {};
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    if (!value->cast<ValueSequeuePtr>()->value().empty()) {
-      auto data_type = value->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    if (!value->cast<ValueSequencePtr>()->value().empty()) {
+      auto data_type = value->cast<ValueSequencePtr>()->value().front()->type()->number_type();
       if (data_type == kNumberTypeFloat || data_type == kNumberTypeFloat32) {
         cur_value = GetValue<std::vector<float>>(value);
       } else {
@@ -1194,7 +1200,12 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     MS_LOG(ERROR) << "anf_node or type_id is nullptr.";
     return RET_ERROR;
   }
-  auto abstract_base = anf_node->abstract();
+  AbstractBasePtr abstract_base;
+  if (CheckPrimitiveType(anf_node, prim::kPrimTupleGetItem)) {
+    abstract_base = anf_node->cast<CNodePtr>()->input(1)->abstract();
+  } else {
+    abstract_base = anf_node->abstract();
+  }
   // used for multi output e.g. split.
   if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
     auto abstract_tuple = abstract_base->cast<abstract::AbstractTuplePtr>();
@@ -1208,14 +1219,20 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
     return RET_ERROR;
   }
-  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
-    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << anf_node->fullname_with_scope();
+  if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+    auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+    MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+    *type_id = type_ptr->type_id();
+  } else if (utils::isa<abstract::AbstractScalarPtr>(abstract_base)) {
+    auto abstract_scalar = utils::cast<abstract::AbstractScalarPtr>(abstract_base);
+    auto type_ptr = abstract_scalar->GetTypeTrack();
+    MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+    *type_id = type_ptr->type_id();
+  } else {
+    MS_LOG(ERROR) << anf_node->fullname_with_scope() << " is unsupported type:" << abstract_base->type_name();
     return RET_ERROR;
   }
-  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
-  MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
-  *type_id = type_ptr->type_id();
   return RET_OK;
 }
 
@@ -1228,6 +1245,23 @@ CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
 // not implement for lite, just for api compatible
 CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes) {
   return nullptr;
+}
+
+bool IsQuantParameterNode(const PrimitiveCPtr &prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  auto quant_attr = prim->GetAttr("quant_params");
+  if (quant_attr != nullptr) {
+    auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
+    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    auto quant_params = quant_param_holder->get_input_quant_params();
+    bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
+      return !params.empty() && params.front().inited;
+    });
+    if (is_quant) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace opt
 }  // namespace mindspore

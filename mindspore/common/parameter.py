@@ -17,6 +17,7 @@
 from copy import copy
 import numbers
 import numpy as np
+from mindspore import log as logger
 from .._c_expression import ParamInfo
 from . import dtype as mstype
 from .. import context
@@ -27,7 +28,7 @@ from .._checkparam import Validator
 from .._c_expression import Tensor as Tensor_
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, _is_fl_mode
 from ..parallel._ps_context import _reinsert_hash_table_size
 from ..parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from .seed import _get_global_and_op_seed
@@ -183,7 +184,7 @@ class Parameter(Tensor_):
         # this flag for tensor copy data.
         self.init_flag = False
         # this flag is for ge variable copy data.
-        self._is_init = False
+        self.is_init = False
         self._inited_param = None
         self._sliced = False
         self.is_param_ps = False
@@ -228,7 +229,7 @@ class Parameter(Tensor_):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor) and data.has_init:
-            if context.get_fl_context('server_mode') != 'FEDERATED_LEARNING':
+            if not _is_fl_mode():
                 if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
                     # do not init data while in auto parallel.
                     return (Tensor, None, data.dtype, data.shape, data.init)
@@ -332,7 +333,9 @@ class Parameter(Tensor_):
                 raise RuntimeError("The dims of parameter '{}' must be 2, but got {}."
                                    .format(self.name, len(self.shape)))
             _reinsert_hash_table_size(name_, self.param_info.name, self.shape[0], self.shape[1])
-
+        if name_ == PARAMETER_NAME_DEFAULT:
+            logger.warning("The parameter definition is deprecated.\n"
+                           "Please set a unique name for the parameter '{}'.". format(self))
         self.param_info.name = name_
 
     @property
@@ -393,25 +396,6 @@ class Parameter(Tensor_):
     @unique.setter
     def unique(self, unique_):
         self._unique = unique_
-
-    @property
-    def is_init(self):
-        """
-        Get the initialization status of the parameter.
-
-        This flag only work in GE, and it will be set to False in other backend.
-        """
-        return self._is_init
-
-    @is_init.setter
-    def is_init(self, is_init_):
-        """
-        Set init status of the parameter.
-
-        Args:
-            is_init_ (bool): The init status of the parameter.
-        """
-        self._is_init = is_init_
 
     def clone(self, init='same'):
         """

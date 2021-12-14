@@ -632,8 +632,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
                         << "Task overflow infos task_id: " << task_fail_info->taskid
                         << ", stream_id: " << task_fail_info->streamid << ", tid: " << task_fail_info->tid
                         << ", device_id: " << task_fail_info->deviceid << ", retcode: " << task_fail_info->retcode
-                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")"
-                        << ", trace: " << trace::DumpSourceLines(node);
+                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node);
         overflow_tasks_[key] = 1;
       } else {
         overflow_tasks_[key]++;
@@ -709,7 +708,7 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
     }
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
-                  << " trace: " << trace::DumpSourceLines(node);
+                  << trace::DumpSourceLines(node);
     E2eDump::DumpInputImpl(node, false, path, &full_scope_name, nullptr);
     E2eDump::DumpOutputImpl(node, false, path, &full_scope_name, nullptr);
   }
@@ -774,6 +773,29 @@ void AscendKernelRuntime::SetKernelModStream(const std::vector<CNodePtr> &kernel
   }
   (void)std::transform(last_kernel.begin(), last_kernel.end(), std::back_inserter(*last_stream_nodes),
                        [](const std::pair<void *, size_t> &item) { return item.second; });
+}
+
+DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::KernelGraph &graph,
+                                                               const AnfNodePtr &node) {
+  auto front_node = graph.GetFrontNodeByInternalParameter(node);
+  if (front_node.first == nullptr) {
+    return nullptr;
+  }
+  auto pre_graphs = graph.get_pre_graphs();
+  for (auto pre_graph_item : pre_graphs) {
+    auto pre_graph = pre_graph_item.second.lock();
+    MS_EXCEPTION_IF_NULL(pre_graph);
+    auto graph_output = pre_graph->GetGraphOutputByFrontNode(front_node);
+    if (graph_output.first == nullptr) {
+      continue;
+    }
+    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, 0);
+    MS_EXCEPTION_IF_NULL(output_device_address);
+    if (output_device_address->DeviceType() == DeviceAddressType::kAscend) {
+      return output_device_address;
+    }
+  }
+  return nullptr;
 }
 
 void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
@@ -1183,6 +1205,12 @@ uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
   auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
   MS_EXCEPTION_IF_NULL(ascend_mem_manager);
   return ascend_mem_manager->GetMsMaxMemSize();
+}
+
+uint64_t AscendKernelRuntime::GetMsUsedHbmSize() const {
+  auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
+  MS_EXCEPTION_IF_NULL(ascend_mem_manager);
+  return ascend_mem_manager->GetMsUsedHbmSize();
 }
 
 bool AscendKernelRuntime::DeleteDumpDir(const std::string &path) {

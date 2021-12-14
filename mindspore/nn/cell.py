@@ -24,15 +24,14 @@ import numpy
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
-from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
-from .._c_expression import init_pipeline, Cell_, FuncGraph, MixedPrecisionType
+from .._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor
+from ..common.tensor import Tensor, CSRTensor
 from ..ops.operations import HookBackward, Cast
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
@@ -42,8 +41,8 @@ class Cell(Cell_):
     """
     Base class for all neural networks.
 
-    A 'Cell' could be a single neural network cell, such as conv2d, relu, batch_norm, etc. or a composition of
-    cells to constructing a network.
+    A 'Cell' could be a single neural network cell, such as  :class:`mindspore.nn.Conv2d`,  :class:`mindspore.nn.ReLU`,
+    :class:`mindspore.nn.BatchNorm`, etc. or a composition of cells to constructing a network.
 
     Note:
         In general, the autograd algorithm will automatically generate the implementation of the gradient function,
@@ -215,7 +214,7 @@ class Cell(Cell_):
     @cell_init_args.setter
     def cell_init_args(self, value):
         if not isinstance(value, str):
-            raise TypeError(f"For 'Cell', the property 'cell_init_args' must be bool type, "
+            raise TypeError(f"For 'Cell', the property 'cell_init_args' must be string type, "
                             f"but got type {type(value)}.")
         self._cell_init_args = value
 
@@ -244,8 +243,8 @@ class Cell(Cell_):
     @parameter_layout_dict.setter
     def parameter_layout_dict(self, value):
         if not isinstance(value, dict):
-            raise TypeError("The type of parameter 'value' must be a dict type, "
-                            "but got the type : {}.".format(type(value)))
+            raise TypeError(f"For 'Cell', the property 'parameter_layout_dict' must be dict type, "
+                            f"but got type {type(value)}.")
         self._parameter_layout_dict = value
 
     @property
@@ -255,8 +254,8 @@ class Cell(Cell_):
     @parallel_parameter_name_list.setter
     def parallel_parameter_name_list(self, value):
         if not isinstance(value, list):
-            raise TypeError("The type of parameter 'parallel_parameter_name_list' must be a list type, "
-                            "but got the type : {}.".format(type(value)))
+            raise TypeError(f"For 'Cell', the property 'parallel_parameter_name_list' must be list type, "
+                            f"but got type {type(value)}.")
         self._parallel_parameter_name_list = value
 
     @property
@@ -265,13 +264,13 @@ class Cell(Cell_):
 
     @pipeline_stage.setter
     def pipeline_stage(self, value):
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise TypeError("The parameter 'pipeline_stage' must be an int type, "
-                            "but got the type : {}.".format(type(value)))
+        if not isinstance(value, int):
+            raise TypeError("For 'context.set_auto_parallel_context', the argument 'pipeline_stages' "
+                            "must be int type, but got type : {}".format(type(value)))
 
         if value < 0:
-            raise TypeError("The parameter 'pipeline_stage' can not be less than 0,  "
-                            "but got the value : {}".format(value))
+            raise ValueError("For 'context.set_auto_parallel_context', the argument 'pipeline_stages' "
+                             "can not be less than 0, but got {}".format(value))
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -283,8 +282,8 @@ class Cell(Cell_):
     @parallel_parameter_merge_net_dict.setter
     def parallel_parameter_merge_net_dict(self, value):
         if not isinstance(value, dict):
-            raise TypeError("The parameter 'parallel_parameter_merge_net_dict' must be a dict type, "
-                            "but got the type : {}".format(type(value)))
+            raise TypeError(f"For 'Cell', the property 'parallel_parameter_merge_net_dict' must be dict type, "
+                            f"but got type {type(value)}.")
         self._parallel_parameter_merge_net_dict = value
 
     def get_func_graph_proto(self):
@@ -356,8 +355,11 @@ class Cell(Cell_):
         Cast inputs to specified type.
 
         Args:
-            inputs (tuple): The cell inputs.
+            inputs (tuple[Tensor]): The cell inputs.
             dst_type (mindspore.dtype): The specified data type.
+
+        returns:
+            tuple[Tensor], the result with destination data type.
         """
         res = list()
         for item in inputs:
@@ -417,7 +419,7 @@ class Cell(Cell_):
 
     def shard(self, strategy):
         """
-        for all primitive ops in this cell(including ops of cells that wrapped by this cell),
+        For all primitive ops in this cell(including ops of cells that wrapped by this cell),
         if parallel strategy is not specified, then instead of auto-searching, data parallel
         strategy will be generated for those primitive ops.
 
@@ -563,6 +565,8 @@ class Cell(Cell_):
                 continue
             exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
+                logger.warning("The parameter definition is deprecated.\n"
+                               "Please set a unique name for the parameter in ParameterTuple '{}'.". format(value))
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
@@ -804,6 +808,8 @@ class Cell(Cell_):
                 if i.has_init:
                     i.init_data()
                 new_inputs.append(i)
+            elif isinstance(i, CSRTensor):
+                new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
             elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and\
@@ -836,8 +842,8 @@ class Cell(Cell_):
         """
         Adds a parameter to the current cell.
 
-        Inserts a parameter with given name to the cell. Please refer to the usage in
-        source code of `mindspore.nn.Cell.__setattr__`.
+        Inserts a parameter with given name to the cell. The method is currently used in
+        `mindspore.nn.Cell.__setattr__`.
 
         Args:
             param_name (str): Name of the parameter.
@@ -846,7 +852,6 @@ class Cell(Cell_):
 
         Raises:
             KeyError: If the name of parameter is null or contains dot.
-            AttributeError: If user did not call init() first.
             TypeError: If the type of parameter is not Parameter.
         """
         if not param_name:
@@ -1304,7 +1309,7 @@ class Cell(Cell_):
 
     def get_flags(self):
         """
-        Get the attributes of cell's flags.
+        Get the self_defined attributes of the cell, which can be added by `add_flags` method.
         """
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
@@ -1497,7 +1502,7 @@ class Cell(Cell_):
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
         Set `comm_fusion` for all the parameters in this cell. Please refer to the description of
-        `mindspore.common.parameter.comm_fusion`.
+         :class:`mindspore.Parameter.comm_fusion`.
 
         Note:
             The value of attribute will be overwritten when the function is called multiply.
@@ -1601,9 +1606,10 @@ class Cell(Cell_):
             self._mp_comm_recompute(kwargs['mp_comm_recompute'])
         if 'parallel_optimizer_comm_recompute' in kwargs.keys():
             if kwargs['parallel_optimizer_comm_recompute'] and context.get_auto_parallel_context("pipeline_stages") > 1:
-                raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
-                                 "are not support recomputation in pipeline parallel.")
-            self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
+                logger.warning("Currently, the communication operator allgathers introduced by optimizer shard "
+                               "are not support recomputation in pipeline parallel.")
+            elif context.get_auto_parallel_context("pipeline_stages") == 1:
+                self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
         if 'recompute_slice_activation' in kwargs.keys():
             self._recompute_slice_activation(kwargs['recompute_slice_activation'])
 
@@ -1645,43 +1651,6 @@ class Cell(Cell_):
             if current_stage in param._pipeline_stage_list:
                 params.append(param)
         return params
-
-
-class GraphKernel(Cell):
-    """
-    Base class for GraphKernel.
-
-    A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
-    enable_graph_kernel in context is set to True.
-
-    This class is deprecated from version 1.3 and will be removed in a future version, use Cell instead.
-
-    GraphKernel is not supported user-defined cells anymore, the `GraphKernel` objects will be treated as
-    normal `Cell` objects.
-
-    Args:
-        auto_prefix (bool): Recursively generate namespaces. Default: True.
-        flags (dict) : Set graph flags. Default: None.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> class Relu(nn.GraphKernel):
-        ...    def __init__(self):
-        ...        super(Relu, self).__init__()
-        ...        self.max = P.Maximum()
-        ...
-        ...    def construct(self, x):
-        ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
-    """
-
-    @deprecated("1.3", "Cell", True)
-    def __init__(self, auto_prefix=True, flags=None):
-        super(GraphKernel, self).__init__(auto_prefix, flags)
-
-    def construct(self):
-        raise NotImplementedError
 
 
 class GraphCell(Cell):
@@ -1738,10 +1707,8 @@ class GraphCell(Cell):
                 raise TypeError("The key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
                                 f"but got the key type: {type(name)}, and the value type: {type(value)}")
 
-        params_dict = self.graph.update_hyper_params(params_init)
-        for name, value in params_dict.items():
-            param = Parameter(value)
-            param.param_info = value.param_info
+        params_dict = update_func_graph_hyper_params(self.graph, params_init)
+        for name, param in params_dict.items():
             self._params[name] = param
 
     def construct(self, *inputs):

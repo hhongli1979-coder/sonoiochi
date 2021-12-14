@@ -29,7 +29,7 @@ namespace device {
 namespace gpu {
 class NvidiaCommunicationGroup : public CommunicationGroup {
  public:
-  explicit NvidiaCommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks,
+  explicit NvidiaCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
                                     uint32_t global_rank);
 
   ~NvidiaCommunicationGroup() override = default;
@@ -38,6 +38,9 @@ class NvidiaCommunicationGroup : public CommunicationGroup {
   bool Finalize() override;
 
   void *GenerateRootInfo(size_t *root_info_size) override;
+
+  // Return NCCL communicator because collective operations need it as a input.
+  const ncclComm_t &nccl_communicator() const;
 
  private:
   // The NCCL unique id for this group. Used to initialize this group's communicator.
