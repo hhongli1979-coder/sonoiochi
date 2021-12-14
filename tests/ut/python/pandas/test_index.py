@@ -114,13 +114,58 @@ def test_iloc():
         print(df.iloc[1:3, 0:2])
         return df.iloc[1:3, 0:2]
 
-    #TESTUTIL.compare(test_iloc_with_single_integer, create_fn=create_iloc_default_to_pandas_test_frame)
+    def test_iloc_default1(df):
+        print(df.iloc[:2])
+        return df.iloc[:2]
+
+    def test_iloc_default2(df):
+        print(df.iloc[-2:])
+        return df.iloc[-2:]
+
+    def test_iloc_default3(df):
+        print(df.iloc[:])
+        return df.iloc[:]
+
+    def test_iloc_default4(df):
+        print(df.iloc[::-1])
+        return df.iloc[::-1]
+
+    def test_iloc_default5(df):
+        print(df.iloc[5:8])
+        return df.iloc[5:8]
+
+    def test_iloc_default6(df):
+        print(df.iloc[1:8])
+        return df.iloc[1:8]
+
+    def test_iloc_default7(df):
+        print(df.iloc[-5:])
+        return df.iloc[-5:]
+
+    def test_head(df):
+        print(df.head())
+        return df.head()
+
+    def test_tail(df):
+        print(df.tail())
+        return df.tail()
+
+    # TESTUTIL.compare(test_iloc_with_single_integer, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_with_list_of_integers, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_with_slice, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_with_boolean_array, create_fn=create_iloc_default_to_pandas_test_frame)
-    #TESTUTIL.compare(test_iloc_for_row_and_column, create_fn=create_iloc_default_to_pandas_test_frame)
+    # TESTUTIL.compare(test_iloc_for_row_and_column, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_for_row_and_column_1, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_for_row_and_column_2, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default1, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default2, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default3, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default4, create_fn=create_iloc_default_to_pandas_test_frame)
+    # TESTUTIL.compare(test_iloc_default5, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default6, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_iloc_default7, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_head, create_fn=create_iloc_default_to_pandas_test_frame)
+    TESTUTIL.compare(test_tail, create_fn=create_iloc_default_to_pandas_test_frame)
 
 
 if __name__ == "__main__":
