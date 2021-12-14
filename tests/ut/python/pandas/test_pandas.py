@@ -20,7 +20,7 @@ import mindspore.pandas as ms_pd
 import pandas as pd
 
 
-from .util import TESTUTIL, TestUtil
+from util import TESTUTIL, TestUtil
 
 def test_fillna():
     """
@@ -240,6 +240,25 @@ def test_reindex():
     TESTUTIL.compare(test_reindex_for_columns, create_fn=TESTUTIL.create_df_reindex)
     TESTUTIL.compare(test_reindex_for_axis, create_fn=TESTUTIL.create_df_reindex)
 
+def test_select():
+
+    def test_select_all_but_one(df):
+        rows, cols = df.shape
+        arr = np.array(np.ones(rows, dtype=bool))
+        arr[0] = False
+        df = df[pandas.Series(arr)]
+        return df
+
+    def test_select_numpy(df):
+        rows, cols = df.shape
+        arr = np.array(np.ones(rows, dtype=bool))
+        arr[0] = False
+        df = df[arr]
+        return df
+
+    TESTUTIL.compare(test_select_all_but_one)
+    TESTUTIL.compare(test_select_numpy)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -278,4 +297,5 @@ if __name__ == "__main__":
     if args.performance != True:
         test_groupby_multicol()
     test_reindex()
+    test_select()
 

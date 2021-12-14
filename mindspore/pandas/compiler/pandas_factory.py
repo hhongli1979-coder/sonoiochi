@@ -179,11 +179,11 @@ class CumSum:
 class Apply:
     def __init__(self, func, **outer_kwargs):
         self.func = func
-        self.axis = outer_kwargs.get('axis')
-        self.raw = outer_kwargs.get('raw')
-        self.result_type = outer_kwargs.get('result_type')
-        self.args = outer_kwargs.get('args')
-        self.kwargs = outer_kwargs.get('kwargs')
+        self.axis = outer_kwargs.pop('axis')
+        self.raw = outer_kwargs.pop('raw')
+        self.result_type = outer_kwargs.pop('result_type')
+        self.args = outer_kwargs.pop('args')
+        self.kwargs = outer_kwargs
 
     def __call__(self, df):
         return df.apply(self.func,
