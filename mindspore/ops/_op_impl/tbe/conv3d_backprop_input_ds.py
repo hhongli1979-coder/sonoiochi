@@ -24,16 +24,16 @@ conv3d_backprop_input_ds_op_info = TBERegOp("Conv3DBackpropInput") \
     .kernel_name("conv3d_backprop_input") \
     .partial_flag(True) \
     .dynamic_shape(True) \
-    .attr("input_size", "required", "listInt", "all") \
     .attr("strides", "required", "listInt", "all") \
     .attr("pad_list", "required", "listInt", "all") \
     .attr("dilations", "required", "listInt", "all") \
     .attr("groups", "optional", "int", "all") \
     .attr("format", "optional", "str", "all") \
-    .input(0, "filter", False, "required", "all") \
-    .input(1, "out_backprop", False, "required", "all") \
+    .input(0, "input_size", False, "required", "all") \
+    .input(1, "filter", False, "required", "all") \
+    .input(2, "out_backprop", False, "required", "all") \
     .output(0, "y", True, "required", "all") \
-    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F16_NDC1HWC0, DataType.F16_NDC1HWC0) \
+    .dtype_format(DataType.I32_Default, DataType.F16_FRACTAL_Z_3D, DataType.F16_NDC1HWC0, DataType.F16_NDC1HWC0) \
     .get_op_info()
 
 
