@@ -202,9 +202,9 @@ def get_bprop_matrix_set_diag_v3(self):
     def bprop(x, diagonal, k, out, dout):
         diagonal_cal = matrix_diag_part_v3(dout, k, 0)
 
-        diagonal_shape = get_sha(diagonal)
+        diagonal_shape = P.Shape()(diagonal)
         if not diagonal_shape.is_fully_defined():
-            shape_dout = get_sha(dout)
+            shape_dout = P.Shape()(dout)
             pre_shape = shape_dout[:-2]
             back_shape = shape_dout[-2:]
 
