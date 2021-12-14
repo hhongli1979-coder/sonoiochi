@@ -226,7 +226,7 @@ bool LiteKernelUtil::IsNonTailCall(kernel::LiteKernel *node) {
          !(reinterpret_cast<CallParameter *>(node->op_parameter())->is_tail_call);
 }
 
-std::vector<LiteKernel *> LiteKernelUtil::GetCallInputPartails(LiteKernel *call_node) {
+std::vector<LiteKernel *> LiteKernelUtil::GetCallInputPartials(LiteKernel *call_node) {
   if (call_node->type() != schema::PrimitiveType_Call) {
     MS_LOG(ERROR) << "input node is not call node.";
     return {};
@@ -407,5 +407,63 @@ kernel::SubGraphKernel *LiteKernelUtil::CreateSubGraphKernel(const std::vector<k
   sub_graph->set_context(&context);
   sub_graph->SetSchemaVersion(schema_version);
   return sub_graph;
+}
+
+int LiteKernelUtil::ReplaceSubGraphNodesInTensor(kernel::LiteKernel *kernel, const lite::Tensor *old_tensor,
+                                                 lite::Tensor *new_tensor) {
+  int ref_count = 0;
+#ifndef DELEGATE_CLIP
+  /* set op input for calculate */
+  if (kernel->desc().arch == kernel::kDelegate) {
+    ref_count++;
+  } else {
+#endif
+    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
+      return RET_ERROR;
+    }
+    for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel)->in_nodes()) {
+      for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
+        if (old_tensor == in_node->in_tensors()[node_in_index]) {
+          in_node->set_in_tensor(new_tensor, node_in_index);
+          ref_count++;
+        }
+      }
+    }
+#ifndef DELEGATE_CLIP
+  }
+#endif
+  new_tensor->set_init_ref_count(ref_count);
+  return RET_OK;
+}
+
+int LiteKernelUtil::ReplaceSubGraphNodesOutTensor(kernel::LiteKernel *kernel, const lite::Tensor *old_tensor,
+                                                  lite::Tensor *new_tensor) {
+  int ref_count = 0;
+#ifndef DELEGATE_CLIP
+  /* set op output for calculate */
+  if (kernel->desc().arch == kernel::kDelegate) {
+    ref_count++;
+  } else {
+#endif
+    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
+      return RET_ERROR;
+    }
+    for (auto out_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel)->out_nodes()) {
+      for (size_t node_out_index = 0; node_out_index < out_node->out_tensors().size(); node_out_index++) {
+        if (old_tensor == out_node->out_tensors()[node_out_index]) {
+          out_node->set_out_tensor(new_tensor, node_out_index);
+          ref_count++;
+        }
+      }
+    }
+#ifndef DELEGATE_CLIP
+  }
+#endif
+  new_tensor->set_init_ref_count(ref_count);
+  return RET_OK;
 }
 }  // namespace mindspore::kernel
