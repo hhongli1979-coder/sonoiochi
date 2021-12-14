@@ -42,7 +42,9 @@ abstract::ShapePtr Conv3DBackpropInputInferShape(const PrimitivePtr &primitive,
   const int64_t kInputDimension = 5;
   auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto dout_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-  auto x_size = GetValue<std::vector<int64_t>>(input_args[kInputIndex2]->BuildValue());
+  auto x_size_value = input_args[kInputIndex2]->BuildValue();
+  MS_EXCEPTION_IF_NULL(x_size_value);
+  auto x_size = GetValue<std::vector<int64_t>>(x_size_value);
   auto w_shape_ptr = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
   auto dout_shape_ptr = input_args[kInputIndex1]->BuildShape()->cast<abstract::ShapePtr>();
   (void)CheckAndConvertUtils::CheckInteger("w_shape size", w_shape.size(), kEqual, kInputDimension, prim_name);
