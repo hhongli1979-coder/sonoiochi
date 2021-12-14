@@ -538,3 +538,14 @@ class DataFrame(object):
         if final_output_datafrane is None:
             final_output_datafrane = output_dataframe
         return final_output_datafrane
+
+    def __getitem__(self, key):
+        if ((type(key) == pandas.Series) and (type(key[0])==np.bool_)):
+            key = key.to_numpy()
+        elif ((type(key) == np.ndarray) and (type(key[0])==np.bool_)):
+            pass
+        else:
+            return "Option not supported yet, todo - DEFAULT TO PANDAS"
+        output_dataframe = self.loc[key, :]
+        return output_dataframe
+

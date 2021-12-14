@@ -20,7 +20,7 @@ import mindspore.pandas as ms_pd
 import pandas as pd
 
 
-from .util import TESTUTIL, TestUtil
+from util import TESTUTIL, TestUtil
 
 def test_groupby_default_to_pandas_boolean_ops():
     def create_groupby_default_to_pandas_test_frame_boolean(module):
