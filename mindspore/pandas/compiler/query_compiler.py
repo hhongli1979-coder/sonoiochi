@@ -9,8 +9,8 @@ from mindspore.pandas.backend.base_general import BaseGeneral
 
 class QueryCompiler:
     @classmethod
-    def read_csv(cls, filepath):
-        frame = BaseIO.read_csv(filepath)
+    def read_csv(cls, filepath, **kwargs):
+        frame = BaseIO.read_csv(filepath, **kwargs)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -380,6 +380,7 @@ class QueryCompiler:
         )
         return mpd.DataFrame(backend_frame=frame)
 
+    @classmethod
     def sort_values(cls, input_dataframe, by, axis, ascending, inplace, kind, na_position, ignore_index, key):
         sorted_dataframe = cls.default_to_pandas(input_dataframe, df_method=pandas.DataFrame.sort_values, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
