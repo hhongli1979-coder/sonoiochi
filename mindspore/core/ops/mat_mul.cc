@@ -27,7 +27,11 @@ abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::ve
   auto prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
+  MS_LOG(ERROR) << "x_shape_map is  " << x_shape_map;
+  MS_LOG(ERROR) << "kShape is  " << kShape;
   auto x_shp = x_shape_map[kShape];
+  MS_LOG(ERROR) << "x_shp is  " << x_shp;
+  MS_LOG(ERROR) << "x_shp.size() is  " << x_shp.size();
   auto y_shp = y_shape_map[kShape];
   constexpr size_t dim_limit = 2;
   if (x_shp.size() != dim_limit || y_shp.size() != dim_limit) {
@@ -36,6 +40,7 @@ abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::ve
   }
   constexpr size_t offset = 2;
   std::vector<int> x_last(x_shp.end() - offset, x_shp.end());
+  // MS_LOG(ERROR) << "x_shp.end() is  " << x_shp.end();
   std::vector<int> y_last(y_shp.end() - offset, y_shp.end());
   ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
   ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
