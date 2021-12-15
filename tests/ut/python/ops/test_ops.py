@@ -1083,6 +1083,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class CompareAndBitpackNet(nn.Cell):
+    def __init__(self):
+        super(CompareAndBitpackNet, self).__init__()
+        self.compareAndBitPack = P.CompareAndBitpack()
+        return
+
+    def construct(self, x, threshold):
+        return  self.compareAndBitPack(x, threshold)
+
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -1817,6 +1827,11 @@ test_case_math_ops = [
     ('Conj', {
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
+        'skip': ['backward']}),
+    ('CompareAndBitpack', {
+        'block': P.CompareAndBitpack(),
+        "desc_inputs":[[1,2,1,4,1,6,1,8],[2,2,2,2,2,2,2,2]],
+        'desc_bprop': [[1,2,1,4,1,6,1,8],[2,2,2,2,2,2,2,2]],
         'skip': ['backward']}),
 ]
 
