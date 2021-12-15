@@ -6825,3 +6825,67 @@ class ExtractVolumePatches(Primitive):
         validator.check_value_type("padding_dtype", padding, (str), self.name)
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
+
+
+class HammingWindow(Primitive):
+    r"""
+    Computes the hamming window function with input window length.
+
+    .. math::
+
+        w[n] = \alpha - \beta\ \cos \left( \frac{2 \pi n}{N - 1} \right),
+
+    where :math:`N` is the full window size.
+
+    Args:
+        periodic (bool): a flag determines whether the returned window trims off the last
+            duplicate value from the symmetric window. If True, returns a window to be used
+            as periodic function, in above formula, :math:`N = \text{length} + 1`.
+            If False, return a symmetric window, :math:`N = \text{length}`.
+        alpha (float): The coefficient :math:`\alpha` in the equation above.
+        beta (float): The coefficient :math:`\beta` in the equation above.
+        dtype (int): Enumeration value corresponding to output data type, only floating point types are supported.
+            Floating point data type {float16, float32, float64} corresponding to enumeration value {1, 0, 11}.
+
+    Inputs:
+        - **length** (Tensor) - a positive integer tensor controlling the returned window size, must be 1D.
+
+    Outputs:
+        Tensor, A 1-D tensor containing the window, whose shape is :math:`\text{length}`.
+
+    Raises:
+        TypeError: If `length` is not a Tensor.
+        TypeError: If dtype of `length` is not integer data type.
+        TypeError: If `periodic` is not a bool.
+        TypeError: If `alpha` is not a float.
+        TypeError: If `beta` is not a float.
+        TypeError: If `dtype` is not an int.
+        ValueError: If `dtype` is not the enumeration value corresponding to floating point types.
+        ValueError: If dimension of `length` is not 1.
+        ValueError: If data of `length` is negative.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([6]).astype(np.int32))
+        >>> op = ops.HammingWindow(periodic=True)
+        >>> y = op(x)
+        >>> print(y)
+        [0.08 0.31 0.77 1.00 0.77 0.31]
+        >>> x = Tensor(np.array([7]).astype(np.int32))
+        >>> op = ops.HammingWindow(periodic=False)
+        >>> y = op(x)
+        >>> print(y)
+        [0.08 0.31 0.77 1.00 0.77 0.31 0.08]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, alpha=0.54, beta=0.46, dtype=0):
+        """Initialize HammingWindow"""
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("alpha", alpha, [float], self.name)
+        validator.check_value_type("beta", beta, [float], self.name)
+        validator.check_value_type("dtype", dtype, [int], self.name)
+        validator.check_int(dtype, {0, 1, 11}, Rel.IN, "dtype", self.name)
+        self.init_prim_io_names(inputs=['length'], outputs=['y'])

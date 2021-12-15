@@ -2658,6 +2658,10 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
     }),
+    ('HammingWindow', {
+        'block': P.HammingWindow(periodic=True, alpha=0.54, beta=0.54, dtype=0),
+        'desc_inputs': [Tensor(np.array([10]).astype(np.int64))],
+        'skip': ['backward']}),
 ]
 
 test_case_other_ops = [
