@@ -28,16 +28,14 @@ class SignCPUKernel : public CPUKernel {
  public:
   SignCPUKernel() = default;
   ~SignCPUKernel() override = default;
-  
+
   void InitKernel(const CNodePtr &kernel_node) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, 
-              const std::vector<AddressPtr> &workspace, 
+  bool Launch(const std::vector<AddressPtr> &inputs,
+              const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
-
  private:
-
   std::vector<size_t> inputShape;
   std::vector<size_t> outputShape;
   uint64_t tensor_size_ = 1;
@@ -46,42 +44,45 @@ class SignCPUKernel : public CPUKernel {
   TypeId outputType;
 
   template <typename T>
-  bool SignCompute(const std::vector<AddressPtr> &inputs, 
-              const std::vector<AddressPtr> &outputs);
+  bool SignCompute(const std::vector<AddressPtr> &inputs,
+                   const std::vector<AddressPtr> &outputs);
 
   template <typename T>
-  bool SignComputeComplex(const std::vector<AddressPtr> &inputs,  
-              const std::vector<AddressPtr> &outputs);
-}; 
-MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  SignCPUKernel);
+  bool SignComputeComplex(const std::vector<AddressPtr> &inputs,
+                          const std::vector<AddressPtr> &outputs);
+};
+MS_REG_CPU_KERNEL(Sign,
+                  KernelAttr()
+                      .AddInputAttr(kNumberTypeFloat32)
+                      .AddOutputAttr(kNumberTypeFloat32),
+                  SignCPUKernel);
 
 MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  SignCPUKernel);
+    Sign,
+    KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    SignCPUKernel);
 
 MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-  SignCPUKernel);
+    Sign,
+    KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+    SignCPUKernel);
 
 MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-  SignCPUKernel);
+    Sign,
+    KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    SignCPUKernel);
 
-MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-  SignCPUKernel);
+MS_REG_CPU_KERNEL(Sign,
+                  KernelAttr()
+                      .AddInputAttr(kNumberTypeFloat16)
+                      .AddOutputAttr(kNumberTypeFloat16),
+                  SignCPUKernel);
 
-MS_REG_CPU_KERNEL(
-  Sign,
-  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  SignCPUKernel);
+MS_REG_CPU_KERNEL(Sign,
+                  KernelAttr()
+                      .AddInputAttr(kNumberTypeFloat64)
+                      .AddOutputAttr(kNumberTypeFloat64),
+                  SignCPUKernel);
 }  // namespace kernel
 }  // namespace mindspore
 #endif

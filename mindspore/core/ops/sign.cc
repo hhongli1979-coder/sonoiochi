@@ -15,46 +15,54 @@
  */
 
 #include "ops/sign.h"
-#include <string>
+
 #include <algorithm>
 #include <set>
-#include "ops/op_utils.h"
+#include <string>
+
 #include "abstract/primitive_infer_map.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
 <<<<<<< HEAD
 namespace {
-abstract::ShapePtr SignInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr SignInferShape(
+    const PrimitivePtr &primitive,
+    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+      input_args[0]->BuildShape())[kShape];
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr SignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr SignInferType(const PrimitivePtr &prim,
+                      const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  return CheckAndConvertUtils::CheckTensorTypeValid("x type", input_args[0]->BuildType(), common_valid_types,
-                                                    prim->name());
+  return CheckAndConvertUtils::CheckTensorTypeValid(
+      "x type", input_args[0]->BuildType(), common_valid_types, prim->name());
 }
 }  // namespace
 
-AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &,
+                          const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum,
+                                       primitive->name());
   auto infer_type = SignInferType(primitive, input_args);
   auto infer_shape = SignInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Sign, prim::kPrimSign, SignInfer, nullptr, true);
-
 }  // namespace ops
 }  // namespace mindspore
 >>>>>>> [feat] [assistant] [I48O5S] add new AICPU operator Sign
