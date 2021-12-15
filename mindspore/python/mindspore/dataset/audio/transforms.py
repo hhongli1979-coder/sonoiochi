@@ -601,8 +601,9 @@ class DCShift(AudioTensorOperation):
         >>>
         >>> waveform = np.array([0.60, 0.97, -1.04, -1.26, 0.97, 0.91, 0.48, 0.93])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.DCShift(0.5, 0.02)]
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+        >>> dc_shift_op = audio.DCShift(0.5, 0.02)
+        >>> transforms_list = [dc_shift_op]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms_list, input_columns=["audio"])
     """
 
     @check_dc_shift
