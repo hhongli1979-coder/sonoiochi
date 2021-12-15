@@ -340,6 +340,9 @@ class AnfRuntimeAlgorithm {
   // Fetch all outputs of call node.
   static std::vector<KernelWithIndex> GetAllOutputByCallNode(const KernelWithIndex &output_with_index);
 
+  // Get attr groups
+  static int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index);
+
   static inline bool IsAllgather(const CNodePtr &cnode) { return GetCNodeName(cnode) == kAllGatherOpName; }
 
   static inline bool IsFusion(const CNodePtr &cnode) {

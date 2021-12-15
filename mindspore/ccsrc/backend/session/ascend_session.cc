@@ -26,7 +26,7 @@
 #include "base/base_ref_utils.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/ascend/kernel_select_ascend.h"
 #include "runtime/device/ascend/kernel_build_ascend.h"

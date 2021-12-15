@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace abstract {
-const std::map<TypeId, size_t> type_map = {
+const std::map<TypeId, int64_t> type_map = {
   {kNumberTypeBool, 1},       {kNumberTypeInt, 4},     {kNumberTypeInt8, 1},    {kNumberTypeInt16, 2},
   {kNumberTypeInt32, 4},      {kNumberTypeInt64, 8},   {kNumberTypeUInt, 4},    {kNumberTypeUInt8, 1},
   {kNumberTypeUInt16, 2},     {kNumberTypeUInt32, 4},  {kNumberTypeUInt64, 8},  {kNumberTypeFloat, 4},
@@ -218,8 +218,8 @@ ShapeVector BroadcastShape(ShapeVector shpx, ShapeVector shpy) {
   return shp;
 }
 
-size_t TypeIdSize(const TypeId data_type) {
-  const size_t unsupported_type_error = 0;
+int64_t TypeIdSize(const TypeId data_type) {
+  const int64_t unsupported_type_error = 0;
   auto iter = type_map.find(data_type);
   if (iter != type_map.end()) {
     return iter->second;
