@@ -16,20 +16,19 @@
 
 #ifndef MINDSPORE_CORE_OPS_SIGN_H_
 #define MINDSPORE_CORE_OPS_SIGN_H_
-#include <vector>
 #include <memory>
-#include "ops/primitive_c.h"
+#include <vector>
+
 #include "abstract/abstract_value.h"
+#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
-
 constexpr auto kNameSign = "Sign";
 
-class Sign: public PrimitiveC {
+class Sign : public PrimitiveC {
  public:
-
   Sign() : PrimitiveC(kNameSign) { InitIOName({"x"}, {"output"}); }
 
   ~Sign() = default;
@@ -37,10 +36,11 @@ class Sign: public PrimitiveC {
   MS_DECLARE_PARENT(Sign, PrimitiveC);
 };
 
-AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
+AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &,
+                          const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
 
 using PrimSignPtr = std::shared_ptr<Sign>;
-
 }  // namespace ops
 }  // namespace mindspore
 
