@@ -123,27 +123,30 @@ bool MirrorPadGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &input
                                     const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMirrorPadGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMirrorPadGradOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat16 && pad_dtype_ == kNumberTypeInt32) {
-    LaunchKernel<float16, int32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat32 && pad_dtype_ == kNumberTypeInt32) {
-    LaunchKernel<float, int32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat64 && pad_dtype_ == kNumberTypeInt32) {
-    LaunchKernel<double, int32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt32 && pad_dtype_ == kNumberTypeInt32) {
-    LaunchKernel<int, int32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat16 && pad_dtype_ == kNumberTypeInt64) {
-    LaunchKernel<float16, int64_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat32 && pad_dtype_ == kNumberTypeInt64) {
-    LaunchKernel<float, int64_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat64 && pad_dtype_ == kNumberTypeInt64) {
-    LaunchKernel<double, int64_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt32 && pad_dtype_ == kNumberTypeInt64) {
-    LaunchKernel<int, int64_t>(inputs, workspace, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be float16, float32, float64, or int32, and the dtype of "
-                         "'paddings' should be int32 or int64, but got "
-                      << TypeIdLabel(dtype_) << " and " << TypeIdLabel(pad_dtype_);
+  if (dtype_ == kNumberTypeFloat16) {
+    LaunchKernel<float16>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeFloat32) {
+    LaunchKernel<float>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeFloat64) {
+    LaunchKernel<double>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt32) {
+    LaunchKernel<int>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt16) {
+    LaunchKernel<int16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt8) {
+    LaunchKernel<int8_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt64) {
+    LaunchKernel<int64_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeUInt8) {
+    LaunchKernel<uint8_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeUInt16) {
+    LaunchKernel<uint16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernel<std::complex<float>>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernel<std::complex<double>>(inputs, workspace, outputs);
+  }else {
+    MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << " which is not supported.";
   }
   return true;
 }
@@ -163,6 +166,20 @@ void MirrorPadGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
     InitWorkspaceSize<double>();
   } else if (dtype_ == kNumberTypeInt32) {
     InitWorkspaceSize<int>();
+  }else if (dtype_ == kNumberTypeInt16) {
+    InitWorkspaceSize<int16_t>();
+  } else if (dtype_ == kNumberTypeInt8) {
+    InitWorkspaceSize<int8_t>();
+  } else if (dtype_ == kNumberTypeInt64) {
+    InitWorkspaceSize<int64_t>();
+  } else if (dtype_ == kNumberTypeUInt8) {
+    InitWorkspaceSize<uint8_t>();
+  } else if (dtype_ == kNumberTypeUInt16) {
+    InitWorkspaceSize<uint16_t>();
+  } else if (dtype_ == kNumberTypeComplex64) {
+    InitWorkspaceSize<std::complex<float>>();
+  } else if (dtype_ == kNumberTypeComplex128) {
+    InitWorkspaceSize<std::complex<double>>();
   }
 }
 
