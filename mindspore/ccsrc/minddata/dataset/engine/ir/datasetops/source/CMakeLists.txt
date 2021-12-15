@@ -19,22 +19,27 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         fashion_mnist_node.cc
         flickr_node.cc
         image_folder_node.cc
+        iwslt2016_node.cc
+        iwslt2017_node.cc
         kmnist_node.cc
         lj_speech_node.cc
         manifest_node.cc
         minddata_node.cc
         mnist_node.cc
+        penn_treebank_node.cc
         photo_tour_node.cc
         places365_node.cc
         qmnist_node.cc
         random_node.cc
         sbu_node.cc
         speech_commands_node.cc
+        stl10_node.cc
         tedlium_node.cc
         text_file_node.cc
         tf_record_node.cc
         usps_node.cc
         voc_node.cc
+        yelp_review_node.cc
         yes_no_node.cc
         )
 

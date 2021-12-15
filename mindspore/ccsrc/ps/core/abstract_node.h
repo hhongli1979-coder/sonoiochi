@@ -53,6 +53,7 @@ class AbstractNode : public Node {
         is_current_node_scale_in_(false),
         follower_scaler_(nullptr),
         node_recovery_(nullptr),
+        persistent_state_(PersistentState::NOT_ENABLE_PERSIST),
         scheduler_ip_(""),
         scheduler_port_(0) {}
   ~AbstractNode() override = default;
@@ -120,6 +121,9 @@ class AbstractNode : public Node {
   // Register handlers after scaling operations for server.
   void RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module, const HandlerAfterScaleOut &handler);
   void RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module, const HandlerAfterScaleIn &handler);
+
+  PersistentState persistent_state() const;
+  void set_persistent_state(PersistentState persistent_state);
 
   int32_t worker_num() const;
   int32_t server_num() const;
@@ -227,6 +231,10 @@ class AbstractNode : public Node {
 
   void PersistMetaData();
 
+  void ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnection> &conn,
+                                     const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
+                                     size_t size);
+
   std::unique_ptr<std::thread> heart_beat_thread_;
   std::unique_ptr<std::thread> client_to_scheduler_thread_;
   std::shared_ptr<TcpClient> client_to_scheduler_;
@@ -277,6 +285,10 @@ class AbstractNode : public Node {
 
   // Recovery for worker/server node.
   std::unique_ptr<RecoveryBase> node_recovery_;
+
+  // The state of the persistent storage, such as ready to be persisted, in the process of being persisted, has
+  // completed the persistence, etc.
+  std::atomic<PersistentState> persistent_state_;
 
   // The ip of scheduler.
   std::string scheduler_ip_;

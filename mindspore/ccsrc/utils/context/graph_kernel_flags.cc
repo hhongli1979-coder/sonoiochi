@@ -150,11 +150,18 @@ class FlagRegister {
 }  // namespace
 
 std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelContext() {
-  // Use the environment variable in priority and not in lite
-  auto env_flags = std::getenv("MS_GRAPH_KERNEL_FLAGS");
-  std::string flags = env_flags ? std::string(env_flags) : "";
+  // This environment variable is deprecated.
+  auto flags = common::GetEnv("MS_GRAPH_KERNEL_FLAGS");
+  bool use_env = (!flags.empty());
   bool enable_context{false};
 #ifndef MSLITE_ENABLE_GRAPH_KERNEL
+  static bool print_warning = true;
+  if (use_env && print_warning) {
+    print_warning = false;
+    MS_LOG(WARNING) << "The environment variable \"MS_GRAPH_KERNEL_FLAGS\" is deprecated from version 1.6 "
+                    << "and will be removed in a future version, "
+                    << "use context \"graph_kernel_flags\" instead.";
+  }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (flags.empty()) {
@@ -179,10 +186,19 @@ void GraphKernelFlags::Refresh() {
       MS_LOG(WARNING) << "GraphKernel only support GRAPH_MODE";
       opt_level = OptLevel_0;
     }
+#ifndef USE_LLVM
+    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+    if (is_cpu) {
+      MS_LOG(WARNING) << "GraphKernel is not usable without LLVM on cpu platform";
+      opt_level = OptLevel_0;
+    }
+#endif
   }
 #endif
-  // Dump flags so that people can check the setting.
-  MS_LOG(INFO) << "graph_kernel_flags = \"" << flags_cache_ << "\", all flags: " << DumpAllFlags();
+  // If enable graphkernel, Dump flags so that people can check the setting.
+  if (IsEnableGraphKernel()) {
+    MS_LOG(INFO) << "graph_kernel_flags = \"" << flags_cache_ << "\", all flags: " << DumpAllFlags();
+  }
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {

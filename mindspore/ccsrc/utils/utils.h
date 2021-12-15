@@ -350,6 +350,7 @@ constexpr auto kAttrIsAICPUKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
+constexpr auto kAttrOffload = "offload";
 constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
@@ -497,10 +498,13 @@ constexpr auto kAttrDump = "dump";
 constexpr auto kAttrSkipNopOpAddr = "skip_nop_op_addr";
 constexpr auto kAttrFixedInputFormat = "fixed_input_format";
 constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
+constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
+constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
 constexpr auto kAttrInputToAttrIdx = "input_to_attr_idx";
 constexpr auto kAttrInputToAttrName = "input_to_attr_name";
 constexpr auto kAttrFuncType = "func_type";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
+constexpr auto kAttrIsInternalOutput = "is_internal_output";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -519,7 +523,6 @@ constexpr auto kValueTrue = "true";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
-constexpr auto kEnableMemScheduler = "ENABLE_MEM_SCHEDULER";
 
 // some size
 const size_t kShape4dDims = 4;

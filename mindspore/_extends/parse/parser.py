@@ -69,13 +69,27 @@ AST_SUB_TYPE_STARRED = 8               # ast.Starred
 AST_SUB_TYPE_ATTRIBUTE = 9             # ast.Attribute
 AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
 
+# Syntax support
+SYNTAX_SUPPORTED = 0                   # supported syntax
+SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1   # unsupported internal type
+SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # unsupported external type
+SYNTAX_UNSUPPORTED_NAMESPACE = 3       # unsupported namespace
+
 # Process expr statement white list
 # add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append",
+    "append", "insert",
 )
 
 _builtin_function_or_method_type = type(abs)
+
+_unsupported_python_builtin_type = (
+    list, tuple, set, dict, slice, bool, int, float, str, complex, reversed,
+)
+
+_unsupported_internal_type = (
+    Tensor,
+)
 
 
 def create_slice_obj(start, end, step):
@@ -134,7 +148,7 @@ def get_bprop_method_of_class(obj, parse_method=None):
 
 # The fallback feature is enabled in default.
 # Not support change the flag during the process is alive.
-support_fallback_ = os.getenv('ENV_SUPPORT_FALLBACK')
+support_fallback_ = os.getenv('MS_DEV_ENABLE_FALLBACK')
 
 
 def resolve_symbol(namespace, symbol):
@@ -174,15 +188,15 @@ def resolve_symbol(namespace, symbol):
         # If need trope the obj
         if resolve_ in convert_object_map:
             resolve_ = convert_object_map.get(resolve_)
-            logger.debug("Convert resolve = %r", resolve_)
+            logger.debug("Convert resolve: %r", resolve_)
             if resolve_ == NO_IMPLEMENT:
                 raise NotImplementedError(f"Not support for '{symbol}'.")
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
         resolve_ = None
-        logger.debug("Resolve exception occurred, value = %r", e)
-        logger.debug("Resolve type is invalid, namespace = %s, symbol = %s",
+        logger.debug("Resolve exception occurred, value: %r", e)
+        logger.debug("Resolve type is invalid, namespace: %s, symbol: %s",
                      namespace.__str__(), symbol)
 
     if isinstance(resolve_, _MindsporeFunctionExecutor):
@@ -219,7 +233,7 @@ def get_object_key(obj):
         if hasattr(obj, "cell_init_args"):
             obj_key = "%s_ID" % (tag + obj.cell_init_args)
         obj_id = "%s_ID%d" % (tag, id(obj))
-    logger.debug("obj_key %s obj_id = %s", obj_key, obj_id)
+    logger.debug("obj_key: %s, obj_id: %s", obj_key, obj_id)
 
     # method has same id of different instance
     if isinstance(obj, types.MethodType):
@@ -339,9 +353,17 @@ def create_instance(cls_type, params=None):
     return obj
 
 
+def get_obj_from_sequence(obj, index):
+    """Implement `tuple_getitem`."""
+    if not isinstance(obj, (tuple, list)):
+        raise TypeError(f"Should not get item from a object that not sequence type, obj: {obj}")
+    # Not check index out of range by self.
+    return obj[index]
+
+
 def get_module_namespace(obj):
     """Get the module's namespace."""
-    logger.debug("get module namespace, module = %r", obj)
+    logger.debug("get module namespace, module: %r", obj)
     mod_namespace = None
     if isinstance(obj, types.ModuleType):
         mod_namespace = CellNamespace(obj.__name__)
@@ -352,9 +374,9 @@ def get_module_namespace(obj):
 
 def get_class_member_namespace_symbol(obj):
     """Get obj class member type."""
-    logger.debug("get class instance namespace, object = %r", obj)
+    logger.debug("get class instance namespace, object: %r", obj)
     class_namespace = ClassMemberNamespace(obj)
-    logger.debug("class namesapce = %r", class_namespace)
+    logger.debug("class namespace: %r", class_namespace)
     return class_namespace
 
 
@@ -425,14 +447,14 @@ def get_ast_namespace_symbol(obj):
     """Get obj type and namespace and symbol."""
     # step 1:get symbol from object map
     ops_info = parse_object_map.get(type(obj), SYMBOL_UNDEFINE)
-    logger.debug("ops info = %r", ops_info)
+    logger.debug("ops info: %r", ops_info)
     return ops_info
 
 
 def get_operation_namespace_symbol(var: str):
     """Get operation namespace and symbol."""
     ops_info = (trope_ns, var)
-    logger.debug("get operation ops info = %r", ops_info)
+    logger.debug("get operation ops info: %r", ops_info)
     return ops_info
 
 
@@ -519,7 +541,7 @@ def eval_script(exp_str, params):
         obj = eval(exp_str, global_params, local_params)
     except Exception as e:
         error_info = f"When eval '{exp_str}' by using Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off the Fallback feature by 'export ENV_SUPPORT_FALLBACK=0'."
+            ". You can try to turn off the Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
         logger.error(error_info)
         raise e
 
@@ -566,7 +588,7 @@ class Parser:
 
     def parse(self):
         """Parse the function or method."""
-        logger.debug("fn = %r", self.fn)
+        logger.debug("fn: %r", self.fn)
         if isinstance(self.fn, (types.FunctionType, types.MethodType)):
             try:
                 lines, self.line_offset = inspect.getsourcelines(self.fn)
@@ -582,7 +604,7 @@ class Parser:
                 src = dedent(original_src)
                 self.col_offset = \
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
-                logger.debug("Get source = %s", src)
+                logger.debug("Get source: %s", src)
                 try:
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
                 except IndentationError as idt_err:
@@ -605,6 +627,20 @@ class Parser:
         logger.debug(f"'{value}' unsupported: {unsupported}.")
         return unsupported
 
+    def is_unsupported_python_builtin_type(self, value):
+        """To check if not supported builtin type"""
+        unsupported = value in _unsupported_python_builtin_type
+        logger.debug(f"value: '{value}', unsupported builtin type: {unsupported}.")
+        return unsupported
+
+    def is_unsupported_internal_type(self, value):
+        """To check if not supported internal type, such as Tensor"""
+        for item in _unsupported_internal_type:
+            if value == item:
+                logger.debug(f"Found unsupported internal type: '{value}'.")
+                return True
+        return False
+
     def get_namespace_symbol(self, var: str):
         """Get symbol type and namespace and symbol."""
         if var in self.closure_namespace:
@@ -620,13 +656,6 @@ class Parser:
 
         error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
         return None, error_info
-
-    def is_unsupported_builtin_type(self, value_type):
-        """To check if not supported builtin type"""
-        unsupported_builtin_type = (list, tuple, set, dict, slice, bool, int, float, str)
-        is_unsupported = value_type in unsupported_builtin_type
-        logger.debug(f"value_type: {value_type}, unsupported builtin type: {is_unsupported}.")
-        return is_unsupported
 
     def is_supported_namespace_module(self, value):
         """To check if the module is allowed to support."""
@@ -647,11 +676,6 @@ class Parser:
         if name == 'mindspore.numpy':
             logger.debug(f"Found 'mindspore.numpy' namespace.")
             return True
-
-        # Check `Tensor` namespace.
-        if value == Tensor:
-            logger.debug(f"Not support '{name}'.")
-            return False
 
         # Check `builtins` namespace.
         if hasattr(value, '__module__'):  # Not types.ModuleType
@@ -705,14 +729,13 @@ class Parser:
             value_str = value.__name__ if hasattr(value, '__name__') else str(value)
             logger.debug(f"value: {type(value)}, '{value_str}', hasattr(__name__): {hasattr(value, '__name__')}.")
             # To check if allowed to support.
-            if self.is_unsupported_namespace(value):
-                return self.global_namespace, var, value
-            if self.is_unsupported_builtin_type(value):
-                return self.global_namespace, var, value
-            if not self.is_supported_namespace_module(value):  # Check if support including instance of types.ModuleType
-                return self.global_namespace, var, value
-            supported = True
-            return self.global_namespace, var, value, supported
+            if self.is_unsupported_internal_type(value):
+                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_INTERNAL_TYPE
+            if self.is_unsupported_python_builtin_type(value):
+                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
+            if self.is_unsupported_namespace(value) or not self.is_supported_namespace_module(value):
+                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
+            return self.global_namespace, var, value, SYNTAX_SUPPORTED
 
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")

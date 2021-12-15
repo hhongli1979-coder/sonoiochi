@@ -20,7 +20,7 @@ import json
 from enum import Enum
 
 from mindspore import log as logger, context
-from mindspore.communication.management import GlobalComm, release, get_rank, get_group_size
+from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
@@ -204,6 +204,9 @@ class Profiler:
         profile_memory = "off"
         if self._profile_memory:
             profile_memory = "on"
+        profiler_communication = "off"
+        if self._profile_communication:
+            profiler_communication = "on"
 
         fp_point = os.environ.get("PROFILING_FP_START", "")
         bp_point = os.environ.get("PROFILING_BP_END", "")
@@ -216,7 +219,8 @@ class Profiler:
             "task_trace": "on",
             "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
-            "profile_memory": profile_memory
+            "profile_memory": profile_memory,
+            "hccl": profiler_communication
         }
 
         return profiling_options
@@ -284,8 +288,6 @@ class Profiler:
 
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
-
-        release()
 
         if self._has_started:
             self.stop()
@@ -403,31 +405,35 @@ class Profiler:
 
     def start(self):
         """
-        Used for Ascend, GPU, start profiling. Users can control turning on profiling in scripts through the start()
-        interface.
+        Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has already started.
+            RuntimeError: If MD profiling has stopped, repeated start action is not supported.
+            RuntimeError: If the start_profile value is set to False.
 
         Examples:
              >>> class StopAtStep(Callback):
-             ...    def __init__(self, start_step, stop_step):
-             ...        super(StopAtStep, self).__init__()
-             ...        self.start_step = start_step
-             ...        self.stop_step = stop_step
-             ...        self.profiler = Profiler(start_profile=False)
+             >>>     def __init__(self, start_step, stop_step):
+             ...         super(StopAtStep, self).__init__()
+             ...         self.start_step = start_step
+             ...         self.stop_step = stop_step
+             ...         self.profiler = Profiler(start_profile=False)
              ...
-             ...    def step_begin(self, run_context):
-             ...        cb_params = run_context.original_args()
-             ...        step_num = cb_params.cur_step_num
-             ...        if step_num == self.start_step:
-             ...            self.profiler.start()
+             >>>     def step_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.start_step:
+             ...             self.profiler.start()
              ...
-             ...    def step_end(self, run_context):
-             ...        cb_params = run_context.original_args()
-             ...        step_num = cb_params.cur_step_num
-             ...        if step_num == self.stop_step:
-             ...            self.profiler.stop()
+             >>>     def step_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.stop_step:
+             ...             self.profiler.stop()
              ...
-             ...    def end(self, run_context):
-             ...        self.profiler.analyse()
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
         """
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
@@ -452,31 +458,33 @@ class Profiler:
 
     def stop(self):
         """
-        Used for Ascend, GPU, stop profiling. Users can control turning off profiling in scripts through the stop()
-        interface.
+        Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has not started, this function is disabled.
 
         Examples:
-             >>> class StopAtStep(Callback):
-             ...    def __init__(self, start_step, stop_step):
-             ...        super(StopAtStep, self).__init__()
-             ...        self.start_step = start_step
-             ...        self.stop_step = stop_step
-             ...        self.profiler = Profiler(start_profile=False)
+             >>> class StopAtEpoch(Callback):
+             >>>     def init(self, start_epoch, stop_epoch):
+             ...         super(StopAtStep, self).init()
+             ...         self.start_epoch = start_epoch
+             ...         self.stop_epoch = stop_epoch
+             ...         self.profiler = Profiler(start_profile=False)
              ...
-             ...    def step_begin(self, run_context):
-             ...        cb_params = run_context.original_args()
-             ...        step_num = cb_params.cur_step_num
-             ...        if step_num == self.start_step:
-             ...            self.profiler.start()
+             >>>     def epoch_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if step_num == self.start_epoch:
+             ...             self.profiler.start()
              ...
-             ...    def step_end(self, run_context):
-             ...        cb_params = run_context.original_args()
-             ...        step_num = cb_params.cur_step_num
-             ...        if step_num == self.stop_step:
-             ...            self.profiler.stop()
+             >>>     def epoch_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if epoch_num == self.stop_epoch:
+             ...             self.profiler.stop()
              ...
-             ...    def end(self, run_context):
-             ...        self.profiler.analyse()
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
         """
         if self._has_started:
             self._has_started = False
@@ -663,13 +671,21 @@ class Profiler:
         """
 
         job_id = ""
-        job_dirs = filter(lambda item: item.startswith('JOB') and os.path.isdir(os.path.join(self._output_path, item)),
+        job_dirs = filter(lambda item: item.startswith('JOB') or item.startswith('PROF') and \
+                                       os.path.isdir(os.path.join(self._output_path, item)),
                           os.listdir(self._output_path))
         sorted_job_dirs = sorted(job_dirs, key=lambda x: os.path.getmtime(os.path.join(self._output_path, x)),
                                  reverse=True)
 
         for dir_name in sorted_job_dirs:
-            job_dir = os.path.join(self._output_path, dir_name)
+            if dir_name.startswith('PROF'):
+                prof_dir = os.path.join(self._output_path, dir_name)
+                device_dir = [dir for dir in os.listdir(prof_dir) \
+                              if dir.startswith('device') and os.path.isdir(os.path.join(prof_dir, dir))]
+                job_dir = os.path.join(self._output_path, dir_name, device_dir[0])
+            else:
+                job_dir = os.path.join(self._output_path, dir_name)
+
             host_start_file_path = get_file_path(job_dir, "host_start.log")
             if host_start_file_path is None:
                 logger.warning("Find profiling job path %s, but host_start.log not exist, "
@@ -695,13 +711,16 @@ class Profiler:
                                job_dir, int(job_start_time), self._start_time)
                 continue
 
-            job_id = dir_name
+            if dir_name.startswith('PROF'):
+                job_id = os.path.join(dir_name, device_dir[0])
+            else:
+                job_id = dir_name
             break
 
         if not job_id:
             msg = "Fail to get profiling job, output path is {}, " \
-                  "please check whether job dir(name startswith JOB) in output path was generated, " \
-                  "or may be the device id from job dir dismatch the " \
+                  "please check whether job dir or prof dir(name startswith JOB or PROF) in output path " \
+                  "was generated, or may be the device id from job dir dismatch the " \
                   "device_id in current process.".format(self._output_path)
             raise RuntimeError(msg)
 

@@ -95,6 +95,7 @@ namespace mindspore {
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
+using CSRTensor = mindspore::tensor::CSRTensor;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
@@ -170,7 +171,8 @@ bool CheckArgValid(const py::handle &arg) {
   }
 
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
-         py::isinstance<Number>(arg) || (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
+         py::isinstance<Number>(arg) ||
+         ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
 }
 
 std::string GetCompileExceptionInfo() {
@@ -187,10 +189,11 @@ void SetLoopCount(const ResourcePtr &resource) {
     size_t graph_nums = manager->func_graphs().size();
     int64_t loop_size = ConfigManager::GetInstance().iter_num();
     const auto context_ptr = MsContext::GetInstance();
+    bool enable_mind_rt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
     if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-      resource->set_vm_loop(!context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK), loop_size);
+      resource->set_vm_loop(!(context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || enable_mind_rt), loop_size);
     } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-      bool run_with_mind_rt = graph_nums == 1 || context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+      bool run_with_mind_rt = graph_nums == 1 || enable_mind_rt;
       resource->set_vm_loop(!run_with_mind_rt, loop_size);
     }
     MS_LOG(INFO) << "Change vm_loop_flag to " << resource->vm_loop_flag() << ", set loop_size to " << loop_size;
@@ -1171,16 +1174,16 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
-    // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
-    // generate IR file in human readable format
+    // Generate IR file in human readable format
     if (action_index == action_size - 1) {
       DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
       DumpIR(base_name + ".ir", graph, false, kTopStack);
     }
-    // generate IR file in a heavily commented format, which can also be reloaded
+    // Generate IR file in a heavily commented format, which can also be reloaded
     ExportIR(base_name + ".dat", graph);
+    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
+    draw::Draw(base_name + ".dot", graph);
   }
 }
 #endif
@@ -1600,8 +1603,7 @@ void InitHccl() {
 #if ENABLE_D
   bool task_sink = true;
   auto single_op = common::GetEnv(kGraphOpRun);
-  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
-  if (single_op == "1" || enable_mem_scheduler == "1") {
+  if (single_op == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1639,6 +1641,7 @@ void FinalizeHccl() {
   (void)FinalizeBackend();
 #else
   session::ExecutorManager::Instance().Clear();
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 #endif
 }
@@ -1713,7 +1716,7 @@ void FinalizeBackend() {
 }
 
 void ClearResAtexit() {
-  MS_LOG(DEBUG) << "Pipeline clear all resource";
+  MS_LOG(INFO) << "Pipeline clear all resource";
   RecordExitStatus();
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
@@ -1728,6 +1731,9 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    (void)distributed::cluster::ClusterContext::instance()->Finalize();
+  }
 #endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1735,8 +1741,15 @@ void ClearResAtexit() {
 #endif
   session::ExecutorManager::Instance().Clear();
   runtime::GraphScheduler::GetInstance().Clear();
+
+  MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  MS_LOG(INFO) << "End clear device context.";
+
+  MS_LOG(INFO) << "Start clear kernel runtime...";
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  MS_LOG(INFO) << "End clear kernel runtime.";
+
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -1746,30 +1759,64 @@ void ClearResAtexit() {
   pipeline::GetAttrMap().clear();
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
+
+  MS_LOG(INFO) << "Start clear PynativeExecutor...";
   pynative::PynativeExecutor::GetInstance()->ClearRes();
+  MS_LOG(INFO) << "End clear PynativeExecutor.";
+
+  MS_LOG(INFO) << "Start clear PyPassManager...";
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();
+  MS_LOG(INFO) << "End clear PyPassManager.";
+
 #ifdef ENABLE_GE
   transform::DfGraphManager::GetInstance().ClearGraph();
   transform::OpAdapterMap::get().clear();
 #else
+  MS_LOG(INFO) << "Start clear ConfigManager...";
   ConfigManager::GetInstance().ResetIterNum();
+  MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
   ReleaseGeTsd();
+  MS_LOG(INFO) << "Start clear python_adapter...";
   parse::python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
+
+  MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  MS_LOG(INFO) << "End clear AnalysisResultCacheMgr.";
+
+  MS_LOG(INFO) << "Start clear AnalysisContext...";
   abstract::AnalysisContext::ClearContext();
+  MS_LOG(INFO) << "End clear AnalysisContext...";
+
+  MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
+  MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
   g_args_cache.clear();
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
+  MS_LOG(INFO) << "Start clear ClearObjectCache...";
   parse::data_converter::ClearObjectCache();
+  MS_LOG(INFO) << "End clear ClearObjectCache...";
+
+  MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
+  MS_LOG(INFO) << "End clear Parser...";
+
+  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
   parse::CleanDataClassToClassMap();
+  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
+
+  MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();
+  MS_LOG(INFO) << "End ClearTraceStack...";
+
+  MS_LOG(INFO) << "Start clear InterpretNodeRecorder...";
   InterpretNodeRecorder::GetInstance().Clear();
+  MS_LOG(INFO) << "End clear InterpretNodeRecorder...";
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

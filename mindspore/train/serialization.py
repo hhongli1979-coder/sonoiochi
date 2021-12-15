@@ -337,8 +337,8 @@ def load(file_name, **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - dec_key (bytes): Byte type key used for decryption. Tha valid length is 16, 24, or 32.
-            - dec_mode (str): Specifies the decryption mode, take effect when dec_key is set.
+            - dec_key (bytes): Byte type key used for decryption. The valid length is 16, 24, or 32.
+            - dec_mode (str): Specifies the decryption mode, to take effect when dec_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
     Returns:
         Object, a compiled graph that can executed by `GraphCell`.
@@ -1098,7 +1098,7 @@ def parse_print(print_file_name):
         >>> import numpy as np
         >>> import mindspore
         >>> import mindspore.ops as ops
-        >>> from mindspore.nn as nn
+        >>> from mindspore import nn
         >>> from mindspore import Tensor, context
         >>> context.set_context(mode=context.GRAPH_MODE, print_file_path='log.data')
         >>> class PrintInputTensor(nn.Cell):
@@ -1572,7 +1572,7 @@ def async_ckpt_thread_status():
     Get the status of asynchronous save checkpoint thread.
 
     When performing asynchronous save checkpoint, you can get the thread state through this function
-    to ensure that write checkpoint file are completed.
+    to ensure that write checkpoint file is completed.
 
     Returns:
         True, Asynchronous save checkpoint thread is running.

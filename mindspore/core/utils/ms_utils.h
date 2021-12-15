@@ -40,12 +40,14 @@ namespace mindspore {
 namespace common {
 // TODO(jiaorui): delete
 constexpr auto kEnableAscendMindRT = false;
+// TODO(liangzelang): delete
+constexpr auto kEnableAscendSubGraphMindRT = false;
 
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 const char *SafeCStr(const std::string &&str);
 
 static inline std::string GetEnv(const std::string &envvar) {
-  const char *value = ::getenv(envvar.c_str());
+  const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
     return std::string();

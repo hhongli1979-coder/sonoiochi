@@ -273,6 +273,17 @@ class _Context:
             raise ValueError("For 'context.set_context', the argument 'max_device_memory' should not be \"0GB\".")
         self.set_param(ms_ctx_param.max_device_memory, max_device_memory_value)
 
+    def set_mempool_block_size(self, mempool_block_size):
+        if _get_mode() == GRAPH_MODE:
+            logger.warning("Graph mode not support mempool_block_size context currently")
+            return
+        if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
+            raise ValueError("Context param mempool_block_size should be in correct format! Such as \"10GB\"")
+        mempool_block_size_value = float(mempool_block_size[:-2])
+        if mempool_block_size_value < 1.0:
+            raise ValueError("Context param mempool_block_size should be greater or equal to \"1GB\"")
+        self.set_param(ms_ctx_param.mempool_block_size, mempool_block_size_value)
+
     def set_print_file_path(self, file_path):
         """Add timestamp suffix to file name. Sets print file path."""
         print_file_path = os.path.realpath(file_path)
@@ -317,6 +328,7 @@ class _Context:
         'profiling_options': set_profiling_options,
         'variable_memory_max_size': set_variable_memory_max_size,
         'max_device_memory': set_max_device_memory,
+        'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path
     }
@@ -373,7 +385,7 @@ def _context():
                  auto_parallel_search_mode=str, search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
                  all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
-                 parallel_optimizer_config=dict)
+                 parallel_optimizer_config=dict, comm_fusion=dict)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, which is valid only for Ascend and GPU target.
@@ -402,6 +414,7 @@ def set_auto_parallel_context(**kwargs):
     parallel_optimizer_config    pipeline_stages
                \                 grad_accumulation_step
                \                 auto_parallel_search_mode
+               \                 comm_fusion
     ===========================  ===========================
 
     Args:
@@ -468,14 +481,23 @@ def set_auto_parallel_context(**kwargs):
                         context.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
-                        - gradient_accumulation_shard: If ture, the accumulation gradient parameters will be
+                        - gradient_accumulation_shard: If true, the accumulation gradient parameters will be
                           sharded across the data parallel devices. This will
                           introduce additional communication(ReduceScatter) at
                           each step when accumulate the gradients, but saves a
                           lot of device memories, thus can make model be trained
                           with larger batch size. This configure is effective only
                           when the model runs on pipeline training or gradient
-                          accumulation with data parallel.
+                          accumulation with data parallel. Default True.
+        comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
+                        communication fusion config has two keys: "mode" and "config".
+                        It supports following communication fusion types and configurations:
+
+                        - allreduce: if communication fusion type is `allreduce`. The `mode` contains: `auto`, `size`
+                          and `index`. In `auto` mode, allreduce fusion is configured by gradients size, and the default
+                          fusion threshold is `64` MB. In 'size' mode, allreduce fusion is configured by gradients size
+                          manually, and the fusion threshold must be larger than `0` MB. In `index` mode, it is same as
+                          `all_reduce_fusion_config`.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -498,6 +520,8 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(pipeline_stages=2)
         >>> parallel_config = {"gradient_accumulation_shard": True}
         >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
+        >>> comm_fusion_config = {"allreduce": {"mode": "size", "config": 32}}
+        >>> context.set_auto_parallel_context(comm_fusion=comm_fusion_config)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -540,6 +564,7 @@ def reset_auto_parallel_context():
     - full_batch: False.
     - enable_parallel_optimizer: False.
     - pipeline_stages: 1.
+    - fusion_threshold: 64.
     """
     _reset_auto_parallel_context()
 
@@ -557,7 +582,8 @@ def _check_target_specific_cfgs(device, arg_key):
         'print_file_path': ['Ascend'],
         'variable_memory_max_size': ['Ascend'],
         'auto_tune_mode': ['Ascend'],
-        'max_device_memory': ['GPU']
+        'max_device_memory': ['GPU'],
+        'mempool_block_size': ['GPU', 'Ascend']
     }
     # configs not in map device_cfgs are supposed to be suitable for all devices
     if not arg_key in device_cfgs:
@@ -570,15 +596,15 @@ def _check_target_specific_cfgs(device, arg_key):
     return False
 
 
-@args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str)
+@args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str, mempool_block_size=str)
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
                  save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, enable_sparse=bool, max_call_depth=int,
-                 env_config_path=str, graph_kernel_flags=str, enable_compile_cache=bool,
-                 compile_cache_path=str, grad_for_scalar=bool, pynative_synchronize=bool)
+                 env_config_path=str, graph_kernel_flags=str, save_compile_cache=bool,
+                 load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -603,6 +629,8 @@ def set_context(**kwargs):
     |                         |  max_device_memory           |  GPU                       |
     |                         +------------------------------+----------------------------+
     |                         |  variable_memory_max_size    |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  mempool_block_size          |  GPU/Ascend                |
     +-------------------------+------------------------------+----------------------------+
     | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
@@ -659,6 +687,9 @@ def set_context(**kwargs):
             The actual used memory size is the minimum of the available memory of the device and max_device_memory.
         variable_memory_max_size (str): Set the maximum size of the variable memory max size. Default: "30GB".
             After this parameter is set, the maximum memory used by the framework is restricted to the configured value.
+        mempool_block_size (str): Set the size of the memory pool block in PyNative mode for devices.
+            The format is "xxGB". Default: "1GB". Minimum size is "1G". The actual used memory block size is the minimum
+            of the available memory of the device and mempool_block_size.
         save_graphs (bool): Whether to save graphs. Default: False.
             When the `save_graphs` attribute is set as True, attribute of `save_graphs_path` is used to set the
             intermediate compilation graph storage path. By default, the graphs are saved in the current directory.
@@ -741,9 +772,7 @@ def set_context(**kwargs):
 
             - dump_as_text: dump detail info as text files. Default: false.
 
-            More options can refer to the implementation code. These options can also be set by environment
-            variable MS_GRAPH_KERNEL_FLAGS, without modifying network source code.
-            For example, export MS_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text".
+            More options can refer to the implementation code.
         enable_reduce_precision (bool): Whether to enable precision reduction.
             If the operator does not support the user-specified precision, the precision will
             be changed automatically. Default: True.
@@ -802,6 +831,7 @@ def set_context(**kwargs):
         ...                     profiling_options='{"output":"/home/data/output","training_trace":"on"}')
         >>> context.set_context(check_bprop=True)
         >>> context.set_context(max_device_memory="3.5GB")
+        >>> context.set_context(mempool_block_size="1GB")
         >>> context.set_context(print_file_path="print.pb")
         >>> context.set_context(enable_sparse=True)
         >>> context.set_context(max_call_depth=80)
@@ -966,7 +996,7 @@ def get_ps_context(attr_key):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> context.get_ps_context(enable_ps)
+        >>> context.get_ps_context("enable_ps")
     """
     return _get_ps_context(attr_key)
 

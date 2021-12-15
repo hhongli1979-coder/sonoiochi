@@ -64,15 +64,17 @@ const std::unordered_map<int, std::string> kTypeIdMap{
   {kNumberTypeInt32, "Int32"},     {kNumberTypeUInt8, "UInt8"},      {kNumberTypeUInt16, "UInt16"},
   {kNumberTypeUInt, "UInt32"},     {kNumberTypeUInt32, "UInt32"},    {kObjectTypeString, "String"},
   {kNumberTypeBool, "Bool"},       {kObjectTypeTensorType, "Tensor"}};
-const std::unordered_map<schema::Format, std::string> kTensorFormatMap{
-  {schema::Format_NCHW, "NCHW"}, {schema::Format_NHWC, "NHWC"},     {schema::Format_NHWC4, "NHWC4"},
-  {schema::Format_HWKC, "HWKC"}, {schema::Format_HWCK, "HWCK"},     {schema::Format_KCHW, "KCHW"},
-  {schema::Format_CKHW, "CKHW"}, {schema::Format_KHWC, "KHWC"},     {schema::Format_CHWK, "CHWK"},
-  {schema::Format_HW, "HW"},     {schema::Format_HW4, "HW4"},       {schema::Format_NC, "NC"},
-  {schema::Format_NC4, "NC4"},   {schema::Format_NC4HW4, "NC4HW4"}, {schema::Format_NCDHW, "NCDHW"}};
+
+const std::unordered_map<mindspore::Format, std::string> kTensorFormatMap{
+  {mindspore::NCHW, "NCHW"}, {mindspore::NHWC, "NHWC"},     {mindspore::NHWC4, "NHWC4"}, {mindspore::HWKC, "HWKC"},
+  {mindspore::HWCK, "HWCK"}, {mindspore::KCHW, "KCHW"},     {mindspore::CKHW, "CKHW"},   {mindspore::KHWC, "KHWC"},
+  {mindspore::CHWK, "CHWK"}, {mindspore::HW, "HW"},         {mindspore::HW4, "HW4"},     {mindspore::NC, "NC"},
+  {mindspore::NC4, "NC4"},   {mindspore::NC4HW4, "NC4HW4"}, {mindspore::NCDHW, "NCDHW"}};
 
 int BenchmarkBase::GenerateRandomData(size_t size, void *data, int data_type) {
-  MS_ASSERT(data != nullptr);
+  if (data == nullptr && size > 0) {
+    data = malloc(size);
+  }
   switch (data_type) {
     case kNumberTypeFloat32:
     case kNumberTypeFloat:
@@ -107,25 +109,6 @@ int BenchmarkBase::GenerateRandomData(size_t size, void *data, int data_type) {
       for (size_t i = 0; i < size; i++) {
         casted_data[i] = static_cast<char>(i);
       }
-  }
-  return RET_OK;
-}
-
-int BenchmarkBase::LoadInput() {
-  if (flags_->in_data_file_.empty()) {
-    auto status = GenerateInputData();
-    if (status != 0) {
-      std::cerr << "Generate input data error " << status << std::endl;
-      MS_LOG(ERROR) << "Generate input data error " << status;
-      return status;
-    }
-  } else {
-    auto status = ReadInputFile();
-    if (status != 0) {
-      std::cerr << "ReadInputFile error, " << status << std::endl;
-      MS_LOG(ERROR) << "ReadInputFile error, " << status;
-      return status;
-    }
   }
   return RET_OK;
 }
@@ -390,9 +373,7 @@ int BenchmarkBase::InitCallbackParameter() {
 }
 
 int BenchmarkBase::Init() {
-  if (this->flags_ == nullptr) {
-    return 1;
-  }
+  MS_CHECK_FALSE(this->flags_ == nullptr, RET_ERROR);
   MS_LOG(INFO) << "ModelPath = " << this->flags_->model_file_;
   MS_LOG(INFO) << "ModelType = " << this->flags_->model_type_;
   MS_LOG(INFO) << "InDataPath = " << this->flags_->in_data_file_;
@@ -401,11 +382,15 @@ int BenchmarkBase::Init() {
   MS_LOG(INFO) << "LoopCount = " << this->flags_->loop_count_;
   MS_LOG(INFO) << "DeviceType = " << this->flags_->device_;
   MS_LOG(INFO) << "AccuracyThreshold = " << this->flags_->accuracy_threshold_;
+  MS_LOG(INFO) << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_;
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
   MS_LOG(INFO) << "EnableParallel = " << this->flags_->enable_parallel_;
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
+#ifdef ENABLE_OPENGL_TEXTURE
+  MS_LOG(INFO) << "EnableGLTexture = " << this->flags_->enable_gl_texture_;
+#endif
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "ModelType = " << this->flags_->model_type_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
@@ -414,16 +399,27 @@ int BenchmarkBase::Init() {
   std::cout << "LoopCount = " << this->flags_->loop_count_ << std::endl;
   std::cout << "DeviceType = " << this->flags_->device_ << std::endl;
   std::cout << "AccuracyThreshold = " << this->flags_->accuracy_threshold_ << std::endl;
+  std::cout << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_ << std::endl;
   std::cout << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_ << std::endl;
   std::cout << "NumThreads = " << this->flags_->num_threads_ << std::endl;
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
   std::cout << "EnableParallel = " << this->flags_->enable_parallel_ << std::endl;
   std::cout << "calibDataPath = " << this->flags_->benchmark_data_file_ << std::endl;
+#ifdef ENABLE_OPENGL_TEXTURE
+  std::cout << "EnableGLTexture = " << this->flags_->enable_gl_texture_ << std::endl;
+#endif
   if (this->flags_->loop_count_ < 1) {
     MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
     std::cerr << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0" << std::endl;
     return RET_ERROR;
   }
+#ifdef ENABLE_OPENGL_TEXTURE
+  if (this->flags_->enable_gl_texture_ == true && this->flags_->device_ != "GPU") {
+    MS_LOG(ERROR) << "device must be GPU if you want to enable GLTexture";
+    std::cerr << "ERROR: device must be GPU if you want to enable GLTexture" << std::endl;
+    return RET_ERROR;
+  }
+#endif
 
   auto thread_ret = CheckThreadNumValid();
   if (thread_ret != RET_OK) {

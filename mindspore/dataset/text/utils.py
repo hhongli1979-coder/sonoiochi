@@ -27,7 +27,7 @@ from .validators import check_from_file, check_from_list, check_from_dict, check
     check_from_file_vectors
 
 __all__ = [
-    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "FastText", "GloVe"
+    "Vocab", "SentencePieceVocab", "to_str", "to_bytes", "Vectors", "FastText", "GloVe", "CharNGram"
 ]
 
 
@@ -46,8 +46,8 @@ class Vocab(cde.Vocab):
 
         This would collect all unique words in a dataset and return a vocab within
         the frequency range specified by user in freq_range. User would be warned if no words fall into the frequency.
-        Words in vocab are ordered from highest frequency to lowest frequency. Words with the same frequency would be
-        ordered lexicographically.
+        Words in vocab are ordered from the highest frequency to the lowest frequency. Words with the same frequency
+        would be ordered lexicographically.
 
         Args:
             dataset(Dataset): dataset to build vocab from.
@@ -86,7 +86,7 @@ class Vocab(cde.Vocab):
 
         Args:
             word_list(list): A list of string where each element is a word of type string.
-            special_tokens(list, optional):  A list of strings, each one is a special token. for example
+            special_tokens(list, optional):  A list of strings, each one is a special token. For example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first(bool, optional): Whether special_tokens is prepended or appended to vocab. If special_tokens
                 is specified and special_first is set to True, special_tokens will be prepended (default=True).
@@ -112,7 +112,7 @@ class Vocab(cde.Vocab):
             delimiter (str, optional): A delimiter to break up each line in file, the first element is taken to be
                 the word (default="").
             vocab_size (int, optional): Number of words to read from file_path (default=None, all words are taken).
-            special_tokens (list, optional):  A list of strings, each one is a special token. for example
+            special_tokens (list, optional):  A list of strings, each one is a special token. For example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab,
                 If special_tokens is specified and special_first is set to True,
@@ -262,7 +262,7 @@ def to_str(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `bytes` type representing strings.
-        encoding (str): Indicating the charset for decoding.
+        encoding (str): Indicating the charset for decoding (default='utf8').
 
     Returns:
         numpy.ndarray, NumPy array of `str`.
@@ -286,7 +286,7 @@ def to_bytes(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `str` type representing strings.
-        encoding (str): Indicating the charset for encoding.
+        encoding (str): Indicating the charset for encoding (default='utf8').
 
     Returns:
         numpy.ndarray, NumPy array of `bytes`.
@@ -461,6 +461,32 @@ class GloVe(cde.GloVe):
 
         Examples:
             >>> glove = text.GloVe.from_file("/path/to/glove/file", max_vectors=None)
+        """
+
+        max_vectors = max_vectors if max_vectors is not None else 0
+        return super().from_file(file_path, max_vectors)
+
+
+class CharNGram(cde.CharNGram):
+    """
+    CharNGram object that is used to map tokens into pre-trained vectors.
+    """
+
+    @classmethod
+    @check_from_file_vectors
+    def from_file(cls, file_path, max_vectors=None):
+        """
+        Build a CharNGram vector from a file.
+
+        Args:
+            file_path (str): Path of the file that contains the CharNGram vectors.
+            max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
+                Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
+                situations where the entire set doesn’t fit in memory, or is not needed for another reason,
+                passing max_vectors can limit the size of the loaded set (default=None, no limit).
+
+        Examples:
+            >>> char_n_gram = text.CharNGram.from_file("/path/to/char_n_gram/file", max_vectors=None)
         """
 
         max_vectors = max_vectors if max_vectors is not None else 0

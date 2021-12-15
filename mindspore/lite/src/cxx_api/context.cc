@@ -164,36 +164,38 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
-std::string DeviceInfoContext::GetProvider() const {
+std::vector<char> DeviceInfoContext::GetProviderChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return "";
+    return std::vector<char>();
   }
-  return GetValue<std::string>(data_, kModelOptionProvider);
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionProvider);
+  return StringToChar(ref);
 }
 
-void DeviceInfoContext::SetProvider(const std::string &provider) {
+void DeviceInfoContext::SetProvider(const std::vector<char> &provider) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProvider] = provider;
+  data_->params[kModelOptionProvider] = CharToString(provider);
 }
 
-std::string DeviceInfoContext::GetProviderDevice() const {
+std::vector<char> DeviceInfoContext::GetProviderDeviceChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return "";
+    return std::vector<char>();
   }
-  return GetValue<std::string>(data_, kModelOptionProviderDevice);
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionProviderDevice);
+  return StringToChar(ref);
 }
 
-void DeviceInfoContext::SetProviderDevice(const std::string &device) {
+void DeviceInfoContext::SetProviderDevice(const std::vector<char> &device) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProviderDevice] = device;
+  data_->params[kModelOptionProviderDevice] = CharToString(device);
 }
 
 void DeviceInfoContext::SetAllocator(const std::shared_ptr<Allocator> &allocator) {
@@ -315,13 +317,7 @@ std::vector<char> GPUDeviceInfo::GetPrecisionModeChar() const {
   return ret;
 }
 
-void Ascend910DeviceInfo::SetDeviceID(uint32_t device_id) { MS_LOG(ERROR) << "Unsupported Feature."; }
-uint32_t Ascend910DeviceInfo::GetDeviceID() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return 0;
-}
-
-void Ascend310DeviceInfo::SetDeviceID(uint32_t device_id) {
+void AscendDeviceInfo::SetDeviceID(uint32_t device_id) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -329,7 +325,7 @@ void Ascend310DeviceInfo::SetDeviceID(uint32_t device_id) {
   data_->params[kModelOptionAscend310DeviceID] = device_id;
 }
 
-uint32_t Ascend310DeviceInfo::GetDeviceID() const {
+uint32_t AscendDeviceInfo::GetDeviceID() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return 0;
@@ -337,14 +333,14 @@ uint32_t Ascend310DeviceInfo::GetDeviceID() const {
   return GetValue<uint32_t>(data_, kModelOptionAscend310DeviceID);
 }
 
-void Ascend310DeviceInfo::SetInsertOpConfigPath(const std::vector<char> &cfg_path) {
+void AscendDeviceInfo::SetInsertOpConfigPath(const std::vector<char> &cfg_path) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
   data_->params[kModelOptionAscend310InsertOpCfgPath] = CharToString(cfg_path);
 }
-std::vector<char> Ascend310DeviceInfo::GetInsertOpConfigPathChar() const {
+std::vector<char> AscendDeviceInfo::GetInsertOpConfigPathChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -353,7 +349,7 @@ std::vector<char> Ascend310DeviceInfo::GetInsertOpConfigPathChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetInputFormat(const std::vector<char> &format) {
+void AscendDeviceInfo::SetInputFormat(const std::vector<char> &format) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -361,7 +357,7 @@ void Ascend310DeviceInfo::SetInputFormat(const std::vector<char> &format) {
   data_->params[kModelOptionAscend310InputFormat] = CharToString(format);
 }
 
-std::vector<char> Ascend310DeviceInfo::GetInputFormatChar() const {
+std::vector<char> AscendDeviceInfo::GetInputFormatChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -370,14 +366,14 @@ std::vector<char> Ascend310DeviceInfo::GetInputFormatChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetInputShape(const std::vector<char> &shape) {
+void AscendDeviceInfo::SetInputShape(const std::vector<char> &shape) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
   data_->params[kModelOptionAscend310InputShape] = CharToString(shape);
 }
-std::vector<char> Ascend310DeviceInfo::GetInputShapeChar() const {
+std::vector<char> AscendDeviceInfo::GetInputShapeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -386,7 +382,7 @@ std::vector<char> Ascend310DeviceInfo::GetInputShapeChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetDynamicBatchSize(const std::vector<size_t> &dynamic_batch_size) {
+void AscendDeviceInfo::SetDynamicBatchSize(const std::vector<size_t> &dynamic_batch_size) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -401,7 +397,7 @@ void Ascend310DeviceInfo::SetDynamicBatchSize(const std::vector<size_t> &dynamic
   data_->params[kModelOptionAscend310DynamicBatchSize] = batchs;
 }
 
-std::vector<char> Ascend310DeviceInfo::GetDynamicBatchSizeChar() const {
+std::vector<char> AscendDeviceInfo::GetDynamicBatchSizeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -410,7 +406,7 @@ std::vector<char> Ascend310DeviceInfo::GetDynamicBatchSizeChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetDynamicImageSize(const std::vector<char> &dynamic_image_size) {
+void AscendDeviceInfo::SetDynamicImageSize(const std::vector<char> &dynamic_image_size) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -418,7 +414,7 @@ void Ascend310DeviceInfo::SetDynamicImageSize(const std::vector<char> &dynamic_i
   data_->params[kModelOptionAscend310DynamicImageSize] = CharToString(dynamic_image_size);
 }
 
-std::vector<char> Ascend310DeviceInfo::GetDynamicImageSizeChar() const {
+std::vector<char> AscendDeviceInfo::GetDynamicImageSizeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -427,7 +423,7 @@ std::vector<char> Ascend310DeviceInfo::GetDynamicImageSizeChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
+void AscendDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -435,7 +431,7 @@ void Ascend310DeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mo
   data_->params[kModelOptionAscend310PrecisionMode] = CharToString(precision_mode);
 }
 
-std::vector<char> Ascend310DeviceInfo::GetPrecisionModeChar() const {
+std::vector<char> AscendDeviceInfo::GetPrecisionModeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -444,7 +440,7 @@ std::vector<char> Ascend310DeviceInfo::GetPrecisionModeChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode) {
+void AscendDeviceInfo::SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -452,7 +448,7 @@ void Ascend310DeviceInfo::SetOpSelectImplMode(const std::vector<char> &op_select
   data_->params[kModelOptionAscend310OpSelectImplMode] = CharToString(op_select_impl_mode);
 }
 
-std::vector<char> Ascend310DeviceInfo::GetOpSelectImplModeChar() const {
+std::vector<char> AscendDeviceInfo::GetOpSelectImplModeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -461,14 +457,14 @@ std::vector<char> Ascend310DeviceInfo::GetOpSelectImplModeChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetFusionSwitchConfigPath(const std::vector<char> &cfg_path) {
+void AscendDeviceInfo::SetFusionSwitchConfigPath(const std::vector<char> &cfg_path) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
   data_->params[KModelOptionAscend310FusionSwitchCfgPath] = CharToString(cfg_path);
 }
-std::vector<char> Ascend310DeviceInfo::GetFusionSwitchConfigPathChar() const {
+std::vector<char> AscendDeviceInfo::GetFusionSwitchConfigPathChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();
@@ -477,7 +473,7 @@ std::vector<char> Ascend310DeviceInfo::GetFusionSwitchConfigPathChar() const {
   return StringToChar(ref);
 }
 
-void Ascend310DeviceInfo::SetInputShapeMap(const std::map<int, std::vector<int>> &shape) {
+void AscendDeviceInfo::SetInputShapeMap(const std::map<int, std::vector<int>> &shape) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -485,7 +481,7 @@ void Ascend310DeviceInfo::SetInputShapeMap(const std::map<int, std::vector<int>>
   data_->params[kModelOptionAscend310InputShapeMap] = shape;
 }
 
-std::map<int, std::vector<int>> Ascend310DeviceInfo::GetInputShapeMap() const {
+std::map<int, std::vector<int>> AscendDeviceInfo::GetInputShapeMap() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::map<int, std::vector<int>>();
@@ -493,7 +489,7 @@ std::map<int, std::vector<int>> Ascend310DeviceInfo::GetInputShapeMap() const {
   return GetValue<std::map<int, std::vector<int>>>(data_, kModelOptionAscend310InputShapeMap);
 }
 
-void Ascend310DeviceInfo::SetOutputType(enum DataType output_type) {
+void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -501,7 +497,7 @@ void Ascend310DeviceInfo::SetOutputType(enum DataType output_type) {
   data_->params[kModelOptionAscend310OutputType] = output_type;
 }
 
-enum DataType Ascend310DeviceInfo::GetOutputType() const {
+enum DataType AscendDeviceInfo::GetOutputType() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return DataType::kTypeUnknown;
@@ -509,7 +505,7 @@ enum DataType Ascend310DeviceInfo::GetOutputType() const {
   return GetValue<enum DataType>(data_, kModelOptionAscend310OutputType);
 }
 
-void Ascend310DeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {
+void AscendDeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -517,7 +513,7 @@ void Ascend310DeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_
   data_->params[kModelOptionAscend310BufferOptimize] = CharToString(buffer_optimize_mode);
 }
 
-std::vector<char> Ascend310DeviceInfo::GetBufferOptimizeModeChar() const {
+std::vector<char> AscendDeviceInfo::GetBufferOptimizeModeChar() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return std::vector<char>();

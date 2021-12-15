@@ -155,7 +155,7 @@ bool IsElementWiseOperator(const std::string &op_name) {
 bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
-    {MATMUL, TRANSPOSE, GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
+    {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
      FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, AVGPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
      REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
@@ -168,7 +168,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE,
-     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR};
+     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, CUMSUM};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -232,7 +232,7 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
 }
 
 // 'configured_stra_ops_' includes all operators that are configured sharding strategies.
-std::map<OperatorInfoPtr, StrategyPtr> configured_stra_ops_;
+std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> configured_stra_ops_;
 void InitCostGraph() {
   if (entire_costgraph == nullptr) {
     entire_costgraph = std::make_shared<CostGraph>();
@@ -368,6 +368,8 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     MS_LOG(INFO) << "generating batch parallel strategy...";
     StrategyPtr strategyPtr = parallel::GenerateBatchParallelStrategy(operator_info, prim);
     retGenStra = operator_info->SetCostUnderStrategy(strategyPtr);
+    attrs = prim->attrs();
+    operator_info->addAttr(IN_STRATEGY, attrs[GEN_STRATEGY]);  // for d-rec
   } else {
     MS_LOG(INFO) << "auto-searching strategy...";
     retGenStra = operator_info->GenerateStrategies(0);
@@ -402,6 +404,20 @@ bool IsFindWrong(const OperatorInfoPtr current_op_ptr, const std::string &prim_n
     is_find_wrong = is_find_wrong && (current_op_ptr->name().find(prim_name + "PInfo") == std::string::npos);
   }
   return is_find_wrong;
+}
+
+void AddSharedTensorWhenMultiUsers(
+  const std::pair<std::string, std::pair<AnfNodePtr, AnfNodeIndexSet>> &parameter_users_info) {
+  auto users_set = parameter_users_info.second.second;
+  if (users_set.size() > 1) {
+    MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
+    std::vector<std::string> user_names;
+    for (auto user : users_set) {
+      MS_LOG(INFO) << "with ID: " << user.first->UniqueId();
+      user_names.push_back(user.first->UniqueId());
+    }
+    entire_costgraph->add_shared_tensor(user_names);
+  }
 }
 
 // Using CNode's UniqueIds to construct nodes
@@ -496,6 +512,14 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
   }
 
   MS_LOG(INFO) << "Constructing nodes for cost graph ends.";
+  // Needed by rec_parser 2
+  for (auto &node : all_nodes) {
+    if (node->isa<Parameter>()) {
+      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
+      AddSharedTensorWhenMultiUsers(parameter_users_info);
+    }
+  }
+
   return SUCCESS;
 }
 
@@ -607,6 +631,14 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
   }
 
   MS_LOG(INFO) << "Constructing nodes for cost graph ends.";
+  // Needed by rec_parser 2
+  for (auto &node : all_nodes) {
+    if (node->isa<Parameter>()) {
+      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
+      AddSharedTensorWhenMultiUsers(parameter_users_info);
+    }
+  }
+
   return SUCCESS;
 }
 
@@ -1081,6 +1113,33 @@ void ModifyInputsTensorNameListIfOperatorInfoCreated(const std::string &name, co
   entire_costgraph->set_inputs_tensor_name_list(input_tensor_names);
 }
 
+size_t FindOperatorIndexById(const std::string &unique_id,
+                             const std::vector<std::vector<std::string>> &input_tensor_names) {
+  for (size_t i = 0; i < input_tensor_names.size(); i++) {
+    if (input_tensor_names[i][0] == unique_id) {
+      return i;
+    }
+  }
+  return SIZE_MAX;
+}
+
+std::vector<std::vector<size_t>> GetSharedTensorsOps(
+  const std::vector<std::vector<std::string>> &shared_tensors_ops_names,
+  const std::vector<std::vector<std::string>> &input_tensor_names) {
+  std::vector<std::vector<size_t>> shared_tensors_ops;
+  for (auto user_names : shared_tensors_ops_names) {
+    std::vector<size_t> users_index;
+    for (size_t i = 0; i < user_names.size(); i++) {
+      size_t user_index = FindOperatorIndexById(user_names[i], input_tensor_names);
+      if (user_index != SIZE_MAX) {
+        users_index.push_back(user_index);
+      }
+    }
+    shared_tensors_ops.push_back(users_index);
+  }
+  return shared_tensors_ops;
+}
+
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   InitCostGraph();
   if (CostModelContext::GetInstance()->is_multi_subgraphs()) {
@@ -1103,11 +1162,15 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
 
   auto ops = entire_costgraph->GetOperators();
   std::vector<std::vector<std::string>> input_tensor_names = entire_costgraph->get_inputs_tensor_name_list();
+  // Needed by rec_parser 2
+  auto shared_tensors_ops_name_list = entire_costgraph->get_shared_tensors_ops_name_list();
   auto tuple_getitem_list = entire_costgraph->get_tuple_getitem_list();
   for (auto it = tuple_getitem_list.begin(); it != tuple_getitem_list.end();) {
     input_tensor_names = RecInputTensorNames(it++, input_tensor_names);
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
+  std::vector<std::vector<size_t>> shared_tensors_ops =
+    GetSharedTensorsOps(shared_tensors_ops_name_list, input_tensor_names);
 
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
@@ -1126,7 +1189,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   if (!root->has_flag(TRAINING)) {
     is_training = false;
   }
-  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, is_training);
+  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, is_training, shared_tensors_ops);
 
   if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
     MS_LOG(INFO) << "Init selected strategy succeeded.";

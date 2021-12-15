@@ -11,7 +11,6 @@ Bijectors
 .. cnmsplatformautosummary::
     :toctree: nn_probability
 
-    mindspore.nn.Metric
     mindspore.nn.probability.bijector.Bijector
     mindspore.nn.probability.bijector.Exp
     mindspore.nn.probability.bijector.GumbelCDF
@@ -25,7 +24,7 @@ Distributions
 
 .. cnmsplatformautosummary::
     :toctree: nn_probability
-    
+
     mindspore.nn.probability.distribution.Bernoulli
     mindspore.nn.probability.distribution.Beta
     mindspore.nn.probability.distribution.Categorical

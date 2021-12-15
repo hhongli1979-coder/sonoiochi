@@ -42,6 +42,9 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
                        register_message.ByteSizeLong())) {
     MS_LOG(EXCEPTION) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                       << " the node id:" << node_info_.node_id_ << " register timeout!";
+  } else {
+    MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                 << " the node id:" << node_info_.node_id_ << " send register success!";
   }
 }
 
@@ -433,6 +436,9 @@ void AbstractNode::RegisterFollowerScalerHandlerAfterScaleIn(const std::string &
   follower_scaler_->RegisterHandlerAfterScaleIn(module, handler);
 }
 
+PersistentState AbstractNode::persistent_state() const { return persistent_state_; }
+void AbstractNode::set_persistent_state(PersistentState persistent_state) { persistent_state_ = persistent_state; }
+
 int32_t AbstractNode::worker_num() const { return worker_num_; }
 
 int32_t AbstractNode::server_num() const { return server_num_; }
@@ -535,6 +541,12 @@ bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
 
   HeartbeatMessage heartbeat_message;
   heartbeat_message.set_node_id(node_info_.node_id_);
+  heartbeat_message.set_persistent_state(PersistentState::NOT_ENABLE_PERSIST);
+
+  // The worker role does not support disaster recovery currently.
+  if (EnableRecovery() && role() == NodeRole::SERVER) {
+    heartbeat_message.set_persistent_state(persistent_state_);
+  }
 
   MS_LOG(DEBUG) << "The node id:" << node_info_.node_id_ << " Send heartbeat!";
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, heartbeat_message.SerializeAsString().data(),
@@ -598,18 +610,35 @@ void AbstractNode::ProcessHeartbeatResp(const std::shared_ptr<MessageMeta> &meta
                   << ", the node role:" << CommUtil::NodeRoleToString(info.node_role_) << " is alive:" << info.is_alive;
   }
 
-  bool is_worker_or_server0 = heartbeat_resp_message.is_worker_or_server0();
+  bool is_worker = heartbeat_resp_message.is_worker();
+  bool is_fl_mode = PSContext::instance()->server_mode() == ps::kServerModeFL ||
+                    PSContext::instance()->server_mode() == ps::kServerModeHybrid;
+  bool not_enable_recover_node_timeout = (is_worker && !is_fl_mode);
 
   if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
-    if (node_recovery_ == nullptr || is_worker_or_server0) {
-      MS_LOG(INFO) << "The recovery is disable.";
+    if (node_recovery_ == nullptr || not_enable_recover_node_timeout) {
+      MS_LOG(INFO) << "The recovery is disabled. Trigger NODE_TIMEOUT event.";
+      // Avoid other methods blocking endlessly when NODE_TIMEOUT event is triggered.
       is_ready_ = true;
       wait_start_cond_.notify_all();
+      is_finish_ = true;
+      wait_finish_cond_.notify_all();
       OnEventCallback(ClusterEvent::NODE_TIMEOUT);
     } else {
       MS_LOG(INFO) << "The nodes:" << timeoutNodeId
                    << "is support recovery, users can pull up this node to restore the cluster.";
     }
+  }
+
+  if (!EnableRecovery()) {
+    return;
+  }
+
+  PersistentCommand persistent_cmd = heartbeat_resp_message.persistent_cmd();
+  // The worker role does not support disaster recovery for the time being.
+  if (role() == NodeRole::SERVER && persistent_cmd == PersistentCommand::BEGIN_PERSIST &&
+      persistent_state_ != PersistentState::PERSISTING) {
+    OnEventCallback(ClusterEvent::ON_BEGIN_PERSIST);
   }
 }
 
@@ -856,13 +885,27 @@ bool AbstractNode::Disconnect(const std::shared_ptr<TcpClient> &client, const ui
 }
 
 bool AbstractNode::WaitForDisconnect(const uint32_t &timeout) {
+  // If the cluster state is NODE_TIMEOUT, this node is already disconnected.
+  if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
+    return true;
+  }
   std::unique_lock<std::mutex> lock(wait_finish_mutex_);
-  bool res = wait_finish_cond_.wait_for(lock, std::chrono::seconds(timeout), [&] {
+  auto condition_func = [&] {
     if (is_finish_.load()) {
       MS_LOG(INFO) << "The node id:" << node_info_.node_id_ << " is success finish!";
     }
     return is_finish_.load();
-  });
+  };
+
+  bool res;
+  if (timeout == UINT32_MAX) {
+    // Caller should use this method to help block the thread.
+    wait_finish_cond_.wait(lock, condition_func);
+    res = true;
+  } else {
+    res = wait_finish_cond_.wait_for(lock, std::chrono::seconds(timeout), condition_func);
+  }
+
   return res;
 }
 
@@ -908,11 +951,11 @@ bool AbstractNode::InitClientToScheduler() {
   client_to_scheduler_->set_connected_callback([&]() { is_connected_to_scheduler_ = true; });
 
   client_to_scheduler_->set_disconnected_callback([&]() {
+    is_connected_to_scheduler_ = false;
     std::this_thread::sleep_for(std::chrono::milliseconds(PSContext::instance()->cluster_config().connect_interval));
     if (is_ready_.load() == false) {
       client_to_scheduler_->Init();
     }
-    is_connected_to_scheduler_ = false;
   });
   bool wait_res = client_to_scheduler_->WaitConnected();
   if (!wait_res) {
@@ -1019,6 +1062,9 @@ void AbstractNode::ProcessSendData(const std::shared_ptr<TcpConnection> &conn, c
 #ifdef __APPLE__
   std::shared_ptr<unsigned char> res(new unsigned char[size], std::default_delete<unsigned char[]>());
 #else
+  if (size < 0) {
+    MS_LOG(EXCEPTION) << "size < 0";
+  }
   std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
 #endif
   if (size > 0) {
@@ -1128,6 +1174,7 @@ void AbstractNode::InitServerHandler() {
   server_handler_[NodeCommand::SCALE_IN_DONE] = &AbstractNode::ProcessScaleInDone;
   server_handler_[NodeCommand::SEND_EVENT] = &AbstractNode::ProcessEvent;
   server_handler_[NodeCommand::SCHEDULER_RECOVERY] = &AbstractNode::ProcessSchedulerRecovery;
+  server_handler_[NodeCommand::PREPARE_BUILDING_NETWORK] = &AbstractNode::ProcessPrepareBuildingNetwork;
 }
 
 void AbstractNode::InitNodeInfo(const NodeRole &role) {
@@ -1177,7 +1224,7 @@ bool AbstractNode::Recover() {
 
 void AbstractNode::OnEventCallback(const ClusterEvent &event) {
   if (!event_to_callback_.count(event)) {
-    MS_LOG(ERROR) << "[Event]:The event callback of " << event << " is not set.";
+    MS_LOG(INFO) << "[Event]:The event callback of " << event << " is not set.";
   } else {
     MS_LOG(INFO) << "[Event]:Trigger the event:" << event;
     if (event_to_callback_[event]) {
@@ -1214,12 +1261,7 @@ void AbstractNode::CreateTcpServer() {
   MS_EXCEPTION_IF_NULL(config_);
   std::string interface;
   std::string server_ip;
-  if (ps::PSContext::instance()->server_mode().empty()) {
-    // If the server mode is not set, use 127.0.0.1 as server ip address for distributed learning.
-    server_ip = "127.0.0.1";
-  } else {
-    CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
-  }
+  CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
   server_ = std::make_shared<TcpServer>(server_ip, 0, config_.get());
   MS_EXCEPTION_IF_NULL(server_);
   server_->SetMessageCallback([&](const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
@@ -1270,6 +1312,19 @@ void AbstractNode::PersistMetaData() {
     clusterConfig.initial_server_num = server_num_;
 
     node_recovery_->Persist(clusterConfig);
+  }
+}
+
+void AbstractNode::ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnection> &conn,
+                                                 const std::shared_ptr<MessageMeta> &meta, const Protos &,
+                                                 const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  if (!server_->SendMessage(conn, meta, Protos::RAW, data, size)) {
+    MS_LOG(ERROR) << "sever response message failed, prepare for building network failed.";
+  } else {
+    MS_LOG(INFO) << "prepare for building network success.";
   }
 }
 }  // namespace core

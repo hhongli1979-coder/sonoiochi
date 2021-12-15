@@ -40,6 +40,7 @@ class Tensor(Tensor_):
 
     Args:
         input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): Input data of the tensor.
+            Default: None.
         dtype (:class:`mindspore.dtype`): Input data should be None, bool or numeric type defined in `mindspore.dtype`.
             The argument is used to define the data type of the output tensor. If it is None, the data type of the
             output tensor will be the same as the `input_data`. Default: None.
@@ -49,6 +50,7 @@ class Tensor(Tensor_):
             'init' is used for delayed initialization in parallel mode. Usually, it is not recommended to use
             'init' interface to initialize parameters in other conditions. If 'init' interface is used to initialize
             parameters, the `Tensor.init_data` API needs to be called to convert `Tensor` to the actual data.
+            Default: None.
 
     Outputs:
         Tensor. If `dtype` and `shape` are not set, return a tensor with the same dtype and shape as `input_data`.
@@ -411,7 +413,7 @@ class Tensor(Tensor_):
             ValueError: If the length of the `index` is not equal to self.ndim.
 
         Supported Platforms:
-            ``Ascend`` ``GPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import numpy as np
@@ -1673,12 +1675,11 @@ class Tensor(Tensor_):
                 the flattened input tensor is used. Default: `None`.
             mode ('raise', 'wrap', 'clip', optional):
 
-                - edge: Pads with the edge values of the tensor.
-                - raise: Raises an error;
-                - wrap: Wraps around;
-                - clip: Clips to the range. 'clip' mode means that all indices that are
-                  too large are replaced by the index that addresses the last element
-                  along that axis. Note that this disables indexing with negative numbers.
+                'raise' – Raises an error;
+                'wrap' – Wraps around;
+                'clip' – Clips to the range. 'clip' mode means that all indices that are
+                too large are replaced by the index that addresses the last element
+                along that axis. Note that this disables indexing with negative numbers.
 
                 Default: 'clip'.
 
@@ -1741,12 +1742,12 @@ class Tensor(Tensor_):
             mode ('raise', 'wrap', 'clip', optional): Specifies how indices outside
                 ``[0, n-1]`` will be treated:
 
-                'raise' – raise an error (default);
-
-                'wrap' – wrap around;
-
-                'clip' – clip to the range. 'clip' mode means that values greater than n-1 are mapped to n-1.
+                'raise' – Raises an error (default);
+                'wrap' – Wraps around;
+                'clip' – Clips to the range. 'clip' mode means that values greater than n-1 are mapped to n-1.
                 Note that this disables indexing with negative numbers.
+
+                Default: 'clip'.
 
         Returns:
             Tensor, the merged result.
@@ -1817,7 +1818,7 @@ class Tensor(Tensor_):
                 Default: 'left'.
             sorter (Union[int, float, bool, list, tuple, Tensor]): 1-D optional tensor of
                 integer indices that sort the tensor into ascending order. They are typically
-                the result of argsort.
+                the result of argsort. Default: None.
 
         Returns:
             Tensor, array of insertion points with the same shape as `v`.
@@ -2048,14 +2049,14 @@ class Tensor(Tensor_):
             repeats (Union[int, tuple, list]): The number of repetitions for each element.
                 `repeats` is broadcasted to fit the shape of the given axis.
             axis (int, optional): The axis along which to repeat values. By default,
-                use the flattened input tensor, and return a flat output tensor.
+                use the flattened input tensor, and return a flat output tensor. Default: None.
 
         Returns:
             Tensor, has the same shape as input tensor except along the given axis.
 
         Raises:
-            ValueError: if the axis is out of range.
-            TypeError: if arguments have types not specified above.
+            ValueError: If the axis is out of range.
+            TypeError: If arguments have types not specified above.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -2290,7 +2291,7 @@ class CSRTensor(CSRTensor_):
         >>> csr_tensor_2 = CSRTensor(csr_tensor=csr_tensor)
         >>> # access a data member of CSRTensor
         >>> print(indptr == csr_tensor.indptr)
-        >>> [ True  True  True]
+        [ True  True  True]
     """
     def __init__(self, indptr=None, indices=None, values=None, shape=None, csr_tensor=None):
         self.init_finished = False
@@ -2320,6 +2321,10 @@ class CSRTensor(CSRTensor_):
         if self.init_finished:
             return CSRTensor_.__repr__(self)
         return ''
+
+    def __mul__(self, other):
+        res = tensor_operator_registry.get('csr_mul')(self, other)
+        return CSRTensor(self.indptr, self.indices, res, self.shape)
 
     @property
     def indptr(self):

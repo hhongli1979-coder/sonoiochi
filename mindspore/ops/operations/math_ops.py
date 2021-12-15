@@ -310,7 +310,7 @@ class AssignAdd(Primitive):
         >>> net = Net()
         >>> value = Tensor(np.ones([1]).astype(np.int64)*100)
         >>> output = net(value)
-        >>> print(output)
+        >>> print(net.variable.asnumpy())
         [101]
     """
     __mindspore_signature__ = (
@@ -325,7 +325,7 @@ class AssignAdd(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class AssignSub(PrimitiveWithInfer):
+class AssignSub(Primitive):
     """
     Updates a `Parameter` by subtracting a value from it.
 
@@ -378,23 +378,15 @@ class AssignSub(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('val', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignSub"""
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['val', 'value'], outputs=['val'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, variable, value):
-        return value
-
-    def infer_dtype(self, variable, value):
-        args = {"variable": variable, "value": value}
-        validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
-        return value
 
 
 class _Reduce(PrimitiveWithInfer):
@@ -1205,7 +1197,7 @@ class LpNorm(Primitive):
 
 class MatMul(PrimitiveWithCheck):
     r"""
-    Multiplies matrix `x` and matrix `y`.
+    Multiplies matrix `a` and matrix `b`.
 
     .. math::
 
@@ -1214,32 +1206,32 @@ class MatMul(PrimitiveWithCheck):
     where the :math:`i,j` indicates the output of the i-th row and j-th column element.
 
     Args:
-        transpose_x (bool): If true, `x` is transposed before multiplication. Default: False.
-        transpose_y (bool): If true, `y` is transposed before multiplication. Default: False.
+        transpose_a (bool): If true, `a` is transposed before multiplication. Default: False.
+        transpose_b (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
-        - **x** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
-          `transpose_x` is True, its shape must be :math:`(N, C)` after transpose.
-        - **y** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
-          `transpose_y` is True, its shape must be :math:`(C, M)` after transpose.
+        - **a** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
+          `transpose_a` is True, its shape must be :math:`(N, C)` after transpose.
+        - **b** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
+          `transpose_b` is True, its shape must be :math:`(C, M)` after transpose.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
 
     Raises:
         TypeError: If `transpose_a` or `transpose_b` is not a bool.
-        ValueError: If the column of matrix dimensions of `x` is not equal to
-                    the row of matrix dimensions of `y`.
-        ValueError: If length of shape of `x` or `y` is not equal to 2.
+        ValueError: If the column of matrix dimensions of `a` is not equal to
+                    the row of matrix dimensions of `b`.
+        ValueError: If length of shape of `a` or `b` is not equal to 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
-        >>> y = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
+        >>> a = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
+        >>> b = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
         >>> matmul = ops.MatMul()
-        >>> output = matmul(x, y)
+        >>> output = matmul(a, b)
         >>> print(output)
         [[3. 3. 3. 3.]]
     """
@@ -2365,7 +2357,7 @@ class Log1p(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class Erf(PrimitiveWithInfer):
+class Erf(Primitive):
     r"""
     Computes the Gauss error function of `x` element-wise.
 
@@ -2381,6 +2373,7 @@ class Erf(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as the `x`.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
@@ -2398,13 +2391,6 @@ class Erf(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Erf"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class Erfc(Primitive):
@@ -2728,8 +2714,7 @@ class DivNoNan(_MathBinaryOp):
 
 class MulNoNan(_MathBinaryOp):
     r"""
-    Computes `x` * `y` element-wise. If `y` is zero, no matter what `x` is, it will return 0, and also
-    If `x` is zero, no matter what `y` is, it will return 0.
+    Computes `x` * `y` element-wise. If `y` is zero, no matter what `x` is, it will return 0.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -2744,6 +2729,7 @@ class MulNoNan(_MathBinaryOp):
 
     Note:
         The shapes of `x` and `y` should be the same or can be broadcasted.
+        This is noncommutative: if `y` is NaN or infinite and `x` is 0, the result will be NaN.
 
     Inputs:
         - **x** (Union[Tensor]) - The first input is a tensor whose data type is one of
@@ -2776,8 +2762,8 @@ class MulNoNan(_MathBinaryOp):
         >>> y = Tensor(np.array([[-1.0, 4.0, np.inf], [np.nan, 0, 1.0]]), mindspore.float32)
         >>> output = mul_no_nan(x, y)
         >>> print(output)
-        [[ 1. 24. 0.]
-         [ 0.  0. 4.]]
+        [[ 1. 24. nan]
+         [ nan  0. 4.]]
         >>> print(output.dtype)
         Float32
         >>> # case 3 : the y is a scalar.
@@ -2805,7 +2791,7 @@ class MulNoNan(_MathBinaryOp):
         return None
 
 
-class FloorDiv(_MathBinaryOp):
+class FloorDiv(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
 
@@ -2846,7 +2832,12 @@ class FloorDiv(_MathBinaryOp):
         >>> print(output)
         [ 0  1 -1]
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FloorDiv."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class TruncateDiv(_MathBinaryOp):
     """
@@ -3088,7 +3079,8 @@ class Ceil(PrimitiveWithInfer):
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If x is not a Tensor.
+        TypeError: If dtype of x is not float16 or float32.
 
     Supported Platforms:
         ``Ascend``
@@ -3106,15 +3098,8 @@ class Ceil(PrimitiveWithInfer):
         """Initialize Ceil."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
-
-
-class Xdivy(_MathBinaryOp):
+class Xdivy(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
 
@@ -3150,9 +3135,12 @@ class Xdivy(_MathBinaryOp):
         [ 1.   2.  -0.5]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Xdivy."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class Xlogy(_MathBinaryOp):
     r"""
@@ -3326,7 +3314,7 @@ class Asinh(PrimitiveWithInfer):
         return x_dtype
 
 
-class Sinh(PrimitiveWithInfer):
+class Sinh(Primitive):
     r"""
     Computes hyperbolic sine of the input element-wise.
 
@@ -3359,12 +3347,6 @@ class Sinh(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Sinh"""
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class _LogicBinaryOp(_BinaryOp):
@@ -4219,19 +4201,39 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> self.alloc_status = ops.NPUAllocFloatStatus()
-        >>> self.get_status = ops.NPUGetFloatStatus()
-        >>> self.clear_status = ops.NPUClearFloatStatus()
-        >>> init = self.alloc_status()
-        >>> init = F.Depend(init, input)  # Ensure clear_status after input
-        >>> clear_status = self.clear_status(init)
-        >>> input = F.Depend(input, clear_status)  # Ensure your compute after clear_status
-        >>> output = Compute(input)
-        >>> init = F.Depend(init, output)
-        >>> flag = self.get_status(init)  # Ensure get_status after your compute
-        >>> self.clear_status(init)
-        >>> print(init)
-        [0. 0. 0. 0. 0. 0. 0. 0.]
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops.functional as F
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        ...         super().__init__()
+        ...         self.alloc_status = P.NPUAllocFloatStatus()
+        ...         self.get_status = P.NPUGetFloatStatus()
+        ...         self.clear_status = P.NPUClearFloatStatus()
+        ...         self.sub = P.Sub()
+        ...         self.neg = P.Neg()
+        ...
+        ...     def construct(self, x):
+        ...         init = self.alloc_status()
+        ...         clear_status = self.clear_status(init)
+        ...         x = F.depend(x, clear_status)
+        ...         res = self.sub(x, self.neg(x))
+        ...         init = F.depend(init, res)
+        ...         get_status = self.get_status(init)
+        ...         res = F.depend(res, get_status)
+        ...         return res
+        >>>
+        >>> value = 5
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=mstype.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        [[10. 10. 10.]
+         [10. 10. 10.]]
     """
 
     @prim_attr_register
@@ -4273,19 +4275,39 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> self.alloc_status = ops.NPUAllocFloatStatus()
-        >>> self.get_status = ops.NPUGetFloatStatus()
-        >>> self.clear_status = ops.NPUClearFloatStatus()
-        >>> init = self.alloc_status()
-        >>> init = F.Depend(init, input)  # Ensure clear_status after input
-        >>> clear_status = self.clear_status(init)
-        >>> input = F.Depend(input, clear_status)  # Ensure your compute after clear_status
-        >>> output = Compute(input)
-        >>> init = F.Depend(init, output)
-        >>> flag = self.get_status(init)  # Ensure get_status after your compute
-        >>> self.clear_status(init)
-        >>> print(init)
-        [0. 0. 0. 0. 0. 0. 0. 0.]
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops.functional as F
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        ...         super().__init__()
+        ...         self.alloc_status = P.NPUAllocFloatStatus()
+        ...         self.get_status = P.NPUGetFloatStatus()
+        ...         self.clear_status = P.NPUClearFloatStatus()
+        ...         self.sub = P.Sub()
+        ...         self.neg = P.Neg()
+        ...
+        ...     def construct(self, x):
+        ...         init = self.alloc_status()
+        ...         clear_status = self.clear_status(init)
+        ...         x = F.depend(x, clear_status)
+        ...         res = self.sub(x, self.neg(x))
+        ...         init = F.depend(init, res)
+        ...         get_status = self.get_status(init)
+        ...         res = F.depend(res, get_status)
+        ...         return res
+        >>>
+        >>> value = 5
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=mstype.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        [[10. 10. 10.]
+         [10. 10. 10.]]
     """
 
     @prim_attr_register
@@ -4340,7 +4362,7 @@ class Cos(Primitive):
         """Initialize Cos"""
 
 
-class ACos(PrimitiveWithInfer):
+class ACos(Primitive):
     r"""
     Computes arccosine of input tensors element-wise.
 
@@ -4350,13 +4372,15 @@ class ACos(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
+          The data type should be one of the following types: float16, float32.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4372,13 +4396,7 @@ class ACos(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ACos"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
 class Sin(PrimitiveWithInfer):
@@ -4422,7 +4440,7 @@ class Sin(PrimitiveWithInfer):
         return x_dtype
 
 
-class Asin(PrimitiveWithInfer):
+class Asin(Primitive):
     r"""
     Computes arcsine of input tensors element-wise.
 
@@ -4433,12 +4451,14 @@ class Asin(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          The data type should be one of the following types: float16, float32.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of x is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4454,13 +4474,7 @@ class Asin(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Asin"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
 class NMSWithMask(PrimitiveWithInfer):
@@ -4573,7 +4587,7 @@ class Abs(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
-class Sign(PrimitiveWithInfer):
+class Sign(Primitive):
     r"""
     Performs sign on the tensor element-wise.
 
@@ -4607,15 +4621,8 @@ class Sign(PrimitiveWithInfer):
     def __init__(self):
         pass
 
-    def infer_shape(self, x_shape):
-        return x_shape
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
-
-class Round(PrimitiveWithInfer):
+class Round(Primitive):
     r"""
     Returns half to even of a tensor element-wise.
 
@@ -4647,13 +4654,6 @@ class Round(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Round"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Tan(Primitive):
@@ -4693,7 +4693,7 @@ class Tan(Primitive):
 
 
 
-class Atan(PrimitiveWithInfer):
+class Atan(Primitive):
     r"""
     Computes the trigonometric inverse tangent of the input element-wise.
 
@@ -4711,6 +4711,7 @@ class Atan(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4725,17 +4726,11 @@ class Atan(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, self.name)
-        return x_type
+        """Initialize Atan"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Atanh(PrimitiveWithInfer):
+class Atanh(Primitive):
     r"""
     Computes inverse hyperbolic tangent of the input element-wise.
 
@@ -4746,12 +4741,14 @@ class Atanh(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor): The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+           The data type should be one of the following types: float16, float32.
 
     Outputs:
         A Tensor, has the same type as the input.
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4766,14 +4763,9 @@ class Atanh(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize Atanh"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, self.name)
-        return x_type
 
 
 class Atan2(_MathBinaryOp):
@@ -5065,7 +5057,7 @@ class BesselI1e(Primitive):
 
 
 
-class Inv(PrimitiveWithInfer):
+class Inv(Primitive):
     r"""
     Computes Inv(Reciprocal) of input tensor element-wise.
 
@@ -5099,13 +5091,6 @@ class Inv(PrimitiveWithInfer):
     def __init__(self):
         pass
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x_dtype', x_dtype, [mstype.float16, mstype.float32,
-                                                                mstype.int32], self.name)
-        return x_dtype
 
 
 class Invert(Primitive):

@@ -136,6 +136,14 @@ std::string GetNodeGroup(const AnfNodePtr &node) {
   }
   return "";
 }
+
+void SetInternalOutputAttr(const AnfNodePtr &node) {
+  auto p = GetCNodePrimitive(node);
+  if (p == nullptr) return;
+  auto prim_node = NewValueNode(p->Clone());
+  node->cast<CNodePtr>()->set_input(kAnfPrimitiveIndex, prim_node);
+  AnfAlgo::SetNodeAttr(kAttrIsInternalOutput, MakeValue(true), node);
+}
 }  // namespace
 
 AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) const {
@@ -1037,6 +1045,7 @@ void KernelGraph::AddInternalOutput(const AnfNodePtr &front_node, const AnfNodeP
   }
   MS_LOG(INFO) << "Add internal node " << node->DebugString() << " with front node " << front_node->DebugString();
   front_to_internal_outputs_map_[front_node] = node;
+  SetInternalOutputAttr(node);
   if (AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimTupleGetItem)) {
     output_idx = AnfAlgo::GetTupleGetItemOutIndex(front_node->cast<CNodePtr>());
   }
@@ -1089,6 +1098,7 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
     front_to_internal_outputs_map_[front_node_iter.second.first] = new_node;
   }
   internal_outputs_to_front_map_[new_node] = std::move(front_nodes);
+  SetInternalOutputAttr(new_node);
 }
 
 void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
@@ -1122,6 +1132,7 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   // We should do 'erase' before 'insert', since the 'iter' may be invalidated after new item added.
   front_to_internal_outputs_map_[front_node_pair.first] = new_node;
   internal_outputs_to_front_map_[new_node][dst_output_idx] = std::move(front_node_pair);
+  SetInternalOutputAttr(new_node);
 }
 
 void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
@@ -1194,6 +1205,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
     auto backend_output_node = backend_output_nodes[i];
     auto front_output_node = front_output_nodes[i];
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
+    front_node_to_graph_output_map_[front_output_node] = backend_output_node;
     MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
                  << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
@@ -1216,6 +1228,14 @@ AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_nod
     return iter->second;
   }
   return nullptr;
+}
+
+AnfWithOutIndex KernelGraph::GetGraphOutputByFrontNode(const AnfWithOutIndex &front_node) const {
+  auto iter = front_node_to_graph_output_map_.find(front_node);
+  if (iter != front_node_to_graph_output_map_.end()) {
+    return iter->second;
+  }
+  return AnfWithOutIndex(nullptr, 0);
 }
 
 bool KernelGraph::IsInternalOutput(const AnfNodePtr &node) const {
@@ -1326,13 +1346,7 @@ void KernelGraph::SetOptimizerFlag() {
   has_optimizer_ = false;
   for (const auto &cnode : execution_order_) {
     MS_EXCEPTION_IF_NULL(cnode);
-    auto node_name = AnfAlgo::GetCNodeName(cnode);
-    if (AnfAlgo::HasNodeAttr(kAttrAsync, cnode) && AnfAlgo::GetNodeAttr<bool>(cnode, kAttrAsync)) {
-      continue;
-    }
-    if (kOptOperatorSet.find(node_name) != kOptOperatorSet.end()) {
-      has_optimizer_ = true;
-    } else if (node_name.find("Assign") == string::npos) {
+    if (!AnfAlgo::IsUpdateParameterKernel(cnode)) {
       continue;
     }
     for (auto &input : cnode->inputs()) {
@@ -1371,14 +1385,8 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> child_graph_results;
   for (const auto &child_graph_result : child_graph_result_) {
     MS_EXCEPTION_IF_NULL(child_graph_result);
-    if (AnfAlgo::CheckPrimitiveType(child_graph_result, prim::kPrimMakeTuple)) {
-      const auto cnode = child_graph_result->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      const auto &inputs = cnode->inputs();
-      child_graph_results.insert(child_graph_results.end(), inputs.begin(), inputs.end());
-    } else {
-      child_graph_results.emplace_back(child_graph_result);
-    }
+    auto outputs = AnfAlgo::GetAllOutput(child_graph_result);
+    child_graph_results.insert(child_graph_results.end(), outputs.begin(), outputs.end());
   }
 
   return find(child_graph_results.begin(), child_graph_results.end(), node) != child_graph_results.end();

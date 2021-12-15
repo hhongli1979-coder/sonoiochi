@@ -24,15 +24,14 @@ import numpy
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
-from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
-from .._c_expression import init_pipeline, Cell_, FuncGraph, MixedPrecisionType
+from .._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor
+from ..common.tensor import Tensor, CSRTensor
 from ..ops.operations import HookBackward, Cast
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
@@ -266,12 +265,12 @@ class Cell(Cell_):
     @pipeline_stage.setter
     def pipeline_stage(self, value):
         if not isinstance(value, int):
-            raise TypeError(f"For 'Cell', the property 'pipeline_stage' must be int type, "
-                            f"but got type {type(value)}.")
+            raise TypeError("For 'context.set_auto_parallel_context', the argument 'pipeline_stages' "
+                            "must be int type, but got type : {}".format(type(value)))
 
         if value < 0:
-            raise TypeError("For 'Cell', the property 'pipeline_stage' can not be less than 0, "
-                            "but got {}".format(value))
+            raise ValueError("For 'context.set_auto_parallel_context', the argument 'pipeline_stages' "
+                             "can not be less than 0, but got {}".format(value))
         self._pipeline_stage = value
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
@@ -566,6 +565,8 @@ class Cell(Cell_):
                 continue
             exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
+                logger.warning("The parameter definition is deprecated.\n"
+                               "Please set a unique name for the parameter in ParameterTuple '{}'.". format(value))
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
@@ -806,6 +807,8 @@ class Cell(Cell_):
             if isinstance(i, Tensor):
                 if i.has_init:
                     i.init_data()
+                new_inputs.append(i)
+            elif isinstance(i, CSRTensor):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -1603,9 +1606,10 @@ class Cell(Cell_):
             self._mp_comm_recompute(kwargs['mp_comm_recompute'])
         if 'parallel_optimizer_comm_recompute' in kwargs.keys():
             if kwargs['parallel_optimizer_comm_recompute'] and context.get_auto_parallel_context("pipeline_stages") > 1:
-                raise ValueError("Currently, the communication operator allgathers introduced by optimizer shard "
-                                 "are not support recomputation in pipeline parallel.")
-            self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
+                logger.warning("Currently, the communication operator allgathers introduced by optimizer shard "
+                               "are not support recomputation in pipeline parallel.")
+            elif context.get_auto_parallel_context("pipeline_stages") == 1:
+                self._parallel_optimizer_comm_recompute(kwargs['parallel_optimizer_comm_recompute'])
         if 'recompute_slice_activation' in kwargs.keys():
             self._recompute_slice_activation(kwargs['recompute_slice_activation'])
 
@@ -1647,43 +1651,6 @@ class Cell(Cell_):
             if current_stage in param._pipeline_stage_list:
                 params.append(param)
         return params
-
-
-class GraphKernel(Cell):
-    """
-    Base class for GraphKernel.
-
-    A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
-    enable_graph_kernel in context is set to True.
-
-    This class is deprecated from version 1.3 and will be removed in a future version, use Cell instead.
-
-    GraphKernel is not supported user-defined cells anymore, the `GraphKernel` objects will be treated as
-    normal `Cell` objects.
-
-    Args:
-        auto_prefix (bool): Recursively generate namespaces. Default: True.
-        flags (dict) : Set graph flags. Default: None.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> class Relu(nn.GraphKernel):
-        ...    def __init__(self):
-        ...        super(Relu, self).__init__()
-        ...        self.max = P.Maximum()
-        ...
-        ...    def construct(self, x):
-        ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
-    """
-
-    @deprecated("1.3", "Cell", True)
-    def __init__(self, auto_prefix=True, flags=None):
-        super(GraphKernel, self).__init__(auto_prefix, flags)
-
-    def construct(self):
-        raise NotImplementedError
 
 
 class GraphCell(Cell):
@@ -1740,10 +1707,8 @@ class GraphCell(Cell):
                 raise TypeError("The key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
                                 f"but got the key type: {type(name)}, and the value type: {type(value)}")
 
-        params_dict = self.graph.update_hyper_params(params_init)
-        for name, value in params_dict.items():
-            param = Parameter(value)
-            param.param_info = value.param_info
+        params_dict = update_func_graph_hyper_params(self.graph, params_init)
+        for name, param in params_dict.items():
             self._params[name] = param
 
     def construct(self, *inputs):

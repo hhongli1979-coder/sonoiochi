@@ -16,8 +16,7 @@
 """Operators for nn."""
 
 import math
-import operator
-from functools import reduce, partial
+from functools import partial
 import numpy as np
 from mindspore import log as logger
 from mindspore._checkparam import _check_3d_int_or_tuple
@@ -140,7 +139,7 @@ class CeLU(Primitive):
         self.add_prim_attr('alpha2', self.alpha2)
 
 
-class Flatten(PrimitiveWithInfer):
+class Flatten(Primitive):
     r"""
     Flattens a tensor without changing its batch size on the 0-th axis.
 
@@ -169,15 +168,6 @@ class Flatten(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         pass
-
-    def infer_shape(self, input_x):
-        validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
-        prod = 1 if len(input_x) == 1 else reduce(operator.mul, input_x[1:])
-        return input_x[0], prod
-
-    def infer_dtype(self, input_x):
-        validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
-        return input_x
 
 
 class AdaptiveAvgPool2D(PrimitiveWithInfer):
@@ -830,7 +820,7 @@ class HSwish(PrimitiveWithInfer):
         return x_dtype
 
 
-class Sigmoid(PrimitiveWithInfer):
+class Sigmoid(Primitive):
     r"""
     Sigmoid activation function.
 
@@ -868,13 +858,6 @@ class Sigmoid(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Sigmoid."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
 
 
 class HSigmoid(Primitive):
@@ -953,7 +936,8 @@ class Tanh(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize Tanh"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
 class FusedBatchNorm(Primitive):
@@ -1426,6 +1410,7 @@ class Conv2D(Primitive):
 
 class DepthwiseConv2dNative(PrimitiveWithInfer):
     r"""
+    DepthwiseConv2dNative will be deprecated in the future. Please use :class:`mindspore.nn.Conv2d` instead.
     Returns the depth-wise convolution value for the input.
 
     Applies depthwise conv2d for the input, which will generate more channels with channel_multiplier.
@@ -1490,7 +1475,7 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
 
     Supported Platforms:
-        ``Ascend``
+        Deprecated
 
     Examples:
         >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
@@ -2076,7 +2061,6 @@ class Conv2DBackpropInput(Primitive):
         sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2)
     )
 
-    @deprecated("1.5", "ops.Conv2dTranspose", False)
     @prim_attr_register
     def __init__(self,
                  out_channel,
@@ -2413,7 +2397,7 @@ class NLLLoss(PrimitiveWithInfer):
         return x_dtype, w_dtype
 
 
-class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
+class SoftmaxCrossEntropyWithLogits(Primitive):
     r"""
     Gets the softmax cross-entropy value between logits and labels with one-hot encoding.
 
@@ -2460,17 +2444,6 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         pass
-
-    def infer_shape(self, logits_shape, labels_shape):
-        validator.check("logits_shape", logits_shape, "labels_shape", labels_shape, Rel.EQ, self.name)
-        loss_shape = [logits_shape[0]]
-        dlogits_shape = logits_shape
-        return loss_shape, dlogits_shape
-
-    def infer_dtype(self, logits_type, labels_type):
-        args = {"logits": logits_type, "labels": labels_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return logits_type, logits_type
 
 
 class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
@@ -2543,7 +2516,7 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         return logits_type
 
 
-class ApplyMomentum(PrimitiveWithInfer):
+class ApplyMomentum(Primitive):
     r"""
     Optimizer that implements the Momentum algorithm.
 
@@ -2629,19 +2602,6 @@ class ApplyMomentum(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
                                 outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, v_shape, a_shape, l_shape, g_shape, m_shape):
-        return v_shape
-
-    def infer_dtype(self, v_dtype, a_dtype, l_dtype, g_dtype, m_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32, mstype.float64]
-        if v_dtype != mstype.type_refkey and a_dtype != mstype.type_refkey:
-            validator.check_tensor_dtype_valid("v", v_dtype, valid_dtypes, self.name)
-            validator.check_tensor_dtype_valid("a", a_dtype, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l_dtype": l_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"g_dtype": g_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"m_dtype": m_dtype}, valid_dtypes, self.name)
-        return v_dtype
 
 
 class SmoothL1Loss(PrimitiveWithInfer):
@@ -3013,8 +2973,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
         \end{array}
 
     where :math:`w` represents `var`, which will be updated.
-    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last momentent of :math:`s_{t+1}`,
-    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last momentent of :math:`m_{t+1}`.
+    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last moment of :math:`s_{t+1}`,
+    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last moment of :math:`m_{t+1}`.
     :math:`\rho` represents `decay`. :math:`\beta` is the momentum term, represents `momentum`.
     :math:`\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
@@ -3025,7 +2985,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
         in iterations during which "grad" is 0.
 
     Args:
-        use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
+        use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
                             from being updated. Default: False.
 
     Inputs:
@@ -3123,9 +3083,9 @@ class ApplyCenteredRMSProp(Primitive):
         \end{array}
 
     where :math:`w` represents `var`, which will be updated.
-    :math:`g_{t+1}` represents `mean_gradient`, :math:`g_{t}` is the last momentent of :math:`g_{t+1}`.
-    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last momentent of :math:`s_{t+1}`,
-    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last momentent of :math:`m_{t+1}`.
+    :math:`g_{t+1}` represents `mean_gradient`, :math:`g_{t}` is the last moment of :math:`g_{t+1}`.
+    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last moment of :math:`s_{t+1}`,
+    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last moment of :math:`m_{t+1}`.
     :math:`\rho` represents `decay`. :math:`\beta` is the momentum term, represents `momentum`.
     :math:`\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
@@ -3574,7 +3534,7 @@ class FastGelu(PrimitiveWithInfer):
         return input_x
 
 
-class FastGeLU(PrimitiveWithInfer):
+class FastGeLU(Primitive):
     r"""
     Fast Gaussian Error Linear Units activation function.
 
@@ -3610,13 +3570,6 @@ class FastGeLU(PrimitiveWithInfer):
     def __init__(self):
         """Initialize FastGeLU."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
 
 
 class GetNext(Primitive):
@@ -3865,7 +3818,7 @@ class LSTM(PrimitiveWithInfer):
         return x_dtype, x_dtype, x_dtype, x_dtype, x_dtype
 
 
-class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
+class SigmoidCrossEntropyWithLogits(Primitive):
     r"""
     Uses the given logits to compute sigmoid cross entropy between the logits and the label.
 
@@ -3909,15 +3862,6 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
     def __init__(self):
         """Initialize SigmoidCrossEntropyWithLogits"""
         self.init_prim_io_names(inputs=['predict', 'target'], outputs=['loss'])
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x_dtype
 
 
 class BCEWithLogitsLoss(PrimitiveWithInfer):
@@ -4198,6 +4142,9 @@ class MirrorPad(PrimitiveWithInfer):
         validator.check_subclass("input_x", input_x['dtype'], mstype.tensor, self.name)
         validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
         x_shape = list(input_x['shape'])
+        if paddings['value'] is None:
+            raise ValueError(f"For '{self.name}', paddings should be a Tensor with type of int64, "
+                             f"but got {paddings['value']}.")
         paddings_value = paddings['value'].asnumpy()
         paddings_size = paddings_value.size
         validator.check_int(paddings_size, len(x_shape) * 2, Rel.EQ, 'paddings.shape', self.name)
@@ -4368,7 +4315,7 @@ class ROIAlign(PrimitiveWithInfer):
         return inputs_type
 
 
-class Adam(PrimitiveWithInfer):
+class Adam(Primitive):
     r"""
     Updates gradients by the Adaptive Moment Estimation (Adam) algorithm.
 
@@ -4464,23 +4411,6 @@ class Adam(PrimitiveWithInfer):
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
-                    beta1_shape, beta2_shape, epsilon_shape, grad_shape):
-        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
-        return var_shape, m_shape, v_shape
-
-    def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, beta2_power_dtype, lr_dtype,
-                    beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype):
-        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-
-        args = {"beta1_power": beta1_power_dtype, "beta2_power": beta2_power_dtype, 'lr': lr_dtype,
-                "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype}
-        validator.check_scalar_or_tensor_types_same(args, [mstype.float16, mstype.float32], self.name, True)
-        return var_dtype, m_dtype, v_dtype
-
 
 class AdamWeightDecay(PrimitiveWithInfer):
     r"""
@@ -4496,7 +4426,7 @@ class AdamWeightDecay(PrimitiveWithInfer):
         \begin{array}{ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            update = \frac{m}{\sqrt{v} + eps} \\
+            update = \frac{m}{\sqrt{v} + \epsilon} \\
             update =
             \begin{cases}
                 update + weight\_decay * w
@@ -4720,7 +4650,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
     `gradient`, :math:`l` represents scaling factor `lr`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`t` represents updating step while :math:`beta_1^t` and :math:`beta_2^t` represent `beta1_power` and
+    :math:`t` represents updating step while :math:`\beta_1^t` and :math:`\beta_2^t` represent `beta1_power` and
     `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents `var`, :math:`\epsilon` represents
     `epsilon`.
 
@@ -4870,7 +4800,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
     `gradient`, :math:`l` represents scaling factor `lr`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`t` represents updating step while :math:`beta_1^t` and :math:`beta_2^t` represent `beta1_power` and
+    :math:`t` represents updating step while :math:`\beta_1^t` and :math:`\beta_2^t` represent `beta1_power` and
     `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents `var`, :math:`\epsilon` represents
     `epsilon`.
 
@@ -5390,7 +5320,7 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         return x_type
 
 
-class ApplyAdaMax(PrimitiveWithInfer):
+class ApplyAdaMax(Primitive):
     r"""
     Updates relevant entries according to the adamax scheme.
 
@@ -5404,10 +5334,10 @@ class ApplyAdaMax(PrimitiveWithInfer):
         \end{array}
 
     :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last momentent of :math:`m_{t+1}`, :math:`v` represents the 2nd moment vector, :math:`v_{t}`
-    is the last momentent of :math:`v_{t+1}`, :math:`l` represents scaling factor `lr`,
+    is the last moment of :math:`m_{t+1}`, :math:`v` represents the 2nd moment vector, :math:`v_{t}`
+    is the last moment of :math:`v_{t+1}`, :math:`l` represents scaling factor `lr`,
     :math:`g` represents `grad`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`beta_1^{t+1}` represents `beta1_power`, :math:`var` represents the variable to be updated,
+    :math:`\beta_1^{t+1}` represents `beta1_power`, :math:`var` represents the variable to be updated,
     :math:`\epsilon` represents `epsilon`.
 
     Inputs of `var`, `m`, `v` and `grad` comply with the implicit type conversion rules
@@ -5502,47 +5432,8 @@ class ApplyAdaMax(PrimitiveWithInfer):
         """Initialize ApplyAdaMax"""
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, lr_shape,
-                    beta1_shape, beta2_shape, epsilon_shape, grad_shape):
-        validator.check("m_shape", m_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        validator.check("v_shape", v_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        validator.check("grad_shape", grad_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        beta1_power_shp_len = len(beta1_power_shape)
-        validator.check_int(beta1_power_shp_len, 1, Rel.LE, "beta1 power's rank", self.name)
-        if beta1_power_shp_len == 1:
-            validator.check_int(beta1_power_shape[0], 1, Rel.EQ, "beta1_power_shape[0]", self.name)
-        lr_shp_len = len(lr_shape)
-        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shp_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        beta1_shp_len = len(beta1_shape)
-        validator.check_int(beta1_shp_len, 1, Rel.LE, "beta1's rank", self.name)
-        if beta1_shp_len == 1:
-            validator.check_int(beta1_shape[0], 1, Rel.EQ, "beta1_shape[0]", self.name)
-        beta2_shp_len = len(beta2_shape)
-        validator.check_int(beta2_shp_len, 1, Rel.LE, "beta2's rank", self.name)
-        if beta2_shp_len == 1:
-            validator.check_int(beta2_shape[0], 1, Rel.EQ, "beta2_shape[0]", self.name)
-        epsilon_shp_len = len(epsilon_shape)
-        validator.check_int(epsilon_shp_len, 1, Rel.LE, "epsilon's rank", self.name)
-        if epsilon_shp_len == 1:
-            validator.check_int(epsilon_shape[0], 1, Rel.EQ, "epsilon_shape[0]", self.name)
-        return var_shape, m_shape, v_shape
 
-    def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, lr_dtype,
-                    beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"beta1_power": beta1_power_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"beta1": beta1_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"beta2": beta2_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"epsilon": epsilon_dtype}, valid_dtypes, self.name)
-        return var_dtype, m_dtype, v_dtype
-
-
-class ApplyAdadelta(PrimitiveWithInfer):
+class ApplyAdadelta(Primitive):
     r"""
     Updates relevant entries according to the adadelta scheme.
 
@@ -5636,37 +5527,8 @@ class ApplyAdadelta(PrimitiveWithInfer):
         """Initialize ApplyAdadelta"""
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, accum_shape, accum_update_shape, lr_shape, rho_shape,
-                    epsilon_shape, grad_shape):
-        validator.check("accum_shape", accum_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        validator.check("accum_update_shape", accum_update_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        validator.check("grad_shape", grad_shape, "var_shape", var_shape, Rel.EQ, self.name)
-        lr_shp_len = len(lr_shape)
-        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shp_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        rho_shp_len = len(rho_shape)
-        validator.check_int(rho_shp_len, 1, Rel.LE, "rho's rank", self.name)
-        if rho_shp_len == 1:
-            validator.check_int(rho_shape[0], 1, Rel.EQ, "rho_shape[0]", self.name)
-        epsilon_shp_len = len(epsilon_shape)
-        validator.check_int(epsilon_shp_len, 1, Rel.LE, "lepsilon's rank", self.name)
-        if epsilon_shp_len == 1:
-            validator.check_int(epsilon_shape[0], 1, Rel.EQ, "epsilon_shape[0]", self.name)
-        return var_shape, accum_shape, accum_update_shape
 
-    def infer_dtype(self, var_dtype, accum_dtype, accum_update_dtype, lr_dtype, rho_dtype,
-                    epsilon_dtype, grad_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {"var": var_dtype, "accum": accum_dtype, "accum_update": accum_update_dtype, "grad": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"rho": rho_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"epsilon": epsilon_dtype}, valid_dtypes, self.name)
-        return var_dtype, accum_dtype, accum_update_dtype
-
-
-class ApplyAdagrad(PrimitiveWithInfer):
+class ApplyAdagrad(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme.
     It has been proposed in Adaptive Subgradient Methods for Online Learning and Stochastic Optimization.
@@ -5746,24 +5608,7 @@ class ApplyAdagrad(PrimitiveWithInfer):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, accum_shape, lr_shape, grad_shape):
-        validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        validator.check('grad shape', grad_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        lr_shp_len = len(lr_shape)
-        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shp_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, grad_dtype):
-        args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({'lr': lr_dtype}, valid_dtypes, self.name)
-        return var_dtype, accum_dtype
-
-
-class ApplyAdagradV2(PrimitiveWithInfer):
+class ApplyAdagradV2(Primitive):
     r"""
     Updates relevant entries according to the adagradv2 scheme.
 
@@ -5848,20 +5693,6 @@ class ApplyAdagradV2(PrimitiveWithInfer):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, accum_shape, lr_shape, grad_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
-        validator.check('var shape', var_shape, 'grad shape', grad_shape, Rel.EQ, self.name)
-        lr_shp_len = len(lr_shape)
-        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shp_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, grad_dtype):
-        args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_scalar_or_tensor_types_same({'lr': lr_dtype}, [mstype.float16, mstype.float32], self.name)
-        return var_dtype, accum_dtype
 
 
 class SparseApplyAdagrad(PrimitiveWithInfer):
@@ -6309,7 +6140,7 @@ class ApplyAddSign(PrimitiveWithInfer):
         \end{array}
 
     :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last momentent of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
+    is the last moment of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
     :math:`\alpha` represents `alpha`, :math:`\beta` represents `beta`.
 
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
@@ -6387,40 +6218,6 @@ class ApplyAddSign(PrimitiveWithInfer):
         """Initialize ApplyAddSign."""
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape,
-                    beta_shape, grad_shape):
-        validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
-        validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
-        lr_shape_len = len(lr_shape)
-        validator.check_int(lr_shape_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shape_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        alpha_shape_len = len(alpha_shape)
-        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
-        if alpha_shape_len == 1:
-            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
-        sign_decay_shape_len = len(sign_decay_shape)
-        validator.check_int(sign_decay_shape_len, 1, Rel.LE, "sign_decay's rank", self.name)
-        if sign_decay_shape_len == 1:
-            validator.check_int(sign_decay_shape[0], 1, Rel.EQ, "sign_decay_shape[0]", self.name)
-        beta_shape_len = len(beta_shape)
-        validator.check_int(beta_shape_len, 1, Rel.LE, "beta's rank", self.name)
-        if beta_shape_len == 1:
-            validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
-        return var_shape, m_shape
-
-    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, alpha_dtype, sign_decay_dtype,
-                    beta_dtype, grad_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {'var': var_dtype, 'm': m_dtype, 'grad': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"alpha": alpha_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"sign_decay": sign_decay_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"beta": beta_dtype}, valid_dtypes, self.name)
-        return var_dtype, m_dtype
-
-
 class ApplyPowerSign(PrimitiveWithInfer):
     r"""
     Updates relevant entries according to the AddSign algorithm.
@@ -6433,7 +6230,7 @@ class ApplyPowerSign(PrimitiveWithInfer):
         \end{array}
 
     :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last momentent of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
+    is the last moment of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
     :math:`\beta` represents `beta`.
 
     All of inputs comply with the implicit type conversion rules to make the data types consistent.
@@ -7267,7 +7064,7 @@ class CTCLoss(Primitive):
         preprocess_collapse_repeated (bool): If true, repeated labels will be collapsed prior to the CTC calculation.
                                              Default: False.
         ctc_merge_repeated (bool): If false, during CTC calculation, repeated non-blank labels will not be merged
-                                   and these labels will be interpreted as individual ones. This is a simplfied
+                                   and these labels will be interpreted as individual ones. This is a simplified
                                    version of CTC. Default: True.
         ignore_longer_outputs_than_inputs (bool): If true, sequences with longer outputs than inputs will be ignored.
                                                   Default: False.
@@ -8874,7 +8671,7 @@ class ApplyAdagradDA(Primitive):
             grad_accum += grad \\
             grad_squared_accum += grad * grad \\
             tmp_val=sign(grad_accum) * max\left \{|grad_accum|-l1*global_step, 0\right \}
-                    if l1>0 else grad_accum \\
+                    \quad if \quad l1>0 \quad else \quad grad_accum \\
             x_value = -1 * lr * tmp_val \\
             y_value = l2 * global_step * lr + \sqrt{grad_squared_accum} \\
             var = x_value / y_value

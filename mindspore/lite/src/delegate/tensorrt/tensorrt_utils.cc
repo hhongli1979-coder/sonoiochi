@@ -17,6 +17,8 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 #include <cuda_runtime_api.h>
 #include <map>
+#include <numeric>
+#include <functional>
 
 namespace mindspore::lite {
 nvinfer1::Dims ConvertCudaDims(int data, size_t size) {
@@ -184,7 +186,8 @@ ActivationParams ConvertActivationType(schema::ActivationType activation_type) {
     {schema::ActivationType_THRESHOLDRELU,
      ActivationParams{nvinfer1::ActivationType::kTHRESHOLDED_RELU, true, 0, false, 0}},
     {schema::ActivationType_RELU6, ActivationParams{nvinfer1::ActivationType::kCLIP, true, 0, true, 6}},
-    {schema::ActivationType_RELU1, ActivationParams{nvinfer1::ActivationType::kCLIP, true, 0, true, 1}}};
+    {schema::ActivationType_RELU1, ActivationParams{nvinfer1::ActivationType::kCLIP, true, 0, true, 1}},
+    {schema::ActivationType_HARD_TANH, ActivationParams{nvinfer1::ActivationType::kCLIP, true, -1, true, 1}}};
   auto iter = action_map.find(activation_type);
   ActivationParams action_param = ActivationParams{nvinfer1::ActivationType::kRELU, false, 0, false, 0};
   if (iter != action_map.end()) {
@@ -305,7 +308,7 @@ int SetCudaDevice(int device_id) {
     MS_LOG(ERROR) << "cudaGetDevice failed, device is untrustable. error code: " << ret;
     return RET_ERROR;
   }
-  int set_device_id = device_id + GetRankID();
+  int set_device_id = device_id;
   int deviceCnt = 0;
 
   ret = cudaGetDeviceCount(&deviceCnt);
@@ -449,5 +452,34 @@ nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode) {
     MS_LOG(WARNING) << "invalid reduce for TensorRT, need check: " << static_cast<int>(mode);
   }
   return trt_mode;
+}
+nvinfer1::ITensor *PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network,
+                                            const ITensorHelper &input_tensor_helper) {
+  nvinfer1::ITensor *output = input_tensor_helper.trt_tensor_;
+  if (input_tensor_helper.trt_tensor_->getDimensions().nbDims == DIMENSION_4D && !input_tensor_helper.same_format_) {
+    if (input_tensor_helper.format_ == Format::NCHW) {
+      // transpose: NCHW->NHWC
+      nvinfer1::IShuffleLayer *transpose_layer_in = NCHW2NHWC(network, *input_tensor_helper.trt_tensor_);
+      if (transpose_layer_in == nullptr) {
+        MS_LOG(ERROR) << "op action convert failed";
+        return nullptr;
+      }
+      transpose_layer_in->setName((std::string(output->getName()) + "_input_transpose2NHWC").c_str());
+      output = transpose_layer_in->getOutput(0);
+    } else {
+      // transpose: NHWC->NCHW
+      nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(network, *input_tensor_helper.trt_tensor_);
+      if (transpose_layer_in == nullptr) {
+        MS_LOG(ERROR) << "op action convert failed";
+        return nullptr;
+      }
+      transpose_layer_in->setName((std::string(output->getName()) + "_input_transpose2NCHW").c_str());
+      output = transpose_layer_in->getOutput(0);
+    }
+  }
+  return output;
+}
+int GetDimsVolume(const nvinfer1::Dims &dims) {
+  return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
 }
 }  // namespace mindspore::lite

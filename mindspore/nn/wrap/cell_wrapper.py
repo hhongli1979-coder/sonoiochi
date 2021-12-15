@@ -186,7 +186,7 @@ class WithGradCell(Cell):
 
 class ForwardValueAndGrad(Cell):
     r"""
-    Network training package class.
+    Encapsulate training network.
 
     Including the network and a gradient function. The resulting Cell is trained with input '\*inputs'.
     The backward graph will be created in the gradient function to calculating gradient.
@@ -220,6 +220,9 @@ class ForwardValueAndGrad(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn, common
+        >>> from mindspore.ops import operations as P
         >>> class Net(nn.Cell):
         ...    def __init__(self):
         ...        super(Net, self).__init__()
@@ -239,11 +242,11 @@ class ForwardValueAndGrad(Cell):
         >>> labels = Tensor(np.zeros([1, 2]).astype(np.float32))
         >>> result = train_network(inputs, labels)
         >>> print(result)
-        (Tensor(shape=[1], dtype=Float32, value=[0.00000000e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
-        [[1.00000000e+00, 1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
-        [[0.00000000e+00, 0.00000000e+00]])), (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[5.00000000e-01, 5.00000000e-01],
-         [5.00000000e-01, 5.00000000e-01]]),)))
+         (Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 1.00000000e+00,  1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  0.00000000e+00]])), (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 5.00000000e-01,  5.00000000e-01],
+         [ 5.00000000e-01,  5.00000000e-01]]),)))
     """
 
     def __init__(self, network, weights=None, get_all=False, get_by_list=False, sens_param=False):
@@ -471,6 +474,9 @@ class MicroBatchInterleaved(Cell):
         network (Cell): The target network to wrap.
         interleave_num (int): split num of batch size. Default: 2.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = Net()
         >>> net = MicroBatchInterleaved(net, 4)
@@ -480,6 +486,7 @@ class MicroBatchInterleaved(Cell):
         self.network = network
         self.interleave_num = interleave_num
         self.interleave_inputs = nn.CellList()
+        self.realdiv = P.RealDiv().add_prim_attr("realdiv_flag", True)
         for _ in range(interleave_num):
             interleave_data = _MicroBatch(interleave_num)
             interleave_data.strided_slice.add_prim_attr("strided_slice_flag", True)
@@ -490,7 +497,7 @@ class MicroBatchInterleaved(Cell):
         for i in range(self.interleave_num):
             interleave_input = self.interleave_inputs[i](i, *inputs)
             output += self.network(*interleave_input)
-        return output / self.interleave_num
+        return self.realdiv(output, self.interleave_num)
 
 
 class PipelineCell(Cell):

@@ -82,7 +82,8 @@ int64_t Util::LocalShard(int64_t first_dim, int64_t rank_id, int64_t server_num)
 
 std::map<int64_t, int64_t> Util::AllRankLocalShard(int64_t first_dim, int64_t rank_id, int64_t server_num) {
   if (first_dim <= 0 || server_num <= 0 || rank_id < 0) {
-    MS_LOG(EXCEPTION) << "Input values are invalid.";
+    MS_LOG(EXCEPTION) << "Input values are invalid, first_dim: " << first_dim << ", server_num: " << server_num
+                      << ", rank_id: " << rank_id;
   }
   if (rank_id >= server_num) {
     MS_LOG(EXCEPTION) << "The rank ID " << rank_id << " should be less than the number of servers " << server_num;
@@ -136,6 +137,34 @@ bool Util::FuseServerCommOps(const pipeline::ResourcePtr &res) {
   return true;
 }
 
+WeightPtr Util::MakeWeightPtr(const std::shared_ptr<std::vector<float>> &data, bool enable_recovery,
+                              const std::shared_ptr<std::vector<int>> &shape) {
+  WeightPtr weight_ptr;
+  if (!enable_recovery) {
+    weight_ptr = std::make_shared<Weight>(data, shape);
+  } else {
+    weight_ptr = std::make_shared<PersistentWeight>(data, shape);
+  }
+  return weight_ptr;
+}
+
+std::string Util::GetPrimitiveName(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto &inputs = cnode->inputs();
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "Inputs of node " << cnode->fullname_with_scope() << " is empty.";
+    return "";
+  }
+  auto fn = inputs[0];
+  if (!IsValueNode<Primitive>(fn)) {
+    return "";
+  }
+
+  auto node_prim = GetValueNode<PrimitivePtr>(fn);
+  MS_EXCEPTION_IF_NULL(node_prim);
+  return node_prim->name();
+}
+
 void Util::DoFusion(const FuncGraphPtr &func_graph, const std::string &cnode_name,
                     const std::string &fused_cnode_name) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -146,7 +175,7 @@ void Util::DoFusion(const FuncGraphPtr &func_graph, const std::string &cnode_nam
   std::vector<int64_t> indices;
   for (const AnfNodePtr &node : node_list) {
     if (node != nullptr && node->isa<CNode>()) {
-      if (AnfAlgo::GetCNodeName(node) == cnode_name) {
+      if (GetPrimitiveName(node->cast<CNodePtr>()) == cnode_name) {
         single_nodes.push_back(node);
 
         auto weight_name_value_node =

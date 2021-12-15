@@ -79,25 +79,10 @@ def run_async_dump(test_name):
 def test_async_dump():
     """
     Feature: async dump on Ascend
-    Description: test async dump with default file_format value
+    Description: test async dump with default file_format value ("bin")
     Expectation: dump data are generated as protobuf file format (suffix with timestamp)
     """
     run_async_dump("test_async_dump")
-
-
-@pytest.mark.skip(reason="wait for run package updates in Dec 01")
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
-def test_async_dump_file_format():
-    """
-    Feature: async dump on Ascend in npy format
-    Description: test async dump with file_format is configured as npy
-    Expectation: dump data are generated as npy file format
-    """
-    run_async_dump("test_async_dump_file_format")
 
 
 def run_e2e_dump():
@@ -424,36 +409,36 @@ def check_statistic_dump(dump_file_path):
     real_path = os.path.realpath(output_path)
     with open(real_path) as f:
         reader = csv.DictReader(f)
-        input1 = next(reader)
+        stats = list(reader)
+        input1 = stats[0]
         assert input1['IO'] == 'input'
         assert input1['Min Value'] == '1'
         assert input1['Max Value'] == '6'
-        input2 = next(reader)
+        input2 = stats[1]
         assert input2['IO'] == 'input'
         assert input2['Min Value'] == '7'
         assert input2['Max Value'] == '12'
-        output = next(reader)
+        output = stats[2]
         assert output['IO'] == 'output'
         assert output['Min Value'] == '8'
         assert output['Max Value'] == '18'
 
 def check_data_dump(dump_file_path):
-    output_name = "Add.Add-op*.0.0.*.output.0.DefaultFormat.npy"
+    output_name = "Add.Add-op*.output.0.*.npy"
     output_path = glob.glob(os.path.join(dump_file_path, output_name))[0]
     real_path = os.path.realpath(output_path)
     output = np.load(real_path)
     expect = np.array([[8, 10, 12], [14, 16, 18]], np.float32)
     assert np.array_equal(output, expect)
 
-def run_gpu_e2e_dump(saved_data):
-    """Run gpu e2e dump"""
+def run_saved_data_dump_test(scenario, saved_data):
+    """Run e2e dump on scenario, testing statistic dump"""
     if sys.platform != 'linux':
         return
-    pwd = os.getcwd()
-    with tempfile.TemporaryDirectory(dir=pwd) as tmp_dir:
-        dump_path = os.path.join(tmp_dir, 'gpu_e2e_dump')
-        dump_config_path = os.path.join(tmp_dir, 'gpu_e2e_dump.json')
-        generate_statistic_dump_json(dump_path, dump_config_path, 'test_gpu_e2e_dump', saved_data)
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'test_saved_data')
+        dump_config_path = os.path.join(tmp_dir, 'test_saved_data.json')
+        generate_statistic_dump_json(dump_path, dump_config_path, scenario, saved_data)
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
         dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
         if os.path.isdir(dump_path):
@@ -488,7 +473,7 @@ def test_gpu_e2e_statistic_dump():
     Expectation: Statistics are stored in statistic.csv files
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('statistic')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'statistic')
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -501,7 +486,7 @@ def test_gpu_e2e_tensor_dump():
     Expectation: Tensor data are stored in npy files
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('tensor')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'tensor')
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -514,4 +499,84 @@ def test_gpu_e2e_full_dump():
     Expectation: Tensor are stored in npy files and their statistics stored in statistic.csv
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    run_gpu_e2e_dump('full')
+    run_saved_data_dump_test('test_gpu_e2e_dump', 'full')
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_stat_dump_nulls():
+    """
+    Feature: GPU Statistics Dump
+    Description: Test GPU statistics dump when printing tensors full with NaNs and Infs
+    Expectation: Min, Max, Avg Values stored in statistic.csv show null for such tensors
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    if sys.platform != 'linux':
+        return
+    empty_x = np.array([]).astype(np.float16)
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'test_saved_data')
+        dump_config_path = os.path.join(tmp_dir, 'test_saved_data.json')
+        generate_statistic_dump_json(dump_path, dump_config_path, 'test_gpu_e2e_dump', 'statistic')
+        os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        if os.path.isdir(dump_path):
+            shutil.rmtree(dump_path)
+        add = Net()
+        add(Tensor(empty_x), Tensor(empty_x))
+        for _ in range(3):
+            if not os.path.exists(dump_file_path):
+                time.sleep(2)
+        # check dumped data
+        output_path = glob.glob(os.path.join(dump_file_path, 'statistic.csv'))[0]
+        real_path = os.path.realpath(output_path)
+        with open(real_path) as f:
+            reader = csv.DictReader(f)
+            [output] = list(reader)
+            assert output['IO'] == 'output'
+            assert output['Min Value'] == 'null'
+            assert output['Max Value'] == 'null'
+            assert output['Avg Value'] == 'null'
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_statistic_dump():
+    """
+    Feature: Ascend Statistics Dump
+    Description: Test Ascend statistics dump
+    Expectation: Statistics are stored in statistic.csv files
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_saved_data_dump_test('test_async_dump', 'statistic')
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_tensor_dump():
+    """
+    Feature: Ascend Tensor Dump
+    Description: Test Ascend tensor dump
+    Expectation: Tensors are stored in npy files
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_saved_data_dump_test('test_async_dump', 'tensor')
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_full_dump():
+    """
+    Feature: Ascend Full Dump
+    Description: Test Ascend full dump
+    Expectation: Tensors are stored in npy files and their statistics stored in statistic.csv
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_saved_data_dump_test('test_async_dump', 'full')
