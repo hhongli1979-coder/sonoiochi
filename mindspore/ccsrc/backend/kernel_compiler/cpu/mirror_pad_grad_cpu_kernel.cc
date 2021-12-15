@@ -134,10 +134,22 @@ bool MirrorPadGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &input
     LaunchKernel<double>(inputs, workspace, outputs);
   } else if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, workspace, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be float16, float32, float64, or int32, but got "
-                      << TypeIdLabel(dtype_);
+  } else if (dtype_ == kNumberTypeInt16) {
+    LaunchKernel<int16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt8) {
+    LaunchKernel<int8_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt64) {
+    LaunchKernel<int64_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeUInt8) {
+    LaunchKernel<uint8_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeUInt16) {
+    LaunchKernel<uint16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernel<std::complex<float>>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernel<std::complex<double>>(inputs, workspace, outputs);
+  }else {
+    MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << " which is not supported.";
   }
 
   return true;
@@ -158,6 +170,20 @@ void MirrorPadGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
     InitWorkspaceSize<double>();
   } else if (dtype_ == kNumberTypeInt32) {
     InitWorkspaceSize<int>();
+  }else if (dtype_ == kNumberTypeInt16) {
+    InitWorkspaceSize<int16_t>();
+  } else if (dtype_ == kNumberTypeInt8) {
+    InitWorkspaceSize<int8_t>();
+  } else if (dtype_ == kNumberTypeInt64) {
+    InitWorkspaceSize<int64_t>();
+  } else if (dtype_ == kNumberTypeUInt8) {
+    InitWorkspaceSize<uint8_t>();
+  } else if (dtype_ == kNumberTypeUInt16) {
+    InitWorkspaceSize<uint16_t>();
+  } else if (dtype_ == kNumberTypeComplex64) {
+    InitWorkspaceSize<std::complex<float>>();
+  } else if (dtype_ == kNumberTypeComplex128) {
+    InitWorkspaceSize<std::complex<double>>();
   }
 }
 
