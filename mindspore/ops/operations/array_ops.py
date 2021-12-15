@@ -6825,3 +6825,42 @@ class ExtractVolumePatches(Primitive):
         validator.check_value_type("padding_dtype", padding, (str), self.name)
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
+
+class AffineGrid(Primitive):
+    """
+    The OP returns a Tensor whose value is num evenly spaced in the interval start and stop (including start and stop),
+    and the length of the output Tensor is num.
+
+    .. math::
+        \begin{aligned}
+        &step = (end - start)/(num - 1)\\
+        &output = [start, start+step, start+2*step, ... , stop]
+        \end{aligned}
+
+    Inputs:
+        - **start** (Tensor[float32]) - Start value of interval, With shape of 0-D.
+        - **end** (Tensor[float32]) - Last value of interval, With shape of 0-D.
+
+    Outputs:
+        Tensor, has the same shape as `start`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> logspace = ops.LogSpace()
+        >>> start = Tensor(1, mindspore.float32)
+        >>> stop = Tensor(10, mindspore.float32)
+        >>> base = Tensor(10, mindspore.float32)
+        >>> steps = 5
+        >>> output = linspace(start, stop, num)
+        >>> print(output)
+        [ 1.    3.25  5.5   7.75 10.  ]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners):
+        """Initialize Logspace."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])
+        self.set_const_input_indexes([1])
