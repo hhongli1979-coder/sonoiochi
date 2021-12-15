@@ -9,8 +9,8 @@ from mindspore.pandas.backend.base_general import BaseGeneral
 
 class QueryCompiler:
     @classmethod
-    def read_csv(cls, filepath):
-        frame = BaseIO.read_csv(filepath)
+    def read_csv(cls, filepath, **kwargs):
+        frame = BaseIO.read_csv(filepath, **kwargs)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod

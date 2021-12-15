@@ -26,9 +26,10 @@ class TestUtil:
         self.filename = "../data/dataset/testCSV/basic.csv"
         self.default_create_fn = self.create_df_range
         self.default_compare_fn = self.run_compare
-        self.rows=100
+        self.rows = 100
         self.columns = 4
         self.unique = 5
+        self.use_csv = False
 
     ## This is main function the user should call to test their function
     def compare(self, function, create_fn=None, prep_fn=None):
@@ -37,11 +38,10 @@ class TestUtil:
     ##high level options to set
     def set_perf_mode(self):
         self.default_compare_fn = self.run_all_compare_time
-        self.rows=10000000
-        #self.rows=100000000
-        self.columns=50
-        self.unique = 50
-        print("setting rows ", self.rows, " columns ", self.columns, " unique ", self.unique)
+
+    def set_use_csv(self):
+        self.use_csv = True
+        self.init_csv_cache()
 
     def set_size(self, rows=None, cols=None, unique=None):
         if rows != None:
@@ -51,7 +51,7 @@ class TestUtil:
         if unique != None:
             self.unique = unique
         print("setting rows ", self.rows, " columns ", self.columns, " unique ", self.unique)
-
+        self.init_csv_cache()
 
     def set_groupby_mode(self):
         self.default_compare_fn = self.run_all_compare_time_groupby
@@ -61,6 +61,16 @@ class TestUtil:
 
     def set_default_create_fn(self, create_fn):
         self.default_create_fn = create_fn
+
+    def init_csv_cache(self):
+        if self.use_csv:
+            print("Creating temp csv files, this make take some time")
+            module = pd
+            self.create_df_range(module, create_cache=True)
+            self.create_df_range_float(module, create_cache=True)
+            self.create_single_column_df(module, create_cache=True)
+            self.create_df_gb_frame(module, create_cache=True)
+            print("Done creating temp csv files, this make take some time")
 
     ##built-in empty fn
     def noop(self, df):
@@ -86,28 +96,37 @@ class TestUtil:
         df = module.DataFrame(data)
         return df
 
-    def create_df_range(self, module):
-    #def create_df_array(self, module, rows=100000000, columns=100):
-        data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
-        data = data * 3
-        ##create duplicate row
-        data[1] = data[3]
-        columns = [ chr(i) for i in range(65,65+self.columns)] 
-        df = module.DataFrame(data, columns=columns)
+    def create_df_range(self, module, create_cache=False):
+        name = "create_df_range.csv"
+        if self.use_csv and not create_cache:
+            df = module.read_csv(name)
+        else: 
+            data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
+            data = data * 3
+            ##create duplicate row
+            data[1] = data[3]
+            columns = [ chr(i) for i in range(65,65+self.columns)] 
+            df = module.DataFrame(data, columns=columns)
+            if create_cache:
+                df.to_csv(name)
         return df
 
-    def create_df_range_float(self, module):
-    #def create_df_array(self, module, rows=100000000, columns=100):
-        data = np.arange(self.rows*self.columns,0,-1, np.float64).reshape(self.rows, self.columns)
-        data = data * 3
-        ##create duplicate row and nan
-        data[1] = data[3]
-        data[4][1] = np.nan
-        data[5][3] = np.nan
-        columns = [ chr(i) for i in range(65,65+self.columns)] 
-        df = module.DataFrame(data, columns=columns)
+    def create_df_range_float(self, module, create_cache=False):
+        name = "create_df_range_float.csv"
+        if self.use_csv and not create_cache:
+            df = module.read_csv(name)
+        else: 
+            data = np.arange(self.rows*self.columns,0,-1, np.float64).reshape(self.rows, self.columns)
+            data = data * 3
+            ##create duplicate row and nan
+            data[1] = data[3]
+            data[4][1] = np.nan
+            data[5][3] = np.nan
+            columns = [ chr(i) for i in range(65,65+self.columns)] 
+            df = module.DataFrame(data, columns=columns)
+            if create_cache:
+                df.to_csv(name)
         return df
-
 
     def create_df_merge(self, module, rows=96, seed=921):
         '''
@@ -126,7 +145,7 @@ class TestUtil:
         rkey = np.arange(self.rows,0, -1)
         ##create a couple of duplicate keys to check functionality 
         lkey[1] = lkey[5]
-        rkey[1] = rkey[5]
+        rkey[1] = rkey[4]
         pdf1 = pd.DataFrame({'lkey': lkey,
                              'value': range(self.rows)})
         pdf2 = pd.DataFrame({'rkey': rkey,
@@ -143,21 +162,33 @@ class TestUtil:
                                [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
         return df
 
-    def create_single_column_df(self, module):
-        data = np.arange(self.rows,0,-1)
-        data = data * 3
-        df = module.DataFrame(data)
+    def create_single_column_df(self, module, create_cache=False):
+        name = "single_column_df.csv"
+        if self.use_csv and not create_cache:
+            df = module.read_csv(name)
+        else: 
+            data = np.arange(self.rows,0,-1)
+            data = data * 3
+            df = module.DataFrame(data)
+            if create_cache:
+                df.to_csv(name)
         return df
     
-    def create_df_gb_frame(self, module):
+    def create_df_gb_frame(self, module, create_cache=False):
         ##column 0 has all unique values, column 1 has num_gb_rows unique values
-        data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
-        data = data * 3
-        num_gb_rows = 5
-        for i in range(num_gb_rows):
-            data[i::num_gb_rows,1] = 1000 + i
-        #data = np.array([[1, 2, 1, 2, 1, 2], [3, 3, 4, 4, 5, 5], [6, 3, 7, 8, 9, 10]])
-        df = module.DataFrame(data)
+        name = "gb_frame.csv"
+        if self.use_csv and not create_cache:
+            df = module.read_csv(name)
+        else: 
+            data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
+            data = data * 3
+            num_gb_rows = 5
+            for i in range(num_gb_rows):
+                data[i::num_gb_rows,1] = 1000 + i
+            #data = np.array([[1, 2, 1, 2, 1, 2], [3, 3, 4, 4, 5, 5], [6, 3, 7, 8, 9, 10]])
+            df = module.DataFrame(data)
+            if create_cache:
+               df.to_csv(name)
         return df
 
     def create_df_reindex(self, module):
@@ -185,16 +216,11 @@ class TestUtil:
         df = function(df)
 
         module = ms_pd
-        df = create_fn(module)
+        df_ms = create_fn(module)
         if prep_fn != None:
-            df = prep_fn(df)
-        df_ms = function(df)
+            df_ms = prep_fn(df_ms)
+        df_ms = function(df_ms)
 
-        module = pd
-        df = create_fn(module)
-        if prep_fn != None:
-            df = prep_fn(df)
-        df = function(df)
         #print("df_ms -----",df_ms)
         #print("df pandas ---- ",df)
         #print(df.compare(df_ms.to_pandas()))
@@ -205,10 +231,13 @@ class TestUtil:
         if create_fn == None:
             create_fn = self.default_create_fn
         module = ms_pd
-        #os.environ["MODIN_ENGINE"] = "ray"
         ray_engine = "python"
+        #ray_engine = "ray"
         os.environ["MODIN_ENGINE"] = ray_engine
         import modin.pandas as modin_pd
+        if ray_engine == "ray":
+            import ray
+            ray.init()
         modules = [
                       (pd, "original_pandas", "", ""), 
                       (ms_pd, "mindspore.pandas","multithread", (16,16) ),
@@ -217,8 +246,6 @@ class TestUtil:
                       (ms_pd, "mindspore.pandas","singlethread",(1,1) ),
                       (modin_pd, "modin pandas", ray_engine, "")
                   ]
-        #modules = [(modin_pd, "modin pandas", "ray")]
-        #modules = [(pd, "original_pandas", ""), (ms_pd, "mindspore.pandas","multithread" ),(ms_pd, "mindspore.pandas","singlethread" ), (modin_pd, "modin pandas", "python")]
         print("TESTING FN: ", function.__name__)
         print("create function is", create_fn.__name__)
         print("function_name, module, create_time, function_time, prep_time,total_time")

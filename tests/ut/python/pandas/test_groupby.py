@@ -128,7 +128,7 @@ def test_groupby_default_to_pandas_corrwith_filter_ops():
     TESTUTIL.compare(groupby_corrwith, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
     TESTUTIL.compare(groupby_filter, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
 
-def test_groupby_default_to_pandas_periodic_ops():
+def skip_test_groupby_default_to_pandas_periodic_ops():
     def create_groupby_default_to_pandas_test_frame_periodic(module):
         idx = pd.date_range('1/1/2000', periods=4, freq='T')
         pandas_df = pd.DataFrame(data=4 * [range(2)],
@@ -200,7 +200,8 @@ def test_groupby_default_to_pandas_take_op():
 
     TESTUTIL.compare(groupby_take, create_fn=create_groupby_default_to_pandas_test_frame_take)
 
-def test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
+#Mark function with skip as it cannot be run with pytest without a by_key and csv_file
+def skip_test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_simple_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
@@ -231,7 +232,8 @@ def test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_f
     TESTUTIL.compare(groupby_diff, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     '''
 
-def test_groupby_default_to_pandas_major_ops(by_key, csv_file):
+#Mark function with skip as it cannot be run with pytest without a by_key and csv_file
+def skip_test_groupby_default_to_pandas_major_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
@@ -383,7 +385,7 @@ if __name__ == "__main__":
     if args.csv_file_list != None:
         print(args.by_keys_list)
         print(args.csv_file_list)
-        test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
+        skip_test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
                                                                        args.csv_file_list[0][0])
-        test_groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
+        skip_test_groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
                                                  args.csv_file_list[1][0])

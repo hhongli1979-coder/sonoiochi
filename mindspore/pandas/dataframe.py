@@ -545,7 +545,8 @@ class DataFrame(object):
         elif ((type(key) == np.ndarray) and (type(key[0])==np.bool_)):
             pass
         else:
-            return "Option not supported yet, todo - DEFAULT TO PANDAS"
+            output_frame = qc.default_to_pandas(df=self, df_method=pandas.DataFrame.__getitem__,key=key)
+            return output_frame
         output_dataframe = self.loc[key, :]
         return output_dataframe
 

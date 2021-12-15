@@ -9,8 +9,8 @@ class BaseIO:
         print("io mode not implemented")
 
     @classmethod
-    def read_csv(cls, filepath):
-        return cls.io_module_.read_csv(filepath)
+    def read_csv(cls, filepath, **kwargs):
+        return cls.io_module_.read_csv(filepath, **kwargs)
 
     @classmethod
     def from_numpy(cls, input_array):
