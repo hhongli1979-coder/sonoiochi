@@ -540,8 +540,8 @@ void FullQuantQuantizer::InitCpuConfig() {
     prim::kPrimMatMul,
     prim::kPrimMaxPoolFusion,
     prim::kPrimAvgPoolFusion,
-    prim::kPrimConv2dTransposeFusion,
     prim::kPrimLayerNormFusion,
+    // prim::kPrimConv2dTransposeFusion, // Precision needs to be optimized.
     // Memory
     prim::kPrimReshape,
     prim::kPrimTranspose,
