@@ -16,8 +16,6 @@
 
 #ifndef MINDSPORE_CORE_OPS_LOGICAL_NOT_H_
 #define MINDSPORE_CORE_OPS_LOGICAL_NOT_H_
-#include <vector>
-#include <memory>
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -25,8 +23,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameLogicalNot = "LogicalNot";
-/// \brief Computes the "logical NOT" of a tensor element-wise.
-/// Refer to Python API @ref mindspore.ops.LogicalNot for more details.
+/// \brief LogicalNot activation function. Refer to Python API @ref mindspore.ops.logical_not for more details.
 class MS_CORE_API LogicalNot : public PrimitiveC {
  public:
   /// \brief Constructor.
@@ -34,12 +31,9 @@ class MS_CORE_API LogicalNot : public PrimitiveC {
   /// \brief Destructor.
   ~LogicalNot() = default;
   MS_DECLARE_PARENT(LogicalNot, PrimitiveC);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.LogicalNot for the inputs.
+  /// \brief Init.
   void Init() {}
 };
-
-AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
