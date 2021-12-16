@@ -15,44 +15,53 @@
  */
 
 #include "ops/sign.h"
-#include <string>
+
 #include <algorithm>
 #include <set>
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
+#include <string>
+
 #include "abstract/primitive_infer_map.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
+<<<<<<< HEAD
 namespace {
-abstract::ShapePtr SignInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr SignInferShape(
+    const PrimitivePtr &primitive,
+    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim_name);
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-  auto x = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+      input_args[0]->BuildShape())[kShape];
+  return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr SignInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto x_type = input_args[0]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, common_valid_types, primitive->name());
-  return x_type;
+TypePtr SignInferType(const PrimitivePtr &prim,
+                      const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  return CheckAndConvertUtils::CheckTensorTypeValid(
+      "x type", input_args[0]->BuildType(), common_valid_types, prim->name());
 }
 }  // namespace
 
-AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &,
+                          const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-
-  return abstract::MakeAbstract(SignInferShape(primitive, input_args), SignInferType(primitive, input_args));
+  const int64_t kInputsNum = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum,
+                                       primitive->name());
+  auto infer_type = SignInferType(primitive, input_args);
+  auto infer_shape = SignInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
 REGISTER_PRIMITIVE_EVAL_IMPL(Sign, prim::kPrimSign, SignInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
