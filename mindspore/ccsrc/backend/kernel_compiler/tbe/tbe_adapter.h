@@ -99,9 +99,10 @@ class TbeAdapter {
     if (!AnfAlgo::IsNodeDynamicShape(anf_node) && !AnfAlgo::IsDynamicShape(anf_node)) {
       return false;
     }
+    MS_LOG(ERROR) << "enter DynamicInputAdjusted!";
     auto op_name = AnfAlgo::GetCNodeName(anf_node);
     if (op_name == kConv2DBackpropInputOpName) {
-      // process dynamic Conv2DBackpropInput, tbe kernel input is x, input_size and dout
+      // process dynamic Conv2DBackpropInput, tbe kernel input is input_size, filter and dout
       inputs_json->push_back(inputs_list[kIndex2]);
       inputs_json->push_back(inputs_list[kIndex1]);
       inputs_json->push_back(inputs_list[kIndex0]);
@@ -109,6 +110,14 @@ class TbeAdapter {
     }
     if (op_name == kConv2DBackpropFilterOpName) {
       // process dynamic Conv2DBackpropFilter, tbe kernel input is filter_size, x and dout
+      inputs_json->push_back(inputs_list[kIndex1]);
+      inputs_json->push_back(inputs_list[kIndex2]);
+      inputs_json->push_back(inputs_list[kIndex0]);
+      return true;
+    }
+    if (op_name == kConv3DBackpropInputOpName) {
+      MS_LOG(ERROR) << "enter kConv3DBackpropInputOpName DynamicInputAdjusted!";
+      // process dynamic Conv3DBackpropInput, tbe kernel input is input_size, filter and dout
       inputs_json->push_back(inputs_list[kIndex1]);
       inputs_json->push_back(inputs_list[kIndex2]);
       inputs_json->push_back(inputs_list[kIndex0]);

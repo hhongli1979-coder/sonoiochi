@@ -65,6 +65,7 @@ int TypeStrToDstType(const std::string &type_str) {
 }  // namespace
 std::unordered_set<std::string> TbeAdapter::input_order_adjusted_ops_ = {kConv2DBackpropInputOpName,
                                                                          kConv2DBackpropFilterOpName,
+                                                                         kConv3DBackpropInputOpName,
                                                                          kLogSoftmaxGradOpName,
                                                                          kLayerNormGradOpName,
                                                                          kLayerNormXBackpropOpName,

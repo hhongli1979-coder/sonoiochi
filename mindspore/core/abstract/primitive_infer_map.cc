@@ -57,6 +57,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kRange = prim::kPrimRange->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
+  static const auto &kConv3DBackpropInput = prim::kPrimConv3DBackpropInput->name();
   static const auto &kTile = prim::kPrimTile->name();
   static const auto &kSlice = prim::kPrimSlice->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
@@ -71,6 +72,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kRange, ShapeVec{0, 1, 2}},
                                                         {kConv2DBackpropFilter, ShapeVec{2}},
                                                         {kConv2DBackpropInput, ShapeVec{2}},
+                                                        {kConv3DBackpropInput, ShapeVec{2}},
                                                         {kOneHot, ShapeVec{1, 3}},
                                                         {kDropoutGenMask, ShapeVec{0}},
                                                         {kStridedSlice, ShapeVec{1, 2, 3}},
