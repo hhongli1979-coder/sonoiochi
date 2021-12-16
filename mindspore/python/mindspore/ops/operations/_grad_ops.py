@@ -2242,7 +2242,6 @@ class HShrinkGrad(Primitive):
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
 
-
 class IgammaGradA(Primitive):
     r"""
     Computes the gradient of igamma(a, x) wrt a.
