@@ -151,6 +151,5 @@ bool SignCPUKernel::SignComputeComplex(
   }
   return true;
 }
-
 }  // namespace kernel
 }  // namespace mindspore
