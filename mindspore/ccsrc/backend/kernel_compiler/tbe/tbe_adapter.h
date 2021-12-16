@@ -118,9 +118,9 @@ class TbeAdapter {
     if (op_name == kConv3DBackpropInputOpName) {
       MS_LOG(ERROR) << "enter kConv3DBackpropInputOpName DynamicInputAdjusted!";
       // process dynamic Conv3DBackpropInput, tbe kernel input is input_size, filter and dout
-      inputs_json->push_back(inputs_list[kIndex1]);
       inputs_json->push_back(inputs_list[kIndex2]);
       inputs_json->push_back(inputs_list[kIndex0]);
+      inputs_json->push_back(inputs_list[kIndex1]);
       return true;
     }
     if (op_name == kStridedSliceGradOpName) {

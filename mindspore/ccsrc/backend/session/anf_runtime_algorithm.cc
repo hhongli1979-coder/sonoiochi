@@ -1502,10 +1502,11 @@ size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_n
   if (AnfAlgo::GetKernelType(anf_node) == TBE_KERNEL) {
     if (AnfAlgo::IsNodeDynamicShape(anf_node) || AnfAlgo::IsDynamicShape(anf_node)) {
       auto find_dynamic = spec_dynamic_node_list.find(node_name);
+      MS_LOG(ERROR) << "enter dynamic GetRealInputIndex!";
       if (find_dynamic != spec_dynamic_node_list.end()) {
         auto dyn_index_converter = find_dynamic->second;
         ret = dyn_index_converter.first[cur_index];
-        MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
+        MS_LOG(ERROR) << "Real input index change to " << ret << ", node name:" << node_name;
         return ret;
       }
     }
@@ -1526,10 +1527,11 @@ size_t AnfRuntimeAlgorithm::GetOriginalInputIndex(const mindspore::AnfNodePtr &a
   if (AnfAlgo::GetKernelType(anf_node) == TBE_KERNEL) {
     if (AnfAlgo::IsNodeDynamicShape(anf_node) || AnfAlgo::IsDynamicShape(anf_node)) {
       auto find_dynamic = spec_dynamic_node_list.find(node_name);
+      MS_LOG(ERROR) << "enter dynamic GetOriginalInputIndex!";
       if (find_dynamic != spec_dynamic_node_list.end()) {
         auto dyn_index_converter = find_dynamic->second;
         ret = dyn_index_converter.second[cur_index];
-        MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
+        MS_LOG(ERROR) << "Get original input index " << ret << ", node name:" << node_name;
         return ret;
       }
     }
