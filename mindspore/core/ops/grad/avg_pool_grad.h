@@ -30,13 +30,14 @@ namespace ops {
 constexpr auto kNameAvgPoolGrad = "AvgPoolGrad";
 class MS_CORE_API AvgPoolGrad : public PoolGrad {
  public:
-  AvgPoolGrad() : PoolGrad(kNameAvgPoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
+  AvgPoolGrad() : PoolGrad(kNameAvgPoolGrad) { InitIOName({"orig_input_shape", "grad"}, {"output"}); }
   ~AvgPoolGrad() = default;
   MS_DECLARE_PARENT(AvgPoolGrad, PoolGrad);
 };
 
 AbstractBasePtr AvgPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
+using PrimAvgPoolGradPtr = std::shared_ptr<AvgPoolGrad>;
 }  // namespace ops
 }  // namespace mindspore
 
