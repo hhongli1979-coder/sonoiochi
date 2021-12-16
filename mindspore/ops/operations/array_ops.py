@@ -2436,9 +2436,11 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         segment_ids_shape = segment_ids['shape']
         validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
         validator.check_value_type("x_shape", x_shape, [list], self.name)
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
+        valid_type = [mstype.bool_, mstype.float16, mstype.float32, mstype.double, mstype.int8,
+                      mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16,
+                      mstype.uint32, mstype.uint64, mstype.complex64, mstype.complex128]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32, mstype.int64], self.name)
         validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
         validator.check(f'first shape of input_x', x_shape[0],
                         'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
