@@ -47,7 +47,7 @@ class ConvM : public Node {
   explicit ConvM(const ConvConfig &cfg);
   void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
   Param *weight() override { return input(1)->node()->data(); }
-  EXPR *Grad(int index, EXPR *expr) override;
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 
  private:
   void Init() {
@@ -74,8 +74,7 @@ class DenseM : public Node {
   }
   DenseM(int in, int out, bool has_bias);
   Param *weight() override { return input(1)->node()->data(); }
-  EXPR *Grad(int index, EXPR *expr) override;
-
+  std::vector<EXPR *> Grad(EXPR *expr) override;
  private:
   void Init() {
     expr()->SetSize(2);
@@ -145,6 +144,10 @@ class AdamM: public Node {
   float lr_;  
 };
 
+class DependM: public Node {
+  public:
+   DependM() : Node(UniqueName("depend")) {}
+};
 
 
 namespace NN {
@@ -156,6 +159,7 @@ Node *Add();
 Node *SoftmaxCrossEntropy();
 Node *Sequencial();
 Node *Adam(float lr);
+Node *Depend();
 };  // namespace NN
 
 }  // namespace lite

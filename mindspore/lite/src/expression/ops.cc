@@ -73,22 +73,21 @@ void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors)
   weight_data->Copy(data->data(), data->size());
 }
 
-EXPR *ConvM::Grad(int index, EXPR *yt) {
-  auto node = new Node();
-  node->SetOpParam(opParam_);
-  switch (index) {
-    case 0:
-      node->set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
-      node->set_name(name() + "/inputGrad");
-      node->expr()->set_params({yt, input(1)});
-      break;
-    case 1:
-      node->set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
-      node->set_name(name() + "/filterGrad");
-      node->expr()->set_params({yt, input(0)});
-      break;
-  }
-  return node->expr();
+std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
+      auto inGrad = new Node();
+      inGrad->SetOpParam(opParam_);
+      inGrad->set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
+      inGrad->set_name(name() + "/inputGrad");
+      auto ig = (*inGrad)({yt, input(1)});
+      auto filterGrad = new Node();
+      filterGrad->SetOpParam(opParam_);
+      auto depend = NN::Depend();
+      auto de = (*depend)({inGrad->expr()});
+      filterGrad->set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
+      filterGrad->set_name(name() + "/filterGrad");
+      auto fg = (*filterGrad)({yt, input(0),de[0]});
+      std::vector<EXPR *> res = {ig[0],fg[0]};
+      return res;
 }
 
 DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
@@ -113,25 +112,25 @@ void DenseM::CreateWeights() {
   AddLearn(node);
 }
 
-EXPR *DenseM::Grad(int index, EXPR *yt) {
-  auto node = new Node();
-  node->CloneOpParam<MatMulParameter>(opParam_);
-  node->set_primitive(schema::PrimitiveType_MatMul);
-  auto param = reinterpret_cast<MatMulParameter *>(node->OpParam());
-  switch (index) {
-    // input grad
-    case 0:
-      param->a_transpose_ = true;
-      node->expr()->set_params({input(1), yt});
-      node->set_name(name() + "/inputGrad");
-      break;
-    case 1:
-      param->b_transpose_ = true;
-      node->set_name(name() + "/filterGrad");
-      node->expr()->set_params({yt, input(0)});
-      break;
-  }
-  return node->expr();
+std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
+  auto inGrad = new Node();
+  inGrad->CloneOpParam<MatMulParameter>(opParam_);
+  inGrad->set_primitive(schema::PrimitiveType_MatMul);
+  auto param = reinterpret_cast<MatMulParameter *>(inGrad->OpParam());
+  param->a_transpose_ = true;
+  auto ing = (*inGrad)({input(1), yt});
+  inGrad->set_name(name() + "/inputGrad");
+  auto depend = NN::Depend();
+  auto de = (*depend)({inGrad->expr()});
+  auto filterGrad = new Node();
+  filterGrad->CloneOpParam<MatMulParameter>(opParam_);
+  filterGrad->set_primitive(schema::PrimitiveType_MatMul);
+  param = reinterpret_cast<MatMulParameter *>(filterGrad->OpParam());
+  param->b_transpose_ = true;
+  filterGrad->set_name(name() + "/filterGrad");
+  auto fg = (*filterGrad)({yt, input(0),de[0]}); 
+  std::vector<EXPR *> res = {ing[0],fg[0]};
+  return res;
 }
 
 Node *AdamM::Clone() {
@@ -180,6 +179,11 @@ Node *Adam(float lr) {
 Node *Sequencial() {
   auto s = new mindspore::lite::Sequencial();
   return s;
+}
+
+Node *Depend() {
+  auto d=new DependM();
+  return d;
 }
 
 };  // namespace NN

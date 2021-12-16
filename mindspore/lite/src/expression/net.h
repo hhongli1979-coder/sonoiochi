@@ -65,7 +65,6 @@ class Net : public Node {
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
   std::vector<EXPR *> input_;                   // network input expression
-  int unique_id=1;
   schema::MetaGraph *meta_graph_;
   ExportSession *session_;
   void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);

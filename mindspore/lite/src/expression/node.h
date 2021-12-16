@@ -44,11 +44,14 @@ class Node {
     auto x = construct(inputs);
     return x;
   }
-
+  virtual std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) {
+    std::vector<EXPR *> vec = inputs;
+    auto x = construct(inputs);
+    return x;
+  }
   void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive; }
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
-  std::vector<EXPR *> construct(const std::initializer_list<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   virtual void RenameOps(std::string name);
@@ -72,7 +75,7 @@ class Node {
   std::vector<EXPR *> inputs() { return expr()[0].params(); }
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
   Node *CreateWeights(int index, std::vector<int> dims, std::string name);
-  virtual EXPR *Grad(int index, EXPR *expr) { return expr; }
+  virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }
   void AddLearn(Node *node) { learnable_.insert(node); }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }

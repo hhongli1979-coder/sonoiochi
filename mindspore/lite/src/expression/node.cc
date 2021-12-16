@@ -35,11 +35,6 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   return res;
 }
 
-std::vector<EXPR *> Node::construct(const std::initializer_list<EXPR *> &inputs) {
-  std::vector<EXPR *> v = inputs;
-  return construct(v);
-}
-
 Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
   auto weights = NN::Input(dims);
   weights->set_name(this->name() + "/" + "weights");

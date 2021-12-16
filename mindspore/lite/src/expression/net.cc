@@ -91,7 +91,6 @@ int Net::BuildGrad(Node *optimizer) {
 
 int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
   auto NetOrder = Sort();
-  int id = 1;
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
@@ -111,15 +110,20 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
         }
       }
     }
+    auto inGrads = node->Grad(yt);
     for (size_t i = 0; i < node->inputs().size(); i++) {
-      auto inGrad = node->Grad(i, yt);
+      EXPR *inGrad;
+      if (i < inGrads.size()) {
+        inGrad = inGrads[i];
+      } else {
+        inGrad = yt;
+      }
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone();
         opt->set_name(name() + "/" + UniqueName(opt->name()));
         auto optout = (*opt)({inGrad, input});
         output_.push_back(optout[0]);
-        id++;
       }
       auto link = std::make_pair(input, node->expr());
       backprop[link] = inGrad;
@@ -127,6 +131,7 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
   }
   return RET_OK;
 }
+
 std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   auto _add = NN::Add();
   _add->set_name(name() + "/" + _add->name());
