@@ -1665,7 +1665,7 @@ class ResizeNearestNeighborGrad(PrimitiveWithInfer):
                 'value': None}
 
 
-class ROIAlignGrad(PrimitiveWithInfer):
+class ROIAlignGrad(Primitive):
     """
     ROIAlignGrad operator.
 
@@ -1690,12 +1690,6 @@ class ROIAlignGrad(PrimitiveWithInfer):
         self.pooled_width = pooled_width
         self.spatial_scale = spatial_scale
         self.sample_num = sample_num
-
-    def infer_shape(self, ydiff_shape, rois_shape):
-        return self.xdiff_shape
-
-    def infer_dtype(self, ydiff_type, rois_type):
-        return ydiff_type
 
 
 class SigmoidGrad(PrimitiveWithInfer):
