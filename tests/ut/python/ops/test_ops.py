@@ -26,12 +26,10 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations import nn_ops as nps
-from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.nn.layer import normalization
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
@@ -1083,6 +1081,15 @@ class ApplyKerasMomentumNet(nn.Cell):
     def construct(self, lr, grad, momentum):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
+
+
+class CholeskyGradNet(nn.Cell):
+    def __init__(self):
+        super(CholeskyGradNet, self).__init__()
+        self.choleskygrad = G.CholeskyGrad()
+
+    def construct(self, x, grad):
+        return self.choleskygrad(x, grad)
 
 
 test_case_math_ops = [
@@ -2842,10 +2849,6 @@ test_case_image_ops = [
 ]
 
 test_case_other_ops = [
-    ('NonDeterministicInts', {
-        'block': NonDeterministicInts(dtype=mstype.int32),
-        'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
-        'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
         'desc_const': [0.0],
@@ -3139,13 +3142,10 @@ test_case_other_ops = [
         'desc_inputs': [Tensor([2, 3], mstype.int32),
                         Tensor(1, mstype.float32)],
         'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),
-    ('CropAndResizeGradBoxes', {
-        'block': CropAndResizeGradBoxes(),
-        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(4, 10, 10, 3)).astype(np.float32)),
-                        Tensor(np.random.randint(0, 10, size=(4, 50, 50, 3)).astype(np.int32)),
-                        Tensor(np.random.uniform(0, 1, size=(4, 4)).astype(np.float32)),
-                        Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
-                       ],
+    ('CholeskyGrad', {
+        'block': CholeskyGradNet(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 3], [3, 2]]).astype(np.float32))],
         'skip': ['backward']}),
 ]
 
