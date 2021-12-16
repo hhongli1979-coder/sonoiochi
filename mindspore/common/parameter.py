@@ -248,7 +248,8 @@ class Parameter(Tensor_):
                f'requires_grad={self.requires_grad})'
 
     def __repr__(self):
-        return self.__str__()
+        Tensor_.data_sync(self, False)
+        return f'Parameter (name={self.name}, {Tensor_.__repr__(self)}, requires_grad={self.requires_grad})'
 
     def __parameter__(self):
         """For parse check."""
