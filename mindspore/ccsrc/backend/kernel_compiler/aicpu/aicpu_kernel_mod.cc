@@ -177,7 +177,7 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
                                                    const std::vector<AddressPtr> &,
                                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
-
+  MS_LOG(INFO) << "-------My GenTask node_name_1: " << node_name_;
   stream_id_ = stream_id;
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
@@ -212,6 +212,10 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     node_name_ = kPack;
   }
 
+  if (node_name_ == kReduceSum) {
+    node_name_ = kReduceSumD;
+  }
+  
   AicpuTaskInfoPtr task_info_ptr = std::make_shared<mindspore::ge::model_runner::AicpuTaskInfo>(
     unique_name_, stream_id, node_so_, node_name_, node_def_str_, ext_info_, input_data_addrs, output_data_addrs,
     NeedDump(), cust_kernel_);
