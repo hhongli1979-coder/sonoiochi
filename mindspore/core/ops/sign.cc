@@ -25,11 +25,9 @@
 
 namespace mindspore {
 namespace ops {
-<<<<<<< HEAD
 namespace {
-abstract::ShapePtr SignInferShape(
-    const PrimitivePtr &primitive,
-    const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
@@ -40,8 +38,8 @@ abstract::ShapePtr SignInferShape(
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr SignInferType(const PrimitivePtr &prim,
-                      const std::vector<AbstractBasePtr> &input_args) {
+TypePtr InferType(const PrimitivePtr &prim,
+                  const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -57,8 +55,8 @@ AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &,
   const int64_t kInputsNum = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum,
                                        primitive->name());
-  auto infer_type = SignInferType(primitive, input_args);
-  auto infer_shape = SignInferShape(primitive, input_args);
+  auto infer_type = InferType(primitive, input_args);
+  auto infer_shape = InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
