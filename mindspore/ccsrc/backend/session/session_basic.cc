@@ -29,7 +29,7 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include "base/core_ops.h"
 #include "base/base_ref_utils.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "utils/config_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/executor_manager.h"

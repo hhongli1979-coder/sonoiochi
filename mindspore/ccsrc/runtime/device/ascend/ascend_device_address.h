@@ -72,7 +72,7 @@ class AscendDeviceAddress : public DeviceAddress {
   bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape, size_t size,
                                                         mindspore::TypeId type, void *host_ptr) const;
   void SyncStream() const;
-  std::vector<size_t> GetDeviceShape(std::vector<size_t> *host_shape) const;
+  ShapeVector GetDeviceShape(ShapeVector *host_shape) const;
   std::shared_ptr<LaunchKernel> CreateLaunchTransData(const std::vector<size_t> &host_shape,
                                                       const std::string &ori_format,
                                                       const std::string &dst_format) const;

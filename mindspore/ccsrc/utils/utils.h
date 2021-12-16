@@ -529,9 +529,12 @@ const size_t kShape3dDims = 3;
 const size_t kShape2dDims = 2;
 const size_t kShape5dDims = 5;
 const size_t kShape1dDims = 1;
-const size_t kCubeSize = 16;
-const size_t kCubeSize_C04 = 4;
-const size_t kNiSize = 16;
+const int64_t kCubeSize = 16;
+const int64_t kCube16 = kCubeSize;
+const int64_t kCube32 = 32;
+const int64_t kCube64 = 64;
+const int64_t kCubeSize_C04 = 4;
+const int64_t kNiSize = 16;
 const size_t kMemAlignSize = 512;
 const size_t kBNChannelMultipleFactor = 4;
 const int kParameterDataTensorMask = 0;
@@ -757,7 +760,8 @@ static inline uint64_t GetCurrentUSec() {
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Fail gettimeofday, ret = " << ret;
   }
-  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * 1000000);
+  const int64_t mul_u = 1000000;
+  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * mul_u);
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
@@ -767,13 +771,17 @@ static inline uint64_t GetCurrentUSec() {
     MS_LOG(INFO) << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
   } while (0)
 
-#define PROF_MULTI_DEFINE(stage)     \
-  static uint64_t total_##stage = 0; \
-  static uint64_t count_##stage = 0;
+#define PROF_MULTI_DEFINE(stage)       \
+  do {                                 \
+    static uint64_t total_##stage = 0; \
+    static uint64_t count_##stage = 0; \
+  } while (0)
 
 #define PROF_LOCAL_DEFINE(stage) \
-  uint64_t total_##stage = 0;    \
-  uint64_t count_##stage = 0;
+  do {                           \
+    uint64_t total_##stage = 0;  \
+    uint64_t count_##stage = 0;  \
+  } while (0)
 
 #define PROF_MULTI_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
 
