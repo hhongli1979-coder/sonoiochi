@@ -137,6 +137,51 @@ def _check_infer_attr_reduce(axis, keep_dims, prim_name):
             validator.check_value_type('axis[%d]' % index, value, [int], prim_name)
 
 
+class LeftShift(Primitive):
+    r"""
+    Shift the value of each position of the tensor to the left several bits.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors,
+    dtypes of them must be consistent, and the shapes of them should be broadcastable.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} =\begin{cases}
+            \ x_{i} << y_{i}
+            \end{cases}
+
+    Inputs:
+        - **x1** (Union[Tensor]) - The first input is a tensor whose data type is number.
+        - **x2** (Union[Tensor]) - The second input is a tensor whose data type is number.
+
+    Outputs:
+        Tensor, the shape and dtype are the same as the input x1's shape and dtype.
+
+    Raises:
+        TypeError: If `x` and `y` is not one of the following: Tensor, Number.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> x2 = Tensor(np.array([0, 1, -1]), mindspore.int32)
+        >>> left_shift = ops.LeftShift()
+        >>> output = left_shift(x1, x2)
+        >>> print(output)
+        [1 4 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LeftShift"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
 class ExpandDims(PrimitiveWithInfer):
     """
     Adds an additional dimension to `input_x` at the given axis.
