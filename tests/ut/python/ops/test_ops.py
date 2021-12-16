@@ -1085,6 +1085,15 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class CholeskyGradNet(nn.Cell):
+    def __init__(self):
+        super(CholeskyGradNet, self).__init__()
+        self.choleskygrad = G.CholeskyGrad()
+
+    def construct(self, x, grad):
+        return self.choleskygrad(x, grad)
+
+
 test_case_math_ops = [
     ('Cross', {
         'block': P.Cross(dim=1),
@@ -3145,7 +3154,11 @@ test_case_other_ops = [
                         Tensor(np.random.randint(0, 10, size=(4, 50, 50, 3)).astype(np.int32)),
                         Tensor(np.random.uniform(0, 1, size=(4, 4)).astype(np.float32)),
                         Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
-                       ],
+                       ]}),
+    ('CholeskyGrad', {
+        'block': CholeskyGradNet(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 3], [3, 2]]).astype(np.float32))],
         'skip': ['backward']}),
 ]
 
