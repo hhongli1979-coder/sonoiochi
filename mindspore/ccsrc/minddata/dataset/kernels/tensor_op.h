@@ -146,22 +146,12 @@ constexpr char kBandBiquadOp[] = "BandBiquadOp";
 constexpr char kBandpassBiquadOp[] = "BandpassBiquadOp";
 constexpr char kBandrejectBiquadOp[] = "BandrejectBiquadOp";
 constexpr char kBassBiquadOp[] = "BassBiquadOp";
-constexpr char kBiquadOp[] = "BiquadOp";
 constexpr char kComplexNormOp[] = "ComplexNormOp";
 constexpr char kContrastOp[] = "ContrastOp";
-constexpr char kDCShiftOp[] = "DCShiftOp";
-constexpr char kDeemphBiquadOp[] = "DeemphBiquadOp";
-constexpr char kEqualizerBiquadOp[] = "EqualizerBiquadOp";
-constexpr char kFadeOp[] = "FadeOp";
 constexpr char kFrequencyMaskingOp[] = "FrequencyMaskingOp";
-constexpr char kHighpassBiquadOp[] = "HighpassBiquadOp";
-constexpr char kLFilterOp[] = "LFilterOp";
 constexpr char kLowpassBiquadOp[] = "LowpassBiquadOp";
-constexpr char kMagphaseOp[] = "MagphaseOp";
-constexpr char kMuLawDecodingOp[] = "MuLawDecodingOp";
 constexpr char kTimeMaskingOp[] = "TimeMaskingOp";
 constexpr char kTimeStretchOp[] = "TimeStretchOp";
-constexpr char kVolOp[] = "VolOp";
 
 // data
 constexpr char kConcatenateOp[] = "ConcatenateOp";

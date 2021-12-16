@@ -25,7 +25,6 @@
 #include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
 #include "src/common/file_utils.h"
-#include "src/tensor.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -261,20 +260,6 @@ int LiteModel::SubGraphVerify() const {
       MS_LOG(ERROR) << "Index of graph->node_indices_ is beyond node_size.";
       return RET_ERROR;
     }
-    // Check the graph valid
-    for (auto output : graph->output_indices_) {
-      bool found_output = std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(), [&](uint32_t node_idx) {
-        auto node = this->all_nodes_.at(node_idx);
-        return std::any_of(node->output_indices_.begin(), node->output_indices_.end(),
-                           [&output](uint32_t idx) { return output == idx; });
-      });
-      bool is_input = std::any_of(graph->input_indices_.begin(), graph->input_indices_.end(),
-                                  [&output](uint32_t idx) { return output == idx; });
-      if (!found_output && !is_input) {
-        MS_LOG(ERROR) << "The output is not valid.";
-        return RET_ERROR;
-      }
-    }
   }
   return RET_OK;
 }
@@ -296,21 +281,13 @@ bool LiteModel::ModelVerify() const {
       MS_LOG(ERROR) << "Tensor in all tensors is nullptr.";
       return false;
     }
-    // check the input data type
-    if ((static_cast<const TypeId>(tensor->dataType()) <= kNumberTypeBegin ||
-         static_cast<const TypeId>(tensor->dataType()) >= kNumberTypeEnd) &&
-        static_cast<const TypeId>(tensor->dataType()) != kObjectTypeString) {
-      MS_LOG(ERROR) << "The data type is not supported to malloc.";
-      return false;
-    }
   }
 
-  if (std::any_of(output_indices_.begin(), output_indices_.end(),
+  if (std::any_of(this->output_indices_.begin(), this->output_indices_.end(),
                   [&all_tensors_size](const uint32_t &idx) { return idx >= all_tensors_size; })) {
     MS_LOG(ERROR) << "Graph output indices is beyond tensor_size.";
     return false;
   }
-
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 

@@ -32,7 +32,6 @@ class TfliteReluParser : public TfliteNodeParser {
   ~TfliteReluParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -43,7 +42,6 @@ class TfliteRelu6Parser : public TfliteNodeParser {
   ~TfliteRelu6Parser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -54,7 +52,6 @@ class TfliteLeakyReluParser : public TfliteNodeParser {
   ~TfliteLeakyReluParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -65,7 +62,6 @@ class TflitePReLUParser : public TfliteNodeParser {
   ~TflitePReLUParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -76,7 +72,6 @@ class TfliteTanhParser : public TfliteNodeParser {
   ~TfliteTanhParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -87,7 +82,6 @@ class TfliteHardSwishParser : public TfliteNodeParser {
   ~TfliteHardSwishParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
@@ -98,7 +92,6 @@ class TfliteLogisticParser : public TfliteNodeParser {
   ~TfliteLogisticParser() override = default;
 
   ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 }  // namespace lite

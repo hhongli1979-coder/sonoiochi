@@ -19,6 +19,7 @@ This module provides the utils.
 """
 import os
 
+
 # one sys count takes 10 ns, 1 ms has 100000 system count
 import re
 
@@ -130,7 +131,7 @@ def get_file_join_name(input_path, file_name):
     return file_join_name
 
 
-def get_file_path(input_path, file_name):
+def get_file_names(input_path, file_name):
     """
     Search files under the special path.
 
@@ -139,32 +140,20 @@ def get_file_path(input_path, file_name):
         file_name (str): The target of the filename, such as 'host_start_log'.
 
     Returns:
-        str, a special file path.
+        list, file name list.
     """
 
     input_path = os.path.realpath(input_path)
+    name_list = []
     if os.path.exists(input_path):
         files = os.listdir(input_path)
         for f in files:
             if file_name in f and not f.endswith('.done') \
                     and not f.endswith('.zip'):
-                return os.path.join(input_path, f)
+                name_list.append(f)
+                break
 
-    return None
-
-
-def parse_device_id(filename, device_id_list, profiler_file_prefix):
-    """Parse device id from filename."""
-    items = filename.split("_")
-    if filename.startswith("step_trace_raw"):
-        device_num = ""
-        if len(items) > 3:
-            device_num = items[3]
-    else:
-        device_num = items[-1].split(".")[0] if items[-1].split(".") else ""
-
-    if device_num.isdigit() and '_'.join(items[:-1]) in profiler_file_prefix:
-        device_id_list.add(device_num)
+    return name_list
 
 
 def analyse_device_list_from_profiler_dir(profiler_dir):
@@ -182,7 +171,17 @@ def analyse_device_list_from_profiler_dir(profiler_dir):
     device_id_list = set()
     for _, _, filenames in os.walk(profiler_dir):
         for filename in filenames:
-            parse_device_id(filename, device_id_list, profiler_file_prefix)
+            if filename.startswith("step_trace_raw"):
+                items = filename.split("_")
+                device_num = ""
+                if len(items) > 3:
+                    device_num = items[3]
+            else:
+                items = filename.split("_")
+                device_num = items[-1].split(".")[0] if items[-1].split(".") else ""
+
+            if device_num.isdigit() and '_'.join(items[:-1]) in profiler_file_prefix:
+                device_id_list.add(device_num)
 
     return sorted(list(device_id_list))
 
@@ -304,5 +303,4 @@ def get_field_value(row_info, field_name, header, time_type='realtime'):
 def get_options(options):
     if options is None:
         options = {}
-
     return options

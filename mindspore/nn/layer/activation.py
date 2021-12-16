@@ -332,14 +332,15 @@ class LeakyReLU(Cell):
         validator.check_value_type('alpha', alpha, [float, int], self.cls_name)
         self.greater_equal = P.GreaterEqual()
         self.mul = P.Mul()
+        self.maximum = P.Maximum()
         self.alpha = alpha
-        self.select_op = P.Maximum()
-        if self.alpha > 1:
-            self.select_op = P.Minimum()
 
     def construct(self, x):
         alpha_array = P.Cast()(F.scalar_to_array(self.alpha), P.DType()(x))
-        out = self.select_op(alpha_array * x, x)
+        if self.alpha <= 1:
+            out = self.maximum(alpha_array * x, x)
+        else:
+            out = self.maximum(alpha_array * x, x)
         return out
 
 
@@ -552,7 +553,7 @@ class PReLU(Cell):
     Args:
         channel (int): The elements number of parameter.
           It could be an int, and the value is 1 or the channels number of input tensor `x`. Default: 1.
-        w (Union[float, list, Tensor]): The initial value of parameter. It could be a float, a float list or
+        w (Union[float, list, Tensor): The initial value of parameter. It could be a float, a float list or
           a tensor has the same dtype as the input tensor `x`. Default: 0.25.
 
     Inputs:
@@ -592,25 +593,20 @@ class PReLU(Cell):
             w = Tensor(tmp, dtype=mstype.float32)
         elif isinstance(w, list):
             if len(w) != channel:
-                raise ValueError(f"For '{self.cls_name}', the length of 'w' should be equal to the 'channel' when "
-                                 f"the 'w' is a list, but got the length of 'w': {len(w)}, the 'channel': {channel}.")
-
+                raise ValueError(f"When the 'w' is a list, the length should be equal to the channel, "
+                                 f"but got the length  {len(w)}, the channel {channel}")
             for i in w:
                 if not isinstance(i, (float, np.float32)):
-                    raise ValueError(f"For '{self.cls_name}', all elements in 'w' should be "
-                                     f"float when the 'w' is a list, but got {i}.")
+                    raise ValueError(f"When the 'w' is a list, the all elements should be float, but got {w}")
             w = Tensor(w, dtype=mstype.float32)
         elif isinstance(w, Tensor):
             if w.dtype not in (mstype.float16, mstype.float32):
-                raise ValueError(f"For '{self.cls_name}', the dtype of 'w' should be float16 or "
-                                 f"float32 when the 'w' is a tensor, but got {w.dtype}.")
+                raise ValueError(f"When the 'w' is a tensor, the dtype should be float16 or float32, but got {w.dtype}")
             if len(w.shape) != 1 or w.shape[0] != channel:
-                raise ValueError(f"For '{self.cls_name}', the dimension of 'w' should be 1, and the elements number "
-                                 f"should be equal to the 'channel' when the 'w' is a tensor, "
-                                 f"but got 'w' shape {w.shape}, the 'channel' {channel}.")
+                raise ValueError(f"When the 'w' is a tensor, the rank should be 1, and the elements number "
+                                 f"should be equal to the channel, but got w shape {w}, the channel {channel}")
         else:
-            raise TypeError(f"For '{self.cls_name}', the 'w' only supported float, list and tensor, "
-                            f"but got {type(w).__name__}.")
+            raise TypeError(f"The 'w' only supported float list and tensor, but got {type(w)}")
         self.w = Parameter(w, name='a')
         self.prelu = P.PReLU()
         self.relu = P.ReLU()
@@ -734,7 +730,7 @@ class LogSigmoid(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = nn.LogSigmoid()
@@ -760,7 +756,6 @@ class LogSigmoid(Cell):
         rec_exp_neg_input_1 = self.rec(exp_neg_input_1)
         ret = self.log(rec_exp_neg_input_1)
         return ret
-
 
 class SoftShrink(Cell):
     r"""
@@ -809,7 +804,6 @@ class SoftShrink(Cell):
     def construct(self, input_x):
         output = self.softshrink(input_x)
         return output
-
 
 class HShrink(Cell):
     r"""
@@ -876,7 +870,7 @@ _activation = {
 }
 
 
-def get_activation(name, prim_name=None):
+def get_activation(name):
     """
     Gets the activation function.
 
@@ -894,10 +888,9 @@ def get_activation(name, prim_name=None):
         >>> print(sigmoid)
         Sigmoid<>
     """
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if name is None:
         return None
 
     if name not in _activation:
-        raise KeyError(f"{msg_prefix} 'name' should be in {list(_activation.keys())}, but got {name}.")
+        raise KeyError(f"Unknown activation type '{name}'")
     return _activation[name]()

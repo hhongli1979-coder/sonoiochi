@@ -14,8 +14,7 @@ set(CCSRC_SRC
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 
 if(NOT WIN32)
-    set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
-    set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -rdynamic -fvisibility=hidden")
+    set(CMAKE_EXE_LINKER_FLAGS "-rdynamic")
 endif()
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -49,7 +48,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/lstm_adjust_pass.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/cast_op_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
@@ -93,7 +91,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/onnx_gelu_fusion.cc
         ../optimizer/fusion/squeeze_fusion.cc
         ../optimizer/fusion/transpose_fusion.cc
-        ../optimizer/fusion/batchnorm_to_scale_fusion.cc
         ../optimizer/fisson/eliminate_concat_split.cc
         ../optimizer/fisson/fisson_util.cc
         ../optimizer/fisson/iter_node_outputs.cc
@@ -191,10 +188,7 @@ file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/onnx/onnx.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
-
 add_library(proto_mid OBJECT ${PROTO_SRCS})
-target_compile_options(proto_mid PRIVATE "-Wno-array-bounds")
-
 set(TFLITE_FBS_FILES
         ${TOP_DIR}/third_party/proto/tensorflow/lite/schema.fbs
         )

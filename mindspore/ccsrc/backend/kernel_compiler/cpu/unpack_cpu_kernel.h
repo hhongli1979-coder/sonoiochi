@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNPACK_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNPACK_CPU_KERNEL_H_
-
 #include <algorithm>
 #include <memory>
 #include <thread>
@@ -37,14 +36,15 @@ class UnpackCPUKernel : public CPUKernel {
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
-
- private:
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
-  UnstackParameter unstack_param_{};
+ protected:
+  virtual void CheckParam(const CNodePtr &kernel_node);
+  UnstackParameter unstack_param_;
   size_t output_num_{0};
+  TypeId dtype_{kTypeUnknown};
 };
 MS_REG_CPU_KERNEL_T(Unstack,
                     KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),

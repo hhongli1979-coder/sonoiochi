@@ -83,11 +83,10 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     0
   }, end_time{0};
   (void)gettimeofday(&start_time, nullptr);
-#ifdef ENABLE_DUMP_IR
+
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     draw::Draw(STEP_AUTO_PARALLEL_BEGIN, root);
   }
-#endif
   MS_LOG(INFO) << "Now entering step auto parallel";
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
@@ -172,7 +171,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE,
-     MATMUL_DDS, DSD_MATMUL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, UNIFORMREAL};
+     MATMUL_DDS, DSD_MATMUL};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -248,7 +247,7 @@ void InitCostGraph() {
 }
 
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                           std::unordered_map<std::string, ValuePtr> attrs, bool, StrategyMap *stra_map,
+                           std::unordered_map<std::string, ValuePtr> attrs, bool is_last_nodes, StrategyMap *stra_map,
                            const std::string &strategy_key_name) {
   // In this case, the configured strategy should be extracted to help setting cost
   StrategyPtr strategyPtr;
@@ -272,19 +271,17 @@ void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const Primitive
       auto total_device_num = g_device_manager->GetDeviceListByStageId(0).size();
       // 'used_devices == 1' means that ALL-1 strategy, which is valid in auto-parallel
       if (used_devices == 1) {
-        (void)configured_stra_ops_.emplace(operator_info, strategyPtr);
+        configured_stra_ops_.insert({operator_info, strategyPtr});
         return;
       }
       // 'used_devices == -1' means that 'used_devices_' is not set
       if ((used_devices == -1) || LongToSize(used_devices) != total_device_num) {
-        MS_LOG(EXCEPTION) << "In current configuration 'fully_use_devices' = True, "
+        MS_LOG(EXCEPTION) << "In configuration 'FULLY_USE_DEVICES' = True, "
                           << "but the specified strategy uses device: " << used_devices
-                          << ", total devices: " << total_device_num
-                          << ", try to set 'set_algo_parameters(fully_use_devices=False)' "
-                             "in package 'mindspore.parallel'.";
+                          << ", total devices: " << total_device_num;
       }
     }
-    (void)configured_stra_ops_.emplace(operator_info, strategyPtr);
+    configured_stra_ops_.insert({operator_info, strategyPtr});
   }
 }
 
@@ -361,7 +358,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
         MS_LOG(EXCEPTION) << "No available strategy for: " << operator_info->name();
       }
       MS_EXCEPTION_IF_NULL(swc_vec[0]->strategy_ptr);
-      (void)configured_stra_ops_.emplace(operator_info, swc_vec[0]->strategy_ptr);
+      configured_stra_ops_.insert({operator_info, swc_vec[0]->strategy_ptr});
     }
     // If 'approximation' is enabled, the 'strategy_cost' of each operator is approximated
     auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
@@ -386,7 +383,7 @@ bool IsFindWrong(const OperatorInfoPtr current_op_ptr, const std::string &prim_n
 }
 
 // Using CNode's UniqueIds to construct nodes
-Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
+Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueId to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -501,7 +498,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
 }
 
 // Using CNode's UniqueIdThroughCopys to construct nodes
-Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
+Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueIdThroughCopy to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -642,18 +639,10 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
       MS_LOG(EXCEPTION) << "Edge cost re-initialization failed.";
     }
     MS_LOG(INFO) << "Set strategy for: " << prev_op_info->name() << " under the strategy of: " << node_op_info->name();
-    (void)configured_stra_ops_.emplace(prev_op_info, cast_stra);
+    configured_stra_ops_.insert({prev_op_info, cast_stra});
   }
   MS_LOG(INFO) << "Successfully adding the edge between " << prev_op_info->name() << " and " << node_op_info->name();
   (*edge_count)++;
-}
-
-void ApplyApproximationForGraphs() {
-  // If 'approximation' is enabled, the edges need to be checked have effective costs.
-  auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
-  if (approximation) {
-    entire_costgraph->CheckApproximateCostGraphEdges();
-  }
 }
 
 void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
@@ -727,17 +716,13 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     }
     MS_LOG(INFO) << "Successfully created " << edge_count << " edges for: " << node_op_info->name();
   }
-  ApplyApproximationForGraphs();
-
-  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
-}
-
-void ApplyApproximationForParaNode(const OperatorInfoPtr &target_op_info) {
   // If 'approximation' is enabled, the edges need to be checked have effective costs.
   auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
   if (approximation) {
-    target_op_info->ExactStrategiesAndRelatedEdges();
+    entire_costgraph->CheckApproximateCostGraphEdges();
   }
+
+  MS_LOG(INFO) << "Constructing edges for cost graph ends.";
 }
 
 void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
@@ -837,7 +822,11 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       }
       std::shared_ptr<Edge> edge_ptr =
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
-      ApplyApproximationForParaNode(target_op_info);
+      // If 'approximation' is enabled, the edges need to be checked have effective costs.
+      auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
+      if (approximation) {
+        target_op_info->ExactStrategiesAndRelatedEdges();
+      }
 
       if (edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
@@ -1081,8 +1070,8 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
 
-  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
-  std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
+  std::shared_ptr<std::vector<std::vector<size_t>>> eli_list(new std::vector<std::vector<size_t>>);
+  std::shared_ptr<std::vector<size_t>> index_list(new std::vector<size_t>);
   graph = EliminateGraph(graph, eli_list, index_list);
 
   size_t num_device = g_device_manager->DeviceNum();

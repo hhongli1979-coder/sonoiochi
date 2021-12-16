@@ -21,31 +21,14 @@ namespace mindspore {
 namespace kernel {
 namespace {
 const int kInputNum = 2;
-const size_t one = 1;
-
-void UpdatePreIsOne(std::vector<bool> *prev_is_one, std::vector<bool> current_is_one) {
-  for (size_t i = 0; i < kInputNum; ++i) {
-    (*prev_is_one)[i] = current_is_one[i];
-  }
-}
-
-void AddElementToGradReduceIdx(std::vector<std::vector<int64_t>> *grad_reduce_idx, std::vector<bool> current_is_one,
-                               bool none_is_one, const size_t largest_rank, size_t j) {
-  MS_EXCEPTION_IF_NULL(grad_reduce_idx);
-  for (size_t i = 0; i < kInputNum; ++i) {
-    if (current_is_one[i] && !none_is_one) {
-      (void)(*grad_reduce_idx)[i].emplace_back(SizeToLong(largest_rank - one - j));
-    }
-  }
-}
 
 std::vector<std::vector<int64_t>> GetGradientIndices(const std::vector<std::vector<int64_t>> &reverse_shape,
                                                      const size_t largest_rank) {
   std::vector<std::vector<int64_t>> grad_reduce_idx(kInputNum);
   // indices of j-th component of each input.
-  std::vector<bool> prev_is_one(kInputNum);
-  std::vector<bool> current_is_one(kInputNum);
-  for (size_t i = 0; i < kInputNum; ++i) {
+  bool prev_is_one[kInputNum];
+  bool current_is_one[kInputNum];
+  for (int i = 0; i < kInputNum; ++i) {
     prev_is_one[i] = false;
     current_is_one[i] = false;
   }
@@ -56,33 +39,44 @@ std::vector<std::vector<int64_t>> GetGradientIndices(const std::vector<std::vect
     bool output_dim_set = false;
     bool none_is_one = true;
     // Find which indices are 1.
-    for (size_t i = 0; i < kInputNum; ++i) {
+    for (int i = 0; i < kInputNum; ++i) {
       if (reverse_shape[i][j] == 1) {
         current_is_one[i] = true;
         none_is_one = false;
       } else {
         current_is_one[i] = false;
         if (!output_dim_set || reverse_shape[i][j] == static_cast<int64_t>(output_dim)) {
-          output_dim = LongToInt(reverse_shape[i][j]);
+          output_dim = reverse_shape[i][j];
           output_dim_set = true;
         } else {
           MS_LOG(EXCEPTION) << "Input[0] and input[1] Cannot broadcast!";
         }
       }
     }
+
     // All dimensions are 1.
     if (!output_dim_set) {
-      for (size_t i = 0; i < kInputNum; ++i) {
-        (void)grad_reduce_idx[i].emplace_back(SizeToLong(largest_rank - one - j));
+      for (int i = 0; i < kInputNum; ++i) {
+        grad_reduce_idx[i].push_back(largest_rank - 1 - j);
       }
       continue;
-    } else if (std::equal(current_is_one.begin(), current_is_one.end(), prev_is_one.begin()) && set_one) {
-      AddElementToGradReduceIdx(&grad_reduce_idx, current_is_one, none_is_one, largest_rank, j);
+    } else if (std::equal(current_is_one, current_is_one + kInputNum, prev_is_one) && set_one) {
+      for (int i = 0; i < kInputNum; ++i) {
+        if (current_is_one[i] && !none_is_one) {
+          grad_reduce_idx[i].push_back(largest_rank - 1 - j);
+        }
+      }
     } else {
-      AddElementToGradReduceIdx(&grad_reduce_idx, current_is_one, none_is_one, largest_rank, j);
+      for (int i = 0; i < kInputNum; ++i) {
+        if (current_is_one[i] && !none_is_one) {
+          grad_reduce_idx[i].push_back(largest_rank - 1 - j);
+        }
+      }
     }
     set_one = true;
-    UpdatePreIsOne(&prev_is_one, current_is_one);
+    for (int i = 0; i < kInputNum; ++i) {
+      prev_is_one[i] = current_is_one[i];
+    }
   }
   return grad_reduce_idx;
 }
@@ -91,7 +85,7 @@ std::vector<std::vector<int64_t>> CalculateOutput(const std::vector<std::vector<
   std::vector<std::vector<int64_t>> grad_reduce_idx(kInputNum);
   bool all_equal = true;
   size_t largest_rank = 0;
-  for (size_t i = 0; i < kInputNum; ++i) {
+  for (int i = 0; i < kInputNum; ++i) {
     if (x[i] != x[0]) {
       all_equal = false;
     }
@@ -105,13 +99,13 @@ std::vector<std::vector<int64_t>> CalculateOutput(const std::vector<std::vector<
 
   // Reverse input the shapes
   std::vector<std::vector<int64_t>> reverse_shape(kInputNum);
-  for (size_t i = 0; i < kInputNum; ++i) {
+  for (int i = 0; i < kInputNum; ++i) {
     reverse_shape[i] = x[i];
     std::reverse(reverse_shape[i].begin(), reverse_shape[i].end());
   }
 
   // 1-extend and align all vectors.
-  for (size_t i = 0; i < kInputNum; ++i) {
+  for (int i = 0; i < kInputNum; ++i) {
     if (reverse_shape[i].size() < largest_rank) {
       reverse_shape[i].resize(largest_rank, 1);
     }
@@ -137,7 +131,6 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   auto x_shape_value = std::make_shared<tensor::Tensor>(type_x, x);
   // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
   // address size will be wrong in the dynamic shape scenario.
-  MS_EXCEPTION_IF_NULL(x_shape_value);
   x_shape_value->set_device_address(address_x, false);
   x_shape_value->data_sync();
 
@@ -170,7 +163,6 @@ size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64
   std::vector<int64_t> out_shape{SizeToLong(out_size)};
   auto output_type = TypeId::kNumberTypeInt64;
   auto tensor_for_sync = std::make_shared<tensor::Tensor>(output_type, out_shape);
-  MS_EXCEPTION_IF_NULL(tensor_for_sync);
 
   auto data_ptr = static_cast<int64_t *>(tensor_for_sync->data_c());
   for (size_t i = 0; i < out_size; ++i) {
@@ -178,10 +170,8 @@ size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64
     *(data_ptr + i) = output[i];
   }
 
-  if (!out_addr->SyncHostToDevice(out_shape, LongToSize(tensor_for_sync->data().nbytes()), tensor_for_sync->data_type(),
-                                  tensor_for_sync->data_c(), tensor_for_sync->device_info().host_format_)) {
-    MS_LOG(EXCEPTION) << "Output Value SyncHostToDevice failed.";
-  }
+  out_addr->SyncHostToDevice(out_shape, LongToSize(tensor_for_sync->data().nbytes()), tensor_for_sync->data_type(),
+                             tensor_for_sync->data_c(), tensor_for_sync->device_info().host_format_);
   return out_size;
 }
 }  // namespace
@@ -191,7 +181,7 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = AnfAlgo::GetInputTensorNum(cnode);
-  if (input_num != kInputNum) {
+  if (input_num != 2) {
     MS_LOG(EXCEPTION) << "Invalid Input Num:" << input_num;
   }
 

@@ -19,7 +19,6 @@ from mindspore import log as logger
 from ._hccl_management import load_lib as hccl_load_lib
 
 _HCCL_AVAILABLE = False
-_HCCL_TEST_AVAILABLE = False
 _NCCL_AVAILABLE = False
 _MPI_AVAILABLE = False
 try:
@@ -46,7 +45,6 @@ else:
     try:
         import hccl_test.manage.api as hccl
         _HCCL_AVAILABLE = True
-        _HCCL_TEST_AVAILABLE = True
     except ImportError:
         _HCCL_AVAILABLE = False
 
@@ -93,13 +91,17 @@ DEFAULT_BACKEND = Backend("hccl")
 
 class GlobalComm:
     """
-    World communication information. The GlobalComm is a global class. The members contain: BACKEND, WORLD_COMM_GROUP.
+    World communication information.
+
+    Note:
+        The GlobalComm is a global class. The members contains: BACKEND, WORLD_COMM_GROUP.
     """
+
+
     BACKEND = DEFAULT_BACKEND
     WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
     INITED = False
     CHECK_ENVS = True
-
 
 class _ExistingGroup:
     """
@@ -107,33 +109,31 @@ class _ExistingGroup:
     """
     ITEMS = {}
 
-
 def is_hccl_available():
     """
-    Check HCCL api is available.
+    Check hccl api is available.
 
     Returns:
-        Boolean. Return whether HCCL is available or not.
+        Boolean. Return whether hccl is available or not.
     """
     return _HCCL_AVAILABLE
 
-
 def is_mpi_available():
     """
-    Check HCCL & MPI api is available.
+    Check hccl & mpi api is available.
 
     Returns:
-        Boolean. Return whether HCCL & MPI is available or not.
+        Boolean. Return whether hccl & mpi is available or not.
     """
     return _MPI_AVAILABLE
 
 
 def is_nccl_available():
     """
-    Check NCCL api is available.
+    Check nccl api is available.
 
     Returns:
-        Boolean. Return whether NCCL is available or not.
+        Boolean. Return whether nccl is available or not.
     """
     return _NCCL_AVAILABLE
 

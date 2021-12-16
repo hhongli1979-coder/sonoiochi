@@ -52,7 +52,6 @@ int SoftmaxCPUKernel::ReSize() {
   auto axis = softmax_param_->axis_;
   auto in_shape = in_tensors_.front()->shape();
   int out_plane_size = 1;
-  MS_CHECK_TRUE_RET(axis > 0 && static_cast<size_t>(axis) < in_shape.size(), RET_ERROR);
   for (int i = 0; i < axis; ++i) {
     out_plane_size *= in_shape.at(i);
   }
@@ -116,9 +115,9 @@ int SoftmaxCPUKernel::Run() {
   } else {
     MS_ASSERT(sum_data_);
     MS_ASSERT(softmax_param_);
-    auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data());
+    auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data_c());
     MS_ASSERT(input_ptr);
-    auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data());
+    auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
     MS_ASSERT(output_ptr);
     Softmax(input_ptr, output_ptr, sum_data_, softmax_param_);
   }

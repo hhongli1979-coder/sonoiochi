@@ -54,13 +54,14 @@ int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, cons
   return attr_val;
 }
 
-std::vector<int64_t> CheckAttrIntOrTuple(const ValuePtr &attr, const size_t start_idx, const size_t num_element) {
+std::vector<int64_t> CheckAttrIntOrTuple(const std::string &op, const ValuePtr &attr, const size_t start_idx,
+                                         const size_t num_element) {
   std::vector<int64_t> result;
   MS_EXCEPTION_IF_NULL(attr);
   if (attr->isa<ValueTuple>()) {
     std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
-    auto it_start = attr_vec.begin() + SizeToLong(start_idx);
-    (void)std::transform(it_start, it_start + SizeToLong(num_element), std::back_inserter(result),
+    auto it_start = attr_vec.begin() + start_idx;
+    (void)std::transform(it_start, it_start + num_element, std::back_inserter(result),
                          [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
   } else {
     int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
@@ -77,23 +78,20 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     int64_t out_h = -1;
     int64_t out_w = -1;
     if (x_h != Shape::SHP_ANY) {
-      out_h =
-        static_cast<int64_t>(std::ceil(((x_h * 1.0) - static_cast<double>(dilation[0] * (kernel[0] - 1))) / stride[0]));
+      out_h = static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0]));
       if (is_min_shape && out_h < 1) {
         out_h = 1L;
       }
     }
     if (x_w != Shape::SHP_ANY) {
-      out_w =
-        static_cast<int64_t>(std::ceil(((x_w * 1.0) - static_cast<double>(dilation[1] * (kernel[1] - 1))) / stride[1]));
+      out_w = static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1]));
       if (is_min_shape && out_w < 1) {
         out_w = 1L;
       }
     }
     output_hw->push_back(out_h);
     output_hw->push_back(out_w);
-    constexpr size_t pad_size = 4;
-    (void)pad_list->insert(pad_list->begin(), pad_size, 0);
+    (void)pad_list->insert(pad_list->begin(), 4, 0);
   } else if (pad_mode == PadMode::SAME) {
     if (x_h == Shape::SHP_ANY) {
       output_hw->push_back(Shape::SHP_ANY);
@@ -116,7 +114,7 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
       int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
       pad_needed_w = std::max((int64_t)0, pad_needed_w);
       pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
-      pad_list->push_back(pad_needed_w - pad_list->at(kInputIndex2));
+      pad_list->push_back(pad_needed_w - pad_list->at(2));
     }
   } else if (pad_mode == PadMode::PAD) {
     (void)pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
@@ -124,16 +122,16 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     int64_t out_w = -1;
     if (x_h != Shape::SHP_ANY) {
       out_h = static_cast<int64_t>(std::floor(
-        1 + ((x_h * 1) + pad_list->at(0) + pad_list->at(1) - kernel[0] - ((kernel[0] - 1) * (dilation[0] - 1))) /
+        1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
               stride[0]));
       if (is_min_shape && out_h < 1) {
         out_h = 1L;
       }
     }
     if (x_w != Shape::SHP_ANY) {
-      out_w = static_cast<int64_t>(std::floor(1 + ((x_w * 1) + pad_list->at(kInputIndex2) + pad_list->at(kInputIndex3) -
-                                                   kernel[1] - ((kernel[1] - 1) * (dilation[1] - 1))) /
-                                                    stride[1]));
+      out_w = static_cast<int64_t>(std::floor(
+        1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
+              stride[1]));
       if (is_min_shape && out_w < 1) {
         out_w = 1L;
       }
@@ -188,21 +186,16 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   if ((w_shape[n_axis] != Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
     MS_LOG(EXCEPTION) << "w_shape[" << n_axis << "] = " << w_shape[n_axis] << " must equal to = " << out_channel;
   }
-  constexpr size_t kernel_size_num = 2;
-  constexpr size_t stride_num = 2;
-  constexpr size_t dilation_num = 2;
-  constexpr size_t padding_num = 4;
-  constexpr size_t start_index = 2;
-  std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(primitive->GetAttr("kernel_size"), 0, kernel_size_num);
+  std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("kernel_size"), 0, 2);
   if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
     MS_LOG(EXCEPTION) << "weight height = " << w_shape[h_axis] << ", must equal to = " << kernel_size[0];
   }
   if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
     MS_LOG(EXCEPTION) << "weight width = " << w_shape[w_axis] << ", must equal to = " << kernel_size[1];
   }
-  std::vector<int64_t> stride = CheckAttrIntOrTuple(primitive->GetAttr("stride"), start_index, stride_num);
-  std::vector<int64_t> dilation = CheckAttrIntOrTuple(primitive->GetAttr("dilation"), start_index, dilation_num);
-  std::vector<int64_t> padding = CheckAttrIntOrTuple(primitive->GetAttr("pad"), 0, padding_num);
+  std::vector<int64_t> stride = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("stride"), 2, 2);
+  std::vector<int64_t> dilation = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("dilation"), 2, 2);
+  std::vector<int64_t> padding = CheckAttrIntOrTuple(prim_name, primitive->GetAttr("pad"), 0, 4);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
   std::vector<int64_t> output_hw;

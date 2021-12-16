@@ -32,7 +32,7 @@ constexpr int kNumInputSize = 4;
 }  // namespace
 
 namespace mindspore {
-bool CheckFusion(NPUOp *cur_op, const std::vector<mindspore::MSTensor> &graph_outputs) {
+bool CheckFusion(NPUOp *cur_op) {
   if (cur_op->in_ops().empty() || cur_op->out_ops().empty()) {
     return false;
   }
@@ -44,18 +44,7 @@ bool CheckFusion(NPUOp *cur_op, const std::vector<mindspore::MSTensor> &graph_ou
   }
   auto post_flag = std::all_of(cur_op->out_ops().begin(), cur_op->out_ops().end(),
                                [](NPUOp *out_op) { return NPUPassUtils::IsNhwc2Nchw(out_op); });
-  if (!post_flag) {
-    return false;
-  }
-  for (auto out_op : cur_op->out_ops()) {
-    // If the pattern is "nc2nh->cur_op->nh2nc" while the output tensors of "cur_op" and "nh2nc" are both graph output,
-    // the trans ops can not be fused since it will cause the missing of graph output.
-    if (out_op->out_ops().empty() &&
-        std::find(graph_outputs.begin(), graph_outputs.end(), out_op->inputs().at(0)) != graph_outputs.end()) {
-      return false;
-    }
-  }
-  return true;
+  return post_flag;
 }
 
 bool CheckFormatFusion(NPUOp *cur_op) {
@@ -168,9 +157,6 @@ int UpdatePreTensors(NPUOp *cur_op) {
     tensors_vec.resize(cur_op->inputs().size());
     auto const_index = nodes2const_index[cur_op->type()];
     for (auto index : const_index) {
-      if (index >= cur_op->inputs().size()) {
-        continue;
-      }
       tensors_vec[index] = cur_op->inputs()[index];
     }
   }
@@ -178,34 +164,22 @@ int UpdatePreTensors(NPUOp *cur_op) {
   return RET_OK;
 }
 
-bool NodeWithNhwc2nchw2nhwcOutput(NPUOp *cur_op) {
-  auto out_ops = cur_op->out_ops();
-  if (out_ops.empty()) {
-    return false;
-  }
-  bool all_out_ops_transpose = std::all_of(out_ops.begin(), out_ops.end(), [](NPUOp *op) {
-    return op->type() == schema::PrimitiveType_Transpose && op->out_ops().size() == 1 &&
-           op->out_ops()[0]->type() == schema::PrimitiveType_Transpose && op->out_ops()[0]->out_ops().empty();
-  });
-  return all_out_ops_transpose;
-}
-
 int UpdatePostTensors(NPUOp *cur_op) {
   auto tensor = cur_op->outputs()[0];
 
-  // in case: node->nh2nc->nc2nh(graph output) --->>> node->nc2nh, node out_tensor should be put to nc2nh out tensors
+  // in case: node->nh2nc->nc2nh(graph output) --->>> node->nc2nh, node out_tensor should be put to nnc2nh out tensors
   auto out_ops = cur_op->out_ops();
-  if (NodeWithNhwc2nchw2nhwcOutput(cur_op)) {
-    std::vector<MSTensor> outputs;
-    for (auto i = 0; i < out_ops.size(); ++i) {
-      auto ori_out_tensor = cur_op->outputs()[i];
-      auto nc_tensor = out_ops[i]->outputs()[0];
-      outputs.push_back(nc_tensor);
-      auto post_post_op = out_ops[i]->out_ops()[0];
-      post_post_op->set_inputs({nc_tensor});
-      post_post_op->set_outputs({ori_out_tensor});
-    }
-    cur_op->set_outputs(outputs);
+  if (!out_ops.empty() && out_ops.size() == 1 && out_ops[0]->out_ops().size() == 1 &&
+      out_ops[0]->out_ops()[0]->out_ops().empty() &&
+      out_ops[0]->out_ops()[0]->type() == schema::PrimitiveType_Transpose) {
+    auto nc_tensor = out_ops[0]->outputs()[0];  // nh2nc's out tensor
+    cur_op->set_outputs({nc_tensor});
+    auto post_post_op = out_ops[0]->out_ops()[0];
+    // nc2nh op set in_tensor out_tensor
+    auto post_post_k_in_tensors = post_post_op->inputs();
+    post_post_k_in_tensors[0] = nc_tensor;
+    post_post_op->set_inputs(post_post_k_in_tensors);
+    post_post_op->set_outputs({tensor});
     return RET_OK;
   }
 
@@ -457,7 +431,7 @@ int NPUFusionPass::Run(NPUGraph *subgraph) {
   for (size_t i = 0; i < all_ops_->size(); i++) {
     auto cur_op = (*all_ops_)[i];
     auto ret = RET_OK;
-    if (CheckFusion(cur_op, subgraph->outputs())) {
+    if (CheckFusion(cur_op)) {
       switch (cur_op->type()) {
         case schema::PrimitiveType_Split:
           i -= cur_op->in_ops().size();
@@ -477,7 +451,6 @@ int NPUFusionPass::Run(NPUGraph *subgraph) {
           continue;
         case schema::PrimitiveType_AddFusion:
         case schema::PrimitiveType_MulFusion:
-        case schema::PrimitiveType_DivFusion:
         case schema::PrimitiveType_Activation:
         case schema::PrimitiveType_Eltwise:
           i -= cur_op->in_ops().size();

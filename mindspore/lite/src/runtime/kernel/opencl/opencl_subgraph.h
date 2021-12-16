@@ -33,11 +33,7 @@ class OpenCLSubGraph : public SubGraphKernel {
                  Kernel *kernel)
       : SubGraphKernel(inKernels, outKernels, nodes, kernel) {
     ocl_runtime_ = ocl_runtime_wrap_.GetInstance();
-    if (nodes.front()->desc().data_type == kNumberTypeFloat16) {
-      subgraph_type_ = kGpuFp16SubGraph;
-    } else {
-      subgraph_type_ = kGpuFp32SubGraph;
-    }
+    subgraph_type_ = kGpuSubGraph;
     desc_.arch = kernel::KERNEL_ARCH::kGPU;
     static std::atomic_int index = 0;
     this->set_name("GpuSubGraph" + std::to_string(index++));
@@ -85,7 +81,7 @@ class OpenCLSubGraph : public SubGraphKernel {
   std::vector<LiteKernel *> in_convert_ops_;
   std::vector<LiteKernel *> out_convert_ops_;
   std::set<LiteKernel *> nodes_set_;
-  lite::opencl::OpenCLRuntimeInnerWrapper ocl_runtime_wrap_;
+  lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap_;
   lite::opencl::OpenCLRuntime *ocl_runtime_{nullptr};
   bool all_kernels_infer_done_ = false;
 };

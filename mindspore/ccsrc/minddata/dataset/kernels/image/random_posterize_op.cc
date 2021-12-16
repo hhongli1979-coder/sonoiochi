@@ -16,6 +16,7 @@
 
 #include "minddata/dataset/kernels/image/random_posterize_op.h"
 
+#include <random>
 #include <opencv2/imgcodecs.hpp>
 
 #include "minddata/dataset/util/random.h"
@@ -32,7 +33,6 @@ RandomPosterizeOp::RandomPosterizeOp(const std::vector<uint8_t> &bit_range)
 }
 
 Status RandomPosterizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
-  CHECK_FAIL_RETURN_UNEXPECTED(input != nullptr, "RandomPosterizeOp: parameter input is nullptr");
   bit_ = (bit_range_[0] == bit_range_[1]) ? bit_range_[0]
                                           : std::uniform_int_distribution<uint8_t>(bit_range_[0], bit_range_[1])(rnd_);
   return PosterizeOp::Compute(input, output);

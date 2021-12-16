@@ -52,18 +52,16 @@ bool FuseBias(const lite::DataInfo &add_bias, const lite::DataInfo &conv_bias, s
     return false;
   }
   std::vector<float> add_bias_data(add_bias.data_.size() / sizeof(float));
-  if (memcpy_s(add_bias_data.data(), add_bias_data.size() * sizeof(float), add_bias.data_.data(),
-               add_bias.data_.size()) != EOK) {
+  if (memcpy_s(add_bias_data.data(), add_bias.data_.size(), add_bias.data_.data(), add_bias.data_.size()) != EOK) {
     return false;
   }
-  fusion_bias->resize(static_cast<size_t>(out_channel), 0);
+  fusion_bias->resize(out_channel, 0);
   if (!conv_bias.data_.empty()) {
     if (conv_bias.data_type_ != TypeId::kNumberTypeFloat32 && conv_bias.data_type_ != TypeId::kNumberTypeFloat &&
-        conv_bias.data_.size() != static_cast<size_t>(out_channel) * sizeof(float)) {
+        conv_bias.data_.size() != out_channel * sizeof(float)) {
       return false;
     }
-    if (memcpy_s(fusion_bias->data(), fusion_bias->size() * sizeof(float), conv_bias.data_.data(),
-                 conv_bias.data_.size()) != EOK) {
+    if (memcpy_s(fusion_bias->data(), conv_bias.data_.size(), conv_bias.data_.data(), conv_bias.data_.size()) != EOK) {
       return false;
     }
   }
@@ -86,29 +84,22 @@ const BaseRef ConvBiasaddFusion::DefinePattern() const {
   return VectorRef({is_add, is_conv, is_const});
 }
 
-CNodePtr ConvBiasaddFusion::GetAddCnode(const AnfNodePtr &node) const {
-  MS_ASSERT(node != nullptr);
+bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
+  MS_ASSERT(func_graph != nullptr && node != nullptr);
   if (!utils::isa<CNode>(node)) {
-    return nullptr;
+    return false;
   }
   auto add_cnode = node->cast<CNodePtr>();
-  if (add_cnode->size() != kInputSizeThree || IsMarkedTrainOp(add_cnode)) {
-    return nullptr;
+  if (add_cnode->size() != kInputSizeThree) {
+    return false;
   }
-  return add_cnode;
-}
-
-bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
-  MS_ASSERT(func_graph != nullptr);
-  auto add_cnode = GetAddCnode(node);
-  MS_CHECK_TRUE_RET(add_cnode != nullptr, false);
   auto prim_add = GetValueNode<PrimitivePtr>(add_cnode->input(0));
   MS_ASSERT(prim_add != nullptr);
   auto add_act_ptr = prim_add->GetAttr(ops::kActivationType);
   auto add_act = add_act_ptr == nullptr ? mindspore::NO_ACTIVATION
                                         : static_cast<mindspore::ActivationType>(GetValue<int64_t>(add_act_ptr));
   auto conv_cnode = add_cnode->input(1)->cast<CNodePtr>();
-  if (conv_cnode == nullptr || IsMarkedTrainOp(conv_cnode)) {
+  if (conv_cnode == nullptr) {
     return false;
   }
   if (IsMultiOutputTensors(func_graph, conv_cnode)) {
@@ -116,7 +107,7 @@ bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const Anf
   }
   if (conv_cnode->size() == kInputSizeFour) {
     auto conv_bias = conv_cnode->input(kInputIndexThree);
-    if (conv_bias == nullptr || conv_bias->isa<CNode>() || !IsParamNode(conv_bias)) {
+    if (conv_bias->isa<CNode>() || (conv_bias->isa<Parameter>() && !conv_bias->cast<ParameterPtr>()->has_default())) {
       return false;
     }
   }
@@ -194,7 +185,6 @@ int ConvBiasaddFusion::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr
   }
   auto conv_new_bias =
     AddNewBiasNode(fusion_data.data(), func_graph, out_channel, static_cast<TypeId>(add_bias_info.data_type_));
-  MS_CHECK_TRUE_RET(conv_new_bias != nullptr, lite::RET_NULL_PTR);
   conv_new_bias->set_name(conv_cnode->fullname_with_scope() + "_bias");
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);

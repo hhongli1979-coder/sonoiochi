@@ -77,11 +77,6 @@ Status ManifestNode::ValidateParams() {
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-  if (access(dataset_file_.c_str(), R_OK) == -1) {
-    std::string err_msg = "ManifestNode: No access to specified annotation file: " + dataset_file_;
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
 
   RETURN_IF_NOT_OK(ValidateDatasetSampler("ManifestNode", sampler_));
 
@@ -104,8 +99,8 @@ Status ManifestNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
 
   manifest_op = std::make_shared<ManifestOp>(num_workers_, dataset_file_, connector_que_size_, decode_, class_index_,
                                              std::move(schema), std::move(sampler_rt), usage_);
-  manifest_op->SetTotalRepeats(GetTotalRepeats());
-  manifest_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  manifest_op->set_total_repeats(GetTotalRepeats());
+  manifest_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(manifest_op);
 
   return Status::OK();
@@ -130,7 +125,7 @@ Status ManifestNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &si
   RETURN_IF_NOT_OK(Build(&ops));
   CHECK_FAIL_RETURN_UNEXPECTED(!ops.empty(), "Unable to build op.");
   auto op = std::dynamic_pointer_cast<ManifestOp>(ops.front());
-  RETURN_IF_NOT_OK(op->CountTotalRows(&num_rows));
+  op->CountTotalRows(&num_rows);
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
   sample_size = sampler_rt->CalculateNumSamples(num_rows);

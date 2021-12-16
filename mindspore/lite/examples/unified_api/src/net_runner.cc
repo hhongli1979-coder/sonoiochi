@@ -24,8 +24,7 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
-#include "include/api/context.h"
-#include "include/api/types.h"
+#include "include/context.h"
 #include "include/api/serialization.h"
 #include "include/api/callback/loss_monitor.h"
 #include "include/api/metrics/accuracy.h"
@@ -109,14 +108,38 @@ class Measurement : public mindspore::TrainCallBack {
   unsigned int epochs_;
 };
 
-NetRunner::~NetRunner() {
-  if (model_ != nullptr) {
-    delete model_;
+// Definition of verbose callback function after forwarding operator.
+bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                    const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                    const mindspore::CallBackParam &call_param) {
+  printf("%s\n", call_param.node_name.c_str());
+  for (size_t i = 0; i < after_inputs.size(); i++) {
+    int num2p = (after_inputs.at(i)->ElementsNum());
+    printf("in%zu(%d): ", i, num2p);
+    if (num2p > kPrintNum) num2p = kPrintNum;
+    if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
+      auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%d, ", d[j]);
+    } else {
+      auto d = reinterpret_cast<float *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    }
+    printf("\n");
   }
-  if (graph_ != nullptr) {
-    delete graph_;
+  for (size_t i = 0; i < after_outputs.size(); i++) {
+    auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
+    int num2p = (after_outputs.at(i)->ElementsNum());
+    printf("ou%zu(%d): ", i, num2p);
+    if (num2p > kElem2Print) {
+      num2p = kElem2Print;
+    }
+    for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    printf("\n");
   }
+  return true;
 }
+
+NetRunner::~NetRunner() {}
 
 void NetRunner::InitAndFigureInputs() {
   auto context = std::make_shared<mindspore::Context>();
@@ -125,8 +148,6 @@ void NetRunner::InitAndFigureInputs() {
   context->MutableDeviceInfo().push_back(cpu_context);
 
   graph_ = new mindspore::Graph();
-  MS_ASSERT(graph_ != nullptr);
-
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
@@ -139,8 +160,6 @@ void NetRunner::InitAndFigureInputs() {
   }
 
   model_ = new mindspore::Model();
-  MS_ASSERT(model_ != nullptr);
-
   status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
@@ -148,7 +167,6 @@ void NetRunner::InitAndFigureInputs() {
   }
 
   acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
-  MS_ASSERT(acc_metrics_ != nullptr);
   model_->InitMetrics({acc_metrics_.get()});
 
   auto inputs = model_->GetInputs();

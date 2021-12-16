@@ -17,6 +17,7 @@
 #include "ps/optimizer_info_builder.h"
 #include <vector>
 #include <memory>
+#include <utility>
 #include <functional>
 #include "backend/kernel_compiler/cpu/ps/sparse_apply_ftrl_ps_kernel.h"
 
@@ -45,8 +46,11 @@ void OptimizerInfoBuilder::BuildWorkspaces(OptimizerInfo *info, const std::vecto
     size_t size = ws_sizes[i];
     AddressPtr workspace = std::make_shared<kernel::Address>();
     MS_EXCEPTION_IF_NULL(workspace);
-    workspace->addr = new float[size];
+    auto unique_buffer = std::make_unique<char[]>(sizeof(float) * size);
+    MS_EXCEPTION_IF_NULL(unique_buffer);
+    workspace->addr = unique_buffer.get();
     MS_EXCEPTION_IF_NULL(workspace->addr);
+    (void)arrays_.emplace_back(std::move(unique_buffer));
     workspace->size = size;
     info->AddWorkspace(workspace);
   }
@@ -91,12 +95,14 @@ AddressPtr OptimizerInfoBuilder::GenInputAddrPtr(const std::string &optim_type, 
     IntToSize(std::accumulate(ps_lens.begin(), ps_lens.begin() + SizeToInt(ps_index), 0, std::plus<int>()));
 
   // The size in ps_lens instead of addr_data_size is the size of real data.
-  T *buffer = new T[addr_data_size];
+  auto unique_buffer = std::make_unique<char[]>(sizeof(T) * addr_data_size);
+  MS_EXCEPTION_IF_NULL(unique_buffer);
   addr_ptr->size = IntToSize(ps_lens[ps_index]) * sizeof(T);
-  addr_ptr->addr = buffer;
+  addr_ptr->addr = unique_buffer.get();
+  (void)arrays_.emplace_back(std::move(unique_buffer));
 
   size_t dst_size = addr_ptr->size;
-  size_t src_size = addr_ptr->size;
+  size_t src_size = IntToSize(ps_lens[ps_index]) * sizeof(T);
   void *dst_data = addr_ptr->addr;
   void *src_data = reinterpret_cast<T *>(ps_data) + addr_data_offset;
   MS_EXCEPTION_IF_NULL(dst_data);
@@ -104,8 +110,6 @@ AddressPtr OptimizerInfoBuilder::GenInputAddrPtr(const std::string &optim_type, 
   int64_t ret = memcpy_s(dst_data, dst_size, src_data, src_size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
-    delete[] buffer;
-    buffer = nullptr;
     return nullptr;
   }
   return addr_ptr;
@@ -123,14 +127,16 @@ OptimizerInfo *MomentumOptimInfoBuilder::BuildInputs(const WeightPtr &weight, co
   AddressPtr accumulate = std::make_shared<kernel::Address>();
   MS_EXCEPTION_IF_NULL(accumulate);
 
-  accumulate->addr = new float[weight->size()];
+  auto unique_buffer = std::make_unique<char[]>(sizeof(float) * weight->size());
+  MS_EXCEPTION_IF_NULL(unique_buffer);
+  accumulate->addr = unique_buffer.get();
   MS_EXCEPTION_IF_NULL(accumulate->addr);
+  (void)arrays_.emplace_back(std::move(unique_buffer));
+
   accumulate->size = sizeof(float) * weight->size();
   int64_t ret = memset_s(accumulate->addr, accumulate->size, 0x00, accumulate->size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
-    delete[] reinterpret_cast<float *>(accumulate->addr);
-    accumulate->addr = nullptr;
     return nullptr;
   }
 
@@ -154,30 +160,32 @@ OptimizerInfo *SparseAdamOptimInfoBuilder::BuildInputs(const WeightPtr &weight, 
   AddressPtr m = std::make_shared<kernel::Address>();
   MS_EXCEPTION_IF_NULL(m);
 
-  m->addr = new float[weight->size()];
+  auto unique_buffer = std::make_unique<char[]>(sizeof(float) * weight->size());
+  MS_EXCEPTION_IF_NULL(unique_buffer);
+  m->addr = unique_buffer.get();
   MS_EXCEPTION_IF_NULL(m->addr);
+  (void)arrays_.emplace_back(std::move(unique_buffer));
+
   m->size = weight->size() * sizeof(float);
   int64_t ret = memset_s(m->addr, m->size, 0x00, m->size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
-    delete[] reinterpret_cast<float *>(m->addr);
-    m->addr = nullptr;
     return nullptr;
   }
 
   AddressPtr v = std::make_shared<kernel::Address>();
   MS_EXCEPTION_IF_NULL(v);
 
-  v->addr = new float[weight->size()];
+  unique_buffer = std::make_unique<char[]>(sizeof(float) * weight->size());
+  MS_EXCEPTION_IF_NULL(unique_buffer);
+  v->addr = unique_buffer.get();
   MS_EXCEPTION_IF_NULL(v->addr);
+  (void)arrays_.emplace_back(std::move(unique_buffer));
+
   v->size = weight->size() * sizeof(float);
   ret = memset_s(v->addr, v->size, 0x00, v->size);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
-    delete[] reinterpret_cast<float *>(v->addr);
-    v->addr = nullptr;
-    delete[] reinterpret_cast<float *>(m->addr);
-    m->addr = nullptr;
     return nullptr;
   }
 
@@ -215,8 +223,12 @@ OptimizerInfo *SparseFtrlOptimInfoBuilder::BuildInputs(const WeightPtr &weight, 
   AddressPtr accum = std::make_shared<kernel::Address>();
   MS_EXCEPTION_IF_NULL(accum);
 
-  accum->addr = new float[weight->size()];
+  auto unique_buffer = std::make_unique<char[]>(sizeof(float) * weight->size());
+  MS_EXCEPTION_IF_NULL(unique_buffer);
+  accum->addr = unique_buffer.get();
   MS_EXCEPTION_IF_NULL(accum->addr);
+  (void)arrays_.emplace_back(std::move(unique_buffer));
+
   accum->size = weight->size() * sizeof(float);
   for (size_t i = 0; i < weight->size(); i++) {
     float *tmp = reinterpret_cast<float *>(accum->addr);
@@ -226,14 +238,16 @@ OptimizerInfo *SparseFtrlOptimInfoBuilder::BuildInputs(const WeightPtr &weight, 
   AddressPtr linear = std::make_shared<kernel::Address>();
   MS_EXCEPTION_IF_NULL(linear);
 
-  linear->addr = new float[weight->size()];
+  unique_buffer = std::make_unique<char[]>(sizeof(float) * weight->size());
+  MS_EXCEPTION_IF_NULL(unique_buffer);
+  linear->addr = unique_buffer.get();
   MS_EXCEPTION_IF_NULL(linear->addr);
+  (void)arrays_.emplace_back(std::move(unique_buffer));
+
   linear->size = weight->size() * sizeof(float);
   int64_t ret = memset_s(linear->addr, weight->size() * sizeof(float), 0x00, weight->size() * sizeof(float));
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
-    delete[] reinterpret_cast<float *>(linear->addr);
-    linear->addr = nullptr;
     return nullptr;
   }
 

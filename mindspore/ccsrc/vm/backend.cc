@@ -39,9 +39,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
-#ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
@@ -301,9 +299,7 @@ MsBackend::MsBackend(const std::string &name, const std::string &target, uint32_
     MS_LOG(EXCEPTION) << "Session create failed!, please make sure target device:" << target << " is available.";
   }
   target_sess_->Init(device_id);
-#ifndef ENABLE_SECURITY
   target_sess_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
-#endif
   target_device_ = target;
 }
 
@@ -319,16 +315,11 @@ void MsBackend::CreateOtherSession(const std::string &target) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   other_sess_->Init(device_id);
-#ifndef ENABLE_SECURITY
   other_sess_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
-#endif
   other_device_ = target;
 }
 
-GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) {
-  MS_EXCEPTION_IF_NULL(target_sess_);
-  return target_sess_->CompileGraph(fg);
-}
+GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) { return target_sess_->CompileGraph(fg); }
 
 VectorRef MsBackend::RunGraph(GraphId graph_id, const VectorRef &args) { return MsRunGraph(graph_id, args); }
 
@@ -423,10 +414,10 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   for (const auto &segment : segments) {
     MS_EXCEPTION_IF_NULL(segment);
     // Compile the normal nodes, which doesn't contain the cut node.
-    if (segment->nodes_.size() == 0) {
-      MS_LOG(EXCEPTION) << "The segments size is 0.";
-    }
     if (!segment->is_cut_) {
+      if (segment->nodes_.size() == 0) {
+        MS_LOG(EXCEPTION) << "The segments size is 0.";
+      }
       MS_EXCEPTION_IF_NULL(segment->nodes_[0]);
       MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->fullname_with_scope();
 
@@ -434,7 +425,6 @@ void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
       const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
       const auto &device_context =
         device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
-      MS_EXCEPTION_IF_NULL(device_context);
       device_context->Initialize();
 
       // Transform nodes to inputs and outputs.
@@ -474,7 +464,6 @@ const ActorInfo &MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
-  MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
   bool single_op_cache_hit = true;
@@ -515,7 +504,6 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
   MS_EXCEPTION_IF_NULL(front_cnode);
   MS_EXCEPTION_IF_NULL(backend_cnode);
   MS_EXCEPTION_IF_NULL(graph_compiler);
-  MS_EXCEPTION_IF_NULL(args);
   size_t input_index = 0;
   auto inputs = front_cnode->inputs();
   for (size_t i = 1; i < inputs.size(); i++) {
@@ -585,11 +573,12 @@ void ConvertMultiPyObjectToTensor(const py::object &input_object, std::vector<te
     MS_LOG(EXCEPTION) << "The input should be a tuple!";
   }
 
-  auto inputs = py::cast<py::tuple>(input_object);
-  if (inputs.empty()) {
+  auto tuple_inputs = py::cast<py::tuple>(input_object);
+  if (tuple_inputs.empty()) {
     MS_LOG(EXCEPTION) << "The size of input list or tuple is 0!";
   }
 
+  auto inputs = py::cast<py::tuple>(input_object);
   if (py::isinstance<tensor::Tensor>(inputs[0])) {
     PlantTensorTupleToVector(inputs, tensors);
   } else {
@@ -603,15 +592,12 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
                         const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
                         VectorRef *op_outputs) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(op_outputs);
   AnfNodePtr front_node = graph->GetFrontAnfByBackendAnf(kernel);
   MS_EXCEPTION_IF_NULL(front_node);
   if (!front_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "The front node of bprop_cut is not CNode";
   }
   CNodePtr cnode = front_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
   const std::vector<AnfNodePtr> &node_inputs = cnode->inputs();
   if (node_inputs.empty()) {
     MS_LOG(EXCEPTION) << "The inputs of node[" << cnode->fullname_with_scope() << "] is empty";
@@ -624,7 +610,6 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
   }
 
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(fn);
-  MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == kBpropCutOpName) {
     VectorRef args;
     GetControlOpInput(graph_compiler, cnode, kernel, op_output_map, parameter_index, graph_inputs, input_tensor_info,
@@ -708,6 +693,26 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
   }
   return false;
 }
+
+void PrepareForDebuggr(const GraphCompilerInfo &graph_compiler_info) {
+#ifdef ENABLE_DEBUGGER
+  if (Debugger::GetInstance()->DebuggerBackendEnabled()) {
+    Debugger::GetInstance()->PreExecuteGraphDebugger(graph_compiler_info.graphs_);
+  }
+#endif
+
+#ifndef ENABLE_SECURITY
+  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    DumpJsonParser::GetInstance().ClearGraph();
+    for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(graph_compiler_info.device_contexts_[i]);
+      if (graph_compiler_info.device_contexts_[i]->GetDeviceAddressType() == device::DeviceAddressType::kCPU) {
+        DumpJsonParser::GetInstance().SaveGraph(graph_compiler_info.graphs_[i].get());
+      }
+    }
+  }
+#endif
+}
 }  // namespace
 
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
@@ -772,7 +777,7 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
 }
 
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
-  MS_LOG(INFO) << "Run actor begin, actor name: " << actor_info;
+  MS_LOG(DEBUG) << "Run actor begin, actor name: " << actor_info;
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;
@@ -790,8 +795,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
     MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
   }
-  MS_EXCEPTION_IF_NULL(graph_iter->second);
-  const auto &graph_compiler_info = *(graph_iter->second);
+  const auto &graph_compiler_info = *(graph_iter->second.get());
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
 
   // Transform args to input tensors.
@@ -811,7 +815,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   std::vector<tensor::TensorPtr> input_tensor;
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
   // Get inputs of control node which come from the host actor.
-  const auto &control_node_parameters = graph_compiler_info.control_node_parser_->control_node_parameters();
+  const auto &control_node_parameters = graph_compiler_info.control_node_parser_->GetControlNodeParameter();
   for (const auto &parameter : control_node_parameters) {
     PushTensor(args, origin_parameters, parameter, &input_tensor);
   }
@@ -824,15 +828,33 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
     return;
   }
-  // Run actor DAG.
+
   mindspore::ScopedLongRunning long_running;
+  // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
-  if (!runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, input_tensors)) {
+  runtime::GraphScheduler::GetInstance().PrepareRun(actor_set, graph_compiler_info, input_tensors);
+  // Debugger pre-execute graph.
+  PrepareForDebuggr(graph_compiler_info);
+  if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
 #endif
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
+  }
+
+  // Sync device stream.
+  const auto &first_device_context = graph_compiler_info.device_contexts_[0];
+  MS_EXCEPTION_IF_NULL(first_device_context);
+  if (!first_device_context->SyncStream()) {
+    MS_LOG(EXCEPTION) << "Sync stream failed:" << first_device_context->device_context_key().ToString();
+  }
+  for (size_t i = 0; i < graph_compiler_info.device_contexts_.size(); ++i) {
+    const auto &device_context = graph_compiler_info.device_contexts_[i];
+    MS_EXCEPTION_IF_NULL(device_context);
+    if ((device_context != first_device_context) && (!device_context->SyncStream())) {
+      MS_LOG(EXCEPTION) << "Sync stream failed:" << device_context->device_context_key().ToString();
+    }
   }
 
   // Fetch outputs.
@@ -842,13 +864,12 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     size_t output_position = 0;
     ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
   }
-
+  MS_LOG(INFO) << "Run actor end, actor name: " << actor_info;
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 
   // Update device address for output node of graph.
   actor_set->output_actor_->UpdateOutputDeviceAddress();
-  MS_LOG(INFO) << "Run actor end, actor name: " << actor_info;
 }
 
 void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
@@ -856,7 +877,6 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
                                      VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(output_position);
   // The makeTuple node need expand and recurse.
   if (AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimMakeTuple)) {
     auto make_tuple = output_node->cast<CNodePtr>();
@@ -899,18 +919,12 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   if (output_abstract->isa<abstract::AbstractTuple>()) {
     VectorRef output_tuple;
     for (size_t i = 0; i < outputs_num; ++i) {
-      if (*output_position >= output_tensors.size()) {
-        MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position;
-      }
       output_tuple.emplace_back(std::move(output_tensors[*output_position]));
       ++(*output_position);
     }
     outputs->emplace_back(std::move(output_tuple));
   } else {
     for (size_t i = 0; i < outputs_num; ++i) {
-      if (*output_position >= output_tensors.size()) {
-        MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position;
-      }
       outputs->emplace_back(std::move(output_tensors[*output_position]));
       ++(*output_position);
     }
@@ -974,6 +988,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   const ActorInfo &actor_info, const std::vector<int64_t> *tensors_mask,
   const std::vector<tensor::TensorPtr> *input_tensors, bool need_erase) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
   runtime::KernelMapPosition outputs_order;
@@ -1001,19 +1016,31 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   auto parser = std::make_shared<ControlNodeParser>();
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
                                              std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), parser,
-                                             outputs_order, 0, actor_info, need_erase,
+                                             outputs_order, outputs_order.size(), actor_info, need_erase,
                                              runtime::GraphExecutionStrategy::kStep);
 }
 
 void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
   if (graph_info_to_device_context_.empty()) {
     MS_LOG(EXCEPTION) << "The map graph_info_to_device_context_ is empty.";
   }
   const auto &graph_info = graph_info_to_device_context_.begin()->first;
-  MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->EraseSingleOpCache(graph_info, graph->graph_id());
   actor_to_graph_compiler_info_.erase(actor_info);
+}
+
+void DebugStreamSync(const GraphCompilerInfo &graph_compiler_info) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_sync_run = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+  if (enable_sync_run) {
+    if (!graph_compiler_info.device_contexts_.empty()) {
+      MS_EXCEPTION_IF_NULL(graph_compiler_info.device_contexts_[0]);
+      if (!graph_compiler_info.device_contexts_[0]->SyncStream()) {
+        MS_LOG(EXCEPTION) << "Sync stream failed!";
+      }
+    }
+  }
 }
 
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info,
@@ -1026,7 +1053,6 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
     MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
   }
-  MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
 
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
@@ -1051,10 +1077,13 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, OpRunInfo *op_run_info
     }
   }
 
-  if (!runtime::GraphScheduler::GetInstance().Run(actor_set, {}, {tensors_without_value_node}, *input_tensors,
-                                                  runtime::GraphExecutionStrategy::kStep)) {
+  runtime::GraphScheduler::GetInstance().PrepareRunOp(actor_set, graph_compiler_info, {tensors_without_value_node});
+  if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep, input_tensors)) {
     MS_LOG(EXCEPTION) << "The actor runs failed, actor name: " << actor_set->name_;
   }
+
+  // Debug for pynative
+  DebugStreamSync(graph_compiler_info);
 
   // Fetch outputs.
   const auto &graph = graph_compiler_info.graphs_.front();

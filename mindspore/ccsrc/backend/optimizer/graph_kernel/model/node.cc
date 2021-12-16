@@ -15,6 +15,15 @@
  */
 #include "backend/optimizer/graph_kernel/model/node.h"
 
+#include <memory>
+#include <algorithm>
+#include <functional>
+#include <sstream>
+#include <vector>
+#include <unordered_map>
+#include <iostream>
+#include <string>
+
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "mindspore/core/ir/value.h"
 #include "mindspore/core/ir/tensor.h"
@@ -37,7 +46,7 @@ void Node::DumpTensor(std::ostringstream &os) const {
 void Node::AddInput(const NodePtr &new_input) {
   MS_EXCEPTION_IF_NULL(new_input);
   new_input->AddUser(this, inputs_.size());
-  (void)inputs_.emplace_back(new_input);
+  inputs_.emplace_back(new_input);
 }
 
 void Node::SetInput(size_t i, const NodePtr &new_input) {

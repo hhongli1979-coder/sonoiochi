@@ -33,15 +33,11 @@ namespace profiler {
 namespace gpu {
 const size_t BUF_SIZE = 32 * 1024;
 const size_t ALIGN_SIZE = 8;
-#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                                          \
-  if ((expression) != CUPTI_SUCCESS) {                                                           \
-    const char *errstr;                                                                          \
-    CuptiGetResultString(expression, &errstr);                                                   \
-    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message)                       \
-                  << ". You may not have access to the NVIDIA GPU performance counters on "      \
-                  << "the target device. Please use the root account to run profiling or "       \
-                  << "configure permissions. If there is still the problem, please refer to the" \
-                  << " GPU performance tuning document on the official website of mindinsight."; \
+#define CHECK_CUPTI_RET_WITH_ERROR(expression, message)                     \
+  if ((expression) != CUPTI_SUCCESS) {                                      \
+    const char *errstr;                                                     \
+    CuptiGetResultString(expression, &errstr);                              \
+    MS_LOG(ERROR) << "CUPTI Error:" << errstr << " function:" << (message); \
   }
 
 #define CHECK_CUPTI_RET_WITH_EXCEPT(expression, message)                        \
@@ -552,9 +548,8 @@ void CUPTIAPI ActivityProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *b
   gpu_profiler_inst->ProcessBuffer(ctx, streamId, buffer, size, validSize);
 }
 
-void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record,
-                                 CUpti_ActivityMemcpy *cupti_activity_memcpy) {
-  switch (cupti_activity_memcpy->copyKind) {
+void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record, CUpti_ActivityMemcpy *memcpy) {
+  switch (memcpy->copyKind) {
     case CUPTI_ACTIVITY_MEMCPY_KIND_HTOD:
       profilingData->activity_type = ActivityType::kMemcpyH2D;
       profilingData->kernel_name = "MemcpyH2D";
@@ -599,20 +594,20 @@ void ProcessActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record,
 }
 
 void HandleActivityMemcpyRecord(Event *profilingData, CUpti_Activity *record) {
-  CUpti_ActivityMemcpy *cupti_activity_memcpy = reinterpret_cast<CUpti_ActivityMemcpy *>(record);
-  ProcessActivityMemcpyRecord(profilingData, record, cupti_activity_memcpy);
+  CUpti_ActivityMemcpy *memcpy = reinterpret_cast<CUpti_ActivityMemcpy *>(record);
+  ProcessActivityMemcpyRecord(profilingData, record, memcpy);
 
   profilingData->kernel_type = "cuMemcpy";
   profilingData->api_type = CUPTIApiType::kActivity;
-  profilingData->start_time_stamp = cupti_activity_memcpy->start;
-  profilingData->end_time_stamp = cupti_activity_memcpy->end;
-  profilingData->device_id = cupti_activity_memcpy->deviceId;
-  profilingData->context_id = cupti_activity_memcpy->contextId;
-  profilingData->stream_id = cupti_activity_memcpy->streamId;
-  profilingData->correlation_id = cupti_activity_memcpy->correlationId;
-  profilingData->memcpy_info.bytes = cupti_activity_memcpy->bytes;
-  profilingData->memcpy_info.src_kind = cupti_activity_memcpy->srcKind;
-  profilingData->memcpy_info.dst_kind = cupti_activity_memcpy->dstKind;
+  profilingData->start_time_stamp = memcpy->start;
+  profilingData->end_time_stamp = memcpy->end;
+  profilingData->device_id = memcpy->deviceId;
+  profilingData->context_id = memcpy->contextId;
+  profilingData->stream_id = memcpy->streamId;
+  profilingData->correlation_id = memcpy->correlationId;
+  profilingData->memcpy_info.bytes = memcpy->bytes;
+  profilingData->memcpy_info.src_kind = memcpy->srcKind;
+  profilingData->memcpy_info.dst_kind = memcpy->dstKind;
 }
 
 void HandleActivityMemcpy2Record(Event *profilingData, CUpti_Activity *record) {
@@ -633,17 +628,17 @@ void HandleActivityMemcpy2Record(Event *profilingData, CUpti_Activity *record) {
 }
 
 void HandleActivityMemsetRecord(Event *profilingData, CUpti_Activity *record) {
-  CUpti_ActivityMemset *cupti_activity_memset = reinterpret_cast<CUpti_ActivityMemset *>(record);
+  CUpti_ActivityMemset *memset = reinterpret_cast<CUpti_ActivityMemset *>(record);
   profilingData->activity_type = ActivityType::kMemset;
   profilingData->kernel_name = "MemorySet";
   profilingData->api_type = CUPTIApiType::kActivity;
-  profilingData->start_time_stamp = cupti_activity_memset->start;
-  profilingData->end_time_stamp = cupti_activity_memset->end;
-  profilingData->device_id = cupti_activity_memset->deviceId;
-  profilingData->context_id = cupti_activity_memset->contextId;
-  profilingData->stream_id = cupti_activity_memset->streamId;
-  profilingData->correlation_id = cupti_activity_memset->correlationId;
-  profilingData->memcpy_info.bytes = cupti_activity_memset->bytes;
+  profilingData->start_time_stamp = memset->start;
+  profilingData->end_time_stamp = memset->end;
+  profilingData->device_id = memset->deviceId;
+  profilingData->context_id = memset->contextId;
+  profilingData->stream_id = memset->streamId;
+  profilingData->correlation_id = memset->correlationId;
+  profilingData->memcpy_info.bytes = memset->bytes;
 }
 
 void HandleActivityKernelRecord(Event *profilingData, CUpti_Activity *record) {

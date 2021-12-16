@@ -49,13 +49,14 @@ class SecretSharing {
   // reconstruct the secret from multiple shares
   int Combine(size_t k, const std::vector<Share *> &shares, uint8_t *secret, size_t *length);
   int CheckShares(Share *share_i, BIGNUM *x_i, BIGNUM *y_i, BIGNUM *denses_i, BIGNUM *nums_i);
-  int CheckSum(BIGNUM *sum) const;
+  int CheckSum(BIGNUM *sum);
   int LagrangeCal(BIGNUM *nums_j, BIGNUM *x_m, BIGNUM *x_j, BIGNUM *denses_j, BIGNUM *tmp, BN_CTX *ctx);
-  int InputCheck(size_t k, const std::vector<Share *> &shares, uint8_t *secret, size_t *length) const;
-  void ReleaseNum(BIGNUM *bigNum) const;
+  int InputCheck(size_t k, const std::vector<Share *> &shares, uint8_t *secret, size_t *length);
+  void ReleaseNum(BIGNUM *bigNum);
 
  private:
   BIGNUM *bn_prim_;
+  size_t degree_;
   // addition in finite field
   bool field_add(BIGNUM *z, const BIGNUM *x, const BIGNUM *y, BN_CTX *ctx);
   // multiplication in finite field

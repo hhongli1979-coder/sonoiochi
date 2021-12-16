@@ -18,16 +18,11 @@
 #include <vector>
 #include <NvInfer.h>
 #include <memory>
-#include <string>
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "schema/ops_generated.h"
 #include "nnacl/pack.h"
 
-#define kNCHW_N 0
-#define kNCHW_C 1
-#define kNCHW_H 2
-#define kNCHW_W 3
 namespace mindspore::lite {
 struct ActivationParams {
   nvinfer1::ActivationType activation_type;
@@ -36,18 +31,13 @@ struct ActivationParams {
   bool has_beta;
   float beta;
 };
-
-typedef union float32_bits {
-  unsigned int u;
-  float f;
-} float32_bits;
+// Convert shape to Cuda Dims.
+nvinfer1::Dims ConvertCudaDims(const std::vector<int64_t> &shape);
 
 // Convert Tensor data to Cuda dims.
 nvinfer1::Dims ConvertCudaDims(const void *data, int64_t size);
 
 nvinfer1::Dims ConvertCudaDims(int data, size_t size);
-
-bool SameDims(nvinfer1::Dims dims, const std::vector<int64_t> &shape);
 
 std::vector<int64_t> ConvertMSShape(const nvinfer1::Dims dims);
 
@@ -64,51 +54,12 @@ nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, 
 nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network,
                                                const mindspore::MSTensor &ms_tensor, size_t expand_shape_size);
 
-nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, size_t shape_size, const void *value,
-                                          const DataType data_type);
+nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, size_t shape_size, const void *value);
 
-nvinfer1::Weights TransposeWeight(const mindspore::MSTensor &ms_tensor, void **pack_weight);
-
-nvinfer1::Weights TransposeWeightFP32(const mindspore::MSTensor &ms_tensor, void **pack_weight);
+nvinfer1::Weights TransposeWeight(const mindspore::MSTensor &ms_tensor, float **pack_weight);
 
 nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor);
 
 void SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
-
-Format GetOutputFormat(Format input_format, nvinfer1::Permutation perm);
-
-int ConvertAxisFromNHWC2NCHW(int nhwc_axis);
-
-void PackNHWCToNCHWFp16(const void *src, void *dst, size_t batch, size_t plane, size_t channel, size_t task_id,
-                        size_t thread_count);
-
-std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format);
-
-template <typename T1, typename T2>
-bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
-  if (shape1.size() != shape2.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < shape1.size(); i++) {
-    if (std::abs(shape1[i] - shape2[i]) > 1e-6) {
-      return false;
-    }
-  }
-  return true;
-}
-
-template <typename T>
-nvinfer1::Dims ConvertCudaDims(const std::vector<T> &shape) {
-  nvinfer1::Dims dims{};
-  if (!shape.empty() && shape.size() <= static_cast<size_t>(dims.MAX_DIMS)) {
-    dims.nbDims = shape.size();
-    for (int i = 0; i < dims.nbDims; i++) {
-      dims.d[i] = static_cast<int>(shape[i]);
-    }
-  } else {
-    MS_LOG(ERROR) << "invalid shape.";
-  }
-  return dims;
-}
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_

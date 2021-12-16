@@ -83,7 +83,6 @@ class MSTensor::Impl {
       return;
     }
     lite_tensor_->set_tensor_name(name);
-    tensor_name_ = name;
   }
 
   virtual enum DataType DataType() const {
@@ -181,13 +180,6 @@ class MSTensor::Impl {
       return nullptr;
     }
     return lite_tensor_->MutableData();
-  }
-  virtual bool IsConst() const {
-    if (lite_tensor_ == nullptr) {
-      MS_LOG(ERROR) << "Invalid tensor.";
-      return false;
-    }
-    return lite_tensor_->IsConst();
   }
 
   virtual size_t DataSize() const {

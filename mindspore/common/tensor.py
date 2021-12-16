@@ -44,7 +44,7 @@ class Tensor(Tensor_):
             output tensor will be the same as the `input_data`. Default: None.
         shape (Union[tuple, list, int]): A list of integers, a tuple of integers or an integer as the shape of
             output. If `input_data` is available, `shape` doesn't need to be set. Default: None.
-        init (Initializer): The information of init data.
+        init (Initializer): the information of init data.
             'init' is used for delayed initialization in parallel mode. Usually, it is not recommended to use
             'init' interface to initialize parameters in other conditions. If 'init' interface is used to initialize
             parameters, the `Tensor.init_data` API needs to be called to convert `Tensor` to the actual data.
@@ -89,8 +89,8 @@ class Tensor(Tensor_):
 
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
         if init is None:
-            validator.check_value_type('input_data', input_data,
-                                       (Tensor_, np.ndarray, list, tuple, float, int, bool, complex), 'Tensor')
+            validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
+                                       'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                             np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
             if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
@@ -417,13 +417,13 @@ class Tensor(Tensor_):
 
     def asnumpy(self):
         """Convert tensor to numpy array."""
-        self._init_check()
+        self.init_check()
         PynativeExecutor_.get_instance().execute_all_task()
         return Tensor_.asnumpy(self)
 
     def flush_from_cache(self):
         """Flush cache data to host if tensor is cache enable."""
-        self._init_check()
+        self.init_check()
         Tensor_._flush_from_cache(self)
 
     def all(self, axis=(), keep_dims=False):
@@ -450,7 +450,7 @@ class Tensor(Tensor_):
             False
         """
 
-        self._init_check()
+        self.init_check()
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('all')(keep_dims)(self, axis)
@@ -479,7 +479,7 @@ class Tensor(Tensor_):
             True
         """
 
-        self._init_check()
+        self.init_check()
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
@@ -494,7 +494,7 @@ class Tensor(Tensor_):
         Returns:
             Tensor, has the same dimension as the input shape.
         """
-        self._init_check()
+        self.init_check()
         if not shape:
             raise ValueError("The shape variable should not be empty")
         if isinstance(shape[0], tuple):
@@ -514,7 +514,7 @@ class Tensor(Tensor_):
         Returns:
             Tensor, has the same dimension as input tensor.
         """
-        self._init_check()
+        self.init_check()
         return tensor_operator_registry.get('broadcast_to')(x.shape)(self)
 
     def abs(self):
@@ -534,7 +534,7 @@ class Tensor(Tensor_):
             >>> print(output)
             [1.1 2.1]
         """
-        self._init_check()
+        self.init_check()
         return tensor_operator_registry.get('abs')()(self)
 
     def mean(self, axis=(), keep_dims=False):
@@ -560,7 +560,7 @@ class Tensor(Tensor_):
             >>> print(output)
             2.0
         """
-        self._init_check()
+        self.init_check()
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
@@ -601,7 +601,7 @@ class Tensor(Tensor_):
             >>> print(x.shape)
             (3, 2, 1)
         """
-        self._init_check()
+        self.init_check()
         perm = validator.check_transpose_axis(axes, self.ndim)
         return tensor_operator_registry.get('transpose')()(self, perm)
 
@@ -635,7 +635,7 @@ class Tensor(Tensor_):
             [ 3.6  0.4]
             [ 0.5 -3.2]]
         """
-        self._init_check()
+        self.init_check()
         new_shape = validator.check_reshape_shp(shape)
         return tensor_operator_registry.get('reshape')()(self, new_shape)
 
@@ -657,7 +657,7 @@ class Tensor(Tensor_):
             >>> print(output.shape)
             (24,)
         """
-        self._init_check()
+        self.init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
         return reshape_op(self, (-1,))
 
@@ -688,7 +688,7 @@ class Tensor(Tensor_):
             >>> print(output.shape)
             (24,)
         """
-        self._init_check()
+        self.init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
         trans_op = tensor_operator_registry.get('transpose')()
 
@@ -725,7 +725,7 @@ class Tensor(Tensor_):
             >>> print(output.shape)
             (4,3,2)
         """
-        self._init_check()
+        self.init_check()
         axis1, axis2 = validator.check_swapaxes_axis((axis1, axis2), self.ndim)
 
         if axis1 == axis2:
@@ -734,6 +734,7 @@ class Tensor(Tensor_):
             axis1, axis2 = axis2, axis1
 
         perm = tuple(range(0, self.ndim))
+        new_perm = None
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2+1] + \
                 perm[axis1+1:axis2] + perm[axis1:axis1+1] + perm[axis2+1:]
@@ -770,7 +771,7 @@ class Tensor(Tensor_):
             >>> print(x.shape)
             (2, 2)
         """
-        self._init_check()
+        self.init_check()
         if axis is None:
             return tensor_operator_registry.get('squeeze')(self)
         new_shape = validator.prepare_shape_for_squeeze(self.shape, axis)
@@ -805,7 +806,7 @@ class Tensor(Tensor_):
             >>> print(x.dtype)
             Int32
         """
-        self._init_check()
+        self.init_check()
         dtype = validator.check_astype_dtype(dtype)
         if not copy and dtype == self.dtype:
             return self
@@ -1191,7 +1192,7 @@ class Tensor(Tensor_):
             return x.astype(dtype)
         return x
 
-    def _init_check(self):
+    def init_check(self):
         if self.has_init:
             self.init_data()
         return self
@@ -1478,7 +1479,6 @@ class Tensor(Tensor_):
             axis (int, optional): The axis over which to select values. By default,
                 the flattened input array is used. Default: `None`.
             mode (‘raise’, ‘wrap’, ‘clip’, optional):
-
                 - edge: Pads with the edge values of `arr`.
                 - raise: Raises an error;
                 - wrap: Wraps around;

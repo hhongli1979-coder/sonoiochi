@@ -142,11 +142,6 @@ MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType
   return nullptr;
 }
 
-MSTensor *MSTensor::CreateImageTensor(const std::vector<char> &image_file) noexcept {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return nullptr;
-}
-
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &inputs) {
 #ifndef STRING_KERNEL_CLIP
   auto impl = Impl::StringsToTensorImpl(CharToString(name), VectorCharToString(inputs));
@@ -264,14 +259,6 @@ void *MSTensor::MutableData() {
   return impl_->MutableData();
 }
 
-bool MSTensor::IsConst() const {
-  if (impl_ == nullptr) {
-    MS_LOG(ERROR) << "Invalid tensor implement.";
-    return false;
-  }
-  return impl_->IsConst();
-}
-
 size_t MSTensor::DataSize() const {
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Invalid tensor implement.";
@@ -307,12 +294,12 @@ void MSTensor::SetDataType(enum DataType data_type) {
   impl_->SetDataType(data_type);
 }
 
-void MSTensor::SetTensorName(const std::vector<char> &name) {
+void MSTensor::SetTensorName(const std::string &name) {
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Invalid tensor implement.";
     return;
   }
-  impl_->SetName(CharToString(name));
+  impl_->SetName(name);
 }
 
 void MSTensor::SetAllocator(std::shared_ptr<Allocator> allocator) {

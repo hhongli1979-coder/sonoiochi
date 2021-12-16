@@ -28,7 +28,6 @@ from mindspore import log as logger
 from mindspore.common import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 
-
 class Rel(Enum):
 
     """Numerical relationship between variables, logical relationship enumeration definition of range."""
@@ -79,7 +78,7 @@ rel_fns = {
 
 rel_strs = {
     # scalar compare
-    Rel.EQ: "= {}",
+    Rel.EQ: "== {}",
     Rel.NE: "!= {}",
     Rel.LT: "< {}",
     Rel.LE: "<= {}",
@@ -180,13 +179,13 @@ def check_is_number(arg_value, arg_type, arg_name=None, prim_name=None):
     - number = check_is_number(number, int, "bias")
     - number = check_is_number(number, int, "bias", "bias_class")
     """
-    prim_name = f"For \'{prim_name}\', the" if prim_name else 'The'
-    arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
+    prim_name = f'in \'{prim_name}\'' if prim_name else ''
+    arg_name = f'\'{arg_name}\'' if arg_name else 'Input value'
     if isinstance(arg_value, arg_type) and not isinstance(arg_value, bool):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-            raise ValueError(f'{prim_name} {arg_name} must be legal float, but got `{arg_value}`.')
+            raise ValueError(f'{arg_name} {prim_name} must be legal float, but got `{arg_value}`.')
         return arg_value
-    raise TypeError(f'{prim_name} type of {arg_name} must be {arg_type.__name__}, but got `{type(arg_value).__name__}`')
+    raise TypeError(f'{arg_name} {prim_name} must be {arg_type.__name__}, but got `{type(arg_value).__name__}`')
 
 
 def check_number_range(arg_value, lower_limit, upper_limit, rel, value_type, arg_name=None, prim_name=None):
@@ -223,8 +222,8 @@ class Validator:
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(f'{value_name}: {value}')
-            msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
-            raise excp_cls(f'{msg_prefix} \'{arg_name}\' should be {rel_str}, but got {arg_value}.')
+            msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
+            raise excp_cls(f'{msg_prefix} `{arg_name}` should be {rel_str}, but got {arg_value}.')
         return arg_value
 
     @staticmethod
@@ -387,7 +386,7 @@ class Validator:
         return arg_value
 
     @staticmethod
-    def check_bool(arg_value, arg_name=None, prim_name=None):
+    def check_bool(arg_value, arg_name=None):
         """
         Check argument is instance of bool.
 
@@ -396,9 +395,8 @@ class Validator:
         - has_bias = check_bool(has_bias, "has_bias")
         """
         if not isinstance(arg_value, bool):
-            prim_name = f"For '{prim_name}', the" if prim_name else 'The'
-            arg_name = f"'{arg_name}'" if arg_name else 'input value'
-            raise TypeError(f"{prim_name} {arg_name} should be a bool, but got {type(arg_value).__name__}.")
+            arg_name = arg_name if arg_name else "Parameter"
+            raise TypeError(f'`{arg_name}` should be isinstance of bool, but got `{arg_value}`.')
         return arg_value
 
     @staticmethod
@@ -435,8 +433,8 @@ class Validator:
             return arg_value
         arg_name = arg_name if arg_name else "Parameter"
         msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-        raise ValueError(f"{msg_prefix} '{arg_name}' should be str and must be in '{valid_values}',"
-                         f" but got '{arg_value}'.")
+        raise ValueError(f'{msg_prefix} `{arg_name}` should be str and must be in `{valid_values}`,'
+                         f' but got `{arg_value}`.')
 
     @staticmethod
     def check_str_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
@@ -490,18 +488,17 @@ class Validator:
             if addition_error_info is None:
                 addition_error_info = ''
             type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
-            raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
-                            f" should be {'one of ' if len(template_types) > 1 else ''}"
-                            f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
-                            f" {addition_error_info}. The supported data types depend on the hardware that"
-                            f" executes the operator, please refer the official api document to get"
-                            f" more information about the data type.")
+            raise TypeError(f'For \'{prim_name}\', the type of `{arg_name}` should be subclass'
+                            f' of {", ".join((str(x) for x in template_types))}, but got {type_str}'
+                            f' {addition_error_info}. This message is only for reference. The supported data types'
+                            f' depend on the hardware that executes the operator'
+                            f' and it is a subset of the data types above.')
 
     @staticmethod
-    def check_valid_input(arg_name, arg_value, prim_name):
+    def check_const_input(arg_name, arg_value, prim_name):
         """Checks valid value."""
         if arg_value is None:
-            raise ValueError(f"For \'{prim_name}\', the '{arg_name}' can not be None, but got {arg_value}.")
+            raise ValueError(f'For \'{prim_name}\', the `{arg_name}` must be a const input, but got {arg_value}.')
         return arg_value
 
     @staticmethod
@@ -518,9 +515,8 @@ class Validator:
             arg1_name, arg1_type = arg1
             arg2_name, arg2_type = arg2
             if arg1_type != arg2_type:
-                raise TypeError(f"For '{prim_name}', type of '{arg2_name}' should be same as '{arg1_name}',"
-                                f" but got '{arg1_name}' with type {arg1_type}"
-                                f" and '{arg2_name}' with type {arg2_type}.")
+                raise TypeError(f'For \'{prim_name}\', type of `{arg2_name}` should be same as `{arg1_name}`,'
+                                f' but `{arg1_name}` with type {arg1_type} and `{arg2_name}` with type {arg2_type}.')
             return arg1
 
         elem_types = map(_check_type_valid, args.items())
@@ -552,8 +548,8 @@ class Validator:
             if isinstance(arg_val, type(mstype.tensor)):
                 arg_val = arg_val.element_type()
             if not arg_val in valid_values:
-                raise TypeError(f'For \'{prim_name}\', the type of `{arg_key}` should be in {valid_values},'
-                                f' but got {arg_val}.')
+                raise TypeError(f'For \'{prim_name}\', the `{arg_key}` should be in {valid_values},'
+                                f' but `{arg_key}` is {arg_val}.')
             return arg
 
         def _check_types_same(arg1, arg2):
@@ -621,14 +617,13 @@ class Validator:
         return arg_type
 
     @staticmethod
-    def check_reduce_shape(ori_shape, shape, axis, prim_name, arg_name1, arg_name2):
+    def check_reduce_shape(ori_shape, shape, axis, prim_name):
         """Checks whether shape is ori_shape reduced on axis"""
-        axis_origin = axis
         axis = axis if isinstance(axis, Iterable) else (axis,)
         exp_shape = [ori_shape[i] for i in range(len(ori_shape)) if i not in axis]
         if list(shape) != exp_shape:
-            raise ValueError(f"For '{prim_name}', the '{arg_name1}'.shape reduce on 'axis': {axis_origin} should "
-                             f"be equal to '{arg_name2}'.shape: {shape}, but got {ori_shape}.")
+            raise ValueError(f'For {prim_name}, {ori_shape} reduce on {axis} should be '
+                             f'{tuple(exp_shape)}, but got {shape}.')
 
     @staticmethod
     def check_astype_dtype(dtype):
@@ -826,12 +821,9 @@ class Validator:
             return True
 
         type_str = ""
-        if type_int:
-            type_str += "int, "
-        if type_tuple:
-            type_str += "tuple, "
-        if type_list:
-            type_str += "list, "
+        if type_int: type_str += "int, "
+        if type_tuple: type_str += "tuple, "
+        if type_list: type_str += "list, "
         raise TypeError(f"Axis should be {type_str}but got {type(axis)}.")
 
     @staticmethod
@@ -970,7 +962,6 @@ def args_unreset_check(*unreset_args, **unreset_kwargs):
     def unreset_check(func):
         sig = inspect.signature(func)
         bound_unreset = sig.bind_partial(*unreset_args, **unreset_kwargs).arguments
-
         @wraps(func)
         def wrapper(*args, **kwargs):
             nonlocal bound_unreset
@@ -982,7 +973,7 @@ def args_unreset_check(*unreset_args, **unreset_kwargs):
                 argument_dict = argument_dict["kwargs"]
             for name, value in argument_dict.items():
                 if name in _set_record.keys():
-                    raise TypeError('Argument {} is non-renewable parameter {}.'.format(name, bound_unreset[name]))
+                    raise TypeError('Argument{}non resettable parameter{}.'.format(name, bound_unreset[name]))
                 if name in bound_unreset:
                     _set_record[name] = value
             return func(*args, **kwargs)

@@ -37,9 +37,9 @@ int PReluOpenCLKernel::InitWeights() {
   auto weight_tensor = in_tensors_.at(1);
   if (weight_is_scalar) {
     if (weight_tensor->data_type() == kNumberTypeFloat16) {
-      weight_scalar_ = static_cast<float>(*reinterpret_cast<float16_t *>(weight_tensor->data()));
+      weight_scalar_ = static_cast<float>(*reinterpret_cast<float16_t *>(weight_tensor->data_c()));
     } else {
-      weight_scalar_ = *reinterpret_cast<float *>(weight_tensor->data());
+      weight_scalar_ = *reinterpret_cast<float *>(weight_tensor->data_c());
     }
     MS_ASSERT(weight_scalar_);
   } else {
@@ -58,10 +58,10 @@ int PReluOpenCLKernel::InitWeights() {
     memset(weight_vector_, 0x00, weight_size);
     if (weight_tensor->data_type() == kNumberTypeFloat16) {
       if (enable_fp16_) {
-        memcpy(weight_vector_, weight_tensor->data(), C_ * sizeof_FLT);
+        memcpy(weight_vector_, weight_tensor->data_c(), C_ * sizeof_FLT);
       } else {
         auto weight_fp32 = reinterpret_cast<float *>(weight_vector_);
-        auto origin_bias_fp16 = reinterpret_cast<float16_t *>(weight_tensor->data());
+        auto origin_bias_fp16 = reinterpret_cast<float16_t *>(weight_tensor->data_c());
         for (int i = 0; i < C_; ++i) {
           weight_fp32[i] = static_cast<float>(origin_bias_fp16[i]);
         }
@@ -69,12 +69,12 @@ int PReluOpenCLKernel::InitWeights() {
     } else {
       if (enable_fp16_) {
         auto weight_fp16 = reinterpret_cast<float16_t *>(weight_vector_);
-        auto origin_bias_fp32 = reinterpret_cast<float *>(weight_tensor->data());
+        auto origin_bias_fp32 = reinterpret_cast<float *>(weight_tensor->data_c());
         for (int i = 0; i < C_; ++i) {
           weight_fp16[i] = static_cast<float16_t>(origin_bias_fp32[i]);
         }
       } else {
-        memcpy(weight_vector_, weight_tensor->data(), C_ * sizeof_FLT);
+        memcpy(weight_vector_, weight_tensor->data_c(), C_ * sizeof_FLT);
       }
     }
     if (allocator->UnmapBuffer(weight_vector_) != RET_OK) {
@@ -87,20 +87,20 @@ int PReluOpenCLKernel::InitWeights() {
 
 int PReluOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "PRelu Only supported in_tensors_.size=2 and out_tensors_.size()=1 but your in_tensors_.size="
-                    << in_tensors_.size() << " out_tensors_.size()=" << out_tensors_.size();
+    MS_LOG(ERROR) << "PRelu Only supported in_tensors_.size=2 and out_tensors_.size()=1 but your in_tensors_.size="
+                  << in_tensors_.size() << " out_tensors_.size()=" << out_tensors_.size();
     return RET_ERROR;
   }
   auto weight_tensor = in_tensors_.at(1);
   auto in_tensor_channel = GpuTensorInfo(in_tensors_[0]).C;
   auto weight_channel = GpuTensorInfo(in_tensors_[1]).C;
   if (weight_channel != 1 && weight_channel != in_tensor_channel) {
-    MS_LOG(WARNING) << "PRelu weight must be equal with in_teneors channel size, but your weight size is "
-                    << weight_channel << " and your input channel size is " << in_tensor_channel;
+    MS_LOG(ERROR) << "PRelu weight must be equal with in_teneors channel size, but your weight size is "
+                  << weight_channel << " and your input channel size is " << in_tensor_channel;
     return mindspore::lite::RET_ERROR;
   }
   if (weight_tensor->data_type() != kNumberTypeFloat16 && weight_tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(WARNING) << "PRelu weight must be float32 or float16";
+    MS_LOG(ERROR) << "PRelu weight must be float32 or float16";
     return RET_ERROR;
   }
   return RET_OK;
@@ -170,11 +170,11 @@ int PReluOpenCLKernel::Prepare() {
 int PReluOpenCLKernel::Run() {
   MS_LOG(DEBUG) << op_parameter_->name_ << " Running!";
   int arg_idx = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -184,7 +184,7 @@ int PReluOpenCLKernel::Run() {
       return RET_ERROR;
     }
   } else {
-    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, weight_vector_, true) != CL_SUCCESS) {
+    if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, weight_vector_, lite::opencl::MemType::BUF) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
     }

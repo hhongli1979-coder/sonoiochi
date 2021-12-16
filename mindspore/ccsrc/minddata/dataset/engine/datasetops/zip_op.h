@@ -34,7 +34,7 @@ class ZipOp : public PipelineOp {
  public:
   // Constructor for ZipOp
   // @param op_connector_size - connector size
-  ZipOp();
+  explicit ZipOp(int32_t op_connector_size);
 
   // Destructor
   ~ZipOp();
@@ -65,8 +65,8 @@ class ZipOp : public PipelineOp {
   std::string Name() const override { return kZipOp; }
 
   Status GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) override;
-  int32_t NumConsumers() const override;
-  int32_t NumProducers() const override;
+  int32_t num_consumers() const override;
+  int32_t num_producers() const override;
 
  private:
   // Special handle case where an empty row has been received from child iterator

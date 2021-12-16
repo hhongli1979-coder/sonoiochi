@@ -19,7 +19,6 @@
 #include "mindspore/lite/tools/common/string_util.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
-
 namespace mindspore {
 namespace lite {
 int ReadFileToIfstream(const std::string &file_path, std::ifstream *ifstream) {
@@ -56,7 +55,7 @@ int SplitLineToMap(std::ifstream *ifs, std::map<std::string, std::map<std::strin
   }
   std::string raw_line;
   size_t num_of_line = 0;
-  const size_t kMaxLineCount = 9999;
+  size_t kMaxLineCount = 9999;
   std::string section = "DEFAULT";
   while (std::getline(*ifs, raw_line)) {
     if (num_of_line > kMaxLineCount) {
@@ -79,9 +78,6 @@ int SplitLineToMap(std::ifstream *ifs, std::map<std::string, std::map<std::strin
       return RET_ERROR;
     }
 
-    if (raw_line.empty()) {
-      continue;
-    }
     if (raw_line.at(0) == '[') {
       section = raw_line.substr(1, raw_line.size() - 2);
       continue;

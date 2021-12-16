@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-extern void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors, int i);
+extern void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors);
 extern void ConvNormC4PassAct(std::vector<kernel::LiteKernel *> *kernels);
 }  // namespace lite
 
@@ -210,8 +210,7 @@ TEST_F(RuntimePass, Nc4hw4Pass1) {
   ASSERT_EQ(kernels.size(), 5);
 
   /* runtime pass */
-  int i = 0;
-  Nc4hw4PassAct(&kernels, &tensors, i);
+  Nc4hw4PassAct(&kernels, &tensors);
 
   ASSERT_EQ(kernels.size(), 3);
 

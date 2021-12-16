@@ -52,12 +52,10 @@ class Somas {
   std::string SomasInfo(bool calc_hash = false) const;
   std::string SomasMemory() const;
   void DumpSomasInfoIR(const string filename) const;
-  void DumpSomasMemoryIR(const string &filename) const;
+  void DumpSomasMemoryIR(const string filename) const;
 
-  static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
-#ifndef ENABLE_SECURITY
+  static bool NodeSort(SomasNodePtr, SomasNodePtr);
   void ConvertToProfilingNode(uint32_t graph_id);
-#endif
 
  private:
   std::vector<DynamicBitSet> reuse_matrix_;
@@ -115,9 +113,7 @@ class Somas {
   void InitSomasInputTensors(const session::KernelGraph *graph);
   void GetNextOutputProcess(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
-#ifndef ENABLE_SECURITY
   void SummaryInputProcess(const session::KernelGraph *graph);
-#endif
   void RefNodeProcess(const session::KernelGraph *graph);
   void NonTaskSplitProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
@@ -133,8 +129,8 @@ class Somas {
   std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
   void GenGraphStatisticInfo();
-  SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
-  SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
+  SomasParameterPtr GetSomasParameter(AnfNodePtr node, size_t index);
+  SomasParameterPtr CreateSomasParameter(AnfNodePtr node, size_t index);
   void InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel);
   void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
@@ -157,7 +153,7 @@ class Somas {
   std::map<size_t, size_t> GetRefTensorsInContiguousList();
   bool SaveSomasResult(const session::KernelGraph *graph);
   bool VerifySomasResult(const session::KernelGraph *graph, const nlohmann::json &somas_json) const;
-  bool LoadSomasResult(const session::KernelGraph *graph, const string &filename);
+  bool LoadSomasResult(const session::KernelGraph *graph, const string filename);
   bool UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json);
   bool CalcSomasModelHash(const session::KernelGraph *graph);
   void UpdateInputTensor(SomasNodePtr node, SomasNodePtr pre_somas_node, SomasTensorPtr input_somas_tensor) const;

@@ -15,7 +15,6 @@
  */
 
 #include "nnacl/fp32/pack_fp32.h"
-#include "nnacl/fp32/matmul_fp32.h"
 
 void PackWeightKHWToHWKFp32(const void *src, void *dst, int plane, int channel) {
   PackNCHWToNHWCFp32(src, dst, 1, plane, channel, 0, 0);
@@ -47,9 +46,6 @@ void Im2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param
     int block_start = block_index + i;
     int input_h = block_start / out_w * conv_param->stride_h_ - conv_param->pad_u_;
     int input_w = block_start % out_w * conv_param->stride_w_ - conv_param->pad_l_;
-    if (conv_param->input_h_ - input_h < 0 || in_w - input_w < 0) {
-      continue;
-    }
     int input_stride = (input_h * in_w + input_w) * in_channel;
     int kh_s = MSMAX(0, UP_DIV(-input_h, dilation_h));
     int kh_e = MSMIN(kernel_h, UP_DIV(conv_param->input_h_ - input_h, dilation_h));
@@ -110,13 +106,22 @@ void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
     }
   }
 }
-
 void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel) {
   int c4 = UP_DIV(channel, C4NUM);
   for (int b = 0; b < batch; b++) {
     int src_offset = b * plane * channel;
     int dst_offset = b * plane * c4 * C4NUM;
-    RowMajor2Col4Major((const float *)src + src_offset, (float *)dst + dst_offset, channel, plane);
+    for (int c = 0; c < channel; c++) {
+      int c4_block_num = c / C4NUM;
+      int c4_block_rem = c % C4NUM;
+      int src_c_offset = src_offset + c * plane;
+      int dst_c_offset = dst_offset + c4_block_num * plane * C4NUM;
+      for (int k = 0; k < plane; k++) {
+        int src_kernel_offset = src_c_offset + k;
+        int dst_kernel_offset = dst_c_offset + C4NUM * k + c4_block_rem;
+        ((float *)dst + dst_kernel_offset)[0] = ((float *)src + src_kernel_offset)[0];
+      }
+    }
   }
 }
 
@@ -332,8 +337,8 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
       for (int c = 0; c < c4 - 1; c++) {
         int src_c_offset = src_kernel_offset + c * plane * C4NUM;
         int dst_c_offset = dst_kernel_offset + c * C4NUM;
-#if defined(ENABLE_NEON) || defined(ENABLE_SSE)
-        MS_STQ_F32((float *)dst + dst_c_offset, MS_LDQ_F32((float *)src + src_c_offset));
+#ifdef ENABLE_NEON
+        vst1q_f32((float *)dst + dst_c_offset, vld1q_f32((float *)src + src_c_offset));
 #else
         ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
         ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
@@ -352,79 +357,15 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
   }
 }
 
-void PackNC8HW8ToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel) {
-  int c8 = UP_DIV(channel, C8NUM);
-  for (int b = 0; b < batch; b++) {
-    int src_offset = b * plane * c8 * C8NUM;
-    int dst_offset = b * plane * channel;
-    for (int k = 0; k < plane; k++) {
-      int src_kernel_offset = src_offset + k * C8NUM;
-      int dst_kernel_offset = dst_offset + k * channel;
-      for (int c = 0; c < c8 - 1; c++) {
-        int src_c_offset = src_kernel_offset + c * plane * C8NUM;
-        int dst_c_offset = dst_kernel_offset + c * C8NUM;
-#ifdef ENABLE_AVX
-        MS_ST256_F32((float *)dst + dst_c_offset, MS_LD256_F32((float *)src + src_c_offset));
-#else
-        ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
-        ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
-        ((float *)dst + dst_c_offset)[2] = ((float *)src + src_c_offset)[2];
-        ((float *)dst + dst_c_offset)[3] = ((float *)src + src_c_offset)[3];
-        ((float *)dst + dst_c_offset)[4] = ((float *)src + src_c_offset)[4];
-        ((float *)dst + dst_c_offset)[5] = ((float *)src + src_c_offset)[5];
-        ((float *)dst + dst_c_offset)[6] = ((float *)src + src_c_offset)[6];
-        ((float *)dst + dst_c_offset)[7] = ((float *)src + src_c_offset)[7];
-#endif
-      }
-      // res part
-      int res_c = channel - (c8 - 1) * C8NUM;
-      for (int i = 0; i < res_c; i++) {
-        int src_res_c_offset = src_kernel_offset + (c8 - 1) * C8NUM * plane + i;
-        int dst_res_c_offset = dst_kernel_offset + (c8 - 1) * C8NUM + i;
-        ((float *)dst + dst_res_c_offset)[0] = ((float *)src + src_res_c_offset)[0];
-      }
-    }
-  }
-}
-
-void PackNC8HW8AlignedToNC8HW8NotAlignedFp32(const void *src, void *dst, const int batch, const int plane,
-                                             const int channel) {
-  int down_channel_8 = DOWN_ROUND(channel, C8NUM);
-  int up_channel_16 = UP_ROUND(channel, C16NUM);
-  size_t dst_batch_offset = (size_t)(plane * channel) * sizeof(float);
-  size_t src_batch_offset = (size_t)(plane * up_channel_16) * sizeof(float);
-  size_t unaligned_channel_size = (size_t)(channel - down_channel_8) * sizeof(float);
-  size_t aligned_channel_size = (size_t)(down_channel_8 * plane) * sizeof(float);
-  size_t src_p_offset = C8NUM * sizeof(float);
-  for (size_t b = 0; b < (size_t)(batch); ++b) {
-    const char *src_batch = (char *)(src) + b * src_batch_offset;
-    char *dst_bacth = (char *)(dst) + b * dst_batch_offset;
-    memcpy(dst_bacth, src_batch, aligned_channel_size);
-    src_batch += aligned_channel_size;
-    dst_bacth += aligned_channel_size;
-    for (int p = 0; p < plane; ++p) {
-      memcpy(dst_bacth + p * unaligned_channel_size, src_batch + p * src_p_offset, unaligned_channel_size);
-    }
-  }
-}
-
 void PackNHWCToC8HWN8Fp32(const void *src, void *dst, int batch, int plane, int channel) {
-  int channel_up8 = UP_ROUND(channel, C8NUM);
   for (int n = 0; n < batch; n++) {
     for (int hw = 0; hw < plane; hw++) {
-      int c = 0;
-      for (; c < channel; c++) {
+      for (int c = 0; c < channel; c++) {
         int c8div = c / C8NUM;
         int c8mod = c % C8NUM;
         int src_index = n * plane * channel + hw * channel + c;
         int dst_index = c8div * batch * plane * C8NUM + hw * batch * C8NUM + n * C8NUM + c8mod;
         ((float *)dst)[dst_index] = ((float *)src)[src_index];
-      }
-      for (; c < channel_up8; c++) {
-        int c8div = c / C8NUM;
-        int c8mod = c % C8NUM;
-        int dst_index = c8div * batch * plane * C8NUM + hw * batch * C8NUM + n * C8NUM + c8mod;
-        ((float *)dst)[dst_index] = 0;
       }
     }
   }
@@ -432,56 +373,6 @@ void PackNHWCToC8HWN8Fp32(const void *src, void *dst, int batch, int plane, int 
 
 void PackNHWCToCXHWNXFp32(const float *src, float *dst, int batch, int plane, int channel) {
   // pack weight NHWC to C24HWN24 (Priority 24)=>C16HWN16 (Not satisfied 24)=>C8HWN8 (Not satisfied 16)
-#ifdef ENABLE_AVX
-  int oc_block_num = UP_DIV(channel, C8NUM);
-  int plane16 = plane / C16NUM * C16NUM;
-  for (int i = 0, oc_block = 0; i < oc_block_num; i += oc_block) {
-    oc_block = MSMIN(C3NUM, oc_block_num - i);
-    int oc_remainder = MSMIN(C8NUM * oc_block, channel - i * C8NUM);
-    int oc_remainder_c8 = oc_remainder / C8NUM * C8NUM;
-    int p = 0;
-    for (; p < plane16; p += C16NUM) {
-      int index_plane = i * C8NUM + p * channel;
-      for (int b = 0; b < batch; ++b) {
-        int index_batch = index_plane + b * plane * channel;
-        int oc = 0;
-        int stride = oc_block * C8NUM * batch;
-        for (; oc < oc_remainder_c8; oc += C8NUM) {
-          const float *cur_src = src + index_batch + oc;
-          float *cur_dst = dst + oc;
-          LOAD256X16_F32(r, cur_src, channel);
-          STORE256X16_F32(cur_dst, stride, r);
-        }
-        for (; oc < oc_remainder; ++oc) {
-          for (int k = 0; k < C16NUM; ++k) {
-            dst[oc + stride * k] = src[index_batch + oc + channel * k];
-          }
-        }
-        for (; oc < C8NUM; ++oc) {
-          for (int k = 0; k < C16NUM; ++k) {
-            dst[oc + stride * k] = 0;
-          }
-        }
-        dst += oc_block * C8NUM;
-      }
-      dst += (C16NUM - 1) * oc_block * C8NUM * batch;
-    }
-    for (; p < plane; ++p) {
-      int index_plane = i * C8NUM + p * channel;
-      for (int b = 0; b < batch; ++b) {
-        int index_batch = index_plane + b * plane * channel;
-        int oc = 0;
-        for (; oc < oc_remainder; ++oc) {
-          dst[oc] = src[index_batch + oc];
-        }
-        for (; oc < C8NUM; ++oc) {
-          dst[oc] = 0;
-        }
-        dst += oc_block * C8NUM;
-      }
-    }
-  }
-#else
   int oc_block = 0;
   int oc_block_num = UP_DIV(channel, C8NUM);
   for (int i = 0; i < oc_block_num; i += oc_block) {
@@ -498,7 +389,6 @@ void PackNHWCToCXHWNXFp32(const float *src, float *dst, int batch, int plane, in
       }
     }
   }
-#endif
 }
 
 void PackDepthwiseIndirectWeightC4Fp32(const void *src, void *dst, int height, int width, int channel) {

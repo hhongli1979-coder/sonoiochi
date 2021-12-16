@@ -34,7 +34,7 @@ int ConvolutionGradFilterCPUKernelFp16::ReSize() {
   // dy is in input 0
   // x is in input 1
   // dw is output 0
-  CHECK_LESS_RETURN(in_tensors_.size(), THIRD_INPUT);
+  CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   auto *x_tensor = in_tensors_.at(1);
   CHECK_NULL_RETURN(x_tensor);
@@ -86,9 +86,9 @@ int ConvolutionGradFilterCPUKernelFp16::Execute(int task_id) {
   auto *input_x = in_tensors_.at(1);
   auto *out_dw = out_tensors_.at(0);
   CHECK_NULL_RETURN(out_dw);
-  auto x_addr = reinterpret_cast<float16_t *>(input_x->data());
-  auto dy_addr = reinterpret_cast<float16_t *>(input_dy->data());
-  auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data());
+  auto x_addr = reinterpret_cast<float16_t *>(input_x->data_c());
+  auto dy_addr = reinterpret_cast<float16_t *>(input_dy->data_c());
+  auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data_c());
 
   int nweights = out_dw->ElementsNum();
   int in_ch = conv_param->input_channel_;
@@ -195,7 +195,7 @@ int ConvolutionGradFilterFp16Run(void *cdata, int task_id, float lhs_scale, floa
 
 int ConvolutionGradFilterCPUKernelFp16::Run() {
   auto *out_dw = out_tensors_.at(0);
-  auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data());
+  auto dw_addr = reinterpret_cast<float16_t *>(out_dw->data_c());
   CHECK_NULL_RETURN(out_dw);
   CHECK_NULL_RETURN(dw_addr);
   memset(dw_addr, 0, out_dw->Size());

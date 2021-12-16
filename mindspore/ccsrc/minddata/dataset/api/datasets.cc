@@ -91,20 +91,16 @@
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #endif
 
@@ -180,9 +176,7 @@ std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(std::vector<std::
 
   std::shared_ptr<PullIterator> iter = std::make_shared<PullIterator>();
   Status rc = iter->BuildAndLaunchTree(ds);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
-  }
+  if (rc.IsError()) MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << rc;
   RETURN_SECOND_IF_ERROR(rc, nullptr);
   return iter;
 }
@@ -209,11 +203,7 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
 
   // Get ToDevice consumer
   auto consumer = std::make_unique<ToDevice>(num_epochs);
-  ToDevice *consumer_ptr = consumer.get();
-  if (consumer_ptr == nullptr) {
-    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
-    return false;
-  }
+  ToDevice *consumer_ = consumer.get();
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to init. Error status: " << rc;
@@ -222,7 +212,7 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Send data to device
-  rc = consumer_ptr->Send();
+  rc = consumer_->Send();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "ToDevice: Failed to send data to device. Error status: " << rc;
     return false;
@@ -251,21 +241,16 @@ bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_file
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
-  SaveToDisk *consumer_ptr = consumer.get();
-  if (consumer_ptr == nullptr) {
-    MS_LOG(ERROR) << "ToDevice: Failed to get consumer.";
-    return false;
-  }
+  SaveToDisk *consumer_ = consumer.get();
   rc = consumer->Init(ds->IRNode());
   if (rc.IsError()) {
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
     return false;
   }
-
   runtime_context->AssignConsumer(std::move(consumer));
 
   // Save data into file
-  rc = consumer_ptr->Save();
+  rc = consumer_->Save();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Saver: Failed to save data into file. Error status: " << rc;
     return false;
@@ -286,15 +271,11 @@ bool Dataset::SaveCharIF(const std::vector<char> &dataset_path, int32_t num_file
 Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
 
 int64_t Dataset::GetDatasetSize(bool estimate) {
-  int64_t dataset_size = -1;
+  int64_t dataset_size;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
   DatasetSizeGetter *consumer = size_getter.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "DatasetSizeGetter: Failed to get consumer.";
-    return -1;
-  }
   runtime_context->AssignConsumer(size_getter);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
   RETURN_SECOND_IF_ERROR(consumer->GetDatasetSize(&dataset_size, estimate), -1);
@@ -306,10 +287,6 @@ std::vector<mindspore::DataType> Dataset::GetOutputTypes() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
-    return std::vector<mindspore::DataType>();
-  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetOutputTypes(&types), {});
@@ -325,10 +302,6 @@ std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
-    return std::vector<std::vector<int64_t>>();
-  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetOutputShapes(&shapes), {});
@@ -339,14 +312,10 @@ std::vector<std::vector<int64_t>> Dataset::GetOutputShapes() {
 }
 
 int64_t Dataset::GetNumClasses() {
-  int64_t num_classes = -1;
+  int64_t num_classes;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   TreeGetters *consumer = tree_getters_.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
-    return -1;
-  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), -1);
   RETURN_SECOND_IF_ERROR(consumer->GetNumClasses(&num_classes), -1);
@@ -358,10 +327,6 @@ std::vector<std::vector<char>> Dataset::GetColumnNamesCharIF() {
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
-    return std::vector<std::vector<char>>();
-  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetColumnNames(&col_names), {});
@@ -373,10 +338,6 @@ std::vector<std::pair<std::vector<char>, std::vector<int32_t>>> Dataset::GetClas
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
   TreeGetters *consumer = tree_getters_.get();
-  if (consumer == nullptr) {
-    MS_LOG(ERROR) << "TreeGetters: Failed to get consumer.";
-    return std::vector<std::pair<std::vector<char>, std::vector<int32_t>>>();
-  }
   runtime_context->AssignConsumer(tree_getters_);
   RETURN_SECOND_IF_ERROR(consumer->Init(this->IRNode()), {});
   RETURN_SECOND_IF_ERROR(consumer->GetClassIndexing(&output_class_indexing), {});
@@ -450,9 +411,7 @@ ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datase
 FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<MSTensorVec(MSTensorVec)> predicate,
                              const std::vector<std::vector<char>> &input_columns) {
   std::shared_ptr<TensorOp> c_func = nullptr;
-  if (predicate) {
-    c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
-  }
+  if (predicate) c_func = std::make_shared<CFuncOp>(std::bind(FuncPtrConverter, predicate, std::placeholders::_1));
   auto ds = std::make_shared<FilterNode>(input->IRNode(), c_func, VectorCharToString(input_columns));
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -514,10 +473,10 @@ TakeDataset::TakeDataset(std::shared_ptr<Dataset> input, int32_t count) {
 
 ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   std::vector<std::shared_ptr<DatasetNode>> all_datasets;
-  (void)std::transform(datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
-                       [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> {
-                         return (dataset != nullptr) ? dataset->IRNode() : nullptr;
-                       });
+  (void)std::transform(
+    datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+    [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> { return dataset->IRNode(); });
+
   auto ds = std::make_shared<ZipNode>(all_datasets);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
@@ -565,10 +524,6 @@ std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
 
   auto consumer = std::make_unique<BuildVocabConsumer>();
   BuildVocabConsumer *bv_consumer = consumer.get();
-  if (bv_consumer == nullptr) {
-    MS_LOG(ERROR) << "BuildVocabConsumer: Failed to get bv_consumer.";
-    return nullptr;
-  }
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to init consumer. Error status: " << rc;
@@ -602,10 +557,6 @@ std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<c
 
   auto consumer = std::make_unique<BuildVocabConsumer>();
   BuildVocabConsumer *bv_consumer = consumer.get();
-  if (bv_consumer == nullptr) {
-    MS_LOG(ERROR) << "BuildVocabConsumer: Failed to get bv_consumer.";
-    return nullptr;
-  }
   rc = consumer->Init(ds);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildVocab: Failed to init consumer. Error status: " << rc;
@@ -941,35 +892,6 @@ Cifar100Dataset::Cifar100Dataset(const std::vector<char> &dataset_dir, const std
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
-                                     const std::shared_ptr<Sampler> &sampler,
-                                     const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
-                                             CharToString(task), decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
-                                     const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
-                                             CharToString(task), decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-CityscapesDataset::CityscapesDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                                     const std::vector<char> &quality_mode, const std::vector<char> &task, bool decode,
-                                     const std::reference_wrapper<Sampler> sampler,
-                                     const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler.get().Parse();
-  auto ds = std::make_shared<CityscapesNode>(CharToString(dataset_dir), CharToString(usage), CharToString(quality_mode),
-                                             CharToString(task), decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
 CLUEDataset::CLUEDataset(const std::vector<std::vector<char>> &dataset_files, const std::vector<char> &task,
                          const std::vector<char> &usage, int64_t num_samples, ShuffleMode shuffle, int32_t num_shards,
                          int32_t shard_id, const std::shared_ptr<DatasetCache> &cache) {
@@ -1011,33 +933,6 @@ CSVDataset::CSVDataset(const std::vector<std::vector<char>> &dataset_files, char
   auto ds =
     std::make_shared<CSVNode>(VectorCharToString(dataset_files), field_delim, column_defaults,
                               VectorCharToString(column_names), num_samples, shuffle, num_shards, shard_id, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                           const std::vector<char> &downgrade, int32_t scale, bool decode,
-                           const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
-                                        decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                           const std::vector<char> &downgrade, int32_t scale, bool decode, const Sampler *sampler,
-                           const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
-                                        decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-DIV2KDataset::DIV2KDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
-                           const std::vector<char> &downgrade, int32_t scale, bool decode,
-                           const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler.get().Parse();
-  auto ds = std::make_shared<DIV2KNode>(CharToString(dataset_dir), CharToString(usage), CharToString(downgrade), scale,
-                                        decode, sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
@@ -1258,14 +1153,6 @@ TextFileDataset::TextFileDataset(const std::vector<std::vector<char>> &dataset_f
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-USPSDataset::USPSDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, int64_t num_samples,
-                         ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
-                         const std::shared_ptr<DatasetCache> &cache) {
-  auto ds = std::make_shared<USPSNode>(CharToString(dataset_dir), CharToString(usage), num_samples, shuffle, num_shards,
-                                       shard_id, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
 VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<char> &task,
                        const std::vector<char> &usage, const std::map<std::vector<char>, int32_t> &class_indexing,
                        bool decode, const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache,
@@ -1305,27 +1192,6 @@ RandomDataDataset::RandomDataDataset(const int32_t &total_rows, const std::vecto
                                      std::shared_ptr<DatasetCache> cache) {
   auto ds =
     std::make_shared<RandomNode>(total_rows, CharToString(schema_path), VectorCharToString(columns_list), cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-SBUDataset::SBUDataset(const std::vector<char> &dataset_dir, bool decode, const std::shared_ptr<Sampler> &sampler,
-                       const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<SBUNode>(CharToString(dataset_dir), decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-SBUDataset::SBUDataset(const std::vector<char> &dataset_dir, bool decode, const Sampler *sampler,
-                       const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
-  auto ds = std::make_shared<SBUNode>(CharToString(dataset_dir), decode, sampler_obj, cache);
-  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}
-
-SBUDataset::SBUDataset(const std::vector<char> &dataset_dir, bool decode, const std::reference_wrapper<Sampler> sampler,
-                       const std::shared_ptr<DatasetCache> &cache) {
-  auto sampler_obj = sampler.get().Parse();
-  auto ds = std::make_shared<SBUNode>(CharToString(dataset_dir), decode, sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 

@@ -30,17 +30,17 @@ using mindspore::schema::PrimitiveType_Transpose;
 namespace mindspore::kernel {
 int TransposeOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "Transpose input output size unsupported.";
+    MS_LOG(ERROR) << "Transpose input output size unsupported.";
     return RET_ERROR;
   }
   int in_ndim = in_tensors_.at(0)->shape().size();
   int out_ndim = out_tensors_.at(0)->shape().size();
   if (in_ndim != out_ndim) {
-    MS_LOG(WARNING) << "Transpose only support in_ndim equal to out_ndim.";
+    MS_LOG(ERROR) << "Transpose only support in_ndim equal to out_ndim.";
     return RET_ERROR;
   }
   if (in_ndim > DIMENSION_4D) {
-    MS_LOG(WARNING) << "Transpose don't support 5d tensor or higher.";
+    MS_LOG(ERROR) << "Transpose don't support 5d tensor or higher.";
     return RET_ERROR;
   }
   if (CheckParamLikeTensor("Transpose", "perm", in_tensors_.at(1), kNumberTypeInt32, {in_ndim}) != RET_OK) {
@@ -51,7 +51,7 @@ int TransposeOpenCLKernel::CheckSpecs() {
 
 int TransposeOpenCLKernel::Prepare() {
   tensor_size_ = GpuTensorInfo(out_tensors_.front());
-  auto *perm = reinterpret_cast<int32_t *>(in_tensors_.at(1)->data());
+  auto *perm = reinterpret_cast<int32_t *>(in_tensors_.at(1)->data_c());
   int num_axes = in_tensors_.at(1)->shape().at(0);
   if (tensor_size_.NDim == DIMENSION_2D) {
     perm_4d_[0] = tensor_size_.AlignAxis(perm[0]);
@@ -174,11 +174,11 @@ void TransposeOpenCLKernel::SetGlobalLocal() {
 int TransposeOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }

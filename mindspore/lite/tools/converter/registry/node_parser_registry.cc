@@ -25,15 +25,13 @@ namespace {
 std::map<converter::FmkType, std::map<std::string, converter::NodeParserPtr>> node_parser_room;
 std::mutex node_mutex;
 }  // namespace
-NodeParserRegistry::NodeParserRegistry(converter::FmkType fmk_type, const std::vector<char> &node_type,
+NodeParserRegistry::NodeParserRegistry(converter::FmkType fmk_type, const std::string &node_type,
                                        const converter::NodeParserPtr &node_parser) {
   std::unique_lock<std::mutex> lock(node_mutex);
-  std::string node_type_str = CharToString(node_type);
-  node_parser_room[fmk_type][node_type_str] = node_parser;
+  node_parser_room[fmk_type][node_type] = node_parser;
 }
 
-converter::NodeParserPtr NodeParserRegistry::GetNodeParser(converter::FmkType fmk_type,
-                                                           const std::vector<char> &node_type) {
+converter::NodeParserPtr NodeParserRegistry::GetNodeParser(converter::FmkType fmk_type, const std::string &node_type) {
   auto iter_level1 = node_parser_room.find(fmk_type);
   if (iter_level1 == node_parser_room.end()) {
     return nullptr;
@@ -41,7 +39,7 @@ converter::NodeParserPtr NodeParserRegistry::GetNodeParser(converter::FmkType fm
   if (node_type.empty()) {
     return nullptr;
   }
-  auto iter_level2 = iter_level1->second.find(CharToString(node_type));
+  auto iter_level2 = iter_level1->second.find(node_type);
   if (iter_level2 == iter_level1->second.end()) {
     return nullptr;
   }

@@ -16,8 +16,11 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 
+#include <map>
+#include <memory>
 #include <stack>
-#include <utility>
+#include <string>
+#include <vector>
 
 #include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/mind_record_sampler.h"
@@ -82,13 +85,6 @@ Status MindDataNode::ValidateParams() {
     std::string err_msg =
       "MindDataNode: length of dataset_file must be less than or equal to 4096, dataset_file length: " +
       std::to_string(dataset_file_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-
-  if (shuffle_mode_ != ShuffleMode::kFalse && shuffle_mode_ != ShuffleMode::kFiles &&
-      shuffle_mode_ != ShuffleMode::kGlobal && shuffle_mode_ != ShuffleMode::kInfile) {
-    std::string err_msg = "TFRecordNode: Invalid ShuffleMode, check input value of enum.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
@@ -216,8 +212,8 @@ Status MindDataNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
   }
 
   RETURN_IF_NOT_OK(mindrecord_op->Init());
-  mindrecord_op->SetTotalRepeats(GetTotalRepeats());
-  mindrecord_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  mindrecord_op->set_total_repeats(GetTotalRepeats());
+  mindrecord_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(mindrecord_op);
 
   return Status::OK();

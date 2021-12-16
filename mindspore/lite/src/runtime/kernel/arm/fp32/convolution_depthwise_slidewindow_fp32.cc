@@ -121,7 +121,7 @@ int ConvolutionDepthwiseSWCPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
-  auto input_ptr = reinterpret_cast<float *>(input_tensor->data());
+  auto input_ptr = reinterpret_cast<float *>(input_tensor->data_c());
   MS_ASSERT(input_ptr != nullptr);
   if (need_align_) {
     PackNHWCToNHWC4Fp32(input_ptr, packed_input_, conv_param_->input_batch_,
@@ -132,7 +132,7 @@ int ConvolutionDepthwiseSWCPUKernel::Run() {
 
   auto output_tensor = out_tensors_.at(kOutputIndex);
   CHECK_NULL_RETURN(output_tensor);
-  auto output_ptr = reinterpret_cast<float *>(output_tensor->data());
+  auto output_ptr = reinterpret_cast<float *>(output_tensor->data_c());
   MS_ASSERT(output_ptr != nullptr);
   if (!need_align_) {
     packed_output_ = output_ptr;
@@ -162,7 +162,7 @@ void ConvolutionDepthwiseSWCPUKernel::FreePackedInputOutput() {
 
 void ConvolutionDepthwiseSWCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
+  void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data_c() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
   PackNCHWToNC4HW4Fp32(reinterpret_cast<float *>(origin_weight), reinterpret_cast<float *>(packed_weight_), 1,
                        weight_tensor->Height() * weight_tensor->Width(), weight_tensor->Batch());
@@ -173,7 +173,6 @@ int ConvolutionDepthwiseSWCPUKernel::MallocWeightBiasData() {
   int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
   int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
-    CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
     packed_weight_ = malloc(pack_weight_size * sizeof(float));
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -181,8 +180,10 @@ int ConvolutionDepthwiseSWCPUKernel::MallocWeightBiasData() {
     }
   }
   int malloc_size = MSMAX(conv_param_->output_channel_, C4NUM * OC4);
-  CHECK_LESS_RETURN(malloc_size, 0);
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, malloc_size * sizeof(float));
+  if (malloc_size <= 0) {
+    MS_LOG(ERROR) << "malloc size is wrong";
+    return RET_ERROR;
+  }
   bias_data_ = malloc(malloc_size * sizeof(float));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";

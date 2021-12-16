@@ -15,7 +15,6 @@
  */
 
 #include "src/sub_graph_kernel.h"
-#include <algorithm>
 #include "src/tensor.h"
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
@@ -107,7 +106,7 @@ int SubGraphKernel::ReSize() {
     int ret;
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
     ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
-                                 schema_version_, kernel->kernel());
+                                 schema_version_);
     if (ret == lite::RET_NOT_SUPPORT) {
 #endif
       auto parameter = kernel->op_parameter();
@@ -142,8 +141,9 @@ void SubGraphKernel::InitInputTensorInitRefCount() {
   for (auto &input : this->in_tensors()) {
     int input_init_ref_count = input->init_ref_count();
     for (auto *node : nodes_) {
-      input_init_ref_count += std::count_if(node->in_tensors().begin(), node->in_tensors().end(),
-                                            [&input](lite::Tensor *item) { return item == input; });
+      if (lite::IsContain(node->in_tensors(), input)) {
+        input_init_ref_count++;
+      }
     }
     input->set_init_ref_count(input_init_ref_count);
   }

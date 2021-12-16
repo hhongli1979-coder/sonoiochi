@@ -33,9 +33,9 @@ from mindspore.train.model import Model
 from mindspore.train.train_thor import ConvertModelUtils
 import mindspore.dataset.transforms.c_transforms as C
 
-from tests.models.official.nlp.bert.src.bert_for_pre_training import BertNetworkWithLoss, BertTrainOneStepCell
-from tests.models.official.nlp.bert.src.utils import get_bert_thor_lr, get_bert_thor_damping
-from tests.models.official.nlp.bert.src.bert_model import BertConfig
+from model_zoo.official.nlp.bert.src.bert_for_pre_training import BertNetworkWithLoss, BertTrainOneStepCell
+from model_zoo.official.nlp.bert.src.utils import get_bert_thor_lr, get_bert_thor_damping
+from model_zoo.official.nlp.bert.src.bert_model import BertConfig
 
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
 DATASET_PATH = "/home/workspace/mindspore_dataset/bert/thor/en-wiki-512_test_first1wan"
@@ -143,7 +143,7 @@ def _set_bert_all_reduce_split():
 def train_process_bert_thor(q, device_id, epoch_size, device_num):
     os.system("mkdir " + str(device_id))
     os.chdir(str(device_id))
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=device_id)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=device_id, save_graphs=False)
     context.set_context(reserve_class_name_in_scope=False)
     context.set_context(max_call_depth=3000)
     os.environ['MINDSPORE_HCCL_CONFIG_PATH'] = MINDSPORE_HCCL_CONFIG_PATH
@@ -217,7 +217,6 @@ def test_bert_thor_8p():
         sum_cost_list.append(0.0)
 
     for _ in range(device_num):
-        assert not q.empty()
         output = q.get()
         loss_list = output['loss']
         cost_list = output['cost']

@@ -79,7 +79,7 @@ int PReluCPUKernel::ReSize() {
   for (size_t i = 0; i < n_dim - 1; ++i) {
     input_plane *= in_shape.at(i);
   }
-  MS_CHECK_FALSE(INT_MUL_OVERFLOW(input_plane, channel_num), RET_ERROR);
+
   prelu_param_->input_num_ = input_plane * channel_num;
   prelu_param_->tile_block_ = input_plane;
   prelu_param_->channel_num_ = channel_num;
@@ -87,16 +87,17 @@ int PReluCPUKernel::ReSize() {
 }
 
 int PReluCPUKernel::Run() {
+  MS_ASSERT(in_tensors_.size() >= 2);
   auto input_tensor = in_tensors_[0];
-  input_data_ = reinterpret_cast<float *>(input_tensor->data());
-  output_data_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data());
+  input_data_ = reinterpret_cast<float *>(input_tensor->data_c());
+  output_data_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
   CHECK_NULL_RETURN(input_data_);
   CHECK_NULL_RETURN(output_data_);
 
   // negative slope tensor
   auto negative_slope_tensor = in_tensors_.at(1);
-  CHECK_NULL_RETURN(negative_slope_tensor->data());
-  prelu_param_->slope_ = reinterpret_cast<float *>(negative_slope_tensor->data());
+  CHECK_NULL_RETURN(negative_slope_tensor->data_c());
+  prelu_param_->slope_ = reinterpret_cast<float *>(negative_slope_tensor->data_c());
 
   auto ret = ParallelLaunch(this->ms_context_, PReluRun, this, prelu_param_->op_parameter_.thread_num_);
   if (ret != RET_OK) {

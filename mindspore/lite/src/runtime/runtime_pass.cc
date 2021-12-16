@@ -17,10 +17,6 @@
 #include "src/runtime/runtime_pass.h"
 #include "nnacl/conv_parameter.h"
 
-namespace {
-const constexpr int kMaxDepth = 2048;
-}
-
 namespace mindspore::lite {
 void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors, size_t index) {
   kernel::LiteKernel *conv_kernel = kernels->at(index);
@@ -33,7 +29,7 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
   {
     /* transpose_kernel */
     Tensor *transpose_param_tensor = transpose_kernel->in_tensors().at(1);
-    (void)VectorSetNull(tensors, transpose_param_tensor);
+    VectorSetNull(tensors, transpose_param_tensor);
     delete transpose_param_tensor;
     transpose_param_tensor = nullptr;
 
@@ -41,14 +37,14 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
     conv_out_tensor->set_format(NC4HW4);
     Tensor *c4_input_tensor = c4_kernel->in_tensors().front();
     c4_kernel->set_in_tensor(conv_out_tensor, 0);
-    (void)VectorSetNull(tensors, c4_input_tensor);
+    VectorSetNull(tensors, c4_input_tensor);
     delete c4_input_tensor;
     c4_input_tensor = nullptr;
   }
   {
     /* transpose2_kernel */
     Tensor *transpose_param_tensor = transpose2_kernel->in_tensors().at(1);
-    (void)VectorSetNull(tensors, transpose_param_tensor);
+    VectorSetNull(tensors, transpose_param_tensor);
     delete transpose_param_tensor;
     transpose_param_tensor = nullptr;
 
@@ -61,13 +57,13 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
       end->set_in_tensor(nwhc_tensor, 0);
     }
     Tensor *trans_out = transpose2_kernel->out_tensors().front();
-    (void)VectorSetNull(tensors, trans_out);
+    VectorSetNull(tensors, trans_out);
     delete trans_out;
     trans_out = nullptr;
   }
 
   /* kernel */
-  (void)VectorErase(kernels, transpose_kernel);
+  VectorErase(kernels, transpose_kernel);
   delete transpose_kernel;
   transpose_kernel = nullptr;
   conv_kernel->set_out_kernels({c4_kernel});
@@ -77,7 +73,7 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
   for (auto end : end_kernels) {
     end->set_in_kernels({c4_kernel});
   }
-  (void)VectorErase(kernels, transpose2_kernel);
+  VectorErase(kernels, transpose2_kernel);
   delete transpose2_kernel;
   transpose2_kernel = nullptr;
 
@@ -135,14 +131,12 @@ bool Nc4hw4PassMatch(std::vector<kernel::LiteKernel *> *kernels, size_t index) {
   return true;
 }
 
-bool RuntimePassValid(kernel::SubGraphKernel *subgraph) {
-  if (subgraph->desc().arch != kernel::KERNEL_ARCH::kCPU) {
+bool RuntimePassValid(const InnerContext *context, std::vector<kernel::LiteKernel *> *kernels) {
+  if (context->IsGpuEnabled() || context->IsNpuEnabled()) {
     return false;
   }
 
-  auto kernels = subgraph->nodes();
-
-  for (auto kernel : kernels) {
+  for (auto kernel : *kernels) {
     if (kernel->op_parameter() != nullptr) {
       if (kernel->op_parameter()->quant_type_ == schema::QuantType_AwareTraining ||
           kernel->op_parameter()->quant_type_ == schema::QuantType_PostTraining) {
@@ -150,15 +144,15 @@ bool RuntimePassValid(kernel::SubGraphKernel *subgraph) {
       }
     }
   }
+
+#ifdef ENABLE_ARM64
   return true;
+#endif
+
+  return false;
 }
 
-void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors, int i) {
-  if (i > kMaxDepth) {
-    MS_LOG(ERROR) << "exceed max depth 2048, i " << i;
-    return;
-  }
-  i++;
+void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *tensors) {
   size_t kernel_size = kernels->size();
   size_t index = 0;
   for (; index + 3 < kernel_size; index++) {
@@ -167,7 +161,7 @@ void Nc4hw4PassAct(std::vector<kernel::LiteKernel *> *kernels, std::vector<Tenso
     if (kernel->subgraph_type() != kernel::kNotSubGraph) {
       kernel::SubGraphKernel *subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
       std::vector<kernel::LiteKernel *> &particial_nodes = subgraph->nodes();
-      Nc4hw4PassAct(&particial_nodes, tensors, i);
+      Nc4hw4PassAct(&particial_nodes, tensors);
     }
 
     if (Nc4hw4PassMatch(kernels, index)) {
@@ -227,17 +221,14 @@ void ConvNormC4PassAct(std::vector<kernel::LiteKernel *> *kernels) {
   return;
 }
 
-void RuntimePass(std::vector<kernel::LiteKernel *> *subgraphs, std::vector<Tensor *> *tensors) {
-  for (auto subgraph : *subgraphs) {
-    auto sub = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
-    if (RuntimePassValid(sub) == false) {
-      continue;
-    }
-
-    int i = 0;
-    auto &kernels = sub->nodes();
-    Nc4hw4PassAct(&kernels, tensors, i);
-    ConvNormC4PassAct(&kernels);
+void RuntimePass(const InnerContext *context, std::vector<kernel::LiteKernel *> *kernels,
+                 std::vector<Tensor *> *tensors) {
+  if (!RuntimePassValid(context, kernels)) {
+    return;
   }
+
+  Nc4hw4PassAct(kernels, tensors);
+
+  ConvNormC4PassAct(kernels);
 }
 }  // namespace mindspore::lite

@@ -71,7 +71,7 @@ PrimitivePy::PrimitivePy(const py::object &python_obj, const PrimitivePyAdapterP
   set_hook(adapter->hook_);
   set_instance_name(adapter->instance_name_);
 }
-PrimitivePy::~PrimitivePy() {}
+PrimitivePy::~PrimitivePy() { MS_LOG(DEBUG) << "Release:" << ToString(); }
 
 void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
   signatures_ = signatures;
@@ -219,12 +219,6 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
   auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
   auto iter = hook_grad_.find(cell_id);
   if (iter != hook_grad_.end()) {
-    py::object code_obj = py::getattr(hook_, "__code__");
-    py::object co_name = py::getattr(code_obj, "co_name");
-    if (std::string(py::str(co_name)) == "staging_specialize") {
-      MS_LOG(EXCEPTION) << "Decorating hook function with '@ms_function' is not supported.";
-    }
-
     py::tuple convert_args(input_param_nums - 1);
     py::tuple input_args(input_param_nums - 1);
     input_args[0] = iter->second;
@@ -249,12 +243,6 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
 }
 
 BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
-  py::object code_obj = py::getattr(hook_, "__code__");
-  py::object co_name = py::getattr(code_obj, "co_name");
-  if (std::string(py::str(co_name)) == "staging_specialize") {
-    MS_LOG(EXCEPTION) << "Decorating hook function with '@ms_function' is not supported.";
-  }
-
   constexpr size_t grad_output_index = 2;
   SyncData(py_args[grad_output_index]);
   py::object obj = hook_(py::make_tuple(py_args[grad_output_index]));
@@ -303,7 +291,7 @@ py::function PrimitivePy::GetComputeFunction() const {
 py::dict PrimitivePy::GetAttrDict() {
   py::dict attr_dict;
   for (auto &attr : attrs_) {
-    attr_dict[py::str(attr.first)] = ValueToPyData(attr.second);
+    attr_dict[py::str(attr.first)] = ValuePtrToPyData(attr.second);
   }
   return attr_dict;
 }
@@ -442,7 +430,7 @@ py::dict PrimitivePyAdapter::GetAttrDict() {
 
   py::dict attr_dict;
   for (auto &attr : attrs_) {
-    attr_dict[py::str(attr.first)] = ValueToPyData(attr.second);
+    attr_dict[py::str(attr.first)] = ValuePtrToPyData(attr.second);
   }
   return attr_dict;
 }

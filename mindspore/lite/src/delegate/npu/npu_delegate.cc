@@ -17,8 +17,6 @@
 #include "src/delegate/npu/npu_delegate.h"
 #include <queue>
 #include "include/errorcode.h"
-#include "src/common/prim_util.h"
-#include "src/delegate/npu/pass/npu_pass_utils.h"
 #include "src/delegate/npu/op/npu_op.h"
 #include "src/delegate/npu/op/activation_npu.h"
 #include "src/delegate/npu/op/argmax_npu.h"
@@ -51,13 +49,11 @@
 #include "src/delegate/npu/op/tile_npu.h"
 #include "src/delegate/npu/op/transpose_npu.h"
 #include "src/delegate/npu/op/unsqueeze_npu.h"
-#include "src/delegate/npu/op/abs_npu.h"
 #include "src/delegate/npu/npu_graph.h"
-#include "src/delegate/delegate_utils.h"
+#include "src/delegate/npu/npu_graph_utils.h"
 #include "src/delegate/npu/pass/npu_transform_pass.h"
 #include "src/delegate/npu/pass/npu_insert_transform_pass.h"
 #include "src/delegate/npu/pass/npu_fusion_pass.h"
-#include "src/delegate/npu/pass/npu_infer_format_pass.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -101,8 +97,6 @@ Status NPUDelegate::Init() {
   pass_manager_->AddPass(insert_transform_pass);
   auto fusion_pass = new (std::nothrow) NPUFusionPass();
   pass_manager_->AddPass(fusion_pass);
-  auto infer_format_pass = new (std::nothrow) NPUInferFormatPass();
-  pass_manager_->AddPass(infer_format_pass);
 
   op_func_lists_.clear();
   op_func_lists_ = {
@@ -136,7 +130,6 @@ Status NPUDelegate::Init() {
     {schema::PrimitiveType_Sin, GetNPUOp<ArithmeticSelfNPUOp>},
     {schema::PrimitiveType_Sqrt, GetNPUOp<ArithmeticSelfNPUOp>},
     {schema::PrimitiveType_Square, GetNPUOp<ArithmeticSelfNPUOp>},
-    {schema::PrimitiveType_ExpFusion, GetNPUOp<ArithmeticSelfNPUOp>},
     {schema::PrimitiveType_AvgPoolFusion, GetNPUOp<AvgPoolingNPUOp>},
     {schema::PrimitiveType_MaxPoolFusion, GetNPUOp<MaxPoolingNPUOp>},
     {schema::PrimitiveType_FusedBatchNorm, GetNPUOp<BatchnormNPUOp>},
@@ -163,7 +156,6 @@ Status NPUDelegate::Init() {
     {schema::PrimitiveType_TileFusion, GetNPUOp<TileNPUOp>},
     {schema::PrimitiveType_Transpose, GetNPUOp<TransposeNPUOp>},
     {schema::PrimitiveType_Unsqueeze, GetNPUOp<UnsqueezeNPUOp>},
-    {schema::PrimitiveType_Abs, GetNPUOp<AbsNPUOp>},
   };
   return mindspore::kSuccess;
 }
@@ -248,18 +240,12 @@ NPUOp *NPUDelegate::GetOP(kernel::Kernel *kernel, const schema::Primitive *primi
       tensor.SetDataType(DataType::kNumberTypeFloat32);
     }
   }
-
-  if (npu_op != nullptr) {
-    MS_LOG(DEBUG) << "kernel: [" << kernel->name().c_str() << "] op success. "
-                  << "op_type: " << lite::PrimitiveCurVersionTypeName(kernel->type()) << ", "
-                  << "arch: " << kKirinNPU;
-  }
   return npu_op;
 }
 
 std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
                                                  KernelIter end) {
-  auto out_tensors = lite::GetGraphOutTensors(ops);
+  auto out_tensors = NPUGraphUtils::GetGraphOutTensors(ops);
   std::vector<mindspore::MSTensor> all_out_tensors;
   for (auto op : ops) {
     for (auto out_tensor : op->outputs()) {
@@ -286,7 +272,7 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<NPUOp *> &ops
 
 kernel::Kernel *NPUDelegate::CreateNPUGraph(const std::vector<NPUOp *> &ops, DelegateModel *model, KernelIter from,
                                             KernelIter end) {
-  auto in_tensors = lite::GetGraphInTensors(ops, nullptr);
+  auto in_tensors = NPUGraphUtils::GetGraphInTensors(ops);
   auto out_tensors = GraphOutTensors(ops, model, from, end);
   auto graph_kernel = new (std::nothrow) NPUGraph(ops, npu_manager_, in_tensors, out_tensors);
   if (graph_kernel == nullptr) {

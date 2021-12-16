@@ -24,6 +24,8 @@
 #include "acl/acl_base.h"
 
 namespace mindspore {
+API_FACTORY_REG(ModelImpl, Ascend310, AclModel);
+
 Status AclModel::Build() {
   MS_LOG(INFO) << "Start build model.";
   MS_EXCEPTION_IF_NULL(graph_);
@@ -40,8 +42,13 @@ Status AclModel::Build() {
     return kSuccess;
   }
 
-  std::shared_ptr<AclModelOptions> options = std::make_shared<AclModelOptions>(model_context_);
+  std::unique_ptr<AclModelOptions> options = std::make_unique<AclModelOptions>(model_context_);
   MS_EXCEPTION_IF_NULL(options);
+  std::string dump_cfg = options->GetDumpCfgPath();
+  if (!dump_cfg.empty()) {
+    MS_LOG(INFO) << "Options dump config file path " << dump_cfg;
+    (void)AclEnvGuard::GetAclEnv(dump_cfg);
+  }
   std::string options_key = options->GenAclOptionsKey();
   std::shared_ptr<Graph> graph;
   if (auto iter = dynamic_size_graph_map_.find(options_key); iter != dynamic_size_graph_map_.end()) {
@@ -65,7 +72,7 @@ Status AclModel::Build() {
     }
     options->RenameInput(input_names);
     MS_EXCEPTION_IF_NULL(func_graph);
-    model_converter_.set_options(options);
+    model_converter_.set_options(options.get());
     auto om_data = model_converter_.LoadMindIR(func_graph);
     if (om_data.Data() == nullptr || om_data.DataSize() == 0) {
       MS_LOG(ERROR) << "Load MindIR failed.";
@@ -78,7 +85,7 @@ Status AclModel::Build() {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_cell = std::make_shared<GraphCell>(graph);
   MS_EXCEPTION_IF_NULL(graph_cell);
-  auto ret = graph_cell->Load(options->GetDeviceID());
+  auto ret = ModelImpl::Load(graph_cell, options->GetDeviceID());
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Load failed.";
     return ret;

@@ -35,7 +35,7 @@ bool is_any_not_none(const std::vector<int64_t> &split) {
   return std::any_of(split.begin(), split.end(), [](int64_t v) { return v != static_cast<int64_t>(NoSplit); });
 }
 
-std::shared_ptr<abstract::AbstractTensor> OperatorInfo::CreateFakeAbstractTensor() const {
+std::shared_ptr<abstract::AbstractTensor> OperatorInfo::CreateFakeAbstractTensor() {
   auto type_ptr = TypeIdToType(operator_type_id_);
   std::vector<int64_t> shape_vector;
   return std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
@@ -135,7 +135,7 @@ int OperatorInfo::CreateMultipleOutputsOfAnfNode(const AnfNodePtr &node, size_t 
 }
 
 AnfNodePtr OperatorInfo::CreateConcateNode(const CNodePtr &orig_node, const std::vector<AnfNodePtr> &input_nodes,
-                                           int32_t concat_dim, size_t input_nodes_num) {
+                                           int32_t concat_dim, size_t input_nodes_num, bool trans_format) {
   MS_EXCEPTION_IF_NULL(orig_node);
   if (input_nodes.size() != input_nodes_num) {
     MS_LOG(ERROR) << name_ << " : Input nodes size of concat is not equal to input nodes number.";
@@ -162,7 +162,7 @@ AnfNodePtr OperatorInfo::CreateConcateNode(const CNodePtr &orig_node, const std:
 }
 
 AnfNodePtr OperatorInfo::CreateReduceNode(const CNodePtr &orig_node, const std::vector<AnfNodePtr> &input_nodes,
-                                          size_t input_nodes_num) {
+                                          int32_t reduce_dim, size_t input_nodes_num, bool trans_format) {
   MS_EXCEPTION_IF_NULL(orig_node);
   if (input_nodes.size() != input_nodes_num) {
     MS_LOG(ERROR) << name_ << " : Input nodes size of reduce is not equal to input nodes number.";
@@ -170,9 +170,7 @@ AnfNodePtr OperatorInfo::CreateReduceNode(const CNodePtr &orig_node, const std::
   }
   // addup inputs element-wise
   auto addn_prim = std::make_shared<ops::AddN>();
-  MS_CHECK_TRUE_RET(addn_prim != nullptr, nullptr);
   auto value_node = NewValueNode(addn_prim);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> addn_inputs = {value_node};
   (void)std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(addn_inputs),
                        [](const AnfNodePtr &p) { return p->cast<CNodePtr>()->input(1); });

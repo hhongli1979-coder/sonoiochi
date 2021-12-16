@@ -36,6 +36,7 @@ constexpr auto kModelOptionProvider = "mindspore.option.provider";
 constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
 constexpr auto kModelOptionDeviceID = "mindspore.option.device_id";
 constexpr auto kModelOptionAscend310DeviceID = kModelOptionDeviceID;
+constexpr auto kModelOptionAscend310DumpCfgPath = "mindspore.option.ascend310.dump_config_file_path";
 constexpr auto kModelOptionAscend310InsertOpCfgPath = "mindspore.option.ascend310.insert_op_config_file_path";
 constexpr auto kModelOptionAscend310InputFormat = "mindspore.option.ascend310.input_format";
 constexpr auto kModelOptionAscend310InputShapeMap = "mindspore.option.ascend310.input_shape_map";
@@ -181,38 +182,36 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
-std::vector<char> DeviceInfoContext::GetProviderChar() const {
+std::string DeviceInfoContext::GetProvider() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return std::vector<char>();
+    return "";
   }
-  const std::string &ref = GetValue<std::string>(data_, kModelOptionProvider);
-  return StringToChar(ref);
+  return GetValue<std::string>(data_, kModelOptionProvider);
 }
 
-void DeviceInfoContext::SetProvider(const std::vector<char> &provider) {
+void DeviceInfoContext::SetProvider(const std::string &provider) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProvider] = CharToString(provider);
+  data_->params[kModelOptionProvider] = provider;
 }
 
-std::vector<char> DeviceInfoContext::GetProviderDeviceChar() const {
+std::string DeviceInfoContext::GetProviderDevice() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
-    return std::vector<char>();
+    return "";
   }
-  const std::string &ref = GetValue<std::string>(data_, kModelOptionProviderDevice);
-  return StringToChar(ref);
+  return GetValue<std::string>(data_, kModelOptionProviderDevice);
 }
 
-void DeviceInfoContext::SetProviderDevice(const std::vector<char> &device) {
+void DeviceInfoContext::SetProviderDevice(const std::string &device) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
-  data_->params[kModelOptionProviderDevice] = CharToString(device);
+  data_->params[kModelOptionProviderDevice] = device;
 }
 
 void DeviceInfoContext::SetAllocator(const std::shared_ptr<Allocator> &allocator) {
@@ -294,6 +293,12 @@ uint32_t GPUDeviceInfo::GetDeviceID() const {
   return GetValue<uint32_t>(data_, kModelOptionGPUDeviceID);
 }
 
+void GPUDeviceInfo::SetGpuTrtInferMode(bool gpu_trt_infer_mode) { MS_LOG(ERROR) << "Unsupported Feature."; }
+bool GPUDeviceInfo::GetGpuTrtInferMode() const {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return false;
+}
+
 void GPUDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
   MS_LOG(ERROR) << "Unsupported Feature.";
 }
@@ -323,6 +328,23 @@ uint32_t Ascend310DeviceInfo::GetDeviceID() const {
     return 0;
   }
   return GetValue<uint32_t>(data_, kModelOptionAscend310DeviceID);
+}
+
+void Ascend310DeviceInfo::SetDumpConfigPath(const std::vector<char> &cfg_path) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscend310DumpCfgPath] = CharToString(cfg_path);
+}
+
+std::vector<char> Ascend310DeviceInfo::GetDumpConfigPathChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscend310DumpCfgPath);
+  return StringToChar(ref);
 }
 
 void Ascend310DeviceInfo::SetInsertOpConfigPath(const std::vector<char> &cfg_path) {

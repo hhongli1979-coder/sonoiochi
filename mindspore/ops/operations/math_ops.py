@@ -16,16 +16,15 @@
 """Operators for math."""
 
 import numpy as np
-
+from ... import context
 from .. import signature as sig
+from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
+from ...common import dtype as mstype
+from ...common.tensor import Tensor
+from ...common._decorator import deprecated
 from .._utils import get_broadcast_shape
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
-from ... import context
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
-from ...common import dtype as mstype
-from ...common._decorator import deprecated
-from ...common.tensor import Tensor
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -76,12 +75,6 @@ class _BinaryOp(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, y_shape):
         return get_broadcast_shape(x_shape, y_shape, self.name)
-
-    def infer_min_shape(self, x_shape, y_shape):
-        return get_broadcast_shape(x_shape, y_shape, self.name, "min_shape")
-
-    def infer_max_shape(self, x_shape, y_shape):
-        return get_broadcast_shape(x_shape, y_shape, self.name, "max_shape")
 
 
 class _MathBinaryOp(_BinaryOp):
@@ -136,6 +129,7 @@ class _BitwiseBinaryOp(_MathBinaryOp):
 
     def infer_dtype(self, x1_type, x2_type):
         return _BitwiseBinaryOp._check_bitwise_op_input_type(x1_type, x2_type, self.name)
+
 
 
 class Add(_MathBinaryOp):
@@ -394,8 +388,9 @@ class _Reduce(PrimitiveWithInfer):
         input_shp = input_x['shape']
         args = {'input_x': input_x['dtype']}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtype, self.name)
-        if not isinstance(axis['dtype'], mstype.tensor_type) and axis_v is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+        if not isinstance(axis, mstype.tensor_type) and axis_v is None:
+            raise ValueError(f"For {self.name}, axis must be const.")
+        out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         if -1 in input_shp:
             if axis_v is None:
                 max_v = max(input_shp)
@@ -404,10 +399,9 @@ class _Reduce(PrimitiveWithInfer):
                     max_v = max(input_max_shp)
                 axis_shape_list = axis['shape']
                 if len(axis_shape_list) != 1:
-                    raise ValueError(f"For '{self.name}', the shape of 'axis' must be 1-D, but "
-                                     f"got {len(axis_shape_list)}.")
+                    raise ValueError("axis_shape must be 1-D, but got ", len(axis_shape_list))
                 axis_shape = axis_shape_list[0]
-                if axis_shape == -1 and not self.keep_dims:
+                if len(axis_shape) == 1 and axis_shape[0] == -1 and not self.keep_dims:
                     out_shape = np.array([-2]).tolist()
                     output_min_shape = np.ones_like(input_shp).tolist()
                     output_max_shape = max_v * np.ones_like(input_shp)
@@ -425,13 +419,9 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
                 output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
                 output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
         else:
-            if axis_v is None:
-                raise ValueError(f"For {self.name}, the 'axis' cannot be None.")
-            out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
             output_max_shape = out_shape
             output_min_shape = out_shape
 
@@ -937,7 +927,7 @@ class ReduceProd(_Reduce):
         ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -1057,53 +1047,7 @@ class CumProd(PrimitiveWithInfer):
 
     def infer_value(self, x, axis):
         if axis is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
-
-
-class Cdist(Primitive):
-    """
-    Computes batched the p norm distance between each pair of the two collections of row vectors.
-
-    Args:
-        p (float): P value for the p norm distance to calculate between each vector pair ∈[0,∞].
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
-          Letter :math:`B` represents 0 or positive int number.
-          When :math:`B` is equal to 0, it means this dimension can be ignored,
-          i.e. shape of the tensor is :math:`(P, M)`.
-        - **input_y** (Tensor) - Input tensor of shape :math:`(B, R, M)`.
-
-    Outputs:
-        Tensor, has the same dtype as `input_x`, which shape is :math:`(B, P, R)`.
-
-    Raises:
-        TypeError: If `input_x` or `input_y` is not a Tensor.
-        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
-        TypeError: If `p` is not a float.
-        ValueError: If `p` is a negative float.
-        ValueError: If dimension of `input_x` is not the same as `input_y`.
-        ValueError: If dimension of `input_x` or `input_y` is neither 2 nor 3.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-        >>> input_y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-        >>> op = ops.Cdist(p=2.0)
-        >>> output = op(input_x, input_y)
-        >>> print(output)
-        [[[2.8284273 2.8284273]
-          [1.4142137 1.4142137]]]
-    """
-
-    @prim_attr_register
-    def __init__(self, p=2.0):
-        """Initialize Cdist"""
-        validator.check_value_type("p", p, [float], self.name)
-        validator.check_non_negative_float(p, "p", self.name)
-        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+            raise ValueError(f"For {self.name}, axis must be const.")
 
 
 class MatMul(PrimitiveWithCheck):
@@ -1158,8 +1102,8 @@ class MatMul(PrimitiveWithCheck):
     def check_shape_size(self, x1, x2):
         """Check the shape size of inputs for MatMul."""
         if len(x1) != 2 or len(x2) != 2:
-            raise ValueError(f"For '{self.name}', inputs 'x', 'y' should have the same dimension size and "
-                             f"be equal to 2, but got the size of 'x': ({len(x1)}) and the size of 'y': ({len(x2)}).")
+            raise ValueError('P.MatMul inputs x1, x2 should have the same dimension size and '
+                             + f'equal to 2, while x1 size is ({len(x1)}) and x2 size is ({len(x2)}).')
 
     def check_shape(self, x1, x2):
         self.check_shape_size(x1, x2)
@@ -1167,8 +1111,8 @@ class MatMul(PrimitiveWithCheck):
         # expected dimension of x, y, x:[...,a,b] y:[..., c,d], the dim size should be the same except the last two
         for i in range(len(x1) - 2):
             if x1[i] != x2[i]:
-                raise ValueError(f"For '{cls_name}', the dim[{i}] of 'x' should be equal to the dim[{i}] of 'y', "
-                                 f"but got 'x[{i}]': {x1[i]} and 'y[{i}]': {x2[i]}.")
+                raise ValueError(f'For \'{cls_name}\' shape in dim[{i}] not the same, '
+                                 + f'while x1 is {x1[i]}, x2 is {x2[i]}')
 
         # validate whether last two dims satisfying matrix multiply
         x1_last = x1[-2:]
@@ -1177,9 +1121,10 @@ class MatMul(PrimitiveWithCheck):
         x2_row = x2_last[self.transpose_b]
         if np.all(np.array(x1) != -1) and np.all(np.array(x2) != -1):
             if x1_col != x2_row:
-                raise ValueError(f"For '{cls_name}', the input dimensions must be equal, but got 'x1_col': {x1_col} "
-                                 f"and 'x2_row': {x2_row}. And 'x' shape {x1}(transpose_a={self.transpose_a}), "
-                                 f"'y' shape {x2}(transpose_b={self.transpose_b}).")
+                raise ValueError(f'For \'{cls_name}\' evaluator shapes of inputs can not do this operator,'
+                                 f' dimensions must be equal,'
+                                 + f' got {x1_col} and {x2_row}, with x1 shape {x1}(transpose_a={self.transpose_a})'
+                                 + f', x2 shape {x2}(transpose_b={self.transpose_b}).')
         # set attribute
         self.add_prim_attr('transpose_x1', self.transpose_a)
         self.add_prim_attr('transpose_x2', self.transpose_b)
@@ -1262,8 +1207,8 @@ class BatchMatMul(MatMul):
 
     def check_shape_size(self, x, y):
         if len(x) != len(y) or len(x) < 3:
-            raise ValueError(f"For '{self.name}', input 'x', 'y' should be the same dimension size and should be "
-                             f"greater than or equal to 3, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
+            raise ValueError('For \'BatchMatMul\' input x, y should be the same dimension size and should be '
+                             'greater or equal to 3,' + f' while x size = {len(x)}, y size= {len(y)}')
 
 
 class CumSum(PrimitiveWithInfer):
@@ -1341,7 +1286,7 @@ class CumSum(PrimitiveWithInfer):
         cls_name = self.name
         x_shp = x['shape']
         if axis['value'] is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+            raise ValueError(f"For {self.name}, axis must be const.")
         validator.check_value_type('axis', axis['value'], [int], cls_name)
         valid_dtypes = [mstype.uint8, mstype.int8, mstype.int32, mstype.float16, mstype.float32, mstype.float64]
         validator.check_tensor_dtype_valid('x', x['dtype'], valid_dtypes, cls_name)
@@ -1396,9 +1341,7 @@ class AddN(Primitive):
             return False, None
         if isinstance(inputs[0], Tensor):
             return True, inputs[0]
-        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, but "
-                        f"got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
+        raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
 
 
 class AccumulateNV2(PrimitiveWithInfer):
@@ -1414,14 +1357,12 @@ class AccumulateNV2(PrimitiveWithInfer):
     Inputs:
         - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
           is made up of multiple tensors whose dtype is number to be added together.
-          Each element of tuple or list should have the same shape.
 
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `x`.
 
     Raises:
         TypeError: If `x` is neither tuple nor list.
-        ValueError: If there is an input element with a different shape.
 
     Supported Platforms:
         ``Ascend``
@@ -1454,9 +1395,7 @@ class AccumulateNV2(PrimitiveWithInfer):
             return False, None
         if isinstance(inputs[0], Tensor):
             return True, inputs[0]
-        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, "
-                        f"but got {type(inputs[0]).__name__}, "
-                        f"or the length of 'inputs' should not equal to 1, but got ({len(inputs)}).")
+        raise TypeError("Expecting Tensor, got : {}".format(type(inputs[0])))
 
     def infer_shape(self, inputs):
         cls_name = self.name
@@ -1588,8 +1527,7 @@ class InplaceAdd(PrimitiveWithInfer):
                         Rel.EQ, self.name)
         for i in self.indices:
             if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of 'indices' must be "
-                                 f"in [0, {x_shape[0]}), but got {i}.")
+                raise ValueError(f'The value of indices must be in [0, {x_shape[0]}), but got {i}.')
         x_rank = len(x_shape)
         for idx in range(x_rank)[1:]:
             validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
@@ -1657,8 +1595,7 @@ class InplaceSub(PrimitiveWithInfer):
                         Rel.EQ, self.name)
         for i in self.indices:
             if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of 'indices' must be "
-                                 f"in [0, {x_shape[0]}), but got {i}.")
+                raise ValueError(f'The value of indices must be in [0, {x_shape[0]}), but got {i}.')
         x_rank = len(x_shape)
         for idx in range(x_rank)[1:]:
             validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
@@ -1812,7 +1749,7 @@ class SquaredDifference(_MathBinaryOp):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, valid_type, self.name)
 
 
-class Square(Primitive):
+class Square(PrimitiveWithCheck):
     """
     Returns square of a tensor element-wise.
 
@@ -1845,6 +1782,19 @@ class Square(Primitive):
     def __init__(self):
         """Initialize Square"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+
+    def __check__(self, x):
+        x_dtype = x["dtype"]
+        validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
+
+    def infer_value(self, x):
+        """Infer the value of input for Square."""
+        if x is not None:
+            x = x.asnumpy()
+            out = x * x
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Rsqrt(PrimitiveWithInfer):
@@ -2156,7 +2106,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     width and determined by the arguments range and nbins.
 
     Args:
-        dtype (str): An optional attribute. The dtype must be "int32". Default: "int32".
+        dtype (str): An optional attribute. Must be one of the following types: "int32", "int64". Default: "int32".
         nbins (int): The number of histogram bins, the type is a positive integer.
 
     Inputs:
@@ -2189,9 +2139,8 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         """Initialize HistogramFixedWidth."""
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
-        valid_values = ['int32']
+        valid_values = ['int32', 'int64']
         self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
-        self.add_prim_attr('dtype', 3)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
 
     def infer_shape(self, x_shape, range_shape):
@@ -2406,7 +2355,7 @@ class Minimum(_MathBinaryOp):
         >>> # case 1 : same data type
         >>> x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
         >>> y = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
-        >>> minimum = ops.Minimum()
+        >>> minimum = ops.Minimum
         >>> output = minimum(x, y)
         >>> print(output)
         [1. 2. 3.]
@@ -2580,7 +2529,7 @@ class Div(_MathBinaryOp):
         >>> print(output)
         [-2.  2.5  3.]
         >>> print(output.dtype)
-        Float32
+        Flaot32
     """
 
     def infer_value(self, x, y):
@@ -2789,7 +2738,7 @@ class TruncateDiv(_MathBinaryOp):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2814,7 +2763,7 @@ class TruncateMod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2833,7 +2782,7 @@ class TruncateMod(_MathBinaryOp):
         TypeError: If neither `x` nor `y` is one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2860,7 +2809,7 @@ class Mod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -2960,7 +2909,7 @@ class FloorMod(_MathBinaryOp):
 
     .. warning::
         - The input data does not support 0.
-        - When the elements of input exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
+        - When NUM exceeds 2048 , the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
@@ -3789,6 +3738,9 @@ class LogicalNot(PrimitiveWithInfer):
 
         out_{i} = \\neg x_{i}
 
+    .. warning::
+        The input and output values are "1" or "0", corresponding to bool values "true" and "false".
+
     Inputs:
         - **x** (Tensor) - The input tensor whose dtype is bool.
           :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
@@ -4135,6 +4087,7 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
+        self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self):
         return [8]
@@ -4150,9 +4103,6 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
     If the sum of the flag equals to 0, there is no overflow happened. If the sum of the flag is bigger than 0, there
     is overflow happened.
-    In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus operator,
-    need to ensure that the NPUClearFlotStatus and your compute has been executed.
-    We use Depend to ensure the execution order.
 
     Inputs:
         - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
@@ -4170,17 +4120,10 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> self.alloc_status = ops.NPUAllocFloatStatus()
-        >>> self.get_status = ops.NPUGetFloatStatus()
-        >>> self.clear_status = ops.NPUClearFloatStatus()
-        >>> init = self.alloc_status()
-        >>> init = F.Depend(init, input)  # Ensure clear_status after input
-        >>> clear_status = self.clear_status(init)
-        >>> input = F.Depend(input, clear_status)  # Ensure your compute after clear_status
-        >>> output = Compute(input)
-        >>> init = F.Depend(init, output)
-        >>> flag = self.get_status(init)  # Ensure get_status after your compute
-        >>> self.clear_status(init)
+        >>> alloc_status = ops.NPUAllocFloatStatus()
+        >>> get_status = ops.NPUGetFloatStatus()
+        >>> init = alloc_status()
+        >>> get_status(init)
         >>> print(init)
         [0. 0. 0. 0. 0. 0. 0. 0.]
     """
@@ -4188,6 +4131,7 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
+        self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
         cls_name = self.name
@@ -4207,9 +4151,6 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
     Note:
         The flag is in the register on the `Ascend` device. It will be reset and can not be reused again after the
         `NPUClearFloatStatus` is called.
-        In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus
-        operator, need to ensure that the NPUClearFlotStatus and your compute has been executed.
-        We use Depend to ensure the execution order.
 
         Examples: see `NPUGetFloatStatus`.
 
@@ -4224,17 +4165,12 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> self.alloc_status = ops.NPUAllocFloatStatus()
-        >>> self.get_status = ops.NPUGetFloatStatus()
-        >>> self.clear_status = ops.NPUClearFloatStatus()
-        >>> init = self.alloc_status()
-        >>> init = F.Depend(init, input)  # Ensure clear_status after input
-        >>> clear_status = self.clear_status(init)
-        >>> input = F.Depend(input, clear_status)  # Ensure your compute after clear_status
-        >>> output = Compute(input)
-        >>> init = F.Depend(init, output)
-        >>> flag = self.get_status(init)  # Ensure get_status after your compute
-        >>> self.clear_status(init)
+        >>> alloc_status = ops.NPUAllocFloatStatus()
+        >>> get_status = ops.NPUGetFloatStatus()
+        >>> clear_status = ops.NPUClearFloatStatus()
+        >>> init = alloc_status()
+        >>> flag = get_status(init)
+        >>> clear_status(init)
         >>> print(init)
         [0. 0. 0. 0. 0. 0. 0. 0.]
     """
@@ -4242,6 +4178,7 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
+        self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
         cls_name = self.name
@@ -4421,7 +4358,7 @@ class NMSWithMask(PrimitiveWithInfer):
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
     .. warning::
-        Only supports up to 2864 input boxes at one time.
+        Only supports 2864 input boxes at one time.
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -4519,7 +4456,6 @@ class Abs(Primitive):
         """Initialize Abs"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
-
 class Sign(PrimitiveWithInfer):
     r"""
     Performs sign on the tensor element-wise.
@@ -4614,13 +4550,13 @@ class Tan(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          Data type must be float16 or float32.
+          Data type must be float16, float32 or int32.
 
     Outputs:
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not one of the following: float16, float32, int32.
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
@@ -4935,15 +4871,8 @@ class BitwiseXor(_BitwiseBinaryOp):
 
 
 class BesselI0e(PrimitiveWithInfer):
-    r"""
+    """
     Computes BesselI0e of input element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        BesselI0e(x) = \exp(|x|) * bessel\_i0(x)
-
-    where bessel_i0 is Bessel function of the first kind with 0 order.
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
@@ -4980,15 +4909,8 @@ class BesselI0e(PrimitiveWithInfer):
 
 
 class BesselI1e(PrimitiveWithInfer):
-    r"""
+    """
     Computes BesselI1e of input element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        BesselI1e(x) = \exp(|x|) * bessel\_i1(x)
-
-    where bessel_i1 is Bessel function of the first kind with 1 order.
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
@@ -5154,14 +5076,8 @@ class Eps(PrimitiveWithInfer):
 
 class LinSpace(PrimitiveWithInfer):
     r"""
-    The OP returns a Tensor whose value is num evenly spaced in the interval start and stop (including start and stop),
-    and the length of the output Tensor is num.
-
-    .. math::
-        \begin{aligned}
-        &step = (stop - start)/(num - 1)\\
-        &output = [start, start+step, start+2*step, ... , stop]
-        \end{aligned}
+    Generates values in an interval (inclusive of start and stop) and returns the corresponding
+    interpolated array with **num** number of ticks.
 
     Inputs:
         - **start** (Tensor[float32]) - Start value of interval, With shape of 0-D.
@@ -5358,7 +5274,6 @@ class Erfinv(Primitive):
         """Initialize Erfinv"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
-
 class Conj(PrimitiveWithInfer):
     """
     Returns a Tensor that is the real part of the input.
@@ -5396,7 +5311,6 @@ class Conj(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('input_tensor', input_dtype,
                                            [mstype.complex64, mstype.complex128], self.name)
         return input_dtype
-
 
 class Real(PrimitiveWithInfer):
     """
@@ -5439,7 +5353,6 @@ class Real(PrimitiveWithInfer):
         elif input_dtype == mstype.tensor_type(mstype.complex128):
             output_dtype = mstype.float64
         return output_dtype
-
 
 class Imag(PrimitiveWithInfer):
     """

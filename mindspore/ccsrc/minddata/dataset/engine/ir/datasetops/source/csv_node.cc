@@ -17,11 +17,14 @@
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 
 #include <algorithm>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "minddata/dataset/engine/datasetops/source/csv_op.h"
-#include "minddata/dataset/util/status.h"
 
+#include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
 
@@ -63,12 +66,6 @@ Status CSVNode::ValidateParams() {
 
   if (field_delim_ == '"' || field_delim_ == '\r' || field_delim_ == '\n') {
     std::string err_msg = "CSVNode: The field delimiter should not be \", \\r, \\n";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-
-  if (shuffle_ != ShuffleMode::kFalse && shuffle_ != ShuffleMode::kFiles && shuffle_ != ShuffleMode::kGlobal) {
-    std::string err_msg = "CSVNode: Invalid ShuffleMode, check input value of enum.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
@@ -137,12 +134,12 @@ Status CSVNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
     // Add the shuffle op after this op
     RETURN_IF_NOT_OK(
       AddShuffleOp(sorted_dataset_files.size(), num_shards_, num_rows, 0, connector_que_size_, &shuffle_op));
-    shuffle_op->SetTotalRepeats(GetTotalRepeats());
-    shuffle_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+    shuffle_op->set_total_repeats(GetTotalRepeats());
+    shuffle_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
     node_ops->push_back(shuffle_op);
   }
-  csv_op->SetTotalRepeats(GetTotalRepeats());
-  csv_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  csv_op->set_total_repeats(GetTotalRepeats());
+  csv_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(csv_op);
 
   return Status::OK();

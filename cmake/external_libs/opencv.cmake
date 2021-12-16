@@ -18,16 +18,16 @@ else()
         set(opencv_CXXFLAGS "${opencv_CXXFLAGS} -D_GLIBCXX_USE_CXX11_ABI=0")
     endif()
     set(opencv_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter -D_FORTIFY_SOURCE=2 -O2")
-    set(opencv_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack -s")
+    set(opencv_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 endif()
 
 if(ENABLE_GITEE)
     if("${BUILD_LITE}" STREQUAL "on" OR PYTHON_VERSION MATCHES "3.9")
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.1.tar.gz")
-        set(MD5 "2205d3169238ec1f184438a96de68513")
+        set(MD5 "e74309207f2fa88fb6cc417d8ea9ff09")
     elseif((PYTHON_VERSION MATCHES "3.7") OR (PYTHON_VERSION MATCHES "3.8"))
         set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.2.0.tar.gz")
-        set(MD5 "e8cb208ce2723481408b604b480183b6")
+        set(MD5 "00424c7c4acde1e26ebf17aaa155bf23")
     else()
         message("Could not find 'Python 3.8' or 'Python 3.7' or 'Python 3.9'")
         return()
@@ -49,7 +49,7 @@ if(MSVC)
     mindspore_add_pkg(opencv
             VER 4.5.1
             LIBS opencv_core451.lib opencv_imgcodecs451.lib opencv_imgproc451.lib
-            LIB_PATH x64/*/lib
+            LIB_PATH x64/vc15/lib
             URL ${REQ_URL}
             MD5 ${MD5}
             CMAKE_OPTION -DCMAKE_BUILD_TYPE=Release -DWITH_PROTOBUF=OFF -DWITH_WEBP=OFF -DWITH_IPP=OFF
@@ -69,7 +69,6 @@ if(MSVC)
             -DBUILD_TIFF=OFF
             -DWITH_JASPER=OFF
             -DBUILD_JASPER=OFF
-            -DCV_TRACE=OFF    # cause memory usage increacing
             -DTIFF_INCLUDE_DIR=${tiff_INC}
             -DTIFF_LIBRARY=${tiff_LIB})
 elseif(WIN32)
@@ -97,7 +96,6 @@ elseif(WIN32)
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
-                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     elseif(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
@@ -124,7 +122,6 @@ elseif(WIN32)
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
-                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
@@ -152,7 +149,6 @@ else()
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
-                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})
     elseif(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
@@ -177,7 +173,6 @@ else()
                 -DBUILD_TIFF=OFF
                 -DWITH_JASPER=OFF
                 -DBUILD_JASPER=OFF
-                -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DTIFF_INCLUDE_DIR=${tiff_INC}
                 -DTIFF_LIBRARY=${tiff_LIB})

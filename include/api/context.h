@@ -138,21 +138,21 @@ class MS_API DeviceInfoContext : public std::enable_shared_from_this<DeviceInfoC
   /// \brief obtain provider's name
   ///
   /// \return provider's name.
-  inline std::string GetProvider() const;
+  std::string GetProvider() const;
   /// \brief set provider's name.
   ///
   /// \param[in] provider define the provider's name.
 
-  inline void SetProvider(const std::string &provider);
+  void SetProvider(const std::string &provider);
   /// \brief obtain provider's device type.
   ///
   /// \return provider's device type.
 
-  inline std::string GetProviderDevice() const;
+  std::string GetProviderDevice() const;
   /// \brief set provider's device type.
   ///
   /// \param[in] device define the provider's device type.EG: CPU.
-  inline void SetProviderDevice(const std::string &device);
+  void SetProviderDevice(const std::string &device);
 
   /// \brief set memory allocator.
   ///
@@ -165,18 +165,8 @@ class MS_API DeviceInfoContext : public std::enable_shared_from_this<DeviceInfoC
   std::shared_ptr<Allocator> GetAllocator() const;
 
  protected:
-  std::vector<char> GetProviderChar() const;
-  void SetProvider(const std::vector<char> &provider);
-  std::vector<char> GetProviderDeviceChar() const;
-  void SetProviderDevice(const std::vector<char> &device);
-
   std::shared_ptr<Data> data_;
 };
-
-std::string DeviceInfoContext::GetProvider() const { return CharToString(GetProviderChar()); }
-void DeviceInfoContext::SetProvider(const std::string &provider) { SetProvider(StringToChar(provider)); }
-std::string DeviceInfoContext::GetProviderDevice() const { return CharToString(GetProviderDeviceChar()); }
-void DeviceInfoContext::SetProviderDevice(const std::string &device) { SetProviderDevice(StringToChar(device)); }
 
 /// \brief Derived from DeviceInfoContext, The configuration of the model running on the CPU. This option is only valid
 /// for MindSpore Lite.
@@ -237,14 +227,10 @@ class MS_API GPUDeviceInfo : public DeviceInfoContext {
   /// \return The device id.
   uint32_t GetDeviceID() const;
 
-  /// \brief Set the precision mode.
-  ///
-  /// \param[in] precision_mode Optional "origin", "fp16". "origin" is set as default.
-  inline void SetPrecisionMode(const std::string &precision_mode);
+  void SetGpuTrtInferMode(bool gpu_trt_infer_mode);
+  bool GetGpuTrtInferMode() const;
 
-  /// \brief Get the precision mode.
-  ///
-  /// \return The precision mode.
+  inline void SetPrecisionMode(const std::string &precison_mode);
   inline std::string GetPrecisionMode() const;
 
   /// \brief Set enables to perform the float16 inference
@@ -305,6 +291,9 @@ class MS_API Ascend310DeviceInfo : public DeviceInfoContext {
   ///
   /// \return The device id.
   uint32_t GetDeviceID() const;
+
+  inline void SetDumpConfigPath(const std::string &cfg_path);
+  inline std::string GetDumpConfigPath() const;
 
   /// \brief Set AIPP configuration file path.
   ///
@@ -390,6 +379,9 @@ class MS_API Ascend310DeviceInfo : public DeviceInfoContext {
   inline std::string GetBufferOptimizeMode() const;
 
  private:
+  void SetDumpConfigPath(const std::vector<char> &cfg_path);
+  std::vector<char> GetDumpConfigPathChar() const;
+
   void SetInsertOpConfigPath(const std::vector<char> &cfg_path);
   std::vector<char> GetInsertOpConfigPathChar() const;
 
@@ -413,6 +405,9 @@ class MS_API Ascend310DeviceInfo : public DeviceInfoContext {
   void SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode);
   std::vector<char> GetBufferOptimizeModeChar() const;
 };
+
+void Ascend310DeviceInfo::SetDumpConfigPath(const std::string &cfg_path) { SetDumpConfigPath(StringToChar(cfg_path)); }
+std::string Ascend310DeviceInfo::GetDumpConfigPath() const { return CharToString(GetDumpConfigPathChar()); }
 
 void Ascend310DeviceInfo::SetInsertOpConfigPath(const std::string &cfg_path) {
   SetInsertOpConfigPath(StringToChar(cfg_path));

@@ -30,6 +30,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 // Constructor for FlickrNode
 FlickrNode::FlickrNode(const std::string &dataset_dir, const std::string &annotation_file, bool decode,
                        std::shared_ptr<SamplerObj> sampler, std::shared_ptr<DatasetCache> cache)
@@ -100,8 +101,8 @@ Status FlickrNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops
 
   auto flickr_op = std::make_shared<FlickrOp>(num_workers_, dataset_dir_, annotation_file_, decode_,
                                               connector_que_size_, std::move(schema), std::move(sampler_rt));
-  flickr_op->SetTotalRepeats(GetTotalRepeats());
-  flickr_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  flickr_op->set_total_repeats(GetTotalRepeats());
+  flickr_op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(flickr_op);
   return Status::OK();
 }
@@ -125,6 +126,7 @@ Status FlickrNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
   sample_size = sampler_rt->CalculateNumSamples(num_rows);
+
   if (sample_size == -1) {
     RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), &sample_size));
   }

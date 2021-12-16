@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_CPU_KERNEL_H_
-
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -35,15 +34,16 @@ class PadCPUKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- private:
   template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const;
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
-  TypeId dtype_{kTypeUnknown};
-  uint64_t tensor_size_{1};
-  size_t shape_size_{1};
-  uint64_t output_size_{1};
+ private:
+  void CheckParam(const CNodePtr &kernel_node);
   std::vector<std::vector<int64_t>> paddings_;
+  TypeId dtype_{kTypeUnknown};
+  uint64_t tensor_size_ = 1;
+  size_t shape_size_ = 1;
+  uint64_t output_size_ = 1;
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
 };

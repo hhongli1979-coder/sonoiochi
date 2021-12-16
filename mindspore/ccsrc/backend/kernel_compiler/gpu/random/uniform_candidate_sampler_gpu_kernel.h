@@ -32,13 +32,7 @@ template <typename T, typename S>
 class UniformCandidateSamplerGpuKernel : public GpuKernel {
  public:
   UniformCandidateSamplerGpuKernel()
-      : num_true_(0),
-        num_sampled_(0),
-        unique_(false),
-        range_max_(0),
-        input_size_(0),
-        remove_accidental_hits_(false),
-        is_null_input_(false) {}
+      : num_true_(0), num_sampled_(0), unique_(false), range_max_(0), input_size_(0), remove_accidental_hits_(false) {}
   ~UniformCandidateSamplerGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -47,9 +41,6 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
     if (init_seed_ == 0 && cur_seed_ == 0) {
       // Update current seed.
       cur_seed_ = time(NULL);
@@ -112,12 +103,6 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
     }
 
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'UniformCandidateSamplerGpuKernel', input is null";
-      InitSizeLists();
-      return true;
-    }
     if (input_shape.size() != 2) {
       MS_LOG(ERROR) << "Input is " << input_shape.size() << "-D, but UniformCandidateSampler supports only 2-D inputs.";
       return false;
@@ -205,7 +190,6 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
   int64_t range_max_;
   size_t input_size_;
   bool remove_accidental_hits_;
-  bool is_null_input_;
   std::vector<T> array_input_;
   std::set<T> set_input_;
   std::default_random_engine generator_;

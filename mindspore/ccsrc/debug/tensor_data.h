@@ -21,9 +21,11 @@
 #include <string>
 #include <cstring>
 #include <iostream>
-#include "mindspore/core/utils/log_adapter.h"
-#ifdef ONLINE_DBG_MODE
+#ifdef OFFLINE_DBG_MODE
+#include "debugger/offline_debug/offline_logger.h"
+#else
 #include "ir/tensor.h"
+#include "mindspore/core/utils/log_adapter.h"
 #endif
 
 #ifdef ONLINE_DBG_MODE
@@ -211,7 +213,7 @@ class TensorData {
 
   void SetSlot(size_t slot) { this->slot_ = slot; }
 
-  const char *GetDataPtr() const { return this->data_ptr_; }
+  char *GetDataPtr() const { return this->data_ptr_; }
 
   void SetDataPtr(char *data_ptr) { this->data_ptr_ = data_ptr; }
 
@@ -422,22 +424,22 @@ class TensorData {
   }
 
  private:
-  char *data_ptr_{nullptr};                           // pointer to the pre-allocated memory
-  uint64_t size_{0};                                  // size_ in bytes
-  DbgDataType data_type_{DbgDataType::DT_UNDEFINED};  // internal debugger type
-  unsigned int data_type_size_{0};
+  char *data_ptr_;         // pointer to the pre-allocated memory
+  uint64_t size_;          // size_ in bytes
+  DbgDataType data_type_;  // internal debugger type
+  unsigned int data_type_size_;
   std::vector<int64_t> shape_;
   std::string name_;
   uint64_t slot_;
-  unsigned int iteration_{0};
-  unsigned int device_id_{0};
-  unsigned int root_graph_id_{0};
-  bool is_output_{true};
-  int execution_order_{-1};
+  unsigned int iteration_;
+  unsigned int device_id_;
+  unsigned int root_graph_id_;
+  bool is_output_;
+  int execution_order_;
   std::string time_stamp_;
 
 #ifdef ONLINE_DBG_MODE
-  mindspore::tensor::TensorPtr tensor_ptr_{nullptr};
+  mindspore::tensor::TensorPtr tensor_ptr_;
 #endif
 };
 #ifdef ONLINE_DBG_MODE

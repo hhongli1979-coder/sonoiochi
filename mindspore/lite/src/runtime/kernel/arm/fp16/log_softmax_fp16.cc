@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/fp16/log_softmax_fp16.h"
-#include <cstring>
+#include <string.h>
 #include <vector>
+#include "src/runtime/kernel/arm/fp16/log_softmax_fp16.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 #include "nnacl/fp16/log_softmax_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
@@ -86,9 +86,9 @@ int LogSoftmaxFp16CPUKernel::DoLogSoftmaxLastAxis(int task_id) {
   int end = MSMIN(begin + unit, out_plane_size_);
   int channel = softmax_param_->input_shape_[softmax_param_->axis_];
   int offset = begin * channel;
-  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(kInputIndex)->data());
+  auto input_ptr = reinterpret_cast<float16_t *>(in_tensors_.at(kInputIndex)->data_c());
   CHECK_NULL_RETURN(input_ptr);
-  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(kOutputIndex)->data());
+  auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(kOutputIndex)->data_c());
   CHECK_NULL_RETURN(output_ptr);
   LogSoftmaxLastAxisFp16(input_ptr + offset, output_ptr + offset, tmp_data_ + offset, end - begin, channel);
   return RET_OK;
@@ -112,9 +112,9 @@ int LogSoftmaxFp16CPUKernel::Run() {
     }
     return ret;
   } else {
-    input_fp16_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data());
+    input_fp16_ = reinterpret_cast<float16_t *>(in_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(input_fp16_);
-    output_fp16_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
+    output_fp16_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data_c());
     CHECK_NULL_RETURN(output_fp16_);
     CHECK_NULL_RETURN(tmp_data_);
     LogSoftmaxFp16(input_fp16_, output_fp16_, tmp_data_, softmax_param_);

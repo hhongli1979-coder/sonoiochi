@@ -29,7 +29,6 @@ namespace mindspore {
 namespace lite {
 namespace {
 constexpr int kNumWeightIndex = 2;
-constexpr int kNumTransposePermSize = 4;
 constexpr size_t kTensorListMinSize = 3 * sizeof(int32_t);
 static const std::unordered_map<int, int> TypeToTypeMap = {
   {kNumberTypeInt, kNumberTypeInt32}, {kNumberTypeUInt, kNumberTypeUInt32}, {kNumberTypeFloat, kNumberTypeFloat32}};
@@ -41,7 +40,6 @@ STATUS GetShapeVectorFromStringTensor(const tensor::TensorPtr &tensor_info, Shap
     return RET_ERROR;
   }
   shape_vector->clear();
-  MS_CHECK_TRUE_MSG(tensor_info->data_c() != nullptr, RET_ERROR, "tensor_info->data_c() is nullptr");
   auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   std::string shape_str;
   std::string shape_size_str;
@@ -58,19 +56,11 @@ STATUS GetShapeVectorFromStringTensor(const tensor::TensorPtr &tensor_info, Shap
     MS_LOG(ERROR) << "string tensor's dim size not found.";
     return RET_ERROR;
   }
-  size_t shape_size = std::atoi(shape_size_str.c_str());
-  MS_CHECK_TRUE_RET(shape_size != 0, RET_ERROR);
+  size_t shape_size = std::stoi(shape_size_str);
   for (; *offset < tensor_info->Size(); (*offset)++) {
     if (tensor_data[*offset] == ',') {
       cnt++;
-      int64_t shape = 0;
-      try {
-        shape = std::stoi(shape_str);
-      } catch (const std::exception &e) {
-        MS_LOG(ERROR) << "Get shape failed: " << e.what();
-        return RET_ERROR;
-      }
-      shape_vector->push_back(shape);
+      shape_vector->push_back(std::stoi(shape_str));
       shape_str.clear();
     } else {
       shape_str.push_back(tensor_data[*offset]);
@@ -99,7 +89,6 @@ STATUS GetDataTypeAndShape(const ParameterPtr &param_node, TypeId *data_type, Sh
     return RET_INPUT_TENSOR_ERROR;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-  MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "cast ptr failed");
   auto typePtr = abstract_tensor->element()->GetTypeTrack();
   MS_CHECK_TRUE_MSG(typePtr != nullptr, RET_ERROR, "typePtr is nullptr");
   *data_type = typePtr->type_id();
@@ -115,14 +104,12 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
                          bool train_flag, DataInfo *data_info) {
   MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
   auto valueAbstract = value_node->abstract();
-  MS_CHECK_TRUE_MSG(valueAbstract != nullptr, RET_ERROR, "valueAbstract is nullptr");
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(valueAbstract);
   if (abstract_tensor == nullptr || abstract_tensor->element() == nullptr) {
     MS_LOG(ERROR) << "abstract_tensor or abstract_tensor->element() is nullptr";
     return RET_ERROR;
   }
   auto typePtr = abstract_tensor->element()->GetTypeTrack();
-  MS_CHECK_TRUE_MSG(typePtr != nullptr, RET_ERROR, "typePtr is nullptr");
   data_info->data_type_ = typePtr->type_id();
   auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
@@ -133,7 +120,6 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   auto value = value_node->value();
   MS_CHECK_TRUE_MSG(value != nullptr, RET_ERROR, "value is nullptr");
   auto data = value->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is invalid");
   data_info->data_.resize(data->Size());
   if (data_info->format_ != mindspore::NHWC && data_info->format_ != mindspore::NCHW) {
     MS_LOG(ERROR) << "schema tensor format is wrong, " << data_info->format_;
@@ -172,7 +158,6 @@ int FetchFromBoolImmValue(const ValueNodePtr &value_node, const PrimitivePtr &pr
   auto value = value_node->value();
   MS_CHECK_TRUE_MSG(value != nullptr, RET_ERROR, "value is nullptr");
   auto data = value->cast<mindspore::BoolImmPtr>();
-  MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is nullptr");
   auto data_value = data->value();
   if (memcpy_s(data_info->data_.data(), sizeof(bool), &data_value, sizeof(bool)) != EOK) {
     MS_LOG(ERROR) << "memcpy_s failed";
@@ -187,7 +172,6 @@ int FetchFromNumberValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   data_info->shape_ = {1};
   data_info->data_.resize(sizeof(int));
   auto data = value_node->value()->cast<NumberPtr>();
-  MS_CHECK_TRUE_MSG(data != nullptr, RET_NULL_PTR, "cast NumberPtr failed");
   int number_type = data->number_type();
   if (TypeToTypeMap.find(number_type) != TypeToTypeMap.end()) {
     number_type = TypeToTypeMap.at(number_type);
@@ -271,13 +255,16 @@ int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::F
                                DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto param_node = cnode->input(index)->cast<ParameterPtr>();
-  MS_CHECK_TRUE_MSG(param_node != nullptr, RET_ERROR, "input node is not parameter node.");
+  if (param_node == nullptr) {
+    MS_LOG(ERROR) << "input node is not parameter node.";
+    return RET_ERROR;
+  }
+
   if (FetchFromDefaultParam(param_node, fmk_type, data_info) != RET_OK) {
     MS_LOG(ERROR) << "fetch information from default param failed.";
     return RET_ERROR;
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_MSG(prim != nullptr, RET_ERROR, "GetValueNode failed");
   if (prim->GetAttr(ops::kFormat) == nullptr && !param_node->has_default()) {
     data_info->format_ = mindspore::NHWC;
   }
@@ -301,8 +288,10 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
                            DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto value_node = cnode->input(index)->cast<ValueNodePtr>();
-  MS_CHECK_TRUE_MSG(value_node != nullptr, RET_ERROR, "input node is not value node.");
-
+  if (value_node == nullptr) {
+    MS_LOG(ERROR) << "input node is not value node.";
+    return RET_ERROR;
+  }
   auto value = value_node->value();
   int ret = RET_OK;
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -337,9 +326,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
 int SetFormatForCnode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
                       DataInfo *data_info) {
   data_info->format_ = mindspore::NHWC;
-  MS_CHECK_TRUE_MSG(cnode->input(index) != nullptr, RET_ERROR, "input is nullptr");
   auto input_node_prim = GetValueNode<PrimitivePtr>((cnode->input(index)->cast<CNodePtr>()->input(0)));
-  MS_CHECK_TRUE_MSG(input_node_prim != nullptr, RET_ERROR, "GetValueNode failed");
   if (input_node_prim->GetAttr(ops::kFormat) != nullptr) {
     auto value = input_node_prim->GetAttr(ops::kFormat);
     if (value->isa<mindspore::Int64Imm>()) {
@@ -351,11 +338,9 @@ int SetFormatForCnode(const CNodePtr &cnode, size_t index, converter::FmkType fm
     if (opt::GetTransposePerm(cnode->input(index)->cast<CNodePtr>(), &perm) != RET_OK) {
       return RET_ERROR;
     }
-    if (perm.size() < kNumTransposePermSize) {
+    if (perm.size() < 4) {
       return RET_OK;
     }
-    // NHWC to NCHW: perm is {0, 3, 1, 2}
-    // NCHW to NHWC: perm is {0, 2, 3, 1}
     if (perm[0] == 0 && perm[1] == 3 && perm[2] == 1 && perm[3] == 2 &&
         (data_info->format_ == NHWC || data_info->format_ == KHWC)) {
       data_info->format_ = NCHW;
@@ -379,7 +364,6 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
     return RET_ERROR;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
-  MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "cast ptr failed");
   auto type_ptr = abstract_tensor->element()->GetTypeTrack();
   MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
   if (!utils::isa<abstract::ShapePtr>(abstract_tensor->BuildShape())) {
@@ -403,7 +387,6 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
       return RET_ERROR;
     }
     auto tensor_value = tensor_info->cast<tensor::TensorPtr>();
-    MS_CHECK_TRUE_MSG(tensor_value != nullptr, RET_ERROR, "cast ptr failed");
     if (tensor_value->Size() >= kTensorListMinSize) {
       data_info->data_.resize(tensor_value->Size());
       if (memcpy_s(data_info->data_.data(), tensor_value->Size(), tensor_value->data_c(), tensor_value->Size()) !=
@@ -416,8 +399,7 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
   return RET_OK;
 }
 
-int RemoveIfDepend(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
+void RemoveIfDepend(const CNodePtr &cnode) {
   bool has_depend = false;
   std::vector<AnfNodePtr> inputs;
   inputs.clear();
@@ -425,21 +407,21 @@ int RemoveIfDepend(const CNodePtr &cnode) {
   inputs.emplace_back(cnode->input(0));
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     AnfNodePtr inputNode = cnode->input(i);
-    MS_CHECK_TRUE_MSG(inputNode != nullptr, RET_NULL_PTR, "inputNode is nullptr");
     if (!inputNode->isa<CNode>()) {
       inputs.emplace_back(cnode->input(i));
       continue;
     }
     auto depend_node = utils::cast<CNodePtr>(inputNode);
-    MS_CHECK_TRUE_MSG(depend_node != nullptr, RET_NULL_PTR, "depend_node is nullptr");
     auto value_node = depend_node->input(0)->cast<ValueNodePtr>();
-    MS_CHECK_TRUE_MSG(value_node != nullptr, RET_NULL_PTR, "value node is invalid.");
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
     if (value_node->value() != nullptr && opt::CheckPrimitiveType(depend_node, prim::kPrimDepend)) {
       has_depend = true;
       bool mask_out = (depend_node->inputs().size() == opt::kInputSizeThree);
       for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
         AnfNodePtr depend_input_node = depend_node->input(j);
-        MS_CHECK_TRUE_MSG(depend_input_node != nullptr, RET_NULL_PTR, "depend_input_node is nullptr");
         if (depend_input_node->isa<CNode>()) {
           inputs.emplace_back(depend_input_node);
           if (mask_out) {
@@ -454,11 +436,9 @@ int RemoveIfDepend(const CNodePtr &cnode) {
   if (has_depend) {
     cnode->set_inputs(inputs);
   }
-  return RET_OK;
 }
 
-int RemoveIfMakeTuple(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
+void RemoveIfMakeTuple(const CNodePtr &cnode) {
   bool has_make_tuple = false;
   std::vector<AnfNodePtr> inputs;
   inputs.clear();
@@ -466,15 +446,16 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
   inputs.emplace_back(cnode->input(0));
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     AnfNodePtr input_node = cnode->input(i);
-    MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "input_node is nullptr");
     if (!input_node->isa<CNode>()) {
       inputs.emplace_back(cnode->input(i));
       continue;
     }
     auto make_tuple_node = utils::cast<CNodePtr>(input_node);
-    MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, RET_NULL_PTR, "make_tuple_node is nullptr");
     auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
-    MS_CHECK_TRUE_MSG(value_node != nullptr, RET_NULL_PTR, "value node is invalid.");
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
     if (value_node->value() != nullptr && (opt::CheckPrimitiveType(make_tuple_node, prim::kPrimMakeTuple) ||
                                            opt::CheckPrimitiveType(make_tuple_node, opt::kPrimMakeTupleV2))) {
       has_make_tuple = true;
@@ -488,7 +469,6 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
   if (has_make_tuple) {
     cnode->set_inputs(inputs);
   }
-  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore

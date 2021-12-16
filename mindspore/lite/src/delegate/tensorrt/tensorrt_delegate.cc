@@ -36,7 +36,6 @@
 #include "src/delegate/tensorrt/op/slice_tensorrt.h"
 #include "src/delegate/tensorrt/op/pool_tensorrt.h"
 #include "src/delegate/tensorrt/op/pad_tensorrt.h"
-#include "src/delegate/tensorrt/op/resize_tensorrt.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -86,12 +85,9 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Eltwise, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
     {schema::PrimitiveType_MatMul, GetTensorRTOp<MatMulTensorRT>},
-    {schema::PrimitiveType_FullConnection, GetTensorRTOp<MatMulTensorRT>},
     {schema::PrimitiveType_AvgPoolFusion, GetTensorRTOp<PoolTensorRT>},
-    {schema::PrimitiveType_MaxPoolFusion, GetTensorRTOp<PoolTensorRT>},
     {schema::PrimitiveType_PadFusion, GetTensorRTOp<PadTensorRT>},
     {schema::PrimitiveType_ReduceFusion, GetTensorRTOp<ReduceTensorRT>},
-    {schema::PrimitiveType_Resize, GetTensorRTOp<ResizeTensorRT>},
     {schema::PrimitiveType_ScaleFusion, GetTensorRTOp<ScaleTensorRT>},
     {schema::PrimitiveType_StridedSlice, GetTensorRTOp<SliceTensorRT>},
     {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRT>},
@@ -100,10 +96,8 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Reshape, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Transpose, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Flatten, GetTensorRTOp<ShuffleTensorRT>},
-    {schema::PrimitiveType_Softmax, GetTensorRTOp<SoftMaxTensorRT>},
     {schema::PrimitiveType_Sqrt, GetTensorRTOp<UnaryTensorRT>},
   };
-  unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape};
   lite::SetCudaDevice(device_info_);
   if (runtime_ == nullptr) {
     runtime_ = new (std::nothrow) TensorRTRuntime();
@@ -119,17 +113,9 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
   lite::SetCudaDevice(device_info_);
   KernelIter from, end;
   std::vector<TensorRTOp *> tensorrt_ops;
+  int graph_index = 0;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
     kernel::Kernel *kernel = *iter;
-    if (support_hw_resize_) {
-      for (auto no_type : unsupport_hw_op_lists_) {
-        if (model->GetPrimitive(kernel)->value_type() == no_type) {
-          support_hw_resize_ = false;
-          MS_LOG(INFO) << "network has op don't support hw resize.";
-          continue;
-        }
-      }
-    }
     auto tensorrt_op = FindTensorRTOp(kernel, model->GetPrimitive(kernel));
     if (tensorrt_op != nullptr) {
       // If tensorrt_ops does not equal nullptr, this kernel can be supported by delegate
@@ -145,6 +131,7 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
           MS_LOG(ERROR) << "Create TensorRT Graph failed.";
           return mindspore::kLiteNullptr;
         }
+        tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
         iter = model->Replace(from, end + 1, tensorrt_subgraph);
         tensorrt_ops.clear();
       }
@@ -156,6 +143,7 @@ Status TensorRTDelegate::Build(DelegateModel *model) {
       MS_LOG(DEBUG) << "Create TensorRT Graph failed.";
       return mindspore::kLiteNullptr;
     }
+    tensorrt_subgraph->set_name("TensorRtGraph" + std::to_string(graph_index++));
     model->Replace(from, end + 1, tensorrt_subgraph);
     tensorrt_ops.clear();
   }
@@ -180,8 +168,8 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
                                                         KernelIter from, KernelIter end) {
   auto in_tensors = GraphInTensors<TensorRTOp>(ops, model, from, end);
   auto out_tensors = GraphOutTensors<TensorRTOp>(ops, model, from, end);
-  auto *tensorrt_graph = new (std::nothrow)
-    TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_, runtime_, support_hw_resize_);
+  auto *tensorrt_graph =
+    new (std::nothrow) TensorRTSubGraph(ops, in_tensors, out_tensors, context_, device_info_, runtime_);
   if (tensorrt_graph == nullptr) {
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;

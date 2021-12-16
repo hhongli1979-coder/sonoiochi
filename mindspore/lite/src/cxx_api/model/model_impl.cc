@@ -363,7 +363,7 @@ std::vector<MSTensor> ModelImpl::GetGradients() const {
     MS_LOG(ERROR) << "No optimizer parameters avelibale.";
     return empty;
   }
-  std::vector<MSTensor> res = LiteTensorsToMSTensors(params, false);
+  std::vector<MSTensor> res = LiteTensorsToMSTensors(params);
   return res;
 }
 
@@ -569,4 +569,5 @@ session::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) 
   }
   return session;
 }
+
 }  // namespace mindspore

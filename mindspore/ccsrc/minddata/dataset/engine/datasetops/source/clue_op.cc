@@ -15,13 +15,14 @@
  */
 #include "minddata/dataset/engine/datasetops/source/clue_op.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
 #include <fstream>
 #include <iomanip>
 
-#include "utils/file_utils.h"
+#include "debug/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
@@ -83,10 +84,10 @@ Status ClueOp::GetValue(const nlohmann::json &js, std::vector<std::string> key_c
 }
 
 Status ClueOp::LoadFile(const std::string &file, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
-  auto realpath = FileUtils::GetRealPath(file.data());
+  auto realpath = Common::GetRealPath(file);
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Invalid file, get real path failed, path=" << file;
-    RETURN_STATUS_UNEXPECTED("Invalid file, get real path failed, path=" + file);
+    MS_LOG(ERROR) << "Get real path failed, path=" << file;
+    RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file);
   }
 
   std::ifstream handle(realpath.value());
@@ -119,20 +120,20 @@ Status ClueOp::LoadFile(const std::string &file, int64_t start_offset, int64_t e
       RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse JSON file: " + file);
     }
     int cols_count = cols_to_keyword_.size();
-    TensorRow t_row(cols_count, nullptr);
+    TensorRow tRow(cols_count, nullptr);
     // Add file path info
     std::vector<std::string> file_path(cols_count, file);
-    t_row.setPath(file_path);
+    tRow.setPath(file_path);
     int cout = 0;
     for (auto &p : cols_to_keyword_) {
       std::shared_ptr<Tensor> tensor;
       RETURN_IF_NOT_OK(GetValue(js, p.second, &tensor));
-      t_row[cout] = std::move(tensor);
+      tRow[cout] = std::move(tensor);
       cout++;
     }
 
     rows_total++;
-    RETURN_IF_NOT_OK(jagged_rows_connector_->Add(worker_id, std::move(t_row)));
+    RETURN_IF_NOT_OK(jagged_rows_connector_->Add(worker_id, std::move(tRow)));
   }
 
   return Status::OK();
@@ -220,9 +221,7 @@ Status ClueOp::CalculateNumRowsPerShard() {
     }
     std::string file_list = ss.str();
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, CLUEDataset API can't read the data file (interface mismatch or no data found). "
-      "Check file path:" +
-      file_list);
+      "Invalid data, data file may not be suitable to read with CLUEDataset API. Check file path:" + file_list);
   }
 
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
@@ -231,7 +230,7 @@ Status ClueOp::CalculateNumRowsPerShard() {
 }
 
 int64_t CountTotalRowsPerFile(const std::string &file) {
-  auto realpath = FileUtils::GetRealPath(file.data());
+  auto realpath = Common::GetRealPath(file);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file;
     return 0;
@@ -257,7 +256,6 @@ int64_t CountTotalRowsPerFile(const std::string &file) {
 int64_t ClueOp::CountTotalRows(const std::string &file) { return CountTotalRowsPerFile(file); }
 
 Status ClueOp::CountAllFileRows(const std::vector<std::string> &files, int64_t *count) {
-  RETURN_UNEXPECTED_IF_NULL(count);
   std::shared_ptr<ClueOp> op;
   *count = 0;
   for (auto file : files) {

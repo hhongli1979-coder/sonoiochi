@@ -390,7 +390,7 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
   if (local_branch_id_ >= 0) {
     const auto &branch_arrows = output_branch_branch_arrows_[index];
     for (const auto &branch_arrow : branch_arrows) {
-      ActorDispatcher::Send(branch_arrow, &GatherActor::CollectBranchId, local_branch_id_, context);
+      Async(branch_arrow, &GatherActor::CollectBranchId, local_branch_id_, context);
     }
   }
 
@@ -407,15 +407,18 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     }
     size_t from_index = branch_inputs_pos_[index][IntToSize(result_arrow->from_output_index_)];
 
+    MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index];
     bool is_send = false;
     for (const auto &backend_node : backend_parameters_[from_index]) {
       for (size_t j = 0; j < AnfAlgo::GetOutputTensorNum(backend_node.first); ++j) {
         if (backend_node.first->kernel_info() != nullptr && AnfAlgo::OutputAddrExist(backend_node.first, j, false) &&
             AnfAlgo::GetMutableOutputAddr(backend_node.first, j, false).get() == input_device_tensors_[from_index]) {
           auto output_index = j;
-          ActorDispatcher::Send(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, output_index,
-                                result_arrow->to_input_index_, context);
+          Async(result_arrow->to_op_id_, &OutputActor::CollectOutput, backend_node.first, output_index,
+                result_arrow->to_input_index_, context);
           is_send = true;
+          MS_LOG(DEBUG) << "Switch actor:" << GetAID() << " send result addr:" << input_device_tensors_[from_index]
+                        << " succeed";
           break;
         }
       }
@@ -439,13 +442,13 @@ void SwitchActor::SendOutput(OpContext<DeviceTensor> *context) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(data);
     data->data_ = input_device_tensors_[IntToSize(data_arrow->from_output_index_)];
-    ActorDispatcher::Send(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
+    Async(data_arrow->to_op_id_, &OpActor::RunOpData, data.get(), context);
   }
 
   // 4.Send output control.
   auto source_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_branch_control_arrows_[index]) {
-    ActorDispatcher::Send(output_control, &OpActor::RunOpControl, source_aid, context);
+    Async(output_control, &OpActor::RunOpControl, source_aid, context);
   }
 }
 
@@ -456,7 +459,8 @@ void SwitchActor::EraseInput(OpContext<DeviceTensor> *const context) {
                                                     [](const auto &input_data) { return input_data.second.empty(); })) {
     auto ret = input_data_.erase(context->sequential_num_);
     if (ret == 0) {
-      MS_LOG(WARNING) << "Erase input data failed for switch actor: " << GetAID();
+      std::string error_info = "Erase input data failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   }
 
@@ -475,8 +479,7 @@ void SwitchActor::EraseInput(OpContext<DeviceTensor> *const context) {
 }
 
 void SwitchActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_,
-                        context);
+  Async(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensors_, device_context_, context);
 }
 
 void SwitchActor::FetchInputNode(const ControlNodeParserPtr &parser) {

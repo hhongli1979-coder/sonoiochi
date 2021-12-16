@@ -66,27 +66,15 @@ cl_float4 ReduceOpenCLKernel::GenC4Mask() {
   return mask;
 }
 
-bool ReduceOpenCLKernel::IsHWCReduce() {
-  return !reduce_axes_[0] && reduce_axes_[1] && reduce_axes_[2] && reduce_axes_[3];
-}
-
-bool ReduceOpenCLKernel::IsHWReduce() {
+bool IsHWReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && reduce_axes_[1] && reduce_axes_[2] && !reduce_axes_[3];
 }
 
-bool ReduceOpenCLKernel::IsWCReduce() {
+bool IsWCReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && !reduce_axes_[1] && reduce_axes_[2] && reduce_axes_[3];
 }
 
-bool ReduceOpenCLKernel::IsHReduce() {
-  return !reduce_axes_[0] && reduce_axes_[1] && !reduce_axes_[2] && !reduce_axes_[3];
-}
-
-bool ReduceOpenCLKernel::IsWReduce() {
-  return !reduce_axes_[0] && !reduce_axes_[1] && reduce_axes_[2] && !reduce_axes_[3];
-}
-
-bool ReduceOpenCLKernel::IsCReduce() {
+bool IsCReduce(const bool *reduce_axes_) {
   return !reduce_axes_[0] && !reduce_axes_[1] && !reduce_axes_[2] && reduce_axes_[3];
 }
 
@@ -95,26 +83,8 @@ int ReduceOpenCLKernel::SetAxes() {
   // get num_axes
   int num_axes = 0;
   auto *axes_tensor = in_tensors_.at(1);
-
-  if (axes_tensor->shape().size() == 0) {
-    CHECK_NULL_RETURN(axes_tensor->data());
-    auto reduction_indices = reinterpret_cast<int *>(axes_tensor->data())[0];
-
-    if (reduction_indices == -1) {
-      reduce_axes_[1] = true;
-      reduce_axes_[2] = true;
-      reduce_axes_[3] = true;
-    } else if (reduction_indices == 1 || reduction_indices == 2 || reduction_indices == 3) {
-      reduce_axes_[reduction_indices] = true;
-    } else {
-      MS_LOG(ERROR) << "in Reduce: axes tensor's reduction_indices should be -1, 1, 2, 3";
-      return RET_ERROR;
-    }
-    return RET_OK;
-  }
-
   if (axes_tensor->shape().size() != 1) {
-    MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 0 or 1.";
+    MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 1.";
     return RET_ERROR;
   } else {
     num_axes = axes_tensor->shape().front();
@@ -124,9 +94,9 @@ int ReduceOpenCLKernel::SetAxes() {
     return RET_ERROR;
   }
   // copy axes from tensor to private var
-  CHECK_NULL_RETURN(axes_tensor->data());
+  CHECK_NULL_RETURN(axes_tensor->data_c());
   for (int i = 0; i < std::min(num_axes, MAX_SHAPE_SIZE); ++i) {
-    axes_[i] = reinterpret_cast<int *>(axes_tensor->data())[i];
+    axes_[i] = reinterpret_cast<int *>(axes_tensor->data_c())[i];
   }
   if (num_axes > 2 || num_axes < 1) {
     MS_LOG(ERROR) << "Unsupported reduce num axes " << num_axes;
@@ -156,33 +126,35 @@ int ReduceOpenCLKernel::SetAxes() {
 
 int ReduceOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_2 || out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
   auto input = in_tensors_.at(0);
   CHECK_NULL_RETURN(input);
   if (input->shape()[0] > DIMENSION_1D) {
-    MS_LOG(WARNING) << "reduce op only support n = 1";
+    MS_LOG(ERROR) << "reduce op only support n = 1";
     return RET_PARAM_INVALID;
   }
   inShape = GpuTensorInfo(in_tensors_[0]);
   auto reduce_param = reinterpret_cast<ReduceParameter *>(op_parameter_);
   CHECK_NULL_RETURN(reduce_param);
   if (GetReduceTypeStr(reduce_param->mode_).empty()) {
-    MS_LOG(WARNING) << "not supported reduce type:" << reduce_param->mode_;
+    MS_LOG(ERROR) << "not supported reduce type:" << reduce_param->mode_;
     return RET_PARAM_INVALID;
   }
   auto ret = SetAxes();
   if (ret != RET_OK) {
     return ret;
   }
-
-  if (!IsHWReduce() && !IsWCReduce() && !IsHReduce() && !IsWReduce() && !IsCReduce() && !IsHWCReduce()) {
-    MS_LOG(WARNING) << "Unsupported reduce axes";
+  hw_reduce_ = IsHWReduce(reduce_axes_);
+  wc_reduce_ = IsWCReduce(reduce_axes_);
+  c_reduce_ = IsCReduce(reduce_axes_);
+  if (!hw_reduce_ && !wc_reduce_ && !c_reduce_) {
+    MS_LOG(ERROR) << "Unsupported reduce axes";
     return RET_PARAM_INVALID;
   }
-  if ((IsCReduce() || IsWCReduce() || IsWReduce()) && !reduce_param->keep_dims_) {
-    MS_LOG(WARNING) << "reduce axis (2,3) should keep dims";
+  if ((c_reduce_ || wc_reduce_) && !reduce_param->keep_dims_) {
+    MS_LOG(ERROR) << "reduce axis (2,3) should keep dims";
     return RET_PARAM_INVALID;
   }
   return RET_OK;
@@ -197,26 +169,19 @@ int ReduceOpenCLKernel::Prepare() {
   std::string kernel_name;
   use_local_ = false;
   kernel_name = "Global";
-  if (IsWCReduce() && (inShape.W >= LOCAL_CACHE_THREAD || inShape.C >= LOCAL_CACHE_THREAD)) {
+  if (wc_reduce_ && (inShape.W >= LOCAL_CACHE_THREAD || inShape.C >= LOCAL_CACHE_THREAD)) {
     use_local_ = true;
     kernel_name = "Local";
   }
-  if (IsHWReduce() && (inShape.W >= LOCAL_CACHE_THREAD || inShape.H >= LOCAL_CACHE_THREAD)) {
+  if (hw_reduce_ && (inShape.W >= LOCAL_CACHE_THREAD || inShape.H >= LOCAL_CACHE_THREAD)) {
     use_local_ = true;
     kernel_name = "Local";
   }
-
-  if (IsHWCReduce()) {
-    kernel_name += "HWC";
-  } else if (IsWCReduce()) {
+  if (wc_reduce_) {
     kernel_name += "WC";
-  } else if (IsHWReduce()) {
+  } else if (hw_reduce_) {
     kernel_name += "HW";
-  } else if (IsHReduce()) {
-    kernel_name += "H";
-  } else if (IsWReduce()) {
-    kernel_name += "W";
-  } else if (IsCReduce()) {
+  } else if (c_reduce_) {
     kernel_name += "C";
   }
   kernel_name += GetReduceTypeStr(reduce_param->mode_);
@@ -252,7 +217,7 @@ int ReduceOpenCLKernel::SetConstArgs() {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (IsWCReduce() || IsCReduce()) {
+  if (wc_reduce_ || c_reduce_) {
     if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, GenC4Mask()) != CL_SUCCESS) {
       MS_LOG(ERROR) << "SetKernelArg failed.";
       return RET_ERROR;
@@ -269,22 +234,13 @@ void ReduceOpenCLKernel::SetGlobalLocal() {
   if (use_local_) {
     local_size_ = {1, LOCAL_CACHE_THREAD, LOCAL_CACHE_THREAD};
   }
-  if (IsHWCReduce()) {
-    global_size_ = {1, 1, 1};
-  } else if (IsHWReduce()) {
+  if (hw_reduce_) {
     global_size_ = {static_cast<size_t>(c4), 1, 1};
-  } else if (IsWCReduce()) {
+  } else if (wc_reduce_) {
     global_size_ = {static_cast<size_t>(h), 1, 1};
-  } else if (IsHReduce()) {
-    global_size_ = {static_cast<size_t>(w), static_cast<size_t>(c4)};
-  } else if (IsWReduce()) {
-    global_size_ = {static_cast<size_t>(h), static_cast<size_t>(c4)};
-  } else if (IsCReduce() && !use_local_) {
+  } else if (c_reduce_ && !use_local_) {
     global_size_ = {static_cast<size_t>(h), static_cast<size_t>(w)};
-  } else {
-    global_size_ = {1, 1, 1};
   }
-
   AlignGlobalLocal(global_size_, local_size_);
 }
 
@@ -298,11 +254,11 @@ int ReduceOpenCLKernel::Tune() {
 int ReduceOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_idx = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }

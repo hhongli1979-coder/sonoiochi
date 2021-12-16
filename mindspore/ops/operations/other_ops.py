@@ -24,7 +24,6 @@ from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 from .._register_for_op import PyFuncRegistry
 
-
 class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
@@ -381,7 +380,7 @@ class IOU(PrimitiveWithInfer):
     def __init__(self, mode='iou'):
         """Initialize IOU."""
         if mode not in {'iou', 'iof'}:
-            raise KeyError(f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
+            raise KeyError("Mode only support 'iou' or 'iof'.")
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
     def infer_shape(self, anchor_boxes, gt_boxes):
@@ -524,25 +523,10 @@ class CheckBprop(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `input_y` is not a Tensor.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.op = ops.CheckBprop()
-        ...     def construct(self, x, y):
-        ...         return self.op(x, y)
-        ...
-        >>> net = Net()
         >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> output = net(input_x, input_y)
-        >>> print(output)
-        (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 2.00000000e+00,  2.00000000e+00],
-         [ 2.00000000e+00,  2.00000000e+00]]),)
+        >>> out = ops.CheckBprop()(input_x, input_y)
     """
 
     @prim_attr_register
@@ -555,8 +539,8 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if len(xshapes) < len(yshapes):
-            raise ValueError(f"For '{tips}', the size of 'input_x.shape' should not be less than {len(yshapes)}, "
-                             f"but got {len(xshapes)}.")
+            raise ValueError(f"{tips}, the size of output should be {len(yshapes)},"
+                             f" but got {len(xshapes)}.")
         checking_range = len(yshapes)
         for i in range(checking_range):
             xshape = xshapes[i]
@@ -564,8 +548,8 @@ class CheckBprop(PrimitiveWithInfer):
             if not xshape or not yshape:
                 continue
             if xshape != yshape:
-                raise ValueError(f"For '{tips}', the shape of 'input_x' in {i}th index should be {yshape},"
-                                 f" but got 'input_x[i]': {xshape}.")
+                raise ValueError(f"{tips}, the shape of {i}th output should be {yshape},"
+                                 f" but got {xshape}.")
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
@@ -573,7 +557,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if len(xdtypes) < len(ydtypes):
-            raise ValueError(f"For '{tips}', the size of 'input_x.dtype' should not be less than {len(ydtypes)},"
+            raise ValueError(f"{tips}, the size of output should be {len(ydtypes)},"
                              f" but got {len(xdtypes)}.")
         checking_range = len(ydtypes)
         for i in range(checking_range):
@@ -583,11 +567,11 @@ class CheckBprop(PrimitiveWithInfer):
                 continue
             if isinstance(ydtype, mstype.function_type):
                 if not isinstance(xdtype, mstype.env_type_type):
-                    raise TypeError(f"For '{tips}', the dtype of 'input_x' in {i}th index should be "
-                                    f"{mstype.env_type_type}, but got {xdtype}.")
+                    raise TypeError(f"{tips}, the dtype of {i}th output should be {mstype.env_type_type},"
+                                    f" but got {xdtype}.")
                 continue
             if xdtype != ydtype:
-                raise TypeError(f"For '{tips}', the dtype of 'input_x' in {i}th index should be {ydtype},"
+                raise TypeError(f"{tips}, the dtype of {i}th output should be {ydtype},"
                                 f" but got {xdtype}.")
         return xdtypes
 
@@ -894,11 +878,8 @@ class identity(Primitive):
         return x
 
 pyfunc_register = PyFuncRegistry()
-
-
 def get_pyfunc(fn_id):
     return pyfunc_register.get(fn_id)
-
 
 class PyFunc(PrimitiveWithInfer):
     r"""

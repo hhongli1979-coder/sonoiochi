@@ -31,13 +31,11 @@ class BiasAdd : public OpExpander {
     support_format->AddFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
     support_format->AddFormat({kOpFormat_NCHW, kOpFormat_DEFAULT});
     support_format->AddFormat({kOpFormat_NHWC, kOpFormat_DEFAULT});
-    (void)validators_.emplace_back(std::move(support_format));
+    validators_.emplace_back(std::move(support_format));
     auto attrs = std::initializer_list<std::string>{"format"};
-    (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
+    validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~BiasAdd() = default;
-
- protected:
   NodePtrList Expand() override {
     const auto &inputs = gb.Get()->inputs();
     auto input_x = inputs[0];

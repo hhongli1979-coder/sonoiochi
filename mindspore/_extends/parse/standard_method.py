@@ -853,7 +853,6 @@ def take(x, indices, axis=None, mode='clip'):
         axis (int, optional): The axis over which to select values. By default,
             the flattened input array is used.
         mode (‘raise’, ‘wrap’, ‘clip’, optional):
-
             - edge: Pads with the edge values of `arr`.
             - raise: Raises an error;
             - wrap: Wraps around;
@@ -1604,21 +1603,20 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
-    raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
+    raise ValueError("The truth value of an array with several elements is ambiguous.")
 
 
 @constexpr
 def const_tensor_to_bool(x):
     """convert bool tensor to bool condition"""
     if x is None:
-        raise ValueError("Only tensor which shape is () or (1,) can be converted to bool, but got None")
+        raise ValueError("Only constant tensor bool can be converted to bool")
     x = x.asnumpy()
     if x.shape == ():
         return bool(x)
     if x.shape == (1,):
         return bool(x[0])
-    raise ValueError(
-        f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {x.shape}")
+    raise ValueError("The truth value of an array with several elements is ambiguous.")
 
 
 @constexpr

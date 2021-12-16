@@ -43,7 +43,7 @@ class Scheduler {
             std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
             const std::vector<Tensor *> &output_tensors, bool is_train_session,
             std::map<std::string, TypeId> *executions, std::shared_ptr<Delegate> delegate = nullptr,
-            int delegate_device_type = -1)
+            DeviceType delegate_device_type = DT_CPU)
       : context_(ctx),
         ms_context_(ms_ctx),
         src_model_(src_model),
@@ -81,8 +81,7 @@ class Scheduler {
 
 #ifdef GPU_OPENCL
   int FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                    OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel,
-                    TypeId prefer_data_type);
+                    OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
 #endif
   int FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                          const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel);
@@ -99,6 +98,8 @@ class Scheduler {
   int ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                 std::vector<lite::Tensor *> *in_tensors, std::vector<lite::Tensor *> *out_tensors,
                                 TypeId prefer_data_type = kTypeUnknown);
+  // find in_kernels_ and out_kernels of kernel, sub_graph and nodes_ in sub_graph
+  static void FindAllInoutKernels(const std::vector<kernel::LiteKernel *> &kernels);
   // vector<LiteKernel/SubGraphKernel> --> vector<SubGraphKernel>
   int ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel, std::vector<kernel::LiteKernel *> *dst_kernel,
                          std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
@@ -148,7 +149,7 @@ class Scheduler {
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::map<kernel::Kernel *, const schema::Primitive *> primitives_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
-  int delegate_device_type_ = -1;
+  DeviceType delegate_device_type_;
   std::deque<int> subgraphs_to_schedule_{};
   std::unordered_map<size_t, kernel::LiteKernel *> subgraph_index_subgraph_kernel_map_{};
 #ifndef CONTROLFLOW_TENSORLIST_CLIP

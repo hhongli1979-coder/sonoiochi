@@ -29,8 +29,7 @@ namespace mindspore {
 std::mutex g_impl_init_lock;
 
 Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,
-                    const std::shared_ptr<Context> &model_context, const Key &dec_key,
-                    const std::vector<char> &dec_mode) {
+                    const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::string &dec_mode) {
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
@@ -47,9 +46,8 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   return kSuccess;
 }
 
-Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
-                    const std::shared_ptr<Context> &model_context, const Key &dec_key,
-                    const std::vector<char> &dec_mode) {
+Status Model::Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
+                    const Key &dec_key, const std::string &dec_mode) {
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
@@ -59,7 +57,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     }
   }
 
-  Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
+  Status ret = impl_->Build(model_path, model_type, model_context);
   if (ret != kSuccess) {
     return ret;
   }
@@ -109,22 +107,6 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
     return kLiteNullptr;
   }
   return impl_->Predict(inputs, outputs, before, after);
-}
-
-Status Model::PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
-                                    const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return kLiteNotSupport;
-}
-
-Status Model::Preprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return kLiteNotSupport;
-}
-
-bool Model::HasPreprocess() {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return false;
 }
 
 Model::Model() : impl_(nullptr) {}
@@ -188,23 +170,23 @@ std::vector<MSTensor> Model::GetOutputsByNodeName(const std::vector<char> &node_
   return impl_->GetOutputsByNodeName(CharToString(node_name));
 }
 
-Status Model::LoadConfig(const std::vector<char> &config_path) {
+Status Model::LoadConfig(const std::string &config_path) {
   std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
   if (impl_ != nullptr) {
     MS_LOG(ERROR) << "impl_ illegal in LoadConfig.";
-    return Status(kLiteFileError, "Illegal operation.");
+    return kLiteFileError;
   }
 
   impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Model implement is null.";
-    return Status(kLiteFileError, "Fail to load config file.");
+    return kLiteFileError;
   }
 
-  auto ret = impl_->LoadConfig(CharToString(config_path));
+  auto ret = impl_->LoadConfig(config_path);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "impl_ LoadConfig failed,";
-    return Status(kLiteFileError, "Invalid config file.");
+    return kLiteFileError;
   }
   return kSuccess;
 }

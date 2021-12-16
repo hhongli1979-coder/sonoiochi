@@ -37,12 +37,10 @@ int SliceInt8CPUKernel::Init() {
   CHECK_NULL_RETURN(param_);
 
   auto in_quant_args = input->quant_params();
-  CHECK_LESS_RETURN(in_quant_args.size(), 1);
   param_->quant_arg_.in_args_.scale_ = in_quant_args.front().scale;
   param_->quant_arg_.in_args_.zp_ = in_quant_args.front().zeroPoint;
 
   auto out_quant_args = output->quant_params();
-  CHECK_LESS_RETURN(out_quant_args.size(), 1);
   param_->quant_arg_.out_args_.scale_ = out_quant_args.front().scale;
   param_->quant_arg_.out_args_.zp_ = out_quant_args.front().zeroPoint;
 
@@ -60,9 +58,9 @@ int SliceInt8CPUKernel::Init() {
 }
 
 int SliceInt8CPUKernel::DoSlice(int task_id) {
-  const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_.at(0)->data());
+  const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(input_data);
-  int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data());
+  int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_.at(0)->data_c());
   CHECK_NULL_RETURN(output_data);
 
   auto ret = SliceInt8(input_data, output_data, param_, task_id);
@@ -85,6 +83,7 @@ int SliceInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 int SliceInt8CPUKernel::Run() {
   // param_ shape info has already been extended to 8d
   auto ret = ParallelLaunch(this->ms_context_, SliceInt8Run, this, op_parameter_->thread_num_);
+
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SliceInt8Run error, error_code[" << ret << "]";
   }

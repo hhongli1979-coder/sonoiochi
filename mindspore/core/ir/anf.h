@@ -107,9 +107,7 @@ class MS_CORE_API AnfNode : public Base {
         hash_(std::hash<const AnfNode *>()),
         kernel_info_(nullptr),
         stage_(-1),
-        need_grad_(false),
-        interpret_(false),
-        interpreted_node_(nullptr) {
+        need_grad_(false) {
     scope_ = ScopeManager::GetInstance().GetCurrentScope();
   }
 
@@ -206,12 +204,6 @@ class MS_CORE_API AnfNode : public Base {
   bool grad() { return need_grad_; }
   void set_grad(const bool &need_grad) { need_grad_ = need_grad; }
 
-  bool interpret() { return interpret_; }
-  void set_interpret(const bool &interpret) { interpret_ = interpret; }
-
-  AnfNodePtr interpreted_node() { return interpreted_node_; }
-  void set_interpreted_node(const AnfNodePtr &node) { interpreted_node_ = node; }
-
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -228,8 +220,6 @@ class MS_CORE_API AnfNode : public Base {
   UserData user_data_;
   int64_t stage_;
   bool need_grad_;
-  bool interpret_;
-  AnfNodePtr interpreted_node_;
 };
 
 // CNode represents the complex node with a set of arguments.
@@ -435,24 +425,10 @@ class MS_CORE_API Parameter : public ANode {
   void set_has_dynamic_shape(bool flag) { has_dynamic_shape_ = flag; }
   bool has_dynamic_shape() const { return has_dynamic_shape_; }
 
-  void set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
-
-  int64_t fracz_group() { return format_attrs_.fracz_group; }
-
-  void set_input_size(int64_t input_size) { format_attrs_.input_size = input_size; }
-
-  int64_t input_size() { return format_attrs_.input_size; }
-
-  void set_hidden_size(int64_t hidden_size) { format_attrs_.hidden_size = hidden_size; }
-
-  int64_t hidden_size() { return format_attrs_.hidden_size; }
+  void set_fracz_group(int64_t fracz_group) { fracz_group_ = fracz_group; }
+  int64_t fracz_group() { return fracz_group_; }
 
  private:
-  struct FormatAttr {
-    int64_t fracz_group = 1;
-    int64_t input_size = 0;
-    int64_t hidden_size = 0;
-  };
   std::string name_;
   bool has_default_;
   std::set<uint32_t> not_used_in_graphs_;
@@ -460,8 +436,8 @@ class MS_CORE_API Parameter : public ANode {
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
-  // some attrs used in special format
-  FormatAttr format_attrs_;
+  // groups attr in FracZ format
+  int64_t fracz_group_ = 1;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 
@@ -591,7 +567,7 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullpt
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value
-MS_CORE_API bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
+bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);

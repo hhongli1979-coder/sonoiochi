@@ -34,7 +34,6 @@
 #include "src/common/graph_util.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -57,11 +56,11 @@ std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &graphT, const sche
 std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const size_t &nodeIdx, int outputIndexIdx = -1);
 
 std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const schema::CNodeT &node,
-                                     int output_index_idx = -1);
+                                     int outputIndexIdx = -1);
 
 std::vector<size_t> GetLinkedPreIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx);
 
-std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensor_idx);
+std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx);
 
 void ReplaceOutput(const uint32_t &old_index, const uint32_t &new_index, schema::MetaGraphT *graphT);
 
@@ -169,7 +168,6 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   auto &quant_params = tensor->quantParams;
   auto elem_cnt = quant_data.size();
   auto channel_cnt = quant_params.size();
-  MS_CHECK_TRUE_MSG(channel_cnt != 0, false, "div zero.");
   auto elem_perchannel = elem_cnt / channel_cnt;
 
   std::vector<bool> bits(pack_sparsity_size_in_byte * 8);
@@ -194,13 +192,13 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   }
   // nz values indexing && get coor
   std::vector<size_t> coors(nz_cnt);
-  size_t coors_index = 0;
-  size_t prev_index = -1;
-  for (size_t di = 0; di < elem_cnt; di++) {
+  int coors_index = 0;
+  int prev_index = -1;
+  for (int di = 0; (unsigned int)di < elem_cnt; di++) {
     auto cur_channel = di / elem_perchannel;
     auto zp = quant_params[cur_channel]->zeroPoint;
     auto nz_value = quant_data[di];
-    if (nz_value != zp || (di - prev_index) >= (size_t)(1 << coor_best_bit)) {
+    if (nz_value != zp || (di - prev_index) >= (1 << coor_best_bit)) {
       MS_ASSERT(coors_index < nz_cnt);
       coors[coors_index++] = di - prev_index - 1;
       prev_index = di;
@@ -241,13 +239,13 @@ size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
   for (int bit = 2; bit <= 10; bit++) {
     // search
     size_t nn_cnt = 0;
-    size_t prev_index = -1;
+    int prev_index = -1;
     auto channel_cnt = quant_params.size();
     auto elem_perchannel = elem_cnt / channel_cnt;
-    for (size_t i = 0; i < elem_cnt; i++) {
+    for (int i = 0; (unsigned int)i < elem_cnt; i++) {
       auto cur_channel = i / elem_perchannel;
       auto zp = quant_params[cur_channel]->zeroPoint;
-      if (quant_data[i] != zp || (i - prev_index) >= (size_t)(1 << bit)) {
+      if (quant_data[i] != zp || (i - prev_index) >= (1 << bit)) {
         nn_cnt++;
         prev_index = i;
       }
@@ -271,7 +269,7 @@ bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   auto dims = tensor->dims;
   size_t elem_cnt_by_dims = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<>());
   if (elem_cnt != elem_cnt_by_dims) {
-    MS_LOG(ERROR) << "elem_cnt: " << elem_cnt << " not equal elem_cnt_by_dims: " << elem_cnt_by_dims;
+    MS_LOG(ERROR) << "elem_cnt: " << elem_cnt << " not equal: " << elem_cnt_by_dims;
     return false;
   }
 
