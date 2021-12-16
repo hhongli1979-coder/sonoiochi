@@ -938,6 +938,7 @@ class StridedSliceNet(nn.Cell):
         out_3 = self.strided_slice_3(x, self.begins, self.ends, self.strides) + self.const_3
         return out_0, out_1, out_2, out_3
 
+
 @pytest.mark.skip(reason='0 in shape is not support')
 def test_strided_slice_const():
     class StridedSLiceConstNet(nn.Cell):
@@ -1404,6 +1405,10 @@ test_case_math_ops = [
     ('Embedding_2', {
         'block': Embedding(vocab_size=10, embedding_size=3, padding_idx=2),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
+        'skip': ['backward']}),
+    ('Embedding_3', {
+        'block': Embedding(vocab_size=10, embedding_size=(4, 4), padding_idx=2),
+        'desc_inputs': [Tensor(np.random.randint(6, size=(4, 4)))],
         'skip': ['backward']}),
     ('EmbeddingLookup_1', {
         'block': EmbeddingLookup(vocab_size=10, embedding_size=3),
