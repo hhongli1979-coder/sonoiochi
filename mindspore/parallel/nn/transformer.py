@@ -989,7 +989,7 @@ class MultiHeadAttention(Cell):
         output = self.projection(attention)
         output = self.dropout(output)
         output = F.reshape(output, ori_shape)
-        return output, layer_present
+        return output
 
     def _check_inputs(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
                       value_past=None, batch_valid_length=None):
@@ -1367,7 +1367,7 @@ class TransformerEncoderLayer(Cell):
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
 
-        attention, layer_present = self.attention(input_x, input_x, input_x, input_mask,
+        attention = self.attention(input_x, input_x, input_x, input_mask,
                                                   self.key_past, self.value_past, batch_valid_length)
         # For post-layernorm the inputs for residual path are output of self-attention and output of layernorm
         if self.post_layernorm_residual:
@@ -1383,22 +1383,6 @@ class TransformerEncoderLayer(Cell):
             mlp_logit, aux_loss = self.output(output_x)
         else:
             mlp_logit = self.output(output_x)
-
-        value_update = None
-        key_update = None
-        if self.use_past:
-            # current key and value
-            key_present, value_present = layer_present
-            # update key and value calculated this step
-            key_update = self.assign(self.key_past, key_present)
-            value_update = self.assign(self.value_past, value_present)
-            # add dependency for desired execution order
-            key_update = F.depend(key_update, key_reset)
-            value_update = F.depend(value_update, value_reset)
-
-        # add dependency for desired execution order
-        mlp_logit = F.depend(mlp_logit, value_update)
-        mlp_logit = F.depend(mlp_logit, key_update)
 
         # if shape is 3d, we reshape the inputs of the add
         if len(x_shape) == 3:
@@ -1418,8 +1402,8 @@ class TransformerEncoderLayer(Cell):
             output = F.reshape(output, x_shape)
 
         if self.use_moe is True:
-            return output, layer_present, aux_loss
-        return output, layer_present
+            return output, aux_loss
+        return output
 
     def _check_input(self, x, input_mask, init_reset, batch_valid_length):
         r"""Check inputs"""
@@ -2057,13 +2041,12 @@ class TransformerEncoder(Cell):
             return hidden_states, present_layer, accum_loss
 
         for i in range(self.num_layers):
-            hidden_states, present = self.blocks[i](hidden_states,
+            hidden_states = self.blocks[i](hidden_states,
                                                     attention_mask,
                                                     init_reset,
                                                     batch_valid_length)
-            present_layer = present_layer + (present,)
 
-        return hidden_states, present_layer
+        return hidden_states
 
 
 class TransformerDecoder(Cell):
