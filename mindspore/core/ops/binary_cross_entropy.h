@@ -30,10 +30,10 @@ namespace ops {
 constexpr auto kNameBinaryCrossEntropy = "BinaryCrossEntropy";
 /// \brief Computes the binary cross entropy between the logits and the labels.
 /// Refer to Python API @ref mindspore.ops.BinaryCrossEntropy for more details.
-class MS_CORE_API BinaryCrossEntropy : public PrimitiveC {
+class BinaryCrossEntropy : public PrimitiveC {
  public:
   /// \brief Constructor.
-  BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) {}
+  BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) { InitIOName({"x", "y", "weight"}, {"output"}); }
   /// \brief Destructor.
   ~BinaryCrossEntropy() = default;
   MS_DECLARE_PARENT(BinaryCrossEntropy, PrimitiveC);
@@ -48,6 +48,8 @@ class MS_CORE_API BinaryCrossEntropy : public PrimitiveC {
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
+
+using PrimBinaryCrossEntropy = std::shared_ptr<BinaryCrossEntropy>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_H_
