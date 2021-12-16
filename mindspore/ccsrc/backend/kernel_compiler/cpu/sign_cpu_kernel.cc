@@ -73,22 +73,17 @@ bool SignCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     SIGN_COMPUTE_CASE(kNumberTypeFloat64, double, inputs, outputs)
     SIGN_COMPUTE_CASE(kNumberTypeInt32, int32_t, inputs, outputs)
     SIGN_COMPUTE_CASE(kNumberTypeInt64, int64_t, inputs, outputs)
-    SIGN_COMPUTE_CASE2(kNumberTypeComplex64, std::complex<float>, inputs,
-                       outputs)
-    SIGN_COMPUTE_CASE2(kNumberTypeComplex128, std::complex<double>, inputs,
-                       outputs)
+    SIGN_COMPUTE_CASE2(kNumberTypeComplex64, std::complex<float>, inputs, outputs)
+    SIGN_COMPUTE_CASE2(kNumberTypeComplex128, std::complex<double>, inputs, outputs)
     default:
-      MS_LOG(EXCEPTION) << "Sign kernel data type ["
-                        << TypeIdToType(data_type)->ToString()
-                        << "] not support.";
+      MS_LOG(EXCEPTION) << "Sign kernel data type [" << TypeIdToType(data_type)->ToString() << "] not support.";
   }
   return false;
 }
 
 template <typename T>
-bool SignCPUKernel::SignCompute(
-    const std::vector<kernel::AddressPtr> &inputs,
-    const std::vector<kernel::AddressPtr> &outputs) {
+bool SignCPUKernel::SignCompute(const std::vector<kernel::AddressPtr> &inputs,
+                                const std::vector<kernel::AddressPtr> &outputs) {
   auto input_x = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_y = reinterpret_cast<T *>(outputs[0]->addr);
   int64_t data_num = tensor_size_;
@@ -121,9 +116,8 @@ bool SignCPUKernel::SignCompute(
 }
 
 template <typename T>
-bool SignCPUKernel::SignComputeComplex(
-    const std::vector<kernel::AddressPtr> &inputs,
-    const std::vector<kernel::AddressPtr> &outputs) {
+bool SignCPUKernel::SignComputeComplex(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   auto input_x = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_y = reinterpret_cast<T *>(outputs[0]->addr);
   int64_t data_num = tensor_size_;
@@ -140,8 +134,7 @@ bool SignCPUKernel::SignComputeComplex(
     auto shard_sign = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         if (*(input_x + i) != static_cast<T>(0)) {
-          *(output_y + i) =
-              (*(input_x + i) / Eigen::numext::abs(*(input_x + i)));
+          *(output_y + i) = (*(input_x + i) / Eigen::numext::abs(*(input_x + i)));
         } else {
           *(output_y + i) = static_cast<T>(0);
         }
