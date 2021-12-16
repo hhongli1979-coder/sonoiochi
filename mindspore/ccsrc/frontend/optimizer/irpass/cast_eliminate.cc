@@ -35,6 +35,27 @@ AnfNodePtr TransThroughDepend(const AnfNodePtr &node) {
 
 bool IsValueNode(const AnfNodePtr &node) { return IsVNode(TransThroughDepend(node)); }
 
+TypeId GetSourceTypeId(const AnfNodePtr &source_node) {
+  MS_EXCEPTION_IF_NULL(source_node);
+  auto src_type = source_node->Type();
+  if (src_type == nullptr || !src_type->isa<TensorType>()) {
+    return kTypeUnknown;
+  }
+  src_type = src_type->cast<TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(src_type);
+  return src_type->type_id();
+}
+
+TypeId GetTargetTypeId(const AnfNodePtr &target_node) {
+  MS_EXCEPTION_IF_NULL(target_node);
+  auto tgt_type = GetValueNode<TypePtr>(target_node);
+  MS_EXCEPTION_IF_NULL(tgt_type);
+  if (tgt_type->isa<TensorType>()) {
+    tgt_type = tgt_type->cast<TensorTypePtr>()->element();
+  }
+  return tgt_type->type_id();
+}
+
 // {prim::kPrimCast, X, T}
 AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   Reset();
@@ -45,23 +66,13 @@ AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNod
     return nullptr;
   }
 
-  // src type check
-  auto src_type = src_->Type();
-  if (src_type == nullptr || !src_type->isa<TensorType>()) {
+  TypeId src_type_id = GetSourceTypeId(src_);
+  TypeId tgt_type_id = GetTargetTypeId(tgt_);
+  if (src_type_id == kTypeUnknown) {
     return nullptr;
   }
 
-  src_type = src_type->cast<TensorTypePtr>()->element();
-  MS_EXCEPTION_IF_NULL(src_type);
-
-  // tgt type check
-  auto tgt_type = GetValueNode<TypePtr>(tgt_);
-  MS_EXCEPTION_IF_NULL(tgt_type);
-  if (tgt_type->isa<TensorType>()) {
-    tgt_type = tgt_type->cast<TensorTypePtr>()->element();
-  }
-
-  if (src_type->type_id() == tgt_type->type_id()) {
+  if (src_type_id == tgt_type_id) {
     // If 2nd input of cast is a depend, can't erase cast directly, but should replace cast with a new depend.
     if (IsPrimitiveCNode(node->cast<CNodePtr>()->input(2), prim::kPrimDepend)) {
       auto new_depend =
@@ -92,6 +103,10 @@ AnfNodePtr TwoCastEliminater::operator()(const OptimizerPtr &, const AnfNodePtr 
   AnfVisitor::Match(prim::kPrimCast, {IsCNode, IsNode})(node);
 
   if (x_ != nullptr && t_ != nullptr) {
+    if (uint_set.count(GetSourceTypeId(x_)) > 0 && float_set.count(GetTargetTypeId(t_)) > 0) {
+      MS_LOG(INFO) << "Directly cast from Uint to Float will lead to precision error, cannot be eliminated.";
+      return nullptr;
+    }
     auto cast_op = parse::python_adapter::GetPyFn("mindspore.ops.operations", "Cast")();
     ValuePtr cast = parse::data_converter::PyDataToValue(cast_op);
     auto cnode = NewCNode({NewValueNode(cast), x_, t_}, node->func_graph());

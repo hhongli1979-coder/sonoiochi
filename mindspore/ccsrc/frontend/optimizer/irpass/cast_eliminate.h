@@ -50,6 +50,8 @@ class TwoCastEliminater : public AnfVisitor {
 
  private:
   AnfNodePtr x_{nullptr}, t_{nullptr};
+  HashSet<TypeId> uint_set = {{kNumberTypeUInt8}, {kNumberTypeUInt16}, {kNumberTypeUInt32}, {kNumberTypeUInt64}};
+  HashSet<TypeId> float_set = {{kNumberTypeFloat16}, {kNumberTypeFloat32}, {kNumberTypeFloat64}};
 };
 
 class CastEliminater : public OptimizerCaller {
