@@ -68,7 +68,7 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
     auto exporter = Export::Get(node->primitive());
-    exporter->MakeEntry(this, node->expr());
+    if (exporter != nullptr) exporter->MakeEntry(this, node->expr());
   }
   auto res = session_->meta_graph();
   delete session_;
@@ -81,7 +81,7 @@ std::set<Node *> Net::FindLearnable() {
   for (auto &node : ops_) {
     res.merge(node->FindLearnable());
   }
- return res;
+  return res;
 }
 
 int Net::BuildGrad(Node *optimizer) {
@@ -89,12 +89,10 @@ int Net::BuildGrad(Node *optimizer) {
   return BuildGrad(optimizer, learn);
 }
 
-
-int Net::BuildGrad(Node *optimizer,std::set<Node *> learn) {
+int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
   auto NetOrder = Sort();
   int id = 1;
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
-  std::map<EXPR *, int> ref_count;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
     EXPR *yt = nullptr;
@@ -117,17 +115,23 @@ int Net::BuildGrad(Node *optimizer,std::set<Node *> learn) {
       auto inGrad = node->Grad(i, yt);
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
-          auto opt = new Node(optimizer);
-          opt->set_name(name()+ "/" + opt->name() + "_" +std::to_string(id));
-          auto optout = (*opt)({inGrad,input});
-          output_.push_back(optout[0]);
-          id++;
+        auto opt = optimizer->Clone();
+        opt->set_name(name() + "/" + UniqueName(opt->name()));
+        auto optout = (*opt)({inGrad, input});
+        output_.push_back(optout[0]);
+        id++;
       }
       auto link = std::make_pair(input, node->expr());
       backprop[link] = inGrad;
     }
   }
   return RET_OK;
+}
+std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
+  auto _add = NN::Add();
+  _add->set_name(name() + "/" + _add->name());
+  ops_.push_back(_add);
+  return (*_add)(input);
 }
 
 Net::~Net() {

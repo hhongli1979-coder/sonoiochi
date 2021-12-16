@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include "src/expression/expr.h"
-#include "src/expression/net.h"
+#include "src/expression/sequencial.h"
 #include "inner/model_generated.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"

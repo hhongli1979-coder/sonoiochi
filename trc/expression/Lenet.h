@@ -59,7 +59,7 @@ class LenetWithLoss: public Lenet {
 
 class Small: public Net {
   public:
-  Small(std::string name): Net(name) {
+  Small(): Net() {
     fc1_ = NN::Dense(10,10);
     fc2_ = NN::Dense(10,10);
     REG(fc1_);
@@ -77,14 +77,37 @@ class Small: public Net {
 };
 
 
+class Loop: public Net {
+  public:
+  Loop() : Net() {
+  ConvConfig cfg;
+  cfg.in_channel_=5;
+  loop_ = NN::Sequencial();
+  for (int i=0; i< 3; i++) {
+   auto conv=NN::Conv(cfg);
+   auto relu=NN::Relu();
+   loop_->Add(conv);
+   loop_->Add(relu);
+  }
+  REG(loop_);
+  }
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
+     return (*loop_)(inputs);
+  }
+ private:
+  Node *loop_;
+};
+
 class NetWithLoss: public Net {
   public:
     NetWithLoss(std::string file_name): Net("NetWithLoss") {
       Import import;
       net_ = import.ImportMs(file_name);
-      small_ = new Small("small");
+      loop_ = new Loop();
+      small_ = new Small();
       loss_ = NN::SoftmaxCrossEntropy();
       REG(loss_);
+      REG(loop_);
       REG(small_);
       REG(net_);
     }
@@ -92,6 +115,7 @@ class NetWithLoss: public Net {
     EXPR *input = inputs[0];
     EXPR *label = inputs[1];
     auto x = (*net_)({input});
+    x=  (*loop_)(x);
     x = (*small_)(x);
     x = (*loss_)({x[0], label});
     return x;
@@ -99,5 +123,6 @@ class NetWithLoss: public Net {
   Net *small_;
 private:
    Node *loss_;
-   Net *net_; 
+   Net *net_;
+   Net *loop_;
 };

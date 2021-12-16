@@ -52,15 +52,11 @@ class Net : public Node {
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
   int BuildGrad(Node *optimizer, std::set<Node *> learnable);
+
+  
   mindspore::schema::MetaGraphT *MakeMs();
   schema::MetaGraph *meta_graph() { return meta_graph_; }
-  std::vector<EXPR *> add(const std::vector<EXPR *> &input) {
-    auto _add = NN::Add();
-    _add->set_name(name() + "/add-" + std::to_string(idx));
-    idx++;
-    ops_.push_back(_add);
-    return (*_add)(input);
-  }
+  std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   virtual ~Net();
 
  private:
@@ -69,7 +65,7 @@ class Net : public Node {
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
   std::vector<EXPR *> input_;                   // network input expression
-  int idx = 0;
+  int unique_id=1;
   schema::MetaGraph *meta_graph_;
   ExportSession *session_;
   void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);

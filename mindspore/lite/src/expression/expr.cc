@@ -54,8 +54,15 @@ void EXPR::Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector
   for (auto &itr : to_delete) delete itr;
   for (auto e : vec) e->Clear();
 }
-
 #if 0
+void EXPR::SetSize(int n) {
+  if (n == 0) {
+    params_.clear();
+  } else {
+   params_.resize(n);
+   }
+}
+
 void EXPR::Delete(std::list<EXPR *> &to_delete) {
   if (!visited) {
     visited = true;

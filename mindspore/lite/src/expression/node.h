@@ -32,15 +32,13 @@ namespace lite {
 
 class Node {
  public:
-  Node(const std::string name) : opParam_(nullptr,free), name_(name) {expr_.set_node(this);}
+  Node(const std::string name) : opParam_(nullptr, free), name_(name) { expr_.emplace_back(this); }
   virtual ~Node();
-  Node(): Node("") {}
-  Node(Node &node) = default;
-  Node(Node *node): Node(*node) {}
+  Node() : Node("") {}
+  Node(Node *node) : Node(*node) {}
   EXPR *create(std::string name) {
-    expr_.set_node(this);
     name_ = name;
-    return &expr_;
+    return &expr_[0];
   }
   virtual std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) {
     auto x = construct(inputs);
@@ -54,36 +52,41 @@ class Node {
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
   virtual void RenameOps(std::string name);
-  size_t Load(std::string file_name, size_t offset = 0) {return  offset;}
+  size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
+  virtual void Add(Node *node){};
+  virtual Node *Clone() { return nullptr; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam)); }
-  template<typename T>
+  std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
+  std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
+  template <typename T>
   void CloneOpParam(std::shared_ptr<OpParameter> opParam) {
     auto t = reinterpret_cast<T *>(opParam.get());
-    auto obj = new T(*t); // copy content
+    auto obj = new T(*t);  // copy content
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
-    }
+  }
   virtual Param *weight() { return nullptr; }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
-  EXPR *expr() { return &expr_; }
-  std::vector<EXPR *> inputs() { return expr_.params(); }
-  EXPR *input(int idx) {return expr_.params().at(idx);}
-  Node *CreateWeights(int index, std::vector<int> dims ,std::string name);
-  virtual EXPR *Grad(int index, EXPR *expr) {return expr;}
-  Param *data() {return &data_;}
-  void AddLearn(Node *node) {learnable_.insert(node);}
-  bool IsLearn(Node *node) {return learnable_.find(node) != learnable_.end();}
-  virtual std::set<Node *> FindLearnable() {return learnable_;}
+  EXPR *expr() { return &expr_[0]; }
+  std::vector<EXPR *> inputs() { return expr()[0].params(); }
+  EXPR *input(int idx) { return expr()[0].params().at(idx); }
+  Node *CreateWeights(int index, std::vector<int> dims, std::string name);
+  virtual EXPR *Grad(int index, EXPR *expr) { return expr; }
+  virtual Param *data() { return nullptr; }
+  void AddLearn(Node *node) { learnable_.insert(node); }
+  bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
+  virtual std::set<Node *> FindLearnable() { return learnable_; }
+
  protected:
   std::shared_ptr<OpParameter> opParam_;
-  EXPR expr_;
+  std::vector<EXPR> expr_;
+
  private:
-  Param data_;
-  std::set<Node *> learnable_;
+  static int name_id;
+  std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;
   schema::PrimitiveType primitive_;
-  
 };
 }  // namespace lite
 }  // namespace mindspore
