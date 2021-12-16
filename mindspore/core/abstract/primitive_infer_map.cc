@@ -62,6 +62,7 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kDynamicReshape = prim::kPrimDynamicReshape->name();
+  static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeVec{2}},
                                                         {kUnsortedSegmentMin, ShapeVec{2}},
@@ -80,7 +81,8 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kDynamicReshape, ShapeVec{1}},
                                                         {kSlice, ShapeVec{1, 2}},
                                                         {kSliceGrad, ShapeVec{2, 3}},
-                                                        {kDynamicBroadcastTo, ShapeVec{1}}};
+                                                        {kDynamicBroadcastTo, ShapeVec{1}},
+                                                        {kBlackmanWindow, ShapeVec{0}}};
 
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
