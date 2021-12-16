@@ -441,6 +441,7 @@ from .scatter_min import _scatter_min_tbe
 from .scatter_sub import _scatter_sub_tbe
 from .scatter_mul import _scatter_mul_tbe
 from .scatter_div import _scatter_div_tbe
+from .scatter_div_ds import _scatter_div_ds_tbe
 from .mod import _mod_tbe
 from .max_pool_grad_grad import _max_pool_grad_grad_tbe
 from .max_pool_grad_grad_with_argmax import _max_pool_grad_grad_with_argmax_tbe
