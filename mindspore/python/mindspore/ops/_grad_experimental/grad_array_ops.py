@@ -21,7 +21,19 @@ from .._grad.grad_base import bprop_getters
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .. import functional as F
 from .. import operations as P
+from ..operations import _grad_ops as G
 
+
+@bprop_getters.register(P.Mvlgamma)
+def get_bprop_mvlgamma(self):
+    """Grad definition for Mvlgamma"""
+    input_grad = G.MvlgammaGrad(p=self.p)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
+        return (dx,)
+
+    return bprop
 
 @bprop_getters.register(P.MaskedFill)
 def get_bprop_masked_select(self):
