@@ -22,6 +22,7 @@ from typing import Union, IO, AnyStr, Sequence, Dict, List, Optional, Any
 from .dataframe import DataFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
+
 def read_csv(
     filepath_or_buffer,
     sep=lib.no_default,
@@ -76,7 +77,26 @@ def read_csv(
     float_precision=None,
     storage_options: StorageOptions = None,
 ):
-    return qc.read_csv(filepath_or_buffer, sep=sep, delimiter=delimiter, header=header, names=names, index_col=index_col, usecols=usecols, squeeze=squeeze, prefix=prefix, mangle_dupe_cols=mangle_dupe_cols, dtype=dtype, engine=engine, converters=converters, true_values=true_values, false_values=false_values, skipinitialspace=skipinitialspace, skiprows=skiprows, nrows=nrows, na_values=na_values, keep_default_na=keep_default_na, na_filter=na_filter, verbose=verbose, skip_blank_lines=skip_blank_lines, parse_dates=parse_dates, infer_datetime_format=infer_datetime_format, keep_date_col=keep_date_col, date_parser=date_parser, dayfirst=dayfirst, cache_dates=cache_dates, iterator=iterator, chunksize=chunksize, compression=compression, thousands=thousands, decimal=decimal, lineterminator=lineterminator, quotechar=quotechar, quoting=quoting, escapechar=escapechar, comment=comment, encoding=encoding, encoding_errors=encoding_errors, dialect=dialect, error_bad_lines=error_bad_lines, warn_bad_lines=warn_bad_lines, on_bad_lines=on_bad_lines, skipfooter=skipfooter, doublequote=doublequote, delim_whitespace=delim_whitespace, low_memory=low_memory, memory_map=memory_map, float_precision=float_precision, storage_options=storage_options)
+    return qc.read_csv(filepath_or_buffer, sep=sep, delimiter=delimiter, header=header,
+                       names=names, index_col=index_col, usecols=usecols, squeeze=squeeze,
+                       prefix=prefix, mangle_dupe_cols=mangle_dupe_cols, dtype=dtype,
+                       engine=engine, converters=converters, true_values=true_values,
+                       false_values=false_values, skipinitialspace=skipinitialspace,
+                       skiprows=skiprows, nrows=nrows, na_values=na_values,
+                       keep_default_na=keep_default_na, na_filter=na_filter, verbose=verbose,
+                       skip_blank_lines=skip_blank_lines, parse_dates=parse_dates,
+                       infer_datetime_format=infer_datetime_format,
+                       keep_date_col=keep_date_col, date_parser=date_parser, dayfirst=dayfirst,
+                       cache_dates=cache_dates, iterator=iterator, chunksize=chunksize,
+                       compression=compression, thousands=thousands, decimal=decimal,
+                       lineterminator=lineterminator, quotechar=quotechar, quoting=quoting,
+                       escapechar=escapechar, comment=comment, encoding=encoding,
+                       encoding_errors=encoding_errors, dialect=dialect,
+                       error_bad_lines=error_bad_lines, warn_bad_lines=warn_bad_lines,
+                       on_bad_lines=on_bad_lines, skipfooter=skipfooter, doublequote=doublequote,
+                       delim_whitespace=delim_whitespace, low_memory=low_memory,
+                       memory_map=memory_map, float_precision=float_precision,
+                       storage_options=storage_options)
 
 
 def from_numpy(input_array):
