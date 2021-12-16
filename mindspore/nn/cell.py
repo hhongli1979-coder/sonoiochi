@@ -598,6 +598,7 @@ class Cell(Cell_):
                 raise ValueError("The value {} , its name '{}' already exists.".
                                  format(value, item.name))
             self.exist_names.add(item.name)
+            self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
