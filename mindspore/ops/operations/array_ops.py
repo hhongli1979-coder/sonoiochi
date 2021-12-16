@@ -4449,7 +4449,7 @@ class ScatterAdd(_ScatterOpDynamic):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class ScatterSub(_ScatterOpDynamic):
+class ScatterSub(Primitive):
     r"""
     Updates the value of the input tensor through the subtraction operation.
 
@@ -4550,12 +4550,17 @@ class ScatterSub(_ScatterOpDynamic):
         [[ -8.  -8.  -8.]
          [-12. -12. -12.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
         """Initialize ScatterSub"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
 
