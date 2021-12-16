@@ -134,6 +134,15 @@ def test_groupby_multicol():
     TESTUTIL.compare(groupby_multicol_sum, create_fn=TESTUTIL.create_df_gb_frame)
     TESTUTIL.compare(groupby_multicol_count, create_fn=TESTUTIL.create_df_gb_frame)
 
+def test_groupby_getitem():
+    def groupby_getitem_series(df):
+        return df.groupby([0, 1])[2].count()
+    def groupby_getitem_multicol(df):
+        return df.groupby([0, 1])[[2,3]].count()
+    TESTUTIL.compare(groupby_getitem_series, create_fn=TESTUTIL.create_df_gb_frame)
+    TESTUTIL.compare(groupby_getitem_multicol, create_fn=TESTUTIL.create_df_gb_frame)
+
+
 def test_merge():
 
     def test_merge_left(df):
@@ -278,7 +287,7 @@ def test_select():
     TESTUTIL.compare(test_select_numpy)
 
 def test_set_index():
-    
+
     def test_set_index_from_columns(df):
         df = df.set_index('month')
         return df
@@ -338,4 +347,5 @@ if __name__ == "__main__":
     test_reindex()
     test_select()
     test_set_index()
-
+    if args.performance != True:
+        test_groupby_getitem()

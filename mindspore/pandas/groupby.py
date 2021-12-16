@@ -1,52 +1,54 @@
 import time
 import numpy as np
-from mindspore.pandas.util import *
+# from pandas._libs import lib
+from mindspore.pandas.dataframe import *
+from mindspore.pandas.series import *
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 class DataFrameGroupBy(object):
     def __init__(
         self,
         obj,
-        by,
-        axis,
-        level,
-        as_index,
-        sort,
-        group_keys,
-        squeeze,
-        observed,
-        dropna,
+        by=None,
+        axis=0,
+        level=None,
+        as_index=True,
+        sort=True,
+        group_keys=True,
+        squeeze=no_default, #Deprecated argument since pandas version 1.1.0.
+        observed=False,
+        dropna=True,
+        by_names=None,
+        by_dataframe=None,
+        drop=False,
         **kwargs
     ):
+        self._df = obj
         self._backend_frame = obj.backend_frame
         self._index = self._backend_frame.index_from_partitions()
         self._columns = self._backend_frame.columns_from_partitions()
         self._axis = axis
         self._by = by
-
-        self._drop = False
-        if hashable(by):
-            self._drop = by in self._columns
-            if self._axis == 0 and by in self._columns:
-                self._by_dataframe = self._backend_frame.get_columns(by)
-                self._by_names = by
-            else:
-                error("Current groupby doesn't support the single key not in the columns.")
-        elif isinstance(by, list):
-            ##implementing all by in the dataframe columns
-            if self._axis == 0 and all((hashable(b) and b in self._columns) for b in by):
-                self._by_dataframe = self._backend_frame.get_columns(by)
-                self._by_names = by
-            self._drop = True
-        else:
-            error("Current groupby doesn't support keys not in the columns.")
+        self._by_names = by_names
+        self._by_dataframe = by_dataframe
+        self._drop = drop
+        # NOTE: Below args are not fully supported yet
+        self._kwargs = {
+            "level": level,
+            "as_index": as_index,
+            "sort": sort,
+            "group_keys": group_keys,
+            "observed": observed,
+            "dropna": dropna,
+        }
+        self._kwargs.update(kwargs)
 
     _index_grouped_cache = None
 
     @property
     def _index_grouped(self):
         if self._index_grouped_cache is None:
-            by_values = self._backend_frame.__getitem__(self._axis, self._by)
+            by_values = self._backend_frame[self._by]
             if hashable(self._by):
                 if self._axis == 0:
                     self._index_grouped_cache = self._index.groupby(by_values)
@@ -73,6 +75,38 @@ class DataFrameGroupBy(object):
         for key, item in self._index_grouped.items():
             dict[key] = np.array(item)
         return dict
+
+    @property
+    def ndim(self):
+        return 2
+
+    def __getitem__(self, key):
+        kwargs = {
+            **self._kwargs.copy(),
+            "by": self._by,
+            "axis": self._axis,
+            "by_names": self._by_names,
+            "by_dataframe": self._by_dataframe,
+        }
+        # NOTE: currently support single or multi column in the DataFrameGroupBy results
+        if isinstance(key, list) and isinstance(self._by, list):
+            cols_needed = sorted(key+self._by)
+            key = [col for col in self._columns if col in cols_needed]
+            new_dataframe = DataFrame(self._backend_frame.get_columns(key))
+            return DataFrameGroupBy(
+                new_dataframe,
+                drop=self._drop,
+                **kwargs,
+            )
+        elif hashable(key):
+            new_dataframe = Series(self._backend_frame.get_columns(key))
+            return SeriesGroupBy(
+                new_dataframe,
+                drop=False,
+                **kwargs,
+            )
+        else:
+            error("The input key columns are not included in the DataFrameGroupBy results.")
 
     def count(self, **kwargs):
         if self._drop == True:
@@ -248,3 +282,9 @@ class DataFrameGroupBy(object):
 
     def var(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'var', **kwargs)
+
+
+class SeriesGroupBy(DataFrameGroupBy):
+    @property
+    def ndim(self):
+        return 1

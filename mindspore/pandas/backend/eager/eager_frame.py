@@ -12,7 +12,6 @@ if mpd.config.concurrency == "multiprocess":
 else:
     from .partition import Partition
 
-
 class EagerFrame(BaseFrame):
     def __init__(self, partitions=None):
         """
@@ -33,10 +32,15 @@ class EagerFrame(BaseFrame):
         else:
             self.partitions = partitions
 
+    @property
+    def index(self):
+        return self.index_from_partitions()
+
+    @property
+    def columns(self):
+        return self.columns_from_partitions()
+
     def index_from_partitions(self):
-        # for i, row_parts in enumerate(self.partitions):
-        #     for j, part in enumerate(row_parts):
-        #         print("({},{}): {}\n".format(i, j, part))
         index0 = self.partitions[0, 0].index
         if isinstance(index0, pandas.RangeIndex):
             start = self.partitions[0, 0].index.start
@@ -71,15 +75,14 @@ class EagerFrame(BaseFrame):
             for i, part in enumerate(self.partitions[0, 1:]):
                 columns = columns.append(part.columns)
             return columns
+        elif column0 is None: #Series has no column
+            return None
         else:
             error("{} type column is not implemented. ".format(type(column0)))
 
-    def __getitem__(self, axis, key):
+    def __getitem__(self, key):
         df = self.ops.to_pandas(self.partitions)
-        if axis == 0:
-            return df[key]
-        else:
-            return df.iloc[key]
+        return df[key]
 
     def get_columns(self, columns):
         partition_ids = []
@@ -95,8 +98,8 @@ class EagerFrame(BaseFrame):
                 columns_ids.sort()
         except TypeError:
             print('Not a supported column type')
-        output_partitions = self.mask(all_index_list, columns_ids)
-        return output_partitions
+        output_eagerframe = self.mask(all_index_list, columns_ids)
+        return output_eagerframe
 
     def map(self, map_func):
         output_partitions = self.ops.map(self.partitions, map_func)
@@ -138,7 +141,7 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.reduce(self.partitions, func, axis)
         #if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
         #     output_partitions = output_partitions.transpose()
-        # can't return real pandas.Series here.... 
+        # can't return real pandas.Series here....
         # return pandas.concat([part.data for part in output_partitions.flatten()])
 
         result = EagerFrame(output_partitions)
@@ -283,3 +286,7 @@ class EagerFrame(BaseFrame):
 
         result.set_index(new_labels)
         return result
+
+    def squeeze(self, axis=None):
+        output_partitions = self.ops.squeeze(self.partitions, axis=axis)
+        return EagerFrame(output_partitions)

@@ -18,7 +18,9 @@ class Series(object):
                 print('frame type = ', type(part.data))
         '''
         return self.backend_frame.to_pandas().__repr__()
+
     def to_numpy(self):
         return self.backend_frame.to_pandas().to_numpy().flatten()
+
     def to_pandas(self):
         return self.backend_frame.to_pandas()
