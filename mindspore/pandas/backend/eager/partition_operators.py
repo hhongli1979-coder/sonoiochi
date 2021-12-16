@@ -5,6 +5,7 @@ import math
 
 from .partition import Partition
 
+
 def map(partitions, map_func):
     output_partitions = np.array(
         [
@@ -16,10 +17,25 @@ def map(partitions, map_func):
 
 
 def reduce(partitions, reduce_func, axis=0):
-    output_partitions = axis_partition(partitions, axis, reduce_func)
-    if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
-        output_partitions = output_partitions.T
-    return output_partitions
+    num_rows, num_cols = partitions.shape
+    if axis == 0:
+        output_parts = np.ndarray((1, num_cols), dtype=object)
+        for j in range(num_cols):
+            data = pandas.concat([part.get() for part in partitions[:, j]], axis=axis)
+            coord = (0, j)
+            data_r, data_c = data.shape
+            data = reduce_func(data)
+            output_parts[0][j] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+    else:
+        output_parts = np.ndarray((num_rows, 1), dtype=object)
+        for i in range(num_rows):
+            data = pandas.concat([part.get() for part in partitions[i, :]], axis=axis)
+            coord = (i, 0)
+            data_r, data_c = data.shape
+            data = reduce_func(data)
+            output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+
+    return output_parts
 
 
 def repartition(partitions, output_shape):
@@ -27,7 +43,7 @@ def repartition(partitions, output_shape):
 
     def slice_task(df, i, j, part_row_size, part_col_size, p, q):
         df_data = df.iloc[i : i + part_row_size, j : j + part_col_size].copy()
-        return Partition(df_data, (p, q), len(df_data), len(df_data.columns))
+        return Partition.put(df_data, (p, q), len(df_data), len(df_data.columns))
 
     if input_shape == (1,1):
         df = partitions[0,0].get()
@@ -46,6 +62,7 @@ def repartition(partitions, output_shape):
         print('Repartition not supported')
         return None
 
+
 def to_pandas(partitions):
     if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
         output_df = pandas.concat([row_part[0].get() for row_part in partitions]) 
@@ -57,14 +74,13 @@ def to_pandas(partitions):
     return output_df
 
 
-def axis_partition(partitions, axis, apply_func=None):
+def axis_partition(partitions, axis):
     """Perform repartitioning along given axis.
 
     Args:
         partitions: the input partitions.
         axis: {0, 1}
             0 for column partitions, 1 for row partitions.
-        apply_func: function apply to the axis partition. Default None.
 
     Return:
         output_partitions: a numpy array of partitions.
@@ -76,18 +92,14 @@ def axis_partition(partitions, axis, apply_func=None):
             data = pandas.concat([part.get() for part in partitions[:, j]], axis=axis)
             coord = (0, j)
             data_r, data_c = data.shape
-            if apply_func is not None:
-                data = apply_func(data)
-            output_parts[0][j] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+            output_parts[0][j] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
     else:
         output_parts = np.ndarray((num_rows, 1), dtype=object)
         for i in range(num_rows):
             data = pandas.concat([part.get() for part in partitions[i, :]], axis=axis)
             coord = (i, 0)
             data_r, data_c = data.shape
-            if apply_func is not None:
-                data = apply_func(data)
-            output_parts[i][0] = Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+            output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
 
@@ -227,28 +239,6 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
         )
     return output_partitions
 
-def groupby_reduce(partitions, axis, reduce_func):
-    num_rows, num_cols = partitions.shape
-    partition_list = []
-    if axis == 0:
-        for j in range(num_cols):
-            partition_list.append(Partition(pandas.concat([part.get() for part in partitions[:, j]], axis=axis)))
-    else:
-        for i in range(num_rows):
-            partition_list.append(Partition(pandas.concat([part.get() for part in partitions[i, :]], axis=axis)))
-
-    output_partitions = np.array(
-        [
-            [part.apply(reduce_func) ]
-            for part in partition_list
-        ]
-    )
-    return output_partitions if axis==1 else output_partitions.T
-
-
-def fold(partitions, fold_func, axis=0):
-    output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
-    return output_partitions
 
 def reset_coord(partitions):
     num_rows, num_cols = partitions.shape

@@ -8,7 +8,12 @@ import pathlib
 
 import mindspore.pandas as mpd
 from .eager_frame import EagerFrame
-from .partition import Partition
+
+if mpd.config.concurrency == "multiprocess":
+    from .scheduler import Scheduler
+    from .ds_partition import DSPartition as Partition
+else:
+    from .partition import Partition
 
 def read_csv(filepath, **kwargs):
 
@@ -70,17 +75,28 @@ def read_csv(filepath, **kwargs):
     else:
         df = pandas.read_csv(filepath, **kwargs)
 
-    partition = Partition(df, (0,0), num_rows=len(df), num_cols=len(df.columns))
+    partition = Partition.put(df, (0,0), num_rows=len(df), num_cols=len(df.columns))
     output_frame = EagerFrame(np.array([[partition]])) #single partition
 
     #TODO: add code to figureout repartition shape
     output_frame = output_frame.repartition(mpd.config.partition_shape)
+    return output_frame
+
+
+def read_csv_chunk(filepath):
+    csv_iter = pandas.read_csv(filepath, chunksize=1000000, memory_map=True)
+    partition_list = []
+    for i, pandas_df in enumerate(csv_iter):
+        partition_list.append(Partition.put(pandas_df, (i,0)))
+    print('>>> num chunk', len(partition_list))
+    output_frame = EagerFrame(np.array(partition_list).reshape((len(partition_list), 1))) 
+
     return output_frame
 
 
 def from_numpy(input_array, index, columns):
     pandas_df = pandas.DataFrame(input_array, index=index, columns=columns)
-    partition = Partition(pandas_df, (0,0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
+    partition = Partition.put(pandas_df, (0,0))
     output_frame = EagerFrame(np.array([[partition]])) #single partition
 
     #TODO: add code to figureout repartition shape
@@ -88,29 +104,8 @@ def from_numpy(input_array, index, columns):
     return output_frame
 
 
-def from_numpy2(input_array):
-    input_rows, input_cols = input_array.shape
-    part_rows, part_cols = mpd.config.partition_shape
-    part_row_size = max(1, round(input_rows / part_rows))
-    part_col_size = max(1, round(input_cols / part_cols))
-    print('part row cols ', (part_row_size, part_col_size))
-    output_partitions = np.array(
-        [
-            [Partition(
-                pandas.DataFrame(input_array[i : i + part_row_size, j : j + part_col_size]),
-                (p, q),
-                part_row_size,
-                part_col_size)
-                for j, q in zip(range(0, input_cols, part_col_size), range(part_cols))
-            ]
-            for i, p in zip(range(0, input_rows, part_row_size), range(part_rows))
-        ]
-    )
-    return EagerFrame(output_partitions)
-
-
 def from_pandas(pandas_df):
-    partition = Partition(pandas_df, (0, 0), num_rows=len(pandas_df), num_cols=len(pandas_df.columns))
+    partition = Partition.put(pandas_df, (0, 0))
     output_frame = EagerFrame(np.array([[partition]]))  # single partition
 
     # TODO: add code to figure out repartition shape

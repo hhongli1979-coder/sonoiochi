@@ -19,3 +19,10 @@ from .eager_io import *
 from .eager_general import *
 from .partition import *
 from .partition_operators import *
+
+import mindspore.pandas as mpd
+if mpd.config.concurrency == 'multiprocess':
+    from .scheduler import Scheduler
+    import atexit
+    Scheduler.init()
+    atexit.register(Scheduler.shutdown)

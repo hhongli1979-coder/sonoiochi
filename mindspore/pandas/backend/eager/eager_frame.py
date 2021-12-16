@@ -1,12 +1,16 @@
 import pandas
 import numpy as np
-from .partition import Partition
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 import mindspore.pandas.backend.eager.multithread_operators as mt_ops
 import mindspore.pandas.backend.eager.partition_operators as st_ops
 
+if mpd.config.concurrency == "multiprocess":
+    import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
+    from .ds_partition import DSPartition as Partition
+else:
+    from .partition import Partition
 
 
 class EagerFrame(BaseFrame):
@@ -16,7 +20,9 @@ class EagerFrame(BaseFrame):
         ----------
         partitions: numpy 2D array
         """
-        if mpd.config.concurrency == "multithread":
+        if mpd.config.concurrency == "multiprocess":
+            self.ops = mp_ops
+        elif mpd.config.concurrency == "multithread":
             self.ops = mt_ops
         else:
             self.ops = st_ops
@@ -98,11 +104,17 @@ class EagerFrame(BaseFrame):
 
     def reduce(self, reduce_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, reduce_func, axis=axis)
+        if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
+            output_partitions = output_partitions.T
         return EagerFrame(output_partitions)
 
     def map_reduce(self, map_func, reduce_func, axis=0):
         mapped_partitions = self.ops.map(self.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
+        
+        #TODO: need better way to check for series type and do transpose. Get is inefficient.
+        if axis == 0 and isinstance(reduced_partitions[0,0].get(), pandas.Series):
+            reduced_partitions = reduced_partitions.T
         return EagerFrame(reduced_partitions)
 
     def repartition(self, output_shape):
@@ -123,7 +135,7 @@ class EagerFrame(BaseFrame):
             An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
         """
 
-        output_partitions = self.ops.axis_partition(self.partitions, axis=axis, apply_func=func)
+        output_partitions = self.ops.reduce(self.partitions, func, axis)
         #if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
         #     output_partitions = output_partitions.transpose()
         # can't return real pandas.Series here.... 
@@ -154,11 +166,11 @@ class EagerFrame(BaseFrame):
 
     def groupby_reduce(self, axis, keys, map_func, reduce_func, new_index=None, new_columns=None):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
-        output_partitions = self.ops.groupby_reduce(mapped_partitions, axis, reduce_func)
+        output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
         return EagerFrame(output_partitions)
 
     def fold(self, fold_func, axis=0):
-        output_partitions = self.ops.fold(self.partitions, fold_func, axis)
+        output_partitions = self.ops.reduce(self.partitions, fold_func, axis)
         return EagerFrame(output_partitions)
 
     def get_internal_loc(self, loc, axis, allow_append=False):

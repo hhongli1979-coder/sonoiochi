@@ -5,7 +5,7 @@ import pandas
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import mask, groupby_reduce, to_pandas
+from .partition_operators import to_pandas, to_numpy, mask
 
 from multiprocessing import Process, Array
 from ctypes import c_bool
@@ -24,17 +24,40 @@ def map(partitions, map_func):
 
 
 def reduce(partitions, reduce_func, axis=0):
-    output_partitions = axis_partition(partitions, axis, reduce_func)
-    if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
-        output_partitions = output_partitions.T
-    return output_partitions
+    num_rows, num_cols = partitions.shape
+    def wrap_partitions(axis, idx):
+        if axis == 0:
+            data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
+            coord = (0, idx)
+        else:
+            data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
+            coord = (idx, 0)
+        data_r, data_c = data.shape
+        data = reduce_func(data)
+        return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        if axis == 0:
+            output_parts = np.ndarray((1, num_cols), dtype=object)
+            future_parts = {executor.submit(wrap_partitions, axis, j): j for j in range(num_cols)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_parts[0][idx] = future.result()
+        elif axis == 1:
+            output_parts = np.ndarray((num_rows, 1), dtype=object)
+            future_parts = {executor.submit(wrap_partitions, axis, i): i for i in range(num_rows)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_parts[idx][0] = future.result()
+
+    return output_parts
 
 
 def repartition(partitions, output_shape):
     input_shape = partitions.shape
 
     def slice_task(df, i, j, part_row_size, part_col_size, p, q):
-        return Partition(
+        return Partition.put(
                     df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
                     (p, q),
                     part_row_size,
@@ -63,7 +86,8 @@ def repartition(partitions, output_shape):
 
     return output_partitions
 
-def axis_partition(partitions, axis, apply_func=None):
+
+def axis_partition(partitions, axis):
     """Perform repartitioning along given axis
 
     Args:
@@ -83,9 +107,7 @@ def axis_partition(partitions, axis, apply_func=None):
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
         data_r, data_c = data.shape
-        if apply_func is not None:
-            data = apply_func(data)
-        return Partition(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+        return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
         if axis == 0:
@@ -103,8 +125,6 @@ def axis_partition(partitions, axis, apply_func=None):
 
     return output_parts
 
-def to_numpy(partitions):
-    return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
     """Perform repartitioning along given axis
@@ -134,6 +154,7 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
             output_part = future.result()
             output_partitions[output_part.coord] = output_part
     return output_partitions
+
 
 def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
   '''
@@ -177,6 +198,7 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
         f.write(csv_str)
     # proc is done writing, so indicate this to all procs after current proc.
     a[i] = True
+
 
 def to_csv(parts, path_or_buf, **kwargs):
   '''
@@ -226,7 +248,3 @@ def to_csv(parts, path_or_buf, **kwargs):
       processes[i].join()
 
     return None
-
-def fold(partitions, fold_func, axis=0):
-    output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
-    return output_partitions

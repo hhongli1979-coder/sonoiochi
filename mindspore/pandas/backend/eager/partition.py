@@ -20,6 +20,16 @@ class Partition(object):
     def get(self):
         return self.data
 
+
+    @classmethod
+    def put(cls, data, coord=None, num_rows=None, num_cols=None):
+        if num_rows is None:
+            num_rows = len(data)
+        if num_cols is None:
+            num_cols = len(data.columns)
+        return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols)
+
+
     @property
     def index(self):
         return self.data.index
