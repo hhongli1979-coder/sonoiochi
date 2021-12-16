@@ -17,9 +17,18 @@ The parser for AI CPU preprocess data.
 """
 import os
 import stat
+from collections import namedtuple
+import struct
 
 from mindspore.profiler.common.util import fwrite_format, get_file_join_name
 from mindspore import log as logger
+
+AiCpuStruct = namedtuple(
+    'AiCpuStruct', ['magic_number', 'data_tag', 'stream_id', 'task_id', 'run_start', 'run_start_counter',
+                    'compute_start', 'memcpy_start', 'memcpy_end', 'run_end', 'run_end_counter', 'thread',
+                    'device', 'submit_tick', 'schedule_tick', 'tick_before_run', 'tick_after_fun', 'kernel_type',
+                    'dispatch_time', 'total_time', 'FFTS_thread_id', 'version']
+)
 
 
 class DataPreProcessParser:
@@ -37,9 +46,11 @@ class DataPreProcessParser:
     _dst_file_column_title = ['serial_number', 'node_type_name', 'total_time(ms)',
                               'dispatch_time(ms)', 'execution_time(ms)', 'run_start',
                               'run_end']
+    _AI_CPU_FORMAT = 'hhhhllllllliilllliiihB'
     _ms_unit = 1000
+    _us_unit = 100  # Convert 10ns to 1us.
 
-    def __init__(self, input_path, output_filename):
+    def __init__(self, input_path, output_filename, op_task_dict):
         self._input_path = input_path
         self._output_filename = output_filename
         self._source_file_name = self._get_source_file()
@@ -51,6 +62,8 @@ class DataPreProcessParser:
         self._total_time_index = 6
         self._result_list = []
         self._min_cycle_counter = float('inf')
+        self._ai_cpu_len = 160
+        self._op_task_dict = op_task_dict
 
     def _get_source_file(self):
         """Get log file name, which was created by ada service."""
@@ -100,10 +113,54 @@ class DataPreProcessParser:
             return
 
         with open(self._source_file_name, 'rb') as ai_cpu_data:
-            ai_cpu_str = str(ai_cpu_data.read().replace(b'\n\x00', b' ___ ')
-                             .replace(b'\x00', b' ___ '))[2:-1]
-            ai_cpu_lines = ai_cpu_str.split(" ___ ")
+            content = ai_cpu_data.read()
+            if content[0:4].hex() == "5A5A":
+                ai_cpu_total_time_summary, result_list = self.parser_binary_file(content)
+            else:
+                ai_cpu_total_time_summary, result_list = self.parser_txt_file(content)
         os.chmod(self._source_file_name, stat.S_IREAD | stat.S_IWRITE)
+
+        if result_list:
+            ai_cpu_total_time = format(ai_cpu_total_time_summary, '.6f')
+            result_list.append(["AI CPU Total Time(ms):", ai_cpu_total_time])
+            fwrite_format(self._output_filename, " ".join(self._dst_file_column_title), is_start=True, is_print=True)
+            fwrite_format(self._output_filename, result_list, is_print=True)
+
+        # For timeline display.
+        self._result_list = result_list
+
+    def parser_binary_file(self, content):
+        """Parse binary format file."""
+        result_list = list()
+        ai_cpu_total_time_summary = 0
+        # Node serial number.
+        serial_number = 1
+
+        i = 0
+        while i < len(content):
+            ai_cpu_data = struct.unpack(self._AI_CPU_FORMAT, content[i:i + self._ai_cpu_len])
+            ai_cpu = AiCpuStruct(*ai_cpu_data)
+            node_type_name = self._op_task_dict[str(ai_cpu.stream_id) + '_' + str(ai_cpu.task_id)].split('/')[-1]
+            exe_time = (float(ai_cpu.run_end) - float(ai_cpu.run_start)) / self._ms_unit
+            total_time = ai_cpu.total_time / self._ms_unit
+            result_list.append([serial_number, node_type_name, total_time, ai_cpu.dispatch_time / self._ms_unit,
+                                exe_time, ai_cpu.run_start_counter / self._us_unit,
+                                ai_cpu.run_end_counter / self._us_unit])
+
+            ai_cpu_total_time_summary += total_time
+            # Increase node serial number.
+            serial_number += 1
+
+            i = i + self._aicpu_len
+
+        return ai_cpu_total_time_summary, result_list
+
+    def parser_txt_file(self, content):
+        """Parse txt format file."""
+        ai_cpu_str = str(content.replace(b'\n\x00', b' ___ ')
+                         .replace(b'\x00', b' ___ '))[2:-1]
+        ai_cpu_lines = ai_cpu_str.split(" ___ ")
+
         result_list = list()
         ai_cpu_total_time_summary = 0
         # Node serial number.
@@ -132,14 +189,7 @@ class DataPreProcessParser:
                 node_type_name = node_line.split(',')[0].split(':')[-1]
                 logger.warning("The node type:%s cannot find thread data", node_type_name)
 
-        if result_list:
-            ai_cpu_total_time = format(ai_cpu_total_time_summary, '.6f')
-            result_list.append(["AI CPU Total Time(ms):", ai_cpu_total_time])
-            fwrite_format(self._output_filename, " ".join(self._dst_file_column_title), is_start=True, is_print=True)
-            fwrite_format(self._output_filename, result_list, is_print=True)
-
-        # For timeline display.
-        self._result_list = result_list
+        return ai_cpu_total_time_summary, result_list
 
     def query_aicpu_data(self):
         """

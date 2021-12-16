@@ -31,7 +31,8 @@ void TaskDescReporter::ReportData() {
   size_t task_index = 0;
   for (const auto &node : cnode_list_) {
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfAlgo::GetKernelType(node) != TBE_KERNEL && AnfAlgo::GetKernelType(node) != AKG_KERNEL) {
+    auto kernel_type = AnfAlgo::GetKernelType(node);
+    if (kernel_type != TBE_KERNEL && kernel_type != AKG_KERNEL && kernel_type != AICPU_KERNEL) {
       MS_LOG(INFO) << "Skip non tbe kernel:" << node->fullname_with_scope();
       ++task_index;
       continue;
