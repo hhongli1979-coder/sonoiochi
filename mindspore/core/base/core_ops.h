@@ -359,6 +359,8 @@ inline const PrimitivePtr kPrimSmoothL1Loss = std::make_shared<Primitive>("Smoot
 inline const PrimitivePtr kPrimSmoothL1LossGrad = std::make_shared<Primitive>("SmoothL1LossGrad");
 inline const PrimitivePtr kPrimSoftMarginLoss = std::make_shared<Primitive>("SoftMarginLoss");
 inline const PrimitivePtr kPrimSoftMarginLossGrad = std::make_shared<Primitive>("SoftMarginLossGrad");
+inline const PrimitivePtr kPrimNLLLoss = std::make_shared<Primitive>("NLLLoss");
+inline const PrimitivePtr kPrimNLLLossGrad = std::make_shared<Primitive>("NLLLossGrad");
 inline const PrimitivePtr kPrimSoftmaxCrossEntropyWithLogits =
   std::make_shared<Primitive>("SoftmaxCrossEntropyWithLogits");
 inline const PrimitivePtr kPrimL2Loss = std::make_shared<Primitive>("L2Loss");
