@@ -37,14 +37,14 @@ class MS_CORE_API BiasAdd : public PrimitiveC {
   /// \brief Destructor.
   ~BiasAdd() = default;
   MS_DECLARE_PARENT(BiasAdd, PrimitiveC);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BiasAdd for the inputs.
-  void Init(const Format &format = NCHW);
-  /// \brief Set format.
-  void set_format(const Format &format);
-  /// \brief Get format.
-  ///
-  /// \return format.
-  Format get_format() const;
+//  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BiasAdd for the inputs.
+//  void Init(const Format &format = Format::NCHW);
+//  /// \brief Set format.
+//  void set_format(const Format &format);
+//  /// \brief Get format.
+//  ///
+//  /// \return format.
+//  Format get_format() const;
 };
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);

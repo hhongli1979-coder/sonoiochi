@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "iostream"
 #include "ops/bias_add.h"
 #include <map>
 #include <string>
@@ -50,6 +50,10 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   const int64_t x_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kGreaterEqual, x_size, prim_name);
   auto data_format_ptr = primitive->GetAttr("format");
+  auto data_format_ptr11 = primitive->GetAttr("data_format");
+  std::cout<<"format"<<data_format_ptr->ToString()<<std::endl;
+
+
   int64_t data_format = Format::NCHW;
   if (data_format_ptr != nullptr) {
     data_format = CheckAndConvertUtils::GetAndCheckFormat(data_format_ptr);
@@ -82,29 +86,34 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  std::set<TypePtr> valid_x_type = {common_valid_types};
+  valid_x_type.emplace(kComplex64);
+  valid_x_type.emplace(kComplex128);
+
   for (size_t i = 0; i < input_args.size(); i++) {
     auto x_type = input_args[i]->BuildType();
     MS_EXCEPTION_IF_NULL(x_type);
-    std::set<TypePtr> valid_x_type = {kTensorType};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_type, valid_x_type, prim_name);
   }
+
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input_x", input_args[0]->BuildType());
   (void)types.emplace("bias", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
 }
 }  // namespace
-void BiasAdd::set_format(const Format &format) {
-  int64_t f = format;
-  (void)this->AddAttr(kFormat, MakeValue(f));
-}
-Format BiasAdd::get_format() const {
-  auto value_ptr = GetAttr(kFormat);
-  return Format(GetValue<int64_t>(value_ptr));
-}
-void BiasAdd::Init(const Format &format) { this->set_format(format); }
+//void BiasAdd::set_format(const Format &format) {
+//  int64_t f = format;
+//  (void)this->AddAttr(kFormat, MakeValue(f));
+//}
+//Format BiasAdd::get_format() const {
+//  auto value_ptr = GetAttr(kFormat);
+//  return Format(GetValue<int64_t>(value_ptr));
+//}
+//void BiasAdd::Init(const Format &format) { this->set_format(format); }
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
+  std::cout<<"111"<<std::endl;
   auto infertype = InferType(primitive, input_args);
   auto infershape = InferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
