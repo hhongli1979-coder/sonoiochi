@@ -297,6 +297,7 @@ from .depthwise_conv2d_backprop_input import _depthwise_conv2d_backprop_input_tb
 from .greater_equal import _greater_equal_tbe
 from .not_equal import _not_equal_tbe
 from .floor_mod import _floor_mod_tbe
+from .floor_mod_ds import _floor_mod_ds_tbe
 from .scatter_nd_update import _scatter_nd_update_tbe
 from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
