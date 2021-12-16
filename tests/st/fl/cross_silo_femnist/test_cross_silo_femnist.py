@@ -294,7 +294,7 @@ def train():
     dataset = create_dataset_from_folder(train_path, args.img_size, args.client_batch_size, args.repeat_size)
     print("size is ", dataset.get_dataset_size(), flush=True)
     num_batches = dataset.get_dataset_size()
-
+    print("num_batches is ", num_batches, flush=True)
     # define the loss function
     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     # define fl manager
@@ -303,6 +303,7 @@ def train():
         sync_frequency=epoch * num_batches,
         sync_type=sync_type,
         encrypt_type=encrypt_type,
+        fl_iteration_num=fl_iteration_num
     )
     # define the optimizer
     net_opt = nn.Momentum(network.trainable_params(), client_learning_rate, 0.9)
@@ -321,7 +322,6 @@ def train():
         ckpt_name = user_id + "-fl-ms-bs32-" + str(iter_num) + "epoch.ckpt"
         ckpt_name = os.path.join(ckpt_path, ckpt_name)
         save_checkpoint(network, ckpt_name)
-
         train_acc, _ = evalute_process(model, train_path, args.img_size, args.client_batch_size)
         test_acc, _ = evalute_process(model, test_path, args.img_size, args.client_batch_size)
         loss_list = loss_cb.get_loss()

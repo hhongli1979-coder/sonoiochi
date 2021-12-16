@@ -52,6 +52,9 @@ class InstanceManager {
   // When the scheduler receives the disable instance message, it will send this message to the server0.
   void DisableFLSAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager, const uint64_t &request_id,
                        const NodeInfo &node_info);
+  // When the scheduler receives the early stop message, it will send this message to the servers.
+  void EarlyStopAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager, const uint64_t &request_id,
+                      const NodeInfo &node_info);
 
  private:
   // The node_ will only be instantiated with scheduler node.

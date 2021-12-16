@@ -64,6 +64,8 @@ enum class IterationState {
   kCompleted
 };
 
+const std::string kEarlyStop = "earlyStop";
+
 namespace worker {
 // This class is used for hybrid training mode for now. In later version, parameter server mode will also use this class
 // as worker.
@@ -77,6 +79,8 @@ class FLWorker {
   void Finalize();
   bool SendToServer(uint32_t server_rank, const void *data, size_t size, ps::core::TcpUserCommand command,
                     std::shared_ptr<std::vector<unsigned char>> *output = nullptr);
+
+  bool SendToScheduler(std::string nodeCommandStr);
 
   uint32_t server_num() const;
   uint32_t worker_num() const;
@@ -174,7 +178,8 @@ class FLWorker {
   // This variable represents the worker iteration state and should be changed by worker training process.
   std::atomic<IterationState> worker_iteration_state_;
 
-  // The flag that represents whether worker is in safemode, which is decided by both worker and server iteration state.
+  // The flag that represents whether worker is in safemode, which is decided by both worker and server iteration
+  // state.
   std::atomic_bool safemode_;
 
   // The private key used for computing the pairwise encryption's secret.

@@ -128,6 +128,9 @@ class Iteration {
   // The round kernels whose Launch method has not returned yet.
   std::atomic_uint32_t running_round_num_;
 
+  // Handle current instance early stop.
+  bool HandleEarlyStop(std::string *result);
+
  private:
   Iteration()
       : running_round_num_(0),
@@ -262,6 +265,8 @@ class Iteration {
 
   // The time cost in millisecond for this completed iteration.
   uint64_t time_cost_;
+
+  std::mutex early_stop_mtx_;
 };
 }  // namespace server
 }  // namespace fl

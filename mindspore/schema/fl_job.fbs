@@ -58,6 +58,7 @@ table RequestFLJob{
   equip_cert:string;
   equip_ca_cert:string;
   root_cert:string;
+  ubit:string;
 }
 table ResponseFLJob {
   retcode:int;
@@ -171,5 +172,14 @@ table RequestPushMetrics{
 }
 
 table ResponsePushMetrics{
+  retcode:int;
+}
+
+table RequestEarlyStop{
+  loss:float;
+  accuracy:float;
+}
+
+table ResponseEarlyStop{
   retcode:int;
 }

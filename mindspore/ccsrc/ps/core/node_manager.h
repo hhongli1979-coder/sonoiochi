@@ -124,7 +124,7 @@ class NodeManager {
   void setPersistCallback(const OnPersist &onPersist);
 
   // Query node information by node id.
-  const NodeInfo &QueryNodeInfo(const std::string &node_id) const;
+  const NodeInfo QueryNodeInfo(const std::string &node_id) const;
 
   // Determine whether the node is in persistent.
   bool IsNodePersisting(const std::string &node_id) const;
@@ -134,6 +134,8 @@ class NodeManager {
 
   // Determine whether all nodes that need to be persisted are in persistence.
   bool IsAllNodeInPersisting();
+
+  void ResetMetadataForEarlyStop(const std::string early_stop_node_id);
 
  private:
   std::mutex node_mutex_;
