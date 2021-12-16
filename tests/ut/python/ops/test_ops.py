@@ -1048,6 +1048,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
 
+
+class RandomGammaGradNet(nn.Cell):
+    def __init__(self):
+        super(RandomGammaGradNet, self).__init__()
+        self.random_gamma_grad = P.RandomGammaGrad()
+
+    def construct(self, alpha, sample):
+        return self.random_gamma_grad(alpha, sample)
+
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -2945,6 +2955,11 @@ test_case_other_ops = [
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16))]}),
+    ('RandomGammaGrad', {
+        'block': RandomGammaGrad(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
+                        Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)],
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [

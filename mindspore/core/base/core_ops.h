@@ -112,6 +112,9 @@ constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 
+// Random
+constexpr auto kRandomGammaGrad = "RandomGammaGrad";
+
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
 inline const PrimitivePtr kPrimGetNext = std::make_shared<Primitive>(kGetNext);
@@ -784,6 +787,7 @@ inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
+inline const PrimitivePtr kPrimRandomGammaGrad = std::make_shared<Primitive>("RandomGammaGrad");
 
 // RL Ops
 inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");
