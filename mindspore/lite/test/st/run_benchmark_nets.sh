@@ -28,7 +28,7 @@ done
 cur_path=$(pwd)
 echo "cur_path is "$cur_path
 # This value could not be set to ON.
-fail_not_return="OFF"
+fail_not_return="ON"
 
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_tflite" || $backend == "arm64_mindir" || \
       $backend == "arm64_tf" || $backend == "arm64_caffe" || $backend == "arm64_onnx" ]]; then
