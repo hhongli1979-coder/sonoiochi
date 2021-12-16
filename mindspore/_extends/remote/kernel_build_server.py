@@ -28,8 +28,10 @@ class Messager:
         self.fin = os.fdopen(fdin, "r")
         self.fout = os.fdopen(fdout, "w")
         self.message = ''
+        self.rank_id = os.getenv("RANK_ID")
 
     def __del__(self):
+        logger.warning("%s##close fd", self.rank_id)
         os.close(self.fdin)
         os.close(self.fdout)
 
@@ -44,17 +46,19 @@ class Messager:
             # Not read by input() anymore
             res = self.fin.readline()
             if not res:
-                logger.debug("[TRACE] read nothing...")
+                logger.warning("%s##[TRACE] read nothing...", self.rank_id)
                 self.exit()
             if res[len(res) - 1] == '\n':
                 res = res[0:len(res) - 1]
             self.message = res
             logger.debug(f"[IN] {self.message}")
         except (EOFError, KeyboardInterrupt):
+            logger.warning("%s##exception", self.rank_id)
             self.exit()
         finally:
             pass
         if self.message == '' or self.message == 'FINISH':
+            logger.warning("%s##finish message: %s", self.rank_id, self.message)
             self.send_ack()
             self.exit()
         return self.message
@@ -78,7 +82,7 @@ class Messager:
             self.fout.write(tag + res_str + "\n")
             self.fout.flush()
         except BrokenPipeError as err:
-            logger.info(f"[TRACE] Write {str(err)}")
+            logger.warning(f"{self.rank_id}##[TRACE] Write Error {str(err)}")
             self.exit()
         finally:
             pass
@@ -103,7 +107,9 @@ class Messager:
             self.handle()
 
     def run(self):
+        logger.warning("%s##Run start", self.rank_id)
         self.loop()
+        logger.warning("%s##Run finish", self.rank_id)
 
     def handle(self):
         """

@@ -27,6 +27,7 @@
 #include "utils/log_adapter.h"
 #define DP_DEBUG MS_LOG(DEBUG) << "[DuplexPipe] "
 #define DP_INFO MS_LOG(INFO) << "[DuplexPipe] "
+#define DP_WARNING MS_LOG(WARNING) << "[DuplexPipe] "
 #define DP_ERROR MS_LOG(ERROR) << "[DuplexPipe] "
 #define DP_EXCEPTION MS_LOG(EXCEPTION) << "[DuplexPipe] "
 
@@ -80,6 +81,7 @@ class DuplexPipe : public std::enable_shared_from_this<mindspore::DuplexPipe> {
 
   void NotifyFinalize() {
     if (finalize_callback_ != nullptr) {
+      DP_WARNING << "##finalize_callback_";
       (*finalize_callback_)();
     }
   }

@@ -61,9 +61,10 @@ class AscendMessager(Messager):
 
     def __init__(self, fdin, fdout):
         super().__init__(fdin, fdout)
-        get_logger().info("[TRACE] Ascend Messager init...")
+        get_logger().warning("%s##Ascend Messager init...", self.rank_id)
         self.tbe_builder = TbeBuilder()
         self.akg_builder = AkgBuilder("ASCEND")
+        get_logger().warning("%s##Ascend Messager init finish", self.rank_id)
 
     def tbe_handle(self, arg):
         """
@@ -71,43 +72,66 @@ class AscendMessager(Messager):
         """
         if arg == 'TBE/PRE':
             ans = self.tbe_builder.create()
+            get_logger().warning("%s##Ascend Messager tbe pre", self.rank_id)
             self.send_res(ans)
         elif arg == "TBE/TUNE":
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager tbe tune111", self.rank_id)
             tune_mode = self.get_message()
+            get_logger().warning("%s##Ascend Messager tbe tune222", self.rank_id)
             ans = self.tbe_builder.init_auto_tune_env(tune_mode)
+            get_logger().warning("%s##Ascend Messager tbe tune333", self.rank_id)
             self.send_res(ans)
         elif arg == 'TBE/START':
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager tbe start111", self.rank_id)
             json = self.get_message()
+            get_logger().warning("%s##Ascend Messager tbe start222", self.rank_id)
             res = self.tbe_builder.start(json)
+            get_logger().warning("%s##Ascend Messager tbe start333", self.rank_id)
             self.send_res(res)
         elif arg == 'TBE/JOB':
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager tbe job111", self.rank_id)
             json = self.get_message()
+            get_logger().warning("%s##Ascend Messager tbe job222", self.rank_id)
             res = self.tbe_builder.job_process(json)
+            get_logger().warning("%s##Ascend Messager tbe job333", self.rank_id)
             self.send_res(res)
         elif arg == 'TBE/WAIT':
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager tbe wait111", self.rank_id)
             task_id, res, pre = self.tbe_builder.wait()
+            get_logger().warning("%s##Ascend Messager tbe wait222", self.rank_id)
             get_logger().debug(f"[TRACE] {str(task_id)} / {str(res)} / {str(pre)}")
             if self.get_message() != 'CONTINUE':
+                get_logger().warning("%s##Ascend Messager tbe wait333", self.rank_id)
                 self.send_ack(False)
                 self.exit()
+            else:
+                get_logger().warning("%s##Ascend Messager tbe wait666", self.rank_id)
             self.send_res(task_id)
             if self.get_message() != 'CONTINUE':
+                get_logger().warning("%s##Ascend Messager tbe wait444", self.rank_id)
                 self.send_ack(False)
                 self.exit()
+            else:
+                get_logger().warning("%s##Ascend Messager tbe wait777", self.rank_id)
             self.send_res(res)
             if self.get_message() != 'CONTINUE':
+                get_logger().warning("%s##Ascend Messager tbe wait555", self.rank_id)
                 self.send_ack(False)
                 self.exit()
+            else:
+                get_logger().warning("%s##Ascend Messager tbe wait888", self.rank_id)
             self.send_res(pre)
         elif arg == 'TBE/RESET':
             self.tbe_builder.reset()
+            get_logger().warning("%s##Ascend Messager tbe reset111", self.rank_id)
             self.send_ack()
         else:
             self.send_ack(False)
+            get_logger().warning("%s##Ascend Messager tbe else111", self.rank_id)
             self.exit()
 
     def handle(self):
@@ -115,18 +139,27 @@ class AscendMessager(Messager):
         Communicate with remote client.
         Reference protocol between them at PR#3821 and PR#3935
         """
+        get_logger().warning("%s##Ascend Messager start handle", self.rank_id)
         arg = self.get_message()
+        get_logger().warning("%s##Ascend Messager get arg: %s", self.rank_id, arg)
         if arg.startswith('TBE'):
             self.tbe_handle(arg)
+            get_logger().warning("%s##Ascend Messager tbe handle finish", self.rank_id)
         elif arg.startswith('AKG'):
             self.akg_builder.handle(self, arg)
+            get_logger().warning("%s##Ascend Messager akg handle finish", self.rank_id)
         elif arg == 'FORMAT':
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager format handle111", self.rank_id)
             json = self.get_message()
+            get_logger().warning("%s##Ascend Messager format handle222", self.rank_id)
             self.send_res(op_select_format(json))
+            get_logger().warning("%s##Ascend Messager format handle finish", self.rank_id)
         elif arg == 'SUPPORT':
             self.send_ack()
+            get_logger().warning("%s##Ascend Messager support handle111", self.rank_id)
             json = self.get_message()
+            get_logger().warning("%s##Ascend Messager support handle222", self.rank_id)
             get_logger().debug(f"[SUPPORT] {json}")
             try:
                 res = check_supported(json)
@@ -136,14 +169,17 @@ class AscendMessager(Messager):
             finally:
                 pass
             self.send_res(res)
+            get_logger().warning("%s##Ascend Messager support handle finish", self.rank_id)
         else:
+            get_logger().warning("%s##Ascend Messager else handle", self.rank_id)
             self.send_ack(False)
             self.exit()
 
     def exit(self):
+        get_logger().warning("%s##Ascend Messager exit start", self.rank_id)
         self.tbe_builder.reset()
         self.tbe_builder.exit()
-        get_logger().info("[TRACE] Ascend Messager Exit...")
+        get_logger().warning("%s##Ascend Messager Exit...", self.rank_id)
         exit()
 
 
@@ -151,6 +187,6 @@ if __name__ == '__main__':
     warnings.simplefilter("ignore")
     if len(sys.argv) != 3:
         raise Exception('Incorrect argv: {}'.format(sys.argv))
-    get_logger().debug(f"[TRACE] argv: {str(sys.argv)}")
+    get_logger().warning(f"##[TRACE] argv: {str(sys.argv)}")
     messager = AscendMessager(int(sys.argv[1]), int(sys.argv[2]))
     messager.run()

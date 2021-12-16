@@ -17,9 +17,11 @@
 #include "common/duplex_pipe.h"
 
 #include <sys/wait.h>
+#include <sys/types.h>
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -31,6 +33,7 @@ DuplexPipe::~DuplexPipe() {
 }
 
 int DuplexPipe::Open(const std::initializer_list<std::string> &arg_list, bool append_fds) {
+  DP_WARNING << "##Open start";
   if (pipe(fd1_) == -1) {
     DP_EXCEPTION << "pipe 1 failed, errno: " << errno;
   }
@@ -48,15 +51,21 @@ int DuplexPipe::Open(const std::initializer_list<std::string> &arg_list, bool ap
     close(fd2_[1]);
     DP_EXCEPTION << "fork failed, errno: " << errno;
   } else if (pid_ == 0) {  // Remote process
-    DP_INFO << "Remote process, id: " << getpid() << ", " << fd1_[0] << "/" << fd2_[1];
-    DP_INFO << "Execute: arg_list:" << arg_list;
+    DP_WARNING << "##Remote process, id: " << getpid() << ", " << fd1_[0] << "/" << fd2_[1];
+    DP_WARNING << "##Execute: arg_list:" << arg_list;
     remote_stdout_ = dup(STDOUT_FILENO);
     remote_stdin_ = dup(STDIN_FILENO);
+    if (remote_stdout_ < 0 || remote_stdin_ < 0) {
+      DP_WARNING << "##EE remote_stdout:" << remote_stdout_ << " remote_stdin:" << remote_stdin_ << " err:" << errno;
+    }
     close(fd1_[1]);
     close(fd2_[0]);
     if (!append_fds) {
-      dup2(fd1_[0], STDIN_FILENO);
-      dup2(fd2_[1], STDOUT_FILENO);
+      int tmp1 = dup2(fd1_[0], STDIN_FILENO);
+      int tmp2 = dup2(fd2_[1], STDOUT_FILENO);
+      if (tmp1 < 0 || tmp2 < 0) {
+        DP_WARNING << "##EE tmp1:" << tmp1 << " tmp2:" << tmp2 << " err:" << errno;
+      }
     }
     std::vector<const char *> args;
     std::transform(arg_list.begin(), arg_list.end(), std::back_inserter(args),
@@ -72,14 +81,18 @@ int DuplexPipe::Open(const std::initializer_list<std::string> &arg_list, bool ap
       DP_EXCEPTION << "execute " << args[0] << " failed, errno: " << errno;
     }
   } else {  // Local process
-    DP_INFO << "Local process, id: " << getpid() << ", " << fd2_[0] << "/" << fd1_[1];
+    DP_WARNING << "##Local process, id: " << getpid() << ", " << fd2_[0] << "/" << fd1_[1];
     local_stdout_ = dup(STDOUT_FILENO);
     local_stdin_ = dup(STDIN_FILENO);
+    if (local_stdout_ < 0 || local_stdin_ < 0) {
+      DP_WARNING << "##EE local_stdout:" << local_stdout_ << " local_stdin:" << local_stdin_ << " err:" << errno;
+    }
     close(fd1_[0]);
     close(fd2_[1]);
 
     signal_handler_ = std::make_shared<SignalHandler>(weak_from_this(), &pid_);
   }
+  DP_WARNING << "##Open finish";
   return 0;
 }
 
@@ -157,6 +170,7 @@ void DuplexPipe::Close() {
   close(fd1_[1]);
   close(fd2_[0]);
   close(fd2_[1]);
+  DP_WARNING <<  "##Pipe close, child_pid_: " << pid_ << " rank_id:" << common::GetEnv("RANK_ID");
   pid_ = -1;
 }
 
@@ -177,7 +191,7 @@ void DuplexPipe::SignalHandler::SetAlarm(unsigned int interval_secs) const {
 void DuplexPipe::SignalHandler::CancelAlarm() const { (void)alarm(0); }
 
 void DuplexPipe::SignalHandler::SigAlarmHandler(int sig) {
-  DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
+  DP_WARNING << "##Signal: " << sig << ", child_pid_: " << child_pid_;
   auto shared_dp = dp_.lock();
   if (shared_dp != nullptr) {
     shared_dp->NotifyTimeOut();
@@ -188,9 +202,24 @@ void DuplexPipe::SignalHandler::SigAlarmHandler(int sig) {
 }
 
 void DuplexPipe::SignalHandler::SigPipeHandler(int sig) {
-  DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
+  if (child_pid_ == nullptr) {
+    DP_WARNING << "##Signal: " << sig << ", child_pid_: " << child_pid_ << " rank_id:" << common::GetEnv("RANK_ID");
+  } else {
+    DP_WARNING << "##Signal: " << sig << ", child_pid_: " << *child_pid_ << " rank_id:" << common::GetEnv("RANK_ID");
+  }
+  FILE *pp = popen("ps -aux | grep python | grep -E 'bigmodel_sfs|build_server'", "r");
+  if (pp) {
+    char tmp[1024];
+    std::ostringstream output_buffer;
+    while(fgets(tmp, sizeof(tmp), pp)) {
+      output_buffer << tmp;
+    }
+    DP_WARNING << "##ps: " << output_buffer.str();
+    pclose(pp);
+  }
   auto shared_dp = dp_.lock();
   if (shared_dp != nullptr) {
+    DP_WARNING << "##Call NotifyFinalize";
     shared_dp->NotifyFinalize();
   }
   if (child_pid_ != nullptr) {
@@ -198,7 +227,12 @@ void DuplexPipe::SignalHandler::SigPipeHandler(int sig) {
   }
 }
 
-void DuplexPipe::SignalHandler::SigChildHandler(int) {
+void DuplexPipe::SignalHandler::SigChildHandler(int sig) {
+  if (child_pid_ == nullptr) {
+    DP_WARNING << "##Signal: " << sig << ", child_pid_: " << child_pid_ << " rank_id:" << common::GetEnv("RANK_ID");
+  } else {
+    DP_WARNING << "##Signal: " << sig << ", child_pid_: " << *child_pid_ << " rank_id:" << common::GetEnv("RANK_ID");
+  }
   int status;
   if (child_pid_ != nullptr) {
     (void)waitpid(*child_pid_, &status, WNOHANG | WUNTRACED);
