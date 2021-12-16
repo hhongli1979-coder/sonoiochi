@@ -227,6 +227,92 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         return anchor_box
 
 
+class SampleDistortedBoundingBoxV2(Primitive):
+    r"""
+    Generate a single randomly distorted bounding box for an image.
+
+    Args:
+    seed (int): If either seed or seed2 are set to non-zero, the random number generator is seeded by the given seed.
+                Otherwise, it is seeded by a random seed.
+    seed2 (int): A second seed to avoid seed collision.
+    aspect_ratio_range (list): The cropped area of the image must have an aspect
+                               ratio = width / height within this range.
+    area_range (list): The cropped area of the image must contain a fraction of the supplied image within this range.
+    max_attempts (int): Number of attempts at generating a cropped region of the image of the specified constraints.
+                        After max_attempts failures, return the entire image.
+    use_image_if_no_bounding_boxes (bool): Controls behavior if no bounding boxes supplied.
+                                           If true, assume an implicit bounding box covering the whole input.
+                                           If false, raise an error.
+
+    Inputs:
+        - **image_size** (Tensor) - 1-D, containing [height, width, channels].
+        - **bounding_boxes** (Tensor) - 3-D with shape [batch, N, 4]
+                                        describing the N bounding boxes associated with the image.
+        - **min_object_covered** (Tensor) - The cropped area of the image must contain at least this fraction of
+                                            any bounding box supplied. The value of this parameter should be
+                                            non-negative. In the case of 0, the cropped area does not need to
+                                            overlap any of the bounding boxes supplied.
+
+    Outputs:
+        - **begin** (Tensor) - 1-D, containing [offset_height, offset_width, 0]. Provide as input to tf.slice.
+        - **size** (Tensor) - 1-D, containing [target_height, target_width, -1]. Provide as input to tf.slice.
+        - **bboxes** (Tensor) - 3-D with shape [1, 1, 4] containing the distorted bounding box. Provide as input
+                                to tf.image.draw_bounding_boxes.
+
+    Raises:
+        TypeError: If `seed` is not a int.
+        TypeError: If `seed2` is not a int.
+        TypeError: If `aspect_ratio_range` is not a list.
+        TypeError: If `area_range` is not a list.
+        TypeError: If `max_attempts` is not a int.
+
+        TypeError: If `image_size` is not a Tensor.
+        TypeError: If `bounding_boxes` is not a Tensor.
+        TypeError: If `min_object_covered` is not a Tensor.
+
+        ValueError: If the dimension of `image_size` is not 1.
+        ValueError: If the dimension of `bounding_boxes` is not 3.
+        ValueError: If the dimension of `min_object_covered` is not 1.
+        ValueError: If 'use_image_if_no_bounding_boxes' false and no bounding boxes supplied.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> image_size = Tensor([640, 480, 3], mindspore.int32)
+        >>> bounding_boxes = Tensor([[[0.38, 0.17, 0.95, 0.40]]], mindspore.float32)
+        >>> min_object_covered = Tensor([0.8], mindspore.float32)
+        >>> sample_distorted_bounding_box_v2 = \
+        ...   ops.SampleDistortedBoundingBoxV2(seed=1, seed2=1, aspect_ratio_range=(0.9, 1.1),
+        ...                                    area_range=(0.1,1.0), max_attempts=100,
+        ...                                    use_image_if_no_bounding_boxes=false)
+        >>> output = sample_distorted_bounding_box_v2(image_size, bounding_boxes, sample_distorted_bounding_box_v2)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int32, value= [139,   0,   0]),
+         Tensor(shape=[3], dtype=Int32, value= [472, 475,  -1]),
+         Tensor(shape=[1, 1, 4], dtype=Float32, \
+                value=[[[ 2.17187494e-01,  0.00000000e+00,  9.54687476e-01,  9.89583313e-01]]]))
+
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0, \
+                  aspect_ratio_range=(0.75, 1.33), \
+                  area_range=(0.05, 1.0), \
+                  max_attempts=100, \
+                  use_image_if_no_bounding_boxes=False):
+        validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_value_type("seed2", seed2, [int], self.name)
+        validator.check_value_type("aspect_ratio_range", aspect_ratio_range, [list, tuple], self.name)
+        validator.check_value_type("area_range", area_range, [list, tuple], self.name)
+        validator.check_value_type("max_attempts", max_attempts, [int], self.name)
+        validator.check_value_type("use_image_if_no_bounding_boxes", use_image_if_no_bounding_boxes, [bool], self.name)
+        for i, value in enumerate(aspect_ratio_range):
+            validator.check_value_type("aspect_ratio_range[%d]" % i, value, [float], self.name)
+        for i, value in enumerate(area_range):
+            validator.check_value_type("area_range[%d]" % i, value, [float], self.name)
+
+
 class CheckValid(PrimitiveWithInfer):
     """
     Checks bounding box.
