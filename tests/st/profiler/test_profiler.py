@@ -31,7 +31,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.train import Model
 from mindspore.profiler import Profiler
-
+from mindspore.train.callback import Callback
 
 def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
     """weight initial for conv layer"""
@@ -128,6 +128,28 @@ def cleanup():
     if os.path.exists(cache_path):
         shutil.rmtree(cache_path)
 
+class StopAtEpoch(Callback):
+    def __init__(self, start_epoch, stop_epoch):
+        super(StopAtEpoch, self).__init__()
+        self.start_epoch = start_epoch
+        self.stop_epoch = stop_epoch
+        self.profiler = Profiler(start_profile=False, profile_memory=True)
+
+    def epoch_begin(self, run_context):
+        cb_params = run_context.original_args()
+        epoch_num = cb_params.cur_epoch_num
+        if epoch_num == self.start_epoch:
+            self.profiler.start()
+
+    def epoch_end(self, run_context):
+        cb_params = run_context.original_args()
+        epoch_num = cb_params.cur_epoch_num
+        if epoch_num == self.stop_epoch:
+            self.profiler.stop()
+
+    def end(self, run_context):
+        self.profiler.analyse()
+
 
 class TestProfiler:
     device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
@@ -168,14 +190,26 @@ class TestProfiler:
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_ascend_profiler(self):
+        self._train_with_profiler(device_target="Ascend", start_by_condition=True)
+        self._check_d_start_by_condation_profiling_file()
+
+    @pytest.mark.level0
+    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_x86_ascend_training
+    @pytest.mark.env_onecard
+    @security_off_wrap
+    def test_ascend_start_profiler_by_condition(self):
         self._train_with_profiler(device_target="Ascend")
         self._check_d_profiling_file()
 
-    def _train_with_profiler(self, device_target):
+    def _train_with_profiler(self, device_target, start_by_condition=False):
+        Profiler.has_initialized = False  # In order to execute profiler test case twice in one script
+        Profiler.has_analysed = False  # In order to execute profiler test case twice in one script
+
         context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
-        profiler = Profiler(profile_memory=True, output_path='data')
-        profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
-        self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
+        profiler = None
+        if not start_by_condition:
+            profiler = Profiler(profile_memory=True, output_path='data')
         ds_train = create_dataset(os.path.join(self.mnist_path, "train"))
         if ds_train.get_dataset_size() == 0:
             raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
@@ -184,11 +218,17 @@ class TestProfiler:
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
         model = Model(lenet, loss_fn=loss, optimizer=optim, metrics={'acc': Accuracy()})
-
-        model.train(1, ds_train, dataset_sink_mode=True)
-        profiler.analyse()
+        if start_by_condition:
+            model.train(3, ds_train, dataset_sink_mode=True, callbacks=StopAtEpoch(2, 3))
+        else:
+            model.train(3, ds_train, dataset_sink_mode=True)
+        if not start_by_condition:
+            profiler.analyse()
 
     def _check_gpu_profiling_file(self):
+        profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
+        self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
+
         op_detail_file = self.profiler_path + f'gpu_op_detail_info_{self.device_id}.csv'
         op_type_file = self.profiler_path + f'gpu_op_type_info_{self.device_id}.csv'
         activity_file = self.profiler_path + f'gpu_activity_data_{self.device_id}.csv'
@@ -202,6 +242,9 @@ class TestProfiler:
             assert os.path.isfile(file)
 
     def _check_d_profiling_file(self):
+        profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
+        self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
+
         aicore_file = self.profiler_path + f'aicore_intermediate_{self.rank_id}_detail.csv'
         step_trace_file = self.profiler_path + f'step_trace_raw_{self.rank_id}_detail_time.csv'
         timeline_file = self.profiler_path + f'ascend_timeline_display_{self.rank_id}.json'
@@ -214,6 +257,15 @@ class TestProfiler:
                             minddata_pipeline_file, queue_profiling_file, memory_file)
         for file in d_profiler_files:
             assert os.path.isfile(file)
+
+    def _check_d_start_by_condation_profiling_file(self):
+        self._check_d_profiling_file()
+        step_trace_file = self.profiler_path + f'step_trace_raw_{self.rank_id}_detail_time.csv'
+        result_num = 0
+        exact_num = 202  # 200(step num) + 1(table head) + 1(average line)
+        with open(step_trace_file, 'r') as f:
+            result_num = len(f.readlines())
+        assert result_num == exact_num
 
     def _check_cpu_profiling_file(self):
         op_detail_file = self.profiler_path + f'cpu_op_detail_info_{self.device_id}.csv'

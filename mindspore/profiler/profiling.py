@@ -129,14 +129,14 @@ class Profiler:
     _hwts_output_filename_target = "output_format_data_hwts_"
     _opcompute_output_filename_target = "output_op_compute_time_"
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
-    _has_analysed = False
-    _has_initialized = False
+    has_analysed = False
+    has_initialized = False
 
     def __init__(self, **kwargs):
-        if Profiler._has_initialized:
+        if Profiler.has_initialized:
             msg = "Do not init twice in the profiler."
             raise RuntimeError(msg)
-        Profiler._has_initialized = True
+        Profiler.has_initialized = True
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
@@ -264,10 +264,10 @@ class Profiler:
         """
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
-        if Profiler._has_analysed:
+        if Profiler.has_analysed:
             msg = "Do not analyze twice in the profiler."
             raise RuntimeError(msg)
-        Profiler._has_analysed = True
+        Profiler.has_analysed = True
 
         _environment_check()
 
