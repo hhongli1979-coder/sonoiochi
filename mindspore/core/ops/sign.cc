@@ -65,4 +65,3 @@ AbstractBasePtr SignInfer(const abstract::AnalysisEnginePtr &,
 REGISTER_PRIMITIVE_EVAL_IMPL(Sign, prim::kPrimSign, SignInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
->>>>>>> [feat] [assistant] [I48O5S] add new AICPU operator Sign
