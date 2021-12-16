@@ -72,8 +72,8 @@ from .batch_matmul_ds import _batch_matmul_ds_tbe
 from .batch_matmul_v2 import _batch_matmul_v2_tbe
 from .batchnorm import _batch_norm_tbe
 from .batchnorm_grad import _batch_norm_grad_tbe
-from .bias_add import _bias_add_tbe
-from .bias_add_ds import _bias_add_ds_tbe
+# from .bias_add import _bias_add_tbe
+# from .bias_add_ds import _bias_add_ds_tbe
 from .bias_add_grad import _bias_add_grad_tbe
 from .bias_add_grad_ds import _bias_add_grad_ds_tbe
 from .cast import _cast_tbe

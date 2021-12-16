@@ -2199,9 +2199,11 @@ class BiasAdd(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
-          The data type should be float16 or float32.
-        - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of
-          `bias` must be the same as `input_x`'s channel dimension. The data type should be float16 or float32.
+          The data type should be complex<float>, complex<double>, float16, float32, float64, int8_t, int16_t, int32_t,
+          int64_t, uint8_t, uint16_t, uint32_t, uint64_t.
+        - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of`bias` must be the same as `
+          input_x`'s channel dimension. The data type should be complex<float>, complex<double>, float16, float32,
+          float64, int8_t, int16_t, int32_t, int64_t, uint8_t, uint16_t, uint32_t, uint64_t.
 
     Outputs:
         Tensor, with the same shape and data type as `input_x`.
@@ -2209,7 +2211,8 @@ class BiasAdd(Primitive):
     Raises:
         TypeError: If `data_format` is not a str.
         TypeError: If `input_x` or `bias` is not a Tensor.
-        TypeError: If dtype of `input_x` or `bias` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` or `bias` is not one of the following: complex<float>, complex<double>,
+                   float16, float32, float64, int8_t, int16_t, int32_t, int64_t, uint8_t, uint16_t, uint32_t, uint64_t.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2227,13 +2230,17 @@ class BiasAdd(Primitive):
     def __init__(self, data_format="NCHW"):
         """Initialize BiasAdd."""
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
+        # validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'data_format', self.name)
+        print("format",self.format)
+        print("data_format", self.data_format)
+        # device = context.get_context("device_target")
+        # if device != "GPU" and device != "Ascend" and self.format == "NHWC":
+        #     raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU or Ascend target, "
+        #                      f"but got the 'data_format' is {self.format} and "
+        #                      f"the platform is {device}.")
+        # self.add_prim_attr("data_format", self.data_format)
 
+        print("777")
 
 class TopK(PrimitiveWithInfer):
     """
