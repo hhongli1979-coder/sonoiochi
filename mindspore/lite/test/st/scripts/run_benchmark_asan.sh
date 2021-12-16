@@ -29,7 +29,7 @@ function Run_x86_asan() {
     # Prepare the config file list
     local asan_cfg_file_list=("$models_asan_config")
     # Run converted models:
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:benchmark_mode
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
     Run_Benchmark "${asan_cfg_file_list[*]}" $ms_models_path $models_path $run_x86_asan_log_file $run_benchmark_result_file 'x86' 'CPU' ''
 }
 

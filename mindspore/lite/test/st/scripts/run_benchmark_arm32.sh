@@ -18,20 +18,23 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm32_fail_not_return
+    Convert "${models_c_api_config}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm32_fail_not_return
 }
 
 # Run on arm32 platform:
 function Run_arm32() {
     local arm32_cfg_file_list=("$models_arm32_config")
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${arm32_cfg_file_list[*]}" . '/data/local/tmp' $run_arm32_log_file $run_benchmark_result_file 'arm32' 'CPU' $device_id $arm32_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${arm32_cfg_file_list[*]}" . '/data/local/tmp' $run_arm32_log_file $run_benchmark_result_file 'arm32' 'CPU' $device_id $arm32_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_arm32_log_file $run_benchmark_result_file 'arm32' 'CPU' $device_id $arm32_fail_not_return 'C'
 }
 
 # Run on armv8.2-a32-fp16 platform:
 function Run_armv82_a32_fp16() {
     local arm32_fp16_cfg_file_list=("$models_arm32_fp16_config")
-    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
-    Run_Benchmark "${arm32_fp16_cfg_file_list[*]}" . '/data/local/tmp' $run_armv82_a32_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm32_fail_not_return
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:failNotReturn; ${10}:apiType;
+    Run_Benchmark "${arm32_fp16_cfg_file_list[*]}" . '/data/local/tmp' $run_armv82_a32_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm32_fail_not_return 'NEW'
+    Run_Benchmark "${models_c_api_config}" . '/data/local/tmp' $run_armv82_a32_fp16_log_file $run_benchmark_result_file 'arm64' 'CPU' $device_id $arm32_fail_not_return 'C'
 }
 
 basepath=$(pwd)
@@ -77,6 +80,7 @@ version=${file_name_array[2]}
 # Set models config filepath
 models_arm32_config=${basepath}/../config/models_arm32.cfg
 models_arm32_fp16_config=${basepath}/../config/models_arm32_fp16.cfg
+models_c_api_config=${basepath}/../config/models_c_api.cfg
 
 ms_models_path=${basepath}/ms_models
 
