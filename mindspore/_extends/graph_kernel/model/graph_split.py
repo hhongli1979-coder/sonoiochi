@@ -969,12 +969,18 @@ class GraphSplitAscend(GraphSplitByPattern):
                     return False
             return True
 
-        if op.prim == "MatMul":
+        if self._op_is_matmul(op):
             if op.inputs[0].dtype == "float16" and not _dtype_same(op.inputs):
                 return self.Area.MODE_COMPOSITE
         if op.prim in ("Tile", "BroadcastTo", "ExpandDims"):
             return self.Area.MODE_COMPOSITE
         return self.Area.MODE_BASIC
+
+    @staticmethod
+    def _op_is_matmul(op):
+        if op.prim == "MatMul" or op.prim == "BatchMatMul":
+            return True
+        return False
 
     def pattern_fuse(self, fuse_func=None):
         """fuse Areas by pattern"""
@@ -1113,54 +1119,77 @@ class GraphSplitAscend(GraphSplitByPattern):
                     fused.append(a)
             return fused, False
 
-        def _transdata_pattern_support(dom, a):
-            transdata_op = dom.dom_op()
-
+        def _transdata_op_support(transdata_op):
             # Currently, if transdata has the pad, it is not used to fuse
             def _has_pad():
-                res = False
                 input_shape = transdata_op.inputs[0].shape
                 output_shape = transdata_op.output.shape
                 cube_size = 16
                 for dim in input_shape[-2:]:
                     if dim % cube_size != 0:
-                        res = True
+                        return True
                 for dim in output_shape[-2:]:
                     if dim % cube_size != 0:
-                        res = True
-                return res
-
-            has_pad = _has_pad()
-            if has_pad:
+                        return True
+                return False
+            if _has_pad():
                 return False
 
-            if a.dom_op().prim == "MatMul" and len(dom.ops) == 1:
+            op_attrs = transdata_op.attrs
+            if 'src_format' not in op_attrs.keys() \
+                    or 'dst_format' not in op_attrs.keys():
+                logger.error("src_format or dst_format not be found in the attrs of Transdata op")
+                return False
+            src_format, dst_format = op_attrs['src_format'], op_attrs['dst_format']
+            if src_format == DF.FRAC_NZ and dst_format in (DF.DEFAULT, DF.NCHW):
                 return True
+            elif src_format in (DF.DEFAULT, DF.NCHW) and dst_format == DF.FRAC_NZ:
+                return True
+            else:
+                logger.info("sc_format %s and dst_format %s is not supported!" % (src_format, dst_format))
+                return False
 
-            # reshape/elewise/broadcast + transdata
-            if a.pattern <= PrimLib.BROADCAST and len(dom.ops) == 1:
-                op_attrs = dom.dom_op().attrs
-                if 'src_format' not in op_attrs.keys() \
-                        or 'dst_format' not in op_attrs.keys():
-                    logger.error("src_format or dst_format not be found in the attrs of Transdata op")
+        def _transdata_forward(dom):
+            def _matmul_op_support(matmul_op):
+                op_attrs = matmul_op.attrs
+                if 'left_format' not in op_attrs.keys() \
+                        or 'right_format' not in op_attrs.keys():
+                    logger.error("left_format or right_format not be found in the attrs of MatMul op")
                     return False
-                src_format, dst_format = op_attrs['src_format'], op_attrs['dst_format']
-                if src_format == DF.FRAC_NZ and dst_format in (DF.DEFAULT, DF.NCHW):
+                left_format, right_format = op_attrs['left_format'], op_attrs['right_format']
+                if left_format == DF.FRAC_NZ and right_format == DF.FRAC_NZ:
                     return True
-                # For the Default/NCHW to FRAC_NZ, currently only the Cast+Transdata is supported
-                if src_format in (DF.DEFAULT, DF.NCHW) and dst_format == DF.FRAC_NZ \
-                        and len(a.ops) == 1 and a.dom_op().prim == "Cast" and not a.is_output:
-                    return True
-            return False
 
-        def _transdata(dom):
-            if dom.dom_op().prim != "TransData":
+            if not (dom.dom_op().prim == "TransData" and _transdata_op_support(dom.dom_op())):
+                return None
+            ids = self.index_op()
+            dom_ops_ordered = sorted(dom.ops, key=lambda op: ids[op])
+            has_forward_fuse = dom_ops_ordered[0].prim != "TransData"
+            # Fuse forward only once
+            if has_forward_fuse:
                 return None
             fused = []
             for a, _ in dom.in_relations.items():
-                if _transdata_pattern_support(dom, a) and a.check_acyclic(dom):
+                if a.pattern <= PrimLib.BROADCAST and a.check_acyclic(dom):
+                    fused.append(a)
+                elif self._op_is_matmul(a.dom_op()) and _matmul_op_support(a.dom_op()) and a.check_acyclic(dom):
                     fused.append(a)
             return fused, True
+
+        def _transdata_backward(dom):
+            if not (dom.dom_op().prim == "TransData" and _transdata_op_support(dom.dom_op())):
+                return None
+            ids = self.index_op()
+            dom_ops_ordered = sorted(dom.ops, key=lambda op: ids[op])
+            has_backward_fuse = dom_ops_ordered[-1].prim != "TransData"
+            # Fuse backward only once
+            if has_backward_fuse:
+                return None
+            fused = []
+            for a, _ in dom.out_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a):
+                    fused.append(a)
+            return fused, False
 
         def _fuse_loop():
             changed = True
@@ -1176,14 +1205,16 @@ class GraphSplitAscend(GraphSplitByPattern):
                 changed = self.fuse(_reduce_output) or changed
                 if self.enable_stitch_fusion:
                     changed = self.fuse(_reduce_stitch) or changed
-            self.fuse(_transdata)
+            changed = self.fuse(_transdata_forward) or changed
+            self.fuse(_transdata_backward) or changed
 
         def _fuse_once(fuse_func):
             if fuse_func(_reshape) or fuse_func(_elemwise_depth) or fuse_func(_elemwise_width) or \
                     fuse_func(_reduce_depth) or fuse_func(_reduce_width) or fuse_func(_broadcast_depth) or \
-                    fuse_func(_broadcast_width) or fuse_func(_matmul_depth) or fuse_func(_reduce_output) or \
-                    fuse_func(_transdata):
-                pass
+                    fuse_func(_broadcast_width) or fuse_func(_matmul_depth) or fuse_func(_reduce_output):
+                return
+            if fuse_func(_transdata_forward) or fuse_func(_transdata_backward):
+                return
 
         if fuse_func is None:
             _fuse_loop()
