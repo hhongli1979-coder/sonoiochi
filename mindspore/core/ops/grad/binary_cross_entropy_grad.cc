@@ -13,50 +13,83 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include <set>
-#include <map>
-#include <string>
-
 #include "ops/grad/binary_cross_entropy_grad.h"
+
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BinaryCrossEntroyGradInferShape(const PrimitivePtr &primitive,
+abstract::ShapePtr BinaryCrossEntropyGradInferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-  auto weight_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
-  CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "y shape", y_shape, prim_name);
-  if (weight_shape.size() < 1) {
-    CheckAndConvertUtils::Check("y shape", y_shape, kEqual, "weight shape", weight_shape, prim_name);
+  const int64_t input_num = 4;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()),kEqual,input_num,prim_name);
+  for(const auto &item : input_args){
+    MS_EXCEPTION_IF_NULL(item);
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,1);
+  auto doutput = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,2);
+  auto weight = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,3);
+  //(void)abstract::CheckShapeSame(prim_name, x, y);
+  if (input_args[3]->BuildShape() != nullptr) {
+    //(void)abstract::CheckShapeSame(prim_name, y, weight);
+  }
+  auto z = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(z);
+  auto shape_element = z->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_element);
+  return shape_element;
 }
 
-TypePtr BinaryCrossEntroyGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr BinaryCrossEntropyGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  const int64_t input_num = 4;
+  (void)CheckAndConvertUtils::CheckInteger("input number",SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  auto doutput = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,2);
+  auto weight = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name,input_args,3);
+  auto x_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  auto y_type = input_args[1]->BuildType();
+  MS_EXCEPTION_IF_NULL(y_type);
+  auto doutput_type = input_args[2]->BuildType();
+  MS_EXCEPTION_IF_NULL(doutput_type);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x_shape", input_args[kInputIndex0]->BuildType());
-  (void)types.emplace("y_shape", input_args[kInputIndex1]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-  if (input_args[kInputIndex3]->BuildType() != nullptr) {
-    (void)types.emplace("x_shape", input_args[kInputIndex0]->BuildType());
-    (void)types.emplace("weight_shape", input_args[kInputIndex2]->BuildType());
-    infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("y", y_type, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("doutput", doutput_type, valid_types, prim_name);
+  if (input_args[3]->BuildType() != nullptr) {
+    (void)abstract::CheckDtypeSame(prim_name, x, weight);
   }
-  return infer_type;
+  return x_type;
 }
 }  // namespace
+
 void BinaryCrossEntropyGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
 
 void BinaryCrossEntropyGrad::set_reduction(const Reduction &reduction) {
   int64_t swi = reduction;
   (void)this->AddAttr(kReduction, MakeValue(swi));
 }
+
 Reduction BinaryCrossEntropyGrad::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
   return Reduction(GetValue<int64_t>(value_ptr));
@@ -64,16 +97,10 @@ Reduction BinaryCrossEntropyGrad::get_reduction() const {
 
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const int64_t input_num = 4;
-  (void)CheckAndConvertUtils::CheckInteger("BinaryCrossEntropyGrad infer", SizeToLong(input_args.size()), kGreaterEqual,
-                                           input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(BinaryCrossEntroyGradInferType(primitive, input_args),
-                                                    BinaryCrossEntroyGradInferShape(primitive, input_args));
+  auto shape = BinaryCrossEntropyGradInferShape(primitive, input_args);
+  auto type =  BinaryCrossEntropyGradInferType(primitive, input_args);
+  return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_C(kNameBinaryCrossEntropyGrad, BinaryCrossEntropyGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(BinaryCrossEntropyGrad, prim::kPrimBinaryCrossEntropyGrad, BinaryCrossEntropyGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
