@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include "include/api/format.h"
-#include "include/registry/converter_context.h"
+#include "include/registry/parser_context.h"
 #include "tools/common/flag_parser.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
@@ -28,9 +28,6 @@
 #include "tools/converter/quantizer/quant_params.h"
 
 namespace mindspore {
-namespace lite {
-class ConfigFileParser;
-}  // namespace lite
 namespace converter {
 using mindspore::schema::QuantType;
 enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
@@ -61,8 +58,6 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int InitInTensorShape();
 
   int InitGraphInputFormat();
-
-  int InitExtendedIntegrationInfo(const lite::ConfigFileParser &config_file_parser);
 
   int Init(int argc, const char **argv);
 

@@ -26,7 +26,7 @@
 #include <regex>
 #include <thread>
 
-#include "utils/file_utils.h"
+#include "debug/common.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -123,14 +123,14 @@ Status CacheServerHW::GetNumaNodeInfo() {
     numa_id_t numa_node = static_cast<numa_id_t>(strtol(node_dir.data() + strlen(kNodeName), nullptr, kDecimal));
     Path f = p / kCpuList;
 
-    auto realpath = FileUtils::GetRealPath(f.ToString().data());
+    auto realpath = Common::GetRealPath(f.toString());
     if (!realpath.has_value()) {
-      MS_LOG(ERROR) << "Get real path failed, path=" << f.ToString();
-      RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + f.ToString());
+      MS_LOG(ERROR) << "Get real path failed, path=" << f.toString();
+      RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + f.toString());
     }
 
     std::ifstream fs(realpath.value());
-    CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + f.ToString());
+    CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + f.toString());
     std::string cpu_string;
     cpu_set_t cpuset;
     CPU_ZERO(&cpuset);
@@ -155,7 +155,7 @@ Status CacheServerHW::GetNumaNodeInfo() {
         ++iter;
       }
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(!fs.bad(), "Fail to read file: " + f.ToString());
+    CHECK_FAIL_RETURN_UNEXPECTED(!fs.bad(), "Fail to read file: " + f.toString());
     fs.close();
     // Remember which cpu is attached to this numa node.
     numa_cpuset_.emplace(numa_node, cpuset);
@@ -246,7 +246,7 @@ bool CacheServerHW::numa_enabled() {
 }
 
 uint64_t CacheServerHW::GetAvailableMemory() {
-  auto realpath = FileUtils::GetRealPath(kMemInfoFileName);
+  auto realpath = Common::GetRealPath(kMemInfoFileName);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << kMemInfoFileName;
     return 0;
@@ -264,6 +264,7 @@ uint64_t CacheServerHW::GetAvailableMemory() {
     // get title
     std::string::size_type position = line.find(":");
     std::string title = line.substr(0, position);
+
     // get the value of MemAvailable
     if (title == "MemAvailable") {
       std::string::size_type pos1 = line.find_last_of(" ");

@@ -32,10 +32,10 @@ void CacheManager::Update(const AnfNodePtr &node) {
   auto type_iter = type_map_.find(node);
   auto shape_iter = shape_map_.find(node);
   if (type_iter != type_map_.end()) {
-    (void)type_map_.erase(type_iter);
+    type_map_.erase(type_iter);
   }
   if (shape_iter != shape_map_.end()) {
-    (void)shape_map_.erase(shape_iter);
+    shape_map_.erase(shape_iter);
   }
 }
 
@@ -55,12 +55,12 @@ TypeId CacheManager::GetOutputType(const AnfNodePtr &node, size_t index) {
   TypeId result = kTypeUnknown;
   for (size_t i = 0; i < output_nums; i++) {
     auto output_type = AnfAlgo::GetOutputInferDataType(node, i);
-    (void)index_to_types.emplace(i, output_type);
+    index_to_types.emplace(i, output_type);
     if (index == i) {
       result = output_type;
     }
   }
-  (void)type_map_.emplace(node, index_to_types);
+  type_map_.emplace(node, index_to_types);
   return result;
 }
 
@@ -80,12 +80,12 @@ std::vector<size_t> CacheManager::GetOutputShape(const AnfNodePtr &node, size_t 
   std::vector<size_t> result = {};
   for (size_t i = 0; i < output_nums; i++) {
     auto output_shape = AnfAlgo::GetOutputInferShape(node, i);
-    (void)index_to_shapes.emplace(i, output_shape);
+    index_to_shapes.emplace(i, output_shape);
     if (index == i) {
       result = output_shape;
     }
   }
-  (void)shape_map_.emplace(node, index_to_shapes);
+  shape_map_.emplace(node, index_to_shapes);
   return result;
 }
 
@@ -126,7 +126,6 @@ std::string PassManager::GetPassFullname(size_t pass_id, const PassPtr &pass) co
 }
 
 void PassManager::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {
-#ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -135,10 +134,9 @@ void PassManager::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &
     std::ostringstream oss;
     oss << "verbose_ir_files"
         << "/";
-    oss << (pass_fullname + ".ir");
+    oss << pass_fullname + ".ir";
     DumpIR(oss.str(), func_graph, true);
   }
-#endif
 }
 
 bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const {
@@ -151,9 +149,7 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
     if (pass != nullptr) {
       pass->SetCacheManager(cache_manager_);
       changed = RunPass(func_graph, num, pass) || changed;
-#ifdef ENABLE_DUMP_IR
       DumpPassIR(func_graph, GetPassFullname(num, pass));
-#endif
       num++;
     }
   }

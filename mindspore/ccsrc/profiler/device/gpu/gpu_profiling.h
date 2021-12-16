@@ -108,7 +108,7 @@ class ProfilingOp {
   std::string op_name_;
 };
 
-class MS_CORE_API GPUProfiler : public Profiler {
+class GPUProfiler : public Profiler {
  public:
   static std::shared_ptr<GPUProfiler> &GetInstance();
   GPUProfiler() = default;

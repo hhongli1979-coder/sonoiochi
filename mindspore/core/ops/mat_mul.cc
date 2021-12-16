@@ -29,20 +29,24 @@ abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::ve
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
-  constexpr size_t dim_limit = 2;
-  if (x_shp.size() != dim_limit || y_shp.size() != dim_limit) {
-    MS_EXCEPTION(ValueError) << "For MatMul, input x, y should have the same dimension size and should be greater"
+  if (x_shp.size() != 2 || y_shp.size() != 2) {
+    MS_EXCEPTION(ValueError) << "For BatchMatMul, input x, y should have the same dimension size and should be greater"
                              << "or equal to 3, while x size = " << x_shp.size() << ", y size = " << y_shp.size();
   }
-  constexpr int64_t offset = 2;
-  std::vector<int> x_last(x_shp.end() - offset, x_shp.end());
-  std::vector<int> y_last(y_shp.end() - offset, y_shp.end());
+  for (size_t i = 0; i < x_shp.size() - 2; ++i) {
+    if (x_shp[i] != y_shp[i]) {
+      MS_EXCEPTION(ValueError) << "For " << prim_name << " shapes in dim[" << i << "] are not the same"
+                               << "while x1 is " << x_shp[i] << ", x2 is " << y_shp[i];
+    }
+  }
+  std::vector<int> x_last(x_shp.end() - 2, x_shp.end());
+  std::vector<int> y_last(y_shp.end() - 2, y_shp.end());
   ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
   ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
   bool transpose_a = GetValue<bool>(transpose_a_ptr);
   bool transpose_b = GetValue<bool>(transpose_b_ptr);
-  int64_t x_col = x_last[static_cast<size_t>(!transpose_a)];
-  int64_t y_row = y_last[static_cast<size_t>(transpose_b)];
+  int64_t x_col = x_last[!transpose_a];
+  int64_t y_row = y_last[transpose_b];
   if (std::find(x_shp.begin(), x_shp.end(), -1) == x_shp.end() &&
       std::find(y_shp.begin(), y_shp.end(), -1) == y_shp.end()) {
     if (x_col != y_row) {

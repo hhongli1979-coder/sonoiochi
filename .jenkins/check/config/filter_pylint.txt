@@ -27,7 +27,6 @@
 "mindspore/mindspore/nn/cell.py"                                                                        "assignment-from-none"
 "mindspore/mindspore/_extends/parse/resources.py"                                                       "bad-whitespace"
 "mindspore/mindspore/_extends/parse/parser.py"                                                          "broad-except"
-"mindspore/mindspore/_extends/parse/parser.py"                                                          "eval-used"
 "mindspore/mindspore/nn/cell.py"                                                                        "protected-access"
 "mindspore/mindspore/nn/optim/ftrl.py"                                                                  "unused-import"
 "mindspore/mindspore/train/amp.py"                                                                      "protected-access"
@@ -120,4 +119,3 @@
 "mindspore/tests/st/explainer/explanation/_attribution/_backprop/test_gradcam.py"                       "not-callable"
 "mindspore/tests/st/explainer/explanation/_attribution/_backprop/test_gradient.py"                      "not-callable"
 "mindspore/tests/st/explainer/explanation/_attribution/_backprop/test_modified_relu.py"                 "not-callable"
-"mindspore/tests/ut/python/optimizer/test_auto_grad.py"                                                 "broad-except"

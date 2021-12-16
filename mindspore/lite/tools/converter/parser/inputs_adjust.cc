@@ -17,26 +17,21 @@
 #include <string>
 #include <memory>
 #include "ops/primitive_c.h"
-#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
 namespace {
 constexpr int kBuildInputFlagTwo = 2;
 constexpr int kBuildInputFlagThree = 3;
 constexpr int kBuildInputFlagFour = 4;
-constexpr int kBuildInputFlagFive = 5;
 }  // namespace
 STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
                                    const std::string &attr_name, int flag) {
   MS_ASSERT(cnode != nullptr);
-  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_ERROR, "func_graph is nullptr");
   if (!opt::CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  MS_CHECK_TRUE_MSG(cnode->input(0) != nullptr, RET_ERROR, "cnode->input(0) is nullptr");
   auto primitive_c = GetValueNode<PrimitiveCPtr>(cnode->input(0));
-  MS_CHECK_TRUE_MSG(primitive_c != nullptr, RET_ERROR, "primitive_c is nullptr");
   auto value_ptr = primitive_c->GetAttr(attr_name);
   if (value_ptr == nullptr) {
     MS_LOG(DEBUG) << "there is no attr :" << attr_name;
@@ -50,10 +45,9 @@ STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePt
     MS_LOG(ERROR) << "input num is invalid.";
     return lite::RET_ERROR;
   }
-  AnfNodePtr param_node = nullptr;
+  AnfNodePtr param_node;
   switch (flag) {
     case 1: {
-      MS_CHECK_TRUE_MSG(!opt::CastToInt(value_ptr).empty(), RET_ERROR, "value is empty");
       auto value_data = opt::CastToInt(value_ptr).front();
       param_node =
         opt::BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
@@ -77,12 +71,6 @@ STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePt
         opt::BuildFloatValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
       break;
     }
-    case kBuildInputFlagFive: {
-      auto value_data = opt::CastToFloat(value_ptr);
-      param_node =
-        opt::BuildFloatVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      break;
-    }
     default: {
       MS_LOG(ERROR) << "Error attr flag";
       return lite::RET_ERROR;
@@ -101,7 +89,7 @@ bool InputAdjust::Run(const FuncGraphPtr &func_graph) {
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";
-    return false;
+    return lite ::RET_NULL_PTR;
   }
   auto node_list = TopoSort(func_graph->get_return());
   STATUS status = lite::RET_OK;
@@ -138,12 +126,7 @@ bool InputAdjust::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(INFO) << "Adjust PowFuison";
       status = AddAttrToInput(func_graph, cnode, opt::kInputIndexTwo, "power", kBuildInputFlagFour);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimResize)) {
-      MS_LOG(INFO) << "Adjust Resize";
-      // only one of zoom_factor and scale is valid.
       status = AddAttrToInput(func_graph, cnode, opt::kInputIndexTwo, "zoom_factor", 1);
-      status = (status != lite::RET_NO_CHANGE)
-                 ? status
-                 : AddAttrToInput(func_graph, cnode, opt::kInputIndexTwo, "scale", kBuildInputFlagFive);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

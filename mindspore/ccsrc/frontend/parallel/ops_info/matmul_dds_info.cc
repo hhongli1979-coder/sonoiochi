@@ -43,7 +43,12 @@ namespace parallel {
  *  Only bs and num_heads can be splited, thus the q[0] should at least be size_per_head,
  *  q[1] should at least be seq_len // 16. The strategy check can use bs/head from attrs.
  */
-Status MatmulDDSInfo::CheckStrategys(const Strategys &stras) {
+Status MatmulDDSInfo::CheckStrategy(const StrategyPtr &strategy) {
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Invalid strategy.";
+    return FAILED;
+  }
+  Strategys stras = strategy->GetInputDim();
   if (stras.size() != MATMUL_DDS_INPUTS_SIZE) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy. The strategys size should be 4.";
     return FAILED;
@@ -101,18 +106,6 @@ Status MatmulDDSInfo::CheckStrategys(const Strategys &stras) {
   return SUCCESS;
 }
 
-Status MatmulDDSInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    return FAILED;
-  }
-  Strategys stras = strategy->GetInputDim();
-  if (CheckStrategys(stras) != SUCCESS) {
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
 /*
  * device matrix is extended by the strategy0.
  */
@@ -124,7 +117,6 @@ Status MatmulDDSInfo::InferDevMatrixShape() {
   dev_matrix_shape_.push_back(1);
   dev_matrix_shape_.push_back(1);
   dev_matrix_shape_.push_back(1);
-  dev_matrix_shape_origin_ = dev_matrix_shape_;
   return SUCCESS;
 }
 
@@ -176,22 +168,22 @@ Status MatmulDDSInfo::InferTensorMap() {
   }
   TensorMap output_tensor_map_local_prob;
   // output_tensor_map_local_prob [5, 6, -1, -1, -1, -1, -1]
-  for (size_t i = 0; i < dev_matrix_shape_origin_.size(); ++i) {
+  for (size_t i = 0; i < dev_matrix_shape_.size(); ++i) {
     if (i == 0) {
-      output_tensor_map_local_prob.push_back((int64_t)(dev_matrix_shape_origin_.size() - 2));
+      output_tensor_map_local_prob.push_back((int64_t)(dev_matrix_shape_.size() - 2));
     } else if (i == 1) {
-      output_tensor_map_local_prob.push_back((int64_t)(dev_matrix_shape_origin_.size() - 1));
+      output_tensor_map_local_prob.push_back((int64_t)(dev_matrix_shape_.size() - 1));
     } else {
       output_tensor_map_local_prob.push_back((int64_t)(MAP_NONE));
     }
   }
   TensorMap output_tensor_map_global_prob;
   // output_tensor_map_global_prob [5, 6, -1, -1, -1, -1, -1]
-  for (size_t i = 0; i < dev_matrix_shape_origin_.size(); ++i) {
+  for (size_t i = 0; i < dev_matrix_shape_.size(); ++i) {
     if (i == 0) {
-      output_tensor_map_global_prob.push_back((int64_t)(dev_matrix_shape_origin_.size() - 2));
+      output_tensor_map_global_prob.push_back((int64_t)(dev_matrix_shape_.size() - 2));
     } else if (i == 1) {
-      output_tensor_map_global_prob.push_back((int64_t)(dev_matrix_shape_origin_.size() - 1));
+      output_tensor_map_global_prob.push_back((int64_t)(dev_matrix_shape_.size() - 1));
     } else {
       output_tensor_map_global_prob.push_back((int64_t)(MAP_NONE));
     }
@@ -323,5 +315,6 @@ std::vector<StrategyPtr> MatmulDDSInfo::GenerateOpStrategies(int64_t stage_id) {
 }
 
 Status MatmulDDSInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+
 }  // namespace parallel
 }  // namespace mindspore

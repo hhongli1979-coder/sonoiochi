@@ -16,9 +16,15 @@
 
 #include "backend/optimizer/ascend/format_type/rectify_do_mask_kernel_info.h"
 
+#include <vector>
+#include <map>
+#include <string>
+#include <memory>
+
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "utils/utils.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/helper.h"
 
@@ -54,7 +60,18 @@ const AnfNodePtr RectifyDoMaskKernelInfo::Process(const FuncGraphPtr &graph, con
       do_mask_node_list.push_back(output_cnode);
     }
   }
-
+  std::vector<size_t> input_shape;
+  for (const auto &output_node : do_mask_node_list) {
+    if (input_shape.empty()) {
+      input_shape = AnfAlgo::GetPrevNodeOutputInferShape(output_node, 0);
+      continue;
+    }
+    auto shape = AnfAlgo::GetPrevNodeOutputInferShape(output_node, 0);
+    if (!kernel::IsSameShape(shape, input_shape)) {
+      MS_LOG(EXCEPTION) << "The DropOutGenMask connected with same genmask's shape must be equal!"
+                        << " GenMask " << node->DebugString();
+    }
+  }
   RectifyKernelInfo(do_mask_node_list, graph);
   return nullptr;
 }
@@ -112,7 +129,6 @@ void RectifyDoMaskKernelInfo::RectifyDropOutDoMaskKernelInfo(const std::vector<C
     if (AnfAlgo::GetInputFormat(do_mask, 0) != format) {
       auto builder =
         std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(do_mask));
-      MS_EXCEPTION_IF_NULL(builder);
       builder->SetInputFormat(format, 0);
       builder->SetOutputFormat(format, 0);
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), do_mask.get());
@@ -134,7 +150,6 @@ AnfNodePtr RectifyDoMaskKernelInfo::RectifyKernelInfoInPynativeProcess(const Anf
   if (do_mask_input_format != kOpFormat_DEFAULT) {
     auto builder =
       std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
-    MS_EXCEPTION_IF_NULL(builder);
     builder->SetInputFormat(kOpFormat_DEFAULT, 0);
     builder->SetOutputFormat(kOpFormat_DEFAULT, 0);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());

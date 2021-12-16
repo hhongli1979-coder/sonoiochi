@@ -319,22 +319,19 @@ class GradOperation(GradOperation_):
     def __init__(self, get_all=False, get_by_list=False, sens_param=False):
         """Initialize GradOperation."""
         if not isinstance(get_all, bool):
-            raise TypeError(f"For 'GradOperation', the 'get_all' should be bool, but got {type(get_all).__name__}")
+            raise TypeError(f'get_all should be bool, but got {type(get_all)}')
         if not isinstance(get_by_list, bool):
-            raise TypeError(f"For 'GradOperation', the 'get_by_list' should be bool, "
-                            f"but got {type(get_by_list).__name__}")
+            raise TypeError(f'get_by_list should be bool, but got {type(get_by_list)}')
         if not isinstance(sens_param, bool):
-            raise TypeError(f"For 'GradOperation', the 'sens_param' should be bool, "
-                            f"but got {type(sens_param).__name__}")
+            raise TypeError(f'sens_param should be bool, but got {type(sens_param)}')
         self.get_all = get_all
         self.get_by_list = get_by_list
         self.sens_param = sens_param
         GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param)
         self.grad_fn = None
         self.fn = None
-        self.pynative_ = False
 
-    def _pynative_forward_run(self, grad, args, kwargs, fn):
+    def _pynative_forward_run(self, args, kwargs, fn):
         """ Pynative forward run to build grad graph. """
         new_kwargs = kwargs
         if self.sens_param:
@@ -344,26 +341,21 @@ class GradOperation(GradOperation_):
                 new_kwargs = kwargs.copy()
                 new_kwargs.pop('sens')
         if isinstance(fn, FunctionType):
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+            if not _pynative_executor.check_run(fn, *args, **new_kwargs):
                 _pynative_executor.set_grad_flag(True)
                 _pynative_executor.new_graph(fn, *args, **new_kwargs)
                 output = fn(*args, **new_kwargs)
                 _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
         else:
             # Check if fn have run already
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+            if not _pynative_executor.check_run(fn, *args, **new_kwargs):
                 fn.set_grad()
                 fn(*args, **new_kwargs)
-                fn.set_grad(False)
 
     def __call__(self, fn, weights=None):
         if self.grad_fn is not None and self.fn == fn:
             return self.grad_fn
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
-        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
-        # If calling Grad in pure PYNATIVE_MODE do grad in PYNATIVE_MODE
-        #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.
-        #   In PYNATIVE_MODE calling Grad from ms_function, use the out layer after_grad do grad in GRAPH_MODE.
         if context.get_context("mode") == context.GRAPH_MODE:
             if self.get_by_list:
                 @ms_function
@@ -373,26 +365,16 @@ class GradOperation(GradOperation_):
                 @ms_function
                 def after_grad(*args):
                     return grad_(fn)(*args)
-        elif self.pynative_:
+        else:
             @_wrap_func
             def after_grad(*args, **kwargs):
                 if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
-                self._pynative_forward_run(grad_, args, kwargs, fn)
+                self._pynative_forward_run(args, kwargs, fn)
                 _pynative_executor.grad(grad_, fn, weights, *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
                 return out
-        else:
-            grad_.pynative_ = True
-            # after_grad of this branch can't use @ms_function, just directly call grad_
-            if self.get_by_list:
-                def after_grad(*args, **kwargs):
-                    return grad_(fn, weights)(*args, **kwargs)
-            else:
-                def after_grad(*args, **kwargs):
-                    return grad_(fn)(*args, **kwargs)
-
         self.grad_fn = after_grad
         self.fn = fn
         return self.grad_fn
@@ -422,10 +404,10 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         >>> # `add` is a metagraph object which will add two objects according to
         >>> # input type using ".register" decorator.
         >>> from mindspore import Tensor
-        >>> from mindspore import ops
+        >>> from mindspore.ops import Primitive, operations as P
         >>> from mindspore import dtype as mstype
         >>>
-        >>> tensor_add = ops.Add()
+        >>> tensor_add = P.Add()
         >>> add = MultitypeFuncGraph('add')
         >>> @add.register("Number", "Number")
         ... def add_scala(x, y):
@@ -461,8 +443,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
                 continue
             output = fn(*args)
             return output
-        raise ValueError(f"For 'MultitypeFuncGraph', cannot find fn match given args. Got (sigs, fn): {self.entries}, "
-                         f"and (dtype, args): {types}.")
+        raise ValueError("Cannot find fn match given args.")
 
     def register(self, *type_names):
         """
@@ -480,8 +461,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
                 if isinstance(type_input, str):
                     return mstype.typing.str_to_type(type_input)
                 if not isinstance(type_input, mstype.Type):
-                    raise TypeError(f"For 'MultitypeFuncGraph', register only support str or {mstype.Type}, but got "
-                                    f"'type_input': {type_input}.")
+                    raise TypeError(f"MultitypeFuncGraph register only support str or {mstype.Type}")
                 return type_input
 
             types = tuple(map(convert_type, type_names))
@@ -589,9 +569,6 @@ class Map(Map_):
 
     Outputs:
         Sequence, the sequence of output after applying the function. e.g. `operation(args[0][i], args[1][i])`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import dtype as mstype

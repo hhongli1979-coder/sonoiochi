@@ -119,9 +119,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void *ReallocData();
 
-  void *data() override { return data_; };
+  void *data() override;
 
-  virtual void *data() const { return data_; }
+  virtual void *data_c() const { return data_; }
 
   void set_data(void *data) override {
     this->data_ = data;
@@ -168,7 +168,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_quant_clusters(const std::vector<float> &clusters);
 
-  bool IsConst() const override {
+  virtual bool IsConst() const {
     return (this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR) && this->data_ != nullptr;
   }
 
@@ -195,7 +195,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   template <typename T>
   int Scale(float scale) {
     T cast_scale = static_cast<T>(scale);
-    auto data = reinterpret_cast<T *>(data_);
+    auto data = reinterpret_cast<T *>(data_c());
     if (data == nullptr) {
       return RET_ERROR;
     }

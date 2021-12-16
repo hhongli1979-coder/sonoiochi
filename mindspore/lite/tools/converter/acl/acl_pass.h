@@ -23,7 +23,7 @@
 #include "backend/optimizer/common/pass.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
-#include "include/registry/converter_context.h"
+#include "include/registry/parser_context.h"
 #include "cxx_api/model/acl/acl_model_options.h"
 
 namespace mindspore {
@@ -52,16 +52,17 @@ class AclPass : public Pass {
   STATUS ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                  const CNodePtr &custom_node);
   void SetAclModelOptions(const FuncGraphPtr &func_graph);
-  STATUS GetFuncGraphOutputInfo(const FuncGraphPtr &func_graph);
-  STATUS TraceOutput(const AnfNodePtr &node);
+  STATUS GetFuncGraphOutputInfo(const FuncGraphPtr &func_graph, AnfNodePtrList *graph_outputs,
+                                std::vector<std::string> *graph_output_names,
+                                std::vector<std::vector<int64_t>> *graph_output_dims);
 
   FmkType fmk_type_;
   ParameterPtr om_parameter_ = nullptr;
   CNodePtr custom_node_ = nullptr;
-  std::shared_ptr<AclModelOptions> options_;
+  std::unique_ptr<AclModelOptions> options_;
   AnfNodePtrList graph_outputs_;
   std::vector<std::string> graph_output_names_;
-  std::vector<std::vector<int64_t>> graph_output_dims_;
+  std::vector<std::vector<int64_t>> graph_outputs_dims_;
 };
 }  // namespace opt
 }  // namespace mindspore

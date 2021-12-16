@@ -18,9 +18,6 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
-#ifdef ENABLE_MINDRT
-#include "thread/actor_threadpool.h"
-#endif
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
 #endif
@@ -30,9 +27,7 @@
 
 namespace mindspore::lite {
 namespace {
-#ifdef ENABLE_MINDRT
 constexpr int kDefaultParallelNum = 2;
-#endif
 const constexpr int kMaxLiteContextDeviceNums = 2;
 const constexpr int kMaxInnerContextDeviceNums = 3;
 }  // namespace
@@ -53,20 +48,14 @@ InnerContext::InnerContext(const Context *context) {
     this->enable_parallel_ = context->enable_parallel_;
     this->affinity_core_list_ = context->affinity_core_list_;
     SetContextDevice(context);
-    this->delegate = context->delegate;
   }
   InitDeviceFp16();
 }
 
 void InnerContext::SetContextDevice(const Context *context) {
-  this->device_list_.clear();
+  MS_ASSERT(context->device_list_.size() <= kMaxLiteContextDeviceNums);
 
-  if (context->device_list_.size() > kMaxLiteContextDeviceNums || context->device_list_.size() <= 0) {
-    return;
-  }
-  if (context->device_list_.front().device_type_ != DT_CPU) {
-    return;
-  }
+  this->device_list_.clear();
 
   /* user set order for different device */
   if (context->device_list_.size() < kMaxLiteContextDeviceNums) {
@@ -115,13 +104,12 @@ int InnerContext::Init() {
     return RET_NOT_SUPPORT;
   }
   if (this->thread_pool_ == nullptr) {
+    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
     BindMode bind_mode = Power_NoBind;
     if (this->IsCpuEnabled()) {
       bind_mode = static_cast<BindMode>(this->GetCpuDeviceInfo()->cpu_bind_mode_);
     }
 
-#ifdef ENABLE_MINDRT
-    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
     if (this->affinity_core_list_.empty()) {
       thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
       if (thread_pool_ == nullptr) {
@@ -136,10 +124,6 @@ int InnerContext::Init() {
         return RET_NULL_PTR;
       }
     }
-#else
-    thread_pool_ = ThreadPool::CreateThreadPool(thread_num_ - 1);
-    thread_pool_->SetCpuAffinity(static_cast<mindspore::BindMode>(bind_mode));
-#endif
   }
 
   if (this->allocator == nullptr) {
@@ -231,7 +215,7 @@ bool InnerContext::IsGpuFloat16Enabled() const {
   if (!IsGpuEnabled()) {
     return false;
   }
-  opencl::OpenCLRuntimeInnerWrapper wrapper;
+  opencl::OpenCLRuntimeWrapper wrapper;
   if (!wrapper.GetInstance()->GetFp16Enable()) {
     return false;
   }
@@ -284,7 +268,7 @@ bool InnerContext::IsProviderEnabled() const {
 
 bool InnerContext::IsAllDeviceTypeValid() const {
   return std::all_of(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
-    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_ASCEND310;
+    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_NPU;
   });
 }
 
@@ -354,12 +338,12 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
   }
 }
 
-ThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
+ActorThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
 
 bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
-  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
+  ActorThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
   if (pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return RET_NULL_PTR;

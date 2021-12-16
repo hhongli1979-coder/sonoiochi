@@ -57,13 +57,7 @@ class AnfTransform {
 
   int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  bool StoreBuiltinPass(const converter::Flags *config);
-
-  static STATUS MarkTrainInputOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-
-  static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-
-  static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
+  void AppendPassToStoreRoom(const converter::Flags *config);
 };
 }  // namespace lite
 }  // namespace mindspore

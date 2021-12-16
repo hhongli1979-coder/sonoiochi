@@ -35,22 +35,21 @@ namespace mindspore::kernel {
 int Conv2dTransposeOpenCLKernel::CheckSpecs() {
   if ((in_tensors_.size() != INPUT_TENSOR_SIZE_2 && in_tensors_.size() != INPUT_TENSOR_SIZE_3) ||
       out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
+    MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
 
   auto *param = reinterpret_cast<ConvParameter *>(op_parameter_);
   if (param->act_type_ != ActType_No && param->act_type_ != ActType_Relu && param->act_type_ != ActType_Relu6) {
-    MS_LOG(WARNING) << "Unsupported activation type " << param->act_type_;
+    MS_LOG(ERROR) << "Unsupported activation type " << param->act_type_;
     return RET_ERROR;
   }
   if (!in_tensors_.at(1)->IsConst()) {
-    MS_LOG(WARNING) << "Conv2dTranspose doesn't support non-constant filter yet.";
+    MS_LOG(ERROR) << "Conv2dTranspose doesn't support non-constant filter yet.";
     return RET_ERROR;
   }
-  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && in_tensors_.at(C2NUM) != nullptr &&
-      !in_tensors_.at(C2NUM)->IsConst()) {
-    MS_LOG(WARNING) << "Conv2dTranspose doesn't support non-constant bias yet.";
+  if (in_tensors_.size() == INPUT_TENSOR_SIZE_3 && in_tensors_.at(2) != nullptr && !in_tensors_.at(2)->IsConst()) {
+    MS_LOG(ERROR) << "Conv2dTranspose doesn't support non-constant bias yet.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -120,7 +119,7 @@ int Conv2dTransposeOpenCLKernel::SetConstArgs() {
   cl_int2 padding = {pad_h, pad_w};
   cl_int4 src_size = {h, w, UP_DIV(ci, C4NUM), n};
   cl_int4 dst_size = {oh, ow, UP_DIV(co, C4NUM), n};
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, padWeight_, true) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, padWeight_, lite::opencl::MemType::BUF) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -187,7 +186,7 @@ int Conv2dTransposeOpenCLKernel::InitFilter() {
     return RET_ERROR;
   }
   memset(padWeight_, 0x00, div_ci * div_co * C4NUM * C4NUM * kh * kw * data_size);
-  auto origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data() : stored_weight_;
+  auto origin_weight = stored_weight_ == nullptr ? in_tensors_.at(kWeightIndex)->data_c() : stored_weight_;
   auto weight_dtype = in_tensors_.at(kWeightIndex)->data_type();
   int index = 0;
   for (int co_i = 0; co_i < div_co; co_i++) {
@@ -260,7 +259,7 @@ int Conv2dTransposeOpenCLKernel::InitBias() {
   }
   memset(bias_, 0x00, div_co * C4NUM * data_size);
   if (in_tensors_.size() == INPUT_TENSOR_SIZE_3) {
-    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data() : stored_bias_;
+    void *src_data = stored_bias_ == nullptr ? in_tensors_.at(kBiasIndex)->data_c() : stored_bias_;
     MS_ASSERT(src_data);
     auto bias_dtype = in_tensors_[2]->data_type();
     if (bias_dtype == kNumberTypeFloat32 && enable_fp16_) {
@@ -286,11 +285,11 @@ int Conv2dTransposeOpenCLKernel::InitBias() {
 int Conv2dTransposeOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   int arg_cnt = 0;
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, in_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, in_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, out_tensors_[0]->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, arg_cnt++, out_tensors_[0]->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
@@ -328,9 +327,14 @@ kernel::InnerKernel *OpenCLConv2dTransposeCreator(const std::vector<lite::Tensor
   MS_CHECK_TRUE_RET(inputs.front() != nullptr, nullptr);
   MS_CHECK_TRUE_RET(outputs.front() != nullptr, nullptr);
 
+  MS_ASSERT(!inputs.empty());
+  MS_ASSERT(!outputs.empty());
+  MS_ASSERT(inputs.front()->shape().size() == DIMENSION_4D);
+  MS_ASSERT(outputs.front()->shape().size() == DIMENSION_4D);
+
   auto *conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  int input_channel = conv_param->input_channel_;
-  int output_channel = conv_param->output_channel_;
+  int input_channel = inputs.front()->shape().at(3);
+  int output_channel = outputs.front()->shape().at(3);
   int group = conv_param->group_;
 
   // case 1: depthwise Conv2dTranspose

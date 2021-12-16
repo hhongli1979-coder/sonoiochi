@@ -49,9 +49,7 @@ class RegistryKernelImpl {
   }
 
  protected:
-  // keys:provider, arch
   std::map<std::string, std::unordered_map<std::string, registry::CreateKernel *>> kernel_creators_;
-
   // keys:provider, arch, type
   std::map<std::string, std::map<std::string, std::unordered_map<std::string, registry::CreateKernel *>>>
     custom_kernel_creators_;
@@ -60,7 +58,7 @@ class RegistryKernelImpl {
   std::mutex lock_;
 
   registry::CreateKernel GetCustomKernelCreator(const schema::Primitive *primitive, registry::KernelDesc *desc);
-  int GetFuncIndex(const registry::KernelDesc &desc) const;
+  int GetFuncIndex(const registry::KernelDesc &desc);
 };
 }  // namespace mindspore::registry
 

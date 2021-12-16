@@ -38,15 +38,15 @@ int ShapeTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "network is invalid";
     return RET_ERROR;
   }
-  nvinfer1::IShapeLayer *shape_layer = network->addShape(*tensorrt_in_tensors_[0].trt_tensor_);
+  nvinfer1::IShapeLayer *shape_layer = network->addShape(*tensorrt_in_tensors_[0]);
 
   if (shape_layer == nullptr) {
     MS_LOG(DEBUG) << "add shape op failed for TensorRT.";
     return RET_ERROR;
   }
   shape_layer->setName(op_name_.c_str());
-  shape_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{shape_layer->getOutput(0), tensorrt_in_tensors_[0].format_});
+  shape_layer->getOutput(0)->setName(out_tensors_[0].Name().c_str());
+  this->AddInnerOutTensors(shape_layer->getOutput(0));
   return RET_OK;
 }
 }  // namespace mindspore::lite

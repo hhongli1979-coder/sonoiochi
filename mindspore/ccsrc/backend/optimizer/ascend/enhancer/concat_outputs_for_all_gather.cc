@@ -38,10 +38,10 @@ OutputInfo GetNodeOutputInfo(const AnfNodePtr &node) {
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
   for (size_t i = 0; i < output_num; i++) {
-    (void)output_infer_dtype.emplace_back(AnfAlgo::GetOutputInferDataType(type_ptr, i));
-    (void)output_infer_shape.emplace_back(AnfAlgo::GetOutputInferShape(node, shape_ptr, i));
-    (void)output_format.emplace_back(build_info->GetOutputFormat(i));
-    (void)output_device_dtype.emplace_back(build_info->GetOutputDeviceType(i));
+    output_infer_dtype.emplace_back(AnfAlgo::GetOutputInferDataType(type_ptr, i));
+    output_infer_shape.emplace_back(AnfAlgo::GetOutputInferShape(node, shape_ptr, i));
+    output_format.emplace_back(build_info->GetOutputFormat(i));
+    output_device_dtype.emplace_back(build_info->GetOutputDeviceType(i));
   }
 
   return {output_infer_dtype, output_infer_shape, output_format, output_device_dtype};
@@ -58,8 +58,8 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const AnfNodePtr &concat, con
   size_t concat_input_num = AnfAlgo::GetInputTensorNum(concat);
   for (size_t i = 0; i < concat_input_num; ++i) {
     size_t input_index = allgather_input_idx + i * allgather_input_num;
-    (void)inputs_device_format.emplace_back(std::get<kIndex2>(allgather_output_info)[input_index]);
-    (void)inputs_device_type.emplace_back(std::get<kIndex3>(allgather_output_info)[input_index]);
+    inputs_device_format.emplace_back(std::get<kIndex2>(allgather_output_info)[input_index]);
+    inputs_device_type.emplace_back(std::get<kIndex3>(allgather_output_info)[input_index]);
   }
   // Current only support default format & float16
   auto cmp_format = inputs_device_format.begin();
@@ -75,8 +75,8 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const AnfNodePtr &concat, con
     MS_LOG(EXCEPTION) << "Input dtype is not same, value: " << TypeIdLabel(*dtype_iter)
                       << ", need dtype: " << TypeIdLabel(*cmp_dtype);
   }
-  (void)outputs_device_format.emplace_back(*cmp_format);
-  (void)outputs_device_type.emplace_back(*cmp_dtype);
+  outputs_device_format.emplace_back(*cmp_format);
+  outputs_device_type.emplace_back(*cmp_dtype);
 
   builder.SetFusionType(kernel::FusionType::OPAQUE);
   builder.SetProcessor(kernel::Processor::AICORE);
@@ -104,7 +104,7 @@ AnfNodePtr InsertConcatForOutput(const FuncGraphPtr &func_graph, const AnfNodePt
     const std::vector<TypeId> &dtypes = {std::get<0>(output_info)[i]};
     const auto &shape = std::get<1>(output_info)[i];
     std::vector<std::vector<size_t>> shapes = {shape};
-    shapes[0][0] *= LongToSize(rank_size);
+    shapes[0][0] *= rank_size;
     AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, concat.get());
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);
     AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(rank_size), concat);
@@ -132,7 +132,6 @@ const BaseRef ConcatOutputsForAllGather::DefinePattern() const {
 
 const AnfNodePtr ConcatOutputsForAllGather::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                     const EquivPtr &) const {
-  MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -162,7 +161,7 @@ const AnfNodePtr ConcatOutputsForAllGather::Process(const FuncGraphPtr &func_gra
     MS_EXCEPTION_IF_NULL(tuple_getitem);
     AnfAlgo::SetOutputInferTypeAndShape({std::get<0>(output_info)[i]}, {std::get<1>(output_info)[i]},
                                         tuple_getitem.get());
-    (void)new_outputs.emplace_back(std::move(tuple_getitem));
+    new_outputs.emplace_back(std::move(tuple_getitem));
   }
   return InsertConcatForOutput(func_graph, node, output_info, new_outputs, rank_size);
 }

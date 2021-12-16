@@ -104,8 +104,8 @@ int ScaleFp16CPUKernel::Run() {
   auto output_tensor = out_tensors_.at(0);
   CHECK_NULL_RETURN(input_tensor);
   CHECK_NULL_RETURN(output_tensor);
-  input_ = reinterpret_cast<float16_t *>(input_tensor->data());
-  output_ = reinterpret_cast<float16_t *>(output_tensor->data());
+  input_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
+  output_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
   CHECK_NULL_RETURN(input_);
   CHECK_NULL_RETURN(output_);
   auto ret = InitScaleOffset();
@@ -143,7 +143,7 @@ int ScaleFp16CPUKernel::MallocAssignTmpBuffer() {
       return RET_ERROR;
     }
   } else {
-    MS_CHECK_INT_MUL_NOT_OVERFLOW(in_tensors_.at(1)->ElementsNum(), static_cast<int>(sizeof(float16_t)), RET_ERROR);
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(in_tensors_.at(1)->ElementsNum(), sizeof(float16_t), RET_ERROR);
     offset_ = reinterpret_cast<float16_t *>(
       ms_context_->allocator->Malloc(in_tensors_.at(1)->ElementsNum() * sizeof(float16_t)));
     if (offset_ == nullptr) {

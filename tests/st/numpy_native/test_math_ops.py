@@ -16,6 +16,7 @@
 
 import pytest
 import numpy as onp
+
 import mindspore.numpy as mnp
 from mindspore import context
 from mindspore.common.dtype import dtype_to_nptype

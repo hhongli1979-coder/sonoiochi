@@ -17,8 +17,7 @@
 #include <stack>
 #include "minddata/dataset/engine/serdes.h"
 
-#include "minddata/dataset/core/pybind_support.h"
-#include "utils/file_utils.h"
+#include "debug/common.h"
 #include "utils/utils.h"
 
 namespace mindspore {
@@ -57,41 +56,32 @@ Status Serdes::SaveToJSON(std::shared_ptr<DatasetNode> node, const std::string &
 
 Status Serdes::SaveJSONToFile(nlohmann::json json_string, const std::string &file_name) {
   try {
-    std::optional<std::string> dir = "";
-    std::optional<std::string> local_file_name = "";
-    FileUtils::SplitDirAndFileName(file_name, &dir, &local_file_name);
-    if (!dir.has_value()) {
-      dir = ".";
-    }
-    auto realpath = FileUtils::GetRealPath(dir.value().data());
+    auto realpath = Common::GetRealPath(file_name);
     if (!realpath.has_value()) {
       MS_LOG(ERROR) << "Get real path failed, path=" << file_name;
       RETURN_STATUS_UNEXPECTED("Get real path failed, path=" + file_name);
     }
 
-    std::optional<std::string> whole_path = "";
-    FileUtils::ConcatDirAndFileName(&realpath, &local_file_name, &whole_path);
-
-    std::ofstream file(whole_path.value());
+    std::ofstream file(realpath.value());
     file << json_string;
     file.close();
 
-    ChangeFileMode(whole_path.value(), S_IRUSR | S_IWUSR);
+    ChangeFileMode(realpath.value(), S_IRUSR | S_IWUSR);
   } catch (const std::exception &err) {
-    RETURN_STATUS_UNEXPECTED("Invalid data, failed to save json string into file: " + file_name);
+    RETURN_STATUS_UNEXPECTED("Save json string into " + file_name + " failed!");
   }
   return Status::OK();
 }
 
-Status Serdes::Deserialize(const std::string &json_filepath, std::shared_ptr<DatasetNode> *ds) {
+Status Serdes::Deserialize(std::string json_filepath, std::shared_ptr<DatasetNode> *ds) {
   nlohmann::json json_obj;
   CHECK_FAIL_RETURN_UNEXPECTED(json_filepath.size() != 0, "Json path is null");
   std::ifstream json_in(json_filepath);
-  CHECK_FAIL_RETURN_UNEXPECTED(json_in, "Invalid file, failed to open json file: " + json_filepath);
+  CHECK_FAIL_RETURN_UNEXPECTED(json_in, "Json path is not valid");
   try {
     json_in >> json_obj;
   } catch (const std::exception &e) {
-    return Status(StatusCode::kMDSyntaxError, "Invalid file, failed to parse json file: " + json_filepath);
+    return Status(StatusCode::kMDSyntaxError, "Json object is not valid");
   }
   RETURN_IF_NOT_OK(ConstructPipeline(json_obj, ds));
   return Status::OK();
@@ -123,16 +113,15 @@ Status Serdes::ConstructPipeline(nlohmann::json json_obj, std::shared_ptr<Datase
       CHECK_FAIL_RETURN_UNEXPECTED(datasets.size() > 1, "Should concat more than 1 dataset");
       RETURN_IF_NOT_OK(ConcatNode::from_json(json_obj, datasets, ds));
     } else {
-      return Status(StatusCode::kMDUnexpectedError,
-                    "Invalid data, unsupported operation type: " + std::string(json_obj["op_type"]));
+      return Status(StatusCode::kMDUnexpectedError, "Operation is not supported");
     }
   }
   return Status::OK();
 }
 
-Status Serdes::CreateNode(const std::shared_ptr<DatasetNode> &child_ds, nlohmann::json json_obj,
+Status Serdes::CreateNode(std::shared_ptr<DatasetNode> child_ds, nlohmann::json json_obj,
                           std::shared_ptr<DatasetNode> *ds) {
-  CHECK_FAIL_RETURN_UNEXPECTED(json_obj.find("op_type") != json_obj.end(), "Failed to find op_type in json.");
+  CHECK_FAIL_RETURN_UNEXPECTED(json_obj.find("op_type") != json_obj.end(), "Failed to find op_type");
   std::string op_type = json_obj["op_type"];
   if (child_ds == nullptr) {
     // if dataset doesn't have any child, then create a source dataset IR. e.g., ImageFolderNode, CocoNode
@@ -144,8 +133,7 @@ Status Serdes::CreateNode(const std::shared_ptr<DatasetNode> &child_ds, nlohmann
   return Status::OK();
 }
 
-Status Serdes::CreateDatasetNode(const nlohmann::json &json_obj, const std::string &op_type,
-                                 std::shared_ptr<DatasetNode> *ds) {
+Status Serdes::CreateDatasetNode(nlohmann::json json_obj, std::string op_type, std::shared_ptr<DatasetNode> *ds) {
   if (op_type == kAlbumNode) {
     RETURN_IF_NOT_OK(AlbumNode::from_json(json_obj, ds));
   } else if (op_type == kCelebANode) {
@@ -175,13 +163,13 @@ Status Serdes::CreateDatasetNode(const nlohmann::json &json_obj, const std::stri
   } else if (op_type == kVOCNode) {
     RETURN_IF_NOT_OK(VOCNode::from_json(json_obj, ds));
   } else {
-    return Status(StatusCode::kMDUnexpectedError, "Invalid data, unsupported operation type: " + op_type);
+    return Status(StatusCode::kMDUnexpectedError, op_type + " is not supported");
   }
   return Status::OK();
 }
 
-Status Serdes::CreateDatasetOperationNode(const std::shared_ptr<DatasetNode> &ds, const nlohmann::json &json_obj,
-                                          const std::string &op_type, std::shared_ptr<DatasetNode> *result) {
+Status Serdes::CreateDatasetOperationNode(std::shared_ptr<DatasetNode> ds, nlohmann::json json_obj, std::string op_type,
+                                          std::shared_ptr<DatasetNode> *result) {
   if (op_type == kBatchNode) {
     RETURN_IF_NOT_OK(BatchNode::from_json(json_obj, ds, result));
   } else if (op_type == kMapNode) {
@@ -201,7 +189,7 @@ Status Serdes::CreateDatasetOperationNode(const std::shared_ptr<DatasetNode> &ds
   } else if (op_type == kTakeNode) {
     RETURN_IF_NOT_OK(TakeNode::from_json(json_obj, ds, result));
   } else {
-    return Status(StatusCode::kMDUnexpectedError, "Invalid data, unsupported operation type: " + op_type);
+    return Status(StatusCode::kMDUnexpectedError, op_type + " operation is not supported");
   }
   return Status::OK();
 }
@@ -226,7 +214,7 @@ Status Serdes::ConstructSampler(nlohmann::json json_obj, std::shared_ptr<Sampler
   } else if (sampler_name == "WeightedRandomSampler") {
     RETURN_IF_NOT_OK(WeightedRandomSamplerObj::from_json(json_obj, num_samples, sampler));
   } else {
-    return Status(StatusCode::kMDUnexpectedError, "Invalid data, unsupported sampler type: " + sampler_name);
+    return Status(StatusCode::kMDUnexpectedError, sampler_name + "Sampler is not supported");
   }
   return Status::OK();
 }
@@ -234,25 +222,18 @@ Status Serdes::ConstructSampler(nlohmann::json json_obj, std::shared_ptr<Sampler
 Status Serdes::ConstructTensorOps(nlohmann::json json_obj, std::vector<std::shared_ptr<TensorOperation>> *result) {
   std::vector<std::shared_ptr<TensorOperation>> output;
   for (nlohmann::json item : json_obj) {
-    if (item.find("python_module") != item.end()) {
-      if (Py_IsInitialized()) {
-        RETURN_IF_NOT_OK(PyFuncOp::from_json(item, result));
-      } else {
-        RETURN_STATUS_SYNTAX_ERROR("Python module is not initialized or Pyfunction is not supported on this platform.");
-      }
-    } else {
-      CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_name") != item.end(), "Failed to find tensor_op_name");
-      CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_params") != item.end(), "Failed to find tensor_op_params");
-      std::string op_name = item["tensor_op_name"];
-      nlohmann::json op_params = item["tensor_op_params"];
-      std::shared_ptr<TensorOperation> operation = nullptr;
-      CHECK_FAIL_RETURN_UNEXPECTED(func_ptr_.find(op_name) != func_ptr_.end(),
-                                   "Invalid data, unsupported operation: " + op_name);
-      RETURN_IF_NOT_OK(func_ptr_[op_name](op_params, &operation));
-      output.push_back(operation);
-      *result = output;
-    }
+    CHECK_FAIL_RETURN_UNEXPECTED(item.find("is_python_front_end_op") == item.end(),
+                                 "python operation is not yet supported");
+    CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_name") != item.end(), "Failed to find tensor_op_name");
+    CHECK_FAIL_RETURN_UNEXPECTED(item.find("tensor_op_params") != item.end(), "Failed to find tensor_op_params");
+    std::string op_name = item["tensor_op_name"];
+    nlohmann::json op_params = item["tensor_op_params"];
+    std::shared_ptr<TensorOperation> operation = nullptr;
+    CHECK_FAIL_RETURN_UNEXPECTED(func_ptr_.find(op_name) != func_ptr_.end(), "Failed to find " + op_name);
+    RETURN_IF_NOT_OK(func_ptr_[op_name](op_params, &operation));
+    output.push_back(operation);
   }
+  *result = output;
   return Status::OK();
 }
 
@@ -375,19 +356,6 @@ Status Serdes::ParseMindIRPreprocess(const std::string &dataset_json, const std:
     MS_LOG(WARNING) << "Can not find any valid preprocess operation.";
   }
   return Status::OK();
-}
-
-// In the current stage, there is a cyclic dependency between libmindspore.so and c_dataengine.so,
-// we make a C function here and dlopen by libminspore.so to avoid linking explicitly,
-// will be fix after decouling libminspore.so into multi submodules
-extern "C" {
-// ParseMindIRPreprocess_C has C-linkage specified, but returns user-defined type 'mindspore::Status'
-// which is incompatible with C
-void ParseMindIRPreprocess_C(const std::string &dataset_json, const std::string &process_column,
-                             std::vector<std::shared_ptr<mindspore::dataset::Execute>> *data_graph, Status *s) {
-  Status ret = Serdes::ParseMindIRPreprocess(dataset_json, process_column, data_graph);
-  *s = Status(ret);
-}
 }
 
 }  // namespace dataset

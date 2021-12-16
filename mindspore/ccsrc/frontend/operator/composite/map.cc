@@ -216,7 +216,7 @@ AnfNodePtr Map::FullMakeClass(const std::shared_ptr<Class> &type, const FuncGrap
 
     auto call_node = func_graph->NewCNodeInOrder(inputs2);
     if (reverse_) {
-      constexpr auto kCallNodePosition = 2;
+      constexpr size_t kCallNodePosition = 2;
       (void)inputs.insert(inputs.begin() + kCallNodePosition, call_node);
     } else {
       inputs.emplace_back(call_node);
@@ -308,9 +308,6 @@ FuncGraphPtr Map::GenerateFromTypes(const TypePtrList &args_spec_list) {
 
 abstract::AbstractBasePtrList Map::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
   if (fn_leaf_ == nullptr) {
-    if (args_spec_list.empty()) {
-      MS_LOG(EXCEPTION) << "The args spec list should not be empty.";
-    }
     MS_EXCEPTION_IF_NULL(args_spec_list[0]);
     // Assert that map's function param does not contain free variables
     if (args_spec_list[0]->isa<FuncGraphAbstractClosure>()) {

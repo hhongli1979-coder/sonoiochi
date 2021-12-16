@@ -13,14 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CROP_AND_RESIZE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CROP_AND_RESIZE_CPU_KERNEL_H_
-
 #include <vector>
 #include <string>
 #include <algorithm>
-
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
@@ -154,12 +151,12 @@ MS_REG_CPU_KERNEL_T(CropAndResize,
 
 MS_REG_CPU_KERNEL_T(CropAndResize,
                     KernelAttr()
-                      .AddInputAttr(kNumberTypeInt32)
+                      .AddInputAttr(kNumberTypeInt8)
                       .AddInputAttr(kNumberTypeFloat32)
                       .AddInputAttr(kNumberTypeInt32)
                       .AddInputAttr(kNumberTypeInt32)
                       .AddOutputAttr(kNumberTypeFloat32),
-                    CropAndResizeCPUKernel, int32_t);
+                    CropAndResizeCPUKernel, int8_t);
 
 MS_REG_CPU_KERNEL_T(CropAndResize,
                     KernelAttr()

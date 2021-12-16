@@ -52,8 +52,7 @@ class TbeKernelSelect {
   bool GenBuilderItem(bool is_input, size_t kernel_build_info_index, size_t real_io_tensor_num,
                       const std::vector<std::shared_ptr<OpIOInfo>> &ios_info,
                       const std::vector<int64_t> &dyn_input_sizes, std::vector<std::string> *formats,
-                      std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types,
-                      std::vector<std::string> *value_depends);
+                      std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types);
   static void CreateNewOpInfo(const OpInfo &op_info, const SupportFormat &support_format, OpInfo *op_info_new);
   static void CreateNewOpIOInfo(const OpIOInfo &op_io_info,
                                 const std::vector<std::vector<std::string>> &support_format_item, size_t index,
@@ -71,7 +70,6 @@ class TbeKernelSelect {
   CNodePtr cnode_ptr_;
   std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list_;
   std::string node_name_;
-  std::string full_name_;
 };
 }  // namespace kernel
 }  // namespace mindspore

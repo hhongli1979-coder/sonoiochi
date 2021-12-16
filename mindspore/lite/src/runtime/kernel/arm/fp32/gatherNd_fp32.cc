@@ -73,23 +73,15 @@ int GatherNdCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int GatherNdCPUKernel::InitOffset() {
+void GatherNdCPUKernel::InitOffset() {
   MS_ASSERT(in_offset_ != nullptr);
   auto indices_tensor = in_tensors_.at(1);
   auto indices_shape = indices_tensor->shape();
   auto in_shape = in_tensors_.front()->shape();
   int indices_rank = indices_shape.size();
   int in_rank = in_shape.size();
-  if (indices_rank < 1) {
-    MS_LOG(ERROR) << name() << " indices shape size must be greater than or equal to 1!";
-    return RET_ERROR;
-  }
   int idx_lastshape = indices_shape[indices_rank - 1];
-  if (idx_lastshape > in_rank) {
-    MS_LOG(ERROR) << name() << " indices shape error!";
-    return RET_ERROR;
-  }
-  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->data());
+  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->data_c());
   MS_ASSERT(indices_ptr != nullptr);
   area_ = 1;
   for (int i = idx_lastshape; i < in_rank; ++i) {
@@ -105,15 +97,9 @@ int GatherNdCPUKernel::InitOffset() {
   (void)memset(in_offset_, 0, count_ * sizeof(int));
   for (int j = 0; j < count_; ++j) {
     for (int k = 0; k < idx_lastshape; ++k) {
-      if (indices_ptr[j * idx_stride + k] >= 0 && indices_ptr[j * idx_stride + k] < in_shape[k]) {
-        in_offset_[j] += indices_ptr[j * idx_stride + k] * in_stride.at(k);
-      } else {
-        MS_LOG(ERROR) << name() << " indices value invalid!";
-        return RET_ERROR;
-      }
+      in_offset_[j] += indices_ptr[j * idx_stride + k] * in_stride.at(k);
     }
   }
-  return RET_OK;
 }
 
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
@@ -141,14 +127,11 @@ int GatherNdRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int GatherNdCPUKernel::Run() {
-  in_ptr_ = reinterpret_cast<float *>(in_tensors_.front()->data());
-  out_ptr_ = reinterpret_cast<float *>(out_tensors_.front()->data());
+  in_ptr_ = reinterpret_cast<float *>(in_tensors_.front()->data_c());
+  out_ptr_ = reinterpret_cast<float *>(out_tensors_.front()->data_c());
   CHECK_NULL_RETURN(in_ptr_);
   CHECK_NULL_RETURN(out_ptr_);
-  if (InitOffset() != RET_OK) {
-    MS_LOG(ERROR) << "InitOffset failed.";
-    return RET_ERROR;
-  }
+  InitOffset();
   auto ret = ParallelLaunch(this->ms_context_, GatherNdRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";

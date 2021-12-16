@@ -37,7 +37,6 @@ int ResizeBaseCPUKernel::CheckParameters() {
     MS_LOG(ERROR) << "cast ResizeParameter failed.";
     return RET_NULL_PTR;
   }
-  MS_CHECK_FALSE_MSG(op_parameter_->thread_num_ == 0, RET_ERROR, "thread_num_ should not be 0");
   method_ = parameter->method_;
   if (method_ == schema::ResizeMethod::ResizeMethod_UNKNOWN) {
     MS_LOG(ERROR) << "Resize method can not be unknown.";
@@ -55,7 +54,7 @@ int ResizeBaseCPUKernel::CheckParameters() {
       return RET_INVALID_OP_ATTR;
     }
   } else if (this->in_tensors_.size() == 2) {
-    auto out_shape = this->in_tensors_.at(1)->data();
+    auto out_shape = this->in_tensors_.at(1)->data_c();
     if (out_shape == nullptr) {
       MS_LOG(INFO) << "Out shape is not assigned";
       const_shape_ = false;

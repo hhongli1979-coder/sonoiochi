@@ -41,7 +41,7 @@ namespace text {
 #ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string by specific rules.
 /// \note BasicTokenizer is not supported on the Windows platform yet.
-class MS_API BasicTokenizer final : public TensorTransform {
+class BasicTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] lower_case If true, apply CaseFold, NormalizeUTF8 (NFD mode) and RegexReplace operations to
@@ -72,7 +72,7 @@ class MS_API BasicTokenizer final : public TensorTransform {
 
 /// \brief A tokenizer used for Bert text process.
 /// \note BertTokenizer is not supported on the Windows platform yet.
-class MS_API BertTokenizer final : public TensorTransform {
+class BertTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab A Vocab object.
@@ -97,26 +97,11 @@ class MS_API BertTokenizer final : public TensorTransform {
                          bool with_offsets = false)
       : BertTokenizer(vocab, StringToChar(suffix_indicator), max_bytes_per_token, StringToChar(unknown_token),
                       lower_case, keep_whitespace, normalize_form, preserve_unused_token, with_offsets) {}
-  /// \brief Constructor.
-  /// \param[in] vocab A Vocab object.
-  /// \param[in] suffix_indicator This parameter is used to show that the sub-word
-  ///    is the last part of a word (default='##').
-  /// \param[in] max_bytes_per_token Tokens exceeding this length will not be further split (default=100).
-  /// \param[in] unknown_token When a token cannot be found, return the token directly if 'unknown_token' is an empty
-  ///    string, else return the specified string (default='[UNK]').
-  /// \param[in] lower_case If true, apply CaseFold, NormalizeUTF8 (NFD mode) and RegexReplace operations to
-  ///    the input text to fold the text to lower case and strip accents characters. If false, only apply
-  ///    the NormalizeUTF8('normalization_form' mode) operation to the input text (default=false).
-  /// \param[in] keep_whitespace If true, the whitespace will be kept in output tokens (default=false).
-  /// \param[in] normalize_form This parameter is used to specify a specific normalize mode. This is only effective
-  ///    when 'lower_case' is false. See NormalizeUTF8 for details (default=NormalizeForm::kNone).
-  /// \param[in] preserve_unused_token If true, do not split special tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]' and
-  ///   '[MASK]' (default=true).
-  /// \param[in] with_offsets Whether to output offsets of tokens (default=false).
-  BertTokenizer(const std::shared_ptr<Vocab> &vocab, const std::vector<char> &suffix_indicator,
-                int32_t max_bytes_per_token, const std::vector<char> &unknown_token, bool lower_case,
-                bool keep_whitespace, const NormalizeForm normalize_form, bool preserve_unused_token,
-                bool with_offsets);
+
+  explicit BertTokenizer(const std::shared_ptr<Vocab> &vocab, const std::vector<char> &suffix_indicator,
+                         int32_t max_bytes_per_token, const std::vector<char> &unknown_token, bool lower_case,
+                         bool keep_whitespace, const NormalizeForm normalize_form, bool preserve_unused_token,
+                         bool with_offsets);
 
   /// \brief Destructor
   ~BertTokenizer() = default;
@@ -132,7 +117,7 @@ class MS_API BertTokenizer final : public TensorTransform {
 };
 
 /// \brief Apply case fold operation on UTF-8 string tensors.
-class MS_API CaseFold final : public TensorTransform {
+class CaseFold final : public TensorTransform {
  public:
   /// \brief Constructor.
   CaseFold();
@@ -149,7 +134,7 @@ class MS_API CaseFold final : public TensorTransform {
 
 /// \brief Tokenize a Chinese string into words based on the dictionary.
 /// \note The integrity of the HMMSegment algorithm and MPSegment algorithm files must be confirmed.
-class MS_API JiebaTokenizer final : public TensorTransform {
+class JiebaTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] hmm_path Dictionary file is used by the HMMSegment algorithm. The dictionary can be obtained on the
@@ -162,23 +147,12 @@ class MS_API JiebaTokenizer final : public TensorTransform {
   ///   - JiebaMode.kHMM, tokenizes with Hidden Markov Model Segment algorithm.
   ///   - JiebaMode.kMIX, tokenizes with a mix of MPSegment and HMMSegment algorithms.
   /// \param[in] with_offsets Whether to output offsets of tokens (default=false).
-  JiebaTokenizer(const std::string &hmm_path, const std::string &mp_path, const JiebaMode &mode = JiebaMode::kMix,
-                 bool with_offsets = false)
+  explicit JiebaTokenizer(const std::string &hmm_path, const std::string &mp_path,
+                          const JiebaMode &mode = JiebaMode::kMix, bool with_offsets = false)
       : JiebaTokenizer(StringToChar(hmm_path), StringToChar(mp_path), mode, with_offsets) {}
 
-  /// \brief Constructor.
-  /// \param[in] hmm_path Dictionary file is used by the HMMSegment algorithm. The dictionary can be obtained on the
-  ///   official website of cppjieba (https://github.com/yanyiwu/cppjieba).
-  /// \param[in] mp_path Dictionary file is used by the MPSegment algorithm. The dictionary can be obtained on the
-  ///   official website of cppjieba (https://github.com/yanyiwu/cppjieba).
-  /// \param[in] mode Valid values can be any of JiebaMode.kMP, JiebaMode.kHMM and JiebaMode.kMIX
-  ///   (default=JiebaMode.kMIX).
-  ///   - JiebaMode.kMP, tokenizes with MPSegment algorithm.
-  ///   - JiebaMode.kHMM, tokenizes with Hidden Markov Model Segment algorithm.
-  ///   - JiebaMode.kMIX, tokenizes with a mix of MPSegment and HMMSegment algorithms.
-  /// \param[in] with_offsets Whether to output offsets of tokens (default=false).
-  JiebaTokenizer(const std::vector<char> &hmm_path, const std::vector<char> &mp_path, const JiebaMode &mode,
-                 bool with_offsets);
+  explicit JiebaTokenizer(const std::vector<char> &hmm_path, const std::vector<char> &mp_path, const JiebaMode &mode,
+                          bool with_offsets);
 
   /// \brief Destructor
   ~JiebaTokenizer() = default;
@@ -230,7 +204,7 @@ class MS_API JiebaTokenizer final : public TensorTransform {
 };
 
 /// \brief Look up a word into an id according to the input vocabulary table.
-class MS_API Lookup final : public TensorTransform {
+class Lookup final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab a Vocab object.
@@ -248,15 +222,8 @@ class MS_API Lookup final : public TensorTransform {
     new (this) Lookup(vocab, unknown_token_c, data_type);
   }
 
-  /// \brief Constructor.
-  /// \param[in] vocab a Vocab object.
-  /// \param[in] unknown_token Word is used for lookup. In case of the word is out of vocabulary (OOV),
-  ///    the result of lookup will be replaced to unknown_token. If the unknown_token is not specified or it is OOV,
-  ///    runtime error will be thrown (default={}, means no unknown_token is specified).
-  /// \param[in] data_type mindspore::DataType of the tensor after lookup; must be numeric, including bool.
-  ///   (default=mindspore::DataType::kNumberTypeInt32).
-  Lookup(const std::shared_ptr<Vocab> &vocab, const std::optional<std::vector<char>> &unknown_token,
-         mindspore::DataType data_type = mindspore::DataType::kNumberTypeInt32);
+  explicit Lookup(const std::shared_ptr<Vocab> &vocab, const std::optional<std::vector<char>> &unknown_token,
+                  mindspore::DataType data_type = mindspore::DataType::kNumberTypeInt32);
 
   /// \brief Destructor
   ~Lookup() = default;
@@ -272,7 +239,7 @@ class MS_API Lookup final : public TensorTransform {
 };
 
 /// \brief Generate n-gram from a 1-D string Tensor.
-class MS_API Ngram final : public TensorTransform {
+class Ngram final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] ngrams ngrams is a vector of positive integers. For example, if ngrams={4, 3}, then the result
@@ -287,17 +254,8 @@ class MS_API Ngram final : public TensorTransform {
                  const std::pair<std::string, int32_t> &right_pad = {"", 0}, const std::string &separator = " ")
       : Ngram(ngrams, PairStringToChar(left_pad), PairStringToChar(right_pad), StringToChar(separator)) {}
 
-  /// \brief Constructor.
-  /// \param[in] ngrams ngrams is a vector of positive integers. For example, if ngrams={4, 3}, then the result
-  ///    would be a 4-gram followed by a 3-gram in the same tensor. If the number of words is not enough to make up
-  ///    a n-gram, an empty string will be returned.
-  /// \param[in] left_pad {"pad_token", pad_width}. Padding performed on left side of the sequence. pad_width will
-  ///    be capped at n-1. left_pad=("_",2) would pad the left side of the sequence with "__" (default={"", 0}}).
-  /// \param[in] right_pad {"pad_token", pad_width}. Padding performed on right side of the sequence.pad_width will
-  ///    be capped at n-1. right_pad=("-",2) would pad the right side of the sequence with "--" (default={"", 0}}).
-  /// \param[in] separator Symbol used to join strings together (default=" ").
-  Ngram(const std::vector<int32_t> &ngrams, const std::pair<std::vector<char>, int32_t> &left_pad,
-        const std::pair<std::vector<char>, int32_t> &right_pad, const std::vector<char> &separator);
+  explicit Ngram(const std::vector<int32_t> &ngrams, const std::pair<std::vector<char>, int32_t> &left_pad,
+                 const std::pair<std::vector<char>, int32_t> &right_pad, const std::vector<char> &separator);
 
   /// \brief Destructor
   ~Ngram() = default;
@@ -314,7 +272,7 @@ class MS_API Ngram final : public TensorTransform {
 
 #ifndef _WIN32
 /// \brief Apply normalize operation to UTF-8 string tensors.
-class MS_API NormalizeUTF8 final : public TensorTransform {
+class NormalizeUTF8 final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] normalize_form Valid values can be any of [NormalizeForm::kNone,NormalizeForm::kNfc,
@@ -341,22 +299,17 @@ class MS_API NormalizeUTF8 final : public TensorTransform {
 };
 
 /// \brief Replace a UTF-8 string tensor with 'replace' according to regular expression 'pattern'.
-class MS_API RegexReplace final : public TensorTransform {
+class RegexReplace final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] pattern The regex expression patterns.
   /// \param[in] replace The string to replace the matched element.
   /// \param[in] replace_all Confirm whether to replace all. If false, only replace the first matched element;
   ///   if true, replace all matched elements (default=true).
-  RegexReplace(std::string pattern, std::string replace, bool replace_all = true)
+  explicit RegexReplace(std::string pattern, std::string replace, bool replace_all = true)
       : RegexReplace(StringToChar(pattern), StringToChar(replace), replace_all) {}
 
-  /// \brief Constructor.
-  /// \param[in] pattern The regex expression patterns. Type should be char of vector.
-  /// \param[in] replace The string to replace the matched element.
-  /// \param[in] replace_all Confirm whether to replace all. If false, only replace the first matched element;
-  ///   if true, replace all matched elements (default=true).
-  RegexReplace(const std::vector<char> &pattern, const std::vector<char> &replace, bool replace_all);
+  explicit RegexReplace(const std::vector<char> &pattern, const std::vector<char> &replace, bool replace_all);
 
   /// \brief Destructor
   ~RegexReplace() = default;
@@ -372,7 +325,7 @@ class MS_API RegexReplace final : public TensorTransform {
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string by the regex expression pattern.
-class MS_API RegexTokenizer final : public TensorTransform {
+class RegexTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] delim_pattern The pattern of regex delimiters.
@@ -401,7 +354,7 @@ class MS_API RegexTokenizer final : public TensorTransform {
 #endif
 
 /// \brief Tokenize a scalar token or a 1-D token to tokens by sentencepiece.
-class MS_API SentencePieceTokenizer final : public TensorTransform {
+class SentencePieceTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab a SentencePieceVocab object.
@@ -415,9 +368,6 @@ class MS_API SentencePieceTokenizer final : public TensorTransform {
   SentencePieceTokenizer(const std::string &vocab_path, mindspore::dataset::SPieceTokenizerOutType out_type)
       : SentencePieceTokenizer(StringToChar(vocab_path), out_type) {}
 
-  /// \brief Constructor.
-  /// \param[in] vocab_path vocab model file path. type should be char of vector.
-  /// \param[in] out_type The type of the output.
   SentencePieceTokenizer(const std::vector<char> &vocab_path, mindspore::dataset::SPieceTokenizerOutType out_type);
 
   /// \brief Destructor
@@ -435,7 +385,7 @@ class MS_API SentencePieceTokenizer final : public TensorTransform {
 
 /// \brief Construct a tensor from data (only 1-D for now), where each element in the dimension
 ///   axis is a slice of data starting at the corresponding position, with a specified width.
-class MS_API SlidingWindow final : public TensorTransform {
+class SlidingWindow final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] width The width of the window. It must be an integer and greater than zero.
@@ -461,7 +411,7 @@ class MS_API SlidingWindow final : public TensorTransform {
 ///   https://en.cppreference.com/w/cpp/string/basic_string/stof,
 ///   https://en.cppreference.com/w/cpp/string/basic_string/stoul,
 ///   except that any strings which represent negative numbers cannot be cast to an unsigned integer type.
-class MS_API ToNumber final : public TensorTransform {
+class ToNumber final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] data_type mindspore::DataType of the tensor to be cast to. Must be a numeric type, excluding bool.
@@ -481,7 +431,7 @@ class MS_API ToNumber final : public TensorTransform {
 };
 
 /// \brief Truncate a pair of rank-1 tensors such that the total length is less than max_length.
-class MS_API TruncateSequencePair final : public TensorTransform {
+class TruncateSequencePair final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] max_length Maximum length required.
@@ -501,7 +451,7 @@ class MS_API TruncateSequencePair final : public TensorTransform {
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string to Unicode characters.
-class MS_API UnicodeCharTokenizer final : public TensorTransform {
+class UnicodeCharTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] with_offsets whether to output offsets of tokens (default=false).
@@ -521,7 +471,7 @@ class MS_API UnicodeCharTokenizer final : public TensorTransform {
 };
 
 /// \brief Tokenize scalar token or 1-D tokens to 1-D sub-word tokens.
-class MS_API WordpieceTokenizer final : public TensorTransform {
+class WordpieceTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab A Vocab object.
@@ -555,7 +505,7 @@ class MS_API WordpieceTokenizer final : public TensorTransform {
 
 #ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
-class MS_API UnicodeScriptTokenizer final : public TensorTransform {
+class UnicodeScriptTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] keep_whitespace whether to emit whitespace tokens (default=false).
@@ -576,7 +526,7 @@ class MS_API UnicodeScriptTokenizer final : public TensorTransform {
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string on ICU4C defined whitespaces.
-class MS_API WhitespaceTokenizer final : public TensorTransform {
+class WhitespaceTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] with_offsets whether to output offsets of tokens (default=false).

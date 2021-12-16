@@ -29,22 +29,6 @@
 
 namespace mindspore {
 namespace tensor {
-static TypeId GetDataTypeBigFormat(const py::buffer_info &buf) {
-  const size_t format_size = 2;
-  if (buf.format.size() >= format_size) {
-    // Support np.str_ dtype, format: {x}w. {x} is a number that means the maximum length of the string items.
-    if (buf.format.back() == 'w') {
-      return TypeId::kObjectTypeString;
-    } else if (buf.format == "Zf") {
-      return TypeId::kNumberTypeComplex64;
-    } else if (buf.format == "Zd") {
-      return TypeId::kNumberTypeComplex128;
-    }
-  }
-  MS_LOG(WARNING) << "Unsupported DataType format " << buf.format << ", item size " << buf.itemsize;
-  return TypeId::kTypeUnknown;
-}
-
 static TypeId GetDataType(const py::buffer_info &buf) {
   if (buf.format.size() == 1) {
     switch (buf.format.front()) {
@@ -95,8 +79,18 @@ static TypeId GetDataType(const py::buffer_info &buf) {
       case '?':
         return TypeId::kNumberTypeBool;
     }
+  } else if (buf.format.size() >= 2) {
+    // Support np.str_ dtype, format: {x}w. {x} is a number that means the maximum length of the string items.
+    if (buf.format.back() == 'w') {
+      return TypeId::kObjectTypeString;
+    } else if (buf.format == "Zf") {
+      return TypeId::kNumberTypeComplex64;
+    } else if (buf.format == "Zd") {
+      return TypeId::kNumberTypeComplex128;
+    }
   }
-  return GetDataTypeBigFormat(buf);
+  MS_LOG(WARNING) << "Unsupported DataType format " << buf.format << ", item size " << buf.itemsize;
+  return TypeId::kTypeUnknown;
 }
 
 static std::string GetPyTypeFormat(TypeId data_type) {
@@ -167,7 +161,7 @@ class TensorDataNumpy : public TensorData {
   const void *const_data() const override { return buffer_.ptr; }
 
   /// To string.
-  std::string ToString(const TypeId, const ShapeVector &, bool use_comma) const override {
+  std::string ToString(const TypeId type, const ShapeVector &shape, bool use_comma) const override {
     if (use_comma) {
       // Call python np.array2string(data_, separator=', ') to convert string with comma.
       py::dict kwargs;
@@ -459,16 +453,6 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)
                            .def(py::init([](const py::tuple &input, const TypePtr &type_ptr) {
-                                  return TensorPy::MakeTensor(py::array(input), type_ptr);
-                                }),
-                                py::arg("input"), py::arg("dtype") = nullptr)
-                           // We only suppot array/bool_/int_/float_/list/tuple/complex pybind objects as tensor input,
-                           // and array/bool_/int_/float_/list/tuple init will be matched above, other pybind objects
-                           // input will raise error except complex data type.
-                           .def(py::init([](const py::object &input, const TypePtr &type_ptr) {
-                                  if (!PyComplex_CheckExact(input.ptr())) {
-                                    MS_LOG(EXCEPTION) << "Unsupported tensor type: " << input.get_type();
-                                  }
                                   return TensorPy::MakeTensor(py::array(input), type_ptr);
                                 }),
                                 py::arg("input"), py::arg("dtype") = nullptr)

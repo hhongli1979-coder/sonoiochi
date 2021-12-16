@@ -25,6 +25,7 @@
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
+#include "tools/converter/legacy_optimizer/graph/batchnorm_convert_scale_pass.h"
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/dropout_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
@@ -85,12 +86,27 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
+  // node replace
+  if (!ctx.trainModel) {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer replace_optimizer;
+    replace_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    replace_optimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass(ctx.fmk));
+    replace_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    replace_optimizer.AddPass(new SubgraphNodePass(old_nodes));
+    status = replace_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run replace_optimizer BatchNormConvertScalePass Failed";
+      return status;
+    }
+  }
+
   // node fusion
   {
     // init old node indices
     auto old_nodes = GetGraphNodes();
     Optimizer fusion_optimizer;
-    fusion_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
     fusion_optimizer.AddPass(new (std::nothrow) MulAddFusionPass());
     fusion_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     fusion_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
@@ -101,39 +117,38 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
-  if (ctx.commonQuantParam.quant_type != QuantType_QUANT_ALL && ctx.fmk != converter::kFmkTypeTf) {
-    {
-      // quantization
-      // init old node indices
-      auto old_nodes = GetGraphNodes();
-      Optimizer tensor_quant_optimizer;
-      tensor_quant_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) InferQuantParamPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
-      tensor_quant_optimizer.AddPass(new (std::nothrow) TensorQuantPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
-      status = tensor_quant_optimizer.Run(graph_defT_);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoQuantize failed!";
-        return status;
-      }
+  // quantization
+  if (ctx.fmk != converter::kFmkTypeTf) {
+    // init old node indices
+    auto old_nodes = GetGraphNodes();
+    Optimizer tensor_quant_optimizer;
+    tensor_quant_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) InferQuantParamPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    tensor_quant_optimizer.AddPass(new (std::nothrow) TensorQuantPass());
+    tensor_quant_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = tensor_quant_optimizer.Run(graph_defT_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "DoQuantize failed!";
+      return status;
     }
-    {
-      // quantization
-      // init old node indices
-      Optimizer quant_node_optimizer;
-      quant_node_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-      auto old_nodes = GetGraphNodes();
-      quant_node_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
-      quant_node_optimizer.AddPass(new (std::nothrow) DTypeTransPass(ctx.inputDataType, ctx.outputDataType));
-      quant_node_optimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
-      quant_node_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-      quant_node_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
-      status = quant_node_optimizer.Run(graph_defT_);
-      if (status != RET_OK && status != RET_NO_CHANGE) {
-        MS_LOG(ERROR) << "Run quant_node_optimizer graphPasses Failed";
-        return status;
-      }
+  }
+
+  // quantization
+  if (ctx.fmk != converter::kFmkTypeTf) {
+    // init old node indices
+    Optimizer quant_node_optimizer;
+    quant_node_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    auto old_nodes = GetGraphNodes();
+    quant_node_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
+    quant_node_optimizer.AddPass(new (std::nothrow) DTypeTransPass(ctx.inputDataType, ctx.outputDataType));
+    quant_node_optimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
+    quant_node_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    quant_node_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = quant_node_optimizer.Run(graph_defT_);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run quant_node_optimizer graphPasses Failed";
+      return status;
     }
   }
 

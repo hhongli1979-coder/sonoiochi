@@ -52,22 +52,21 @@ class AicpuExtInfoHandler {
   uint8_t *GetExtInfo() const { return ext_info_.get(); }
   size_t GetExtInfoLen() const { return ext_info_len_; }
 
-  [[nodiscard]] bool Parse(const std::string &ext_info);
+  bool Parse(const std::string &ext_info);
 
-  [[nodiscard]] bool UpdateInputShapeAndType(uint32_t input_index, const NotNull<AnfNodePtr> &anf_node);
+  bool UpdateInputShapeAndType(uint32_t input_index, const NotNull<AnfNodePtr> &anf_node);
 
-  [[nodiscard]] bool UpdateOutputShapeAndType(uint32_t output_index, const NotNull<AnfNodePtr> &anf_node);
+  bool UpdateOutputShapeAndType(uint32_t output_index, const NotNull<AnfNodePtr> &anf_node);
 
-  [[nodiscard]] bool GetOutputShapeAndType(uint32_t output_index, NotNull<std::vector<int64_t> *> shape,
-                                           NotNull<TypeId *> data_type);
+  bool GetOutputShapeAndType(uint32_t output_index, NotNull<std::vector<int64_t> *> shape, NotNull<TypeId *> data_type);
 
  private:
-  [[nodiscard]] bool ParseExtShapeType(AicpuExtInfo *aicpu_ext_info);
-  [[nodiscard]] bool ParseExtInputShape(AicpuExtInfo *aicpu_ext_info);
-  [[nodiscard]] bool ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info);
+  bool ParseExtShapeType(AicpuExtInfo *aicpu_ext_info);
+  bool ParseExtInputShape(AicpuExtInfo *aicpu_ext_info);
+  bool ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info);
 
-  [[nodiscard]] static bool UpdateShapeAndType(const std::vector<int64_t> &shape,
-                                               NotNull<AicpuShapeAndType *> shape_and_type);
+  static bool UpdateShapeAndType(const std::vector<int64_t> &shape, TypeId data_type,
+                                 NotNull<AicpuShapeAndType *> shape_and_type);
 
   static void GetShapeAndType(NotNull<const AicpuShapeAndType *> shape_and_type, NotNull<std::vector<int64_t> *> shape,
                               NotNull<TypeId *> data_type);

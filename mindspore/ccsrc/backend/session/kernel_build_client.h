@@ -76,27 +76,40 @@ class KernelBuildClient {
       if (dp_->Open({GetEnv(), GetScript()}, true) != -1) {
         dp_->SetFinalizeCallback(std::make_shared<std::function<void()>>([this]() { Close(); }));
         init_ = true;
+        MS_LOG(WARNING) << "##open";
+      } else {
+        MS_LOG(WARNING) << "##open failed";
       }
+    } else {
+      MS_LOG(WARNING) << "##open already";
     }
   }
   void Close() {
     if (init_) {
       dp_->Close();
       init_ = false;
+      MS_LOG(WARNING) << "##close";
+    } else {
+      MS_LOG(WARNING) << "##close already";
     }
   }
 
   // Send a request and fetch its response
   std::string SendRequest(std::string data) {
+    // std::lock_guard<std::mutex> locker(mutex_);
     Request(data);
     return Response();
   }
   void Request(std::string req) {
     if (!init_) {
-      MS_LOG(EXCEPTION) << "Try to send request before Open()";
+      MS_LOG(EXCEPTION) << "##Try to send request before Open() [" << req << "]";
     }
-    MS_LOG(DEBUG) << "\t[" << req << "]";
     *dp_ << req;
+    if (req.find("TBE") != std::string::npos) {
+      MS_LOG(WARNING) << "\t##qqq[" << req << "]" << " rank_id:" << common::GetEnv("RANK_ID");
+    } else {
+      MS_LOG(WARNING) << "\t##qqq2[req]" << " rank_id:" << common::GetEnv("RANK_ID");
+    }
   }
   std::string Response() {
     if (!init_) {
@@ -104,6 +117,11 @@ class KernelBuildClient {
     }
     std::string res;
     *dp_ >> res;
+    if (res.find("ACK") != std::string::npos || res.find("ERR") != std::string::npos) {
+      MS_LOG(WARNING) << "\t##ppp[" << res << "]" << " rank_id:" << common::GetEnv("RANK_ID");
+    } else {
+      MS_LOG(WARNING) << "\t##ppp2[res]" << " rank_id:" << common::GetEnv("RANK_ID");
+    }
     // Filter out the interference
     if (res.empty()) {
       MS_LOG(EXCEPTION) << "Response is empty";
@@ -137,11 +155,12 @@ class KernelBuildClient {
   virtual ~KernelBuildClient() = default;
 
  private:
+  // std::mutex mutex_;
   bool init_;
   std::shared_ptr<DuplexPipe> dp_;
 };
 
-static std::string GetScriptFilePath(const std::string &cmd_env, const std::string &cmd_script,
+static std::string GetScriptFilePath(const std::string cmd_env, const std::string &cmd_script,
                                      const std::string &server_script) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -252,8 +271,14 @@ class AscendKernelBuildClient : public KernelBuildClient {
 
  private:
   void TbePre(const std::string &mode);
-  AscendKernelBuildClient() { Open(); }
-  ~AscendKernelBuildClient() override { Close(); }
+  AscendKernelBuildClient() {
+    MS_LOG(WARNING) << "##AscendKernelBuildClient";
+    Open();
+  }
+  ~AscendKernelBuildClient() override {
+    MS_LOG(WARNING) << "##~AscendKernelBuildClient";
+    Close();
+  }
 };
 
 class GpuKernelBuildClient : public KernelBuildClient {

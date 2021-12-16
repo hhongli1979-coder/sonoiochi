@@ -18,9 +18,9 @@
 
 namespace mindspore {
 namespace armour {
-void secure_zero(uint8_t *s, size_t n) {
-  volatile uint8_t *p = s;
-  if (p != nullptr)
+void secure_zero(unsigned char *s, size_t n) {
+  volatile unsigned char *p = s;
+  if (p)
     while (n--) *p++ = '\0';
 }
 
@@ -127,7 +127,7 @@ int SecretSharing::CheckShares(Share *share_i, BIGNUM *x_i, BIGNUM *y_i, BIGNUM 
   return 0;
 }
 
-int SecretSharing::CheckSum(BIGNUM *sum) const {
+int SecretSharing::CheckSum(BIGNUM *sum) {
   int ret = 0;
   if (sum == nullptr) {
     MS_LOG(ERROR) << "new bn object failed";
@@ -153,14 +153,14 @@ int SecretSharing::LagrangeCal(BIGNUM *nums_j, BIGNUM *x_m, BIGNUM *x_j, BIGNUM 
   return 0;
 }
 
-int SecretSharing::InputCheck(size_t k, const std::vector<Share *> &shares, uint8_t *secret, size_t *length) const {
+int SecretSharing::InputCheck(size_t k, const std::vector<Share *> &shares, uint8_t *secret, size_t *length) {
   if (secret == nullptr || length == nullptr || k < 1 || shares.size() < k || this->bn_prim_ == nullptr) {
     return -1;
   }
   return 0;
 }
 
-void SecretSharing::ReleaseNum(BIGNUM *bigNum) const {
+void SecretSharing::ReleaseNum(BIGNUM *bigNum) {
   if (bigNum != nullptr) {
     BN_clear_free(bigNum);
   }
@@ -215,24 +215,17 @@ int SecretSharing::Combine(size_t k, const std::vector<Share *> &shares, uint8_t
         }
       }
 
-      if (ret == -1) {
-        BN_clear_free(tmp);
-        break;
-      }
       (void)BN_mod_inverse(tmp, denses[j], this->bn_prim_, ctx);
       if (!field_mult(tmp, tmp, nums[j], ctx)) {
         ret = -1;
-        BN_clear_free(tmp);
         break;
       }
       if (!field_mult(tmp, tmp, y[j], ctx)) {
         ret = -1;
-        BN_clear_free(tmp);
         break;
       }
       if (!field_add(sum, sum, tmp, ctx)) {
         ret = -1;
-        BN_clear_free(tmp);
         break;
       }
       BN_clear_free(tmp);

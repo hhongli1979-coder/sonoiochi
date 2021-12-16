@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr int NBDIMS = 4;
+#define NBDIMS 4
 template <typename T>
 class ConvGradFilterGpuBkwKernel : public GpuKernel {
  public:
@@ -39,7 +39,6 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
         dy_desc_(nullptr),
         x_desc_(nullptr),
         padded_descriptor_(nullptr),
-        algo_(CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0),
         cudnn_data_type_(CUDNN_DATA_FLOAT),
         compute_format_(CUDNN_TENSOR_NCHW),
         old_height_(0),
@@ -78,7 +77,7 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
     const float beta = 0;
 
     if (use_pad_) {
-      T *padded = GetDeviceAddress<T>(workspace, 1);
+      T *padded = GetPossiblyNullDeviceAddress<T>(workspace, 1);
       if (data_format_ == kOpFormat_NHWC) {
         CalPadNHWC(padded_size_ / sizeof(T), x, n_, old_height_, old_width_, c_, old_height_ + pad_height_,
                    old_width_ + pad_width_, pad_top_, pad_left_, pad_value_, padded,
@@ -113,7 +112,7 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
     auto in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
     is_null_input_ = CHECK_NULL_INPUT(dy_shape) || CHECK_NULL_INPUT(in_shape);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'ConvGradFilterGpuBkwKernel', input is null.";
+      MS_LOG(WARNING) << "ConvGradFilterGpuBkwKernel input is null.";
       InitSizeLists();
       return true;
     }
@@ -138,9 +137,6 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
     std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
-    if (pad_list.size() != 4) {
-      MS_LOG(EXCEPTION) << "For 'Conv2dGradFilterGpuBkwKernel', the length of pad_list must be 4.";
-    }
     pad_height_ = pad_list[0];
     pad_width_ = pad_list[2];
     use_pad_ = !((pad_height_ == pad_list[1]) && (pad_width_ == pad_list[3]));
@@ -307,9 +303,7 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
     }
   }
   void GetFilterShape(const CNodePtr &kernel_node, std::vector<size_t> *filter_shape) {
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto shp_tuple_x = prim->GetAttr("filter_sizes")->cast<ValueTuplePtr>()->value();
+    auto shp_tuple_x = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("filter_sizes")->cast<ValueTuplePtr>()->value();
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*filter_shape),
                          [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
   }

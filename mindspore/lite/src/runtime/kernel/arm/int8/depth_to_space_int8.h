@@ -21,17 +21,18 @@
 #include "nnacl/base/depth_to_space_base.h"
 #include "nnacl/int8/depth_to_space_int8.h"
 #include "nnacl/int8/quantize.h"
-#include "src/runtime/kernel/arm/fp32/depth_to_space_fp32.h"
+#include "src/runtime/kernel/arm/base/depth_to_space_base.h"
 
 namespace mindspore::kernel {
-class DepthToSpaceInt8CPUKernel : public DepthToSpaceCPUKernel {
+class DepthToSpaceInt8CPUKernel : public DepthToSpaceBaseCPUKernel {
  public:
   DepthToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : DepthToSpaceCPUKernel(parameter, inputs, outputs, ctx) {}
+      : DepthToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~DepthToSpaceInt8CPUKernel() override;
 
   int Init() override;
+  int ReSize() override;
   int Run() override;
 
  private:

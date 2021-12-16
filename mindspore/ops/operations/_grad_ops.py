@@ -622,7 +622,7 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
         return out
 
 
-class DropoutGrad(Primitive):
+class DropoutGrad(PrimitiveWithInfer):
     """
     The gradient of Dropout. During training, randomly zeroes some of the elements
     of the input tensor with probability.
@@ -646,6 +646,15 @@ class DropoutGrad(Primitive):
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
+
+    def infer_shape(self, dy_shape, mask_shape):
+        return dy_shape
+
+    def infer_dtype(self, dy_dtype, mask_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32)
+        validator.check_subclass("mask", mask_dtype, mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("dy", dy_dtype, valid_dtypes, self.name)
+        return dy_dtype
 
 
 class FlattenGrad(PrimitiveWithInfer):
@@ -1018,7 +1027,6 @@ class MaxPool3DGradGrad(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, y_shape, grad_shape):
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
-        validator.check('x_shape', x_shape, 'grad_shape', grad_shape, prim_name=self.name)
         pad_list = _get_max_pool3d_grad_pads_by_pad_mode(x_shape, self.kernel_size, self.strides, self.pad_mode)
         for pad in pad_list:
             validator.check_non_negative_int(pad, 'element of pad_list', self.name)
@@ -1795,12 +1803,9 @@ class SliceGrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['dy', 'x', 'begin', 'size'], outputs=['dx'])
 
     def __infer__(self, dy, x, begin, size):
-        dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
+        dy_shape, x_shape, size_value = dy['shape'], x['shape'], size['value']
         dy_shape_len = len(dy_shape)
-        size_value = list(size_value)
         for i in range(dy_shape_len):
-            if size_value[i] == -1:
-                size_value[i] = x_shape[i] - begin_v[i]
             validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
             validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
         return {'shape': x_shape,
@@ -2248,15 +2253,6 @@ class SoftShrinkGrad(Primitive):
         self.init_prim_io_names(inputs=['input_grad', 'input_x'], outputs=['output'])
         validator.check_value_type("lambd", lambd, [float], self.name)
         validator.check_number("lambd", lambd, 0, Rel.GE, self.name)
-
-
-class CdistGrad(Primitive):
-    """Computes gradient for Cdist."""
-
-    @prim_attr_register
-    def __init__(self, p=2.0):
-        validator.check_value_type("p", p, [float], self.name)
-        self.init_prim_io_names(inputs=['grad', 'input_x', 'input_y', 'cdist'], outputs=['output'])
 
 
 class HShrinkGrad(Primitive):

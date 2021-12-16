@@ -24,7 +24,7 @@ namespace mindspore {
 static std::string DumpTypeVector(const std::vector<TypePtr> &elements, bool is_dumptext) {
   std::ostringstream oss;
   bool begin = true;
-  size_t cnt = 0;
+  int cnt = 0;
   // write 'Tuple[Bool, Bool, Bool, Int, Float, Float]' as 'Tuple[Bool...3, Int, Float...2]'
   for (size_t i = 0; i < elements.size(); ++i) {
     TypePtr elem = elements[i];
@@ -95,13 +95,25 @@ Class::Class(const Named &tag, const ClassAttrVector &attributes,
              const std::unordered_map<std::string, ValuePtr> &methods)
     : Object(kObjectTypeClass, false), attributes_(attributes), tag_(tag), methods_(methods) {}
 
-std::string List::DumpContent(bool is_dumptext) const {
+std::string List::ToString() const {
   std::ostringstream buffer;
   if (IsGeneric()) {
     buffer << "List";
   } else {
     buffer << "List[";
-    buffer << DumpTypeVector(elements_, is_dumptext);
+    buffer << DumpTypeVector(elements_, false);
+    buffer << "]";
+  }
+  return buffer.str();
+}
+
+std::string List::DumpText() const {
+  std::ostringstream buffer;
+  if (IsGeneric()) {
+    buffer << "List";
+  } else {
+    buffer << "List[";
+    buffer << DumpTypeVector(elements_, true);
     buffer << "]";
   }
   return buffer.str();
@@ -121,7 +133,27 @@ TypePtr Class::DeepCopy() const {
   }
 }
 
-std::string Class::DumpContent(bool is_dumptext) const {
+std::string Class::ToString() const {
+  std::ostringstream buffer;
+  if (IsGeneric()) {
+    buffer << "cls";
+  } else {
+    bool begin = true;
+    buffer << "cls." << tag_ << "[";
+    for (auto &attr : attributes_) {
+      if (!begin) {
+        buffer << ", ";
+      } else {
+        begin = false;
+      }
+      buffer << attr.first << ":" << attr.second->ToString();
+    }
+    buffer << "]";
+  }
+  return buffer.str();
+}
+
+std::string Class::DumpText() const {
   std::ostringstream buffer;
   if (IsGeneric()) {
     buffer << "Cls";
@@ -134,8 +166,7 @@ std::string Class::DumpContent(bool is_dumptext) const {
       } else {
         begin = false;
       }
-      auto sub_content = is_dumptext ? attr.second->DumpText() : attr.second->ToString();
-      buffer << attr.first << ":" << sub_content;
+      buffer << attr.first << ":" << attr.second->DumpText();
     }
     buffer << "]";
   }
@@ -177,13 +208,25 @@ const TypePtr Tuple::operator[](std::size_t dim) const {
   return elements_[dim];
 }
 
-std::string Tuple::DumpContent(bool is_dumptext) const {
+std::string Tuple::ToString() const {
   std::ostringstream buffer;
   if (IsGeneric()) {
     buffer << "Tuple";
   } else {
     buffer << "Tuple[";
-    buffer << DumpTypeVector(elements_, is_dumptext);
+    buffer << DumpTypeVector(elements_, false);
+    buffer << "]";
+  }
+  return buffer.str();
+}
+
+std::string Tuple::DumpText() const {
+  std::ostringstream buffer;
+  if (IsGeneric()) {
+    buffer << "Tuple";
+  } else {
+    buffer << "Tuple[";
+    buffer << DumpTypeVector(elements_, true);
     buffer << "]";
   }
   return buffer.str();
@@ -209,7 +252,7 @@ std::string DumpKeyVector(std::vector<std::string> keys) {
   return buffer.str();
 }
 
-std::string Dictionary::DumpContent(bool) const {
+std::string Dictionary::ToString() const {
   std::ostringstream buffer;
   std::vector<std::string> keys;
   std::vector<TypePtr> values;
@@ -227,6 +270,8 @@ std::string Dictionary::DumpContent(bool) const {
   }
   return buffer.str();
 }
+
+std::string Dictionary::DumpText() const { return ToString(); }
 
 bool Dictionary::operator==(const mindspore::Type &other) const {
   if (!IsSameObjectType(*this, other)) {

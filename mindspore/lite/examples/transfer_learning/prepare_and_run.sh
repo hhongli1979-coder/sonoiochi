@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-i device_id] [-o]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-o]\n"
 }
 
 checkopts()
@@ -11,8 +11,7 @@ checkopts()
   DOCKER=""
   PLACES_DATA_PATH=""
   ENABLEFP16=""
-  DEVICE_ID=""
-  while getopts 'D:d:r:t:i:o' opt
+  while getopts 'D:d:r:t:o' opt
   do
     case "${opt}" in
       D)
@@ -35,10 +34,7 @@ checkopts()
         ;;
       o)
         ENABLEFP16="-o"
-        ;;
-      i)
-        DEVICE_ID=$OPTARG
-        ;;
+        ;;  
       *)
         echo "Unknown option ${opt}!"
         display_usage
@@ -89,7 +85,7 @@ cp scripts/*.sh ${PACKAGE}/
 tar -xzf ${TARBALL}
 mv mindspore-*/runtime/lib ${PACKAGE}/
 mv mindspore-*/runtime/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
-if [[ "${TARGET}" == "arm64" ]] && [[ -d "runtime/third_party/hiai_ddk/lib" ]]; then
+if [ "${TARGET}" == "arm64" ]; then
   tar -xzf ${TARBALL} --wildcards --no-anchored hiai_ddk
   mv mindspore-*/runtime/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
 fi
@@ -111,31 +107,17 @@ mv bin ${PACKAGE}/ || exit 1
 if [ "${TARGET}" == "arm64" ]; then
   cp ${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so ${PACKAGE}/lib/ || exit 1
 
-  if [ "${DEVICE_ID}" == "" ]; then
-    echo "=======Pushing to device======="
-    adb push ${PACKAGE} /data/local/tmp/
+  echo "=======Pushing to device======="
+  adb push ${PACKAGE} /data/local/tmp/
 
-    echo "==Evaluating Untrained Model==="
-    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval_untrained.sh $ENABLEFP16"
+  echo "==Evaluating Untrained Model==="
+  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval_untrained.sh $ENABLEFP16"
 
-    echo "========Training on Device====="
-    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh $ENABLEFP16"
+  echo "========Training on Device====="
+  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh $ENABLEFP16"
 
-    echo "===Evaluating trained Model====="
-    adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh $ENABLEFP16"
-  else
-    echo "=======Pushing to device======="
-    adb -s ${DEVICE_ID} push ${PACKAGE} /data/local/tmp/
-
-    echo "==Evaluating Untrained Model==="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval_untrained.sh $ENABLEFP16"
-
-    echo "========Training on Device====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh $ENABLEFP16"
-
-    echo "===Evaluating trained Model====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh $ENABLEFP16"
-  fi
+  echo "===Evaluating trained Model====="
+  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh $ENABLEFP16"
 else
   cd ${PACKAGE} || exit 1
   echo "==Evaluating Untrained Model==="

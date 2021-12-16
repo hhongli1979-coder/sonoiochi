@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -156,13 +156,11 @@ class CheckpointConfig:
             keep_checkpoint_per_n_minutes = Validator.check_non_negative_int(keep_checkpoint_per_n_minutes)
 
         if saved_network is not None and not isinstance(saved_network, nn.Cell):
-            raise TypeError(f"For 'CheckpointConfig', the type of 'saved_network' must be None or Cell, "
-                            f"but got {str(type(saved_network))}.")
+            raise TypeError(f"The type of saved_network must be None or Cell, but got {str(type(saved_network))}.")
 
         if not save_checkpoint_steps and not save_checkpoint_seconds and \
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
-            raise ValueError("The input arguments 'save_checkpoint_steps', 'save_checkpoint_seconds', "
-                             "'keep_checkpoint_max' and 'keep_checkpoint_per_n_minutes' can't be all None or 0.")
+            raise ValueError("The input_param can't be all None or 0")
 
         self._save_checkpoint_steps = save_checkpoint_steps
         self._save_checkpoint_seconds = save_checkpoint_seconds
@@ -250,7 +248,7 @@ class CheckpointConfig:
         if append_info is None or append_info == []:
             return None
         if not isinstance(append_info, list):
-            raise TypeError(f"The type of 'append_info' must be list, but got {str(type(append_info))}.")
+            raise TypeError(f"The type of append_info must list, but got {str(type(append_info))}.")
         handle_append_info = {}
         if "epoch_num" in append_info:
             handle_append_info["epoch_num"] = 0
@@ -259,21 +257,18 @@ class CheckpointConfig:
         dict_num = 0
         for element in append_info:
             if not isinstance(element, str) and not isinstance(element, dict):
-                raise TypeError(f"The type of 'append_info' element must be str or dict, "
-                                f"but got {str(type(element))}.")
+                raise TypeError(f"The type of append_info element must be str or dict, but got {str(type(element))}.")
             if isinstance(element, str) and element not in _info_list:
-                raise ValueError(f"The value of element in the argument 'append_info' must be in {_info_list}, "
-                                 f"but got {element}.")
+                raise TypeError(f"The type of append_info element must be in {_info_list}, but got {element}.")
             if isinstance(element, dict):
                 dict_num += 1
                 if dict_num > 1:
-                    raise TypeError(f"The element of 'append_info' must has only one dict.")
+                    raise TypeError(f"The element of append_info must has only one dict.")
                 for key, value in element.items():
                     if isinstance(key, str) and isinstance(value, (int, float, bool)):
                         handle_append_info[key] = value
                     else:
-                        raise TypeError(f"The type of dict in 'append_info' must be key: string, value: int or float, "
-                                        f"but got key: {type(key)}, value: {type(value)}")
+                        raise TypeError(f"The type of dict in append_info must be key: str, value: int or float.")
 
         return handle_append_info
 
@@ -308,8 +303,8 @@ class ModelCheckpoint(Callback):
         self._last_triggered_step = 0
 
         if not isinstance(prefix, str) or prefix.find('/') >= 0:
-            raise ValueError("The argument 'prefix' for checkpoint file name is invalid, 'prefix' must be "
-                             "string and does not contain '/', but got {}.".format(prefix))
+            raise ValueError("Prefix {} for checkpoint file name invalid, "
+                             "please check and correct it and then continue.".format(prefix))
         self._prefix = prefix
 
         if directory is not None:
@@ -321,8 +316,7 @@ class ModelCheckpoint(Callback):
             self._config = CheckpointConfig()
         else:
             if not isinstance(config, CheckpointConfig):
-                raise TypeError("The argument 'config' should be 'CheckpointConfig' type, "
-                                "but got {}.".format(type(config)))
+                raise TypeError("config should be CheckpointConfig type.")
             self._config = config
 
         # get existing checkpoint files
@@ -480,7 +474,7 @@ class CheckpointManager:
                 mid_name = filename[len(prefix):-5]
                 flag = not (True in [char.isalpha() for char in mid_name])
                 if flag:
-                    self._ckpoint_filelist.append(os.path.join(directory, filename))
+                    self._ckpoint_filelist.append(directory + '/' + filename)
 
     def remove_ckpoint_file(self, file_name):
         """Remove the specified checkpoint file from this checkpoint manager and also from the directory."""

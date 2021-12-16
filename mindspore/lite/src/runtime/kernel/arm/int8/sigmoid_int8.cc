@@ -30,10 +30,11 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType_SIGMOID;
 
 namespace mindspore::kernel {
-void CalculateTableList(int8_t *table, const float input_scale, const int32_t input_zp, const float output_scale,
-                        const int32_t output_zp) {
+void CalculateTableList(int8_t *table, const float input_scale, const int32_t input_zp) {
   int32_t min_value = std::numeric_limits<int8_t>::min();
   int32_t max_value = std::numeric_limits<int8_t>::max();
+  const float output_scale = 1.0f / 256;
+  const int32_t output_zp = -128;
 
   for (int i = min_value; i < max_value; ++i) {
     const float real_input_value = input_scale * (i - input_zp);
@@ -48,12 +49,16 @@ void CalculateTableList(int8_t *table, const float input_scale, const int32_t in
 int SigmoidInt8CPUKernel::Init() {
   lite::Tensor *input = in_tensors_.at(0);
   lite::Tensor *output = out_tensors_.at(0);
-  MS_CHECK_TRUE_RET(!input->quant_params().empty() && !output->quant_params().empty(), RET_ERROR);
   const float input_scale = input->quant_params().front().scale;
   const int32_t input_zp = input->quant_params().front().zeroPoint;
   const float output_scale = output->quant_params().front().scale;
   const int32_t output_zp = output->quant_params().front().zeroPoint;
-  CalculateTableList(table_list_, input_scale, input_zp, output_scale, output_zp);
+  if (output_scale != (1.0f / 256) || output_zp != -128) {
+    MS_LOG(ERROR) << "Output scale is : " << output_scale << ", should be 1/256. Output zp is : " << output_zp
+                  << ", should be -128.";
+    return RET_ERROR;
+  }
+  CalculateTableList(table_list_, input_scale, input_zp);
   return RET_OK;
 }
 

@@ -28,10 +28,13 @@ Status TreeAdapterLite::BuildExecutionTreeRecur(std::shared_ptr<DatasetNode> ir,
   std::vector<std::shared_ptr<DatasetOp>> ops;
   RETURN_IF_NOT_OK(ir->Build(&ops));
 
-  CHECK_FAIL_RETURN_UNEXPECTED(!ops.empty(), "Unable to build node: " + ir->Name());
+  CHECK_FAIL_RETURN_UNEXPECTED(!ops.empty(), "Unable to build node.");
 
   (*op) = ops.front();  // return the first op to be added as child by the caller of this function
 
+  if (op == NULL) {
+    return StatusCode::kLiteNullptr;
+  }
   for (size_t i = 0; i < ops.size(); i++) {
     RETURN_IF_NOT_OK(tree_->AssociateNode(ops[i]));
     if (i > 0) {

@@ -49,8 +49,8 @@ int ConcatCPUKernel::DoConcat(int task_id) {
 
   std::vector<std::vector<int>> shapes;
   for (size_t i = 0; i < input_num; ++i) {
-    inputs_addr[i] = in_tensors_[i]->data();
-    MS_CHECK_TRUE_RET(in_tensors_[i]->ElementsNum() == 0 || inputs_addr[i] != nullptr, RET_ERROR);
+    inputs_addr[i] = in_tensors_[i]->data_c();
+    CHECK_NULL_RETURN(inputs_addr[i]);
     shapes.push_back(in_tensors_[i]->shape());
     MS_CHECK_LT(concat_param_->axis_, static_cast<int>(in_tensors_[i]->shape().size()), RET_ERROR);
     inputs_output_shape[i] = shapes[i].data();
@@ -58,7 +58,7 @@ int ConcatCPUKernel::DoConcat(int task_id) {
   auto output_shape = out_tensors_.at(0)->shape();
   MS_CHECK_LT(concat_param_->axis_, static_cast<int>(output_shape.size()), RET_ERROR);
   inputs_output_shape[input_num] = output_shape.data();
-  auto output_addr = out_tensors_.at(0)->data();
+  auto output_addr = out_tensors_.at(0)->data_c();
   CHECK_NULL_RETURN(output_addr);
 
   MS_CHECK_FALSE_MSG(op_parameter_->thread_num_ == 0, RET_ERROR, "div zero");

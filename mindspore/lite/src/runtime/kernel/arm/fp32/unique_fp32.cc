@@ -26,7 +26,7 @@ using mindspore::schema::PrimitiveType_Unique;
 namespace mindspore::kernel {
 int UniqueCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
-  CHECK_LESS_RETURN(out_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 2);
   return RET_OK;
 }
 
@@ -34,11 +34,11 @@ int UniqueCPUKernel::ReSize() { return RET_OK; }
 
 int UniqueCPUKernel::Run() {
   auto input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-  CHECK_NULL_RETURN(input);
+  MS_ASSERT(input);
   auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  CHECK_NULL_RETURN(output0);
+  MS_ASSERT(output0);
   auto output1 = reinterpret_cast<int *>(out_tensors_.at(1)->MutableData());
-  CHECK_NULL_RETURN(output1);
+  MS_ASSERT(output1);
 
   int output0_len = 0;
   Unique(input, in_tensors_.at(0)->ElementsNum(), output0, &output0_len, output1);

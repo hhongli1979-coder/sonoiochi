@@ -22,16 +22,14 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNorm;
-namespace {
-constexpr int kNumInput2 = 2;
-}
+
 namespace mindspore::kernel {
 int BatchnormCPUKernel::Init() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_3D);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(in_tensors_[1]);
-  CHECK_NULL_RETURN(in_tensors_[kNumInput2]);
+  CHECK_NULL_RETURN(in_tensors_[2]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
@@ -42,10 +40,7 @@ int BatchnormCPUKernel::Init() {
 
 int BatchnormCPUKernel::ReSize() {
   FreeMeanAndVariance();
-  auto status = FillParam();
-  if (status != RET_OK) {
-    return RET_ERROR;
-  }
+  FillParam();
   return InitConstTensor();
 }
 
@@ -60,11 +55,10 @@ void BatchnormCPUKernel::FreeMeanAndVariance() {
   }
 }
 
-int BatchnormCPUKernel::FillParam() {
+void BatchnormCPUKernel::FillParam() {
   auto input_shapes = in_tensors_.at(0)->shape();
   auto n_dim = input_shapes.size();
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  CHECK_LESS_RETURN(n_dim - 1, 0);
   param->channel_ = input_shapes[n_dim - 1];
   param->unit_ = 1;
   for (size_t i = 0; i < n_dim - 1; i++) {
@@ -73,14 +67,11 @@ int BatchnormCPUKernel::FillParam() {
   if (default_momentum_ < 0.0f) {
     default_momentum_ = param->momentum_;
   }
-  return RET_OK;
 }
 
 int BatchnormCPUKernel::InitConstTensor() {
   CHECK_LESS_RETURN(MAX_MALLOC_SIZE, in_tensors_.at(1)->Size());
-  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, in_tensors_.at(kNumInput2)->Size());
-  MS_CHECK_GT(in_tensors_.at(SECOND_INPUT)->Size(), 0, RET_ERROR);
-  MS_CHECK_GT(in_tensors_.at(THIRD_INPUT)->Size(), 0, RET_ERROR);
+  CHECK_LESS_RETURN(MAX_MALLOC_SIZE, in_tensors_.at(2)->Size());
   mean_ = malloc(in_tensors_.at(SECOND_INPUT)->Size());
   variance_ = malloc(in_tensors_.at(THIRD_INPUT)->Size());
   if (mean_ == nullptr || variance_ == nullptr) {

@@ -32,49 +32,49 @@ using mindspore::schema::PrimitiveType_Gather;
 namespace mindspore::kernel {
 int GatherOpenCLKernel::CheckSpecs() {
   if (in_tensors_.size() != INPUT_TENSOR_SIZE_3) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel only supports 3 input Tensor but get " << in_tensors_.size();
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 3 input Tensor but get " << in_tensors_.size();
     return RET_ERROR;
   }
   if (out_tensors_.size() != OUTPUT_TENSOR_SIZE_1) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel only supports 1 output Tensor but get " << out_tensors_.size();
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 1 output Tensor but get " << out_tensors_.size();
     return RET_ERROR;
   }
   enable_fp16_ = ocl_runtime_->GetFp16Enable();
   if (!in_tensors_.at(1)->IsConst() && enable_fp16_) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel Unsupportted intensor1 = tensor and datatype = fp16  ";
+    MS_LOG(ERROR) << "GatherOpenCLKernel Unsupportted intensor1 = tensor and datatype = fp16  ";
     return RET_ERROR;
   }
   int input_ndim = in_tensors_.front()->shape().size();
   if (input_ndim < 0 || input_ndim > DIMENSION_4D) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel only supports 1-4D input Tensor but get " << input_ndim << "D.";
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 1-4D input Tensor but get " << input_ndim << "D.";
     return RET_ERROR;
   }
   int indices_ndim = in_tensors_.at(1)->shape().size();
   if (indices_ndim > DIMENSION_1D) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel only supports 1D indices Tensor but get " << indices_ndim << "D.";
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports 1D indices Tensor but get " << indices_ndim << "D.";
     return RET_ERROR;
   }
 
   TypeId data_type = in_tensors_.at(1)->data_type();
   if (data_type != kNumberTypeInt32 && data_type != kNumberTypeInt64 && data_type != kNumberTypeFloat32 &&
       data_type != kNumberTypeFloat16) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel only supports Int32/Int64/Float32/Float16 indices Tensor.";
+    MS_LOG(ERROR) << "GatherOpenCLKernel only supports Int32/Int64/Float32/Float16 indices Tensor.";
     return RET_ERROR;
   }
 
   if (CheckParamLikeTensor("Gather", "axis", in_tensors_.at(2), kNumberTypeInt32, {1}) != RET_OK) {
     return RET_ERROR;
   }
-  axis_ = *reinterpret_cast<int32_t *>(in_tensors_.at(2)->data());
-  if (in_tensors_.at(2)->data() == nullptr) {
-    MS_LOG(WARNING) << "GatherOpenCLKernel need Axis.";
+  axis_ = *reinterpret_cast<int32_t *>(in_tensors_.at(2)->data_c());
+  if (in_tensors_.at(2)->data_c() == nullptr) {
+    MS_LOG(ERROR) << "GatherOpenCLKernel need Axis.";
     return RET_ERROR;
   }
   if (axis_ < 0) {
     axis_ += input_ndim;
   }
   if (axis_ < 0 || axis_ >= input_ndim) {
-    MS_LOG(WARNING) << "axis is invalid: axis=" << axis_ << ".";
+    MS_LOG(ERROR) << "axis is invalid: axis=" << axis_ << ".";
     return RET_ERROR;
   } else {
     return RET_OK;
@@ -151,7 +151,7 @@ int GatherOpenCLKernel::Prepare() {
 int GatherOpenCLKernel::ConvertTensorToweight() {
   auto allocator = ocl_runtime_->GetAllocator();
   auto indices_tensor = in_tensors_.at(1);
-  if (allocator->MapBuffer(indices_tensor->data(), CL_MAP_WRITE, nullptr, true) == nullptr) {
+  if (allocator->MapBuffer(indices_tensor->data_c(), CL_MAP_WRITE, nullptr, true) == nullptr) {
     MS_LOG(ERROR) << "Map Buffer failed.";
     return RET_ERROR;
   }
@@ -171,7 +171,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     return RET_ERROR;
   }
   auto data_type = indices_tensor->data_type();
-  auto data = indices_tensor->data();
+  auto data = indices_tensor->data_c();
   MS_ASSERT(data);
   if (data_type == kNumberTypeInt32) {
     for (int i = 0; i < indices_num; i++) {
@@ -186,7 +186,7 @@ int GatherOpenCLKernel::ConvertTensorToweight() {
     MS_LOG(ERROR) << "UnmapBuffer failed.";
     return RET_ERROR;
   }
-  if (allocator->UnmapBuffer(indices_tensor->data()) != RET_OK) {
+  if (allocator->UnmapBuffer(indices_tensor->data_c()) != RET_OK) {
     MS_LOG(ERROR) << "UnmapBuffer failed.";
     return RET_ERROR;
   }
@@ -205,7 +205,7 @@ int GatherOpenCLKernel::InitWeights() {
   }
 
   auto data_type = indices_tensor->data_type();
-  auto data = indices_tensor->data();
+  auto data = indices_tensor->data_c();
   MS_ASSERT(data);
   if (data_type == kNumberTypeInt32) {
     for (int i = 0; i < indices_num; i++) {
@@ -250,15 +250,15 @@ int GatherOpenCLKernel::Run() {
       return ret;
     }
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, 0, out_tensors_.front()->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, 0, out_tensors_.front()->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, 1, in_tensors_.front()->data()) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, 1, in_tensors_.front()->data_c()) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_, 2, indices_data_, true) != CL_SUCCESS) {
+  if (ocl_runtime_->SetKernelArg(kernel_, 2, indices_data_, lite::opencl::MemType::BUF) != CL_SUCCESS) {
     MS_LOG(ERROR) << "SetKernelArg failed.";
     return RET_ERROR;
   }

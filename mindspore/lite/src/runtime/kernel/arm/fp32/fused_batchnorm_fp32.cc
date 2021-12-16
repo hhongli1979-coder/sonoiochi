@@ -23,6 +23,9 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kNumInputSize = 5;
+}  // namespace
 int FusedBatchnormCPUKernel::ReSize() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_5D);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
@@ -49,10 +52,6 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
   auto mean = in_tensors_.at(FOURTH_INPUT);
   auto variance = in_tensors_.at(FIFTH_INPUT);
 
-  MS_CHECK_GT(scale->Size(), 0, RET_ERROR);
-  MS_CHECK_GT(offset->Size(), 0, RET_ERROR);
-  MS_CHECK_GT(mean->Size(), 0, RET_ERROR);
-  MS_CHECK_GT(variance->Size(), 0, RET_ERROR);
   scale_ = malloc(scale->Size());
   offset_ = malloc(offset->Size());
   mean_ = malloc(mean->Size());
@@ -64,56 +63,48 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
     return RET_ERROR;
   }
 
-  CHECK_NULL_RETURN(scale->data());
-  CHECK_NULL_RETURN(offset->data());
-  CHECK_NULL_RETURN(mean->data());
-  CHECK_NULL_RETURN(variance->data());
-  memcpy(scale_, scale->data(), scale->Size());
-  memcpy(offset_, offset->data(), offset->Size());
-  memcpy(mean_, mean->data(), mean->Size());
-  memcpy(variance_, variance->data(), variance->Size());
+  CHECK_NULL_RETURN(scale->data_c());
+  CHECK_NULL_RETURN(offset->data_c());
+  CHECK_NULL_RETURN(mean->data_c());
+  CHECK_NULL_RETURN(variance->data_c());
+  memcpy(scale_, scale->data_c(), scale->Size());
+  memcpy(offset_, offset->data_c(), offset->Size());
+  memcpy(mean_, mean->data_c(), mean->Size());
+  memcpy(variance_, variance->data_c(), variance->Size());
   return RET_OK;
 }
 
 int FusedBatchnormCPUKernel::Run() {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   MS_ASSERT(param != nullptr);
-  if (IsTrain() && IsTrainable() && in_tensors_.size() >= DIMENSION_5D) {
-    float *in = static_cast<float *>(in_tensors_.at(FIRST_INPUT)->data());
-    float *scale = static_cast<float *>(in_tensors_.at(SECOND_INPUT)->data());
-    float *offset = static_cast<float *>(in_tensors_.at(THIRD_INPUT)->data());
+  if (IsTrain() && IsTrainable() && in_tensors_.size() >= kNumInputSize) {
+    float *in = static_cast<float *>(in_tensors_.at(FIRST_INPUT)->data_c());
+    float *scale = static_cast<float *>(in_tensors_.at(SECOND_INPUT)->data_c());
+    float *offset = static_cast<float *>(in_tensors_.at(THIRD_INPUT)->data_c());
     float *current_mean = static_cast<float *>(mean_);
     float *current_var = static_cast<float *>(variance_);
-    float *save_mean = static_cast<float *>(in_tensors_.at(FOURTH_INPUT)->data());
-    float *save_variance = static_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data());
+    float *save_mean = static_cast<float *>(in_tensors_.at(FOURTH_INPUT)->data_c());
+    float *save_variance = static_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data_c());
     if (in == nullptr || scale == nullptr || offset == nullptr || current_mean == nullptr || current_var == nullptr ||
         save_mean == nullptr || save_variance == nullptr) {
       MS_LOG(ERROR) << "The input data is nullptr.";
       return RET_ERROR;
     }
-    MS_CHECK_GT(in_tensors_.at(FOURTH_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(FIFTH_INPUT)->ElementsNum(), 0, RET_ERROR);
     std::fill(current_mean, current_mean + in_tensors_.at(FOURTH_INPUT)->ElementsNum(), 0.f);
     std::fill(current_var, current_var + in_tensors_.at(FIFTH_INPUT)->ElementsNum(), 0.f);
     FusedBatchNormFp32MeanVar(in, current_mean, current_var, param, static_cast<float *>(save_mean),
                               static_cast<float *>(save_variance));
 
-    CHECK_NULL_RETURN(out_tensors_.at(SECOND_INPUT)->data());
-    CHECK_NULL_RETURN(out_tensors_.at(THIRD_INPUT)->data());
-    CHECK_NULL_RETURN(out_tensors_.at(FOURTH_INPUT)->data());
-    CHECK_NULL_RETURN(out_tensors_.at(FIFTH_INPUT)->data());
-    MS_CHECK_GT(out_tensors_.at(SECOND_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(out_tensors_.at(THIRD_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(out_tensors_.at(FOURTH_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(out_tensors_.at(FIFTH_INPUT)->ElementsNum(), 0, RET_ERROR);
-    memcpy(out_tensors_.at(SECOND_INPUT)->data(), scale, out_tensors_.at(SECOND_INPUT)->Size());
-    memcpy(out_tensors_.at(THIRD_INPUT)->data(), offset, out_tensors_.at(THIRD_INPUT)->Size());
-    memcpy(out_tensors_.at(FOURTH_INPUT)->data(), current_mean, out_tensors_.at(FOURTH_INPUT)->Size());
-    memcpy(out_tensors_.at(FIFTH_INPUT)->data(), current_var, out_tensors_.at(FIFTH_INPUT)->Size());
+    CHECK_NULL_RETURN(out_tensors_.at(SECOND_INPUT)->data_c());
+    CHECK_NULL_RETURN(out_tensors_.at(THIRD_INPUT)->data_c());
+    CHECK_NULL_RETURN(out_tensors_.at(FOURTH_INPUT)->data_c());
+    CHECK_NULL_RETURN(out_tensors_.at(FIFTH_INPUT)->data_c());
+    memcpy(out_tensors_.at(SECOND_INPUT)->data_c(), scale, out_tensors_.at(SECOND_INPUT)->Size());
+    memcpy(out_tensors_.at(THIRD_INPUT)->data_c(), offset, out_tensors_.at(THIRD_INPUT)->Size());
+    memcpy(out_tensors_.at(FOURTH_INPUT)->data_c(), current_mean, out_tensors_.at(FOURTH_INPUT)->Size());
+    memcpy(out_tensors_.at(FIFTH_INPUT)->data_c(), current_var, out_tensors_.at(FIFTH_INPUT)->Size());
 
     // Copy to local variables
-    MS_CHECK_GT(in_tensors_.at(SECOND_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(THIRD_INPUT)->ElementsNum(), 0, RET_ERROR);
     memcpy(scale_, scale, in_tensors_.at(SECOND_INPUT)->Size());
     memcpy(offset_, offset, in_tensors_.at(THIRD_INPUT)->Size());
 
@@ -129,20 +120,16 @@ int FusedBatchnormCPUKernel::Run() {
 int FusedBatchnormCPUKernel::Eval() {
   InnerKernel::Eval();
   if (trained_) {
-    float *save_mean = static_cast<float *>(in_tensors_.at(FOURTH_INPUT)->data());
-    float *save_var = static_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data());
-    float *scale = static_cast<float *>(in_tensors_.at(SECOND_INPUT)->data());
-    float *bias = static_cast<float *>(in_tensors_.at(THIRD_INPUT)->data());
+    float *save_mean = static_cast<float *>(in_tensors_.at(FOURTH_INPUT)->data_c());
+    float *save_var = static_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data_c());
+    float *scale = static_cast<float *>(in_tensors_.at(SECOND_INPUT)->data_c());
+    float *bias = static_cast<float *>(in_tensors_.at(THIRD_INPUT)->data_c());
     CHECK_NULL_RETURN(save_mean);
     CHECK_NULL_RETURN(save_var);
     CHECK_NULL_RETURN(scale);
     CHECK_NULL_RETURN(bias);
 
     // Copy to local variables
-    MS_CHECK_GT(in_tensors_.at(SECOND_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(THIRD_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(FOURTH_INPUT)->ElementsNum(), 0, RET_ERROR);
-    MS_CHECK_GT(in_tensors_.at(FIFTH_INPUT)->ElementsNum(), 0, RET_ERROR);
     memcpy(scale_, scale, in_tensors_.at(SECOND_INPUT)->Size());
     memcpy(offset_, bias, in_tensors_.at(THIRD_INPUT)->Size());
     memcpy(mean_, save_mean, in_tensors_.at(FOURTH_INPUT)->Size());
@@ -153,8 +140,8 @@ int FusedBatchnormCPUKernel::Eval() {
 
 int FusedBatchnormCPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  auto in_data = in_tensors_.at(FIRST_INPUT)->data();
-  auto out_data = out_tensors_.at(FIRST_INPUT)->data();
+  auto in_data = in_tensors_.at(0)->data_c();
+  auto out_data = out_tensors_.at(0)->data_c();
   CHECK_NULL_RETURN(in_data);
   CHECK_NULL_RETURN(out_data);
   FusedBatchNormFp32(in_data, scale_, offset_, mean_, variance_, param, task_id, out_data);

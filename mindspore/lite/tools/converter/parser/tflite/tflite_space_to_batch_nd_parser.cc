@@ -24,20 +24,25 @@
 namespace mindspore {
 namespace lite {
 ops::PrimitiveC *TfliteSpaceToBatchNDParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_GE(tflite_op->inputs.size(), kInputSize2, nullptr);
+  MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
   auto prim = std::make_unique<ops::SpaceToBatchND>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
 
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
   std::vector<int64_t> blockShape;
-  if (GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, &blockShape)) {
+  if (GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, blockShape)) {
     MS_LOG(ERROR) << "get spaceToBatchND -> blockShape failed";
     return nullptr;
   }
   prim->set_block_shape(blockShape);
   std::vector<std::vector<int64_t>> paddings;
-  if (TransTfliteDataToVec2D(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, &paddings)) {
+  if (TransTfliteDataToVec2D(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
     MS_LOG(ERROR) << "get spaceToBatchND -> paddings failed";
     return nullptr;
   }

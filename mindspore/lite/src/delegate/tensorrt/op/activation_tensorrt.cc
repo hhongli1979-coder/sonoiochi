@@ -15,6 +15,7 @@
  */
 
 #include "src/delegate/tensorrt/op/activation_tensorrt.h"
+#include "src/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
 int ActivationTensorRT::IsSupport(const schema::Primitive *primitive,
@@ -57,16 +58,16 @@ int ActivationTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   float alpha = activation_op->alpha();
 
-  nvinfer1::IActivationLayer *activation_layer = ActivationTensorRT::AddActivation(
-    network, activation_op->activation_type(), alpha, tensorrt_in_tensors_[0].trt_tensor_);
+  nvinfer1::IActivationLayer *activation_layer =
+    ActivationTensorRT::AddActivation(network, activation_op->activation_type(), alpha, tensorrt_in_tensors_[0]);
   if (activation_layer == nullptr) {
     MS_LOG(ERROR) << "add activation op failed for TensorRT.";
     return RET_ERROR;
   }
 
   activation_layer->setName(op_name_.c_str());
-  activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), tensorrt_in_tensors_[0].format_});
+  activation_layer->getOutput(0)->setName(out_tensors_[0].Name().c_str());
+  this->AddInnerOutTensors(activation_layer->getOutput(0));
 
   return RET_OK;
 }

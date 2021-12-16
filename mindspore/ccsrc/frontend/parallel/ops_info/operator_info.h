@@ -182,7 +182,6 @@ class OperatorInfo {
   int32_t stage_id() const { return stage_id_; }
   Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
   Status CreateGroupForOptShard(TensorLayout *const tensor_layout, std::vector<Group> *group);
-  virtual void ReplaceNodeInputOrAttrs() {}
 
   // Key for user data.
   constexpr static char key[] = "OpInfo";
@@ -190,7 +189,7 @@ class OperatorInfo {
  protected:
   // needed by rec_parser
   std::string type_;
-  bool is_last_node_ = false;
+  bool is_last_node_;
   virtual Status CheckStrategy(const StrategyPtr &strategy) = 0;
   virtual Status InferTensorMap() = 0;
   virtual Status InferForwardCommunication() = 0;

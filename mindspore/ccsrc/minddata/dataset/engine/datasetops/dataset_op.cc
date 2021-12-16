@@ -58,7 +58,8 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampl
 Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
   if (std::dynamic_pointer_cast<DeviceQueueOp>(child) != nullptr) {
     std::string err_msg(
-      "Unsupported scenario, \'send\' operator can only be after \'device_queue\' operation, but got " + Name());
+      "DeviceQueueOp cannot be added as a child. DeviceQueueOp must be a root node, which means no operator should be "
+      "after device_queue operation.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   if (operator_id_ == kInvalidOperatorId) {
@@ -100,7 +101,6 @@ Status DatasetOp::RemoveChild(std::shared_ptr<DatasetOp> child) {
 }
 
 Status DatasetOp::InsertAsParent(std::shared_ptr<DatasetOp> to_add) {
-  RETURN_UNEXPECTED_IF_NULL(to_add);
   for (auto &prev_parent : this->parent_) {
     RETURN_IF_NOT_OK(prev_parent->RemoveChild(shared_from_this()));
     RETURN_IF_NOT_OK(prev_parent->AddChild(to_add));
@@ -132,11 +132,11 @@ void DatasetOp::RemoveParent(const DatasetOp *parent) {
 // Removes this node from the tree and connects it's parent/child together
 Status DatasetOp::Remove() {
   if (parent_.size() > 1) {
-    std::string err_msg("[Internal ERROR], no support for the relationship between operators is not one-to-one.");
+    std::string err_msg("No support for op removal if the operator has more than one parent.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   if (child_.size() > 1) {
-    std::string err_msg("[Internal ERROR], no support for the relationship between operators is not one-to-one.");
+    std::string err_msg("No support for op removal if the operator has more than one child.");
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -254,14 +254,12 @@ void DatasetOp::Print(std::ostream &out, bool show_all) const {
 }
 
 Status DatasetOp::GetNextRowPullMode(TensorRow *const row) {
-  RETURN_UNEXPECTED_IF_NULL(row);
   RETURN_UNEXPECTED_IF_NULL(child_[0]);
   return child_[0]->GetNextRowPullMode(row);
 }
 
 // Gets the next row from the given child
 Status DatasetOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
-  RETURN_UNEXPECTED_IF_NULL(row);
   // pop is a blocked call and will throw an interruption if the whole group shuts down.
   RETURN_IF_NOT_OK(out_connector_->PopWithRetry(static_cast<int>(worker_id), row, retry_if_eoe));
   return Status::OK();
@@ -269,7 +267,6 @@ Status DatasetOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eo
 
 // Gets the number of classes
 Status DatasetOp::GetNumClasses(int64_t *num_classes) {
-  RETURN_UNEXPECTED_IF_NULL(num_classes);
   if (child_.size() == 1) {
     return child_[0]->GetNumClasses(num_classes);
   } else if (child_.size() > 1) {
@@ -286,7 +283,6 @@ Status DatasetOp::GetNumClasses(int64_t *num_classes) {
 }
 
 Status DatasetOp::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
-  RETURN_UNEXPECTED_IF_NULL(output_class_indexing);
   if (child_.size() == 1) {
     return child_[0]->GetClassIndexing(output_class_indexing);
   } else if (child_.size() > 1) {
@@ -316,9 +312,9 @@ Status DatasetOp::PrepareOperator() {
   // The consumer of the root node is assumed to be one thread.
   // If multiple threads are consuming from the root node, they will get the ordered data in round robin fashion.
   if (parent_.empty()) {
-    this->CreateConnector(NumProducers(), 1);
+    this->CreateConnector(num_producers(), 1);
   } else {
-    this->CreateConnector(NumProducers(), parent_[0]->NumConsumers());
+    this->CreateConnector(num_producers(), parent_[0]->num_consumers());
   }
   if (out_connector_) {
     RETURN_IF_NOT_OK(out_connector_->Register(tree_->AllTasks()));
@@ -352,7 +348,7 @@ std::string DatasetOp::ColumnNameMapAsString() const {
 // Operations changing the column map must overwrite this function.
 Status DatasetOp::ComputeColMap() {
   if (child_.size() > 1) {
-    RETURN_STATUS_UNEXPECTED("[Internal ERROR], no support for the relationship between operators is not one-to-one.");
+    RETURN_STATUS_UNEXPECTED("Assigning column name map from child only works for single-child operators.");
   }
   if (column_name_id_map_.empty()) {
     column_name_id_map_ = child_[0]->column_name_id_map();
@@ -368,7 +364,6 @@ Status DatasetOp::ComputeColMap() {
 
 // Getter for the sampler, and it also removes the sampler from the op
 Status DatasetOp::FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler) {
-  RETURN_UNEXPECTED_IF_NULL(sampler);
   *sampler = sampler_;  // It's okay if it sampler_ points to nullptr
   sampler_.reset();     // clear our member-copy of this pointer.  We no longer have this sampler
   return Status::OK();

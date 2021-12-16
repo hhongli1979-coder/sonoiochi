@@ -42,7 +42,6 @@
 #define DEFAULT_IMAGE_RANK 3      // images are hwc channels in general
 #define MAX_BIT_VALUE 255         // max bit value after decode is 256
 #define MIN_IMAGE_CHANNELS 1      // image ops support minimum of 1 channel
-#define MAX_IMAGE_CHANNELS 4      // image ops support maximum of 4 channel
 #define MIN_IMAGE_DIMENSION 2     // images are at least 2 dimensional
 namespace mindspore {
 namespace dataset {
@@ -374,11 +373,6 @@ Status SlicePatches(const std::shared_ptr<Tensor> &input, std::vector<std::share
 Status ComputePatchSize(const std::shared_ptr<CVTensor> &input_cv,
                         std::shared_ptr<std::pair<int32_t, int32_t>> *patch_size, int32_t num_height, int32_t num_width,
                         SliceMode slice_mode);
-
-/// \brief Validate image rank.
-/// \param[in] op_name operator name.
-/// \param[in] rank refers to the rank of input image shape.
-Status ValidateImageRank(const std::string &op_name, int32_t rank);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_IMAGE_UTILS_H_

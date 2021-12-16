@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,7 +45,6 @@ class ProtoExporter {
                                const std::map<AnfNodePtr, size_t> &apply_map,
                                std::map<AnfNodePtr, size_t> *const_map_ptr);
   void SetValueToProto(const ValuePtr &attr_value, irpb::ValueProto *value_proto);
-  void SetNumberToProto(const ValuePtr &attr_value, irpb::ValueProto *value_proto);
   void SetScalarToProto(const ScalarPtr &val, irpb::ValueProto *value_proto);
   void SetSequenceToProto(const ValueSequeuePtr &val, irpb::ValueProto *value_proto);
   void SetDictionaryToProto(const ValueDictionaryPtr &val, irpb::ValueProto *value_proto);
@@ -123,18 +122,6 @@ void CheckIfValidType(const TypePtr &type) {
   }
 }
 
-void SetTensorType(const TypePtr &type, const BaseShapePtr &shape, irpb::TypeProto *type_proto) {
-  TypePtr elem_type = dyn_cast<TensorType>(type)->element();
-  type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
-  type_proto->set_data_type(irpb::DT_TENSOR);
-  if (shape != nullptr && shape->isa<abstract::Shape>()) {
-    abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
-    for (const auto &elem : shape_info->shape()) {
-      type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
-    }
-  }
-}
-
 void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &shape, irpb::TypeProto *type_proto) {
   if (type_proto == nullptr) {
     return;
@@ -147,7 +134,15 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
   } else if (type->isa<Number>()) {
     type_proto->set_data_type(GetNumberDataType(type));
   } else if (type->isa<TensorType>()) {
-    SetTensorType(type, shape, type_proto);
+    TypePtr elem_type = dyn_cast<TensorType>(type)->element();
+    type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
+    type_proto->set_data_type(irpb::DT_TENSOR);
+    if (shape != nullptr && shape->isa<abstract::Shape>()) {
+      abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
+      for (const auto &elem : shape_info->shape()) {
+        type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
+      }
+    }
   } else if (type->isa<Tuple>()) {
     TuplePtr tuple_type = dyn_cast<Tuple>(type);
     type_proto->set_data_type(irpb::DT_TUPLE);
@@ -184,8 +179,18 @@ void ProtoExporter::SetNodeOutputType(const AnfNodePtr &node, irpb::TypeProto *t
   SetNodeOutputType(node->Type(), node->Shape(), type_proto);
 }
 
-void ProtoExporter::SetNumberToProto(const ValuePtr &val, irpb::ValueProto *value_proto) {
-  if (val->isa<Bool>()) {
+void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value_proto) {
+  if (val == nullptr || value_proto == nullptr) {
+    return;
+  }
+
+  if (val->isa<StringImm>()) {
+    const StringImmPtr &value = dyn_cast<StringImm>(val);
+    value_proto->set_dtype(irpb::DT_STRING);
+    value_proto->set_str_val(value->value());
+  } else if (val->isa<Scalar>()) {
+    SetScalarToProto(dyn_cast<Scalar>(val), value_proto);
+  } else if (val->isa<Bool>()) {
     value_proto->set_dtype(irpb::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(irpb::DT_BOOL);
   } else if (val->isa<Int>()) {
@@ -197,24 +202,6 @@ void ProtoExporter::SetNumberToProto(const ValuePtr &val, irpb::ValueProto *valu
   } else if (val->isa<Float>()) {
     value_proto->set_dtype(irpb::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(irpb::DT_BASE_FLOAT);
-  } else {
-    MS_LOG(DEBUG) << "Unsupported type " << val->type_name();
-  }
-}
-
-void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value_proto) {
-  if (val == nullptr || value_proto == nullptr) {
-    return;
-  }
-
-  if (val->isa<Number>()) {
-    SetNumberToProto(val, value_proto);
-  } else if (val->isa<StringImm>()) {
-    const StringImmPtr &value = dyn_cast<StringImm>(val);
-    value_proto->set_dtype(irpb::DT_STRING);
-    value_proto->set_str_val(value->value());
-  } else if (val->isa<Scalar>()) {
-    SetScalarToProto(dyn_cast<Scalar>(val), value_proto);
   } else if (val->isa<ValueSequeue>()) {
     SetSequenceToProto(dyn_cast<ValueSequeue>(val), value_proto);
   } else if (val->isa<None>()) {
@@ -245,7 +232,7 @@ void ProtoExporter::SetValueToProto(const ValuePtr &val, irpb::ValueProto *value
   } else if (val->isa<Monad>() || val->isa<MonadType>()) {
     value_proto->set_str_val(val->ToString());
   } else {
-    MS_LOG(DEBUG) << "Unsupported type " << val->type_name();
+    MS_LOG(WARNING) << "Unsupported type " << val->type_name();
   }
 }
 
@@ -481,7 +468,7 @@ void ProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &
 
   // CNode/ConstGraph/Const/Parameter
   if (op->isa<CNode>() || IsValueNode<FuncGraph>(op) || op->isa<Parameter>()) {
-    MS_LOG(DEBUG) << "Operator must be a primitive";
+    MS_LOG(WARNING) << "Operator must be a primitive";
   } else {
     GetOpNodeTypeAndAttrs(func_graph, op, node_proto);
     node_proto->set_name(std::to_string(apply_idx));
@@ -561,7 +548,7 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
     return;
   }
   std::string file_path = GetSaveGraphsPathName("ms_output_" + suffix + ".pb");
-  auto realpath = Common::CreatePrefixPath(file_path);
+  auto realpath = Common::GetRealPath(file_path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
     return;
@@ -571,7 +558,8 @@ void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) {
   // write to pb file
   std::ofstream ofs(file_path);
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!" << ErrnoToString(errno);
+    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
   ofs << GetFuncGraphProtoString(func_graph);

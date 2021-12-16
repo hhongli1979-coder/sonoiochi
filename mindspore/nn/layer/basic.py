@@ -81,9 +81,9 @@ class L1Regularizer(Cell):
         super(L1Regularizer, self).__init__()
         Validator.check_value_type("scale", scale, [int, float], self.cls_name)
         if scale <= 0:
-            raise ValueError(f"For '{self.cls_name}', the 'scale' should be greater than 0, but got {scale}.")
+            raise ValueError("scale should be a number which greater than 0")
         if math.isinf(scale) or math.isnan(scale):
-            raise ValueError(f"For '{self.cls_name}', the 'scale' can not be INF or NAN, but got {scale}.")
+            raise ValueError("scale can not be INF or NAN")
         self.abs = P.Abs()
         self.reduce_sum = P.ReduceSum()
         self.scale = Tensor(scale, dtype=mstype.float32)
@@ -148,11 +148,10 @@ class Dropout(Cell):
     def __init__(self, keep_prob=0.5, dtype=mstype.float32):
         """Initialize Dropout."""
         super(Dropout, self).__init__()
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
         if keep_prob <= 0 or keep_prob > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'keep_prob' should be a number in range (0, 1], "
-                             f"but got {keep_prob}.")
+            raise ValueError("dropout probability should be a number in range (0, 1], but got {}".format(keep_prob))
         Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
         self.keep_prob = keep_prob
         seed0, seed1 = _get_graph_seed(0, "dropout")
         self.seed0 = seed0
@@ -216,10 +215,10 @@ class Flatten(Cell):
 
 
 @constexpr
-def check_dense_input_shape(x, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+def check_dense_input_shape(x):
     if len(x) < 2:
-        raise ValueError(f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
+        raise ValueError('For Dense, the dimension of input should not be less than 2, while the input dimension is '
+                         + f'{len(x)}.')
 
 
 class Dense(Cell):
@@ -249,7 +248,7 @@ class Dense(Cell):
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
-          to :math:`in\_channels` in `Inputs`.
+          to :math:`in\_channels` in `Inputs`
 
     Outputs:
         Tensor of shape :math:`(*, out\_channels)`.
@@ -284,41 +283,35 @@ class Dense(Cell):
                  activation=None):
         """Initialize Dense."""
         super(Dense, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
         self.reshape = P.Reshape()
         self.shape_op = P.Shape()
 
         if isinstance(weight_init, Tensor):
             if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
-                                 f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
+                raise ValueError("Weight init shape error.")
         self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
 
         self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
+                    raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
             self.bias_add = P.BiasAdd()
 
         self.matmul = P.MatMul(transpose_b=True)
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
         if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
-            raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, but got "
-                            f"{type(activation).__name__}.")
+            raise TypeError("The activation must be str or Cell or Primitive,"" but got {}.".format(activation))
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
         x_shape = self.shape_op(x)
-        check_dense_input_shape(x_shape, self.cls_name)
+        check_dense_input_shape(x_shape)
         if len(x_shape) != 2:
             x = self.reshape(x, (-1, x_shape[-1]))
         x = self.matmul(x, self.weight)
@@ -348,10 +341,9 @@ def _is_equal_one(x):
 
 
 @constexpr
-def _dtype_check(x_dtype, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+def _dtype_check(x_dtype):
     if x_dtype not in [mstype.float32, mstype.float16]:
-        raise TypeError(f"{msg_prefix} x_dtype must be float32 or float16, but got {x_dtype}.")
+        raise TypeError("The input type must be float32 or float16.")
 
 
 @constexpr
@@ -438,7 +430,7 @@ class ClipByNorm(Cell):
         l2sum_safe = self.select_(cond, l2sum, self.cast(ones_, self.dtype(l2sum)))
         l2norm = self.select_(cond, self.sqrt(l2sum_safe), l2sum)
 
-        _dtype_check(self.dtype(x), self.cls_name)
+        _dtype_check(self.dtype(x))
         if _is_equal_one(clip_norm):
             intermediate = x
         else:
@@ -472,10 +464,10 @@ class Norm(Cell):
 
     Outputs:
         Tensor, output tensor with dimensions in 'axis' reduced to 1 will be returned if 'keep_dims' is True;
-        otherwise a Tensor with dimensions in 'axis' removed is returned. The data type is the same with `x`.
+        otherwise a Tensor with dimensions in 'axis' removed is returned. The data type is the same with `x`
 
     Raises:
-        TypeError: If `axis` is neither an int nor a tuple.
+        TypeError: If `axis` is neither an int nor tuple.
         TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
@@ -669,19 +661,17 @@ class Pad(Cell):
             paddings are int type. For `D` th dimension of the `x`, paddings[D, 0] indicates how many sizes to be
             extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates how many sizes to
             be extended behind of the `D` th dimension of the input tensor. The padded size of each dimension D of the
-            output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`,
-            e.g.:
+            output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`
+            eg:
 
-            .. code-block::
-
-                mode = "CONSTANT".
-                paddings = [[1,1], [2,2]].
-                x = [[1,2,3], [4,5,6], [7,8,9]].
-                # The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
-                # Substitute into the formula to get:
-                # 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 5.
-                # 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
-                # So the shape of output is (5, 7).
+            - mode = "CONSTANT".
+            - paddings = [[1,1], [2,2]].
+            - x = [[1,2,3], [4,5,6], [7,8,9]].
+            - The above can be seen: 1st dimension of `x` is 3, 2nd dimension of `x` is 3.
+            - Substitute into the formula to get:
+            - 1st dimension of output is paddings[0][0] + 3 + paddings[0][1] = 1 + 3 + 1 = 4.
+            - 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
+            - so output.shape is (4, 7)
 
         mode (str): Specifies padding mode. The optional values are "CONSTANT", "REFLECT", "SYMMETRIC".
             Default: "CONSTANT".
@@ -802,15 +792,12 @@ class Pad(Cell):
         self.paddings = paddings
         Validator.check_string(self.mode, ["CONSTANT", "REFLECT", "SYMMETRIC"], 'mode', self.cls_name)
         if not isinstance(paddings, tuple):
-            raise TypeError(f"For '{self.cls_name}', the type of 'paddings' must be tuple, "
-                            f"but got {type(paddings).__name__}.")
+            raise TypeError('Paddings must be tuple type.')
         for item in paddings:
             if len(item) != 2:
-                raise ValueError(f"For '{self.cls_name}', the dimension of 'paddings' must be (n, 2), "
-                                 f"but got {paddings}.")
+                raise ValueError('The shape of paddings must be (n, 2).')
         if len(paddings) > 4:
-            raise ValueError(f"For '{self.cls_name}', only 'paddings' up to 4 dims is supported, but got "
-                             f"{len(paddings)}.")
+            raise ValueError('Only padding up to 4 dims is supported')
         if mode == "CONSTANT":
             self.pad = P.Pad(self.paddings)
         else:
@@ -826,19 +813,17 @@ class Pad(Cell):
 
 
 @constexpr
-def bilinear(shape, size, scale, align_corners, prim_name=None):
+def bilinear(shape, size, scale, align_corners):
     """Check input and calculate shape"""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not isinstance(align_corners, bool):
-        raise TypeError(f"{msg_prefix} type of 'align_corners' should be boolean, "
-                        f"but got {type(align_corners).__name__}.")
+        raise TypeError("align_corners should be type boolean")
     if size is None and scale is None:
-        raise ValueError(f"{msg_prefix} 'size' and 'scale' both none.")
+        raise ValueError("size and scale both none")
     if size is not None and scale is not None:
-        raise ValueError(f"{msg_prefix} 'size' and 'scale' both not none.")
+        raise ValueError("size and scale both not none")
     if size is not None:
         if not isinstance(size, (tuple, list)):
-            raise ValueError(f"{msg_prefix} 'size' must be tuple or list or None, but got {type(size).__name__}.")
+            raise ValueError("size must be tuple or list")
         Validator.check_int(len(size), 2, Rel.EQ, "size", "bilinear")
         Validator.check_int(size[0], 1, Rel.GE, "size[0]", "bilinear")
         Validator.check_int(size[1], 1, Rel.GE, "size[1]", "bilinear")
@@ -853,23 +838,21 @@ class ResizeBilinear(Cell):
     Samples the input tensor to the given size or scale_factor by using bilinear interpolate.
 
     Inputs:
-        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape
-          :math:`(batch, channels, height, width)`, with data type of float16 or float32.
-        - **size** (Union[tuple[int], list[int]]): A tuple or list of 2 int elements
-          :math:`(new\_height, new\_width)`,the new size of the tensor.
-          One and only one of size and scale_factor can be set to None. Default: None.
+        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape:
+          math:`(batch, channels, height, width)`, with data type of float16 or float32.
+        - **size** (Union[tuple[int], list[int]]): A tuple or list of 2 int elements '(new_height, new_width)',
+          the new size of the tensor. One and only one of size and scale_factor can be set to None. Default: None.
         - **scale_factor** (int): The scale factor of new size of the tensor. The value should be positive integer.
           One and only one of size and scale_factor can be set to None. Default: None.
-        - **align_corners** (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`, which exactly
-          aligns the 4 corners of images and resized images. If false, rescale by :math:`new\_height / height`.
-          Default: False.
+        - **align_corners** (bool): If true, rescale input by '(new_height - 1) / (height - 1)', which exactly aligns
+          the 4 corners of images and resized images. If false, rescale by 'new_height / height'. Default: False.
 
     Outputs:
         Resized tensor.
-        If size is set, the result is 4-D tensor with shape :math:`(batch, channels, new\_height, new\_width)`,
-        and the data type is the same as `x`.
-        If scale is set, the result is 4-D tensor with shape
-        :math:`(batch, channels, scale\_factor * height, scale\_factor * width)` and the data type is the same as `x`.
+        If size is set, the result is 4-D tensor with shape:math:`(batch, channels, new_height, new_width)`
+        in float32.
+        If scale is set, the result is 4-D tensor with shape:math:`(batch, channels, scale_factor * height,
+        scale_factor * width)` in float32
 
     Raises:
         TypeError: If `size` is not one of tuple, list, None.
@@ -878,11 +861,11 @@ class ResizeBilinear(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `size` and `scale_factor` are both None or not None.
         ValueError: If length of shape of `x` is not equal to 4.
-        ValueError: If `scale_factor` is an int which is less than 0.
+        ValueError: If `scale_factor` is an int which is less than 1.
         ValueError: If `size` is a list or tuple whose length is not equal to 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor([[[[1, 2, 3, 4], [5, 6, 7, 8]]]], mindspore.float32)
@@ -906,7 +889,7 @@ class ResizeBilinear(Cell):
         super(ResizeBilinear, self).__init__()
 
     def construct(self, x, size=None, scale_factor=None, align_corners=False):
-        shape = bilinear(x.shape, size, scale_factor, align_corners, self.cls_name)
+        shape = bilinear(x.shape, size, scale_factor, align_corners)
         resize_bilinear = P.ResizeBilinear(shape, align_corners)
         return resize_bilinear(x)
 
@@ -975,10 +958,10 @@ class Unfold(Cell):
         def _check_tuple_or_list(arg_name, arg_val, prim_name):
             Validator.check_value_type(f"{arg_name}s", ksizes, [tuple, list], self.cls_name)
             if len(arg_val) != 4 or arg_val[0] != 1 or arg_val[3] != 1:
-                raise ValueError(f"For '{prim_name}' the format of '{arg_name}s' should be [1, {arg_name}_row, "
+                raise ValueError(f"For \'{prim_name}\' the format of {arg_name}s should be [1, {arg_name}_row, "
                                  f"{arg_name}_col, 1], but got {arg_val}.")
             if not isinstance(arg_val[1], int) or not isinstance(arg_val[2], int) or arg_val[1] < 1 or arg_val[2] < 1:
-                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in '{arg_name}s' should be "
+                raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in {arg_name}s should be "
                                  f"an positive integer number, but got {arg_name}_row is {arg_val[1]}, "
                                  f"{arg_name}_col is {arg_val[2]}")
 
@@ -1239,6 +1222,7 @@ class MatrixDiag(Cell):
         [[[ 1.  0.  0.]
           [ 0. -1.  0.]
           [ 0.  0.  1.]
+
          [[ 1.  0.  0.]
           [ 0. -1.  0.]
           [ 0.  0.  1.]]]
@@ -1438,9 +1422,7 @@ class Roll(Cell):
             self.op_list.append((inner.Roll(shift=self.shift, axis=0), self.axis))
         else:
             if len(self.shift) != len(self.axis):
-                raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
-                                 f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
-                                 f" {len(self.axis)}.")
+                raise ValueError('The shape of shift and the shape of axis must be the same.')
             for idx, _ in enumerate(self.axis):
                 self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
 

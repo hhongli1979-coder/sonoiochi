@@ -76,18 +76,15 @@ void NPUManager::Reset() {
   models_.clear();
 }
 
-bool NPUManager::CheckDDKVerGreatEqual(const std::string &spec_version) {
+bool NPUManager::CheckDDKVersion() {
   auto client = std::make_shared<hiai::AiModelMngerClient>();
   if (client->GetVersion() != nullptr) {
     std::string version = client->GetVersion();
-    int ret = CompareVersion(version, spec_version);
-    if (ret < 0) {
-      MS_LOG(WARNING) << "DDK Version " << version << " less than " << spec_version;
+    int ret = CompareVersion(version, "100.320.011.018");
+    if (ret <= 0) {
+      MS_LOG(WARNING) << "DDK Version " << version << " less than 100.320.011.018";
       return false;
     }
-  } else {
-    MS_LOG(WARNING) << "Get DDK Version failed!";
-    return false;
   }
   return true;
 }
@@ -96,16 +93,16 @@ bool NPUManager::IsSupportNPU() {
   // Avoid multiple checks
   if (!is_check_version_) {
     is_check_version_ = true;
-    if (IsKirinChip() && CheckDDKVerGreatEqual("100.320.011.019")) {
-      is_support_npu_ = true;
+    if (IsKirinChip() && CheckDDKVersion()) {
+      is_support_ = true;
       MS_LOG(INFO) << "The current device support NPU.";
     } else {
-      is_support_npu_ = false;
+      is_support_ = false;
       MS_LOG(WARNING) << "The current device NOT SUPPORT NPU.";
     }
-    return is_support_npu_;
+    return is_support_;
   } else {
-    return is_support_npu_;
+    return is_support_;
   }
 }
 
