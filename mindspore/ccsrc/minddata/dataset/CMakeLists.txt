@@ -311,6 +311,7 @@ else()
     endif()
 endif()
 
+target_link_libraries(_c_dataengine PRIVATE -fopenmp)
 target_link_libraries(_c_dataengine PRIVATE mindspore_core mindspore_shared_lib)
 
 if(USE_GLOG)
