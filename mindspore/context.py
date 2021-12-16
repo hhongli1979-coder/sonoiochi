@@ -703,8 +703,8 @@ def set_context(**kwargs):
             Please use mindspore.profiler.Profiler api instead.
         profiling_options (str): This parameters is deprecated, and will be deleted in the next version.
             Please use mindspore.profiler.Profiler api instead.
-        print_file_path (str): The path of saving print data. If this parameter is set, print data is saved to
-            a file by default, and print_file_path is not set, the screen will be displayed.
+        print_file_path (str): The path of saving print data. Only support "Ascend". If this parameter is set,
+            print data is saved to a file by default, and print_file_path is not set, the screen will be displayed.
             If the saved file already exists, the timestamp suffix will be added to the file. Saving data to a file
             solves the problem of data loss in screen printing when a large amount of data is generated.
             If it is not set, an error will be reported: prompt to set the upper absolute path.
