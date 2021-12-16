@@ -159,3 +159,26 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+
+@bprop_getters.register(P.MatrixSolve)
+def get_bprop_matrix_solve(self):
+    """Generate bprop for MatrixSolve"""
+    adjoint = self.adjoint
+    adjoint_a = not adjoint
+    solve_op = P.MatrixSolve(adjoint_a)
+    matmul = P.MatMul(transpose_b=True)
+    neg = P.Neg()
+
+    def bprop(input_a, input_b, out, dout):
+        grad_b = solve_op(input_a, dout)
+        if adjoint:
+            grad_a = matmul(out, grad_b)
+            grad_a = neg(grad_a)
+
+        else:
+            grad_a = matmul(grad_b, out)
+            grad_a = neg(grad_a)
+        return grad_a, grad_b
+
+    return bprop
