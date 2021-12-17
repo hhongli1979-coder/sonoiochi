@@ -1770,9 +1770,8 @@ void OperatorInfo::set_swc_index(int64_t swc, int64_t depth) {
   swc_index_ = swc;
 }
 
-CNodePtr OperatorInfo::cnode() {
-  MS_EXCEPTION_IF_NULL(cnode_);
-  return cnode_;
+std::vector<CNodePtr> OperatorInfo::cnodes() {
+  return std::move(cnodes_);
 }
 
 double OperatorInfo::GetForwardMemoryCostFromCNode() {
@@ -1882,6 +1881,26 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   }
 
   return attr_iter->second->cast<FP32ImmPtr>()->value();
+}
+
+void OperatorInfo::RemoveSuccEdge(const std::shared_ptr<Edge> &e) {
+  for (auto it = succ_edges_.begin(); it != succ_edges_.end();) {
+    if ((*it) == e) {
+      it = succ_edges_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+void OperatorInfo::RemovePrevEdge(const std::shared_ptr<Edge> &e) {
+  for (auto it = prev_edges_.begin(); it != prev_edges_.end();) {
+    if ((*it) == e) {
+      it = prev_edges_.erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequeue) {

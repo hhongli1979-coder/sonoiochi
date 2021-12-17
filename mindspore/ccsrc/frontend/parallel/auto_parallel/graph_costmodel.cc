@@ -73,6 +73,38 @@ void CostGraph::AddEdge(OperatorInfoPtr u_node, OperatorInfoPtr v_node, const Ed
   in_edges_[v_node] = curr_in_edges;
 }
 
+void CostGraph::RemoveEdge(OperatorInfoPtr u_node, OperatorInfoPtr v_node, const EdgePtr &edge) {
+  std::vector<EdgePtr> curr_edges(edges_[{u_node, v_node}]);
+  for (auto it = curr_edges.begin(); it != curr_edges.end();) {
+    if ((*it) == edge) {
+      it = curr_edges.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  edges_[{u_node, v_node}] = curr_edges;
+
+  std::vector<EdgePtr> curr_out_edges(out_edges_[u_node]);
+  for (auto it = curr_out_edges.begin(); it != curr_out_edges.end();) {
+    if ((*it) == edge) {
+      it = curr_out_edges.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  out_edges_[u_node] = curr_out_edges;
+
+  std::vector<EdgePtr> curr_in_edges(in_edges_[v_node]);
+  for (auto it = curr_in_edges.begin(); it != curr_in_edges.end();) {
+    if ((*it) == edge) {
+      it = curr_in_edges.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  in_edges_[v_node] = curr_in_edges;
+}
+
 bool CostGraph::IsEdgeInCostGraph(const std::string &test_edge_name, size_t output_index, size_t input_index) {
   for (auto &edge_pair : edges_) {
     auto edges = edge_pair.second;
