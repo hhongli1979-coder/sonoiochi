@@ -28,5 +28,5 @@ sign_op_info = AiCPURegOp("Sign") \
 
 @op_info_register(sign_op_info)
 def _sign_aicpu():
-    """Sign aicpu register"""
+    """Sign AiCPU register"""
     return

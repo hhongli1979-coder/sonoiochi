@@ -59,6 +59,7 @@ from .masked_select_grad import _masked_select_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
+from .sign import _sign_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
@@ -82,4 +83,3 @@ from .ctc_greedy_decoder import _ctc_greedy_decoder_aicpu
 from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
-from .sign import _sign_aicpu
