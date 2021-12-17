@@ -90,7 +90,18 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
 from . import _quant_ops
-from ._quant_ops import *
+from ._quant_ops import (MinMaxUpdatePerLayer, MinMaxUpdatePerChannel, FakeLearnedScaleQuantPerLayer,
+                         FakeLearnedScaleQuantPerLayerGrad, FakeLearnedScaleQuantPerLayerGradD,
+                         FakeLearnedScaleQuantPerLayerGradDReduce, FakeLearnedScaleQuantPerChannel,
+                         FakeLearnedScaleQuantPerChannelGrad, FakeLearnedScaleQuantPerChannelGradD,
+                         FakeLearnedScaleQuantPerChannelGradDReduce, FakeQuantWithMinMaxVars,
+                         FakeQuantWithMinMaxVarsGradient, FakeQuantWithMinMaxVarsPerChannel,
+                         FakeQuantWithMinMaxVarsPerChannelGradient, FakeQuantPerLayer,
+                         FakeQuantPerLayerGrad, FakeQuantPerChannel, FakeQuantPerChannelGrad,
+                         BatchNormFold, BatchNormFoldGrad, CorrectionMul, CorrectionMulGrad,
+                         CorrectionMulGradReduce, BatchNormFold2, BatchNormFold2Grad, BatchNormFoldD,
+                         BatchNormFoldGradD, BatchNormFold2D, BatchNormFold2GradD, BatchNormFold2GradReduce,
+                         IFMR, ActsULQ, ActsULQInputGrad, ActULQClampMinGrad,ActULQClampMaxGrad, WtsARQ)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
