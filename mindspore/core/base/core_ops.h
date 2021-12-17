@@ -75,7 +75,9 @@ constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
 constexpr auto kConj = "Conj";
 constexpr auto kGer = "Ger";
-
+constexpr auto kIgamma = "Igamma";
+constexpr auto kIgammaGradA = "IgammaGradA";
+constexpr auto kIgammac = "Igammac";
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
 constexpr auto kStack = "Stack";
@@ -620,11 +622,16 @@ inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
 inline const PrimitivePtr kPrimXdivy = std::make_shared<Primitive>("Xdivy");
 inline const PrimitivePtr kPrimXlogy = std::make_shared<Primitive>("Xlogy");
 inline const PrimitivePtr kPrimInv = std::make_shared<Primitive>("Inv");
+inline const PrimitivePtr kPrimIgamma = std::make_shared<Primitive>("Igamma");
+inline const PrimitivePtr kPrimIgammac = std::make_shared<Primitive>("Igammac");
 inline const PrimitivePtr kPrimBitwiseOr = std::make_shared<Primitive>("BitwiseOr");
 inline const PrimitivePtr kPrimBitwiseAnd = std::make_shared<Primitive>("BitwiseAnd");
 
 // Image
 inline const PrimitivePtr kPrimNonMaxSuppressionV3 = std::make_shared<Primitive>("NonMaxSuppressionV3");
+
+// _Grad
+inline const PrimitivePtr kPrimIgammaGradA = std::make_shared<Primitive>("IgammaGradA");
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
