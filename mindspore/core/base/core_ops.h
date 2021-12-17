@@ -87,10 +87,13 @@ constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
 constexpr auto kConj = "Conj";
 constexpr auto kGer = "Ger";
+<<<<<<< HEAD
 
 // Math
 constexpr auto kCross = "Cross";
-
+constexpr auto kIgamma = "Igamma";
+constexpr auto kIgammaGradA = "IgammaGradA";
+constexpr auto kIgammac = "Igammac";
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
 constexpr auto kTensorShape = "TensorShape";
@@ -633,6 +636,7 @@ MS_CORE_API inline const PrimitivePtr kPrimTensorListStack = std::make_shared<Pr
 MS_CORE_API inline const PrimitivePtr kPrimTensorListSetItem = std::make_shared<Primitive>("TensorListSetItem");
 
 // Maths
+<<<<<<< HEAD
 MS_CORE_API inline const PrimitivePtr kPrimCross = std::make_shared<Primitive>(kCross);
 MS_CORE_API inline const PrimitivePtr kPrimBesselI0 = std::make_shared<Primitive>("BesselI0");
 MS_CORE_API inline const PrimitivePtr kPrimBesselI1 = std::make_shared<Primitive>("BesselI1");
@@ -735,9 +739,107 @@ MS_CORE_API inline const PrimitivePtr kPrimBitwiseAnd = std::make_shared<Primiti
 MS_CORE_API inline const PrimitivePtr kPrimBitwiseXor = std::make_shared<Primitive>("BitwiseXor");
 MS_CORE_API inline const PrimitivePtr kPrimEinsum = std::make_shared<Primitive>("Einsum");
 MS_CORE_API inline const PrimitivePtr kPrimEinsumGrad = std::make_shared<Primitive>("EinsumGrad");
+=======
+inline const PrimitivePtr kPrimBesselI0 = std::make_shared<Primitive>("BesselI0");
+inline const PrimitivePtr kPrimBesselI1 = std::make_shared<Primitive>("BesselI1");
+inline const PrimitivePtr kPrimGer = std::make_shared<Primitive>("Ger");
+inline const PrimitivePtr kPrimCeil = std::make_shared<Primitive>("Ceil");
+inline const PrimitivePtr kPrimTensorAdd = std::make_shared<Primitive>("TensorAdd");
+inline const PrimitivePtr kPrimAdd = std::make_shared<Primitive>(kAdd);
+inline const PrimitivePtr kPrimAddcdiv = std::make_shared<Primitive>(kAddcdiv);
+inline const PrimitivePtr kPrimAddcmul = std::make_shared<Primitive>(kAddcmul);
+inline const PrimitivePtr kPrimMatMul = std::make_shared<Primitive>("MatMul");
+inline const PrimitivePtr kPrimMatMulV2 = std::make_shared<Primitive>("MatMulV2");
+inline const PrimitivePtr kPrimMatrixDiag = std::make_shared<Primitive>("MatrixDiag");
+inline const PrimitivePtr kPrimBatchMatMul = std::make_shared<Primitive>("BatchMatMul");
+inline const PrimitivePtr kPrimBatchMatMulV2 = std::make_shared<Primitive>("BatchMatMulV2");
+inline const PrimitivePtr kPrimMaximumGrad = std::make_shared<Primitive>("MaximumGrad");
+inline const PrimitivePtr kPrimMinimumGrad = std::make_shared<Primitive>("MinimumGrad");
+inline const PrimitivePtr kPrimReduce = std::make_shared<Primitive>("Reduce");
+inline const PrimitivePtr kPrimReduceMean = std::make_shared<Primitive>("ReduceMean");
+inline const PrimitivePtr kPrimReduceSum = std::make_shared<Primitive>("ReduceSum");
+inline const PrimitivePtr kPrimReduceAll = std::make_shared<Primitive>("ReduceAll");
+inline const PrimitivePtr kPrimReduceAny = std::make_shared<Primitive>("ReduceAny");
+inline const PrimitivePtr kPrimReduceMax = std::make_shared<Primitive>("ReduceMax");
+inline const PrimitivePtr kPrimReduceMin = std::make_shared<Primitive>("ReduceMin");
+inline const PrimitivePtr kPrimCentralization = std::make_shared<Primitive>("Centralization");
+inline const PrimitivePtr kPrimNeg = std::make_shared<Primitive>(kNeg);
+inline const PrimitivePtr kPrimSin = std::make_shared<Primitive>("Sin");
+inline const PrimitivePtr kPrimCos = std::make_shared<Primitive>(kCos);
+inline const PrimitivePtr kPrimSub = std::make_shared<Primitive>(kSub);
+inline const PrimitivePtr kPrimMul = std::make_shared<Primitive>(kMul);
+inline const PrimitivePtr kPrimMulNoNan = std::make_shared<Primitive>(kMulNoNan);
+inline const PrimitivePtr kPrimDiv = std::make_shared<Primitive>("Div");
+inline const PrimitivePtr kPrimMod = std::make_shared<Primitive>("Mod");
+inline const PrimitivePtr kPrimFloor = std::make_shared<Primitive>("Floor");
+inline const PrimitivePtr kPrimInvert = std::make_shared<Primitive>("Invert");
+inline const PrimitivePtr kPrimDivNoNan = std::make_shared<Primitive>("DivNoNan");
+inline const PrimitivePtr kPrimMinimum = std::make_shared<Primitive>("Minimum");
+inline const PrimitivePtr kPrimMaximum = std::make_shared<Primitive>("Maximum");
+inline const PrimitivePtr kPrimSquare = std::make_shared<Primitive>(kSquare);
+inline const PrimitivePtr kPrimCumSum = std::make_shared<Primitive>("CumSum");
+inline const PrimitivePtr kPrimCumProd = std::make_shared<Primitive>("CumProd");
+inline const PrimitivePtr kPrimSubscalar = std::make_shared<Primitive>("Subscalar");
+inline const PrimitivePtr kPrimInplaceAdd = std::make_shared<Primitive>("InplaceAdd");
+inline const PrimitivePtr kPrimLpNorm = std::make_shared<Primitive>(kLpNorm);
+inline const PrimitivePtr kPrimInplaceSub = std::make_shared<Primitive>("InplaceSub");
+inline const PrimitivePtr kPrimPow = std::make_shared<Primitive>("Pow");
+inline const PrimitivePtr kPrimPower = std::make_shared<Primitive>("Power");
+inline const PrimitivePtr kPrimRealDiv = std::make_shared<Primitive>(kRealDiv);
+inline const PrimitivePtr kPrimFloorDiv = std::make_shared<Primitive>("FloorDiv");
+inline const PrimitivePtr kPrimSqrt = std::make_shared<Primitive>("Sqrt");
+inline const PrimitivePtr kPrimTruncateMod = std::make_shared<Primitive>("TruncateMod");
+inline const PrimitivePtr kPrimSqrtGrad = std::make_shared<Primitive>("SqrtGrad");
+inline const PrimitivePtr kPrimReciprocal = std::make_shared<Primitive>(kReciprocal);
+inline const PrimitivePtr kPrimReciprocalGrad = std::make_shared<Primitive>("ReciprocalGrad");
+inline const PrimitivePtr kPrimExpandDims = std::make_shared<Primitive>("ExpandDims");
+inline const PrimitivePtr kPrimAbs = std::make_shared<Primitive>(kAbs);
+inline const PrimitivePtr kPrimAbsGrad = std::make_shared<Primitive>("AbsGrad");
+inline const PrimitivePtr kPrimRint = std::make_shared<Primitive>("Rint");
+inline const PrimitivePtr kPrimRound = std::make_shared<Primitive>("Round");
+inline const PrimitivePtr kPrimExp = std::make_shared<Primitive>(kExp);
+inline const PrimitivePtr kPrimExpm1 = std::make_shared<Primitive>("Expm1");
+inline const PrimitivePtr kPrimLog = std::make_shared<Primitive>(kLog);
+inline const PrimitivePtr kPrimRsqrt = std::make_shared<Primitive>("Rsqrt");
+inline const PrimitivePtr kPrimRsqrtGrad = std::make_shared<Primitive>("RsqrtGrad");
+inline const PrimitivePtr kPrimLinSpace = std::make_shared<Primitive>("LinSpace");
+inline const PrimitivePtr kPrimNonMaxSuppression = std::make_shared<Primitive>("NonMaxSuppression");
+inline const PrimitivePtr kPrimSign = std::make_shared<Primitive>("Sign");
+inline const PrimitivePtr kPrimACos = std::make_shared<Primitive>("ACos");
+inline const PrimitivePtr kPrimAsinGrad = std::make_shared<Primitive>("AsinGrad");
+inline const PrimitivePtr kPrimACosGrad = std::make_shared<Primitive>("ACosGrad");
+inline const PrimitivePtr kPrimAtanGrad = std::make_shared<Primitive>("AtanGrad");
+inline const PrimitivePtr kPrimAsinhGrad = std::make_shared<Primitive>("AsinhGrad");
+inline const PrimitivePtr kPrimAcoshGrad = std::make_shared<Primitive>("AcoshGrad");
+inline const PrimitivePtr kPrimFloorMod = std::make_shared<Primitive>("FloorMod");
+inline const PrimitivePtr kPrimCdist = std::make_shared<Primitive>(kCdist);
+inline const PrimitivePtr kPrimCdistGrad = std::make_shared<Primitive>(kCdistGrad);
+inline const PrimitivePtr kPrimWhere = std::make_shared<Primitive>("Where");
+inline const PrimitivePtr kPrimIndexAdd = std::make_shared<Primitive>("IndexAdd");
+inline const PrimitivePtr kPrimIdentityMath = std::make_shared<Primitive>("Identity", kSideEffectPropagate);
+inline const PrimitivePtr kPrimInvGrad = std::make_shared<Primitive>("InvGrad");
+inline const PrimitivePtr kPrimErfinv = std::make_shared<Primitive>("Erfinv");
+inline const PrimitivePtr kPrimIsNan = std::make_shared<Primitive>("IsNan");
+inline const PrimitivePtr kPrimIsInf = std::make_shared<Primitive>("IsInf");
+inline const PrimitivePtr kPrimIsFinite = std::make_shared<Primitive>("IsFinite");
+inline const PrimitivePtr kPrimIsClose = std::make_shared<Primitive>("IsClose");
+inline const PrimitivePtr kPrimLerp = std::make_shared<Primitive>("Lerp");
+inline const PrimitivePtr kPrimSquareSumAll = std::make_shared<Primitive>("SquareSumAll");
+inline const PrimitivePtr kPrimComplex = std::make_shared<Primitive>("Complex");
+inline const PrimitivePtr kPrimXdivy = std::make_shared<Primitive>("Xdivy");
+inline const PrimitivePtr kPrimXlogy = std::make_shared<Primitive>("Xlogy");
+inline const PrimitivePtr kPrimInv = std::make_shared<Primitive>("Inv");
+inline const PrimitivePtr kPrimIgamma = std::make_shared<Primitive>("Igamma");
+inline const PrimitivePtr kPrimIgammac = std::make_shared<Primitive>("Igammac");
+inline const PrimitivePtr kPrimBitwiseOr = std::make_shared<Primitive>("BitwiseOr");
+inline const PrimitivePtr kPrimBitwiseAnd = std::make_shared<Primitive>("BitwiseAnd");
+>>>>>>> 4832d2cdc9 (igamma family)
 
 // Image
 MS_CORE_API inline const PrimitivePtr kPrimNonMaxSuppressionV3 = std::make_shared<Primitive>("NonMaxSuppressionV3");
+
+// _Grad
+inline const PrimitivePtr kPrimIgammaGradA = std::make_shared<Primitive>("IgammaGradA");
 
 // Statements
 MS_CORE_API inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
