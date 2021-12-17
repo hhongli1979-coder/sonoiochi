@@ -257,3 +257,85 @@ def test_fallback_tensor_array_astype():
         me_x = Tensor([1.1, -2.1]).astype("float32")
         return me_x
     print(foo())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_np_print_1():
+    """
+    Feature: JIT Fallback
+    Description: Support print.
+    Expectation: No exception.
+    """
+    @ms_function
+    def np_print():
+        x = np.array([1, 2, 3, 4, 5])
+        print("x:", x)
+        return Tensor(x)
+    assert np.all(np_print().asnumpy() == np.array([1, 2, 3, 4, 5]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_np_print_2():
+    """
+    Feature: JIT Fallback
+    Description: Support print.
+    Expectation: No exception.
+    """
+    class PrintNet(nn.Cell):
+        def construct(self):
+            x = np.array([1, 2, 3, 4, 5])
+            print("x:", x)
+            return Tensor(x)
+
+    net = PrintNet()
+    res = net()
+    print("res:", res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_tensor_print_1():
+    """
+    Feature: JIT Fallback
+    Description: Support print.
+    Expectation: No exception.
+    """
+    @ms_function
+    def np_print():
+        x = np.array([1, 2, 3, 4, 5])
+        print("Tensor(x):", Tensor(x))
+        return Tensor(x)
+    assert np.all(np_print().asnumpy() == np.array([1, 2, 3, 4, 5]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_tensor_print_2():
+    """
+    Feature: JIT Fallback
+    Description: Support print.
+    Expectation: No exception.
+    """
+    class PrintNet(nn.Cell):
+        def construct(self):
+            x = np.array([1, 2, 3, 4, 5])
+            print("Tensor(x):", Tensor(x))
+            return Tensor(x)
+
+    net = PrintNet()
+    res = net()
+    print("res:", res)
