@@ -59,7 +59,9 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
                        Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod,
                        Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps, Tan,
-                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc)
+                       MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, Igamma, Igammac)
+
+from ._grad_ops import (IgammaGradA)
 
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
@@ -88,7 +90,18 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
 from . import _quant_ops
-from ._quant_ops import *
+from ._quant_ops import (MinMaxUpdatePerLayer, MinMaxUpdatePerChannel, FakeLearnedScaleQuantPerLayer,
+                         FakeLearnedScaleQuantPerLayerGrad, FakeLearnedScaleQuantPerLayerGradD,
+                         FakeLearnedScaleQuantPerLayerGradDReduce, FakeLearnedScaleQuantPerChannel,
+                         FakeLearnedScaleQuantPerChannelGrad, FakeLearnedScaleQuantPerChannelGradD,
+                         FakeLearnedScaleQuantPerChannelGradDReduce, FakeQuantWithMinMaxVars,
+                         FakeQuantWithMinMaxVarsGradient, FakeQuantWithMinMaxVarsPerChannel,
+                         FakeQuantWithMinMaxVarsPerChannelGradient, FakeQuantPerLayer,
+                         FakeQuantPerLayerGrad, FakeQuantPerChannel, FakeQuantPerChannelGrad,
+                         BatchNormFold, BatchNormFoldGrad, CorrectionMul, CorrectionMulGrad,
+                         CorrectionMulGradReduce, BatchNormFold2, BatchNormFold2Grad, BatchNormFoldD,
+                         BatchNormFoldGradD, BatchNormFold2D, BatchNormFold2GradD, BatchNormFold2GradReduce,
+                         IFMR, ActsULQ, ActsULQInputGrad, ActULQClampMinGrad,ActULQClampMaxGrad, WtsARQ)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
@@ -492,6 +505,9 @@ __all__ = [
     "NeighborExchange",
     "AlltoAll",
     "Custom",
+    "Igamma",
+    "Igammac",
+    "IgammaGradA",
 ]
 
 __sponge__ = [
