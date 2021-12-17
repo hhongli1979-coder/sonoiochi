@@ -192,6 +192,10 @@ class KernelMod {
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
+  virtual void InferOp() {}
+  virtual void InitOp() {}
+  virtual void UpdateOp() {}
+
   virtual ~KernelMod() = default;
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
@@ -204,6 +208,7 @@ class KernelMod {
   const std::vector<AddressPtr> &GetOutputsAddr() { return outputs_addr_; }
   void SetStream(void *stream) { stream_ = stream; }
   void *GetStream() const { return stream_; }
+  void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node) { atomic_clean_nodes_ = atomic_clean_node; }
 
  protected:
   std::string kernel_name_;

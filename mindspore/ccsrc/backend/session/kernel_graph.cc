@@ -249,7 +249,7 @@ void KernelGraph::SetExecOrderByDefault() {
       }
       // add execute node
       MS_EXCEPTION_IF_NULL(node);
-      if (node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
+      if (node->isa<CNode>() && !node->isa<CustomCNode>() && AnfUtils::IsRealKernel(node)) {
         execution_order_.push_back(node->cast<CNodePtr>());
       }
       // delay execute comm ops that need optimize
