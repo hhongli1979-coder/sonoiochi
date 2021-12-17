@@ -4228,7 +4228,8 @@ class ScatterNdUpdate(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-class ScatterMax(_ScatterOp):
+
+class ScatterMax(Primitive):
     r"""
     Updates the value of the input tensor through the maximum operation.
 
@@ -4281,6 +4282,18 @@ class ScatterMax(_ScatterOp):
          [88. 88. 88.]]
     """
 
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterMax"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 class ScatterMin(_ScatterOp):
     r"""
