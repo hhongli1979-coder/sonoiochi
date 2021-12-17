@@ -1,19 +1,19 @@
 mindspore.ops.Fill
 ==================
 
-.. py:class:: mindspore.ops.Fill(*args, **kwargs)
+.. py:class:: mindspore.ops.Fill()
 
-    创建一个填充了Scalar值的Tensor。shape由 `shape` 参数指定，并用`value` 值填充该Tensor。
+    创建一个指定shape的Tensor,并用指定值填充。
 
     **输入：**
 
-    - **type** (mindspore.dtype) - 指定输出Tensor的数据类型。只支持常量值。
-    - **shape** (tuple) - 指定输出Tensor的shape。只支持常量值。
-    - **value** (scalar) - 用来填充输出Tensor的值。只支持常量值。
+    - **type** (mindspore.dtype) - 指定输出Tensor的数据类型。数据类型只支持Bool和`Numeric <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_。
+    - **shape** (tuple) - 指定输出Tensor的shape。数值只支持int类型。
+    - **value** (scalar) - 用来填充输出Tensor的值。数据类型只支持Bool和Numeric。
 
     **输出：**
 
-    Tensor，shape为 `shape` 的值，值为 `value` 。
+    Tensor。
 
     **异常：**
 
