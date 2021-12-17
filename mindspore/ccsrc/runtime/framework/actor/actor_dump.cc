@@ -149,6 +149,25 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
   ofs << "\n";
 }
 
+void DumpCustomActor(const CustomActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
+
+  const auto &kernel = (actor->kernel()).lock();
+  MS_EXCEPTION_IF_NULL(kernel);
+  ofs << "\t\tkernel_name:" << kernel->fullname_with_scope() << "\tinputs_num:" << AnfAlgo::GetInputTensorNum(kernel)
+      << "\toutputs_num:" << AnfAlgo::GetOutputTensorNum(kernel) << "\n";
+  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel); ++i) {
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
+        << "\toriginal_ref_count:" << device_tensor->original_ref_count() << "\n ";
+  }
+
+  DumpAbstractActor(actor, ofs);
+  ofs << "\n";
+}
+
 void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
@@ -411,6 +430,13 @@ void DumpKernelActors(const std::vector<KernelActorPtr> &actors, std::ofstream &
   ofs << "\n\n[Kernel actors:" << actors.size() << "]\n";
   for (const auto &kernel_actor : actors) {
     DumpKernelActor(kernel_actor.get(), ofs);
+  }
+}
+
+void DumpCustomActors(const std::vector<CustomActorPtr> &actors, std::ofstream &ofs) {
+  ofs << "\n\n[Custom actors:" << actors.size() << "]\n";
+  for (const auto &custom_actor : actors) {
+    DumpCustomActor(custom_actor.get(), ofs);
   }
 }
 
