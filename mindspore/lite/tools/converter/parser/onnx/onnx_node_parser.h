@@ -48,19 +48,21 @@ class OnnxNodeParser {
 
   static int64_t opset_version() { return opset_version_; }
 
-  static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor, const tensor::TensorPtr &tensor_info);
+  static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor, const tensor::TensorPtr &tensor_info,
+                                   std::string external_tensor_data_file = "");
 
   static TypeId GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
 
   static size_t GetOnnxElementNum(const onnx::TensorProto &onnx_tensor, bool *overflowed);
+
+  static size_t GetTensorDataSize(TypeId data_type, size_t data_count);
 
  protected:
   static mindspore::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
 
   static STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
 
-  static const void *GetOnnxRawData(const onnx::TensorProto &onnx_const_tensor, TypeId data_type, size_t data_count,
-                                    size_t *data_size);
+  static const void *GetOnnxRawData(const onnx::TensorProto &onnx_const_tensor, TypeId data_type);
 
   const std::string name_{};
 
