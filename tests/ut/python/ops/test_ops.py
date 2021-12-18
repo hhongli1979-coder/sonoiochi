@@ -2347,6 +2347,13 @@ test_case_nn_ops = [
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
+    ('TripletMarginLoss', {
+        'block': P.TripletMarginLoss(reduction="none"),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]).astype(np.float32)),
+                        Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]).astype(np.float32)),
+                        Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]).astype(np.float32)),
+                        Tensor(1.0, mstype.float32)],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
