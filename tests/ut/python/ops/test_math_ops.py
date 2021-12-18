@@ -139,6 +139,14 @@ def test_eye():
     eye_output = eye(3, 3, ms.float32)
     assert np.all(eye_output.asnumpy() == expect)
 
+def test_real():
+    """ test_real """
+    input_tensor = Tensor(np.array([[1+2j, 2+2.3j, 3+4j], [4+4.4j, 5-5j, 6-6.6j]]))
+    real = P.Real()
+    result = Real(input_tensor)
+    expect = np.array([[2,2.3,4], [4.4,-5,-6.6]])
+    assert np.all(result.asnumpy() == expect)
+
 
 class VirtualLossGrad(PrimitiveWithInfer):
     """ VirtualLossGrad definition """
