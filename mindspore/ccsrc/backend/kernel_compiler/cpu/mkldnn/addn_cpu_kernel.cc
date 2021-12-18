@@ -40,6 +40,12 @@ void AddDouble(const double *in0, const double *in1, double *out, int start, int
     out[index] = in0[index] + in1[index];
   }
 }
+
+void AddUInt(const u_int *in0, const u_int *in1, u_int *out, int start, int end) {
+  for (int index = start; index < end; index++) {
+    out[index] = in0[index] + in1[index];
+  }
+}
 }  // namespace
 
 void AddNCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -69,7 +75,7 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
                            const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAddNOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat32) {
+  if (dtype_ == kNumberTypeFloat32 || dtype_ == kNumberTypeFloat16) {
     SetArgumentHandle(DNNL_ARG_SRC_0, inputs[0]->addr);
     SetArgumentHandle(DNNL_ARG_SRC_1, inputs[1]->addr);
     SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
@@ -80,7 +86,8 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
       SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
       ExecutePrimitive();
     }
-  } else if (dtype_ == kNumberTypeInt32) {
+  } else if (dtype_ == kNumberTypeInt32 || dtype_ == kNumberTypeInt8 || dtype_ == kNumberTypeInt16 ||
+             dtype_ == kNumberTypeInt64) {
     size_t elements_num = outputs[0]->size / sizeof(int);
     const auto input_0 = reinterpret_cast<int *>(inputs[0]->addr);
     const auto input_1 = reinterpret_cast<int *>(inputs[1]->addr);
@@ -104,8 +111,23 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const 
       auto task = std::bind(AddDouble, input, output, output, std::placeholders::_1, std::placeholders::_2);
       CPUKernelUtils::ParallelFor(task, elements_num);
     }
+  } else if (dtype_ == kNumberTypeUInt8 || dtype_ == kNumberTypeUInt16 || dtype_ == kNumberTypeUInt32 ||
+             dtype_ == kNumberTypeUInt64) {
+    size_t elements_num = outputs[0]->size / sizeof(u_int);
+    const auto input_0 = reinterpret_cast<u_int *>(inputs[0]->addr);
+    const auto input_1 = reinterpret_cast<u_int *>(inputs[1]->addr);
+    auto output = reinterpret_cast<u_int *>(outputs[0]->addr);
+    auto task_0 = std::bind(AddUInt, input_0, input_1, output, std::placeholders::_1, std::placeholders::_2);
+    CPUKernelUtils::ParallelFor(task_0, elements_num);
+    for (size_t index = 2; index < input_num_; ++index) {
+      const auto input = reinterpret_cast<u_int *>(inputs[index]->addr);
+      auto task = std::bind(AddUInt, input, output, output, std::placeholders::_1, std::placeholders::_2);
+      CPUKernelUtils::ParallelFor(task, elements_num);
+    }
   } else {
-    MS_LOG(EXCEPTION) << "AddN only support float32, float64 and int32, but got " << TypeIdToType(dtype_)->ToString();
+    MS_LOG(EXCEPTION) << "AddN only support float32, float16, float64, int32, int8, int16, int64, uint8, uint16, "
+                         "uint32 and uint64, but got "
+                      << TypeIdToType(dtype_)->ToString();
   }
   return true;
 }

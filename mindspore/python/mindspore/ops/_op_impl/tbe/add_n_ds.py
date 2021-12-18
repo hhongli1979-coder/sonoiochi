@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ add_n_ds_op_info = TBERegOp("AddN") \
     .kernel_name("add_n") \
     .partial_flag(True) \
     .dynamic_shape(True) \
-    .attr("n", "required", "int", "all") \
+    .attr("N", "required", "int", "all") \
     .input(0, "x", False, "dynamic", "all") \
     .output(0, "y", False, "required", "all") \
     .op_pattern("broadcast") \
