@@ -78,16 +78,6 @@ void LogicalNot(ArithmeticSelfCPUKernel *content, const bool *in, bool *out, siz
 }
 
 template <typename T>
-void OnesLike(ArithmeticSelfCPUKernel *content, const T *, T *out, size_t size) {
-  auto task = [&out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(1);
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
 void ZerosLike(ArithmeticSelfCPUKernel *content, const T *, T *out, size_t size) {
   auto task = [&out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -350,7 +340,6 @@ void ArithmeticSelfCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
                           {prim::kPrimCosh->name(), Cosh<T>},
                           {prim::kPrimAsinh->name(), Asinh<T>},
                           {prim::kPrimZerosLike->name(), ZerosLike<T>},
-                          {prim::kPrimOnesLike->name(), OnesLike<T>},
                           {prim::kPrimReciprocal->name(), Reciprocal<T>},
                           {prim::kPrimRint->name(), Rint<T>},
                           {prim::kPrimRound->name(), Round<T>},
