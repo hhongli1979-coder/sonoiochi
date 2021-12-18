@@ -80,26 +80,48 @@ void TridiagonalMatMulCPUKernel::LaunchTridiagonalMatMul(const std::vector<Addre
   constexpr int is_matrix = 2;
   constexpr int position_col = 1;
   if (rhs_shape.size() < is_matrix) {
-    MS_LOG(EXCEPTION) << "Input[rhs] must be a matrix.";
+    MS_LOG(EXCEPTION) << "Input[rhs] rank must be greater than 2.";
+  }
+  if ((superdiag_shape != maindiag_shape && maindiag_shape == subdiag_shape) || 
+     (maindiag_shape != superdiag_shape && superdiag_shape == subdiag_shape) ||
+     (subdiag_shape != maindiag_shape && maindiag_shape == superdiag_shape)) {
+    MS_LOG(EXCEPTION) << "invalid diagonals shape";
   }
   if (superdiag_shape[superdiag_shape.size() - position_col] != rhs_shape[rhs_shape.size() - position_row] ||
       maindiag_shape[maindiag_shape.size() - position_col] != rhs_shape[rhs_shape.size() - position_row] ||
       subdiag_shape[subdiag_shape.size() - position_col] != rhs_shape[rhs_shape.size() - position_row]) {
     MS_LOG(EXCEPTION) << "invalid input size";
   }
+  int64_t rhs_shape_num = rhs_shape.size() - is_matrix;
+  for (int64_t i = 0; i < rhs_shape_num; i++) {
+    if (superdiag_shape[i] != rhs_shape[i]) {
+      MS_LOG(EXCEPTION) << "invalid rhs shape";
+      i = rhs_shape_num;
+    }
+  }
   int64_t m = rhs_shape[rhs_shape.size() - position_row];
   int64_t n = rhs_shape[rhs_shape.size() - position_col];
+  int64_t size_mn = m * n;
   using VectorMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, 1>>;
   using MatrixMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
-  VectorMap superdiag(superdiag_ptr, m, 1);
-  VectorMap maindiag(maindiag_ptr, m, 1);
-  VectorMap subdiag(subdiag_ptr, m, 1);
-  MatrixMap rhs(rhs_ptr, m, n);
-  MatrixMap y(y_ptr, m, n);
-  y.array() = rhs.array().colwise() * maindiag.array();
-  for (int64_t i = 0; i < m - 1; i++) {
-    y.array().row(i) += rhs.array().row(i + 1) * superdiag(i);
-    y.array().row(i + 1) += rhs.array().row(i) * subdiag(i + 1);
+  if (size_mn > 0) {
+    size_t rhs_num = 1;
+    for (size_t i = 0; i < rhs_shape.size(); i++) {
+      rhs_num *= rhs_shape[i];
+    }
+    size_t rhs_matrix_num = rhs_num / size_mn;
+    for (size_t i = 0; i < rhs_matrix_num; i++) {
+      VectorMap superdiag(superdiag_ptr + i * m, m, 1);
+      VectorMap maindiag(maindiag_ptr + i * m, m, 1);
+      VectorMap subdiag(subdiag_ptr + i * m, m, 1);
+      MatrixMap rhs(rhs_ptr + i * m *n, m, n);
+      MatrixMap y(y_ptr + i * m *n, m, n);
+      y.array() = rhs.array().colwise() * maindiag.array();
+      for (int64_t j = 0; j < m - 1; j++) {
+        y.array().row(j) += rhs.array().row(j + 1) * superdiag(j);
+        y.array().row(j + 1) += rhs.array().row(j) * subdiag(j + 1);
+      }
+    }
   }
 }
 }  // namespace kernel
