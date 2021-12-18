@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNSORTED_SEGMENT_SUM_CPU_KERNEL_H_
 
 #include <vector>
+#include <complex>
 #include <memory>
 #include <unordered_map>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
@@ -26,15 +27,17 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T, typename S>
 class UnsortedSegmentSumCPUKernel : public CPUKernel {
  public:
   UnsortedSegmentSumCPUKernel() = default;
   ~UnsortedSegmentSumCPUKernel() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
-
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  bool BoolLaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
  private:
   TypeId dtype_{kTypeUnknown};
@@ -45,22 +48,120 @@ class UnsortedSegmentSumCPUKernel : public CPUKernel {
   size_t output_dim1_{1};
 };
 
-MS_REG_CPU_KERNEL(
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+MS_REG_CPU_KERNEL_T_S(
   UnsortedSegmentSum,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-  UnsortedSegmentSumCPUKernel);
-MS_REG_CPU_KERNEL(
+  KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  UnsortedSegmentSumCPUKernel, bool, int32_t);
+MS_REG_CPU_KERNEL_T_S(
   UnsortedSegmentSum,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-  UnsortedSegmentSumCPUKernel);
-MS_REG_CPU_KERNEL(
+  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
+  UnsortedSegmentSumCPUKernel, int8_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
+  UnsortedSegmentSumCPUKernel, int16_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
   UnsortedSegmentSum,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  UnsortedSegmentSumCPUKernel);
-MS_REG_CPU_KERNEL(
+  UnsortedSegmentSumCPUKernel, int32_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  UnsortedSegmentSumCPUKernel, int64_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
+  UnsortedSegmentSumCPUKernel, uint8_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt16),
+  UnsortedSegmentSumCPUKernel, uint16_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt32),
+  UnsortedSegmentSumCPUKernel, uint32_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt64),
+  UnsortedSegmentSumCPUKernel, uint64_t, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  UnsortedSegmentSumCPUKernel, float16, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  UnsortedSegmentSumCPUKernel, float, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  UnsortedSegmentSumCPUKernel, double, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
+  UnsortedSegmentSumCPUKernel, complex64, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex128),
+  UnsortedSegmentSumCPUKernel, complex128, int32_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  UnsortedSegmentSumCPUKernel, bool, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
+  UnsortedSegmentSumCPUKernel, int8_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
+  UnsortedSegmentSumCPUKernel, int16_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
   UnsortedSegmentSum,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
-  UnsortedSegmentSumCPUKernel);
+  UnsortedSegmentSumCPUKernel, int32_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+  UnsortedSegmentSumCPUKernel, int64_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt8),
+  UnsortedSegmentSumCPUKernel, uint8_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt16),
+  UnsortedSegmentSumCPUKernel, uint16_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt32),
+  UnsortedSegmentSumCPUKernel, uint32_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt64),
+  UnsortedSegmentSumCPUKernel, uint64_t, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  UnsortedSegmentSumCPUKernel, float16, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  UnsortedSegmentSumCPUKernel, float, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  UnsortedSegmentSumCPUKernel, double, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex64),
+  UnsortedSegmentSumCPUKernel, complex64, int64_t);
+MS_REG_CPU_KERNEL_T_S(
+  UnsortedSegmentSum,
+  KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex128),
+  UnsortedSegmentSumCPUKernel, complex128, int64_t);
 }  // namespace kernel
 }  // namespace mindspore
 
