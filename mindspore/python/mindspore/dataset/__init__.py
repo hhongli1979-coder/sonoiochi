@@ -29,13 +29,20 @@ Common imported modules in corresponding API examples are as follows:
 
     import mindspore.dataset as ds
     from mindspore.dataset.transforms import c_transforms
+
+
+Common dataset term description as follows:
+
+.. code-block::
+
+    MappableDataset, dataset support for random access.
 """
 
 from .core import config
 from .engine import *
 from .engine.cache_client import DatasetCache
 from .engine.datasets import *
-from .engine.graphdata import GraphData
+from .engine.graphdata import GraphData, SamplingStrategy, OutputFormat
 from .engine.samplers import *
 from .engine.serializer_deserializer import compare, deserialize, serialize, show
 
