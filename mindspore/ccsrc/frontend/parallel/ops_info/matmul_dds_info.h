@@ -19,9 +19,9 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
+#include "utils/hash_map.h"
 #include "ir/value.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/strategy.h"
@@ -50,6 +50,7 @@ class MatmulDDSInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferAsLossDivisor() override { return SUCCESS; }
   Status ComputeReplaceGraph(const CNodePtr &cnode);
+  Status CheckStrategys(const Strategys &stras);
 
  private:
   Dimensions input_strategy_;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include <unordered_map>
 #include <set>
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <memory>
+#include "utils/hash_map.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -40,10 +40,10 @@
 
 namespace mindspore {
 namespace parallel {
-std::unordered_map<AnfNodePtr, std::set<int64_t>> parameter_color_map;
+mindspore::HashMap<AnfNodePtr, std::set<int64_t>> parameter_color_map;
 // map<rank, tag>
-std::unordered_map<int64_t, int64_t> send_tag_map;
-std::unordered_map<int64_t, int64_t> recv_tag_map;
+mindspore::HashMap<int64_t, int64_t> send_tag_map;
+mindspore::HashMap<int64_t, int64_t> recv_tag_map;
 const std::set<PrimitivePtr> WHITE_LIST = {prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimCast};
 
 static bool IsInWhiteList(const CNodePtr &cnode) {
@@ -331,14 +331,15 @@ OperatorInfoPtr PipelineTransformer::CreateOpInfo(const CNodePtr &cnode, int tup
   op_info->set_input_value(input_value);
   op_info->set_outputs_dtype(temp_node->Type());
   op_info->set_cnode(temp_node);
-  StrategyPtr strategy = nullptr;
+  StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
   if (!StrategyFound(attrs)) {
-    strategy = GenerateBatchParallelStrategy(op_info, prim);
+    in_strategy = GenerateBatchParallelStrategy(op_info, prim);
   } else {
-    strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+    in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+    out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
   }
-  MS_EXCEPTION_IF_NULL(strategy);
-  if (op_info->Init(strategy) == FAILED) {
+  MS_EXCEPTION_IF_NULL(in_strategy);
+  if (op_info->Init(in_strategy, out_strategy) == FAILED) {
     MS_LOG(EXCEPTION) << "operator: " << prim->name() << " init failed.";
   }
   return op_info;
@@ -577,7 +578,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
   Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
-  auto send_op = CreatOpInstance(attrs, SEND, SEND);
+  auto send_op = CreateOpInstance(attrs, SEND, SEND);
   auto send_node = NewValueNode(send_op);
   auto prim = GetValueNode<PrimitivePtr>(send_node);
   std::pair<OperatorInfoPtr, int> op_info_pair;
@@ -613,7 +614,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   }
   send->AddPrimalAttr(MICRO, value);
   OperatorAttrs depend_attrs;
-  auto depend_op = CreatOpInstance(depend_attrs, DEPEND, DEPEND);
+  auto depend_op = CreateOpInstance(depend_attrs, DEPEND, DEPEND);
   std::vector<AnfNodePtr> depend_input = {NewValueNode(depend_op), parameter, send};
   auto depend = main_graph_->NewCNode(depend_input);
   auto abstract = parameter->abstract();
@@ -661,7 +662,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
   Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_shape, attr_dtype, attr_group, attr_group_back};
-  auto recv_op = CreatOpInstance(attrs, RECEIVE, RECEIVE);
+  auto recv_op = CreateOpInstance(attrs, RECEIVE, RECEIVE);
   std::vector<AnfNodePtr> recv_input;
   if (node->isa<Parameter>()) {
     recv_input = {NewValueNode(recv_op), node};
@@ -989,7 +990,7 @@ void PipelineTransformer::CoverSensShape() {
   auto sens_cnode = sens_graph_pair.first;
   MS_EXCEPTION_IF_NULL(sens_cnode);
   OperatorAttrs attrs;
-  auto fill_op = CreatOpInstance(attrs, "Fill", "");
+  auto fill_op = CreateOpInstance(attrs, "Fill", "");
   MS_EXCEPTION_IF_NULL(type_ptr_);
   MS_EXCEPTION_IF_NULL(shape_);
   std::vector<AnfNodePtr> fill_input = {NewValueNode(fill_op), NewValueNode(type_ptr_),

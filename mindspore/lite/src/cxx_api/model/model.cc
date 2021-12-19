@@ -15,15 +15,18 @@
  */
 
 #include "include/api/model.h"
+#ifdef GPU_TENSORRT
+#include <cuda_runtime.h>
+#endif
 #include <mutex>
-#include "include/api/types.h"
-#include "include/api/context.h"
 #include "include/api/callback/callback.h"
+#include "include/api/context.h"
 #include "include/api/dual_abi_helper.h"
-#include "src/cxx_api/model/model_impl.h"
-#include "src/cxx_api/callback/callback_impl.h"
-#include "src/cxx_api/callback/callback_adapter.h"
+#include "include/api/types.h"
 #include "src/common/log_adapter.h"
+#include "src/cxx_api/callback/callback_adapter.h"
+#include "src/cxx_api/callback/callback_impl.h"
+#include "src/cxx_api/model/model_impl.h"
 
 namespace mindspore {
 std::mutex g_impl_init_lock;
@@ -110,6 +113,16 @@ Status Model::UpdateWeights(const std::vector<MSTensor> &new_weights) {
   return impl_->UpdateWeights(new_weights);
 }
 
+Status Model::RunStep(const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteNullptr;
+  }
+  auto inputs = impl_->GetInputs();
+  auto outputs = impl_->GetOutputs();
+  return impl_->Predict(inputs, &outputs, before, after);
+}
+
 Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                       const MSKernelCallBack &before, const MSKernelCallBack &after) {
   if (impl_ == nullptr) {
@@ -119,13 +132,13 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
   return impl_->Predict(inputs, outputs, before, after);
 }
 
-Status Model::PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+Status Model::PredictWithPreprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs,
                                     const MSKernelCallBack &before, const MSKernelCallBack &after) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteNotSupport;
 }
 
-Status Model::Preprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+Status Model::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteNotSupport;
 }
@@ -140,8 +153,27 @@ Model::Model() : impl_(nullptr) {}
 Model::~Model() {}
 
 bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return false;
+  if (device_type == kGPU) {
+#ifdef GPU_TENSORRT
+    int driver_version = 0;
+    int ret = cudaDriverGetVersion(&driver_version);
+    if (ret != cudaSuccess || driver_version == 0) {
+      MS_LOG(WARNING) << "No nvidia GPU driver.";
+      return false;
+    }
+    return true;
+#else
+    return false;
+#endif
+  } else if (device_type == kCPU) {
+#ifdef ENABLE_LITE_ACL
+    return false;
+#else
+    return true;
+#endif
+  } else {
+    return false;
+  }
 }
 
 std::vector<MSTensor> Model::GetInputs() {
@@ -161,6 +193,17 @@ std::vector<MSTensor> Model::GetOutputs() {
   }
   return impl_->GetOutputs();
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+Status Model::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                                    std::map<std::string, GLuint> *outputGLTexture) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteError;
+  }
+  return impl_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
+}
+#endif
 
 MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
   if (impl_ == nullptr) {
@@ -256,6 +299,23 @@ Status Model::ApplyGradients(const std::vector<MSTensor> &gradients) {
     return kLiteUninitializedObj;
   }
   return impl_->ApplyGradients(gradients);
+}
+
+std::vector<MSTensor> Model::GetFeatureMaps() const {
+  std::vector<MSTensor> empty;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return empty;
+  }
+  return impl_->GetFeatureMaps();
+}
+
+Status Model::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->UpdateFeatureMaps(new_weights);
 }
 
 std::vector<MSTensor> Model::GetOptimizerParams() const {

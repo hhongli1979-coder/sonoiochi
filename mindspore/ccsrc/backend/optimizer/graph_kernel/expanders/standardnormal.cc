@@ -20,13 +20,15 @@
 #include "backend/optimizer/graph_kernel/expanders/expander_factory.h"
 
 namespace mindspore::graphkernel::expanders {
-class StandardNormal : public OpExpander {
+class StandardNormal : public OpDesc {
  public:
   StandardNormal() {
     std::initializer_list<std::string> attrs{"seed", "seed2"};
     (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
   }
   ~StandardNormal() {}
+
+ protected:
   NodePtrList Expand() override {
     const auto &inputs = gb.Get()->inputs();
     const auto &input_x = inputs[0];

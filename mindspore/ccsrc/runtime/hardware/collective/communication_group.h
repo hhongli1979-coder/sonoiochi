@@ -21,8 +21,10 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "mindspore/core/utils/log_adapter.h"
-#include "mindspore/core/utils/convert_utils_base.h"
+#include <sstream>
+#include <algorithm>
+#include "utils/log_adapter.h"
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace device {
@@ -30,7 +32,7 @@ namespace device {
 // communication group. MindSpore uses 'hccl_world_group' or 'nccl_world_group' as the default group.
 class CommunicationGroup {
  public:
-  explicit CommunicationGroup(const std::string name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank);
+  explicit CommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank);
   virtual ~CommunicationGroup() {
     group_ranks_.clear();
     global_to_group_ranks_.clear();
@@ -43,10 +45,9 @@ class CommunicationGroup {
   // Finalize the communication group. For example, destroy the group, etc.
   virtual bool Finalize() = 0;
 
-  // Return the root rank's information. Only root rank of one group could call this method.Normally this is used for
-  // collective libraries on the device side. For NCCL group, it returns 'ncclUniqueId'. For HCCL group, it returns
-  // 'HcclRootInfo'.
-  virtual void *GenerateRootInfo() { return nullptr; }
+  // Return the root rank's information and its size. Normally this is used for collective libraries on the device side.
+  // For NCCL group, it returns a pointer to 'ncclUniqueId'. For HCCL group, it returns a pointer to 'HcclRootInfo'.
+  virtual void *GenerateRootInfo(size_t *root_info_size) { return nullptr; }
 
   // Get group or global rank for the given rank.
   uint32_t GetGroupRank(uint32_t global_rank);
@@ -55,10 +56,12 @@ class CommunicationGroup {
   // Return the size of this communication group.
   uint32_t group_size() const;
 
- protected:
-  // The third party collective communication libraries. They are dynamically loaded by MindSpore.
-  const void *collective_comm_lib_ptr_;
+  // Return group ranks info.
+  const std::vector<uint32_t> &group_ranks() const;
+  const std::map<uint32_t, uint32_t> &global_to_group_ranks() const;
+  const std::map<uint32_t, uint32_t> &group_to_global_ranks() const;
 
+ protected:
   // Whether this communication group is initialized.
   bool initialized_;
 
@@ -81,4 +84,24 @@ class CommunicationGroup {
 using CommunicationGroupPtr = std::shared_ptr<CommunicationGroup>;
 }  // namespace device
 }  // namespace mindspore
+
+#define CHECK_RET(expression, result, message)                                                   \
+  do {                                                                                           \
+    auto ret = (expression);                                                                     \
+    if (ret != result) {                                                                         \
+      std::ostringstream oss;                                                                    \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": " << message; \
+      pybind11::pybind11_fail(oss.str());                                                        \
+    }                                                                                            \
+  } while (0)
+
+#define CHECK_IF_NULL(ptr)                                                                               \
+  do {                                                                                                   \
+    if ((ptr) == nullptr) {                                                                              \
+      std::ostringstream oss;                                                                            \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": The pointer[" << #ptr \
+          << "] is null.";                                                                               \
+      pybind11::pybind11_fail(oss.str());                                                                \
+    }                                                                                                    \
+  } while (0)
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_COLLECTIVE_COMMUNICATION_GROUP_H_

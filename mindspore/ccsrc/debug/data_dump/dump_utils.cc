@@ -24,6 +24,8 @@
 #include "debug/data_dump/dump_json_parser.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "utils/utils.h"
+#include "debug/common.h"
 
 namespace mindspore {
 uint32_t ConvertPhysicalDeviceId(uint32_t device_id) {
@@ -35,7 +37,7 @@ uint32_t ConvertPhysicalDeviceId(uint32_t device_id) {
   return kernel_runtime->device_id();
 }
 
-std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id) {
+std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id, bool is_cst) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string net_name = dump_json_parser.net_name();
   std::string iterator = std::to_string(dump_json_parser.cur_dump_iter());
@@ -43,7 +45,12 @@ std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id) {
   if (dump_path.back() != '/') {
     dump_path += "/";
   }
-  dump_path += ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator);
+  if (is_cst) {
+    dump_path += ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/constants/");
+  } else {
+    dump_path +=
+      ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator + "/");
+  }
   return dump_path;
 }
 
@@ -137,13 +144,38 @@ uint64_t GetTimeStamp() {
   return timestamp;
 }
 
-std::string GetOpNameWithoutScope(const std::string &fullname_with_scope) {
-  const std::string separator("--");
+std::string GetOpNameWithoutScope(const std::string &fullname_with_scope, const std::string &separator) {
   std::size_t found = fullname_with_scope.rfind(separator);
   std::string op_name;
   if (found != std::string::npos) {
     op_name = fullname_with_scope.substr(found + separator.length());
   }
   return op_name;
+}
+
+void DumpToFile(const std::string &file_name, const std::string &dump_str) {
+  if (dump_str.empty()) {
+    MS_LOG(ERROR) << "Failed to dump empty tensor data.";
+    return;
+  }
+
+  auto real_path = Common::CreatePrefixPath(file_name);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "CreatePrefixPath failed.";
+    return;
+  }
+  std::string real_path_str = real_path.value();
+  ChangeFileMode(real_path_str, S_IWUSR);
+  std::ofstream file(real_path_str, std::ofstream::out | std::ofstream::trunc);
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "Open file " << real_path_str << "failed: " << ErrnoToString(errno);
+  }
+  file << dump_str;
+  if (file.bad()) {
+    file.close();
+    MS_LOG(EXCEPTION) << "Dump string to file " << real_path_str << " failed: " << ErrnoToString(errno);
+  }
+  file.close();
+  ChangeFileMode(real_path_str, S_IRUSR);
 }
 }  // namespace mindspore

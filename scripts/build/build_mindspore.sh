@@ -81,7 +81,7 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_AKG" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
-        if [[ "X$ENABLE_CPU" = "Xon" && "X$ENABLE_D" != "Xon" && "X$ENABLE_GPU" != "Xon" ]]; then
+        if [[ "X$USE_LLVM" = "Xon" ]]; then
             CMAKE_ARGS="${CMAKE_ARGS} -DUSE_LLVM=ON"
         fi
     fi
@@ -100,6 +100,11 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_TRT" == "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DTENSORRT_HOME=${TENSORRT_HOME}"
+    fi
+    if [[ "X$ENABLE_FAST_HASH_TABLE" == "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_FAST_HASH_TABLE=ON"
+    else
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_FAST_HASH_TABLE=OFF"
     fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then

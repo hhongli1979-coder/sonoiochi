@@ -67,58 +67,61 @@ cl_float4 ReduceOpenCLKernel::GenC4Mask() {
 }
 
 bool ReduceOpenCLKernel::IsHWCReduce() {
-  return !reduce_axes_[0] && reduce_axes_[1] && reduce_axes_[2] && reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && reduce_axes_[kNHWC_H] && reduce_axes_[kNHWC_W] && reduce_axes_[kNHWC_C];
 }
 
 bool ReduceOpenCLKernel::IsHWReduce() {
-  return !reduce_axes_[0] && reduce_axes_[1] && reduce_axes_[2] && !reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && reduce_axes_[kNHWC_H] && reduce_axes_[kNHWC_W] && !reduce_axes_[kNHWC_C];
 }
 
 bool ReduceOpenCLKernel::IsWCReduce() {
-  return !reduce_axes_[0] && !reduce_axes_[1] && reduce_axes_[2] && reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && !reduce_axes_[kNHWC_H] && reduce_axes_[kNHWC_W] && reduce_axes_[kNHWC_C];
 }
 
 bool ReduceOpenCLKernel::IsHReduce() {
-  return !reduce_axes_[0] && reduce_axes_[1] && !reduce_axes_[2] && !reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && reduce_axes_[kNHWC_H] && !reduce_axes_[kNHWC_W] && !reduce_axes_[kNHWC_C];
 }
 
 bool ReduceOpenCLKernel::IsWReduce() {
-  return !reduce_axes_[0] && !reduce_axes_[1] && reduce_axes_[2] && !reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && !reduce_axes_[kNHWC_H] && reduce_axes_[kNHWC_W] && !reduce_axes_[kNHWC_C];
 }
 
 bool ReduceOpenCLKernel::IsCReduce() {
-  return !reduce_axes_[0] && !reduce_axes_[1] && !reduce_axes_[2] && reduce_axes_[3];
+  return !reduce_axes_[kNHWC_N] && !reduce_axes_[kNHWC_H] && !reduce_axes_[kNHWC_W] && reduce_axes_[kNHWC_C];
 }
 
-int ReduceOpenCLKernel::SetAxes() {
+int ReduceOpenCLKernel::SetShapeSizeIs0Axes() {
+  // axes is input tensor
+  auto *axes_tensor = in_tensors_.at(1);
+  auto input_shape_size = in_tensors_.at(0)->shape().size();
+  if (input_shape_size == 0) {
+    return RET_ERROR;
+  }
+
+  CHECK_NULL_RETURN(axes_tensor->data());
+
+  auto reduction_indices = reinterpret_cast<int *>(axes_tensor->data())[0];
+
+  if (reduction_indices == -1) {
+    reduce_axes_[kNHWC_H] = true;
+    reduce_axes_[kNHWC_W] = true;
+    reduce_axes_[kNHWC_C] = true;
+  } else if (reduction_indices == kNHWC_H || reduction_indices == kNHWC_W || reduction_indices == kNHWC_C) {
+    reduction_indices = reduction_indices + (C4NUM % input_shape_size);
+    reduce_axes_[reduction_indices] = true;
+  } else {
+    MS_LOG(ERROR) << "in Reduce: axes tensor's reduction_indices should be -1, 1, 2, 3";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ReduceOpenCLKernel::SetShapeSizeIs1Axes() {
   // axes is input tensor
   // get num_axes
-  int num_axes = 0;
   auto *axes_tensor = in_tensors_.at(1);
+  int num_axes = axes_tensor->shape().front();
 
-  if (axes_tensor->shape().size() == 0) {
-    CHECK_NULL_RETURN(axes_tensor->data());
-    auto reduction_indices = reinterpret_cast<int *>(axes_tensor->data())[0];
-
-    if (reduction_indices == -1) {
-      reduce_axes_[1] = true;
-      reduce_axes_[2] = true;
-      reduce_axes_[3] = true;
-    } else if (reduction_indices == 1 || reduction_indices == 2 || reduction_indices == 3) {
-      reduce_axes_[reduction_indices] = true;
-    } else {
-      MS_LOG(ERROR) << "in Reduce: axes tensor's reduction_indices should be -1, 1, 2, 3";
-      return RET_ERROR;
-    }
-    return RET_OK;
-  }
-
-  if (axes_tensor->shape().size() != 1) {
-    MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 0 or 1.";
-    return RET_ERROR;
-  } else {
-    num_axes = axes_tensor->shape().front();
-  }
   // check axes tensor
   if (CheckParamLikeTensor("Reduce", "axes", axes_tensor, kNumberTypeInt32, {num_axes}) != RET_OK) {
     return RET_ERROR;
@@ -139,17 +142,40 @@ int ReduceOpenCLKernel::SetAxes() {
     reduce_axes_[axis] = true;
   }
   if (num_axes == 1) {
-    if (reduce_axes_[1] && inShape.W == 1) {
-      reduce_axes_[2] = true;
-    } else if (reduce_axes_[2]) {
+    if (reduce_axes_[kNHWC_H] && inShape.W == 1) {
+      reduce_axes_[kNHWC_W] = true;
+    } else if (reduce_axes_[kNHWC_W]) {
       if (inShape.H == 1) {
-        reduce_axes_[1] = true;
+        reduce_axes_[kNHWC_H] = true;
       } else if (inShape.C == 1) {
-        reduce_axes_[3] = true;
+        reduce_axes_[kNHWC_C] = true;
       }
-    } else if (reduce_axes_[3] && inShape.W == 1) {
-      reduce_axes_[3] = true;
+    } else if (reduce_axes_[kNHWC_C] && inShape.W == 1) {
+      reduce_axes_[kNHWC_C] = true;
     }
+  }
+  return RET_OK;
+}
+
+int ReduceOpenCLKernel::SetAxes() {
+  auto *axes_tensor = in_tensors_.at(1);
+
+  if (axes_tensor->shape().size() == 0) {
+    return SetShapeSizeIs0Axes();
+  } else if (axes_tensor->shape().size() == 1) {
+    return SetShapeSizeIs1Axes();
+  } else {
+    MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 0 or 1.";
+    return RET_ERROR;
+  }
+
+  return RET_OK;
+}
+
+int ReduceOpenCLKernel::IsReduceAxesSupport() {
+  if (!IsHWReduce() && !IsWCReduce() && !IsHReduce() && !IsWReduce() && !IsCReduce() && !IsHWCReduce()) {
+    MS_LOG(WARNING) << "Unsupported reduce axes";
+    return RET_PARAM_INVALID;
   }
   return RET_OK;
 }
@@ -177,11 +203,10 @@ int ReduceOpenCLKernel::CheckSpecs() {
     return ret;
   }
 
-  if (!IsHWReduce() && !IsWCReduce() && !IsHReduce() && !IsWReduce() && !IsCReduce() && !IsHWCReduce()) {
-    MS_LOG(WARNING) << "Unsupported reduce axes";
+  if (IsReduceAxesSupport() != RET_OK) {
     return RET_PARAM_INVALID;
   }
-  if ((IsCReduce() || IsWCReduce() || IsWReduce()) && !reduce_param->keep_dims_) {
+  if (IsWCReduce() && !reduce_param->keep_dims_) {
     MS_LOG(WARNING) << "reduce axis (2,3) should keep dims";
     return RET_PARAM_INVALID;
   }

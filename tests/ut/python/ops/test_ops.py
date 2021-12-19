@@ -1008,6 +1008,18 @@ class EditDistance(nn.Cell):
         return self.edit_distance(hypothesis_indices, hypothesis_values, self.hypothesis_shape,
                                   truth_indices, truth_values, self.truth_shape)
 
+class ApplyAdamWithAmsgradNet(nn.Cell):
+    def __init__(self, beta1=0.1, beta2=0.1, epsilon=0.001, use_locking=False):
+        super(ApplyAdamWithAmsgradNet, self).__init__()
+        self.apply_adam_with_amsgrad = P.ApplyAdamWithAmsgrad(beta1, beta2, epsilon, use_locking)
+        self.var = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="m")
+        self.v = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="v")
+        self.vhat = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="vhat")
+
+    def construct(self, beta1_power, beta2_power, lr, grad):
+        out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat, beta1_power, beta2_power, lr, grad)
+        return out
 
 class ApplyAdagradDANet(nn.Cell):
     def __init__(self, use_locking=False):
@@ -1195,7 +1207,10 @@ test_case_math_ops = [
     ('IsInf', {
         'block': P.IsInf(),
         'desc_inputs': [Tensor(np.array([np.log(-1), 1, np.log(0)]).astype(np.float32))],
-        'desc_bprop': [],
+        'desc_bprop': []}),
+    ('IsClose', {
+        'block': P.IsClose(rtol=1e-05, atol=1e-08, equal_nan=True),
+        'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(2.0, mstype.float32)],
         'skip': ['backward']}),
     ('ACos', {
         'block': P.ACos(),
@@ -1283,6 +1298,10 @@ test_case_math_ops = [
         'block': LaplaceNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
         'skip': ['backward']}),
+    ('LpNorm', {
+        'block': P.LpNorm(axis=[0, 1], p=2, keep_dims=False),
+        'desc_inputs': [Tensor([[[0, 1], [2, 3]], [[4, 5], [6, 7]]], mstype.float32)],
+        'desc_bprop': [Tensor([1, 2], mstype.float32)]}),
     ('Gamma', {
         'block': GammaNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
@@ -2176,6 +2195,10 @@ test_case_nn_ops = [
         'desc_const': [0],
         'desc_inputs': [[3, 2]],
         'desc_bprop': [[3, 2]]}),
+    ('Cummin', {
+        'block': inner.Cummin(axis=0),
+        'desc_inputs': [[1, 3, 3, 3]],
+        'skip': ['backward']}),
     ('ApplyFtrl', {
         'block': ApplyFtrlNet(),
         'desc_inputs': [[3, 3]],
@@ -2323,6 +2346,15 @@ test_case_nn_ops = [
                         Tensor(0.001, mstype.float32),
                         Tensor(0.001, mstype.float32),
                         Tensor(2, mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('ApplyAdamWithAmsgrad', {
+        'block': ApplyAdamWithAmsgradNet(),
+        'desc_inputs': [Tensor(0.3, mstype.float32),
+                        Tensor(0.3, mstype.float32),
+                        Tensor(0.3, mstype.float32),
+                        Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))],
+        'desc_bprop': [],
         'skip': ['backward']}),
     ('SparseApplyRMSProp', {
         'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),
@@ -2652,6 +2684,22 @@ test_case_array_ops = [
     }),
 ]
 
+test_case_image_ops = [
+    ('NonMaxSuppressionV3', {
+        'block': P.NonMaxSuppressionV3(),
+        'desc_inputs': [Tensor(np.array([[20, 5, 200, 100],
+                                         [50, 50, 200, 200],
+                                         [20, 120, 150, 150],
+                                         [250, 250, 400, 350],
+                                         [90, 10, 300, 300],
+                                         [40, 220, 280, 380]]).astype(np.float32)),
+                        Tensor(np.array([0.353, 0.624, 0.667, 0.5, 0.3, 0.46]).astype(np.float32)),
+                        Tensor(4, mstype.int32),
+                        Tensor(0.1, mstype.float32),
+                        Tensor(0, mstype.float32)],
+        'skip': ['backward']}),
+]
+
 test_case_other_ops = [
     ('ScalarLog', {
         'block': F.scalar_log,
@@ -2975,7 +3023,7 @@ test_case_quant_ops = [
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops]
+                   test_case_other_ops, test_case_quant_ops, test_case_image_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm

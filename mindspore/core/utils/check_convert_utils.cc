@@ -271,6 +271,25 @@ bool CheckAndConvertUtils::ConvertAttrValueToString(const std::string &op_type, 
   return true;
 }
 
+void CheckAndConvertUtils::GetFormatStringVal(const PrimitivePtr &prim, std::string *format) {
+  if (prim == nullptr || format == nullptr) {
+    MS_LOG(DEBUG) << "Prim or format is nullptr.";
+    return;
+  }
+  auto value_ptr = prim->GetAttr(ops::kFormat);
+  if (value_ptr == nullptr) {
+    MS_LOG(DEBUG) << "Val is nullptr! op type = " << prim->name();
+    return;
+  }
+  int64_t data_format;
+  bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value_ptr, &data_format);
+  if (result) {
+    if (DataFormatToStrMap.find(data_format) != DataFormatToStrMap.end()) {
+      *format = DataFormatToStrMap.at(data_format);
+    }
+  }
+}
+
 void CheckAndConvertUtils::ConvertAttrValueInExport(const std::string &op_type, const std::string &attr_name,
                                                     ValuePtr *const value) {
   if (value == nullptr || *value == nullptr) {
@@ -362,7 +381,7 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   if (prim_name.empty()) {
     buffer << "The argument[" << arg_name << "] must ";
   } else {
-    buffer << "The primitive[" << prim_name << "]'s " << arg_name << " must ";
+    buffer << "For primitive[" << prim_name << "], " << arg_name << " must ";
   }
   auto iter_to_string = kCompareToString.find(compare_operator);
   if (iter_to_string == kCompareToString.end()) {
@@ -527,11 +546,11 @@ ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_na
   ShapeVector tensor_value;
   if (!value->isa<tensor::Tensor>()) {
     MS_EXCEPTION(ValueError) << "The primitive[" << prim_name << "] input argument[" << type_name
-                             << "] must be a tensor,but got " << value->ToString();
+                             << "] must be a tensor, but got " << value->ToString();
   }
   auto input_tensor = value->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  size_t data_size = LongToSize(input_tensor->DataSize());
+  size_t data_size = input_tensor->DataSize();
   auto tensor_type = input_tensor->Dtype();
   if (tensor_type->type_id() == kNumberTypeInt32) {
     auto data_c = reinterpret_cast<int *>(input_tensor->data_c());
@@ -546,13 +565,14 @@ ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_na
     tensor_value = {tensor_data, tensor_data + data_size};
   } else {
     MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "] input argument[" << type_name
-                            << "] must be a Tensor[Int64] or Tensor[Int32] type,but got " << value->ToString();
+                            << "] must be a Tensor[Int64] or Tensor[Int32] type, but got " << value->ToString();
   }
   return tensor_value;
 }
 
 TypePtr CheckAndConvertUtils::CheckTensorSubClass(const string &type_name, const TypePtr &type,
-                                                  const std::set<TypePtr> &template_types, const string &prim_name) {
+                                                  const std::set<TypePtr> &template_types, const string &prim_name,
+                                                  bool is_mix) {
   if (CheckType(type, template_types)) {
     return type;
   }
@@ -564,6 +584,11 @@ TypePtr CheckAndConvertUtils::CheckTensorSubClass(const string &type_name, const
       continue;
     }
     buffer << " Tensor[" << item->ToString() << "],";
+  }
+  if (is_mix) {
+    for (const auto &item : template_types) {
+      buffer << " " << item->ToString() << "],";
+    }
   }
   buffer << "}, but got " << type->ToString();
   buffer << ".";
@@ -594,7 +619,7 @@ TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::s
     (void)input_names.append(item.first);
     (void)input_names.append(", ");
   }
-  return CheckMixSubClass(input_names, arg_, valid_values, prim_name);
+  return CheckTensorSubClass(input_names, arg_, valid_values, prim_name, true);
 }
 
 TypePtr CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
@@ -701,8 +726,8 @@ void CheckAndConvertUtils::CheckMode(const std::string &class_name) {
   }
 }
 
-std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::string &arg_name, const ValuePtr &attr,
-                                                                  const std::string &prim_name) {
+std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string &arg_name, const ValuePtr &attr,
+                                                              const std::string &prim_name) {
   std::vector<int64_t> result;
   bool is_correct = false;
   MS_EXCEPTION_IF_NULL(attr);
@@ -724,14 +749,14 @@ std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::str
     }
   }
   if (!is_correct) {
-    MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s attribute[" << arg_name
-                            << "] must be a Int or a tuple with all Int elements, but got " << attr->ToString();
+    MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s " << arg_name
+                            << " must be a Int or a tuple with all Int elements, but got " << attr->ToString();
   }
   return result;
 }
 
-std::vector<int64_t> CheckAndConvertUtils::CheckAttrTupleInt(const std::string &arg_name, const ValuePtr &attr,
-                                                             const std::string &prim_name) {
+std::vector<int64_t> CheckAndConvertUtils::CheckTupleInt(const std::string &arg_name, const ValuePtr &attr,
+                                                         const std::string &prim_name) {
   std::vector<int64_t> result;
   MS_EXCEPTION_IF_NULL(attr);
   if (attr->isa<ValueTuple>()) {
@@ -739,14 +764,14 @@ std::vector<int64_t> CheckAndConvertUtils::CheckAttrTupleInt(const std::string &
     (void)std::transform(
       attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
         if (!e->isa<Int64Imm>()) {
-          MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s attribute[" << arg_name
-                                  << "] must be a tuple with all Int elements, but got " << attr->ToString();
+          MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s " << arg_name
+                                  << " must be a tuple with all Int elements, but got " << attr->ToString();
         }
         return GetValue<int64_t>(e);
       });
   } else {
-    MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s attribute[" << arg_name
-                            << "] must be a tuple with all Int elements, but got " << attr->ToString() << ".";
+    MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s " << arg_name
+                            << " must be a tuple with all Int elements, but got " << attr->ToString() << ".";
   }
   return result;
 }
@@ -789,27 +814,5 @@ bool CheckAndConvertUtils::HasDynamicShapeInput(const AbstractBasePtrList &abs_l
     }
   }
   return false;
-}
-
-TypePtr CheckAndConvertUtils::CheckMixSubClass(const string &type_name, const TypePtr &type,
-                                               const std::set<TypePtr> &template_types, const string &prim_name) {
-  if (CheckType(type, template_types)) {
-    return type;
-  }
-  std::ostringstream buffer;
-  buffer << "Primitive[" << prim_name << "]'s input argument[" << type_name << "] must be a type of {";
-  for (const auto &item : template_types) {
-    if (item->isa<TensorType>()) {
-      buffer << item->ToString();
-      continue;
-    }
-    buffer << " Tensor[" << item->ToString() << "],";
-  }
-  for (const auto &item : template_types) {
-    buffer << " " << item->ToString() << "],";
-  }
-  buffer << "}, but got " << type->ToString();
-  buffer << ".";
-  MS_EXCEPTION(TypeError) << buffer.str();
 }
 }  // namespace mindspore

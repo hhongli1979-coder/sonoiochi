@@ -30,6 +30,7 @@
 using mindspore::abstract::Shape;
 namespace mindspore {
 namespace trans {
+namespace {
 const int b1 = 1;
 const int b2 = 2;
 const int b4 = 4;
@@ -217,7 +218,6 @@ bool CastKernel(const TypeIdArgs &args, void *dst, const size_t data_size, const
   }
 }
 
-namespace {
 bool HasShapeDynamic(const std::vector<int64_t> &shape_list) {
   return std::any_of(shape_list.begin(), shape_list.end(), [](int64_t shape) { return shape == Shape::SHP_ANY; });
 }
@@ -739,7 +739,9 @@ std::vector<size_t> FracZNRNNDeviceShape(const std::vector<size_t> &shape,
   } else if (dim_last2 == input_size + hidden_size) {
     device_shape[shape.size() - kDim2] = DivCeil(input_size, NUM16) + DivCeil(hidden_size, NUM16);
   } else {
-    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid.";
+    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid. Should be equal to `input_size` or "
+                         "`hidden_size` or `input_size + hidden_size`, but got second-last dim value: "
+                      << dim_last2 << " input_size: " << input_size << " hidden_size: " << hidden_size;
   }
   device_shape[shape.size() - 1] = n_num * DivCeil(hidden_size, C0);
   device_shape.push_back(NUM16);
@@ -754,8 +756,8 @@ std::vector<int64_t> FracZNRNNDeviceDynamicShape(const std::vector<int64_t> &sha
   }
   int64_t input_size = input_hidden_size[0];
   int64_t hidden_size = input_hidden_size[1];
-  auto dim_last1 = shape[shape.size() - 1];
-  auto dim_last2 = shape[shape.size() - 2];
+  auto dim_last1 = shape[shape.size() - kDim1];
+  auto dim_last2 = shape[shape.size() - kDim2];
   const int64_t NUM16 = 16;
   const int64_t C0 = SizeToLong(kCubeSize);
 
@@ -767,7 +769,9 @@ std::vector<int64_t> FracZNRNNDeviceDynamicShape(const std::vector<int64_t> &sha
   } else if (dim_last2 == input_size + hidden_size) {
     device_shape[shape.size() - kDim2] = DivCeil(input_size, NUM16) + DivCeil(hidden_size, NUM16);
   } else {
-    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid.";
+    MS_LOG(EXCEPTION) << "The second-last dim value of shape is invalid. Should be equal to `input_size` or "
+                         "`hidden_size` or `input_size + hidden_size` or `-1`, but got second-last dim value: "
+                      << dim_last2 << " input_size: " << input_size << " hidden_size: " << hidden_size;
   }
   if (dim_last1 == Shape::SHP_ANY) {
     device_shape[shape.size() - kDim1] = Shape::SHP_ANY;
@@ -825,6 +829,25 @@ std::vector<int64_t> NDRNNBiasDeviceDynamicShape(const std::vector<int64_t> &sha
   }
   return device_shape;
 }
+
+std::optional<std::vector<int64_t>> GetFixedDeviceShape(const AnfNodePtr &node, const size_t index,
+                                                        bool is_output = true) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return {};
+  }
+  auto attr_name = is_output ? kAttrFixedOutputDeviceShape : kAttrFixedInputDeviceShape;
+  auto cnode = node->cast<CNodePtr>();
+  if (!AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+    return {};
+  }
+
+  auto shapes = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(cnode, attr_name);
+  if (index >= shapes.size()) {
+    MS_LOG(INFO) << "Index is out of range, got index: " << index << ", shape size: " << shapes.size();
+    return {};
+  }
+  return std::optional<std::vector<int64_t>>(std::move(shapes[index]));
+}
 }  // namespace
 
 int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index) {
@@ -857,18 +880,25 @@ int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index) {
 std::vector<int64_t> GetAttrInputAndHiddenSize(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
-  if (!node->isa<CNode>()) {
+  if (!node->isa<CNode>() && !node->isa<Parameter>()) {
     return input_hidden_size;
   }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode) || !AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
-    MS_LOG(EXCEPTION)
-      << "Node with format FRACTAL_ZN_RNN or ND_RNN_BIAS should have hidden_size or input_size attr. Node info:"
-      << cnode->DebugString();
+
+  if (node->isa<Parameter>()) {
+    auto param = node->cast<ParameterPtr>();
+    input_hidden_size[0] = param->input_size();
+    input_hidden_size[1] = param->hidden_size();
+  } else {
+    CNodePtr cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr || !AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode) ||
+        !AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
+      MS_LOG(EXCEPTION)
+        << "Node with format FRACTAL_ZN_RNN or ND_RNN_BIAS should have hidden_size or input_size attr. Node info:"
+        << node->DebugString();
+    }
+    input_hidden_size[0] = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrInputSize);
+    input_hidden_size[1] = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrHiddenSize);
   }
-  input_hidden_size[0] = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrInputSize);
-  input_hidden_size[1] = AnfAlgo::GetNodeAttr<int64_t>(node, kAttrHiddenSize);
   return input_hidden_size;
 }
 
@@ -971,20 +1001,21 @@ void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5
 std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
                                        const int64_t groups, const std::vector<int64_t> &input_hidden_size) {
   using DeviceShapeTransfer = std::function<std::vector<size_t>(const std::vector<size_t> &)>;
-  const std::map<std::string, DeviceShapeTransfer> device_shape_map{{kOpFormat_NCHW, NchwDeviceShape},
-                                                                    {kOpFormat_NHWC, NhwcDeviceShape},
-                                                                    {kOpFormat_HWCN, HwchDeviceShape},
-                                                                    {kOpFormat_FRAC_Z, FracZDeviceShape},
-                                                                    {kOpFormat_NC1HWC0, Nc1hwc0DeviceShape},
-                                                                    {kOpFormat_C1HWNCoC0, C1hwncoc0DeviceShape},
-                                                                    {kOpFormat_FRACTAL_Z_C04, FracZc04DeviceShape},
-                                                                    {kOpFormat_NC1HWC0_C04, Nc1hwc04DeviceShape},
-                                                                    {kOpFormat_NCDHW, NcdhwDeviceShape},
-                                                                    {kOpFormat_ChannelLast, ChannelLastDeviceShape},
-                                                                    {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
-                                                                    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape},
-                                                                    {kOpFormat_FRAC_NZ, FracNZDeviceShape},
-                                                                    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceShape}};
+  static const std::map<std::string, DeviceShapeTransfer> device_shape_map{
+    {kOpFormat_NCHW, NchwDeviceShape},
+    {kOpFormat_NHWC, NhwcDeviceShape},
+    {kOpFormat_HWCN, HwchDeviceShape},
+    {kOpFormat_FRAC_Z, FracZDeviceShape},
+    {kOpFormat_NC1HWC0, Nc1hwc0DeviceShape},
+    {kOpFormat_C1HWNCoC0, C1hwncoc0DeviceShape},
+    {kOpFormat_FRACTAL_Z_C04, FracZc04DeviceShape},
+    {kOpFormat_NC1HWC0_C04, Nc1hwc04DeviceShape},
+    {kOpFormat_NCDHW, NcdhwDeviceShape},
+    {kOpFormat_ChannelLast, ChannelLastDeviceShape},
+    {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
+    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape},
+    {kOpFormat_FRAC_NZ, FracNZDeviceShape},
+    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceShape}};
 
   if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
     return shape;
@@ -1059,6 +1090,22 @@ std::vector<int64_t> TransShapeToDevice(const std::vector<int64_t> &shape, const
     MS_LOG(EXCEPTION) << "Unexpected format[" << format << "]";
   }
   return iter->second(temp_shape);
+}
+
+std::optional<std::vector<int64_t>> GetFixedDeviceShape(const std::vector<int64_t> &, const AnfNodePtr &node,
+                                                        const size_t index, bool is_output) {
+  return GetFixedDeviceShape(node, index, is_output);
+}
+
+std::optional<std::vector<size_t>> GetFixedDeviceShape(const std::vector<size_t> &, const AnfNodePtr &node,
+                                                       const size_t index, bool is_output) {
+  auto shape_opt = GetFixedDeviceShape(node, index, is_output);
+  if (!shape_opt.has_value()) {
+    return {};
+  }
+  std::vector<size_t> shape;
+  (void)std::transform(shape_opt->begin(), shape_opt->end(), std::back_inserter(shape), LongToSize);
+  return std::optional<std::vector<size_t>>(std::move(shape));
 }
 
 bool CheckArgs(const FormatArgs &args, size_t *size, size_t *total_size) {

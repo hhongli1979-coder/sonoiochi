@@ -23,9 +23,11 @@
 #include <set>
 #include <queue>
 #include <map>
+#include <stack>
 #include <utility>
 #include <unordered_map>
 #include <algorithm>
+#include "utils/hash_map.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/session/kernel_graph.h"
 
@@ -54,44 +56,72 @@ constexpr size_t kCNodeInputStartPos = 1;
 constexpr size_t kReturnInputPos = 1;
 constexpr size_t kSingleControlNode = 1;
 
+constexpr size_t kCsrTensorIndPtrIndex = 0;
+constexpr size_t kCsrTensorIndicesIndex = 1;
+constexpr size_t kCsrTensorValuesIndex = 2;
+constexpr size_t kCsrTensorDenseShapeIndex = 3;
+constexpr size_t kMakeCSRTensorInputStartPos = 1;
+constexpr size_t kMakeCSRTensorInputNum = 4;
+
 const char kEntranceActorNameSuffix[] = "_EntranceActor";
+const char kExitActorNameSuffix[] = "_ExitActor";
 const char kStackActorNameSuffix[] = "_StackActor";
 
-using FrontToBackendNodeWithContext = std::unordered_map<AnfNodePtr, std::set<std::pair<AnfNodePtr, DeviceContext *>>>;
+using FrontToBackendNodeWithContext = std::map<KernelWithIndex, std::set<std::pair<AnfNodePtr, DeviceContext *>>>;
 using FrontToBackendKernelWithContext = std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
-using FuncGraphToKernelGraph = std::unordered_map<FuncGraphPtr, std::vector<KernelGraphPtr>>;
-using HostParameterToWeight = std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>>;
-using NodeWithDeviceContext = std::set<std::pair<AnfNodePtr, DeviceContext *>>;
-using RealToFormalNode = std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>>;
-using FormalToRealParameter = std::unordered_map<AnfNodePtr, std::set<KernelWithIndex>>;
-using RealToFormalParameter = std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>>;
+using FuncGraphToKernelGraphGroup = mindspore::HashMap<FuncGraphPtr, std::vector<std::vector<KernelGraphPtr>>>;
+using HostParameterToWeight = std::map<AnfNodePtr, std::set<AnfNodePtr>>;
+using NodeWithDeviceContext = std::set<std::pair<KernelWithIndex, const DeviceContext *>>;
+using RealToFormalNode = mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>>;
+using FormalToRealParameter = std::map<KernelWithIndex, std::set<KernelWithIndex>>;
+using RealToFormalParameter = std::map<KernelWithIndex, std::set<KernelWithIndex>>;
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
-using FrontNodeToKernelGraph = std::unordered_map<AnfNodePtr, KernelGraphPtr>;
-using FuncGraphCallRelation = std::unordered_map<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
+using FrontNodeToKernelGraph = mindspore::HashMap<AnfNodePtr, KernelGraphPtr>;
+using FuncGraphCallRelation = mindspore::HashMap<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
+using CallNodeToFuncGraph = mindspore::HashMap<AnfNodePtr, std::set<FuncGraphPtr>>;
+using KernelGraphToDeviceContext = mindspore::HashMap<KernelGraphPtr, DeviceContext *>;
+// In the control flow, heterogeneous kernel graphs need to be reconnected in the same group, and the kernel graph
+// group info is used to store the inputs and outputs of the group.
+struct KernelGraphGroupInfo {
+  bool is_call_input_;
+  std::string group_name_;
+  std::set<KernelGraphPtr> graphs_;
+  std::map<KernelWithIndex, const DeviceContext *> front_input_nodes_;
+  FrontToBackendKernelWithContext front_output_nodes_;
+};
+using KernelGraphGroupInfoPtr = std::shared_ptr<KernelGraphGroupInfo>;
 
 // Check whether the parameter is a weight. In the control flow, weight is passed to the subgraph, and in the subgraph,
 // it is determined whether it is a weight.
 bool HasAbstractRef(const AnfNodePtr &node);
+// Check whether the node is a csr node.
+bool IsCsrNode(const AnfNodePtr &node);
 // Get the front node corresponding to the backend node, if the front node is not a parameter node, return the
 // corresponding cnode.
-KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
-
+KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, KernelGraph *const graph);
+// Get all the real input of the frontend node, skip the virtual node like maketuple, tuplegetitem.
+std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node);
+// Fetch the sub abstract from the top abstract by the index.
+abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
   // Parse the control node and put the results of the parsing into member variables.
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
-             const FuncGraphToKernelGraph &func_graph_to_kernel_graphs);
+             const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
 
   bool IsInited() { return is_inited_; }
   // Check whether there is a call node in the front input nodes of the kernel graph.
-  bool IsCallInputKernelGraph(const KernelGraphPtr &graph);
+  bool IsCallInputKernelGraph(KernelGraph *const graph);
   // Check whether the data arrow of the kernel actor needs to be connected to the control actor.
   // There are two situations:
   // 1. In control flow, the parameter input needs to be connected to the entrance actor of the funcgraph.
   // 2. In the kernel graph with call node input, the data arrow needs to be connected to the stack actor.
   bool IsControlFlowDataArrow(const KernelGraphPtr &graph, const AnfNodePtr &node);
+  bool IsRootGraphParameter(const AnfNodePtr &node);
+  bool IsRecursionCallNode(const AnfNodePtr &node);
+  bool IsSameKernelGraphGroup(const AnfNodePtr &node, const KernelGraphPtr &graph);
 
   const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
   const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
@@ -102,10 +132,12 @@ class ControlNodeParser {
   const std::set<FuncGraphPtr> &FetchFuncGraphbyCallNode(const AnfNodePtr &control_node);
   // Fetch the branch id corresponding to funcgraph.
   int FetchBranchIDByCallNode(const AnfNodePtr &call_node);
-  // Fetch the funcgraph which the kernel belongs.
-  FuncGraphPtr FetchKernelGraphByFrontNode(const AnfNodePtr &kernel);
+  // Fetch the kernel graph which the kernel belongs.
+  KernelGraphPtr FetchKernelGraphByFrontNode(const AnfNodePtr &kernel);
   // Fetch the backend kernel of front node.
   KernelWithIndex FetchBackendNodeByFrontNode(const KernelWithIndex &node_with_index);
+  FuncGraphPtr FetchFuncGraphByKernelGraph(const KernelGraph *const graph);
+  std::string FetchGroupNameByKernelGraph(const KernelGraphPtr &graph);
 
  private:
   friend class GraphScheduler;
@@ -114,7 +146,7 @@ class ControlNodeParser {
   // value nodes will not enter the kernel graph, so these nodes need to be saved separately, and space is allocated for
   // them separately during initialization.
   // The interface is initialized by finding the backend node in the kernel graph that the front node finally sends to.
-  void FetchFrontValueNode();
+  void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes, DeviceContext *default_context);
   // Create branch id for all call node in the control flow.
   void CreateBranchIDForCallNode(const std::vector<AnfNodePtr> &control_nodes);
 
@@ -131,24 +163,29 @@ class ControlNodeParser {
   //    subsequent call node.
   void ParseFormalToRealParameter(const std::vector<AnfNodePtr> &control_nodes);
   // Recursively get all the real parameters corresponding to the formal parameters.
-  void ParseAllRealParameterByFormalParameter(const AnfNodePtr &formal_parameter,
+  void ParseAllRealParameterByFormalParameter(const KernelWithIndex &formal_parameter,
                                               const FormalToRealParameter &formal_to_real_parameters,
                                               std::set<KernelWithIndex> *total_real_parameters,
-                                              std::set<AnfNodePtr> *invalid_real_parameter);
+                                              std::set<KernelWithIndex> *invalid_real_parameter);
+  // Get all the call nodes without a recursion call relation.
+  void ParseUnRecursionCallNode();
 
   // Parse the device context of the control node. In a heterogeneous scenario, different device contexts need to be
   // copied between different device memories. The analysis steps:
   // 1. Get the device context of the funcgraph parameter according to the device type of the kernel in the funcgraph.
   // 2. Determine the type of device context output by funcgraph according to the call relationship of funcgrpah.
+  // 3. Determine the type of device context output for the real parameters on the partial nodes and call nodes.
   void ParseDeviceContext(const std::vector<AnfNodePtr> &control_nodes,
                           const std::vector<KernelGraphPtr> &kernel_graphs,
                           const std::vector<DeviceContext *> &device_contexts,
-                          const FuncGraphToKernelGraph &func_graph_to_kernel_graphs);
+                          const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
   void ParseDeviceContextForFuncGraph(const std::vector<AnfNodePtr> &control_nodes,
                                       const std::vector<KernelGraphPtr> &kernel_graphs,
                                       const std::vector<DeviceContext *> &device_contexts,
-                                      const FuncGraphToKernelGraph &func_graph_to_kernel_graphs);
-  void ParseDeviceContextForControlNode(const DeviceContext *default_context);
+                                      const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
+  void ParseDeviceContextForReturnNode(const DeviceContext *default_context);
+  void ParseDeviceContextForCallNode(const std::vector<AnfNodePtr> &control_nodes);
+  void ParseDeviceContextForPartialNode(const std::vector<AnfNodePtr> &control_nodes);
 
   // In the actor model, when the funcgraph comes to an end temporarily, the exit of the funcgraph needs to notify
   // the entrance actor so that it can process next parameters. This is used to obtain the nodes corresponding to all
@@ -163,20 +200,23 @@ class ControlNodeParser {
                                  const std::vector<DeviceContext *> &device_contexts);
   void FetchFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs);
   // nodes and call nodes of the root funcgraph.
-  void FetchControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
+  void ParseControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
   // Get all the front weight parameters related to the weight in the host parameter.
   void FetchHostParameterToWeight();
-  // Get all the kernel graphs where the input node has a call node.
-  void FetchCallInputKernelGraph(const std::vector<KernelGraphPtr> &graphs,
-                                 const std::vector<DeviceContext *> &device_contexts);
   // Get the dependency between kernel and call node in auto monad.
   void FetchAutoMonadNode(const std::vector<AnfNodePtr> &control_nodes);
   // Fetch the formal parameter in root graph by parameters in subgraph.
   AnfNodePtr FetchRootGraphFrontNodeBySubFrontNode(const AnfNodePtr &sub_front_node);
-
+  // Get the control nodes and kernel graphs which need to add a stack actor for them.
+  // When a control node or kernel graph has input that is a call node, you need to add a stack actor for it.
+  void ParseNeedStackControlNode(const std::vector<AnfNodePtr> &control_nodes);
+  void ParseNeedStackKernelGraph(const KernelGraphToDeviceContext &kernel_graph_to_device_contexts);
+  // When the parameter is directly used as the condition of the switch, there will be no back-end node, and a device
+  // tensor needs to be created for it.
+  void CreateDeviceTensorForRootGraphParameter(DeviceContext *default_context);
   // In control flow, funcgraph will be cut into multiple kernel graphs for execution, and this relationship is recorded
   // in this map.
-  FuncGraphToKernelGraph func_graph_to_kernel_graphs_;
+  FuncGraphToKernelGraphGroup func_graph_to_kernel_graph_groups_;
   // The kernel graph to which the front node belongs after the funcgraph is cut.
   FrontNodeToKernelGraph front_node_to_kernel_graph_;
 
@@ -194,12 +234,12 @@ class ControlNodeParser {
   // different places. Therefore, a branch id is created for each funcgraph. When funcgraph is called, the branch
   // id needs to be sent to the gather actor corresponding to the funcgraph, and the gather will send the branch id
   // to its output switch actor.
-  std::unordered_map<AnfNodePtr, int> call_node_to_branch_id_;
-  std::unordered_map<AnfNodePtr, std::set<FuncGraphPtr>> call_node_to_func_graphs_;
+  mindspore::HashMap<AnfNodePtr, int> call_node_to_branch_id_;
+  CallNodeToFuncGraph call_node_to_func_graphs_;
   // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
   // When initializing the weights, all related weights need to be recorded as the same device tensor.
   HostParameterToWeight host_parameter_to_weights_;
-  std::unordered_map<AnfNodePtr, AnfNodePtr> sub_front_node_to_root_front_node_;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> sub_front_node_to_root_front_node_;
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
   NodeWithDeviceContext front_value_nodes_;
@@ -207,20 +247,30 @@ class ControlNodeParser {
   // Parameters of control node which come from the host actor.
   std::vector<AnfNodePtr> control_node_parameters_;
   // The kernel graph of call exists in the front input node.
-  // In the scene of funcgrarph recursive call, general input and call input are passed recursively, so a gather actor
+  // In the scene of funcgrarph recursive call, general input and call input are passed recursively, so a stack actor
   // is created for kernel graph which has a call input.
-  std::unordered_map<KernelGraphPtr, DeviceContext *> call_input_kernel_graphs_;
+  std::set<KernelGraph *> call_input_kernel_graphs_;
+  std::set<KernelGraphGroupInfoPtr> kernel_graph_group_infos_;
   // The dependency between kernel and call node in auto monad.
-  std::unordered_map<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
   // Control nodes without a control node input in the topological sorting of funcgraph.
-  std::unordered_map<FuncGraphPtr, std::set<AnfNodePtr>> func_graph_to_first_control_nodes_;
+  mindspore::HashMap<FuncGraphPtr, std::set<AnfNodePtr>> func_graph_to_first_control_nodes_;
+  // Call nodes without recursive call. The funcgraphs of the call will not call the funcgraph where the call node
+  // belong.
+  std::set<AnfNodePtr> unrecursion_call_nodes_;
+  // Those control nodes that need to create the corresponding stack actor, when there is a call node in the inputs
+  // of the control node, the stack actor is needed to collect these inputs.
+  std::set<AnfNodePtr> need_stack_control_nodes_;
 
   // In heterogeneous scenario, each parameter has its own device context type, so the device context corresponding
   // to the type needs to be parsed in advance so that it can add some copy operation in the scheduler.
   // 1. The device context type of the formal parameters of funcgraph.
-  std::unordered_map<FuncGraphPtr, std::vector<const DeviceContext *>> func_graph_to_device_contexts_;
+  mindspore::HashMap<FuncGraphPtr, std::vector<const DeviceContext *>> func_graph_to_device_contexts_;
   // 2. The device context type of the control node inputs.
-  std::unordered_map<AnfNodePtr, std::vector<const DeviceContext *>> control_node_to_device_contexts_;
+  mindspore::HashMap<AnfNodePtr, std::vector<const DeviceContext *>> control_node_to_device_contexts_;
+
+  // Kernel graph to the group info it belongs.
+  mindspore::HashMap<KernelGraphPtr, KernelGraphGroupInfoPtr> kernel_graphs_to_group_info_;
 
   // Is control flow enable.
   bool is_inited_{false};

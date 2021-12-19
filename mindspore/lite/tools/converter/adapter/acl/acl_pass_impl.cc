@@ -17,7 +17,6 @@
 #include "tools/converter/adapter/acl/acl_pass_impl.h"
 #include <set>
 #include <map>
-#include "tools/converter/ops/ops_def.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
@@ -28,6 +27,7 @@
 #include "include/registry/pass_registry.h"
 #include "common/utils.h"
 #include "ops/custom.h"
+#include "ops/tuple_get_item.h"
 #include "base/core_ops.h"
 #include "cxx_api/model/acl/model_converter.h"
 #include "backend/kernel_compiler/cpu/nnacl/op_base.h"
@@ -152,7 +152,7 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
 std::string AclPassImpl::AdjustCnodeName(const PrimitivePtr &prim) {
   std::string name = prim->name();
   if (kAdjustCnodeName.find(name) != kAdjustCnodeName.end()) {
-    auto val_ptr = prim->GetAttr(ops::kOriginOpName);
+    auto val_ptr = prim->GetAttr(ops::kOriginalOpName);
     if (val_ptr != nullptr) {
       auto origin_name = GetValue<std::string>(val_ptr);
       MS_LOG(DEBUG) << "Change old name " << name << " to new name " << origin_name;
@@ -213,10 +213,18 @@ STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraph
   return lite::RET_OK;
 }
 
+bool AclPassImpl::IsDynamicInput() {
+  return !acl_model_option_cfg_.dynamic_image_size.empty() || !acl_model_option_cfg_.dynamic_batch_size.empty();
+}
+
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
   if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
+  }
+  if (IsDynamicInput()) {
+    MS_LOG(INFO) << "Dynamic input no need to run const fold pass.";
+    return lite::RET_OK;
   }
   if (!lite::RunOptimizerPass(func_graph, {kConstFoldPass})) {
     MS_LOG(ERROR) << "Const fold pass failed.";
@@ -249,6 +257,10 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostProcGraph(const FuncGraphPtr &func_graph) {
+  if (fmk_type_ == converter::kFmkTypeTf) {
+    MS_LOG(DEBUG) << "Tf no need to change to nhwc format.";
+    return lite::RET_OK;
+  }
   if (!lite::RunOptimizerPass(func_graph, {kToNHWCFormatPass})) {
     MS_LOG(ERROR) << "To NHWC Format failed.";
     return lite::RET_ERROR;
@@ -352,6 +364,9 @@ void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<Ascend310DeviceI
   }
   if (acl_model_option_cfg_.dynamic_batch_size.size() > 0) {
     ascend310_info->SetDynamicBatchSize(acl_model_option_cfg_.dynamic_batch_size);
+  }
+  if (!acl_model_option_cfg_.dynamic_image_size.empty()) {
+    ascend310_info->SetDynamicImageSize(acl_model_option_cfg_.dynamic_image_size);
   }
   if (!acl_model_option_cfg_.input_format.empty()) {
     ascend310_info->SetInputFormat(acl_model_option_cfg_.input_format);
@@ -555,7 +570,7 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
     }
   } else {
     for (size_t j = 0; j < graph_outputs_.size(); ++j) {
-      auto tuple_get_item_prim_ptr = std::make_shared<lite::TupleGetItem>();
+      auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "New TupleGetItem failed for output " << j;
         return lite::RET_ERROR;

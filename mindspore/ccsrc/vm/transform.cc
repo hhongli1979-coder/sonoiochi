@@ -589,11 +589,6 @@ BackendPtr CreateBackend() {
         if (single_op == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
         }
-        auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
-        if (enable_mem_scheduler == "1") {
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-        }
       }
     }
     return backend;
@@ -609,19 +604,33 @@ void SetMindRTEnable() {
     return;
   }
 
-  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if ((target != kGPUDevice) && (target != kCPUDevice)) {
-    return;
-  }
-
-#if defined(_WIN32) || defined(_WIN64)
-  return;
-#endif
-
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
     return;
   }
+#endif
+
+  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (common::GetEnv("ENABLE_ASCEND_MINDRT") == "1" || common::kEnableAscendMindRT) {
+    // exception scenario: still run original process after enable ascend mindrt
+    auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+    bool is_pynative_infer = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+    if (target == kAscendDevice && (mode == kPynativeMode || is_pynative_infer)) {
+      context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+      return;
+    }
+
+    if ((common::GetEnv(kGraphOpRun) == "1" && target == kAscendDevice)) {
+      return;
+    }
+  } else {
+    if ((target != kGPUDevice) && (target != kCPUDevice)) {
+      return;
+    }
+  }
+
+#if defined(_WIN32) || defined(_WIN64)
+  return;
 #endif
 
   MS_LOG(DEBUG) << "Enable mindRT.";

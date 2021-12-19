@@ -20,17 +20,19 @@
 #include <unordered_map>
 #include <functional>
 #include <string>
+#include <set>
 #include "base/float16.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
 #include "ops/gather.h"
-#include "tools/converter/ops/ops_def.h"
+#include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
 #include "backend/optimizer/common/helper.h"
 #include "tools/converter/quant_param_holder.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -172,121 +174,6 @@ bool IsRealKernel(const AnfNodePtr &node) {
 #endif
   return !is_virtual_node;
 }
-
-ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
-  if (utils::isa<int>(sexp)) {
-    return NewValueNode(utils::cast<int>(sexp));
-  }
-  if (utils::isa<float>(sexp)) {
-    return NewValueNode(utils::cast<float>(sexp));
-  }
-  if (utils::isa<bool>(sexp)) {
-    return NewValueNode(utils::cast<bool>(sexp));
-  }
-  if (utils::isa<ValuePtr>(sexp)) {
-    return NewValueNode(utils::cast<ValuePtr>(sexp));
-  }
-  return nullptr;
-}
-
-CNodePtr CreateCNodeWithGraph(const std::vector<AnfNodePtr> &input_nodes, const BaseRef &graph) {
-  if (utils::isa<FuncGraphPtr>(graph)) {
-    return std::make_shared<CNode>(input_nodes, utils::cast<FuncGraphPtr>(graph));
-  }
-  if (utils::isa<VarPtr>(graph)) {
-    return std::make_shared<CNode>(input_nodes, utils::cast<VarPtr>(graph));
-  }
-  return nullptr;
-}
-
-VarNodePtr CreateVarNodeWithSexp(const BaseRef &sexp, const BaseRef &graph) {
-  if (utils::isa<VarPtr>(graph)) {
-    MS_LOG(DEBUG) << "make VarPtr " + graph.ToString();
-    return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), nullptr);
-  }
-  if (utils::isa<FuncGraphPtr>(graph)) {
-    MS_LOG(DEBUG) << "VarNode, should input a Var in graph. It's GraphPtr: " + graph.ToString();
-    return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), utils::cast<FuncGraphPtr>(graph));
-  }
-  MS_LOG(ERROR) << "VarNode, should input a Var in graph. It's " + graph.ToString();
-  return nullptr;
-}
-
-AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars,
-                            bool multigraph) {
-  if (primitive_vars == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-  MS_LOG(DEBUG) << "HandleSexpVector sexp: " + sexp.ToString() + ", graph " + graph.ToString();
-  std::vector<AnfNodePtr> input_nodes;
-  const auto &tuple = utils::cast<VectorRef>(sexp);
-  if (multigraph && utils::isa<VarPtr>(graph)) {
-    for (auto &x : tuple) {
-      auto is_var = std::make_shared<Var>("G");
-      MS_CHECK_TRUE_RET(is_var != nullptr, nullptr);
-      AnfNodePtr node = SexpToNode(x, is_var, primitive_vars, true);
-      input_nodes.push_back(node);
-    }
-    auto var_ptr = utils::cast<VarPtr>(graph);
-    return std::make_shared<CNode>(input_nodes, var_ptr);
-  }
-
-  for (auto &x : tuple) {
-    AnfNodePtr node = SexpToNode(x, graph, primitive_vars, multigraph);
-    input_nodes.push_back(node);
-  }
-  return CreateCNodeWithGraph(input_nodes, graph);
-}
-
-bool AnfEqualPrimitive(const AnfNodePtr &a_node, const AnfNodePtr &b_node) {
-  auto a_value_node = a_node->cast<ValueNodePtr>();
-  auto b_value_node = b_node->cast<ValueNodePtr>();
-  if (a_value_node == nullptr || b_value_node == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-
-  auto a_value = a_value_node->value();
-  auto b_value = b_value_node->value();
-  if (a_value == nullptr || b_value == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-
-  auto a_prim = a_value->cast<PrimitivePtr>();
-  auto b_prim = b_value->cast<PrimitivePtr>();
-  if (a_prim == nullptr || b_prim == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-  return a_prim->name() == b_prim->name();
-}
-
-bool AnfEqualValueNode(const AnfNodePtr &a_node, const AnfNodePtr &b_node) {
-  auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
-  auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
-  if (a_value_node_ptr == nullptr || b_value_node_ptr == nullptr) {
-    MS_LOG(ERROR) << "cast value node ptr fail";
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-  auto a_value_ptr = a_value_node_ptr->value();
-  auto b_value_ptr = b_value_node_ptr->value();
-  if (a_value_ptr == nullptr || b_value_ptr == nullptr) {
-    MS_LOG(ERROR) << "value ptr is nullptr";
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-
-  if (utils::isa<ops::PrimitiveC>(a_value_ptr) && utils::isa<ops::PrimitiveC>(b_value_ptr)) {
-    auto a_obj = (ops::PrimitiveC *)(a_value_ptr.get());
-    auto b_obj = (ops::PrimitiveC *)(b_value_ptr.get());
-    return (*a_obj) == (*b_obj);
-  } else {
-    return (*a_value_ptr) == (*b_value_ptr);
-  }
-}
 }  // namespace
 
 bool CheckInputs(const CNodePtr &cnode) {
@@ -308,9 +195,9 @@ std::vector<int> CastToInt(const ValuePtr &value) {
     return {};
   }
   std::vector<int> cur_value = {};
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    if (!value->cast<ValueSequeuePtr>()->value().empty()) {
-      auto data_type = value->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    if (!value->cast<ValueSequencePtr>()->value().empty()) {
+      auto data_type = value->cast<ValueSequencePtr>()->value().front()->type()->number_type();
       if (data_type == kNumberTypeInt64) {
         auto origin_value = GetValue<std::vector<int64_t>>(value);
         std::transform(origin_value.begin(), origin_value.end(), std::back_inserter(cur_value),
@@ -343,9 +230,15 @@ std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value) {
   }
 
   std::vector<std::vector<int>> result_value;
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    auto data_type =
-      value->cast<ValueSequeuePtr>()->value().front()->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    auto data_type = value->cast<ValueSequencePtr>()
+                       ->value()
+                       .front()
+                       ->cast<ValueSequencePtr>()
+                       ->value()
+                       .front()
+                       ->type()
+                       ->number_type();
     if (data_type == kNumberTypeInt64) {
       auto origin_value = GetValue<std::vector<std::vector<int64_t>>>(value);
       for (auto &i : origin_value) {
@@ -370,9 +263,9 @@ std::vector<float> CastToFloat(const ValuePtr &value) {
     return {};
   }
   std::vector<float> cur_value = {};
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    if (!value->cast<ValueSequeuePtr>()->value().empty()) {
-      auto data_type = value->cast<ValueSequeuePtr>()->value().front()->type()->number_type();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    if (!value->cast<ValueSequencePtr>()->value().empty()) {
+      auto data_type = value->cast<ValueSequencePtr>()->value().front()->type()->number_type();
       if (data_type == kNumberTypeFloat || data_type == kNumberTypeFloat32) {
         cur_value = GetValue<std::vector<float>>(value);
       } else {
@@ -404,71 +297,6 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
     return IsPrimitive(node, primitive_type);
   }
   return false;
-}
-
-bool AnfEqual(const BaseRef &a, const BaseRef &b) {
-  if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
-    auto a_node = utils::cast<AnfNodePtr>(a);
-    auto b_node = utils::cast<AnfNodePtr>(b);
-    if (a_node == nullptr || b_node == nullptr) {
-      lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-      return false;
-    }
-    if (IsValueNode<Primitive>(a_node) && IsValueNode<Primitive>(b_node)) {
-      return AnfEqualPrimitive(a_node, b_node);
-    }
-    if (a_node->isa<ValueNode>() && b_node->isa<ValueNode>()) {
-      return AnfEqualValueNode(a_node, b_node);
-    }
-  }
-  if (a.m_ptr->isa<mindspore::ops::PrimitiveC>() && b.m_ptr->isa<mindspore::ops::PrimitiveC>()) {
-    auto a_value_node_ptr = a.m_ptr->cast<PrimitiveCPtr>();
-    auto b_value_node_ptr = b.m_ptr->cast<PrimitiveCPtr>();
-    return a_value_node_ptr->name() == b_value_node_ptr->name();
-  }
-
-  return a == b;
-}
-
-bool CNodeTypeEqual(const BaseRef &a, const BaseRef &b) {
-  // To matchCNode and Kernel's type
-  if (utils::isa<CNode>(a) && utils::isa<CNode>(b)) {
-    return true;
-  }
-  return a.type() == b.type();
-}
-
-AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars, bool multigraph) {
-  MS_LOG(DEBUG) << "SexpToNode sexp: " + sexp.ToString() + ", graph " + graph.ToString();
-  if (primitive_vars == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-  if (utils::isa<VectorRef>(sexp)) {
-    return HandleSexpVector(sexp, graph, primitive_vars, multigraph);
-  }
-  if (utils::isa<VarPtr>(sexp)) {
-    auto var_ptr = utils::cast<VarPtr>(sexp);
-    if (var_ptr == nullptr) {
-      lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-      return nullptr;
-    }
-    if (var_ptr->primitive()) {
-      (*primitive_vars)[var_ptr->primitive()] = var_ptr;
-      return NewValueNode(var_ptr->primitive());
-    }
-    return CreateVarNodeWithSexp(sexp, graph);
-  }
-  if (utils::isa<AnfNodePtr>(sexp)) {
-    return utils::cast<AnfNodePtr>(sexp);
-  }
-  auto value_node = CreateValueNodeWithSexp(sexp);
-  if (value_node == nullptr) {
-    MS_LOG(ERROR) << "sexp cannot converted. sexp: " << sexp.ToString();
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-  return value_node;
 }
 
 bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
@@ -787,31 +615,6 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   return false;
 }
 
-std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedList(const FuncGraphPtr &graph,
-                                                                             const AnfNodePtr &node) {
-  if (graph == nullptr || node == nullptr) {
-    MS_LOG(ERROR) << "input parameter is nullptr.";
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-  auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
-  MS_CHECK_TRUE_RET(output_node_list != nullptr, nullptr);
-  auto manager = graph->manager();
-  if (manager == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-  auto iter = manager->node_users().find(node);
-  if (iter == manager->node_users().end()) {
-    MS_LOG(ERROR) << "node has no output in manager";
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_ERROR);
-    return nullptr;
-  }
-  auto output_info_list = iter->second;
-  std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
-  return output_node_list;
-}
-
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   if (tuple_get_item == nullptr || tuple_get_item->size() != kInputSizeThree) {
     MS_LOG(ERROR) << "The node tuple_get_item is invalid.";
@@ -833,43 +636,6 @@ size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
     return -1;
   }
   return indexes.front();
-}
-
-std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOutputIdx(const FuncGraphPtr &graph,
-                                                                                        const AnfNodePtr &node,
-                                                                                        size_t output_index) {
-  if (graph == nullptr || node == nullptr) {
-    MS_LOG(ERROR) << "input parameter is nullptr.";
-    return nullptr;
-  }
-  auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
-  MS_CHECK_TRUE_RET(output_node_list != nullptr, nullptr);
-  auto manager = graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
-  auto iter = manager->node_users().find(node);
-  if (iter == manager->node_users().end()) {
-    MS_LOG(ERROR) << "node has no output in manager";
-    return output_node_list;
-  }
-  auto output_info_list = iter->second;
-  for (const auto &output_info : output_info_list) {
-    size_t used_output_index;
-    if (CheckPrimitiveType(output_info.first, prim::kPrimTupleGetItem)) {
-      used_output_index = GetTupleGetItemOutIndex(utils::cast<CNodePtr>(output_info.first));
-    } else if (CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
-      used_output_index = output_index;
-    } else {
-      if (output_index != 0) {
-        MS_LOG(ERROR) << "node has no output in manager";
-        return output_node_list;
-      }
-      return output_node_list;
-    }
-    if (used_output_index == output_index) {
-      output_node_list->push_back(output_info);
-    }
-  }
-  return output_node_list;
 }
 
 STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_format, schema::Format dst_format) {
@@ -1127,7 +893,7 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
     MS_LOG(ERROR) << "input parameter is nullptr, which is invalid.";
     return nullptr;
   }
-  auto tuple_get_item_prim = std::make_shared<lite::TupleGetItem>();
+  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
   MS_CHECK_TRUE_RET(tuple_get_item_prim != nullptr, nullptr);
   auto second_input = NewValueNode(MakeValue<int>(index));
   MS_CHECK_TRUE_RET(second_input != nullptr, nullptr);
@@ -1194,7 +960,12 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     MS_LOG(ERROR) << "anf_node or type_id is nullptr.";
     return RET_ERROR;
   }
-  auto abstract_base = anf_node->abstract();
+  AbstractBasePtr abstract_base;
+  if (CheckPrimitiveType(anf_node, prim::kPrimTupleGetItem)) {
+    abstract_base = anf_node->cast<CNodePtr>()->input(1)->abstract();
+  } else {
+    abstract_base = anf_node->abstract();
+  }
   // used for multi output e.g. split.
   if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
     auto abstract_tuple = abstract_base->cast<abstract::AbstractTuplePtr>();
@@ -1208,26 +979,52 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
     return RET_ERROR;
   }
-  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
-    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << anf_node->fullname_with_scope();
+  if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+    auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+    MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+    *type_id = type_ptr->type_id();
+  } else if (utils::isa<abstract::AbstractScalarPtr>(abstract_base)) {
+    auto abstract_scalar = utils::cast<abstract::AbstractScalarPtr>(abstract_base);
+    auto type_ptr = abstract_scalar->GetTypeTrack();
+    MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+    *type_id = type_ptr->type_id();
+  } else {
+    MS_LOG(ERROR) << anf_node->fullname_with_scope() << " is unsupported type:" << abstract_base->type_name();
     return RET_ERROR;
   }
-  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
-  MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
-  *type_id = type_ptr->type_id();
   return RET_OK;
 }
 
-// not implement for lite, just for api compatible
-CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
-                  const std::vector<AnfNodePtr> &orig_nodes) {
-  return fg->NewCNode(inputs);
+bool IsQuantParameterNode(const PrimitiveCPtr &prim) {
+  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  auto quant_attr = prim->GetAttr("quant_params");
+  if (quant_attr != nullptr) {
+    auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
+    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    auto quant_params = quant_param_holder->get_input_quant_params();
+    bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
+      return !params.empty() && params.front().inited;
+    });
+    if (is_quant) {
+      return true;
+    }
+  }
+  return false;
 }
-
-// not implement for lite, just for api compatible
-CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes) {
-  return nullptr;
+void UpdateManager(const FuncGraphPtr &func_graph) {
+  auto manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+  } else {
+    manager->Clear();
+    manager->AddFuncGraph(func_graph, true);
+  }
+  std::set<FuncGraphPtr> all_func_graphs;
+  mindspore::lite::GetAllFuncGraph(func_graph, &all_func_graphs);
+  for (auto &one_func_graph : all_func_graphs) {
+    manager->AddFuncGraph(one_func_graph);
+  }
 }
 }  // namespace opt
 }  // namespace mindspore

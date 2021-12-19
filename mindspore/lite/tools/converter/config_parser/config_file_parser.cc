@@ -18,6 +18,7 @@
 #include "tools/common/parse_config_utils.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "tools/converter/converter_context.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,34 +38,43 @@ int ConfigFileParser::ParseConfigFile(const std::string &config_file_path) {
     return ret;
   }
   ret = ParseDataPreProcessString(maps);
+  (void)maps.erase(kDataPreprocessParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseDataPreProcessString failed.";
     return ret;
   }
   ret = ParseCommonQuantString(maps);
+  (void)maps.erase(kCommonQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseCommonQuantString failed.";
     return ret;
   }
   ret = ParseMixedBitQuantString(maps);
+  (void)maps.erase(kMixedBitWeightQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseMixedBitQuantString failed.";
     return ret;
   }
   ret = ParseFullQuantString(maps);
+  (void)maps.erase(kFullQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseFullQuantString failed.";
     return ret;
   }
   ret = ParseRegistryInfoString(maps);
+  (void)maps.erase(kRegistry);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseExtendedintegrationString failed.";
     return ret;
   }
   ret = ParseAclOptionCfgString(maps);
+  (void)maps.erase(kAclOptionParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseAclOptionCfgString failed.";
     return ret;
+  }
+  for (const auto &config_info : maps) {
+    ConverterInnerContext::GetInstance()->SetExternalUsedConfigInfos(config_info.first, config_info.second);
   }
   return RET_OK;
 }
@@ -112,6 +122,8 @@ int ConfigFileParser::ParseCommonQuantString(const std::map<std::string, std::ma
       {"bit_num", common_quant_string_.bit_num},
       {"min_quant_weight_size", common_quant_string_.min_quant_weight_size},
       {"min_quant_weight_channel", common_quant_string_.min_quant_weight_channel},
+      {"skip_quant_node", common_quant_string_.skip_quant_node},
+      {"debug_info_save_path", common_quant_string_.debug_info_save_path},
     };
     return SetMapData(map, parse_map, kCommonQuantParam);
   }
@@ -123,6 +135,7 @@ int ConfigFileParser::ParseMixedBitQuantString(const std::map<std::string, std::
     const auto &map = maps.at(kMixedBitWeightQuantParam);
     std::map<std::string, std::string &> parse_map{
       {"init_scale", mixed_bit_quant_string_.init_scale},
+      {"auto_tune", mixed_bit_quant_string_.auto_tune},
     };
     return SetMapData(map, parse_map, kMixedBitWeightQuantParam);
   }
@@ -135,6 +148,7 @@ int ConfigFileParser::ParseFullQuantString(const std::map<std::string, std::map<
     std::map<std::string, std::string &> parse_map{
       {"activation_quant_method", full_quant_string_.activation_quant_method},
       {"bias_correction", full_quant_string_.bias_correction},
+      {"target_device", full_quant_string_.target_device},
     };
     return SetMapData(map, parse_map, kFullQuantParam);
   }
@@ -167,7 +181,8 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"fusion_switch_config_file_path", acl_option_cfg_string_.fusion_switch_config_file_path},
       {"dynamic_batch_size", acl_option_cfg_string_.dynamic_batch_size},
       {"buffer_optimize", acl_option_cfg_string_.buffer_optimize},
-      {"insert_op_config_file_path", acl_option_cfg_string_.insert_op_config_file_path}};
+      {"insert_op_config_file_path", acl_option_cfg_string_.insert_op_config_file_path},
+      {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size}};
     return SetMapData(map, parse_map, kAclOptionParam);
   }
   return RET_OK;

@@ -84,6 +84,13 @@ class GraphKernelFlags {
   bool enable_parallel_fusion{false};
 
   /**
+   * Parallel AKG's operators by level.
+   * 0: Parallel operators by local data relation analyzation with less memory influence.
+   * 1: Parallel operators with global analyzation with more memory influence.
+   */
+  unsigned int parallel_ops_level{OpLevel_0};
+
+  /**
    * Enable low precision in data transferring between graph kernel and computing in graph kernel
    * in graph kernel.
    * Experimental feature, enabled by the enable_low_precision flag
@@ -119,6 +126,16 @@ class GraphKernelFlags {
    * 1-3: The higher level, the larger tuning space, and the more time it takes.
    */
   unsigned int online_tuning{0};
+
+  /**
+   * Threshold for detection of recopute's memory increment case.
+   */
+  int64_t recompute_increment_threshold{0};
+
+  /**
+   * Threshold for detection of recopute's memory peak case.
+   */
+  int64_t recompute_peak_threshold{0};
 
   /**
    * AKG's operator repository file path.

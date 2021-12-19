@@ -19,30 +19,29 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+MPICollectiveCommLib::MPICollectiveCommLib() { global_group_name_ = kMPIGlobalGroupName; }
+
 bool MPICollectiveCommLib::Initialize(uint32_t, uint32_t) {
   if (initialized_) {
     return false;
   }
 
-  // Initialize MPI interface.
   int initialized = 0;
-  CHECK_MPI_RET(MPI_Initialized(&initialized), "Failed to check MPI initialization status.");
+  CHECK_RET(MPI_Initialized(&initialized), MPI_SUCCESS, "Failed to check MPI initialization status.");
   if (initialized == 0) {
-    CHECK_MPI_RET(MPI_Init(nullptr, nullptr), "Failed to initialize MPI.");
+    CHECK_RET(MPI_Init(nullptr, nullptr), MPI_SUCCESS, "Failed to initialize MPI.");
   }
 
   // Generated MPI global rank id and rank size for the world group MPI_COMM_WORLD.
   int rank_id = 0;
   int rank_size = 0;
-  CHECK_MPI_RET(MPI_Comm_rank(MPI_COMM_WORLD, &rank_id), "Failed to initialize MPI global rank id.");
-  CHECK_MPI_RET(MPI_Comm_rank(MPI_COMM_WORLD, &rank_size), "Failed to initialize MPI global rank size.");
-  global_rank_id_ = IntToUint(rank_id);
-  global_rank_size_ = IntToUint(rank_size);
-  MS_LOG(INFO) << "The MPI global rank id of this process is " << global_rank_id_ << ", global rank size is "
-               << global_rank_size_;
+  CHECK_RET(MPI_Comm_rank(MPI_COMM_WORLD, &rank_id), MPI_SUCCESS, "Failed to initialize MPI global rank id.");
+  CHECK_RET(MPI_Comm_size(MPI_COMM_WORLD, &rank_size), MPI_SUCCESS, "Failed to initialize MPI global rank size.");
+  global_rank_id_ = static_cast<uint32_t>(rank_id);
+  global_rank_size_ = static_cast<uint32_t>(rank_size);
 
   // Create the world group of MPI because every other group is generated from MPI world group.
-  CHECK_MPI_RET(MPI_Comm_group(MPI_COMM_WORLD, &world_group_), "Failed to get group of MPI_COMM_WORLD.");
+  CHECK_RET(MPI_Comm_group(MPI_COMM_WORLD, &world_group_), MPI_SUCCESS, "Failed to get group of MPI_COMM_WORLD.");
   initialized_ = true;
   return true;
 }
@@ -50,21 +49,22 @@ bool MPICollectiveCommLib::Initialize(uint32_t, uint32_t) {
 bool MPICollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                     const std::vector<uint32_t> &group_ranks) {
   if (groups_.count(group_name) != 0) {
-    MS_LOG(EXCEPTION) << "The MPI group " << group_name << " has already existed.";
+    MS_LOG(ERROR) << "The MPI group " << group_name << " has already existed.";
     return false;
   }
 
   MPICommunicationGroupPtr group = std::make_shared<MPICommunicationGroup>(group_name, group_ranks, global_rank_id_);
-  MS_EXCEPTION_IF_NULL(group);
+  CHECK_IF_NULL(group);
   if (!group->Initialize(world_group_)) {
-    MS_LOG(EXCEPTION) << "Initializing group failed.";
+    MS_LOG(ERROR) << "Failed to Initialize group " << group_name;
     return false;
   }
-
   groups_[group_name] = group;
-  MS_LOG(INFO) << "MPI group of " << group_name << " is created.";
   return true;
 }
 }  // namespace cpu
+
+using MPICollectiveCommLib = mindspore::device::cpu::MPICollectiveCommLib;
+CollectiveCommunicationLib *communication_lib_instance() { return &MPICollectiveCommLib::GetInstance(); }
 }  // namespace device
 }  // namespace mindspore

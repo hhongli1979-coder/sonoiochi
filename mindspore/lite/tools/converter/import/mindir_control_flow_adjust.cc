@@ -18,7 +18,8 @@
 #include <memory>
 #include <set>
 #include <algorithm>
-#include "tools/converter/ops/ops_def.h"
+#include "ops/make_tuple.h"
+#include "ops/return.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quant_param_holder.h"
 #include "src/common/log_adapter.h"
@@ -108,8 +109,7 @@ int MindIRControlFlowAdjust::ModifyFgToCallAfterFg(const FuncGraphPtr &fg, const
 }
 
 FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
-                                                        const std::vector<AnfNodePtr> &one_of_inline_fg_output,
-                                                        const string &switch_node_name) {
+                                                        const std::vector<AnfNodePtr> &one_of_inline_fg_output) {
   MS_CHECK_TRUE_MSG(fg != nullptr, nullptr, "fg is nullptr.");
   // create after partial node to call
   auto after_fg = std::make_shared<FuncGraph>();
@@ -117,20 +117,21 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
   auto manager = fg->manager();
   MS_CHECK_TRUE_MSG(manager != nullptr, nullptr, "manager is nullptr.");
   manager->AddFuncGraph(after_fg);
-  after_fg->set_attr("graph_name", MakeValue(switch_node_name + "_after_fg"));
+  std::string after_fg_name = "after_fg";
+  after_fg->set_attr("graph_name", MakeValue(after_fg_name));
   after_fg->set_manager(fg->manager());
 
   int i = 0;
   for (auto &iter : one_of_inline_fg_output) {
     auto new_parameter = after_fg->add_parameter();
     MS_CHECK_TRUE_MSG(new_parameter != nullptr, nullptr, "new_parameter is nullptr.");
-    new_parameter->set_name(switch_node_name + ":" + std::to_string(i++));
+    new_parameter->set_name(after_fg_name + ":" + std::to_string(i++));
     new_parameter->set_abstract(iter->abstract());
   }
 
   if (after_fg->get_inputs().size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs = after_fg->get_inputs();
-    auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return nullptr;
@@ -141,7 +142,7 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
     auto make_tuple_cnode = after_fg->NewCNode(make_tuple_inputs);
     MS_CHECK_TRUE_MSG(make_tuple_cnode != nullptr, nullptr, "Failed to create C node.");
     make_tuple_cnode->set_fullname_with_scope("return tuple");
-    auto return_prim_ptr = std::make_shared<lite::Return>();
+    auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new Return failed";
       return nullptr;
@@ -154,7 +155,7 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
     cnode->set_fullname_with_scope("Return");
     after_fg->set_return(cnode);
   } else {
-    auto return_prim_ptr = std::make_shared<lite::Return>();
+    auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new Return failed";
       return nullptr;
@@ -170,25 +171,8 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
   return after_fg;
 }
 
-CNodePtr MindIRControlFlowAdjust::GetMainFgSwitchNode(const FuncGraphPtr &fg) {
-  MS_CHECK_TRUE_MSG(fg != nullptr, nullptr, "fg is nullptr.");
-  auto node_list = TopoSort(fg->get_return());
-  for (auto &node : node_list) {
-    if (IsSwitch(node)) {
-      return node->cast<CNodePtr>();
-    }
-  }
-  return nullptr;
-}
-
 int MindIRControlFlowAdjust::AddAfterFgForInlinedFg(const std::set<FuncGraphPtr> &all_func_graphs,
                                                     const FuncGraphPtr &main_fg) {
-  auto switch_cnode = GetMainFgSwitchNode(main_fg);
-  if (switch_cnode == nullptr) {
-    MS_LOG(DEBUG) << "not a control flow model.";
-    return RET_OK;
-  }
-
   // get all inline fg
   std::vector<FuncGraphPtr> all_inline_fgs{};
   for (auto &graph : all_func_graphs) {
@@ -199,11 +183,12 @@ int MindIRControlFlowAdjust::AddAfterFgForInlinedFg(const std::set<FuncGraphPtr>
   }
 
   // checkout all inline fg
-  if (all_inline_fgs.empty()) {
-    MS_LOG(ERROR) << "graph is not right.";
-    return RET_ERROR;
+  MS_CHECK_TRUE_MSG(!all_inline_fgs.empty(), RET_ERROR, "graph is not right.");
+  // only one graph no need insert partial call.
+  if (all_inline_fgs.size() == 1) {
+    MS_LOG(DEBUG) << "no need add after fg.";
+    return RET_OK;
   }
-
   auto first_fg_output = GetFgOutput(all_inline_fgs.front());
   auto inline_fg_output_size = first_fg_output.size();
   for (auto &graph : all_inline_fgs) {
@@ -217,7 +202,7 @@ int MindIRControlFlowAdjust::AddAfterFgForInlinedFg(const std::set<FuncGraphPtr>
     }
   }
 
-  auto after_fg = AddAfterFuncGraph(main_fg, first_fg_output, switch_cnode->fullname_with_scope());
+  auto after_fg = AddAfterFuncGraph(main_fg, first_fg_output);
   if (after_fg == nullptr) {
     MS_LOG(ERROR) << "AddAfterFuncGraph failed.";
     return RET_ERROR;

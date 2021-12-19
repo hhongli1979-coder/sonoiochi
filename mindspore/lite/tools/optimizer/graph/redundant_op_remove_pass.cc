@@ -20,7 +20,7 @@
 #include <utility>
 #include "include/errorcode.h"
 #include "tools/anf_exporter/fetch_content.h"
-#include "tools/converter/ops/ops_def.h"
+#include "ops/make_tuple.h"
 #include "ops/depend.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/op_utils.h"
@@ -120,7 +120,7 @@ int ProcessInputHaveDependency(const FuncGraphPtr &func_graph, const CNodePtr &c
   if (ProcessDependencyWithTwoNodes(func_graph, cnode, false) == lite::RET_OK) {
     return lite::RET_OK;
   }
-  auto make_tuple_prim = NewValueNode(std::make_shared<lite::MakeTuple>());
+  auto make_tuple_prim = NewValueNode(std::make_shared<ops::MakeTuple>());
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   MS_ASSERT(manager != nullptr);
@@ -270,13 +270,13 @@ int RemoveRedundantOpPass::GetConstDataFromInputNode(const CNodePtr &cnode, lite
   auto padding_node = cnode->input(kInputIndexTwo);
   MS_ASSERT(padding_node != nullptr);
   if (utils::isa<Parameter>(padding_node)) {
-    auto status = lite::FetchDataFromParameterNode(cnode, 2, converter::kFmkTypeMs, false, data_info);
+    auto status = lite::FetchDataFromParameterNode(cnode, 2, converter::kFmkTypeMs, false, data_info, true);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "fetch data from parameter node failed.";
       return lite::RET_ERROR;
     }
   } else if (utils::isa<ValueNode>(padding_node)) {
-    auto status = lite::FetchDataFromValueNode(cnode, 2, converter::kFmkTypeMs, false, data_info);
+    auto status = lite::FetchDataFromValueNode(cnode, 2, converter::kFmkTypeMs, false, data_info, true);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "fetch data from value node failed.";
       return lite::RET_ERROR;

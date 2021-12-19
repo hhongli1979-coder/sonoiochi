@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,11 @@
  */
 
 #include "pipeline/jit/parse/data_converter.h"
-#include <unordered_map>
 #include <utility>
 #include <string>
 #include <memory>
 #include <vector>
+#include "utils/hash_map.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "frontend/operator/ops.h"
@@ -38,6 +38,8 @@ using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
+using CSRTensor = mindspore::tensor::CSRTensor;
+using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -340,8 +342,8 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
     FuncGraphPtr bprop_graph =
       enable_bprop_debug ? ConvertToBpropCut(obj) : ConvertToFuncGraph(obj, PYTHON_MOD_GET_BPROP_METHOD);
     if (bprop_graph != nullptr) {
-      (void)func_graph->transforms().insert(std::make_pair(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph)));
-      (void)bprop_graph->transforms().insert(std::make_pair("primal", FuncGraphTransform(func_graph)));
+      (void)func_graph->transforms().emplace(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph));
+      (void)bprop_graph->transforms().emplace("primal", FuncGraphTransform(func_graph));
       func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
     }
   }
@@ -382,7 +384,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   // Start RESOLVE_TYPE_INVALID...
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("ENV_SUPPORT_FALLBACK");
+  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
   static const auto use_fallback = (support_fallback != "0");
   if (use_fallback) {
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
@@ -486,6 +488,7 @@ std::vector<DataConverterPtr> GetDataConverters() {
     // Convert data by python object type.
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
+    std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
@@ -522,7 +525,7 @@ std::vector<DataConverterPtr> GetDataConverters() {
 bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
   // Check parameter valid
   if (data == nullptr) {
-    MS_LOG(ERROR) << "Data is null pointer";
+    MS_LOG(ERROR) << "The value pointer should not be null.";
     return false;
   }
   ValuePtr converted = nullptr;
@@ -551,7 +554,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   ValuePtr value = nullptr;
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
   if (is_cache && value != nullptr && value->isa<FuncGraph>()) {
-    MS_LOG(DEBUG) << "Get the cache data, obj = " << obj_id;
+    MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_id;
     func_graph = value->cast<FuncGraphPtr>();
     if (!func_graph->dropped()) {
       return func_graph;
@@ -567,7 +570,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   data_converter::MakeProperNameToFuncGraph(func_graph, obj_id);
   data_converter::CacheObjectValue(obj_id, func_graph);
   if (!obj_key.empty()) {
-    MS_LOG(DEBUG) << "Add graph:" << obj_key << ", func_graph:" << func_graph->ToString();
+    MS_LOG(DEBUG) << "Add graph: " << obj_key << ", func_graph: " << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
 
@@ -575,17 +578,17 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 }
 
 namespace data_converter {
-static std::unordered_map<std::string, ValuePtr> object_map_;
+static mindspore::HashMap<std::string, ValuePtr> object_map_;
 
-static std::unordered_map<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
+static mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
-  MS_LOG(DEBUG) << "Set func graph size:" << object_graphs_map_.size();
+  MS_LOG(DEBUG) << "Set func graph size: " << object_graphs_map_.size();
 }
 
-const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
-  MS_LOG(DEBUG) << "Obj size:" << object_graphs_map_.size();
+const mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
+  MS_LOG(DEBUG) << "Obj graphs size: " << object_graphs_map_.size();
   return object_graphs_map_;
 }
 
@@ -603,7 +606,7 @@ std::vector<std::string> GetObjKey(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::tuple obj_tuple = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_KEY, obj);
   if (obj_tuple.size() != 2) {
-    MS_LOG(EXCEPTION) << "Get_obj_key must return 2 elements";
+    MS_LOG(EXCEPTION) << "The function of \'get_obj_key()\' must return 2 elements";
   }
   return {py::cast<std::string>(obj_tuple[0]), py::cast<std::string>(obj_tuple[1])};
 }
@@ -616,10 +619,10 @@ ResolveTypeDef GetObjType(const py::object &obj) {
       ResolveTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_TYPE, obj).cast<int32_t>());
     return obj_type;
   } catch (const py::error_already_set &ex) {
-    MS_LOG(ERROR) << "Meet a exception from Python when get the type of `" << py::str(obj) << "`.\n" << ex.what();
+    MS_LOG(ERROR) << "Meet a exception from Python when get the type of \'" << py::str(obj) << "\'.\n" << ex.what();
     std::rethrow_exception(std::current_exception());
   } catch (const py::type_error &ex) {
-    MS_LOG(ERROR) << "Meet a exception when get the type of `" << py::str(obj) << "`.\n" << ex.what();
+    MS_LOG(ERROR) << "Meet a exception when get the type of \'" << py::str(obj) << "\'.\n" << ex.what();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -635,8 +638,8 @@ ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
 // Check the object is Cell Instance.
 bool IsCellInstance(const py::object &obj) {
   auto class_type = GetClassInstanceType(obj);
-  bool isCell = (class_type == CLASS_INSTANCE_TYPE_CELL);
-  return isCell;
+  bool is_cell = (class_type == CLASS_INSTANCE_TYPE_CELL);
+  return is_cell;
 }
 
 // Create the python class instance.
@@ -687,7 +690,7 @@ void ClearObjectCache() {
 }
 }  // namespace data_converter
 
-static std::unordered_map<std::string, ClassPtr> g_dataClassToClass = {};
+static mindspore::HashMap<std::string, ClassPtr> g_dataClassToClass = {};
 
 // Parse dataclass to mindspore Class type
 ClassPtr ParseDataClass(const py::object &cls_obj) {
@@ -709,7 +712,7 @@ ClassPtr ParseDataClass(const py::object &cls_obj) {
     attributes.push_back(std::make_pair(py::cast<std::string>(item.first), type_value));
   }
 
-  std::unordered_map<std::string, ValuePtr> methods_map;
+  mindspore::HashMap<std::string, ValuePtr> methods_map;
   py::dict methods = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_DATACLASS_METHODS, cls_obj);
   for (auto &item : methods) {
     auto fun_name = item.first.cast<std::string>();

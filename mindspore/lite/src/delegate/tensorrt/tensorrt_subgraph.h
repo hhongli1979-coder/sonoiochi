@@ -17,17 +17,24 @@
 #define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_
 #include <utility>
 #include <set>
+#include <map>
 #include <string>
 #include <vector>
 #include <memory>
 #include "include/api/kernel.h"
 #include "src/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 
 namespace mindspore::lite {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+struct CacheTensorInfo {
+  std::vector<mindspore::MSTensor> network_input_tensor_;
+  bool front_op_can_cache_;
+};
+
 class TensorRTSubGraph : public kernel::Kernel {
  public:
   TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<mindspore::MSTensor> &inputs,
@@ -46,7 +53,7 @@ class TensorRTSubGraph : public kernel::Kernel {
       schema::PrimitiveType_ScaleFusion,  schema::PrimitiveType_MulFusion,    schema::PrimitiveType_Minimum,
       schema::PrimitiveType_StridedSlice, schema::PrimitiveType_PadFusion,    schema::PrimitiveType_FullConnection,
       schema::PrimitiveType_Cast,         schema::PrimitiveType_ExpandDims,   schema::PrimitiveType_Resize,
-      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd};
+      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd,      schema::PrimitiveType_LSTM};
     if (!support_resize) {
       input_batchsize_index_ = -1;
       input_hw_index_ = -1;
@@ -66,12 +73,14 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int BuildTensorRTGraph();
 
-  int Init();
+  int Init(cudaStream_t stream);
+
+  void SetCacheManager(const std::shared_ptr<cache::EmbeddingCacheManager> &cache_mgr) { cache_mgr_ = cache_mgr; }
 
  private:
   int BuildEngine();
 
-  int SetDeviceConfig();
+  int SetDeviceConfig(cudaStream_t stream);
 
   bool SupportFP16();
 
@@ -80,6 +89,14 @@ class TensorRTSubGraph : public kernel::Kernel {
   ITensorHelper FindTensorRTInputs(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
 
   int MarkOutputs();
+
+  bool IsCached(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
+
+  void FindCacheTensorInfo(TensorRTOp *cur_op, mindspore::MSTensor device_cache_tensor);
+
+  bool CanOpCache(TensorRTOp *cur_op);
+
+  int HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
 
   std::vector<TensorRTOp *> all_ops_{};
   // subgraph input nodes.
@@ -99,6 +116,9 @@ class TensorRTSubGraph : public kernel::Kernel {
   std::vector<std::string> trt_in_tensor_name_;
   std::vector<std::string> trt_out_tensor_name_;
 
+  std::vector<mindspore::MSTensor> cache_const_inputs_;
+  std::map<std::string, CacheTensorInfo> network_cache_tensor_info_;
+
   nvinfer1::INetworkDefinition *network_{nullptr};
   nvinfer1::IBuilderConfig *config_{nullptr};
   nvinfer1::ICudaEngine *engine_{nullptr};
@@ -109,6 +129,10 @@ class TensorRTSubGraph : public kernel::Kernel {
   int input_batchsize_index_{0};
   int output_batchsize_index_{0};
   int input_hw_index_{0};
+
+  std::map<std::string, std::vector<mindspore::MSTensor>> model_input_to_cache_tensors_;
+
+  std::shared_ptr<cache::EmbeddingCacheManager> cache_mgr_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_

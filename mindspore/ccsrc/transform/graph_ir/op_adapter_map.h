@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_MAP_H_
 
 #include <string>
-#include <unordered_map>
+#include "utils/hash_map.h"
 #include "transform/graph_ir/op_adapter_desc.h"
 
 namespace mindspore {
@@ -113,6 +113,7 @@ constexpr const char kNameSigmoidCrossEntropyWithLogitsGrad[] = "SigmoidCrossEnt
 constexpr const char kNameSigmoidCrossEntropyWithLogitsV2[] = "BCEWithLogitsLoss";
 constexpr const char kNameScatterNdD[] = "ScatterNd";
 constexpr const char kNamePadD[] = "Pad";
+constexpr const char kNamePadV1[] = "PadV1";
 constexpr const char kNameMirrorPad[] = "MirrorPad";
 constexpr const char kNameMirrorPadGrad[] = "MirrorPadGrad";
 constexpr const char kNameGatherNd[] = "GatherNd";
@@ -234,6 +235,9 @@ constexpr const char kNamePrelu[] = "PReLU";
 constexpr const char kNamePreluGrad[] = "PReLUGrad";
 constexpr const char kNameSigmoid[] = "Sigmoid";
 constexpr const char kNameSigmoidGrad[] = "SigmoidGrad";
+constexpr const char kNameHSwish[] = "HSwish";
+constexpr const char kNameHSwishGrad[] = "HSwishGrad";
+constexpr const char kNameHSigmoid[] = "HSigmoid";
 constexpr const char kNameL2Normalize[] = "L2Normalize";
 constexpr const char kNameL2NormalizeGrad[] = "L2NormalizeGrad";
 constexpr const char kNameSoftmax[] = "Softmax";
@@ -342,10 +346,10 @@ constexpr const char kNameFillV1[] = "FillV1";
 
 class OpAdapterMap {
  public:
-  static std::unordered_map<std::string, OpAdapterDescPtr> &get();
+  static mindspore::HashMap<std::string, OpAdapterDescPtr> &get();
 
  private:
-  static std::unordered_map<std::string, OpAdapterDescPtr> adpt_map_;
+  static mindspore::HashMap<std::string, OpAdapterDescPtr> adpt_map_;
 };
 }  // namespace transform
 }  // namespace mindspore

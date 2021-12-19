@@ -70,6 +70,7 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     for (size_t i = 0; i < tensorrt_in_tensors_.size(); i++) {
       if (tensorrt_in_tensors_[i].format_ == out_format) {
         trt_input_tensors[i] = tensorrt_in_tensors_[i].trt_tensor_;
+        MS_LOG(DEBUG) << "concate input " << GetTensorFormat(trt_input_tensors[i], out_format);
       } else {
         nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(network, *tensorrt_in_tensors_[i].trt_tensor_);
         if (transpose_layer == nullptr) {
@@ -77,14 +78,15 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
           return RET_ERROR;
         }
         trt_input_tensors[i] = transpose_layer->getOutput(0);
+        MS_LOG(DEBUG) << "concate input " << GetTensorFormat(trt_input_tensors[i], Format::NHWC);
       }
     }
   } else {
     for (size_t i = 0; i < tensorrt_in_tensors_.size(); i++) {
       trt_input_tensors[i] = tensorrt_in_tensors_[i].trt_tensor_;
+      MS_LOG(DEBUG) << "concate input " << GetTensorFormat(trt_input_tensors[i], tensorrt_in_tensors_[i].format_);
     }
   }
-
   int axis = RET_INVALID_OP_ATTR;
   axis = concate_op->axis();
   if (axis == -1) {
@@ -108,7 +110,9 @@ int ConcateTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   concate_layer->setName(op_name_.c_str());
   concate_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{concate_layer->getOutput(0), out_format});
+  bool same_format = SameDims(trt_input_tensors[0]->getDimensions(), in_tensors_[0].Shape()) &&
+                     SameDims(concate_layer->getOutput(0)->getDimensions(), out_tensors_[0].Shape());
+  this->AddInnerOutTensors(ITensorHelper{concate_layer->getOutput(0), out_format, same_format});
   return RET_OK;
 }
 }  // namespace mindspore::lite

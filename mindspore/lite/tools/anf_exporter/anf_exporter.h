@@ -36,13 +36,6 @@
 using mindspore::ops::PrimitiveC;
 
 namespace mindspore::lite {
-
-constexpr const int kMainGraphIndex = 0;
-constexpr const int kFirstDataIndex = 1;
-constexpr const int kSecondDataIndex = 2;
-constexpr const int kPrimIndex = 0;
-constexpr const int kSwitchFalseIndex = 3;
-
 class AnfExporter {
  public:
   AnfExporter() = default;
@@ -88,7 +81,9 @@ class AnfExporter {
 
  private:
   void SetNonTailCall(const CNodePtr &cnode, schema::CNodeT *node);
-  int SetTailCall(const CNodePtr &return_cnode);
+  int SetTailCallForReturn(const CNodePtr &return_cnode);
+  // To deal witch case which call node has not output.
+  int SetTailCallForNonOutput();
 
  private:
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.

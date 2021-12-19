@@ -23,11 +23,11 @@
 #include <string>
 #include <map>
 #include <set>
-#include <unordered_map>
 #include <memory>
 #include <utility>
 #include <tuple>
 
+#include "utils/hash_map.h"
 #include "ir/meta_func_graph.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "utils/log_adapter.h"
@@ -63,8 +63,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   CNodePtr ForceToWhileCond(const AnfNodePtr &cond);
   void Jump(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &args);
   AnfNodePtr SearchReplaceNode(const std::string &var, const ParameterPtr &phi);
-  void ConditionalJump(AnfNodePtr condNode, const FunctionBlockPtr &trueBlock, const FunctionBlockPtr &falseBlock,
-                       bool unroll_loop = true);
+  void ConditionalJump(AnfNodePtr cond_node, const AnfNodePtr &true_block_call, const AnfNodePtr &false_block_call);
+  void ConditionalJump(AnfNodePtr cond_node, const FunctionBlockPtr &true_block, const FunctionBlockPtr &false_block);
   // Create cnode for the assign statement like self.target = source.
   void SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &source);
   void AddGlobalVar(const std::string &var_name) { (void)global_vars_.insert(var_name); }
@@ -74,10 +74,12 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   AnfNodePtr MakeResolveSymbol(const std::string &value);
   AnfNodePtr MakeResolveOperation(const std::string &value);
   AnfNodePtr MakeResolve(const std::shared_ptr<NameSpace> &name_space, const std::shared_ptr<Symbol> &resolve_symbol);
+  AnfNodePtr GetResolveNode(const py::tuple &namespace_info);
   AnfNodePtr HandleNamespaceInfo(const py::tuple &namespace_info);
+  AnfNodePtr HandleBuiltinNamespaceInfo(const py::tuple &namespace_info);
   AnfNodePtr MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
                            const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node);
-  const std::unordered_map<ParameterPtr, AnfNodePtr> &removable_phis() const { return removable_phis_; }
+  const mindspore::HashMap<ParameterPtr, AnfNodePtr> &removable_phis() const { return removable_phis_; }
   void FindIsolatedNodes();
   void AddIsolatedNode(const AnfNodePtr &target);
   void AttachIsolatedNodesBeforeReturn();
@@ -100,10 +102,6 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     return {local_py_params_keys_, local_py_params_values_};
   }
   void AddLocalPyParam(const std::string &name, const AnfNodePtr &node) {
-    // Ignore the FuncGraph node.
-    if (IsValueNode<FuncGraph>(node) || IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
-      return;
-    }
     MS_LOG(DEBUG) << "Add '" << name << "', " << node->DebugString();
     local_py_params_keys_.emplace_back(NewValueNode(name));
     local_py_params_values_.emplace_back(node);
@@ -153,19 +151,19 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   std::map<FunctionBlock *, CNodePtr> jumps_;
 
   // Keep all removable phis which will be removed in one pass.
-  std::unordered_map<ParameterPtr, AnfNodePtr> removable_phis_;
+  mindspore::HashMap<ParameterPtr, AnfNodePtr> removable_phis_;
 
   // Keep the map for the resolve node to the removable phi node.
   // For the case that ReadVariable returns a phi node although this phi node
   // generated in the prev block is identified as removable. The other blocks
   // should find this phi node.
-  std::unordered_map<AnfNodePtr, ParameterPtr> resolve_to_removable_phis_;
+  mindspore::HashMap<AnfNodePtr, ParameterPtr> resolve_to_removable_phis_;
 
   // Hold declared global variables in function
   std::set<std::string> global_vars_;
 
   // Keep new made resolve symbol for the variable not found in vars_.
-  std::unordered_map<std::string, AnfNodePtr> var_to_resolve_;
+  mindspore::HashMap<std::string, AnfNodePtr> var_to_resolve_;
 
   // Collect all python symbols in the block.
   // We treat both global symbols and local symbols declared previously as global symbols.
