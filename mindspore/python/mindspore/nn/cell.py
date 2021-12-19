@@ -25,6 +25,7 @@ from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.context import ParallelMode
+from mindpsore.ops.primitive import constexpr
 from .. import context
 from .._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from .._checkparam import Validator
@@ -916,6 +917,11 @@ class Cell(Cell_):
                             f"but got type {type(child_cell)}.")
         self._cells[child_name] = child_cell
 
+    @constexpr
+    def raise_not_implement_construct_method_error(self):
+        raise NotImplementedError(f"The '{self.__class__}' does not override the method 'construct', "
+                                  f"will call the super class(Cell) 'construct'.")
+
     def construct(self, *inputs, **kwargs):
         """
         Defines the computation to be performed. This method must be overridden by all subclasses.
@@ -923,6 +929,7 @@ class Cell(Cell_):
         Returns:
             Tensor, returns the computed result.
         """
+        self.raise_not_implement_construct_method_error()
         return None
 
     def remove_redundant_parameters(self):
@@ -1710,6 +1717,10 @@ class GraphCell(Cell):
         params_dict = update_func_graph_hyper_params(self.graph, params_init)
         for name, param in params_dict.items():
             self._params[name] = param
+
+    def raise_not_implement_construct_method_error(self):
+        raise NotImplementedError(f"The '{self.__class__}' does not override the method 'construct', "
+                                  f"will call the super class(Cell) 'construct'.")
 
     def construct(self, *inputs):
         return self.graph(*inputs)
