@@ -20,7 +20,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "nnacl/op_base.h"
-#include "ops/mat_mul.h"
+#include "ops/fusion/mat_mul_fusion.h"
 #include "ops/op_utils.h"
 
 namespace mindspore {
@@ -78,7 +78,7 @@ bool TransposeMatMulFusion::Run(const FuncGraphPtr &func_graph) {
     if (!CheckInputTransposeNode(cnode, indices_need_fuse, sizeof(bool) * DIMENSION_2D)) {
       continue;
     }
-    auto matmul_prim = GetValueNode<std::shared_ptr<mindspore::ops::MatMul>>(cnode->input(0));
+    auto matmul_prim = GetValueNode<std::shared_ptr<mindspore::ops::MatMulFusion>>(cnode->input(0));
     MS_ASSERT(matmul_prim != nullptr);
     auto manager = func_graph->manager();
     MS_ASSERT(manager != nullptr);
