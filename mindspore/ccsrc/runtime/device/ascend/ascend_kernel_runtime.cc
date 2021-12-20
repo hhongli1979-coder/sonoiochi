@@ -57,6 +57,7 @@ using mindspore::dataset::TdtHandle;
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
+#include "runtime/device/pynative_profiling.h"
 
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingUtils;
@@ -233,6 +234,7 @@ void AscendKernelRuntime::ReportProfilingData() {
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize start";
+  PynativeProfiling::GetInstance().DumpOpCostTime();
 #ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->debugger_enabled()) {
     debugger_->SetTrainingDone(true);
@@ -246,7 +248,6 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     return;
   }
   SetCurrentContext();
-  ReportProfilingData();
   // release ge runtime
   ClearGraphModelMap();
 
@@ -280,6 +281,14 @@ void AscendKernelRuntime::PreInit() {
 }
 
 bool AscendKernelRuntime::Init() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto profiling_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+  if (execution_mode == kPynativeMode && profiling_flag) {
+    pynative_profiling_flag_ = true;
+  }
+
   if (initialized_) {
     SetCurrentContext();
     return true;
@@ -978,5 +987,11 @@ std::string AscendKernelRuntime::GetRealPath(const std::string &path) {
     return "";
   }
   return std::string(real_path_mem);
+}
+
+std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceTimeEvent() const {
+  auto ascend_time_event = std::make_shared<AscendTimeEvent>();
+  MS_EXCEPTION_IF_NULL(ascend_time_event);
+  return ascend_time_event;
 }
 }  // namespace mindspore::device::ascend

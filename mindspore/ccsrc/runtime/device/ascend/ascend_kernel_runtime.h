@@ -70,6 +70,8 @@ class AscendKernelRuntime : public KernelRuntime {
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
 
+  std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() const override;
+
  private:
   bool InitDevice();
   bool ResetDevice(uint32_t device_id);

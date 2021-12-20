@@ -49,7 +49,8 @@ class ProfilingManager {
   inline bool IsProfiling() const {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    return context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+    return context->get_param<bool>(MS_CTX_ENABLE_PROFILING) &&
+           context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   }
   Status PluginInit() const;
   void PluginUnInit() const;

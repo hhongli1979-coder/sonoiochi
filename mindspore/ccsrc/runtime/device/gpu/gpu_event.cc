@@ -43,4 +43,17 @@ void GpuEvent::RecordEvent() {
 }
 
 bool GpuEvent::NeedWait() { return need_wait_; }
+
+void GpuEvent::SyncEvent() {
+  MS_EXCEPTION_IF_NULL(event_);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventSynchronize(event_), "cudaEventSynchronize failed");
+}
+
+void GpuEvent::ElapsedTime(float *cost_time, DeviceEvent *other) {
+  MS_EXCEPTION_IF_NULL(event_);
+  auto gpu_event = dynamic_cast<GpuEvent *>(other);
+  MS_EXCEPTION_IF_NULL(gpu_event);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventElapsedTime(cost_time, event_, gpu_event->event_),
+                                     "cudaEventElapsedTime failed");
+}
 }  // namespace mindspore::device::gpu
