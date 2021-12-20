@@ -202,6 +202,9 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
     tensor = kernel_graph->GetInternalOutputTensor(node, index);
     if (tensor == nullptr) {
       size_t type_size = GetTypeByte(TypeIdToType(device_type_id));
+      if (type_size == 0) {
+        MS_LOG(EXCEPTION) << "Invalid type_size " << type_size;
+      }
       size_t tensor_size = std::accumulate(temp_shape.begin(), temp_shape.end(), type_size, std::multiplies<size_t>());
       if (tensor_size < address->size_) {
         temp_shape.clear();
