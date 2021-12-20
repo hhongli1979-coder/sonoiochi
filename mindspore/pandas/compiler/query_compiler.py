@@ -278,6 +278,14 @@ class QueryCompiler:
             result = getattr(pandas_groupbyframe, groupby_method_name)(**kwargs)
         else:
             result = groupby_attr(pandas_groupbyframe, **kwargs)
+
+        if groupby_method_name == 'resample':
+            # By default pandas does not return a grouper for resample op
+            # And expects a further reduction operation such as sum()
+            return result
+
+        if isinstance(result, pandas.Series):
+            return mpd.Series(result)
         return mpd.DataFrame(result)
 
     @classmethod

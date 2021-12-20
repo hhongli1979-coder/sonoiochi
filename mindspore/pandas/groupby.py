@@ -58,7 +58,7 @@ class DataFrameGroupBy(object):
                 # using the default pandas implementation
                 self._index_grouped_cache = self._backend_frame.to_pandas().groupby(self._by).groups
             else:
-                error("{} type of by is not implemented yet.".format(type(self._by)))
+                raise NotImplementedError("{} type of by is not implemented yet.".format(type(self._by)))
         return self._index_grouped_cache
 
     @property
@@ -277,8 +277,7 @@ class DataFrameGroupBy(object):
         return qc.groupby_default_to_pandas(self, 'take', **kwargs)
 
     def tshift(self, **kwargs):
-        print("Deprecated function in Pandas API since version 1.1.0. Using shift instead.")
-        return qc.groupby_default_to_pandas(self, 'shift', **kwargs)
+        return qc.groupby_default_to_pandas(self, 'tshift', **kwargs)
 
     def var(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'var', **kwargs)
