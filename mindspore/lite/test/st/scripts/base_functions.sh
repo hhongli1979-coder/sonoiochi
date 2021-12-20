@@ -234,7 +234,10 @@ function Run_Benchmark() {
         else
           run_result="$6_$7_${mode}: ${model_file##*/} failed"; echo ${run_result} >> $5
           if [[ $9 != "ON" ]]; then
-              return 1
+              # return 1
+              echo "*******************************************************************$6_$7_${mode}: ${model_file##*/} failed"
+          else
+              echo "###################################################################$6_$7_${mode}: ${model_file##*/} pass"
           fi
         fi
       fi
@@ -260,7 +263,10 @@ function Run_Benchmark() {
         else
             run_result="$6_$7_${mode}_loop: ${model_file##*/} failed"; echo ${run_result} >> $5
             if [[ $9 != "ON" ]]; then
-                return 1
+                # return 1
+                echo "*******************************************************************$6_$7_${mode}_loop: ${model_file##*/} failed"
+            else
+                echo "###################################################################$6_$7_${mode}_loop: ${model_file##*/} pass"
             fi
         fi
       fi
