@@ -21,14 +21,12 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-Convolution1x1CPUKernel::~Convolution1x1CPUKernel() { 
-  FreeTmpBuffer(); 
-
+Convolution1x1CPUKernel::~Convolution1x1CPUKernel() {
+  FreeTmpBuffer();
   if (matmul_param_ != nullptr) {
     delete matmul_param_;
     matmul_param_ = nullptr;
   }
-  return;
 }
 
 void Convolution1x1CPUKernel::FreeTmpBuffer() {

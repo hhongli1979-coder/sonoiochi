@@ -889,8 +889,9 @@ int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradient
       if (current_gradient->tensor_name() == gradient->tensor_name()) {
         found = true;
         if (current_gradient->Size() == gradient->Size()) {
-          std::copy(static_cast<char *>(gradient->data()), static_cast<char *>(gradient->data()) + gradient->Size(),
-                    static_cast<char *>(current_gradient->MutableData()));
+          std::copy(static_cast<uint8_t *>(gradient->data()),
+                    static_cast<uint8_t *>(gradient->data()) + gradient->Size(),
+                    static_cast<uint8_t *>(current_gradient->MutableData()));
         } else {
           MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " has wrong size " << gradient->Size()
                         << " instead of " << current_gradient->Size();
