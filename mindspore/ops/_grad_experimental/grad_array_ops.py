@@ -15,12 +15,15 @@
 
 """array_ops"""
 
+import numpy as np
+from mindspore import Tensor
 from ...common import dtype as mstype
 from .._grad.grad_math_ops import binop_grad_common
 from .._grad.grad_base import bprop_getters
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .. import functional as F
 from .. import operations as P
+from .._utils.utils import is_shape_unknown
 
 
 @bprop_getters.register(P.MaskedFill)
@@ -165,10 +168,12 @@ def get_bprop_matrix_diag_v3(self):
     matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
 
     def bprop(x, k, num_rows, num_cols, padding_value, out, dout):
-        return (matrix_diag_part_v3(dout, k, 0), zeros_like(k), zeros_like(num_rows), zeros_like(num_cols),
-                zeros_like(padding_value))
+
+        return (matrix_diag_part_v3(dout, k, zeros_like(padding_value)), zeros_like(k), zeros_like(num_rows),
+                zeros_like(num_cols), zeros_like(padding_value))
 
     return bprop
+
 
 @bprop_getters.register(P.MatrixDiagPartV3)
 def get_bprop_matrix_diag_part_v3(self):
@@ -178,14 +183,18 @@ def get_bprop_matrix_diag_part_v3(self):
     matrix_set_diag_v3 = P.MatrixSetDiagV3(align=align)
 
     def bprop(x, k, padding_value, out, dout):
-        shape_this = x.get_shape()[-2:]
-        if shape_this.is_fully_defined():
-            result = (matrix_diag_v3(dout, k, shape_this[0], shape_this[1], 0), zeros_like(k),
-                      zeros_like(padding_value))
+        shape_this = P.Shape()(x)[-2:]
+        if not is_shape_unknown(shape_this):
+            row = shape_this[0]
+            col = shape_this[1]
+            result = (matrix_diag_v3(dout, k, Tensor(np.array([row]).astype(np.int32), dtype=mstype.int32),
+                                     Tensor(np.array([col]).astype(np.int32), dtype=mstype.int32),
+                                     zeros_like(padding_value)), zeros_like(k), zeros_like(padding_value))
         else:
             result = (matrix_set_diag_v3(zeros_like(x), dout, k), zeros_like(k), zeros_like(padding_value))
         return result
     return bprop
+
 
 @bprop_getters.register(P.MatrixSetDiagV3)
 def get_bprop_matrix_set_diag_v3(self):
@@ -193,22 +202,21 @@ def get_bprop_matrix_set_diag_v3(self):
     align = self.align
     matrix_diag_part_v3 = P.MatrixDiagPartV3(align=align)
     matrix_set_diag_v3 = P.MatrixSetDiagV3(align=align)
-    get_sha = P.Shape()
     resha = P.Reshape()
     zeros = P.Zeros()
     minimum = P.Minimum()
     concat = P.Concat()
 
     def bprop(x, diagonal, k, out, dout):
-        diagonal_cal = matrix_diag_part_v3(dout, k, 0)
+        diagonal_cal = matrix_diag_part_v3(dout, k, zeros((1,), dout.dtype))
 
         diagonal_shape = P.Shape()(diagonal)
-        if not diagonal_shape.is_fully_defined():
+        if is_shape_unknown(diagonal_shape):
             shape_dout = P.Shape()(dout)
             pre_shape = shape_dout[:-2]
             back_shape = shape_dout[-2:]
 
-            site_dia = resha(k, [-1])
+            site_dia = resha(k, (-1))
             index_min = -1 * site_dia[0]
             index_max = site_dia[-1]
             col = 0
