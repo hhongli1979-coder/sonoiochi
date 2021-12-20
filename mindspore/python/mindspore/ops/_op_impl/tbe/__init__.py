@@ -124,6 +124,7 @@ from .softmax_cross_entropy_with_logits_ds import _softmax_cross_entropy_with_lo
 from .sigmoid_cross_entropy_with_logits import _sigmoid_cross_entropy_with_logits_tbe
 from .sigmoid_cross_entropy_with_logits_ds import _sigmoid_cross_entropy_with_logits_ds_tbe
 from .sigmoid_cross_entropy_with_logits_grad import _sigmoid_cross_entropy_with_logits_grad_tbe
+from .sparse_apply_adadelta import _sparse_apply_adadelta_tbe
 from .tensor_add import _tensor_add_tbe
 from .tensor_add_ds import _tensor_add_ds_tbe
 from .trans_data import _trans_data_tbe
@@ -141,6 +142,7 @@ from .scatter_nd_add import _scatter_nd_add_tbe
 from .scatter_nd_add_ds import _scatter_nd_add_ds_tbe
 from .scatter_nd_sub import _scatter_nd_sub_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
+from .scatter_non_aliasing_add_ds import _scatter_non_aliasing_add_ds_tbe
 from .reduce_mean import _reduce_mean_tbe
 from .tile import _tile_tbe
 from .tile_ds import _tile_ds_tbe
@@ -272,6 +274,7 @@ from .lamb_next_mv import _lamb_next_mv_tbe
 from .lamb_next_mv_with_decay import _lamb_next_mv_with_decay_tbe
 from .lamb_update_with_lr import _lamb_update_with_lr_tbe
 from .rsqrt import _rsqrt_tbe
+from .rsqrt_ds import _rsqrt_ds_tbe
 from .sigmoid import _sigmoid_tbe
 from .sigmoid_ds import _sigmoid_ds_tbe
 from .sigmoid_grad import _sigmoid_grad_tbe

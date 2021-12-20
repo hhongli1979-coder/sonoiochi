@@ -60,7 +60,6 @@
 #endif
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
 #include "utils/config_manager.h"
-#include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #ifdef ENABLE_TDTQUE
 #include "minddata/dataset/engine/tdt/tdt_handle.h"
@@ -241,17 +240,6 @@ void AsyncDataDumpUninit() {
     }
   }
 }
-
-void AscendKernelRuntime::ReportProfilingData() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (ProfilingManager::GetInstance().IsProfilingStart() &&
-      context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    // Save Profiling Framework data
-    OpNameTaskStreamReporter reporter(device_id_, "nonsink", stream_id_task_id_op_name_map_);
-    reporter.ReportData();
-  }
-}
 #endif
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
@@ -269,9 +257,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     return;
   }
   SetCurrentContext();
-#ifndef ENABLE_SECURITY
-  ReportProfilingData();
-#endif
+
   // release ge runtime
   ClearGraphModelMap();
 
@@ -775,6 +761,22 @@ void AscendKernelRuntime::SetKernelModStream(const std::vector<CNodePtr> &kernel
                        [](const std::pair<void *, size_t> &item) { return item.second; });
 }
 
+void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &graph,
+                                                  std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) {
+  auto input_nodes = graph.input_nodes();
+  for (auto &node : input_nodes) {
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(node, graph);
+    for (auto &knode : input_nodes) {
+      if (knode == node) break;
+      if (!AnfAlgo::IsTupleOutput(front_node) && front_node != nullptr &&
+          front_node == AnfAlgo::FetchFrontNodeByBackendNode(knode, graph)) {
+        shadow_backend_node_map->emplace(node, knode);
+        break;
+      }
+    }
+  }
+}
+
 DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::KernelGraph &graph,
                                                                const AnfNodePtr &node) {
   auto front_node = graph.GetFrontNodeByInternalParameter(node);
@@ -789,9 +791,13 @@ DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::Ke
     if (graph_output.first == nullptr) {
       continue;
     }
+    if (!AnfAlgo::OutputAddrExist(graph_output.first, 0)) {
+      return nullptr;
+    }
     auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, 0);
     MS_EXCEPTION_IF_NULL(output_device_address);
-    if (output_device_address->DeviceType() == DeviceAddressType::kAscend) {
+    if (output_device_address->GetPtr() != nullptr &&
+        output_device_address->DeviceType() == DeviceAddressType::kAscend) {
       return output_device_address;
     }
   }
