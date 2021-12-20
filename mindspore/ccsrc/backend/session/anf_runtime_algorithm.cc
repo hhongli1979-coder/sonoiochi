@@ -202,6 +202,14 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   if (AnfUtils::IsRealCNodeKernel(node)) {
     outputs_num = AnfAlgo::GetOutputTensorNum(node);
   }
+
+  // If the node is a call, the outputs num should get from the abstract.
+  if (AnfAlgo::IsCallNode(node)) {
+    auto abstract = node->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    outputs_num = AnfAlgo::GetOutputNumByAbstract(abstract);
+  }
+
   // The output may be the tuple of node, so need visit all the outputs of node.
   for (size_t i = 0; i < outputs_num; ++i) {
     // Maybe this scene: tupleGetItem + depend + makeTuple, can be done correctly in VisitKernelWithReturnType.
@@ -214,13 +222,6 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
     if (IsOneOfPrimitiveCNode(output_with_index.first, expand_prims)) {
       auto output_vector = GetAllOutputWithIndexInner(output_with_index.first);
       (void)std::copy(output_vector.begin(), output_vector.end(), std::back_inserter(ret));
-      continue;
-    }
-
-    // Fetch outputs by control nodes.
-    if (AnfAlgo::IsCallNode(node)) {
-      const auto &control_node_output = AnfAlgo::GetAllOutputByCallNode(output_with_index);
-      (void)std::copy(control_node_output.begin(), control_node_output.end(), std::back_inserter(ret));
       continue;
     }
 
@@ -371,15 +372,26 @@ std::vector<AnfNodePtr> AnfRuntimeAlgorithm::GetAllOutput(const AnfNodePtr &node
 
 size_t AnfRuntimeAlgorithm::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
   MS_EXCEPTION_IF_NULL(node_abstract);
+  size_t result = 0;
+  if (node_abstract->isa<abstract::AbstractCSRTensor>()) {
+    auto csr_tensor_abstract = node_abstract->cast<abstract::AbstractCSRTensorPtr>();
+    MS_EXCEPTION_IF_NULL(csr_tensor_abstract);
+    result += GetOutputNumByAbstract(csr_tensor_abstract->indptr());
+    result += GetOutputNumByAbstract(csr_tensor_abstract->indices());
+    result += GetOutputNumByAbstract(csr_tensor_abstract->values());
+    result += GetOutputNumByAbstract(csr_tensor_abstract->dense_shape());
+    return result;
+  }
+
   if (!node_abstract->isa<abstract::AbstractTuple>()) {
     return 1;
   }
 
-  size_t result = 0;
   auto tuple_abstract = node_abstract->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
   const auto &sub_abstracts = tuple_abstract->elements();
   for (const auto &sub_abstract : sub_abstracts) {
+    MS_EXCEPTION_IF_NULL(sub_abstract);
     result += GetOutputNumByAbstract(sub_abstract);
   }
   return result;
@@ -396,7 +408,7 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputByCallNode(const K
   auto tuple_abstract = node_abstract->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
   const auto &sub_abstracts = tuple_abstract->elements();
-  if (sub_abstracts.size() <= output_with_index.second) {
+  if (GetOutputNumByAbstract(tuple_abstract) <= output_with_index.second) {
     MS_LOG(EXCEPTION) << "Invalid index:" << output_with_index.second
                       << "for node:" << output_with_index.first->DebugString();
   }
@@ -405,9 +417,11 @@ std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputByCallNode(const K
   // to count the number of outputs before the target in order to accurately obtain its number.
   size_t pre_output_num = 0;
   for (size_t i = 0; i < output_with_index.second; ++i) {
+    MS_EXCEPTION_IF_NULL(sub_abstracts[i]);
     pre_output_num += GetOutputNumByAbstract(sub_abstracts[i]);
   }
 
+  MS_EXCEPTION_IF_NULL(sub_abstracts[output_with_index.second]);
   size_t output_num = GetOutputNumByAbstract(sub_abstracts[output_with_index.second]);
   std::vector<KernelWithIndex> results;
   for (size_t i = 0; i < output_num; ++i) {
@@ -737,12 +751,33 @@ KernelWithIndex AnfRuntimeAlgorithm::GetPrevNodeOutput(const AnfNodePtr &anf_nod
   if (!anf_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << anf_node->DebugString() << "anf_node is not CNode." << trace::DumpSourceLines(anf_node);
   }
-  if (CheckPrimitiveType(anf_node, prim::kPrimTupleGetItem)) {
-    return VisitKernelWithReturnType(anf_node, 0, skip_nop_node);
+  auto kernel_info = anf_node->kernel_info();
+  if (kernel_info) {
+    auto runtime_cache = kernel_info->runtime_cache();
+    MS_EXCEPTION_IF_NULL(runtime_cache);
+    if (runtime_cache->is_valid()) {
+      auto output = runtime_cache->get_prev_node_output(input_idx);
+      if (output.first != nullptr) {
+        return output;
+      }
+    }
   }
-  auto input_node = AnfAlgo::GetInputNode(anf_node->cast<CNodePtr>(), input_idx);
-  MS_EXCEPTION_IF_NULL(input_node);
-  return VisitKernelWithReturnType(input_node, 0, skip_nop_node);
+  KernelWithIndex res;
+  if (CheckPrimitiveType(anf_node, prim::kPrimTupleGetItem)) {
+    res = VisitKernelWithReturnType(anf_node, 0, skip_nop_node);
+  } else {
+    auto input_node = AnfAlgo::GetInputNode(anf_node->cast<CNodePtr>(), input_idx);
+    MS_EXCEPTION_IF_NULL(input_node);
+    res = VisitKernelWithReturnType(input_node, 0, skip_nop_node);
+  }
+  if (kernel_info) {
+    auto runtime_cache = kernel_info->runtime_cache();
+    MS_EXCEPTION_IF_NULL(runtime_cache);
+    if (runtime_cache->is_valid()) {
+      runtime_cache->set_prev_node_output(input_idx, res);
+    }
+  }
+  return res;
 }
 
 std::string AnfRuntimeAlgorithm::GetPrevNodeOutputFormat(const AnfNodePtr &anf_node, size_t input_idx) {
@@ -1090,7 +1125,7 @@ void AnfRuntimeAlgorithm::SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t 
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->SetWorkspaceAddr(addr, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set adr" << output_idx << " fail。"
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail。"
                       << " trace: " << trace::DumpSourceLines(node);
   }
 }
@@ -2112,6 +2147,21 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetOutputRealDeviceShapeIfExist(const A
   return device_shape;
 }
 
+AnfNodePtr AnfRuntimeAlgorithm::FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph) {
+  MS_EXCEPTION_IF_NULL(backend_node);
+  auto front_node_with_index = graph.GetFrontNodeByInternalParameter(backend_node);
+  if (front_node_with_index.first != nullptr) {
+    return front_node_with_index.first;
+  }
+
+  auto front_node = graph.GetFrontAnfByBackendAnf(backend_node);
+  // PyNative forward graph does not has front node, using backend node instead.
+  if (front_node == nullptr) {
+    front_node = backend_node;
+  }
+  return front_node;
+}
+
 void AnfRuntimeAlgorithm::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels,
                                              std::set<AnfNodePtr> *visited) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -2192,9 +2242,9 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
   for (size_t i = 0; i < input_size; ++i) {
     auto input_with_index = AnfAlgo::GetPrevNodeOutput(node, i);
     auto real_input = input_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_input);
     auto cnode_input = node->input(i + 1);
     MS_EXCEPTION_IF_NULL(cnode_input);
-    MS_EXCEPTION_IF_NULL(real_input);
     if (depend_tensors != nullptr) {
       auto iter_tensor = depend_tensors->find(i);
       if (iter_tensor != depend_tensors->end()) {
@@ -2214,26 +2264,30 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
         }
       }
     }
-    if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
-      auto base_shape = real_input->Shape();
-      if (!base_shape->isa<abstract::TupleShape>()) {
-        MS_LOG(EXCEPTION) << "Node:" << node->DebugString()
-                          << " input is a tuple_get_item but real input node shape is not a TupleShape. trace: "
-                          << trace::DumpSourceLines(real_input);
-      }
-      auto abs = real_input->abstract()->cast<abstract::AbstractTuplePtr>();
-      MS_EXCEPTION_IF_NULL(abs);
-      auto tuple_get_item_indexk = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
-      auto abs_i = abs->elements()[tuple_get_item_indexk];
-      (void)args_spec_list.emplace_back(abs_i);
-    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-      (void)args_spec_list.emplace_back(cnode_input->abstract());
-    } else {
-      (void)args_spec_list.emplace_back(real_input->abstract());
-    }
+    AddArgList(&args_spec_list, cnode_input, real_input, i);
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   node->set_abstract(eval_result);
+}
+
+void AnfRuntimeAlgorithm::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
+                                     const AnfNodePtr &real_input, size_t index) {
+  if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
+    auto base_shape = real_input->Shape();
+    if (!base_shape->isa<abstract::TupleShape>()) {
+      MS_LOG(EXCEPTION) << "Node input is a tuple_get_item but real input node shape is not a TupleShape. trace: "
+                        << trace::DumpSourceLines(real_input);
+    }
+    auto abs = real_input->abstract()->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto tuple_get_item_indexk = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
+    auto abs_i = abs->elements()[tuple_get_item_indexk];
+    (void)args_spec_list->emplace_back(abs_i);
+  } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
+    (void)args_spec_list->emplace_back(cnode_input->abstract());
+  } else {
+    (void)args_spec_list->emplace_back(real_input->abstract());
+  }
 }
 
 void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph) {
@@ -2492,6 +2546,33 @@ void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
     }
   }
   graph->set_ref_out_in_map(new_ref_map);
+}
+
+int64_t AnfRuntimeAlgorithm::GetAttrGroups(const AnfNodePtr &node, const size_t index) {
+  if (node == nullptr) {
+    return 1;
+  }
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
+      auto node_name = AnfAlgo::GetCNodeName(cnode);
+      if (node_name == kAllReduceOpName || node_name == kBroadcastOpName) {
+        // if index not exists in fracz_group_idx, return default value 1
+        auto fz_group_idx = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
+        int64_t out_index = SizeToLong(index);
+        auto fz_iter = std::find(std::begin(fz_group_idx), std::end(fz_group_idx), out_index);
+        if (fz_iter == std::end(fz_group_idx)) {
+          return 1;
+        }
+      }
+      return AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFracZGroup);
+    }
+  } else if (node->isa<Parameter>()) {
+    auto param = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+    return param->fracz_group();
+  }
+  return 1;
 }
 }  // namespace session
 }  // namespace mindspore

@@ -439,7 +439,8 @@ void Debugger::DumpGPU(const KernelGraphPtr &kernel_graph) const {
   E2eDump::DumpRunIter(kernel_graph, rank_id);
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
-    (void)E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
+    (void)E2eDump::DumpParametersData(kernel_graph.get(), rank_id, debugger_.get());
+    (void)E2eDump::DumpConstantData(kernel_graph.get(), rank_id, debugger_.get());
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }
@@ -481,15 +482,6 @@ void Debugger::PostExecuteGraphDebugger() {
   if (device_target_ == kCPUDevice) {
     DumpJsonParser::GetInstance().UpdateDumpIter();
     return;
-  }
-  for (const auto &graph_ptr : debugger_->GetGraphPtrList()) {
-    if (device_target_ == kAscendDevice) {
-      debugger_->SetGraphPtr(graph_ptr);
-      // load output for Ascend
-      debugger_->LoadGraphOutputs();
-      // load parameters for Ascend
-      debugger_->LoadParametersAndConst();
-    }
   }
   // LoadParametersAndConst for all the graphs that have been run in the current step
   if (debugger_ && device_target_ == kGPUDevice) {
@@ -542,7 +534,7 @@ void Debugger::PostExecute() {
       if (debug_services_ != nullptr) {
         debug_services_->ResetLoadedTensors();
       } else {
-        MS_LOG(ERROR) << "debug_services_ is nullptr";
+        MS_LOG(DEBUG) << "debug_services_ is nullptr";
       }
     }
   }

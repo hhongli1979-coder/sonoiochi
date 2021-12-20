@@ -18,6 +18,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     fashion_mnist_op.cc
     flickr_op.cc
     image_folder_op.cc
+    iwslt_op.cc
     io_block.cc
     kmnist_op.cc
     lj_speech_op.cc
@@ -30,11 +31,13 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     qmnist_op.cc
     random_data_op.cc
     sbu_op.cc
+    sogou_news_op.cc
     speech_commands_op.cc
     stl10_op.cc
     tedlium_op.cc
     text_file_op.cc
     usps_op.cc
+    yahoo_answers_op.cc
     yelp_review_op.cc
     yes_no_op.cc
     )

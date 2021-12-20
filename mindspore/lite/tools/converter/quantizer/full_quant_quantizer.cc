@@ -28,7 +28,7 @@
 #include <vector>
 #include <algorithm>
 #include "ops/fusion/full_connection.h"
-#include "tools/converter/ops/ops_def.h"
+#include "ops/tuple_get_item.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/quantize_util.h"
@@ -177,8 +177,8 @@ int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const
   }
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
   auto status =
-    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
-                                weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
+    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max_, weight_q_min_,
+                                bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -197,8 +197,8 @@ int FullQuantQuantizer::DoValueNodeWeightQuant(const ValueNodePtr &weight, const
   }
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
   auto status =
-    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, q_max_, q_min_, bit_num_,
-                                weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
+    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max_, weight_q_min_,
+                                bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -462,7 +462,7 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
 
     auto op_type = primitive->name();
     MS_LOG(DEBUG) << "OpName: " << op_name;
-    if (op_type == lite::kNameTupleGetItem) {
+    if (op_type == mindspore::ops::kNameTupleGetItem) {
       constexpr int tuple_get_item_input_size = 3;
       MS_CHECK_TRUE_MSG(cnode->size() == tuple_get_item_input_size, RET_ERROR, "cnode->size() != 3");
       auto index_node = cnode->input(THIRD_INPUT);
@@ -528,9 +528,9 @@ int FullQuantQuantizer::UpdateDivergeInterval() {
 }
 
 void FullQuantQuantizer::InitCpuConfig() {
-  quant_data_type_ = kNumberTypeInt8;
+  activation_quant_data_type_ = kNumberTypeInt8;
   activation_target_data_type_ = kNumberTypeInt8;
-  weight_target_data_type_ = kNumberTypeInt8;
+  weight_data_type_ = kNumberTypeInt8;
   activation_symmetry_ = false;
   weight_symmetry_ = true;
   support_int8_ops_ = {
@@ -538,10 +538,6 @@ void FullQuantQuantizer::InitCpuConfig() {
     prim::kPrimConv2DFusion,
     prim::kPrimFullConnection,
     prim::kPrimMatMul,
-    prim::kPrimMaxPoolFusion,
-    prim::kPrimAvgPoolFusion,
-    prim::kPrimConv2dTransposeFusion,
-    prim::kPrimLayerNormFusion,
     // Memory
     prim::kPrimReshape,
     prim::kPrimTranspose,
@@ -554,28 +550,21 @@ void FullQuantQuantizer::InitCpuConfig() {
     prim::kPrimGather,
     prim::kPrimReduceFusion,
     prim::kPrimAffine,
-    // Arithmetic
-    prim::kPrimAddFusion,
-    prim::kPrimActivation,
-    prim::kPrimMulFusion,
-    prim::kPrimDivFusion,
-    prim::kPrimSqrt,
-    prim::kPrimPowFusion,
-    prim::kPrimEltwise,
   };
   skip_check_dtype_ops_ = {prim::kPrimTupleGetItem, prim::kPrimShape};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion, prim::kPrimMatMul,
                       prim::kPrimFullConnection, prim::kPrimLayerNormFusion};
   support_activation_ = {
-    RELU, RELU6, HSWISH, SIGMOID, LEAKY_RELU, TANH,
+    RELU, RELU6, HSWISH, SIGMOID, TANH,
+    // LEAKY_RELU must be symmetric.
   };
 }
 
 void FullQuantQuantizer::InitKirinConfig() {
   // `kTypeUnknown` represents the original data type
-  quant_data_type_ = kNumberTypeInt8;
+  activation_quant_data_type_ = kNumberTypeUInt8;
   activation_target_data_type_ = kTypeUnknown;
-  weight_target_data_type_ = kNumberTypeInt8;
+  weight_data_type_ = kNumberTypeInt8;
   activation_symmetry_ = false;
   weight_symmetry_ = true;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
@@ -584,14 +573,21 @@ void FullQuantQuantizer::InitKirinConfig() {
 }
 
 void FullQuantQuantizer::InitQMinMax() {
-  if (this->quant_data_type_ == kNumberTypeInt8) {
-    q_max_ = QuantMax(this->bit_num_, false);        // 127
-    q_min_ = QuantMin(this->bit_num_, false, true);  // -127
-  } else if (quant_data_type_ == kNumberTypeUInt8) {
-    q_max_ = QuantMax(this->bit_num_, true);         // 255
-    q_min_ = QuantMin(this->bit_num_, true, false);  // 0
-  } else {
-    MS_LOG(ERROR) << "unsupported quant value type: " << quant_data_type_;
+  MS_ASSERT(activation_quant_data_type_ == kNumberTypeInt8 || activation_quant_data_type_ == kNumberTypeUInt8);
+  if (activation_quant_data_type_ == kNumberTypeInt8) {
+    activation_q_min_ = QuantMin(this->bit_num_, false, activation_symmetry_);  // -128
+    activation_q_max_ = QuantMax(this->bit_num_, false);                        // 127
+  } else if (activation_quant_data_type_ == kNumberTypeUInt8) {
+    activation_q_min_ = QuantMin(this->bit_num_, true, false);  // 0
+    activation_q_max_ = QuantMax(this->bit_num_, true);         // 255
+  }
+  MS_ASSERT(weight_data_type_ == kNumberTypeInt8 || weight_data_type_ == kNumberTypeUInt8);
+  if (weight_data_type_ == kNumberTypeInt8) {
+    weight_q_min_ = QuantMin(this->bit_num_, false, weight_symmetry_);  // -127
+    weight_q_max_ = QuantMax(this->bit_num_, false);                    // 127
+  } else if (activation_quant_data_type_ == kNumberTypeUInt8) {
+    weight_q_min_ = QuantMin(this->bit_num_, true, false);  // 0
+    weight_q_max_ = QuantMax(this->bit_num_, true);         // 255
   }
 }
 
@@ -651,9 +647,9 @@ int FullQuantQuantizer::PreProcess(const FuncGraphPtr &func_graph) {
       break;
   }
   InitQMinMax();
-  calibrator_ =
-    std::make_unique<Calibrator>(this->bit_num_, q_max_, q_min_, this->flags_.fullQuantParam.activation_quant_method,
-                                 this->flags_.dataPreProcessParam, activation_symmetry_);
+  calibrator_ = std::make_unique<Calibrator>(this->bit_num_, activation_q_max_, activation_q_min_,
+                                             this->flags_.fullQuantParam.activation_quant_method,
+                                             this->flags_.dataPreProcessParam, activation_symmetry_);
   MSLITE_CHECK_PTR(calibrator_);
   auto ret = MarkQuantNode(func_graph);
   if (ret != RET_OK) {
@@ -1086,7 +1082,7 @@ KernelCallBack FullQuantQuantizer::GetBeforeCallBack(bool int8_op) {
         quant_param_t.scale = quant_params[0].scale;
         quant_param_t.zeroPoint = quant_params[0].zeroPoint;
         for (auto float_data : fp32_op_input) {
-          auto quant_data = QuantizeData<int8_t>(float_data, &quant_param_t, q_max_, q_min_);
+          auto quant_data = QuantizeData<int8_t>(float_data, &quant_param_t, activation_q_max_, activation_q_min_);
           quant_datas.push_back(quant_data);
         }
 

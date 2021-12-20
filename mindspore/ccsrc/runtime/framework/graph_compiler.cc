@@ -195,6 +195,7 @@ void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const 
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
       auto device_address = device_context->CreateDeviceAddress(nullptr, address_size, output_format, output_type);
+      device_address->set_host_shape(trans::GetRuntimePaddingShape(kernel, i));
       if (is_gradient_out) {
         device_address->set_from_persistent_mem(true);
       }
@@ -344,7 +345,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   MS_EXCEPTION_IF_NULL(segment);
   auto nodes = segment->nodes_;
   // Generate kernel graph.
-  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs);
+  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, true, device_context);
   MS_EXCEPTION_IF_NULL(graph);
   SetGraphDependency(graph, segment);
 
@@ -415,6 +416,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_EXCEPTION_IF_NULL(session_);
+    session_->InitAllBucket(graph, device_context);
     return graph->graph_id();
   }
 
@@ -477,6 +480,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   (void)mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, kernels);
 #endif
 
+  device_context->EnableRuntimeCache(graph);
   session_->DumpGraph(graph);
   return graph->graph_id();
 }

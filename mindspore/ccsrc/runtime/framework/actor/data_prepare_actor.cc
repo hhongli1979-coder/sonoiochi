@@ -142,6 +142,9 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
   } else if (value->isa<Int64Imm>()) {
     type = kNumberTypeInt64;
     (reinterpret_cast<int64_t *>(host_addr.get()))[0] = GetValue<int64_t>(value);
+  } else if (value->isa<Int32Imm>()) {
+    type = kNumberTypeInt32;
+    (reinterpret_cast<int32_t *>(host_addr.get()))[0] = GetValue<int32_t>(value);
   } else {
     MS_LOG(EXCEPTION) << "Invalid value:" << value->ToString();
   }
@@ -624,6 +627,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
           std::string error_info = "Sync data error.";
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
         }
+        host_tensor_address = device_tensor;
       } else {
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
         host_tensor_address->SetNodeIndex(backend_node, 0);

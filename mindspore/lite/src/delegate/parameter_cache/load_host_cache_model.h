@@ -19,13 +19,11 @@
 
 #include <map>
 #include <string>
-#include "src/delegate/parameter_cache/lfu_cache.h"
-#include "ps/ps_cache/ps_cache_basic.h"
 #include "include/api/status.h"
 #include "include/api/data_type.h"
 #include "include/api/types.h"
-#include "src/lite_model.h"
 #include "include/api/kernel.h"
+#include "src/lite_model.h"
 
 namespace mindspore {
 namespace cache {

@@ -19,6 +19,8 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         fashion_mnist_node.cc
         flickr_node.cc
         image_folder_node.cc
+        iwslt2016_node.cc
+        iwslt2017_node.cc
         kmnist_node.cc
         lj_speech_node.cc
         manifest_node.cc
@@ -30,6 +32,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         qmnist_node.cc
         random_node.cc
         sbu_node.cc
+        sogou_news_node.cc
         speech_commands_node.cc
         stl10_node.cc
         tedlium_node.cc
@@ -37,6 +40,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         tf_record_node.cc
         usps_node.cc
         voc_node.cc
+        yahoo_answers_node.cc
         yelp_review_node.cc
         yes_no_node.cc
         )

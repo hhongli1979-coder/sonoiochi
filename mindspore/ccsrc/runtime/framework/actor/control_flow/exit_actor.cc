@@ -43,6 +43,9 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (data_iter != output_branch_data_.end()) {
     for (auto &output_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(output_data.second);
+      if (output_data.first >= input_device_tensors_.size()) {
+        MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID();
+      }
       MS_EXCEPTION_IF_NULL(input_device_tensors_[output_data.first]);
       output_data.second->data_ = input_device_tensors_[output_data.first];
     }
@@ -134,14 +137,14 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   std::vector<DeviceTensor *> new_device_tensors;
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     auto input_device_tensor = input_device_tensors_[i];
-    MS_EXCEPTION_IF_NULL(input_device_tensor);
-    const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
-    MS_EXCEPTION_IF_NULL(node_with_index.first);
     if (!is_need_copy_device_tensors_[i]) {
       new_device_tensors.emplace_back(input_device_tensor);
       continue;
     }
 
+    MS_EXCEPTION_IF_NULL(input_device_tensor);
+    const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
     MS_EXCEPTION_IF_NULL(device_contexts_[i]);
     // Create the new device tensor to take over the input_device_tensors which are the outputs of kernel graphs.
     auto new_device_tensor = device_contexts_[i]->CreateDeviceAddress(

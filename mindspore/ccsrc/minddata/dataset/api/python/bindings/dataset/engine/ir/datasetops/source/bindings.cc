@@ -41,6 +41,8 @@
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
@@ -49,6 +51,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/yahoo_answers_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yelp_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yes_no_node.h"
 
@@ -61,6 +64,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/qmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/sogou_news_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
@@ -272,6 +276,33 @@ PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(IWSLT2016Node, 2, ([](const py::module *m) {
+                  (void)py::class_<IWSLT2016Node, DatasetNode, std::shared_ptr<IWSLT2016Node>>(
+                    *m, "IWSLT2016Node", "to create an IWSLT2016Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::vector<std::string> language_pair,
+                                     std::string valid_set, std::string test_set, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<IWSLT2016Node> iwslt2016 = std::make_shared<IWSLT2016Node>(
+                        dataset_dir, usage, language_pair, valid_set, test_set, num_samples, toShuffleMode(shuffle),
+                        num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(iwslt2016->ValidateParams());
+                      return iwslt2016;
+                    }));
+                }));
+
+PYBIND_REGISTER(IWSLT2017Node, 2, ([](const py::module *m) {
+                  (void)py::class_<IWSLT2017Node, DatasetNode, std::shared_ptr<IWSLT2017Node>>(
+                    *m, "IWSLT2017Node", "to create an IWSLT2017Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::vector<std::string> language_pair,
+                                     int64_t num_samples, int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<IWSLT2017Node> iwslt2017 =
+                        std::make_shared<IWSLT2017Node>(dataset_dir, usage, language_pair, num_samples,
+                                                        toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(iwslt2017->ValidateParams());
+                      return iwslt2017;
+                    }));
+                }));
+
 PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
                   (void)py::class_<KMnistNode, DatasetNode, std::shared_ptr<KMnistNode>>(*m, "KMnistNode",
                                                                                          "to create a KMnistNode")
@@ -416,6 +447,18 @@ PYBIND_REGISTER(SBUNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(SogouNewsNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SogouNewsNode, DatasetNode, std::shared_ptr<SogouNewsNode>>(
+                    *m, "SogouNewsNode", "to create a SogouNewsNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto sogou_news = std::make_shared<SogouNewsNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(sogou_news->ValidateParams());
+                      return sogou_news;
+                    }));
+                }));
+
 PYBIND_REGISTER(SpeechCommandsNode, 2, ([](const py::module *m) {
                   (void)py::class_<SpeechCommandsNode, DatasetNode, std::shared_ptr<SpeechCommandsNode>>(
                     *m, "SpeechCommandsNode", "to create a SpeechCommandsNode")
@@ -507,6 +550,18 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                                                   toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(voc->ValidateParams());
                       return voc;
+                    }));
+                }));
+
+PYBIND_REGISTER(YahooAnswersNode, 2, ([](const py::module *m) {
+                  (void)py::class_<YahooAnswersNode, DatasetNode, std::shared_ptr<YahooAnswersNode>>(
+                    *m, "YahooAnswersNode", "to create a YahooAnswersNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto yahoo_answers = std::make_shared<YahooAnswersNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(yahoo_answers->ValidateParams());
+                      return yahoo_answers;
                     }));
                 }));
 
