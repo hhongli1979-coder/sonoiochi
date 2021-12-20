@@ -2,6 +2,7 @@ import numpy as np
 import pandas
 import inspect
 from pandas._libs.lib import no_default, is_list_like
+from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
@@ -195,8 +196,7 @@ class DataFrame(object):
         if squeeze is not no_default:
             warnings.warn(
                 (
-                    "The `squeeze` parameter is deprecated and "
-                    "will be removed in a future version."
+                    "The `squeeze` parameter is deprecated in pandas 1.1.0."
                 ),
                 FutureWarning,
                 stacklevel=2,
@@ -208,9 +208,22 @@ class DataFrame(object):
             raise TypeError("You have to supply one of 'by' and 'level'")
 
         axis = self._get_axis_number(axis)
+        if hashable(by):
+            drop = by in self.columns
+            if axis == 0 and by in self.columns:
+                by_dataframe = self.backend_frame.get_columns(by)
+                by_names = by
+            else:
+                error("Current groupby doesn't support the single key not in the columns.")
+        elif isinstance(by, list):
+            ##implementing all by in the dataframe columns
+            if axis == 0 and all((hashable(b) and b in self.columns) for b in by):
+                by_dataframe = self.backend_frame.get_columns(by)
+                by_names = by
+            drop = True
+        else:
+            error("Current groupby doesn't support keys not in the columns.")
 
-        # error: Argument "squeeze" to "DataFrameGroupBy" has incompatible type
-        # "Union[bool, NoDefault]"; expected "bool"
         return DataFrameGroupBy(
             obj=self,
             by=by,
@@ -221,7 +234,10 @@ class DataFrame(object):
             group_keys=group_keys,
             squeeze=squeeze,
             observed=observed,
-            dropna=dropna
+            dropna=dropna,
+            by_names=by_names,
+            by_dataframe=by_dataframe,
+            drop=drop,
         )
 
     def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):

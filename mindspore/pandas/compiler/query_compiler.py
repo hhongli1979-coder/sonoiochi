@@ -53,8 +53,12 @@ class QueryCompiler:
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
-            frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
-        return mpd.DataFrame(backend_frame=frame)
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
+            result = mpd.Series(backend_frame=frame.squeeze())
+        else:
+            result = mpd.DataFrame(backend_frame=frame)
+        return result
 
     @classmethod
     def groupby_sum(cls, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
@@ -66,8 +70,12 @@ class QueryCompiler:
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
-            frame = input_dataframe.backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
-        return mpd.DataFrame(backend_frame=frame)
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
+            result = mpd.Series(backend_frame=frame.squeeze())
+        else:
+            result = mpd.DataFrame(backend_frame=frame)
+        return result
 
     @classmethod
     def fillna(cls, **kwargs):

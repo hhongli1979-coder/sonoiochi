@@ -1,3 +1,5 @@
+import pandas
+
 
 class Partition(object):
     def __init__(self, data, coord=None, num_rows=None, num_cols=None):
@@ -36,6 +38,8 @@ class Partition(object):
 
     @property
     def columns(self):
+        if isinstance(self.data, pandas.Series):
+            return None
         return self.data.columns
 
     def mask(self, row_indices, column_indices):
@@ -53,3 +57,11 @@ class Partition(object):
             new_num_cols = len(column_indices)
         output_partition = Partition(new_data, self.coord, new_num_rows, new_num_cols)
         return output_partition
+
+    def squeeze(self, axis=None):
+        if axis == None or axis == 1 and self.num_cols == 1:
+            return Partition(self.data.squeeze(axis=1), self.coord, self.num_rows, 1)
+        elif axis == None or axis == 0 and self.num_rows == 1:
+            return Partition(self.data.squeeze(axis=0), self.coord, self.num_cols, 1)
+        else:
+            return self.copy()

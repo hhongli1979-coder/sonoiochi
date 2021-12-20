@@ -248,3 +248,17 @@ def to_csv(parts, path_or_buf, **kwargs):
       processes[i].join()
 
     return None
+
+def fold(partitions, fold_func, axis=0):
+    output_partitions = axis_partition(partitions, axis, apply_func=fold_func)
+    return output_partitions
+
+def squeeze(partitions, axis):
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {executor.submit(part.squeeze, axis) : part for row_parts in partitions for part in row_parts}
+        for future in concurrent.futures.as_completed(future_parts):
+            input_part = future_parts[future]
+            output_part = future.result()
+            output_partitions[output_part.coord] = output_part
+    return output_partitions

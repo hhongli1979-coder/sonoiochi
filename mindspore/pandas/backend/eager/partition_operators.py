@@ -15,7 +15,6 @@ def map(partitions, map_func):
     )
     return output_partitions
 
-
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     if axis == 0:
@@ -36,7 +35,6 @@ def reduce(partitions, reduce_func, axis=0):
             output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
-
 
 def repartition(partitions, output_shape):
     input_shape = partitions.shape
@@ -65,14 +63,13 @@ def repartition(partitions, output_shape):
 
 def to_pandas(partitions):
     if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
-        output_df = pandas.concat([row_part[0].get() for row_part in partitions]) 
+        output_df = pandas.concat([row_part[0].get() for row_part in partitions])
     elif isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[0] == 1:
-        output_df = pandas.concat([col_part.get() for col_part in partitions[0]]) 
+        output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
     return output_df
-
 
 def axis_partition(partitions, axis):
     """Perform repartitioning along given axis.
@@ -102,7 +99,6 @@ def axis_partition(partitions, axis):
             output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
-
 
 def to_numpy(partitions):
     return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
@@ -204,7 +200,7 @@ def mask(partitions, rows_index, columns_index):
          )
     ## Since whole partitions could be dropped above, need to make sure coord index is correct now
     reset_coord(output_partitions)
-    
+
     return output_partitions
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
@@ -239,9 +235,15 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
         )
     return output_partitions
 
-
 def reset_coord(partitions):
     num_rows, num_cols = partitions.shape
     for r in range(num_rows):
         for c in range(num_cols):
             partitions[r][c].coord = (r,c)
+
+def squeeze(partitions, axis=None):
+    output_partitions = np.array([
+        [part.squeeze(axis) for part in row_partitions]
+        for row_partitions in partitions
+    ])
+    return output_partitions
