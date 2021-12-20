@@ -31,33 +31,31 @@ namespace mindspore {
 namespace ops {
 namespace {
 const int64_t MAX_LEN = 1000000;
+const size_t num2 = 2;
+const size_t num3 = 3;
+const size_t num4 = 4;
 abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
-const std::vector<AbstractBasePtr> &input_args) {
+                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-
   const int64_t check_num1 = 1;
   const int64_t check_num2 = 2;
-
-  //get shape and check rank
+  // get shape and check rank
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  auto row_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
-  auto col_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape];
+  auto row_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[num2]->BuildShape())[kShape];
+  auto col_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[num3]->BuildShape())[kShape];
   auto k_rank = SizeToLong(k_shape.size());
   auto row_rank = SizeToLong(row_shape.size());
   auto col_rank = SizeToLong(col_shape.size());
   CheckAndConvertUtils::CheckInteger("row_rank", row_rank, kEqual, check_num1, prim_name);
   CheckAndConvertUtils::CheckInteger("col_rank", col_rank, kEqual, check_num1, prim_name);
   CheckAndConvertUtils::CheckInRange<int64_t>("k_rank", k_rank, kIncludeBoth, {check_num1, check_num2}, prim_name);
-
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto rank = x_shape.size();
   CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, check_num1, prim_name);
-
   if (input_args[1]->isa<abstract::AbstractTensor>()) {
-    if(input_args[1]->BuildValue()->isa<tensor::Tensor>()){
-      //get k val
-      auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();
+    if (input_args[1]->BuildValue()->isa<tensor::Tensor>()) {
+      auto k = input_args[1]->cast<abstract::AbstractTensorPtr>();  // get k val
       MS_EXCEPTION_IF_NULL(k);
       auto k_value_ptr = k->BuildValue();
       MS_EXCEPTION_IF_NULL(k_value_ptr);
@@ -67,9 +65,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       size_t k_val_size = LongToSize(k_tensor->DataSize());
       CheckAndConvertUtils::CheckInRange<int64_t>("k_size", SizeToLong(k_val_size), kIncludeBoth,
                                                   {check_num1, check_num2}, prim_name);
-
-      //get row val
-      auto row = input_args[2]->cast<abstract::AbstractTensorPtr>();
+      auto row = input_args[num2]->cast<abstract::AbstractTensorPtr>();  // get row val
       MS_EXCEPTION_IF_NULL(row);
       auto row_value_ptr = row->BuildValue();
       MS_EXCEPTION_IF_NULL(row_value_ptr);
@@ -77,9 +73,7 @@ const std::vector<AbstractBasePtr> &input_args) {
       MS_EXCEPTION_IF_NULL(row_tensor);
       auto row_ptr = reinterpret_cast<int *>(row_tensor->data_c());
       int64_t row_val = static_cast<int64_t>(*row_ptr);
-
-      //get col val
-      auto col = input_args[3]->cast<abstract::AbstractTensorPtr>();
+      auto col = input_args[num3]->cast<abstract::AbstractTensorPtr>();  // get col val
       MS_EXCEPTION_IF_NULL(col);
       auto col_value_ptr = col->BuildValue();
       MS_EXCEPTION_IF_NULL(col_value_ptr);
@@ -87,70 +81,45 @@ const std::vector<AbstractBasePtr> &input_args) {
       MS_EXCEPTION_IF_NULL(col_tensor);
       auto col_ptr = reinterpret_cast<int *>(col_tensor->data_c());
       int64_t col_val = static_cast<int64_t>(*col_ptr);
-
-      //calculate out_shape
+      // calculate out_shape
       std::vector<int64_t> out_shape;
-      std::vector<int64_t> infer_shape_min;
-      std::vector<int64_t> infer_shape_max;
       int64_t max_diag_len = x_shape[rank - 1];
-      int64_t min_num_rows = max_diag_len;
-      int64_t min_num_cols = max_diag_len;
-      if(k_val_size == 1 || k_val[0] == k_val[1])
-      {
+      int64_t min_num_rows;
+      int64_t min_num_cols;
+      if (k_val_size == 1 || k_val[0] == k_val[1]) {
         min_num_rows = max_diag_len - std::min(k_val[0], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
-        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-1);
-        (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-1);
-        for (size_t i = 0; i < rank + 1; i++) {
-          infer_shape_min.push_back(0);
-        }
+        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end() - 1);
       } else {
-        if(!(k_val[0] <= k_val[1])){
-          MS_EXCEPTION(ValueError) << "For " << prim_name <<", k[0] must not be greater than k[1].";
-        }
+        if (!(k_val[0] <= k_val[1]))
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", k[0] must not be greater than k[1].";
         int64_t num_diags = k_val[1] - k_val[0] + 1;
         CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, check_num2, prim_name);
-        if(x_shape[rank - 2] != num_diags){
-          MS_EXCEPTION(ValueError) << "For " << prim_name <<", The input x_shape[-2] doesn't match with k value.";
-        }
+        if (x_shape[rank - num2] != num_diags)
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", The input x_shape[-2] doesn't match with k value.";
         min_num_rows = max_diag_len - std::min(k_val[1], 0);
         min_num_cols = max_diag_len + std::max(k_val[0], 0);
-        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end()-2);
-        (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end()-2);
-        for (size_t i = 0; i < rank; i++) {
-          infer_shape_min.push_back(0);
-        }
+        (void)out_shape.insert(out_shape.end(), x_shape.begin(), x_shape.end() - check_num2);
       }
-
-      if (row_val != -1 && row_val < min_num_rows) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name <<", The number of rows is too small.";
-      }
-      if (col_val != -1 && col_val < min_num_cols) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name <<", The number of columns is too small.";
-      }
-      // If both num_rows and num_cols are unknown, assume that output is square.
-      // Otherwise, use smallest possible values.
+      if (row_val != -1 && row_val < min_num_rows)
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", The number of rows is too small.";
+      if (col_val != -1 && col_val < min_num_cols)
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", The number of columns is too small.";
       if (row_val == -1 && col_val == -1) {
-	    row_val = std::max(min_num_rows, min_num_cols);
-	    col_val = row_val;
+        row_val = std::max(min_num_rows, min_num_cols);
+        col_val = row_val;
+      } else if (row_val == -1) {
+        row_val = min_num_rows;
+      } else if (col_val == -1) {
+        col_val = min_num_cols;
       }
-      else if (row_val == -1) {
-	    row_val = min_num_rows;
+      if (!(row_val == min_num_rows || col_val == min_num_cols)) {
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", The number of rows or columns is not consistent with "
+                                 << "the specified k and x(diagonal).";
       }
-      else if (col_val == -1) {
-	    col_val = min_num_cols;
-      }
-      if (row_val != min_num_rows && col_val != min_num_cols) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name <<", The number of rows or columns is not consistent with "
-		                            "the specified d_lower, d_upper, and x(diagonal).";
-      }
-
       out_shape.push_back(row_val);
       out_shape.push_back(col_val);
-      infer_shape_max.push_back(row_val);
-      infer_shape_max.push_back(col_val);
-      if(k_val_size == 1 || k_val[0] == k_val[1])
-      {
+      if (k_val_size == 1 || k_val[0] == k_val[1]) {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row_val, col_val}, prim_name);
       } else {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row_val, col_val}, prim_name);
@@ -158,6 +127,10 @@ const std::vector<AbstractBasePtr> &input_args) {
       }
       return std::make_shared<abstract::Shape>(out_shape);
     }
+    ShapeVector out_shape = {-2};
+    ShapeVector infer_shape_min = {0};
+    ShapeVector infer_shape_max = {MAX_LEN};
+    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }
   MS_EXCEPTION(TypeError) << "For " << prim_name << ", input k , num_rows and num_cols must be tensor.";
 }
@@ -168,9 +141,9 @@ TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<Abstra
 
   auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 2);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 3);
-  auto padding_value = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 4);
+  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, num2);
+  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, num3);
+  auto padding_value = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, num4);
 
   (void)abstract::CheckDtypeSame(prim_name, x, padding_value);
   auto x_type = input_args[0]->BuildType();
@@ -186,34 +159,30 @@ TypePtr MatrixDiagV3InferType(const PrimitivePtr &prim, const std::vector<Abstra
   CheckAndConvertUtils::CheckTensorTypeSame(k_type, valid_type, prim_name);
 
   std::map<std::string, TypePtr> row_type;
-  (void)row_type.emplace("row_type", input_args[2]->BuildType());
+  (void)row_type.emplace("row_type", input_args[num2]->BuildType());
   CheckAndConvertUtils::CheckTensorTypeSame(row_type, valid_type, prim_name);
 
   std::map<std::string, TypePtr> col_type;
-  (void)col_type.emplace("col_type", input_args[3]->BuildType());
+  (void)col_type.emplace("col_type", input_args[num3]->BuildType());
   CheckAndConvertUtils::CheckTensorTypeSame(col_type, valid_type, prim_name);
 
   return x_type;
 }
-
 }  // namespace
 
-
 AbstractBasePtr MatrixDiagV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args) {
+                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 5;
-  (void)CheckAndConvertUtils::CheckInteger("input size",
-  SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
-  for(const auto &item : input_args)
-  {
+  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num,
+                                           primitive->name());
+  for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
   auto infer_type = MatrixDiagV3InferType(primitive, input_args);
   auto infer_shape = MatrixDiagV3InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
-
-  }
-REGISTER_PRIMITIVE_EVAL_IMPL(MatrixDiagV3, prim::kPrimMatrixDiagV3,MatrixDiagV3Infer,nullptr,true);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(MatrixDiagV3, prim::kPrimMatrixDiagV3, MatrixDiagV3Infer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

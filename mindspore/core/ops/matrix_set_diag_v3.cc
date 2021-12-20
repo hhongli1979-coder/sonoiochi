@@ -74,7 +74,11 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
       if (k_val_size == 1 || k_val[0] == k_val[1]) {
         CheckAndConvertUtils::CheckInRange<int64_t>("k[0]", k_val[0], kIncludeNeither, {-row, col}, prim_name);
         if (SizeToLong(diagonal_rank) != rank - 1) {
-          MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal rank don't match input rank.";
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal rank size don't match with x rank size.";
+        }
+        for (int64_t i = 0; i < rank - check_num2; i++) {
+          if (diagonal_shape[i] != x_shape[i])
+            MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal shape value don't match with x shape value.";
         }
         max_diag_len = std::min(row + std::min(k_val[0], 0), col + std::min(-k_val[0], 0));
       } else {
@@ -84,7 +88,11 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
           MS_EXCEPTION(ValueError) << "For " << prim_name << ", k[0] must not be greater than k[1].";
         }
         if (SizeToLong(diagonal_rank) != rank) {
-          MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal rank don't match input x rank.";
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal rank size don't match with x rank size.";
+        }
+        for (int64_t i = 0; i < rank - check_num2; i++) {
+          if (diagonal_shape[i] != x_shape[i])
+            MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal shape value don't match with x shape value.";
         }
         max_diag_len = std::min(row + std::min(k_val[1], 0), col + std::min(-k_val[0], 0));
         int64_t in_row_diagonal = diagonal_shape[diagonal_rank - num2];
@@ -95,7 +103,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
         }
       }
       if (max_diag_len != last_shape_diagonal) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal.shape[:-1] is not equal to "
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", diagonal.shape[-1] is not equal to "
                                  << "the longest diagonal determined by k and input(x).";
       }
 
@@ -106,8 +114,8 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
     ShapeVector infer_shape_max;
     (void)infer_shape_max.insert(infer_shape_max.end(), x_shape.begin(), x_shape.end());
     for (int64_t i = 0; i < rank; i++) {
-        out_shape.push_back(-1);
-        infer_shape_min.push_back(0);
+      out_shape.push_back(-1);
+      infer_shape_min.push_back(0);
     }
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }

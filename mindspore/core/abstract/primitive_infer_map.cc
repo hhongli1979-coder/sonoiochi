@@ -36,6 +36,9 @@
 #include "utils/ms_context.h"
 #include "ops/tile.h"
 #include "ops/slice.h"
+#include "ops/matrix_diag_part_v3.h"
+#include "ops/matrix_diag_v3.h"
+#include "ops/matrix_set_diag_v3.h"
 #include "ops/grad/slice_grad.h"
 namespace mindspore {
 namespace abstract {
@@ -63,11 +66,16 @@ std::vector<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kDynamicReshape = prim::kPrimDynamicReshape->name();
-
+  static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
+  static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
+  static const auto &kMatrixSetDiagV3 = prim::kPrimMatrixSetDiagV3->name();
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeVec{2}},
                                                         {kUnsortedSegmentMin, ShapeVec{2}},
                                                         {kUnsortedSegmentMax, ShapeVec{2}},
+                                                        {kMatrixDiagV3, ShapeVec{1, 2, 3}},
+                                                        {kMatrixDiagPartV3, ShapeVec{1}},
+                                                        {kMatrixSetDiagV3, ShapeVec{2}},
                                                         {kGather, ShapeVec{2}},
                                                         {kGatherV2, ShapeVec{2}},
                                                         {kDynamicShape, ShapeVec{0}},
