@@ -1,4 +1,5 @@
 #include "Lenet.h"
+#include "mobilenetv2.h"
 #include "src/expression/export.h"
 #include "src/expression/import.h"
 
@@ -14,7 +15,7 @@ std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   return netTrain;
 }
 
-
+#if 0
 int main(int argc, char *argv[]) {
   /*
   std::unique_ptr<Net> net;
@@ -53,7 +54,7 @@ int main(int argc, char *argv[]) {
   }
   return 0;
 }
-
+#else
 int main(int argc, char *argv[]) {
   auto inputM = std::unique_ptr<Node>(NN::Input({16, 32, 32, 3}));
   auto labelM = std::unique_ptr<Node>(NN::Input({100}));
@@ -65,3 +66,4 @@ int main(int argc, char *argv[]) {
   mnv2->TrainNet(loss, optimizer, {input,label});
   mnv2->PrintDot();
 }
+#endif

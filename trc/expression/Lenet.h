@@ -8,7 +8,7 @@ using namespace mindspore::lite;
 class ConvRelu : public Net {
  public:
   ConvRelu(const ConvConfig &cfg) {
-    conv_ = NN::Conv(cfg);
+    conv_ = NN::Conv2D(cfg);
     relu_ = NN::Relu();
     REG(conv_);
     REG(relu_);
@@ -82,9 +82,9 @@ class Loop: public Net {
   Loop() : Net() {
   ConvConfig cfg;
   cfg.in_channel_=5;
-  loop_ = NN::Sequencial();
+  loop_ = NN::Sequential();
   for (int i=0; i< 3; i++) {
-   auto conv=NN::Conv(cfg);
+   auto conv=NN::Conv2D(cfg);
    auto relu=NN::Relu();
    loop_->Add(conv);
    loop_->Add(relu);

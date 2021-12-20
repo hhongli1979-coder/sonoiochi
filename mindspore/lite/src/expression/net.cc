@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/net.h"
+#include "src/expression/ops.h"
 #include "src/expression/export.h"
 
 namespace mindspore {
@@ -140,14 +141,10 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 }
 
 std::unique_ptr<Net> Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
-  auto net = new NetWithLoss(this,loss_fn);
+  auto net = new NetWithLoss(this, loss_fn);
   BuildGrad(optimizer);
   return std::unique_ptr<Net>(net);
 }
-
-
-
-
 
 Net::~Net() {
   for (auto &itr : ops_) delete itr;

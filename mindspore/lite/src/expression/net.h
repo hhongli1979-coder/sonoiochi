@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
 #include "src/expression/node.h"
 #include <stack>
-#include "src/expression/ops.h"
 #include "inner/model_generated.h"
 
 namespace mindspore {
@@ -56,10 +55,10 @@ class Net : public Node {
   
   mindspore::schema::MetaGraphT *MakeMs();
   schema::MetaGraph *meta_graph() { return meta_graph_; }
-  std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   virtual ~Net();
-
- private:
+  protected:
+  std::vector<EXPR *> add(const std::vector<EXPR *> &input);
+  private:
   std::vector<Node *> ops_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression

@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_
 
-#include "src/expression/node.h"
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
@@ -133,6 +132,7 @@ class AddM : public Node {
   }
 };
 
+
 class AdamM: public Node {
   public:
   AdamM(float lr) : lr_(lr) {
@@ -151,15 +151,24 @@ class DependM: public Node {
 
 
 namespace NN {
-Node *Conv(const ConvConfig &cfg);
+Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(int in, int out, bool has_bias = false);
 Node *Input(const std::vector<int> dims);
 Node *Add();
 Node *SoftmaxCrossEntropy();
-Node *Sequencial();
+Net *Sequential();
 Node *Adam(float lr);
 Node *Depend();
+
+// TODO
+Node *Softmax();
+Node *BatchNorm2D(int outp);
+Node *Sigmoid();
+Node *DropOut();
+Node *ReLU6();
+Node *ReduceMean(bool keep_dims);
+
 };  // namespace NN
 
 }  // namespace lite
