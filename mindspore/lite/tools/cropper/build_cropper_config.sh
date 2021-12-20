@@ -133,7 +133,9 @@ getCommonFile() {
     mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/tensor_c.h
     mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/errorcode.h
   )
-  all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}" "${runtime_files_h[@]}" "${others_files_h[@]}")
+  all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"
+               "${runtime_files_h[@]}" "${others_files_h[@]}" "${train_files_h[@]}"
+  )
 
   # concat regx
   REMOVE_LISTS_STR="${all_files_h[0]}"
