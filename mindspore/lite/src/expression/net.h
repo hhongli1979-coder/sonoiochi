@@ -42,7 +42,7 @@ class Net : public Node {
     return x;
   }
   void RenameOps(std::string name) override;
-  std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) { return nullptr; }
+  std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
   void PushOp(Node *n) { ops_.push_back(n); }
   void PushOutput(EXPR *e) { output_.push_back(e); }
@@ -69,6 +69,26 @@ class Net : public Node {
   ExportSession *session_;
   void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);
 };
+
+
+class NetWithLoss: public Net {
+  public:
+  NetWithLoss(Net *net, Node *loss): net_(net), loss_(loss) {
+    REG(net_);
+    REG(loss_);
+   };
+  std::vector <EXPR *> construct (const std::vector<EXPR *> &inputs) {
+    auto input = inputs[0];
+    auto label = inputs[1];
+    auto x = (*net_)({input});
+    x = (*loss_)({x[0],label});
+    return x;
+  }
+  private:
+  Net *net_;
+  Node *loss_;
+};
+
 
 }  // namespace lite
 }  // namespace mindspore

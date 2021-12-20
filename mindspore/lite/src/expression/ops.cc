@@ -19,7 +19,7 @@
 #include <numeric>
 #include "src/expression/param.h"
 #include "src/expression/cfg.h"
-#include "src/expression/sequencial.h"
+#include "src/expression/sequential.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/matmul_parameter.h"
 #include "src/common/log.h"
@@ -176,8 +176,8 @@ Node *Adam(float lr) {
   return a;
  }
 
-Node *Sequencial() {
-  auto s = new mindspore::lite::Sequencial();
+Node *Sequential() {
+  auto s = new mindspore::lite::Sequential();
   return s;
 }
 

@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_SEQUENCIAL_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_SEQUENCIAL_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_SEQUENTIAL_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_SEQUENTIAL_H_
 #include <vector>
 #include "src/expression/net.h"
 
 namespace mindspore {
 namespace lite {
 
-class Sequencial : public Net {
+class Sequential : public Net {
  public:
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   void Add(Node *node) override;
@@ -33,4 +33,4 @@ class Sequencial : public Net {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_SEQUENCIAL_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_SEQUENTIAL_H_

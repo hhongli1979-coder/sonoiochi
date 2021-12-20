@@ -14,6 +14,7 @@ std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   return netTrain;
 }
 
+
 int main(int argc, char *argv[]) {
   /*
   std::unique_ptr<Net> net;
@@ -51,4 +52,16 @@ int main(int argc, char *argv[]) {
     delete netloss;
   }
   return 0;
+}
+
+int main(int argc, char *argv[]) {
+  auto inputM = std::unique_ptr<Node>(NN::Input({16, 32, 32, 3}));
+  auto labelM = std::unique_ptr<Node>(NN::Input({100}));
+  EXPR *label = labelM->create("label");
+  EXPR *input = inputM->create("input");
+  auto optimizer = NN::Adam(0.2);
+  auto loss = NN::SoftmaxCrossEntropy();
+  Net *mnv2 = MobileNetV2();
+  mnv2->TrainNet(loss, optimizer, {input,label});
+  mnv2->PrintDot();
 }

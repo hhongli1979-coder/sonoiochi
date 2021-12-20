@@ -13,19 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/expression/sequencial.h"
+#include "src/expression/sequential.h"
 
 namespace mindspore {
 namespace lite {
 
-void Sequencial::Add(Node *node) {
+void Sequential::Add(Node *node) {
   std::string name = this->name().empty() ? node->name() : this->name() + "/" + node->name();
   node->set_name(name);
   PushOp(node);
   list_.push_back(node);
 }
 
-std::vector<EXPR *> Sequencial::construct(const std::vector<EXPR *> &inputs) {
+std::vector<EXPR *> Sequential::construct(const std::vector<EXPR *> &inputs) {
   auto x = inputs;
   for (auto node : list_) {
     x = (*node)(x);
