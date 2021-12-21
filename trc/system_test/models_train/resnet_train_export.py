@@ -8,9 +8,9 @@ sys.path.append('../utils')
 from train_utils import saveInOut, TrainWrap
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
-sys.path.append(model_zoo_path + 'official/cv/resnet/src')
+sys.path.append(model_zoo_path + 'official/cv/resnet/')
 
-from resnet import resnet50
+from src.resnet import resnet50
 
 ########################################################################################################################################################
 
