@@ -20,6 +20,7 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${tensorrt_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $x86_fail_not_return
+    # compare_size will get failed. ignore it!
 }
 
 function Run_Tensorrt() {
