@@ -1290,6 +1290,12 @@ test_case_math_ops = [
         'block': P.LpNorm(axis=[0, 1], p=2, keep_dims=False),
         'desc_inputs': [Tensor([[[0, 1], [2, 3]], [[4, 5], [6, 7]]], mstype.float32)],
         'desc_bprop': [Tensor([1, 2], mstype.float32)]}),
+    ('FixedUnigramCandidateSampler', {
+        'block': P.FixedUnigramCandidateSampler(unigrams=[0.1, 0.2, 0.3, 0.1, 0.3], num_sampled=2, unique=False,
+                                                range_max=5, vocab_file='', distortion=1.0, num_reserved_ids=0,
+                                                num_shards=1, shard=0, num_true=5, seed=0, seed2=0),
+        'desc_inputs': [Tensor([[1, 2, 3, 4, 6]], mstype.int64)],
+        'skip': ['backward']}),
     ('Gamma', {
         'block': GammaNet((3, 2, 4), 0),
         'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(1.0, mstype.float32)],
