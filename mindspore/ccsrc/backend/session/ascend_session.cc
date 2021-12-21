@@ -712,7 +712,7 @@ void AscendSession::LaunchFunc(const KernelGraphPtr &graph,
   // Bind Device Ptr to DeviceAddress of Tensor
   BindAddressToTensor(tensor_to_node);
   RunOpGenKernelEvent(graph.get());
-
+  //MS_LOG_WARNING << "wyan:is_dyamic_shape" << graph->is_dynamic_shape(); 
   if (is_dynamic_shape || graph->is_dynamic_shape()) {
     BuildDynamicKernel(graph);
   }
@@ -859,6 +859,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   MS_EXCEPTION_IF_NULL(op_run_info);
   ProcessInputTensorsForHeterogeneous("Ascend", *input_tensors);
   const auto &graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  graph->UpdateGraphDynamicAttr();
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // wait for allreduce

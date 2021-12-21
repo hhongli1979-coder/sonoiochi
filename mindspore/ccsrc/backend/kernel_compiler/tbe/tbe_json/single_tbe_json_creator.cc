@@ -430,9 +430,14 @@ void GeneralizeTbeJsonCreator::SetGeneralizedInfo(const OpGeneralizedInfo &info)
 OpGeneralizedInfo GeneralizeTbeJsonCreator::GetGeneralizedInfo(){
   return op_generalized_info_; 
 }
-OpGeneralizedInfo GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::string &json_str){
-  OpGeneralizedInfo info; 
+bool GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::string &json_str, OpGeneralizedInfo &info){
   nlohmann::json j = nlohmann::json::parse(json_str);
+  if (j.is_array() && j.size() > 0){
+    auto ge_result = j[0].find("result");
+    if (ge_result != j[0].end() && ge_result.value() == "UNSUPPORTED"){
+      return false; 
+    }
+  }
   while(j.is_array() && j.size() == 1){
     j = j[0];
   }
@@ -455,7 +460,7 @@ OpGeneralizedInfo GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::stri
     }
   } 
   MS_LOG_WARNING << json_str;
-  return info; 
+  return true; 
 }
 void GeneralizeTbeJsonCreator::GenOtherJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   SingleTbeJsonCreator::GenOtherJson(anf_node, compute_json);
@@ -464,7 +469,7 @@ void GeneralizeTbeJsonCreator::GenOtherJson(const AnfNodePtr &anf_node, nlohmann
 
 bool GeneralizeTbeJsonCreator::GeneralizeInfoWithDefaultRule(const AnfNodePtr &node){
   size_t real_input_num = AnfAlgo::GetInputTensorNum(node);
-  auto ori_format = TbeJsonUtils::IsNeedChangeDefaultFormat(node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  std::string ori_format = TbeJsonUtils::IsNeedChangeDefaultFormat(node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
   for (size_t i = 0; i < real_input_num; i++) {
     auto ori_shape = TbeJsonUtils::GetInputOriShapeForTbeBuild(node, i);
     auto shape = TbeJsonUtils::GetInputDeviceShapeForTbeBuild(node, i);
@@ -475,26 +480,60 @@ bool GeneralizeTbeJsonCreator::GeneralizeInfoWithDefaultRule(const AnfNodePtr &n
     //   }
     // }
     auto format = AnfAlgo::GetInputFormat(node, i); // wrong format
-    format = TbeAdapter::FormatPass(format, ori_shape.size());
     format = (ori_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format; 
-    auto range = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(node, i, format);
+    ori_format = (format == kOpFormat_DEFAULT) ? kOpFormat_ND : ori_format; 
     auto ori_range = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(node, i, ori_format);
-    Generalization(ori_shape, ori_format, ori_range, shape, format, range);
+    LimitedGeneralization(ori_shape, ori_format, ori_range, format);
   }
   
   size_t real_output_num = AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < real_output_num; i++) {
     nlohmann::json output_desc;
     auto ori_shape = TbeJsonUtils::GetOutputOriShapeForTbeBuild(node, i);
-    auto shape = TbeJsonUtils::GetOutputDeviceShapeForTbeBuild(node, i);
     auto format = AnfAlgo::GetOutputFormat(node, i); // wrong format
-    format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
     format = (ori_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
-    auto range = tbe::TbeDynamicShapeUtil::GetOutputDynamicRange(node, i, format);
+    ori_format = (format == kOpFormat_DEFAULT) ? kOpFormat_ND : ori_format; 
     auto ori_range = tbe::TbeDynamicShapeUtil::GetOutputDynamicRange(node, i, ori_format);
-    Generalization(ori_shape, ori_format, ori_range, shape, format, range);
+    LimitedGeneralization(ori_shape, ori_format, ori_range, format);
   }
   return true;
+}
+void GeneralizeTbeJsonCreator::LimitedGeneralization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, const std::string &format){
+  RangePair new_ori_range;
+  ShapeVector new_ori_shape;
+  LimitedShapeGeneralization(ori_shape, ori_format, ori_range, new_ori_shape, new_ori_range);
+
+  ShapeVector new_shape = trans::TransShapeToDevice(new_ori_shape, format); 
+  RangePair new_range = tbe::DynamicShapeRangeTrans(new_ori_range, format);
+  auto FixRange = [](RangePair &range){
+    for(auto &r : range){
+      if(r.first > r.second){
+        r.second = -1;
+      }
+    }
+  };
+  FixRange(new_range);
+  //LimitedShapeGeneralization(shape, format, range, new_shape, new_range);
+  MS_LOG_WARNING << "ORI==============";
+  MS_LOG_WARNING << "shape:" << new_ori_shape;
+  std::ostringstream s;
+  for(auto rangei : new_ori_range){
+    s << "[" << rangei.first << ", "<< rangei.second << "]";
+  }
+  MS_LOG_WARNING << s.str();
+
+  MS_LOG_WARNING << "DEVICE==============";
+  MS_LOG_WARNING << "shape:" << new_shape;
+  s.clear();
+  for(auto rangei : new_range){
+    s << "[" << rangei.first << ", "<< rangei.second << "]";
+  }
+  MS_LOG_WARNING << s.str();
+  MS_LOG_WARNING << "==============";
+  //MS_LOG_WARNING << "generalzied ori_shape: "  <<  new_ori_shape << ":" << new_shape; 
+  //MS_LOG_WARNING << "generalized ori_range: "  << new_ori_range << ":" << new_range;
+  GeneralizedInfo info = {new_ori_shape, new_ori_range, new_shape, new_range};
+  op_generalized_info_.push_back(info);
 }
 
 void GeneralizeTbeJsonCreator::Generalization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, const std::vector<int64_t> &shape, const std::string &format, const RangePair &range){
@@ -502,14 +541,77 @@ void GeneralizeTbeJsonCreator::Generalization(const std::vector<int64_t> &ori_sh
   ShapeVector new_ori_shape;
   ShapeGeneralization(ori_shape, ori_format, ori_range, new_ori_shape, new_ori_range);
   RangePair new_range;
-  ShapeVector new_shape;  
+  ShapeVector new_shape;
   ShapeGeneralization(shape, format, range, new_shape, new_range);
   GeneralizedInfo info = {new_ori_shape, new_ori_range, new_shape, new_range};
   op_generalized_info_.push_back(info);
 }
 
+void GeneralizeTbeJsonCreator::ShapeLimitedGeneralize(const int64_t &shape_value, const int64_t &value_max, const RangePair &range_section, std::vector<int64_t> &new_shape, RangePair &new_shape_range ){
+  if (shape_value == 0 || shape_value == 1 || range_section.empty()) {
+      new_shape_range.emplace_back(std::pair<int64_t, int64_t>(shape_value, shape_value));
+      new_shape.emplace_back(shape_value);
+      return;
+  }
+  if (shape_value >= value_max) {
+      new_shape_range.emplace_back(range_section.back());
+      new_shape.emplace_back(-1);
+  } else {
+      auto item = std::find_if(range_section.begin(), range_section.end(),
+                                [&](std::pair<int64_t, int64_t> range) -> bool {
+                                    return (shape_value >= range.first && shape_value <= range.second);
+                              });
+      if (item != range_section.end()) {
+          new_shape_range.emplace_back(*item);
+          new_shape.emplace_back(-1);
+      } else {
+          MS_LOG_WARNING << "Not find range for " << shape_value <<" in range_section.";
+          new_shape_range.emplace_back(std::pair<int64_t, int64_t>(shape_value, shape_value));
+          new_shape.emplace_back(shape_value);
+          return;
+      }
+  }
+}
+
+void GeneralizeTbeJsonCreator::LimitedShapeGeneralization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, std::vector<int64_t> &new_shape, RangePair &new_range){
+  const RangePair DIM_N = {
+  std::make_pair(1, 1), std::make_pair(2, 3), std::make_pair(4, 7),
+  std::make_pair(8, 15), std::make_pair(16, 31), std::make_pair(32, -1)
+  };
+  const int64_t DIM_N_MAX = 32;
+
+  const RangePair DIM_DHW = {
+    std::make_pair(1, 3), std::make_pair(4, 15), std::make_pair(16, 31),
+    std::make_pair(32, 63), std::make_pair(64, 127), std::make_pair(128, 191),
+    std::make_pair(192, 255), std::make_pair(256, 511), std::make_pair(512, 767),
+    std::make_pair(768, 1023), std::make_pair(1024, -1)
+  };
+  const int64_t DIM_DHW_MAX = 1024;
+  if (ori_format == kOpFormat_ND || (ori_format == kOpFormat_NCHW && ori_shape.size() != ori_format.size())){
+    for(size_t idx = 0; idx < ori_shape.size(); ++idx){
+      ShapeLimitedGeneralize(ori_shape[idx], DIM_DHW_MAX, DIM_DHW, new_shape, new_range);
+    }
+  } else {
+    if (ori_shape.size() != ori_format.size()){
+      new_range = ori_range;
+      new_shape = ori_shape; 
+      return;
+    }
+    for(size_t idx = 0; idx < ori_shape.size(); ++idx){
+      if (ori_format[idx] == 'C') {
+        new_range.emplace_back(std::make_pair(ori_shape[idx], ori_shape[idx]));
+        new_shape.emplace_back(ori_shape[idx]);
+        continue;
+      } else if (ori_format[idx] == 'N'){
+        ShapeLimitedGeneralize(ori_shape[idx], DIM_N_MAX, DIM_N, new_shape, new_range);
+      } else{
+        ShapeLimitedGeneralize(ori_shape[idx], DIM_DHW_MAX, DIM_DHW, new_shape, new_range);
+      }
+    }
+  }
+}
 void GeneralizeTbeJsonCreator::ShapeGeneralization(const std::vector<int64_t> &ori_shape, const std::string &ori_format, const RangePair &ori_range, std::vector<int64_t> &new_shape, RangePair &new_range){
-  static const std::map<std::string, int64_t> no_need_generalize_dims = {
+  const std::map<std::string, int64_t> no_need_generalize_dims = {
     {"FRACTAL_NZ",        2},
     {"FRACTAL_Z",         2},
     {"FRACTAL_ZN_LSTM",   2},

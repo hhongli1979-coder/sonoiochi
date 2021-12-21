@@ -90,6 +90,14 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
       }
       case KernelType::TBE_FUZZ_KERNEL: {
         tbe_fuzzy_nodes.push_back(anf_node);
+
+        /*
+        if(tbe_fuzzy_nodes.size() < 5){
+          tbe_fuzzy_nodes.push_back(anf_node);
+        }else{
+          tbe_nodes.push_back(anf_node);
+        }
+        */
         break;
       }
       default: {
