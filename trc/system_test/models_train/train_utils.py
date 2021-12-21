@@ -161,8 +161,8 @@ def myGradPrint(name, grad_input, grad_output):
           print("out{} data{}".format(i, gradTmp[0,0,0,:6,0])) 
 
 def setupGradPrint(net):
-  # for _, cell in net.network._backbone.cells_and_names():
-  for _, cell in net.network.yolo_network.cells_and_names():
+  for _, cell in net.network._backbone.cells_and_names():
+  # for _, cell in net.network.yolo_network.cells_and_names():
     if isinstance(cell, (M.nn.Conv2d, M.nn.BatchNorm2d, M.nn.LeakyReLU, M.nn.ReLU, M.nn.Sigmoid, M.ops.StridedSlice, M.ops.Sub, M.ops.Mul, M.ops.Square, M.ops.ReduceSum, M.ops.Minimum, M.ops.Maximum)):
       cell.register_backward_hook(myGradPrint)
     # print(cell)
