@@ -19,7 +19,7 @@ Primitive operator classes.
 A collection of operators to build neural networks or to compute functions.
 """
 
-from .image_ops import (CropAndResize)
+from .image_ops import (CropAndResize, NonMaxSuppressionV3)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
@@ -83,10 +83,11 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      SparseSoftmaxCrossEntropyWithLogits, Tanh,
                      TopK, BinaryCrossEntropy, KLDivLoss, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
                      ApplyProximalAdagrad, SparseApplyProximalAdagrad, SparseApplyAdagradV2, SparseApplyFtrlV2,
-                     FusedSparseFtrl, FusedSparseProximalAdagrad, SparseApplyRMSProp,
+                     FusedSparseFtrl, FusedSparseProximalAdagrad, SparseApplyRMSProp, SparseApplyAdadelta,
                      ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2, ApplyAdagradDA,
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
-                     ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
+                     ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink,
+                     ApplyAdamWithAmsgrad)
 from . import _quant_ops
 from ._quant_ops import *
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
@@ -207,6 +208,7 @@ __all__ = [
     'UniqueWithPad',
     'Concat',
     'Pack',
+    'NonMaxSuppressionV3',
     'Stack',
     'Unpack',
     'Unstack',
@@ -425,6 +427,7 @@ __all__ = [
     "ApplyAdagrad",
     "ApplyAdagradV2",
     "ApplyAdagradDA",
+    "ApplyAdamWithAmsgrad",
     "ApplyAddSign",
     "ApplyPowerSign",
     "ApplyGradientDescent",
@@ -464,6 +467,7 @@ __all__ = [
     "ReLUV2",
     "SparseToDense",
     "SparseTensorDenseMatmul",
+    "SparseApplyAdadelta",
     "MatrixInverse",
     "Range",
     "SearchSorted",

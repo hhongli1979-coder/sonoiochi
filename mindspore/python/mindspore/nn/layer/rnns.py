@@ -218,7 +218,9 @@ class _DynamicLSTMCPUGPU(Cell):
     def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh):
         gate_size, input_size = w_ih.shape
         hidden_size = gate_size // 4
-        if self.is_gpu and seq_length is None:
+        if seq_length is not None:
+            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
+        else:
             if b_ih is None:
                 weights = self.concat((
                     w_ih.view(-1, 1, 1),
@@ -226,21 +228,27 @@ class _DynamicLSTMCPUGPU(Cell):
                 ))
                 has_bias = False
             else:
-                weights = self.concat((
-                    w_ih.view(-1, 1, 1),
-                    w_hh.view(-1, 1, 1),
-                    b_ih.view(-1, 1, 1),
-                    b_hh.view(-1, 1, 1)
-                ))
                 has_bias = True
+                if self.is_gpu:
+                    weights = self.concat((
+                        w_ih.view(-1, 1, 1),
+                        w_hh.view(-1, 1, 1),
+                        b_ih.view(-1, 1, 1),
+                        b_hh.view(-1, 1, 1)
+                    ))
+                else:
+                    bias = b_ih + b_hh
+                    weights = self.concat((
+                        w_ih.view(-1, 1, 1),
+                        w_hh.view(-1, 1, 1),
+                        bias.view(-1, 1, 1)
+                    ))
             output, h_n, c_n, _, _ = P.LSTM(input_size, hidden_size, 1, has_bias, False, 0.0)(
                 x,
                 h_0[0].view(1, *h_0[0].shape),
                 h_0[1].view(1, *h_0[1].shape),
                 weights
             )
-        else:
-            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
         return output, (h_n, c_n)
 
 class _DynamicLSTMAscend(Cell):
@@ -483,7 +491,9 @@ class _RNNBase(Cell):
             x, h = self._stacked_dynamic_rnn(x, hx, seq_length)
         if self.batch_first:
             x = P.Transpose()(x, (1, 0, 2))
-        return x, h
+        if not self.is_lstm:
+            return x.astype(mstype.float32), h.astype(mstype.float32)
+        return x.astype(mstype.float32), (h[0].astype(mstype.float32), h[1].astype(mstype.float32))
 
 class RNN(_RNNBase):
     r"""
@@ -690,7 +700,8 @@ class LSTM(_RNNBase):
         batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
         dropout (float, int): If not 0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. Default 0. The range of dropout is [0.0, 1.0].
-        bidirectional (bool): Specifies whether it is a bidirectional LSTM. Default: False.
+        bidirectional (bool): Specifies whether it is a bidirectional LSTM,
+            num_directions=2 if bidirectional=True otherwise 1. Default: False.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`) or

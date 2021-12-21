@@ -23,7 +23,6 @@
 #include <functional>
 #include <iomanip>
 #include <limits>
-#include "include/context.h"
 #include "include/ms_tensor.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
@@ -35,6 +34,12 @@
 #include <sys/ioctl.h>
 #include <asm/unistd.h>
 #include <unistd.h>
+#endif
+#ifdef SUPPORT_NNIE
+#include "include/hi_common.h"
+#include "include/hi_comm_vb.h"
+#include "include/mpi_sys.h"
+#include "include/mpi_vb.h"
 #endif
 
 namespace mindspore {
@@ -67,6 +72,7 @@ int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_
       return status;
     }
   }
+
   return RET_OK;
 }
 
@@ -105,7 +111,7 @@ int BenchmarkUnifiedApi::FillGLTextureToTensor(std::map<std::string, GLuint> *gl
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::LoadGLTexture() {
+int BenchmarkUnifiedApi::LoadAndBindGLTexture() {
   std::map<std::string, GLuint> input_gl_texture;
   std::map<std::string, GLuint> output_gl_texture;
 
@@ -117,13 +123,23 @@ int BenchmarkUnifiedApi::LoadGLTexture() {
       return status;
     }
   } else {
-    auto status = ReadGLTextureFile(&input_gl_texture, &output_gl_texture);
+    auto status = ReadGLTextureFile(&input_gl_texture);
     if (status != RET_OK) {
       std::cerr << "ReadGLTextureFile error, " << status << std::endl;
       MS_LOG(ERROR) << "ReadGLTextureFile error, " << status;
       return status;
     }
   }
+
+  for (auto &tensor : ms_outputs_for_api_) {
+    MS_ASSERT(tensor != nullptr);
+    auto status = FillGLTextureToTensor(&output_gl_texture, &tensor, tensor.Name());
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
+      return status;
+    }
+  }
+
   auto status = ms_model_.BindGLTexture2DMemory(input_gl_texture, &output_gl_texture);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "BindGLTexture2DMemory failed";
@@ -132,8 +148,7 @@ int BenchmarkUnifiedApi::LoadGLTexture() {
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_gl_texture,
-                                           std::map<std::string, GLuint> *output_gl_texture) {
+int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_gl_texture) {
   if (ms_inputs_for_api_.empty()) {
     return RET_OK;
   }
@@ -167,14 +182,7 @@ int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_
       }
     }
   }
-  for (auto &tensor : ms_outputs_for_api_) {
-    MS_ASSERT(tensor != nullptr);
-    auto status = FillGLTextureToTensor(output_gl_texture, &tensor, tensor.Name());
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
-      return status;
-    }
-  }
+
   return RET_OK;
 }
 #endif
@@ -182,7 +190,7 @@ int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_
 int BenchmarkUnifiedApi::LoadInput() {
 #ifdef ENABLE_OPENGL_TEXTURE
   if (flags_->enable_gl_texture_ == true) {
-    if (lite::BenchmarkUnifiedApi::LoadGLTexture() != RET_OK) {
+    if (lite::BenchmarkUnifiedApi::LoadAndBindGLTexture() != RET_OK) {
       MS_LOG(ERROR) << "Generate input GLTexture error";
       return RET_ERROR;
     }
@@ -366,10 +374,10 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     device_list.push_back(npu_device_info);
   }
 
-  if (flags_->device_ == "Ascend310") {
-    std::shared_ptr<Ascend310DeviceInfo> ascend310_device_info = std::make_shared<Ascend310DeviceInfo>();
-    ascend310_device_info->SetDeviceID(0);
-    device_list.push_back(ascend310_device_info);
+  if (flags_->device_ == "Ascend310" || flags_->device_ == "Ascend710") {
+    std::shared_ptr<AscendDeviceInfo> ascend_device_info = std::make_shared<AscendDeviceInfo>();
+    ascend_device_info->SetDeviceID(0);
+    device_list.push_back(ascend_device_info);
   }
 
   // CPU priority is behind GPU and NPU
@@ -1081,7 +1089,7 @@ std::string DumpMSTensor(mindspore::MSTensor *tensor) {
   }
   return oss.str();
 }
-
+#ifndef BENCHMARK_CLIP_JSON
 std::string GenerateOutputFileName(mindspore::MSTensor *tensor, const std::string &op_name,
                                    const std::string &file_type, const size_t &idx) {
   std::string file_name = op_name;
@@ -1105,6 +1113,7 @@ std::string GenerateOutputFileName(mindspore::MSTensor *tensor, const std::strin
   file_name += +".bin";
   return file_name;
 }
+#endif
 }  // namespace
 
 int BenchmarkUnifiedApi::InitPrintTensorDataCallbackParameter() {
@@ -1132,6 +1141,7 @@ int BenchmarkUnifiedApi::InitPrintTensorDataCallbackParameter() {
   return RET_OK;
 }
 int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
+#ifndef BENCHMARK_CLIP_JSON
   // before callback
   ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
                              const std::vector<mindspore::MSTensor> &before_outputs,
@@ -1177,6 +1187,7 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
     }
     return true;
   };
+#endif
   return RET_OK;
 }
 

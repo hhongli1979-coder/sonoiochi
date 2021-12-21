@@ -124,6 +124,7 @@ from .softmax_cross_entropy_with_logits_ds import _softmax_cross_entropy_with_lo
 from .sigmoid_cross_entropy_with_logits import _sigmoid_cross_entropy_with_logits_tbe
 from .sigmoid_cross_entropy_with_logits_ds import _sigmoid_cross_entropy_with_logits_ds_tbe
 from .sigmoid_cross_entropy_with_logits_grad import _sigmoid_cross_entropy_with_logits_grad_tbe
+from .sparse_apply_adadelta import _sparse_apply_adadelta_tbe
 from .tensor_add import _tensor_add_tbe
 from .tensor_add_ds import _tensor_add_ds_tbe
 from .trans_data import _trans_data_tbe
@@ -141,6 +142,7 @@ from .scatter_nd_add import _scatter_nd_add_tbe
 from .scatter_nd_add_ds import _scatter_nd_add_ds_tbe
 from .scatter_nd_sub import _scatter_nd_sub_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
+from .scatter_non_aliasing_add_ds import _scatter_non_aliasing_add_ds_tbe
 from .reduce_mean import _reduce_mean_tbe
 from .tile import _tile_tbe
 from .tile_ds import _tile_ds_tbe
@@ -148,6 +150,7 @@ from .atomic_addr_clean import _atomic_addr_clean_tbe
 from .gather_v2 import _gather_v2_tbe
 from .gather_v2_ds import _gather_v2_ds_tbe
 from .gather_nd import _gather_nd_tbe
+from .gather_nd_ds import _gather_nd_ds_tbe
 from .bn_training_reduce import _bn_training_reduce_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
 from .bn_training_update import _bn_training_update_tbe
@@ -220,6 +223,7 @@ from .sparse_apply_ftrl_d_ds import _sparse_apply_ftrl_d_ds
 from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
 from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
+from .apply_proximal_adagrad_ds import _apply_proximal_adagrad_ds_tbe
 from .transpose import _transpose_tbe
 from .transpose_d import _transpose_d_tbe
 from .transpose_ds import _transpose_ds_tbe
@@ -271,6 +275,7 @@ from .lamb_next_mv import _lamb_next_mv_tbe
 from .lamb_next_mv_with_decay import _lamb_next_mv_with_decay_tbe
 from .lamb_update_with_lr import _lamb_update_with_lr_tbe
 from .rsqrt import _rsqrt_tbe
+from .rsqrt_ds import _rsqrt_ds_tbe
 from .sigmoid import _sigmoid_tbe
 from .sigmoid_ds import _sigmoid_ds_tbe
 from .sigmoid_grad import _sigmoid_grad_tbe
@@ -281,7 +286,9 @@ from .pad_d_ds import _pad_d_ds_tbe
 from .arg_max_with_value import _arg_max_with_value_tbe
 from .arg_min_with_value import _arg_min_with_value_tbe
 from .smooth_l1_loss import _smooth_l1_loss_tbe
+from .smooth_l1_loss_ds import _smooth_l1_loss_ds_tbe
 from .smooth_l1_loss_grad import _smooth_l1_loss_grad_tbe
+from .smooth_l1_loss_grad_ds import _smooth_l1_loss_grad_ds_tbe
 from .soft_margin_loss import _soft_margin_loss_tbe
 from .soft_margin_loss_grad import _soft_margin_loss_grad_tbe
 from .fused_mul_add import _fused_mul_add_tbe
@@ -395,6 +402,7 @@ from .atan_grad_ds import _atan_grad_ds_tbe
 from .atanh import _atanh_tbe
 from .atanh_ds import _atanh_ds_tbe
 from .cosh import _cosh_tbe
+from .cosh_ds import _cosh_ds_tbe
 from .sinh import _sinh_tbe
 from .sinh_ds import _sinh_ds_tbe
 from .inv import _inv_tbe
@@ -472,6 +480,7 @@ from .nll_loss_grad import _nll_loss_grad_tbe
 from .masked_fill import _masked_fill_tbe
 from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
+from .mul_no_nan_ds import _mul_no_nan_ds_tbe
 from .selu import _selu_tbe
 from .centralization import _centralization_tbe
 from .exp_ds import _exp_ds_tbe
@@ -499,3 +508,4 @@ from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
 from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
+from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe

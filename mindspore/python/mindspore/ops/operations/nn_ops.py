@@ -2604,7 +2604,7 @@ class ApplyMomentum(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SmoothL1Loss(PrimitiveWithInfer):
+class SmoothL1Loss(Primitive):
     r"""
     Computes smooth L1 loss, a robust L1 loss.
 
@@ -2666,15 +2666,6 @@ class SmoothL1Loss(PrimitiveWithInfer):
         validator.check_value_type('beta', beta, [float], self.name)
         validator.check('beta', beta, '', 0, Rel.GT, self.name)
         self.init_prim_io_names(inputs=['prediction', 'target'], outputs=['output'])
-
-    def infer_shape(self, prediction, target):
-        validator.check('prediction shape', prediction, 'target shape', target, Rel.EQ, self.name)
-        return prediction
-
-    def infer_dtype(self, prediction, target):
-        args = {"prediction": prediction, "target": target}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return prediction
 
 
 class SoftMarginLoss(Primitive):
@@ -5897,7 +5888,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         return var_type, accum_type
 
 
-class ApplyProximalAdagrad(PrimitiveWithInfer):
+class ApplyProximalAdagrad(Primitive):
     r"""
     Updates relevant entries according to the proximal adagrad algorithm.
 
@@ -5988,33 +5979,6 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
                                 outputs=['var', 'accum'])
         self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
-
-    def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape):
-        validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        validator.check('grad shape', grad_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        lr_shp_len = len(lr_shape)
-        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
-        if lr_shp_len == 1:
-            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
-        l1_shp_len = len(l1_shape)
-        validator.check_int(l1_shp_len, 1, Rel.LE, "l1's rank", self.name)
-        if l1_shp_len == 1:
-            validator.check_int(l1_shape[0], 1, Rel.EQ, "l1_shape[0]", self.name)
-        l2_shp_len = len(l2_shape)
-        validator.check_int(l2_shp_len, 1, Rel.LE, "l2's rank", self.name)
-        if l2_shp_len == 1:
-            validator.check_int(l2_shape[0], 1, Rel.EQ, "l2_shape[0]", self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l1": l1_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l2": l2_dtype}, valid_dtypes, self.name)
-        return var_dtype, accum_dtype
-
 
 class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     r"""
@@ -8224,6 +8188,115 @@ def _deconv_output_length(input_length, kernel_size, stride_size, dilation_size)
     return length
 
 
+class SparseApplyAdadelta(Primitive):
+    r"""
+    Updates relevant entries according to the adadelta scheme.
+
+    .. math::
+            \begin{array}{ll} \\
+                accum = \rho * accum + (1 - \rho) * grad^2 \\
+                \text{update} = \sqrt{\text{accum_update} + \epsilon} * \frac{grad}{\sqrt{accum + \epsilon}} \\
+                var = var -  update * lr \\
+                \text{accum_update} = \rho * \text{accum_update} + (1 - \rho) * update^2 \\
+            \end{array}
+
+    Inputs of 'var', 'accum', 'accum_update' and 'grad' comply with the implicit type conversion rules
+    to make the data types consistent. Besides, inputs of 'lr' and 'rho' also support implicit type conversion.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
+    Note:
+        If there are negative values or values greater than or equal to var.shape[0] in `indices`,
+        the behavior is undefined. Besides, this operator doesn't support duplicates in `indices`.
+
+    Args:
+        epsilon (float): A small value added for numerical stability. Its value must be greater or equal to 0.
+        use_locking (bool): If `True`, the `var` and `accum` tensors will be protected from being updated.
+            Default: False.
+
+    Inputs:
+        - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.
+        - **accum** (Parameter) - Accumulation to be updated. Mush have the same shape and dtype as `var`.
+          With float32 or float16 data type.
+        - **accum_update** (Parameter) - Accum_update to be updated. Must have the same shape and dtype as `var`.
+          With float32 or float16 data type.
+        - **lr** (Union[float, Tensor]) - Learning rate, must be scalar. With float32 or float16 data type.
+        - **rho** (Union[float, Tensor]) - Decay rate, must be scalar. With float32 or float16 data type.
+        - **grad** (Tensor) - A tensor for gradient. Must have the same shape and dtype as `var`.
+        - **indices** (Tensor) - A tensor of indices in the first dimension of `var` and `accum`.
+          Must be one of the following types: int32, int64 and indices.shape[0] = grad.shape[0].
+
+    Outputs:
+        Tuple of 3 Tensor, the updated parameters.
+
+        - **var** (Tensor) - The same shape and data type as `var`.
+        - **accum** (Tensor) - The same shape and data type as `accum`.
+        - **accum_update** (Tensor) - The same shape and data type as `accum_update`.
+
+    Raises:
+        TypeError: If `epsilon` is not a float.
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `var`, 'accum', 'accum_update' is not a Parameter.
+        TypeError: If dtype of `accum`, `accum_updata`, `grad` is not same as `var`.
+        TypeError: If dtype of `var`, `accum`, `accum_update`, `lr`, `rho` or `grad` is neither float16 nor
+                   float32.
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        ValueError: If `epsilon` is less than 0.
+        ValueError: If the shape of `accum`, `accum_updata`, `grad` is not same as `var`.
+        ValueError: If the rank of `indices` is not equal to 1.
+        ValueError: If shape of `indices` is not same as shape of first dimension of `grad`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self,epsilon,use_locking = False):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_adadelta = P.SparseApplyAdadelta(epsilon,use_locking)
+        ...         self.var = Parameter(Tensor(np.array([[1.0,2.0],[2.0,3.0]]).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.array([[1.5,2.5],[3.5,4.5]]).astype(np.float32)), name="accum")
+        ...         self.accum_update = Parameter(Tensor(np.array([[1.2,2.4],[1.8,0.6]]).astype(np.float32)),
+        ...                name="accum_update")
+        ...     def construct(self, lr, rho, grad, indices):
+        ...         out = self.sparse_apply_adadelta(self.var, self.accum, self.accum_update, lr, rho, grad, indices)
+        ...         return out
+        ...
+        >>> epsilon = 1e-6
+        >>> net = Net(epsilon)
+        >>> lr = 0.01
+        >>> rho = 0.2
+        >>> grad = Tensor(np.array([[0.3, 0.7], [0.1, 0.8]]).astype(np.float32))
+        >>> output = net(lr, rho, grad, Tensor(np.array([0,1],dtype=np.int32)))
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 9.94611859e-01,  1.98851788e+00],
+         [ 1.99840558e+00,  2.99478507e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.72000009e-01,  8.91999960e-01],
+         [ 7.08000004e-01,  1.41200006e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 4.72257614e-01,  1.53470778e+00],
+         [ 3.80338937e-01,  3.37563992e-01]]))
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum_updata', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('rho', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T2),
+    )
+
+    @prim_attr_register
+    def __init__(self, epsilon, use_locking=False):
+        """Initialize SparseApplyAdadelta"""
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_number("epsilon", epsilon, 0.0, Rel.GE, self.name)
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
 class CTCLossV2(Primitive):
     """
     Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
@@ -8965,3 +9038,110 @@ class ApplyKerasMomentum(Primitive):
         """Initialize ApplyKerasMomentum"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
+
+
+class ApplyAdamWithAmsgrad(Primitive):
+    r"""
+    Update var according to the Adam algorithm.
+
+    .. math::
+        \begin{array}{l1} \\
+            lr_t:=learning\_rate*\sqrt{1-\beta_2^t}/(1-\beta_1^t) \\
+            m_t:=\beta_1*m_{t-1}+(1-\beta_1)*g \\
+            v_t:=\beta_2*v_{t-1}+(1-\beta_2)*g*g \\
+            \hat v_t:=max(\hat v_{t-1}, v_t) \\
+            var:=var-lr_t*m_t/(\sqrt{\hat v_t}+\epsilon) \\
+        \end{array}
+
+    Args:
+        beta1 (float): A Tensor. Must have the same type as beta1_power. Momentum factor. Must be a scalar.
+        beta2 (float): A Tensor. Must have the same type as beta1_power. Momentum factor. Must be a scalar.
+        epsilon (float): A Tensor. Must have the same type as beta1_power. Ridge term. Must be a scalar.
+        use_locking (bool): use_locking: If True , updating of the `var`, `m`, and `v` tensors will
+          be protected by a lock; Otherwise the behavior is undefined, but may exhibit less contention.
+          Default: False.
+
+    Inputs:
+        - **var** (Parameter) - Variable to be updated. The data type can be float16 or float32.
+        - **m** (Parameter) - The 1st moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **v** (Parameter) - the 2nd moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **vhat** (Parameter) - :math:`\hat v_t` in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **beta1_power** (Union[float, Tensor]) - :math:`beta_1^t(\beta_1^{t})` in the updating formula,
+          a scalar tensor with float16 or float32 data type.
+        - **beta2_power** (Union[float, Tensor]) - :math:`beta_2^t(\beta_2^{t})` in the updating formula,
+          a scalar tensor with float16 or float32 data type.
+        - **lr** (Union[float, Tensor]) - Scaling factor, a scalar tensor with float16 or float32 data type.
+        - **grad** (Tensor) - The gradient, has the same shape and data type as `var`.
+
+    Outputs:
+        Tuple of 4 Tensors, the updated parameters.
+
+        - **var** (Tensor) - The same shape and data type as `var`.
+        - **m** (Tensor) - The same shape and data type as `m`.
+        - **v** (Tensor) - The same shape and data type as `v`.
+        - **vhat** (Tensor) - The same shape and data type as `vhat`.
+
+    Raises:
+        TypeError: If `var`, `m`, `v`, `vhat` is not a Parameter.
+        TypeError: If `beta1_power`, `beta2_power`, `lr` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
+        TypeError: If dtype of `var`, `m`, `v`, `vhat`, `beta1_power`, `beta2_power`,
+          `lr`, `grad`, `momentum` is not float32 or float16.
+        ValueError: If `m` or `v` or `vhat` or `grad` doesn't have the same shape of `var`.
+        ValueError: If the shape of `beta1_power`, `beta2_power`, `lr` is not 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class ApplyAdamWithAmsgradNet(nn.Cell):
+        ...     def __init__(self, beta1, beta2, epsilon, use_locking=False):
+        ...         super(ApplyAdamWithAmsgradNet, self).__init__()
+        ...         self.apply_adam_with_amsgrad = P.ApplyAdamWithAmsgrad(beta1, beta2, epsilon, use_locking)
+        ...         self.var = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="v")
+        ...         self.vhat = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="vhat")
+        ...     def construct(self, beta1_power, beta2_power, lr, grad):
+        ...         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat,
+        ...                                            beta1_power, beta2_power, lr, grad)
+        ...         return out
+        >>> net = ApplyAdamWithAmsgradNet(0.1, 0.1, 0.001)
+        >>> beta1_power = Tensor(0.3, mstype.float32)
+        >>> beta2_power = Tensor(0.3, mstype.float32)
+        >>> lr = Tensor(0.3, mstype.float32)
+        >>> grad = Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))
+        >>> output = net(beta1_power, beta2_power, lr, grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[-3.19985598e-02,  1.62773281e-01],
+        [-2.37216085e-01,  3.26413274e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.90000021e-01,  2.09999993e-01],
+        [ 3.69999975e-01,  1.29999995e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.01000004e-01,  6.59999996e-02],
+        [ 1.54000014e-01,  4.90000024e-02]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000003e-01,  3.00000012e-01],
+        [ 1.54000014e-01,  4.00000006e-01]]))
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('vhat', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T2),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T3),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, beta1, beta2, epsilon, use_locking=False):
+        """Initialize ApplyAdamWithAmsgrad"""
+        validator.check_value_type("beta1", beta1, [float], self.name)
+        validator.check_value_type("beta2", beta2, [float], self.name)
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
