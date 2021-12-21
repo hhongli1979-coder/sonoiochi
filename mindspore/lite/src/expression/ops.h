@@ -58,6 +58,11 @@ class ConvM : public Node {
   void CreateWeight();
 };
 
+class ReduceM: public Node {
+  public:
+  ReduceM(schema::ReduceMode mode,bool keep_dims);
+};
+
 class ActM : public Node {
  public:
   ActM(): ActM(schema::ActivationType_NO_ACTIVATION) {}

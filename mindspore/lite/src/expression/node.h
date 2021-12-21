@@ -54,15 +54,16 @@ class Node {
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
-  virtual void RenameOps(std::string name);
+  virtual void update_name(std::string name) {name_ = name + "/" + name_;}  
+  void RenameWeights(std::string name);
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
   virtual void Add(Node *node){};
   virtual Node *Clone() { return nullptr; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam)); }
-  std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
-  std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
+  static std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
+  static std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
   template <typename T>
   void CloneOpParam(std::shared_ptr<OpParameter> opParam) {
     auto t = reinterpret_cast<T *>(opParam.get());

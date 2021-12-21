@@ -26,9 +26,6 @@ class Sequential : public Net {
  public:
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   void Add(Node *node) override;
-
- private:
-  std::vector<Node *> list_;
 };
 }  // namespace lite
 }  // namespace mindspore

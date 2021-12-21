@@ -22,6 +22,7 @@
 #include "src/expression/sequential.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/matmul_parameter.h"
+#include "nnacl/reduce_parameter.h"
 #include "src/common/log.h"
 
 namespace mindspore {
@@ -96,6 +97,7 @@ DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
     MS_LOG(ERROR) << " cannot allocate MatMulParameter";
     return;
   }
+  set_name(UniqueName("Dense"));
   SetOpParam(op_param);
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   param->row_ = in;
@@ -132,6 +134,14 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   std::vector<EXPR *> res = {ing[0], fg[0]};
   return res;
 }
+
+ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims) {
+  ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
+  param->mode_ = mode;
+  param->keep_dims_ = keep_dims;
+  SetOpParam(param);
+}
+
 
 Node *AdamM::Clone() {
   auto a = new AdamM(lr_);
@@ -184,6 +194,39 @@ Node *Depend() {
   auto d = new DependM();
   return d;
 }
+
+Node *Softmax() {
+  auto node = new Node(Node::UniqueName("SoftMax"));
+  node->set_primitive(schema::PrimitiveType_Softmax);
+  return node;
+}
+Node *BatchNorm2D(int outp) {
+  auto node = new Node(Node::UniqueName("BatchNorm2D"));
+  node->set_primitive(schema::PrimitiveType_BatchNorm);
+  return node;
+}
+
+Node *Sigmoid() {
+  auto s = new ActM(schema::ActivationType_SIGMOID);
+  s->set_name(Node::UniqueName("Sigmoid"));
+  return s;
+}
+Node *DropOut() {
+  auto node = new Node(Node::UniqueName("DropOut"));
+  node->set_primitive(schema::PrimitiveType_Dropout);
+  return node;
+}
+Node *ReLU6() {
+  auto r = new ActM(schema::ActivationType_RELU6);
+  r->set_name(Node::UniqueName("ReLU6"));
+  return r;
+}
+Node *ReduceMean(bool keep_dims) {
+  auto node = new ReduceM(schema::ReduceMode_ReduceMean,keep_dims);
+  node->set_name(Node::UniqueName("ReduceMean"));
+  return node;
+}
+
 
 };  // namespace NN
 

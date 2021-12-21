@@ -44,7 +44,7 @@ Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
   return weights;
 }
 
-void Node::RenameOps(std::string name) {
+void Node::RenameWeights(std::string name) {
   for (auto &in : inputs()) {
     if (in != nullptr) {
       Node *node = in->node();

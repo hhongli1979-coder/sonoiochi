@@ -23,10 +23,7 @@
 namespace mindspore {
 namespace lite {
 
-#define REG(_name)                                                              \
-  _name->set_name(this->name().empty() ? #_name : this->name() + "/" + #_name); \
-  PushOp(_name);                                                                \
-  _name->RenameOps(_name->name())
+#define REG(_name)  Register(_name,#_name)                                                            \
 
 class ExportSession;
 
@@ -34,13 +31,15 @@ class Net : public Node {
  public:
   Net() = default;
   Net(std::string name) : Node(name) {}
+  
+  
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
     auto x = construct(inputs);
     output_ = x;
     return x;
   }
-  void RenameOps(std::string name) override;
+  void update_name(std::string name) override;
   std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
   void PushOp(Node *n) { ops_.push_back(n); }
@@ -58,8 +57,15 @@ class Net : public Node {
   virtual ~Net();
   protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
-  private:
+  void Register(Node *node, std::string &&name) {
+    if (node != nullptr) {
+     PushOp(node);
+     node->update_name(name);
+  }
+  }
+  protected:
   std::vector<Node *> ops_;
+  private:
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression

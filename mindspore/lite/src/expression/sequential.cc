@@ -19,15 +19,12 @@ namespace mindspore {
 namespace lite {
 
 void Sequential::Add(Node *node) {
-  std::string name = this->name().empty() ? node->name() : this->name() + "/" + node->name();
-  node->set_name(name);
   PushOp(node);
-  list_.push_back(node);
 }
 
 std::vector<EXPR *> Sequential::construct(const std::vector<EXPR *> &inputs) {
   auto x = inputs;
-  for (auto node : list_) {
+  for (auto &node : ops_) {
     x = (*node)(x);
   }
   return x;

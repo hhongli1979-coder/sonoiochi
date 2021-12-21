@@ -21,8 +21,14 @@
 namespace mindspore {
 namespace lite {
 
-void Net::RenameOps(std::string name) {
-  for (auto itr : ops_) itr->set_name(name + "/" + itr->name());
+void Net::update_name(std::string name) {
+  if (!this->name().empty())
+    Node::update_name(name);
+  else
+    set_name(name);
+  for (auto &itr : ops_) {
+      itr->update_name(name);
+    }
 }
 
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
@@ -135,7 +141,7 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
 
 std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   auto _add = NN::Add();
-  _add->set_name(name() + "/" + _add->name());
+  if (!name().empty()) _add->set_name(name() + "/" + _add->name());
   ops_.push_back(_add);
   return (*_add)(input);
 }

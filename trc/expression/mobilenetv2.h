@@ -19,7 +19,7 @@ class ConvBNReLU : public Net {
   std::vector<EXPR *> construct(const std::vector<EXPR *> &input) override;
 
  private:
-  Net *features_;
+  Net *features_=nullptr;
 };
 
 class InvertedResidual : public Net {
@@ -28,7 +28,7 @@ class InvertedResidual : public Net {
   std::vector<EXPR *> construct(const std::vector<EXPR *> &input) override;
 
  private:
-  Net *conv_ = nullptr;
+  Net *residual_ = nullptr;
   bool use_res_connect_;
 };
 
@@ -56,7 +56,7 @@ class MobileNetV2Head : public Net {
 
 class MobileNetV2Combine : public Net {
  public:
-  MobileNetV2Combine(Net *backbone, Net *head) : backbone_(backbone), head_(head) {
+  MobileNetV2Combine(Net *backbone, Net *head) : Net("mobilenetv3"),backbone_(backbone), head_(head) {
     REG(head_);
     REG(backbone_);
   }

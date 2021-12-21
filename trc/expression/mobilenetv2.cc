@@ -26,7 +26,7 @@ std::vector<EXPR *> GlobalAvgPooling::construct(const std::vector<EXPR *> &input
 ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int stride, int groups) {
   ConvConfig cfg;
   Node *conv;
-  auto featurs_ = NN::Sequential();
+  features_ = NN::Sequential();
   int padding = (kernel_size - 1) / 2;
   cfg.padding_ = {padding, padding, 0, 0};
   cfg.in_channel_ = in_planes;
@@ -37,10 +37,10 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
     cfg.out_channel_ = in_planes;
     conv = NN::Conv2D(cfg);
   }
-  featurs_->Add(conv);
-  featurs_->Add(NN::BatchNorm2D(out_planes));
-  featurs_->Add(NN::ReLU6());
-  REG(featurs_);
+  features_->Add(conv);
+  features_->Add(NN::BatchNorm2D(out_planes));
+  features_->Add(NN::ReLU6());
+  REG(features_);
 }
 
 std::vector<EXPR *> ConvBNReLU::construct(const std::vector<EXPR *> &input) {
@@ -51,23 +51,24 @@ std::vector<EXPR *> ConvBNReLU::construct(const std::vector<EXPR *> &input) {
 InvertedResidual::InvertedResidual(int inp, int oup, int stride, float expand_ratio) {
   int hidden_dim = static_cast<int>(std::round(inp * expand_ratio));
   use_res_connect_ = (stride == 1) && (inp == oup);
-  conv_ = NN::Sequential();
-  if (expand_ratio != 1) {
+  residual_ = NN::Sequential();
+  if (expand_ratio != 1.f) {
     auto conv_relu = new ConvBNReLU(hidden_dim, oup, 1);
-    conv_->Add(conv_relu);
+    residual_->Add(conv_relu);
   }
   auto conv_relu = new ConvBNReLU(hidden_dim, hidden_dim, 3, stride, hidden_dim);
   ConvConfig cfg;
   cfg.in_channel_ = hidden_dim;
   cfg.out_channel_ = oup;
   cfg.kernel_size_ = {1, 1};
-  conv_->Add(conv_relu);
-  conv_->Add(NN::Conv2D(cfg));
-  conv_->Add(NN::BatchNorm2D(oup));
+  residual_->Add(conv_relu);
+  residual_->Add(NN::Conv2D(cfg));
+  residual_->Add(NN::BatchNorm2D(oup));
+  REG(residual_);
 }
 
 std::vector<EXPR *> InvertedResidual::construct(const std::vector<EXPR *> &input) {
-  auto x = (*conv_)(input);
+  auto x = (*residual_)(input);
   if (use_res_connect_) {
     x = add({x[0], input[0]});
   }
@@ -95,6 +96,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
   }
   auto convBNReLU = new ConvBNReLU(input_channel, out_channels, 1);
   features_->Add(convBNReLU);
+  REG(features_);
 }
 
 std::vector<EXPR *> MobileNetV2Backbone::construct(const std::vector<EXPR *> &input) {
