@@ -114,7 +114,7 @@ class EagerFrame(BaseFrame):
     def map_reduce(self, map_func, reduce_func, axis=0):
         mapped_partitions = self.ops.map(self.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
-        
+
         #TODO: need better way to check for series type and do transpose. Get is inefficient.
         if axis == 0 and isinstance(reduced_partitions[0,0].get(), pandas.Series):
             reduced_partitions = reduced_partitions.T

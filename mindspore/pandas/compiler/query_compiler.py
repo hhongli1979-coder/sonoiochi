@@ -44,34 +44,19 @@ class QueryCompiler:
         return frame
 
     @classmethod
-    def groupby_count(cls, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
+    def groupby_reduce(cls, groupby_method_name, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
         """
         input_dataframe: DataFrameGroupBy type
         """
-        map_func = ff.gb_count()
-        reduce_func = ff.gb_reduce_sum(by_names=by_names)
+        map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
         if masked_dataframe is not None:
             frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
         else:
             frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
-        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
-            result = mpd.Series(backend_frame=frame.squeeze())
-        else:
-            result = mpd.DataFrame(backend_frame=frame)
-        return result
-
-    @classmethod
-    def groupby_sum(cls, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
-        """
-        input_dataframe: DataFrameGroupBy type
-        """
-        map_func = ff.gb_sum()
-        reduce_func = ff.gb_reduce_sum(by_names=by_names)
-        if masked_dataframe is not None:
-            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
-        else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
-        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
+        # Get the partitions in the first-column chunk
+        if groupby_method_name == 'size':
+            frame = frame.mask(rows_index=None, columns_index=[0])
+        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or groupby_method_name == 'size':
             result = mpd.Series(backend_frame=frame.squeeze())
         else:
             result = mpd.DataFrame(backend_frame=frame)
@@ -418,3 +403,12 @@ class QueryCompiler:
             raise TypeError(f"MultiIndex not supported")
 
         return mpd.DataFrame(backend_frame=frame)
+
+def get_groupby_reduce_functions(groupby_method_name, by_names):
+    groupby_reduce_functions = {
+        "count": (ff.groupby_map('count'), ff.groupby_reduce_sum(by_names=by_names)),
+        "sum": (ff.groupby_map('sum'), ff.groupby_reduce_sum(by_names=by_names)),
+        "size": (ff.groupby_map('size'), ff.groupby_reduce_sum(by_names=by_names)),
+    }
+    output= groupby_reduce_functions[groupby_method_name]
+    return output

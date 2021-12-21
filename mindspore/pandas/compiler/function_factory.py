@@ -17,16 +17,12 @@ class FunctionFactory:
         return cls.ff_.ReduceMean(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
     @classmethod
-    def gb_count(cls, **kwargs):
-        return cls.ff_.GroupbyCount(**kwargs)
+    def groupby_map(cls, method_name, **kwargs):
+        return cls.ff_.GroupbyMap(method_name, **kwargs)
 
     @classmethod
-    def gb_reduce_sum(cls, **kwargs):
+    def groupby_reduce_sum(cls, **kwargs):
         return cls.ff_.GroupbyReduceSum(**kwargs)
-
-    @classmethod
-    def gb_sum(cls, **kwargs):
-        return cls.ff_.GroupbySum(**kwargs)
 
     @classmethod
     def fill_na(cls, **kwargs):
