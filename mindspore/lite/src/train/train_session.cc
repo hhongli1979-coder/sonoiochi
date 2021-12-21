@@ -26,10 +26,8 @@
 #include <map>
 #include <set>
 #include "include/errorcode.h"
-#include "src/executor.h"
 #include "src/lite_model.h"
 #include "src/lite_kernel_util.h"
-#include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
 #include "src/kernel_registry.h"
 #include "src/common/prim_util.h"
