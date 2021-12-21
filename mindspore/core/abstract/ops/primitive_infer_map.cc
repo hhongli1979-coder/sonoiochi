@@ -56,6 +56,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
   static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
@@ -114,6 +115,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSparseGatherV2, ShapeSet{2}},
                                          {kRange, ShapeSet{0, 1, 2}},
                                          {kRangeV2, ShapeSet{0, 1, 2}},
+                                         {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
                                          {kConv2DBackpropInput, ShapeSet{2}},
                                          {kCol2Im, ShapeSet{1}},
@@ -142,7 +144,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}}};
   return host_depends;
 }
-
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
