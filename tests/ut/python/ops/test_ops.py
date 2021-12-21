@@ -79,7 +79,6 @@ def test_recursive_grad():
     y = Tensor(1, mstype.float32)
 
     Grad(Grad(TargetNet()))(x, y)
-    f1(x, y)
 
 
 class IndexAdd(nn.Cell):
