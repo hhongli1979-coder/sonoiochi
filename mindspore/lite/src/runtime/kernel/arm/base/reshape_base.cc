@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <algorithm>
+#include <cstring>
 #include "src/runtime/kernel/arm/base/reshape_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -46,10 +46,7 @@ int ReshapeBaseCPUKernel::Run() {
     CHECK_NULL_RETURN(out_tensor->data());
     CHECK_NULL_RETURN(in_tensor->data());
     MS_CHECK_FALSE(in_tensor->Size() == 0, RET_ERROR);
-    auto input_data = reinterpret_cast<float *>(in_tensor->data());
-    auto output_data = reinterpret_cast<float *>(out_tensor->data());
-    if (in_tensor->data() != out_tensor->data())
-      std::copy(input_data, input_data + in_tensor->ElementsNum(), output_data);
+    if (in_tensor->data() != out_tensor->data()) std::memcpy(out_tensor->data(), in_tensor->data(), in_tensor->Size());
     return RET_OK;
   }
 
