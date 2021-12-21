@@ -119,6 +119,9 @@ constexpr auto kSparseApplyAdadelta = "SparseApplyAdadelta";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 
+// Random
+constexpr auto kFixedUnigramCandidateSampler = "FixedUnigramCandidateSampler";
+
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
 inline const PrimitivePtr kPrimGetNext = std::make_shared<Primitive>(kGetNext);
@@ -805,6 +808,8 @@ inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
+inline const PrimitivePtr kPrimFixedUnigramCandidateSampler =
+  std::make_shared<Primitive>(kFixedUnigramCandidateSampler);
 
 // RL Ops
 inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");

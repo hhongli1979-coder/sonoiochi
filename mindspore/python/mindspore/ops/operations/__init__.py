@@ -63,7 +63,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
 
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler)
+                         LogUniformCandidateSampler, FixedUnigramCandidateSampler)
 
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
@@ -264,6 +264,7 @@ __all__ = [
     'Poisson',
     'UniformInt',
     'UniformReal',
+    'FixedUnigramCandidateSampler',
     'StandardLaplace',
     'RandomCategorical',
     'ResizeBilinear',
