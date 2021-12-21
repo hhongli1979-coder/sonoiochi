@@ -36,7 +36,7 @@ using mindspore::lite::Registry;
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr int kInputIndexOne = 1;  
+constexpr int kInputIndexOne = 1;
 constexpr int kInputIndexTwo = 2;
 constexpr int kInputIndexThree = 3;
 }  // namespace
