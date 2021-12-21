@@ -17,6 +17,7 @@
 import math
 import numpy as np
 import mindspore.common.dtype as mstype
+import mindspore.context as context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
@@ -222,6 +223,13 @@ def check_dense_input_shape(x, prim_name=None):
         raise ValueError(f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
 
 
+@constexpr
+def check_dense_input_type(x, prim_name=None):
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    if not isinstance(x, Tensor) and context.get_context("mode") == context.PYNATIVE_MODE:
+        raise TypeError(f"{msg_prefix} 'x' type must be Tensor, but got {type(x).__name__}.")
+
+
 class Dense(Cell):
     r"""
     The dense connected layer.
@@ -317,6 +325,7 @@ class Dense(Cell):
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
+        check_dense_input_type(x, self.cls_name)
         x_shape = self.shape_op(x)
         check_dense_input_shape(x_shape, self.cls_name)
         if len(x_shape) != 2:
