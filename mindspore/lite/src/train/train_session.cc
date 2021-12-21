@@ -33,7 +33,6 @@
 #include "src/common/prim_util.h"
 #include "src/common/tensor_util.h"
 #include "src/common/utils.h"
-// #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/train/optimizer_kernel.h"
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
@@ -950,20 +949,14 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
       }
     }
 
-    // if (IsBN(kernel) && kernel->IsTrainable()) {
-    //   auto batchnorm = static_cast<kernel::BatchnormCPUKernel *>(kernel->kernel());
-    //   auto ret = RET_OK;
-    //   if (mod == kernel::WeightUpdateMode::VIRTUAL_BATCH) {
-    //     momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
-    //     ret = batchnorm->set_momentum(momentum);
-    //   } else {
-    //     ret = batchnorm->RestoreDefaultMomentum();
-    //   }
-    //   if (ret != RET_OK) {
-    //     MS_LOG(ERROR) << kernel->name() << " failed to set momentum";
-    //     return RET_ERROR;
-    //   }
-    // }
+    if (IsBN(kernel) && kernel->IsTrainable()) {
+      auto batchnorm = static_cast<kernel::InnerKernel *>(kernel->kernel());
+      auto ret = batchnorm->SetupVirtualBatch(virtual_batch_multiplier_, momentum);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set momentum";
+        return RET_ERROR;
+      }
+    }
   }
   return RET_OK;
 }

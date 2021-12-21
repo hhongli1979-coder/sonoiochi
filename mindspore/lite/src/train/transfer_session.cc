@@ -143,13 +143,13 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
       int batch = input->shape().at(0);
       int plane = input->shape().at(1) * input->shape().at(2);
       int channel = input->shape().at(3);
-      int batch_offset = plane * channel;
+      int img_size = plane * channel;
       for (int b = 0; b < batch; b++) {
-        float *in = input_data + b * batch_offset;
-        float *out = output_data + b * batch_offset;
+        float *in = input_data + b * img_size;
+        float *out = output_data + b * img_size;
         for (int p = 0; p < plane; p++) {
           for (int c = 0; c < channel; c++) {
-            out[p * channel + c] = in[c * plane + p];
+            in[p * channel + c] = out[c * plane + p];
           }
         }
       }
