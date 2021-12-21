@@ -17,7 +17,7 @@
 #include <algorithm>
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/default_populate.h"
-#include "src/ops/populate/strided_slice_populate.h"
+#include "nnacl/strided_slice_parameter.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/lstm_parameter.h"
