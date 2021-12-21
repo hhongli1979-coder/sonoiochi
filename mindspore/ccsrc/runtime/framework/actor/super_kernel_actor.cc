@@ -16,6 +16,8 @@
 
 #include "runtime/framework/actor/super_kernel_actor.h"
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/framework/actor/memory_manager_actor.h"
+#include "runtime/framework/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 
@@ -97,7 +99,18 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
   ref_node_addr_map_.clear();
 
+  // Debug actor is blocked, must wait debug actor callback message to process continue.
+  if (debug_aid_ != nullptr) {
+    SendDebugReq(context);
+    return;
+  }
+
   PostRun(context);
+}
+
+void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
+  running_dependent_msg_num_ = 1;
+  ActorDispatcher::Send(*debug_aid_, &DebugActor::DebugForGraph, graph_, device_contexts_[0], context, &GetAID());
 }
 
 bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
@@ -118,6 +131,10 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     }
     auto input_node = input_nodes[input_data->index_];
     MS_EXCEPTION_IF_NULL(input_node);
+    auto input_param = input_node->cast<ParameterPtr>();
+    if (!input_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
+      continue;
+    }
     auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
     auto &input_device_tensor = input_data->data_;
@@ -153,16 +170,38 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (input_device_tensor->GetPtr() != device_address->GetPtr()) {
-      MS_LOG(ERROR) << "The input data of node:" << input_node->DebugString()
-                    << " device address:" << input_device_tensor->GetPtr()
-                    << ", type:" << input_device_tensor->DeviceType()
-                    << " is not equal to the graph node device address:" << device_address->GetPtr()
-                    << ", type:" << device_address->DeviceType() << ".";
-      return false;
+      MS_LOG(WARNING) << "The input data of node:" << input_node->DebugString()
+                      << " device address:" << input_device_tensor->GetPtr()
+                      << ", type:" << input_device_tensor->DeviceType()
+                      << " is not equal to the graph node device address:" << device_address->GetPtr()
+                      << ", type:" << device_address->DeviceType() << ".";
     }
   }
 
   return true;
+}
+
+void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  const auto &sequential_num = context->sequential_num_;
+
+  // Collect the input device tensors.
+  std::vector<DeviceTensor *> memory_free_list;
+  if (input_op_datas_.count(sequential_num) > 0) {
+    for (auto &input_data : input_op_datas_[sequential_num]) {
+      MS_EXCEPTION_IF_NULL(input_data);
+      MS_EXCEPTION_IF_NULL(input_data->data_);
+      if (input_data->data_->dynamic_ref_conut() != INT32_MAX) {
+        memory_free_list.emplace_back(input_data->data_);
+      }
+    }
+  }
+
+  if (memory_free_list.size() > 0) {
+    memory_free_lists_.emplace_back(memory_free_list);
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                          device_contexts_[0], context);
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

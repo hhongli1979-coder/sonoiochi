@@ -15,6 +15,7 @@
  */
 
 #include "runtime/framework/actor/output_actor.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -108,7 +109,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   // In the input as output scenario, use the device tensor of node.
-  if (output_node->isa<ValueNode>() || output_node->isa<Parameter>()) {
+  if (!device_tensor->is_ptr_persisted() && (output_node->isa<ValueNode>() || output_node->isa<Parameter>())) {
     tensor->set_device_address(device_tensor);
     return tensor;
   }
@@ -120,8 +121,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   auto device_context = device_contexts_[output_position];
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->GetDeviceAddressType() != device_tensor->DeviceType()) {
-    MS_LOG(ERROR) << "The device type is wrong.";
-    return nullptr;
+    auto old_device_context = device_context;
+    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_tensor->device_name(), device_tensor->device_id()});
+    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceAddressType()
+                 << " to:" << device_context->GetDeviceAddressType();
   }
 
   // Create the device address and put it into host tensor.
@@ -146,25 +150,31 @@ void OutputActor::UpdateOutputDeviceAddress() {
     auto &output_node = output_nodes_[i].first;
     auto output_index = output_nodes_[i].second;
     auto &tensor = outputs_[i];
+
+    if (i >= output_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Invalid index:" << i << " current:" << output_device_tensors_.size();
+    }
+    auto device_tensor = output_device_tensors_[i];
+
+    if (output_node == nullptr || device_tensor == nullptr) {
+      continue;
+    }
+
     // In the input as output scenario, the output device tensor may come from the input tensor and can't be replaced.
-    if ((output_node == nullptr) || output_node->isa<ValueNode>() || output_node->isa<Parameter>()) {
+    if (!device_tensor->is_ptr_persisted() && (output_node->isa<ValueNode>() || output_node->isa<Parameter>())) {
       continue;
     }
 
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
-    if (i >= output_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Invalid index:" << i << " current:" << output_device_tensors_.size();
-    }
-    auto device_tensor = output_device_tensors_[i];
-    MS_EXCEPTION_IF_NULL(device_tensor);
 
     // Update tensor device address by device tensor of output node.
     tensor_device_address->set_original_ref_count(device_tensor->original_ref_count());
     tensor_device_address->ResetRefCount();
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
+    tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
     // The outputs may have the same output node, so need skip when the node has been done.
     if (device_tensor->GetPtr() == nullptr) {
       continue;

@@ -24,6 +24,8 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
     |                         |  max_device_memory           |  GPU                       |
     |                         +------------------------------+----------------------------+
     |                         |  variable_memory_max_size    |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  mempool_block_size          |  GPU/Ascend                |
     +-------------------------+------------------------------+----------------------------+
     | 调试配置                |  save_graphs                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
@@ -76,6 +78,7 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
     - **device_target** (str) - 表示待运行的目标设备，支持Ascend、GPU和CPU。如果未设置设备目标，则使用MindSpore包的版本。
     - **max_device_memory** (str) - 设置设备可用的最大内存。目前，仅在GPU上支持。格式为“xxGB”。默认值：1024GB。实际使用的内存大小是设备的可用内存和 `max_device_memory` 值中的最小值。
     - **variable_memory_max_size** (str) - 设置可变内存的最大值。默认值：30GB。设置此参数后，框架使用的最大内存受配置值的限制。
+    - **mempool_block_size** (str) - 设置PyNative模式下设备内存池的块大小。格式为“xxGB”。默认值：1GB。最小值是1GB。实际使用的内存池块大小是设备的可用内存和 `mempool_block_size` 值中的最小值。
     - **save_graphs** (bool) - 表示是否保存图形。默认值：False。当 `save_graphs` 属性设为True时， `save_graphs_path` 属性用于设置中间编译图的存储路径。默认情况下，图形保存在当前目录下。
     - **save_graphs_path** (str) - 表示保存图形的路径。默认值："."。如果指定的目录不存在，系统将自动创建该目录。在分布式训练中，图形将被保存到 `save_graphs_path/rank_${rank_id}/` 目录下。 `rank_id` 为集群中当前设备的ID。
     - **enable_dump** (bool) - 此参数已弃用，将在下一版本中删除。
@@ -155,6 +158,7 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
     ...                     profiling_options='{"output":"/home/data/output","training_trace":"on"}')
     >>> context.set_context(check_bprop=True)
     >>> context.set_context(max_device_memory="3.5GB")
+    >>> context.set_context(mempool_block_size="1GB")
     >>> context.set_context(print_file_path="print.pb")
     >>> context.set_context(enable_sparse=True)
     >>> context.set_context(max_call_depth=80)
@@ -190,7 +194,7 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
 
     配置自动并行，仅在Ascend和GPU上有效。
 
-    应在init之前配置自动并行。
+    应在mindspore.communication.init之前配置自动并行。
 
     .. note::
         配置时，必须输入配置的名称。如果某个程序具有不同并行模式下的任务，则需要再为下一个任务设置新的并行模式之前，调用reset_auto_parallel_context()接口来重置配置。若要设置或更改并行模式，必须在创建任何Initializer之前调用接口，否则，在编译网络时，可能会出现RuntimeError。
@@ -326,7 +330,7 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
     **参数：**
 
     - **enable_ps** (bool) - 表示是否启用参数服务器训练模式。只有在enable_ps设置为True后，环境变量才会生效。默认值：False。
-    - **config_file_path** (string) - 配置文件路径，用于容灾恢复等。默认值：''。
+    - **config_file_path** (string) - 配置文件路径，用于容灾恢复等, 目前参数服务器训练模式仅支持Server容灾。默认值：''。
     - **scheduler_manage_port** (int) - 调度器HTTP端口，对外开放用于接收和处理用户扩容/缩容等请求。默认值：11202。
     - **enable_ssl** (bool) - 设置是否打开SSL认证。默认值：True。
     - **client_password** (str) - 用于解密客户端证书密钥的密码。默认值：''。
@@ -349,12 +353,12 @@ MindSpore上下文，用于配置当前执行环境，包括执行模式、执�
 
     - **attr_key** (str) - 属性的key。
 
-    - enable_ps (bool)：表示是否启用参数服务器训练模式。
-    - config_file_path (string)：配置文件路径，用于容灾恢复等。
-    - scheduler_manage_port (int)：调度器HTTP端口，对外开放用于接收和处理用户扩容/缩容等请求。
-    - enable_ssl (bool)：设置是否打开SSL认证。
-    - client_password (str)：用于解密客户端证书密钥的密码。
-    - server_password (str)：用于解密服务端证书密钥的密码。
+    - enable_ps (bool)：表示是否启用参数服务器训练模式。默认值：False。
+    - config_file_path (string)：配置文件路径，用于容灾恢复等。默认值：''。
+    - scheduler_manage_port (int)：调度器HTTP端口，对外开放用于接收和处理用户扩容/缩容等请求。默认值：11202。
+    - enable_ssl (bool)：设置是否打开SSL认证。默认值：False。
+    - client_password (str)：用于解密客户端证书密钥的密码。默认值：''。
+    - server_password (str)：用于解密服务端证书密钥的密码。默认值：''。
 
     **返回：**
 

@@ -135,6 +135,7 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"append", std::string("list_append")},     // C.list_next
                                          {"__bool__", std::string("list_bool")},     // C.list_bool
                                          {"__ms_hasnext__", std::string("list_hasnext")},
+                                         {"insert", std::string("list_insert")},
                                        }},
                                       {kObjectTypeDictionary,
                                        {
@@ -327,12 +328,6 @@ void Resource::Clean() {
   // it should be cleaned before Python Interpreter destructed.
   MS_EXCEPTION_IF_NULL(engine_);
   engine_->ClearEvaluatorCache();
-  // clean static variable to prevent from crash. As static variable is released after
-  // Python threads is released.
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
-  trace::ClearTraceStack();
   is_cleaned_ = true;
 }
 

@@ -38,7 +38,7 @@ if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
-        if(TARGET_HIMIX200)
+        if(TARGET_HIMIX200 OR TARGET_MIX210)
             string(REPLACE "-fno-rtti " "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
         endif()
     endif()
@@ -106,6 +106,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/schema_tensor_wrapper.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/tensor_category.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ms_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
@@ -120,6 +121,13 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
+
+if(MSLITE_ENABLE_CONTROLFLOW)
+    file(GLOB CONTROL_FLOW_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/*.cc
+            )
+    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_SRC})
+endif()
 
 if(MSLITE_ENABLE_RUNTIME_GLOG)
     add_definitions(-DPRIMITIVE_WRITEABLE)
@@ -255,6 +263,12 @@ if(MSLITE_ENABLE_MINDRT)
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
         )
+    if(MSLITE_ENABLE_CONTROLFLOW)
+        file(GLOB CONTROL_FLOW_ACTOR_SRC
+                ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/actor/*.cc
+                )
+        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
+    endif()
 else()
     set(LITE_SRC ${LITE_SRC}
         ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
@@ -268,6 +282,7 @@ add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
 
 if(MSLITE_ENABLE_ACL)
+    include_directories(${TOP_DIR}/graphengine/inc/external)
     add_subdirectory(runtime/kernel/ascend310)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
@@ -295,6 +310,7 @@ if(APPLE)
     add_library(mindspore-lite_static STATIC
             ${LITE_SRC}
             ${MINDSPORE_LITE_PUB_HDRS}
+            ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
             ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
             )
     add_dependencies(mindspore-lite_static fbs_inner_src)
@@ -347,11 +363,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
     target_link_libraries(mindspore-lite opencl_kernel_mid)
     target_link_libraries(mindspore-lite_static opencl_kernel_mid)
-    if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
-        list(APPEND opengl_lib GLESv3 EGL)
-        target_link_libraries(mindspore-lite ${opengl_lib})
-        target_link_libraries(mindspore-lite_static ${opengl_lib})
-    endif()
 elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
     add_subdirectory(runtime/kernel/cuda)
     target_link_libraries(mindspore-lite cuda_kernel_mid)
@@ -363,7 +374,8 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_OHOS_LITE)
+if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
+        AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
     target_link_libraries(mindspore-lite log)
     target_link_libraries(mindspore-lite_static log)
 endif()
@@ -389,7 +401,7 @@ endif()
 
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)
-    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX)
+    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT MACHINE_LINUX_ARM64)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()

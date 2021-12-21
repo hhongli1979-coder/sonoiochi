@@ -42,6 +42,8 @@
 namespace mindspore {
 #endif
 
+static constexpr const char *constant_prefix = "Default--data-";
+
 namespace {
 #ifdef __APPLE__
 constexpr int kStrErrorNone = 0;
@@ -770,7 +772,8 @@ void DebugServices::ProcessConvertToHostFormat(const std::vector<std::string> &f
       MS_LOG(ERROR) << "stat error, ret is: " << ret;
       (void)closedir(d_handle);
       return;
-    } else if (S_ISREG(st.st_mode)) {
+    }
+    if (S_ISREG(st.st_mode)) {
       std::string candidate = dir->d_name;
       for (const std::string &file_to_find : files_after_convert_in_dir) {
         std::string file_n = file_to_find;
@@ -839,6 +842,11 @@ void DebugServices::ConvertReadTensors(std::vector<std::string> backend_name, st
     std::string specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(device_id[i]) + "/" + net_name_ + "/" +
                                     std::to_string(root_graph_id[i]) + "/" + IterationString(iteration[i]);
 
+    // if node name is constant, skip
+    if (prefix_dump_file_name.length() > (unsigned)strlen(constant_prefix) &&
+        prefix_dump_file_name.substr(0, (unsigned)strlen(constant_prefix)).compare(constant_prefix) == 0) {
+      continue;
+    }
     // search files in dir for the one that meets the filename prefix and read the file into memory
     std::string abspath = RealPath(specific_dump_dir);
     DIR *d = opendir(abspath.c_str());
@@ -888,7 +896,8 @@ void DebugServices::ProcessConvertList(const std::string &prefix_dump_file_name,
       MS_LOG(ERROR) << "stat error, ret is: " << ret;
       (void)closedir(d);
       return;
-    } else if (!(S_ISREG(st.st_mode))) {
+    }
+    if (!(S_ISREG(st.st_mode))) {
       continue;
     }
     std::string file_name = dir->d_name;
@@ -926,14 +935,20 @@ void DebugServices::GetTensorDataInfoAsync(const std::vector<std::tuple<std::str
     bool output_flag = (output_str == "output");
 
     for (const std::string &file_name : async_file_pool) {
-      std::size_t found = file_name.find(dump_name);
-      std::size_t found_out = file_name.find(output_str);
-      std::size_t found_dot_start = file_name.find(".", found_out);
-      std::size_t found_dot_end = file_name.find(".", found_dot_start);
+      std::string file_name_to_check = file_name;
+      auto delim = file_name.rfind("/");
+      if (delim != std::string::npos) {
+        file_name_to_check = file_name.substr(delim + 1);
+      }
+      std::size_t found = file_name_to_check.find(dump_name);
+      std::size_t found_out = file_name_to_check.find(output_str);
+      std::size_t found_dot_start = file_name_to_check.find(".", found_out);
+      std::size_t found_dot_end = file_name_to_check.find(".", found_dot_start);
 
       if (file_name.find(specific_dump_dir) != std::string::npos && found != std::string::npos &&
           found_out != std::string::npos) {
-        slot_list.push_back(std::stoul(file_name.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1)));
+        slot_list.push_back(
+          std::stoul(file_name_to_check.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1)));
       }
     }
     for (auto slot : slot_list) {
@@ -991,7 +1006,8 @@ std::vector<uint32_t> DebugServices::GetDumpRankIdList() {
       MS_LOG(ERROR) << "stat error, ret is: " << ret;
       (void)closedir(d_handle);
       return rank_id_list;
-    } else if (S_ISDIR(st.st_mode)) {
+    }
+    if (S_ISDIR(st.st_mode)) {
       std::string rank_dir_name = dir->d_name;
       if (GetRankOrGraphId("rank", rank_dir_name) != UINT32_MAX) {
         rank_id_list.push_back(GetRankOrGraphId("rank", rank_dir_name));
@@ -1022,7 +1038,8 @@ void DebugServices::CheckDumpGraphIdList(std::vector<uint32_t> rank_id_list) {
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d_handle_rank);
         return;
-      } else if (S_ISDIR(st.st_mode)) {
+      }
+      if (S_ISDIR(st.st_mode)) {
         std::string graph_dir = direc->d_name;
         if (graph_dir == "." || graph_dir == "..") {
           continue;
@@ -1202,14 +1219,29 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
 
     std::string slot_string_to_check;
     std::string prefix_dump_file_name;
+    std::string specific_dump_dir;
+    bool is_cst = false;
     SetPrefixToCheck(&prefix_dump_file_name, &slot_string_to_check, &dump_style_kernel_name, slot[i], is_output[i]);
+    // prefix_dump_to_check is node name used to find corresponding dump file
     std::string prefix_dump_to_check = GetNodeNameWithoutScope(dump_style_kernel_name);
 
-    std::string specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(device_id[i]) + "/" + net_name_ + "/" +
-                                    std::to_string(root_graph_id[i]) + "/" + IterationString(iteration[i]);
+    // if node name has prefix of "Default--data-", consider as constant, search in cst folder
+    if (prefix_dump_to_check.length() > (unsigned)strlen(constant_prefix) &&
+        prefix_dump_to_check.substr(0, (unsigned)strlen(constant_prefix)).compare(constant_prefix) == 0) {
+      specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(device_id[i]) + "/" + net_name_ + "/" +
+                          std::to_string(root_graph_id[i]) + "/constants";
+      is_cst = true;
+      const std::string prefix = "Default--";
+      prefix_dump_file_name = prefix_dump_file_name.substr(prefix.length());
+      prefix_dump_to_check = prefix_dump_to_check.substr(prefix.length());
+    } else {
+      specific_dump_dir = dump_dir_ + "/rank_" + std::to_string(device_id[i]) + "/" + net_name_ + "/" +
+                          std::to_string(root_graph_id[i]) + "/" + IterationString(iteration[i]);
+    }
+    MS_LOG(INFO) << "specific_dump_dir " << specific_dump_dir;
 
     // search files in dir for the one that meets the filename prefix and read the file into memory
-    if (is_sync_mode_) {
+    if (is_sync_mode_ || is_cst) {
       ReadDumpedTensorSync(prefix_dump_file_name, specific_dump_dir, backend_name[i], slot[i], device_id[i],
                            iteration[i], root_graph_id[i], is_output[i], result_list, no_mem_to_read);
     } else {
@@ -1266,7 +1298,8 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d);
         return;
-      } else if (S_ISREG(st.st_mode)) {
+      }
+      if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         std::string stripped_file_name = GetStrippedFilename(file_name);
         if (stripped_file_name.empty()) {
@@ -1297,9 +1330,14 @@ void DebugServices::ReadDumpedTensorAsync(const std::string &specific_dump_dir, 
   std::vector<std::string> matched_paths;
   // if async mode
   for (const std::string &file_path : async_file_pool) {
+    std::string file_name_to_check = file_path;
+    auto delim = file_path.rfind("/");
+    if (delim != std::string::npos) {
+      file_name_to_check = file_path.substr(delim + 1);
+    }
     if (file_path.find(specific_dump_dir) != std::string::npos &&
-        file_path.find(prefix_dump_to_check) != std::string::npos &&
-        file_path.find(slot_string_to_check) != std::string::npos) {
+        file_name_to_check.find(prefix_dump_to_check) != std::string::npos &&
+        file_name_to_check.find(slot_string_to_check) != std::string::npos) {
       matched_paths.push_back(file_path);
       found = true;
     }
@@ -1408,7 +1446,8 @@ void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::stri
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d);
         return;
-      } else if (S_ISREG(st.st_mode)) {
+      }
+      if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         for (auto &node : proto_to_dump) {
           std::string dump_name = std::get<1>(node);
@@ -1641,7 +1680,8 @@ void DebugServices::AddOpOverflowOpNames(const std::string overflow_bin_path, st
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d);
         return;
-      } else if (S_ISREG(st.st_mode)) {
+      }
+      if (S_ISREG(st.st_mode)) {
         // form fully qualified filename
         std::string file_path = name;
         std::string file_name = dir->d_name;

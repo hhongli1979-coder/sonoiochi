@@ -172,13 +172,35 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   std::string error_info = "";
   bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
   auto debugger = Debugger::GetInstance();
-  if (debugger->CheckDebuggerDumpEnabled() && sink_mode) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && is_gpu) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   if (debugger->CheckDebuggerEnabled() && sink_mode) {
     error_info = "Debugger is not supported with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   return error_info;
+}
+
+void LoadDataForDump(const KernelGraphPtr &graph_ptr) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    return;
+  }
+#ifdef ENABLE_DEBUGGER
+  MS_LOG(INFO) << "Start load step";
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->SetGraphPtr(graph_ptr);
+  // load output
+  debugger->LoadGraphOutputs();
+  // load parameters
+  debugger->LoadParametersAndConst();
+
+#endif
 }
 
 #ifdef ENABLE_D

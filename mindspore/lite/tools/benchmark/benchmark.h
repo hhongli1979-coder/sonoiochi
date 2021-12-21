@@ -29,7 +29,9 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
+#endif
 #include "tools/benchmark/benchmark_base.h"
 #include "include/model.h"
 #include "tools/common/flag_parser.h"
@@ -61,7 +63,7 @@ class MS_API Benchmark : public BenchmarkBase {
   int ReadGLTextureFile(std::map<std::string, GLuint> *inputGlTexture, std::map<std::string, GLuint> *outputGLTexture);
 
   int FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::tensor::MSTensor *tensor,
-                            std::string name, float *data);
+                            std::string name, void *data = nullptr);
 #endif
   int LoadInput() override;
 
@@ -69,7 +71,7 @@ class MS_API Benchmark : public BenchmarkBase {
 
   int GetDataTypeByTensorName(const std::string &tensor_name) override;
 
-  void InitContext(const std::shared_ptr<Context> &context);
+  int InitContext(const std::shared_ptr<Context> &context);
 
   int CompareOutput() override;
 
@@ -96,6 +98,8 @@ class MS_API Benchmark : public BenchmarkBase {
 
   int CompareDataGetTotalCosineDistanceAndSize(const std::string &name, tensor::MSTensor *tensor,
                                                float *total_cosine_distance, int *total_size);
+  tensor::MSTensor *GetTensorByNodeShape(const std::vector<size_t> &node_shape);
+  tensor::MSTensor *GetTensorByNameOrShape(const std::string &node_or_tensor_name, const std::vector<size_t> &dims);
 
  private:
 #ifdef ENABLE_OPENGL_TEXTURE

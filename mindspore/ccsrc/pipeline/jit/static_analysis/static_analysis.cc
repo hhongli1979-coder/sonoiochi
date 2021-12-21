@@ -458,6 +458,14 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<JTransformed
   return jevaluator;
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  AbstractFunctionPtr func_orig = func->fn();
+  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  auto shard_evaluator = std::make_shared<ShardEvaluator>(evaluator_orig, func_orig);
+  return shard_evaluator;
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   std::shared_ptr<VirtualEvaluator> virtual_evaluator =
@@ -495,6 +503,8 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<MetaFuncGraphAbstractClosure>>());
   } else if (func->isa<JTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
+  } else if (func->isa<ShardTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<ShardTransformedAbstractClosure>>());
   } else if (func->isa<VirtualAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<VirtualAbstractClosure>>());
   } else if (func->isa<PartialAbstractClosure>()) {
@@ -573,7 +583,7 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
-  static bool enable_singleThread = (common::GetEnv("DEV_ENV_SINGLE_EVAL") == "1");
+  static bool enable_singleThread = (common::GetEnv("MS_DEV_SINGLE_EVAL") == "1");
   if (enable_singleThread) {
     return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
   } else {
@@ -908,8 +918,8 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
       // Not wait to get the result of branch.
       auto result = async_result_branches[i]->TryGetResult();
       if (result) {
-        MS_LOG(DEBUG) << GetInferThread() << "async get " << evaluators[i]->ToString()
-                      << " result: " << result->ToString();
+        MS_LOG(DEBUG) << "#" << i << ": " << GetInferThread() << " async get " << evaluators[i]->ToString()
+                      << ", result: " << result->ToString() << ", args: " << args_conf_list;
         out_specs.push_back(result);
       }
     }
@@ -929,7 +939,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   AbstractBasePtrList out_specs;
   const size_t evaluators_size = 2;
   if (evaluators.size() < evaluators_size) {
-    MS_LOG(ERROR) << "evaluators size is less than 2";
+    MS_LOG(EXCEPTION) << "Evaluators size is less than 2.";
   }
   multi_poss_[evaluators[0]] = evaluators[1];
   multi_poss_[evaluators[1]] = evaluators[0];

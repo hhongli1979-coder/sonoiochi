@@ -60,7 +60,7 @@
     .. py:method:: bprop_debug
         :property:
 
-        获取自定义反向传播调试功能是否已启用。
+        在图模式下使用，用于标识是否使用自定义的反向传播函数。
 
     .. py:method:: cast_inputs(inputs, dst_type)
 
@@ -234,7 +234,7 @@
 
         向当前Cell添加参数。
 
-        将指定名称的参数插入Cell。目前在 `mindspore.nn.Cell.__setattr__` 中使用。
+        将指定名称的参数添加到Cell中。目前在 `mindspore.nn.Cell.__setattr__` 中使用。
 
         **参数：**
 
@@ -287,7 +287,7 @@
         **参数：**
 
         - **name_prefix** (str): 作用域。默认值： ''。
-        - **expand** (bool):  如果为True，则递归地获取当前Cell和所有子Cell的参数及名称；如果为False，只生成当前Cell的子Cell的参数及名称。默认值：True.
+        - **expand** (bool):  如果为True，则递归地获取当前Cell和所有子Cell的参数及名称；如果为False，只生成当前Cell的子Cell的参数及名称。默认值：True。
 
         **返回：**
 
@@ -345,7 +345,9 @@
 
         设置网络反向hook函数。此函数仅在PyNative Mode下支持。
 
-        .. note:: fn必须有如下代码定义。 `cell_name` 是已注册网络的名称。 `grad_input` 是传递给网络的梯度。 `grad_output` 是计算或者传递给下一个网络或者算子的梯度，这个梯度可以被修改或者返回。fn的返回值为Tensor或者None。
+        .. note::
+            - fn必须有如下代码定义。 `cell_name` 是已注册网络的名称。 `grad_input` 是传递给网络的梯度。 `grad_output` 是计算或者传递给下一个网络或者算子的梯度，这个梯度可以被修改或者返回。
+            - fn的返回值为Tensor或者None：fn(cell_name, grad_input, grad_output) -> Tensor or None。
 
         **参数：**
 

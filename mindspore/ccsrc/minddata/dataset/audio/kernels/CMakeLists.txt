@@ -18,10 +18,12 @@ add_library(audio-kernels OBJECT
         dc_shift_op.cc
         deemph_biquad_op.cc
         detect_pitch_frequency_op.cc
+        dither_op.cc
         equalizer_biquad_op.cc
         fade_op.cc
         flanger_op.cc
         frequency_masking_op.cc
+        gain_op.cc
         highpass_biquad_op.cc
         lfilter_op.cc
         lowpass_biquad_op.cc

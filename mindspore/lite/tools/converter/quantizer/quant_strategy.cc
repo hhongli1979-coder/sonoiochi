@@ -18,7 +18,6 @@
 #include <set>
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "base/core_ops.h"
 #include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
 #include "nnacl/op_base.h"
@@ -77,18 +76,19 @@ bool QuantStrategy::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &
 }
 
 bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node, const std::set<PrimitivePtr> &support_int8_ops,
-                                       const std::set<PrimitivePtr> &skip_check_dtype_ops) {
+                                       const std::set<PrimitivePtr> &skip_check_dtype_ops,
+                                       const std::set<mindspore::ActivationType> &support_activation) {
   MS_CHECK_TRUE_RET(node != nullptr, false);
   if (!node->isa<mindspore::CNode>()) {
     return false;
   }
   const auto cnode = node->cast<mindspore::CNodePtr>();
   MS_ASSERT(cnode != nullptr);
-  auto type = NodePrimitiveType(cnode);
   // The return node does not need to be quantified.
   if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
     return false;
   }
+  auto type = NodePrimitiveType(cnode);
   auto is_support_node = CheckNodeInSet(cnode, support_int8_ops);
   if (!is_support_node) {
     MS_LOG(WARNING) << "node:" << cnode->fullname_with_scope() << " type:" << type << " will not quantify.";
@@ -108,9 +108,21 @@ bool QuantStrategy::CanOpFullQuantized(const AnfNodePtr &node, const std::set<Pr
 
   bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
   if (!is_data_type_fp32) {
-    MS_LOG(WARNING) << " type:" << type << " node name is" << cnode->fullname_with_scope() << ", type_id " << type_id
+    MS_LOG(WARNING) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
                     << " is not float32 and will not be quantified.";
     return false;
+  }
+
+  // Check Activation
+  if (!support_activation.empty() && opt::CheckPrimitiveType(cnode, prim::kPrimActivation)) {
+    auto value_ptr = GetValueNode<PrimitivePtr>(cnode->input(0))->GetAttr(ops::kActivationType);
+    if (value_ptr == nullptr) {
+      return false;
+    }
+    auto activation = mindspore::ActivationType(GetValue<int64_t>(value_ptr));
+    if (support_activation.find(activation) == support_activation.end()) {
+      return false;
+    }
   }
   return true;
 }

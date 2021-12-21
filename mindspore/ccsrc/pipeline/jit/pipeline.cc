@@ -189,10 +189,11 @@ void SetLoopCount(const ResourcePtr &resource) {
     size_t graph_nums = manager->func_graphs().size();
     int64_t loop_size = ConfigManager::GetInstance().iter_num();
     const auto context_ptr = MsContext::GetInstance();
+    bool enable_mind_rt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
     if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-      resource->set_vm_loop(!context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK), loop_size);
+      resource->set_vm_loop(!(context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || enable_mind_rt), loop_size);
     } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-      bool run_with_mind_rt = graph_nums == 1 || context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+      bool run_with_mind_rt = graph_nums == 1 || enable_mind_rt;
       resource->set_vm_loop(!run_with_mind_rt, loop_size);
     }
     MS_LOG(INFO) << "Change vm_loop_flag to " << resource->vm_loop_flag() << ", set loop_size to " << loop_size;
@@ -301,7 +302,7 @@ std::map<string, string> GenerateJitConfigMap(const py::dict &jit_config) {
   return ret;
 }
 
-FuncGraphPtr LoadFuncGraphFromMindIR(const ResourcePtr &resource, const py::dict &weights, bool need_layout) {
+FuncGraphPtr LoadFuncGraphFromMindIR(const ResourcePtr &resource, const py::dict &weights, bool has_parallel_info) {
   const size_t idx = resource->compile_cache_id();
   std::string compile_cache_path = GetCompileCachePath(idx);
   auto realpath = Common::CreatePrefixPath(compile_cache_path, true);
@@ -319,9 +320,9 @@ FuncGraphPtr LoadFuncGraphFromMindIR(const ResourcePtr &resource, const py::dict
   MindIRLoader mindir_loader;
   mindir_loader.set_need_renormalize(false);
   mindir_loader.set_weights_value_map(GenerateWeightsValueMap(weights));
-  mindir_loader.set_need_layout(need_layout);
+  mindir_loader.set_has_parallel_info(has_parallel_info);
   auto fg = mindir_loader.LoadMindIR(realpath.value());
-  if (need_layout) {
+  if (has_parallel_info) {
     resource->set_layout_map(mindir_loader.get_layout_map());
   }
   return fg;
@@ -335,14 +336,14 @@ FuncGraphPtr GetCachedFuncGraph(const ResourcePtr &resource, const py::dict &wei
     return nullptr;
   }
 
-  // Determine whether to load layout information.
+  // Determine whether to load parallel information.
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  bool need_layout = false;
+  bool has_parallel_info = false;
   if ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL)) {
-    need_layout = true;
+    has_parallel_info = true;
   }
   // Load the compilation cache file.
-  FuncGraphPtr fg = LoadFuncGraphFromMindIR(resource, weights, need_layout);
+  FuncGraphPtr fg = LoadFuncGraphFromMindIR(resource, weights, has_parallel_info);
   if (fg == nullptr) {
     MS_LOG(WARNING) << "Failed to load the compilation cache file. Execute all the compilation actions.";
     return nullptr;
@@ -432,7 +433,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   if (fg->has_flag(parallel::AUTO_PARALLEL) &&
       ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
-    layout_fg = resource->results()[kStepParallelGraph].cast<FuncGraphPtr>();
+    layout_fg = resource->GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
   }
   if (!ExportFuncGraphToMindIR(fg, layout_fg, resource->compile_cache_id())) {
     MS_LOG(ERROR) << "Failed to cache graph: " << fg->ToString();
@@ -586,8 +587,8 @@ void GraphExecutorPy::SetGradGraph(const FuncGraphPtr &grad_graph, const std::st
 compile::VmEvalFuncPtr GraphExecutorPy::GetVmEvalFunc(const std::string &phase) {
   ResourcePtr res = GetResource(phase);
   MS_EXCEPTION_IF_NULL(res);
-  if (res->results().find(kOutput) != res->results().end() && res->results()[kOutput].is<compile::VmEvalFuncPtr>()) {
-    return res->results()[kOutput].cast<compile::VmEvalFuncPtr>();
+  if (res->HasResult(kOutput) && res->GetResult(kOutput).is<compile::VmEvalFuncPtr>()) {
+    return res->GetResult(kOutput).cast<compile::VmEvalFuncPtr>();
   }
   MS_LOG(ERROR) << "GetVmEvalFunc vm model can't find kOutput:" << kOutput;
   return nullptr;
@@ -870,10 +871,10 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
   if ((func_graph != nullptr) && func_graph->has_flag(parallel::AUTO_PARALLEL) &&
       ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph!";
-    auto results = info_[phase]->resource->results();
+    auto res = info_[phase]->resource;
     // When using frontend compile cache, model parallel parameter layout graph is not saved.
-    if (results.find(kStepParallelGraph) != results.end()) {
-      func_graph = results[kStepParallelGraph].cast<FuncGraphPtr>();
+    if (res->HasResult(kStepParallelGraph)) {
+      func_graph = res->GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
       ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
       std::string layout_graph = phase + kStepParallelGraph;
       executor_info->func_graph = func_graph;
@@ -922,7 +923,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     return ServerPipeline();
   }
   if (ps::PSContext::instance()->is_server()) {
-    resource->results()[kBackend] = compile::CreateBackend();
+    resource->SetResult(kBackend, compile::CreateBackend());
     return PServerPipeline();
   }
   if (ps::PSContext::instance()->is_scheduler()) {
@@ -951,7 +952,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     // Connect session to debugger
     backend_ptr->SetDebugger();
 #endif
-    resource->results()[kBackend] = backend_ptr;
+    resource->SetResult(kBackend, backend_ptr);
     // If enable compilation cache and the cache is read successfully, do the backend actions only.
     if (resource->enable_compile_cache() && resource->func_graph() != nullptr) {
       return BackendPipeline();
@@ -1032,8 +1033,14 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   abstract::AnalysisContext::ClearContext();
   // Reclaim all resource used by optimizer.
   ReclaimOptimizer();
+  // Clean cache used for parse. As static variable is released after
+  // Python threads is released.
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
+  // Clean cache used while compile
   resource->Clean();
-
   MS_LOG(INFO) << "Finish compiling.";
   return true;
 }
@@ -1060,6 +1067,12 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   if (res != nullptr) {
     res->Clean();
   }
+  // Clean cache used for parse. As static variable is released after
+  // Python threads is released.
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
 }
@@ -1173,16 +1186,16 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
-    // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
-    // generate IR file in human readable format
+    // Generate IR file in human readable format
     if (action_index == action_size - 1) {
       DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
       DumpIR(base_name + ".ir", graph, false, kTopStack);
     }
-    // generate IR file in a heavily commented format, which can also be reloaded
+    // Generate IR file in a heavily commented format, which can also be reloaded
     ExportIR(base_name + ".dat", graph);
+    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
+    draw::Draw(base_name + ".dot", graph);
   }
 }
 #endif
@@ -1602,8 +1615,7 @@ void InitHccl() {
 #if ENABLE_D
   bool task_sink = true;
   auto single_op = common::GetEnv(kGraphOpRun);
-  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
-  if (single_op == "1" || enable_mem_scheduler == "1") {
+  if (single_op == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1641,6 +1653,7 @@ void FinalizeHccl() {
   (void)FinalizeBackend();
 #else
   session::ExecutorManager::Instance().Clear();
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 #endif
 }

@@ -28,6 +28,7 @@
 #include "runtime/hardware/ascend/ascend_graph_optimization.h"
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
 #include "runtime/device/ascend/ascend_bucket.h"
+#include "common/util/error_manager/error_manager.h"
 
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -65,6 +66,7 @@ namespace ascend {
 using KernelGraph = mindspore::session::KernelGraph;
 const char kMsVm[] = "vm";
 constexpr size_t kAtomicCleanInputSize = 2;
+constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
   size_t node_sizes = kernel_nodes.size();
@@ -511,7 +513,7 @@ bool AscendDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t s
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
-  auto device_ptr = mem_manager_->MallocMemFromMemPool(size);
+  auto device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem_);
   if (!device_ptr) {
     return false;
   }
@@ -557,6 +559,7 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
     }
 #ifndef ENABLE_SECURITY
     Dump(graph, GetRankID());
+    DumpSetup(graph);
 #endif
 #if defined(_WIN32) || defined(_WIN64)
     auto end_time = std::chrono::steady_clock::now();
@@ -566,9 +569,6 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
     (void)gettimeofday(&end_time, nullptr);
     uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
     cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-#ifndef ENABLE_SECURITY
-    DumpSetup(graph);
-#endif
     MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
 #endif
   } else {
@@ -584,8 +584,28 @@ bool AscendDeviceContext::LaunchGraph(const KernelGraphPtr &graph) const {
   runtime_instance_->SetContext();
   device::KernelAdjust::GetInstance().LoadDeviceLoopCtrlParameters(graph);
   auto ret = ExecuteGraph(graph);
+  if (!ret) {
+    MS_LOG(ERROR) << "run task error!";
+    ReportErrorMessage();
+    return ret;
+  }
+  ReportWarningMessage();
   MS_LOG(INFO) << "Status record: end launch graph. graph id: " << graph->graph_id();
   return ret;
+}
+
+void AscendDeviceContext::ReportErrorMessage() const {
+  const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+  if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
+    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+  }
+}
+
+void AscendDeviceContext::ReportWarningMessage() const {
+  const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
+  if (!warning_message.empty()) {
+    MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;
+  }
 }
 
 bool AscendDeviceContext::SyncStream(size_t stream_id) const {
@@ -599,7 +619,9 @@ bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
   return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode();
 }
 
-bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const { return IsGraphMode(); }
+bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const {
+  return device::KernelAdjust::NeedLoopSink() && IsGraphMode();
+}
 
 // kernel by kernel mode interface
 void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
@@ -630,11 +652,11 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
     }
   }
 
-  device::ascend::InsertAtomicCleanOps(nodes, &node_atomics_);
+  device::ascend::InsertAtomicCleanOps(nodes, &node_atomics_persistent_cache_);
   std::vector<CNodePtr> atomic_nodes;
   for (const auto &node : nodes) {
-    auto iter = node_atomics_.find(node);
-    if (iter != node_atomics_.end()) {
+    auto iter = node_atomics_persistent_cache_.find(node);
+    if (iter != node_atomics_persistent_cache_.end()) {
       const auto &atomics = iter->second;
       std::copy(atomics.begin(), atomics.end(), std::back_inserter(atomic_nodes));
     }
@@ -725,8 +747,8 @@ void AscendDeviceContext::BindDeviceToCurrentThread() const {
 
 bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
                                             const std::vector<AddressPtr> &outputs) const {
-  auto iter = node_atomics_.find(node);
-  if (iter == node_atomics_.end()) {
+  auto iter = node_atomics_persistent_cache_.find(node);
+  if (iter == node_atomics_persistent_cache_.end()) {
     return true;
   }
   auto atomic_node = iter->second.at(0);

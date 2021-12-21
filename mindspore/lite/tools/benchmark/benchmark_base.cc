@@ -34,6 +34,12 @@
 #include <asm/unistd.h>
 #include <unistd.h>
 #endif
+#ifdef SUPPORT_NNIE
+#include "include/hi_common.h"
+#include "include/hi_comm_vb.h"
+#include "include/mpi_sys.h"
+#include "include/mpi_vb.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -57,6 +63,10 @@ constexpr int16_t kInputDataInt8Min = -127;
 constexpr int16_t kInputDataInt8Max = 127;
 constexpr int16_t kInputDataUint8Min = 0;
 constexpr int16_t kInputDataUint8Max = 254;
+#ifdef SUPPORT_NNIE
+constexpr int kNNIEMaxPoolCnt = 2;
+constexpr int kNNIEBlkSize = 768 * 576 * 2;
+#endif
 
 const std::unordered_map<int, std::string> kTypeIdMap{
   {kNumberTypeFloat16, "Float16"}, {kNumberTypeFloat, "Float32"},    {kNumberTypeFloat32, "Float32"},
@@ -64,12 +74,12 @@ const std::unordered_map<int, std::string> kTypeIdMap{
   {kNumberTypeInt32, "Int32"},     {kNumberTypeUInt8, "UInt8"},      {kNumberTypeUInt16, "UInt16"},
   {kNumberTypeUInt, "UInt32"},     {kNumberTypeUInt32, "UInt32"},    {kObjectTypeString, "String"},
   {kNumberTypeBool, "Bool"},       {kObjectTypeTensorType, "Tensor"}};
-const std::unordered_map<schema::Format, std::string> kTensorFormatMap{
-  {schema::Format_NCHW, "NCHW"}, {schema::Format_NHWC, "NHWC"},     {schema::Format_NHWC4, "NHWC4"},
-  {schema::Format_HWKC, "HWKC"}, {schema::Format_HWCK, "HWCK"},     {schema::Format_KCHW, "KCHW"},
-  {schema::Format_CKHW, "CKHW"}, {schema::Format_KHWC, "KHWC"},     {schema::Format_CHWK, "CHWK"},
-  {schema::Format_HW, "HW"},     {schema::Format_HW4, "HW4"},       {schema::Format_NC, "NC"},
-  {schema::Format_NC4, "NC4"},   {schema::Format_NC4HW4, "NC4HW4"}, {schema::Format_NCDHW, "NCDHW"}};
+
+const std::unordered_map<mindspore::Format, std::string> kTensorFormatMap{
+  {mindspore::NCHW, "NCHW"}, {mindspore::NHWC, "NHWC"},     {mindspore::NHWC4, "NHWC4"}, {mindspore::HWKC, "HWKC"},
+  {mindspore::HWCK, "HWCK"}, {mindspore::KCHW, "KCHW"},     {mindspore::CKHW, "CKHW"},   {mindspore::KHWC, "KHWC"},
+  {mindspore::CHWK, "CHWK"}, {mindspore::HW, "HW"},         {mindspore::HW4, "HW4"},     {mindspore::NC, "NC"},
+  {mindspore::NC4, "NC4"},   {mindspore::NC4HW4, "NC4HW4"}, {mindspore::NCDHW, "NCDHW"}};
 
 int BenchmarkBase::GenerateRandomData(size_t size, void *data, int data_type) {
   if (data == nullptr && size > 0) {
@@ -285,7 +295,7 @@ int BenchmarkBase::CheckThreadNumValid() {
 
 int BenchmarkBase::CheckDeviceTypeValid() {
   if (flags_->device_ != "CPU" && flags_->device_ != "GPU" && flags_->device_ != "NPU" &&
-      flags_->device_ != "Ascend310") {
+      flags_->device_ != "Ascend310" && flags_->device_ != "Ascend710") {
     MS_LOG(ERROR) << "Device type:" << flags_->device_ << " is not supported.";
     std::cerr << "Device type:" << flags_->device_ << " is not supported." << std::endl;
     return RET_ERROR;
@@ -294,6 +304,7 @@ int BenchmarkBase::CheckDeviceTypeValid() {
 }
 
 int BenchmarkBase::InitDumpConfigFromJson(char *path) {
+#ifndef BENCHMARK_CLIP_JSON
   auto real_path = RealPath(path);
   std::ifstream ifs(real_path);
   if (!ifs.good()) {
@@ -354,7 +365,7 @@ int BenchmarkBase::InitDumpConfigFromJson(char *path) {
     MS_LOG(ERROR) << "create data output directory failed.";
     return RET_ERROR;
   }
-
+#endif
   return RET_OK;
 }
 
@@ -382,6 +393,7 @@ int BenchmarkBase::Init() {
   MS_LOG(INFO) << "LoopCount = " << this->flags_->loop_count_;
   MS_LOG(INFO) << "DeviceType = " << this->flags_->device_;
   MS_LOG(INFO) << "AccuracyThreshold = " << this->flags_->accuracy_threshold_;
+  MS_LOG(INFO) << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_;
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
@@ -398,6 +410,7 @@ int BenchmarkBase::Init() {
   std::cout << "LoopCount = " << this->flags_->loop_count_ << std::endl;
   std::cout << "DeviceType = " << this->flags_->device_ << std::endl;
   std::cout << "AccuracyThreshold = " << this->flags_->accuracy_threshold_ << std::endl;
+  std::cout << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_ << std::endl;
   std::cout << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_ << std::endl;
   std::cout << "NumThreads = " << this->flags_->num_threads_ << std::endl;
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
@@ -621,6 +634,72 @@ int BenchmarkBase::PrintPerfResult(const std::vector<std::string> &title,
 }
 #endif
 
+#ifdef SUPPORT_NNIE
+int SvpSysInit() {
+  HI_S32 ret = HI_SUCCESS;
+  VB_CONFIG_S struVbConf;
+  ret = HI_MPI_SYS_Exit();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(ERROR) << "HI_MPI_SYS_Exit failed!";
+    return RET_ERROR;
+  }
+
+  ret = HI_MPI_VB_Exit();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(WARNING) << "HI_MPI_VB_Exit failed!";
+    ret = HI_MPI_SYS_Init();
+    if (ret != HI_SUCCESS) {
+      MS_LOG(ERROR) << "Error:HI_MPI_SYS_Init failed!";
+      return RET_ERROR;
+    }
+    return RET_OK;
+  }
+
+  memset(&struVbConf, 0, sizeof(VB_CONFIG_S));
+  struVbConf.u32MaxPoolCnt = kNNIEMaxPoolCnt;
+  struVbConf.astCommPool[1].u64BlkSize = kNNIEBlkSize;
+  struVbConf.astCommPool[1].u32BlkCnt = 1;
+
+  ret = HI_MPI_VB_SetConfig((const VB_CONFIG_S *)&struVbConf);
+  if (ret != HI_SUCCESS) {
+    MS_LOG(ERROR) << "Error:HI_MPI_VB_SetConf failed!";
+    return RET_ERROR;
+  }
+
+  ret = HI_MPI_VB_Init();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(ERROR) << "Error:HI_MPI_VB_Init failed!";
+    return RET_ERROR;
+  }
+
+  ret = HI_MPI_SYS_Init();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(ERROR) << "Error:HI_MPI_SYS_Init failed!";
+    return RET_ERROR;
+  }
+
+  return RET_OK;
+}
+
+int SvpSysExit() {
+  HI_S32 ret = HI_SUCCESS;
+
+  ret = HI_MPI_SYS_Exit();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(ERROR) << "HI_MPI_SYS_Exit failed!";
+    return RET_ERROR;
+  }
+
+  ret = HI_MPI_VB_Exit();
+  if (ret != HI_SUCCESS) {
+    MS_LOG(WARNING) << "HI_MPI_VB_Exit failed!";
+    return RET_OK;
+  }
+
+  return RET_OK;
+}
+#endif
+
 BenchmarkBase::~BenchmarkBase() {
   for (auto &iter : this->benchmark_data_) {
     iter.second->shape.clear();
@@ -629,6 +708,9 @@ BenchmarkBase::~BenchmarkBase() {
     iter.second = nullptr;
   }
   this->benchmark_data_.clear();
+#ifdef SUPPORT_NNIE
+  SvpSysExit();
+#endif
 }
 }  // namespace lite
 }  // namespace mindspore

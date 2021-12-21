@@ -53,7 +53,7 @@ class TensorRTSubGraph : public kernel::Kernel {
       schema::PrimitiveType_ScaleFusion,  schema::PrimitiveType_MulFusion,    schema::PrimitiveType_Minimum,
       schema::PrimitiveType_StridedSlice, schema::PrimitiveType_PadFusion,    schema::PrimitiveType_FullConnection,
       schema::PrimitiveType_Cast,         schema::PrimitiveType_ExpandDims,   schema::PrimitiveType_Resize,
-      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd};
+      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd,      schema::PrimitiveType_LSTM};
     if (!support_resize) {
       input_batchsize_index_ = -1;
       input_hw_index_ = -1;
@@ -73,14 +73,14 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int BuildTensorRTGraph();
 
-  int Init();
+  int Init(cudaStream_t stream);
 
   void SetCacheManager(const std::shared_ptr<cache::EmbeddingCacheManager> &cache_mgr) { cache_mgr_ = cache_mgr; }
 
  private:
   int BuildEngine();
 
-  int SetDeviceConfig();
+  int SetDeviceConfig(cudaStream_t stream);
 
   bool SupportFP16();
 

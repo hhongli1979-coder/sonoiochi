@@ -55,21 +55,6 @@ def test_use_monad():
 
 
 @ms_function
-def use_tensor_with_mstype():
-    me_x = Tensor(1, mstype.int32)
-    return me_x
-
-
-def test_tensor_with_mstype():
-    """
-    Feature: JIT Fallback
-    Description: Test tensor with mstype in graph mode.
-    Expectation: No exception.
-    """
-    print(use_tensor_with_mstype())
-
-
-@ms_function
 def use_tuple_of_tensor():
     me_x = (Tensor(1), Tensor(1))
     return me_x
@@ -216,30 +201,3 @@ def test_slice_func():
     a = Tensor(np.arange(60).reshape(3, 4, 5), dtype=mstype.float32)
     b = Tensor([1], dtype=mstype.float32)
     print(slice_func(a, b))
-
-
-# EvalCNode: This may be not defined, or it can't be a operator.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_add():
-    """
-    Feature: Fallback feature
-    Description: support Tensor add.
-    Expectation: No exception.
-    """
-    @ms_function
-    def np_tensor_add():
-        a = Tensor(np.array(4))
-        b = Tensor(np.array(5))
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        x = 6
-        np_x = np.array(x)
-        c = Tensor(np_x)
-        d = tensor_list[-1] + c
-        tensor_list.append(d)
-        return tensor_list
-
-    tensor_list = np_tensor_add()
-    print("tensor_list:", tensor_list)
-    assert tensor_list[-1] == 11

@@ -3,18 +3,18 @@ mindspore.Tensor
 
 .. py:class:: mindspore.Tensor(input_data=None, dtype=None, shape=None, init=None)
 
-    用来存储数据。 继承自C++中的 `Tensor` 对象。有些函数是用C++实现的，有些函数是用Python实现的。
+    张量，即存储多维数组（n-dimensional array）的数据结构。
 
     **参数：**
 
-    - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 张量的输入数据。
-    - **dtype** (:class:`mindspore.dtype`) - 输入数据应是在 `mindspore.dtype` 中定义的None、bool或numeric类型。该参数用于定义输出张量的数据类型。如果值为None，则输出张量的数据类型与 `input_data` 的相同。默认值：None。
-    - **shape** (Union[tuple, list, int]) - 用来表示张量的形状，可以是整数列表、整数元组或单一整数。如果 `input_data` 已经被设置，则不需要再设置 `shape` 。默认值：None。
-    - **init** (Initializer) - 用来表示初始化数据的信息。init用于在并行模式下的延迟初始化。一般情况下，不建议在其他条件下使用init接口来初始化参数。如果使用init接口来初始化参数，需要调用 `Tensor.init_data` 接口把 `Tensor` 转换为实际数据。
+    - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 被存储的数据，可以是其它Tensor，也可以是Python基本数据（如int，float，bool等），或是一个NumPy对象。默认值：None。
+    - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindSpore.dtype* 中定义的类型。如果该参数为None，则数据类型与`input_data`一致，默认值：None。
+    - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了`input_data`，则无需设置该参数。默认值：None。
+    - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则`dtype`和`shape`也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用`Tensor.init_data`时，才会使用指定的`init`来初始化Tensor数据。默认值：None。
 
     **返回：**
 
-    Tensor。如果未设置 `dtype` 和 `shape` ，返回与 `input_data` 具有相同数据类型和形状的张量。如果设置了 `dtype` 或 `shape` ，则输出的张量的数据类型或形状与设置的相同。
+    Tensor。
 
     **样例：**
 
@@ -42,7 +42,7 @@ mindspore.Tensor
     .. py:method:: T
         :property:
 
-        返回转置后的张量。
+        返回转置后的Tensor。
 
     .. py:method:: abs()
 
@@ -91,7 +91,7 @@ mindspore.Tensor
 
     .. py:method:: any(axis=(), keep_dims=False)
 
-        检查在指定轴方向上是否存在任意为True的数组元素。
+        检查在指定轴方向上是否存在任意为True的Tensor元素。
 
         **参数：**
 
@@ -100,7 +100,7 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor。如果在指定轴方向上所有数组元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则简化所有维度。
+        Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则简化所有维度。
 
         **支持平台：**
 
@@ -113,66 +113,6 @@ mindspore.Tensor
         >>> output = a.any()
         >>> print(output)
         True
-
-    .. py:method:: asnumpy()
-
-        将张量转换为NumPy数组。
-
-    .. py:method:: dtype
-        :property:
-
-        返回张量的数据类型（:class:`mindspore.dtype`）。
-
-    .. py:method:: expand_as(x)
-
-        将目标张量的维度扩展为输入张量的维度。
-
-        **参数：**
-
-        - **x** (Tensor) - 输入的张量。该张量的形状必须遵守广播规则。
-
-        **返回：**
-
-        Tensor，维度与输入张量的相同。
-
-    .. py:method:: from_numpy(array)
-        :staticmethod:
-
-        将NumPy数组转换为张量，且不需要复制数据。
-
-        **参数：**
-
-        - **array** (numpy.array) - 输入数组。
-
-        **返回：**
-
-        Tensor，与输入的张量具有相同的数据类型。
-
-    .. py:method:: mean(axis=(), keep_dims=False)
-
-        通过计算出维度中的所有元素的平均值来简化张量的维度。
-
-        **参数：**
-
-        - **axis** (Union[None, int, tuple(int), list(int)]) - 简化的维度。当轴为None或空元组时，简化所有维度。默认值：()。
-        - **keep_dims** (bool) - 表示是否保留简化后的维度。默认值：False。
-
-        **返回：**
-
-        Tensor，与输入的张量具有相同的数据类型。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
-        >>> output = input_x.mean()
-        >>> print(output)
-        2.0
 
     .. py:method:: argmax(axis=None)
 
@@ -229,6 +169,26 @@ mindspore.Tensor
         >>> a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
         >>> print(a.argmin())
         0
+
+    .. py:method:: asnumpy()
+
+        将张量转换为NumPy数组。该方法会将Tensor本身转换为NumPy的ndarray。这个Tensor和函数返回的ndarray共享内存地址。对Tensor本身的修改会反映到相应的ndarray上。
+
+        **返回：**
+
+        NumPy的ndarray，该ndarray与Tensor共享内存地址。
+
+        **样例：**
+
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([1,2], dtype=np.float32))
+        >>> y = x.asnumpy()
+        >>> y[0] = 11
+        >>> print(x)
+        [11. 2.]
+        >>> print(y)
+        [11. 2.]
 
     .. py:method:: astype(dtype, copy=True)
 
@@ -426,6 +386,44 @@ mindspore.Tensor
         >>> print(output)
         [0 3]
 
+    .. py:method:: dtype
+        :property:
+
+        返回张量的数据类型（:class:`mindspore.dtype`）。
+
+    .. py:method:: expand_as(x)
+
+        将目标张量的维度扩展为输入张量的维度。
+
+        **参数：**
+
+        - **x** (Tensor) - 输入的张量。
+
+        **返回：**
+
+        维度与输入张量的相同的Tensor。输出张量的维度必须遵守广播规则。广播规则指输出张量的维度需要扩展为输入张量的维度，如果目标张量的维度大于输入张量的维度，则不满足广播规则。
+
+        **样例：**
+
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
+        >>> y = Tensor(np.ones((2, 3)), dtype=mstype.float32)
+        >>> output = x.expand_as(y)
+        >>> print(output)
+        [[1. 2. 3.]
+        [1. 2. 3.]]
+
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor([[1, 2, 3], [1, 2, 3]], dtype=mstype.float32)
+        >>> y = Tensor(np.ones((1, 3)), dtype=mstype.float32)
+        >>> output = x.expand_as(y)
+        >>> print(output)
+        Not support shapes for broadcast, x_shape: (2, 3), target shape: (1, 3)
+
     .. py:method:: fill(value)
 
         用标量值填充数组。
@@ -464,7 +462,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **order** (str, optional) - 可以在'C'和'F'之间进行选择。'C'表示按行优先（C风格）顺序展开。'F'表示按列优先顺序（Fortran风格）进行扁平化。仅支持'C'和'F'。默认值：C。
+        **order** (str, optional) - 可以在'C'和'F'之间进行选择。'C'表示按行优先（C风格）顺序展开。'F'表示按列优先顺序（Fortran风格）进行扁平化。仅支持'C'和'F'。默认值：'C'。
 
         **返回：**
 
@@ -491,6 +489,37 @@ mindspore.Tensor
     .. py:method:: flush_from_cache()
 
         如果Tensor开启缓存作用，则将缓存数据刷新到host侧。
+
+        **样例：**
+
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([1, 2], dtype=np.float32))
+        >>> y = x.flush_from_cache()
+        >>> print(y)
+        None
+
+    .. py:method:: from_numpy(array)
+        :staticmethod:
+
+        通过不复制数据的方式将Numpy数组转换为张量。
+
+        **参数：**
+
+        **array** (numpy.array) - 输入数组。
+
+        **返回：**
+
+        与输入的张量具有相同的数据类型的Tensor。
+
+        **样例：**
+
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> x = Tensor(np.array([1, 2])
+        >>> output = Tensor.from_numpy(x)
+        >>> print(output)
+        [1 2]
 
     .. py:method:: has_init
         :property:
@@ -567,7 +596,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **args** (Union[(numbers.Number), (int/tuple(int), numbers.Number)]) - 指定索引和值的参数。如果 `args` 包含一个参数（标量），则其仅在Tensor大小为1的情况下使用。如果 `args` 包含两个参数，则最后一个参数是要设置的值且必须是标量，而第一个参数指定单个Tensor元素的位置。参数值是整数或者元组。
+        **args** (Union[(numbers.Number), (int/tuple(int), numbers.Number)]) - 指定索引和值的参数。如果 `args` 包含一个参数（标量），则其仅在Tensor大小为1的情况下使用。如果 `args` 包含两个参数，则最后一个参数是要设置的值且必须是标量，而第一个参数指定单个Tensor元素的位置。参数值是整数或者元组。
 
         **返回：**
 
@@ -628,6 +657,32 @@ mindspore.Tensor
         >>> output = a.max()
         >>> print(output)
         3.0
+
+    .. py:method:: mean(axis=(), keep_dims=False)
+
+        计算指定维度上所有元素的均值，简化Tensor的维度。
+
+        **参数：**
+
+        - **axis** (Union[None, int, tuple(int), list(int)]) - 简化的维度。当轴为None或空元组时，简化所有维度。默认值：()。
+        - **keep_dims** (bool) - 表示是否保留简化后的维度。默认值：False。
+
+        **返回：**
+
+        与输入的张量具有相同的数据类型的Tensor。
+
+        **支持平台：**
+
+        ``Ascend`` ``GPU`` ``CPU``
+
+        **样例：**
+
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+        >>> output = input_x.mean()
+        >>> print(output)
+        2.0
 
     .. py:method:: min(axis=None, keepdims=False, initial=None, where=True)
 
@@ -772,7 +827,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **shape** (Union[int, tuple(int), list(int)]) - 新的shape应与原来的shape兼容。如果参数值为整数，则结果是该长度的一维数组。shape的维度可以为-1。在这种情况下，将根据数组的长度和剩下的维度计算出该值。
+        **shape** (Union[int, tuple(int), list(int)]) - 新的shape应与原来的shape兼容。如果参数值为整数，则结果是该长度的一维数组。shape的维度可以为-1。在这种情况下，将根据数组的长度和剩下的维度计算出该值。
 
         **返回：**
 
@@ -807,7 +862,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **new_shape** (Union[ints, tuple of ints]) - 指定Tensor的新shape。
+        **new_shape** (Union[ints, tuple of ints]) - 指定Tensor的新shape。
 
         **返回：**
 
@@ -873,7 +928,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **axis** (Union[None, int, list(int), tuple(int)], optional) - 选择shape中长度为1的条目的子集。如果选择shape条目长度大于1的轴，则报错。默认值为None。
+        **axis** (Union[None, int, list(int), tuple(int)], optional) - 选择shape中长度为1的条目的子集。如果选择shape条目长度大于1的轴，则报错。默认值为None。
 
         **返回：**
 
@@ -1004,10 +1059,6 @@ mindspore.Tensor
         >>> print(output.shape)
         (4,3,2)
 
-    .. py:method:: T
-
-        返回被转置后的Tensor。
-
     .. py:method:: take(indices, axis=None, mode='clip')
 
         在指定维度上获取Tensor中的元素。
@@ -1093,7 +1144,7 @@ mindspore.Tensor
 
         **异常：**
 
-        - **ValueError** - 输入Tensor的维度少于2。
+        **ValueError** - 输入Tensor的维度少于2。
 
         **支持平台：**
 
@@ -1183,8 +1234,19 @@ mindspore.Tensor
 
         **参数：**
 
-        - **shape** (Union[tuple(int), int]) - 输出Tensor的维度。
+        **shape** (Union[tuple(int), int]) - 输出Tensor的维度。
 
         **返回：**
 
         Tensor，具有与输入shape相同的维度。
+
+        **样例：**
+
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> a = Tensor(np.array([[1,2,3],[2,3,4]], dtype=np.float32))
+        >>> output = a.view((3,2))
+        >>> print(output)
+        [[1.2.]
+        [3.2.]
+        [3.4.]]

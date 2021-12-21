@@ -42,6 +42,9 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
                        register_message.ByteSizeLong())) {
     MS_LOG(EXCEPTION) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                       << " the node id:" << node_info_.node_id_ << " register timeout!";
+  } else {
+    MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                 << " the node id:" << node_info_.node_id_ << " send register success!";
   }
 }
 
@@ -608,11 +611,9 @@ void AbstractNode::ProcessHeartbeatResp(const std::shared_ptr<MessageMeta> &meta
   }
 
   bool is_worker = heartbeat_resp_message.is_worker();
-  bool is_server0 = heartbeat_resp_message.is_server0();
-
   bool is_fl_mode = PSContext::instance()->server_mode() == ps::kServerModeFL ||
                     PSContext::instance()->server_mode() == ps::kServerModeHybrid;
-  bool not_enable_recover_node_timeout = ((is_worker || is_server0) && is_fl_mode) || (is_worker && !is_fl_mode);
+  bool not_enable_recover_node_timeout = (is_worker && !is_fl_mode);
 
   if (current_cluster_state_ == ClusterState::NODE_TIMEOUT) {
     if (node_recovery_ == nullptr || not_enable_recover_node_timeout) {
@@ -1061,6 +1062,9 @@ void AbstractNode::ProcessSendData(const std::shared_ptr<TcpConnection> &conn, c
 #ifdef __APPLE__
   std::shared_ptr<unsigned char> res(new unsigned char[size], std::default_delete<unsigned char[]>());
 #else
+  if (size < 0) {
+    MS_LOG(EXCEPTION) << "size < 0";
+  }
   std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
 #endif
   if (size > 0) {
@@ -1170,6 +1174,7 @@ void AbstractNode::InitServerHandler() {
   server_handler_[NodeCommand::SCALE_IN_DONE] = &AbstractNode::ProcessScaleInDone;
   server_handler_[NodeCommand::SEND_EVENT] = &AbstractNode::ProcessEvent;
   server_handler_[NodeCommand::SCHEDULER_RECOVERY] = &AbstractNode::ProcessSchedulerRecovery;
+  server_handler_[NodeCommand::PREPARE_BUILDING_NETWORK] = &AbstractNode::ProcessPrepareBuildingNetwork;
 }
 
 void AbstractNode::InitNodeInfo(const NodeRole &role) {
@@ -1256,12 +1261,7 @@ void AbstractNode::CreateTcpServer() {
   MS_EXCEPTION_IF_NULL(config_);
   std::string interface;
   std::string server_ip;
-  if (ps::PSContext::instance()->server_mode().empty()) {
-    // If the server mode is not set, use 127.0.0.1 as server ip address for distributed learning.
-    server_ip = "127.0.0.1";
-  } else {
-    CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
-  }
+  CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
   server_ = std::make_shared<TcpServer>(server_ip, 0, config_.get());
   MS_EXCEPTION_IF_NULL(server_);
   server_->SetMessageCallback([&](const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
@@ -1312,6 +1312,19 @@ void AbstractNode::PersistMetaData() {
     clusterConfig.initial_server_num = server_num_;
 
     node_recovery_->Persist(clusterConfig);
+  }
+}
+
+void AbstractNode::ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnection> &conn,
+                                                 const std::shared_ptr<MessageMeta> &meta, const Protos &,
+                                                 const void *data, size_t size) {
+  MS_EXCEPTION_IF_NULL(conn);
+  MS_EXCEPTION_IF_NULL(meta);
+  MS_EXCEPTION_IF_NULL(data);
+  if (!server_->SendMessage(conn, meta, Protos::RAW, data, size)) {
+    MS_LOG(ERROR) << "sever response message failed, prepare for building network failed.";
+  } else {
+    MS_LOG(INFO) << "prepare for building network success.";
   }
 }
 }  // namespace core

@@ -138,6 +138,9 @@ class AscendDeviceContext : public DeviceContext {
   static bool IsGraphMode();
   bool SyncRuning() const;
 
+  void ReportErrorMessage() const;
+  void ReportWarningMessage() const;
+
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
@@ -155,6 +158,9 @@ class AscendDeviceContext : public DeviceContext {
   mutable std::set<KernelGraphPtr> memo_;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
+  // Persistent cache for single op execution.
+  // node_atomics_ will be cleaned up in CompileGraph.
+  mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_persistent_cache_;
   // Some NOP nodes have be hide in execution order, it doesn't have output device address, this function creates
   // output device address for these nodes, and the output device address is the same with input device address.
   void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;

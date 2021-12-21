@@ -17,6 +17,8 @@
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 #include <cuda_runtime_api.h>
 #include <map>
+#include <numeric>
+#include <functional>
 
 namespace mindspore::lite {
 nvinfer1::Dims ConvertCudaDims(int data, size_t size) {
@@ -306,7 +308,7 @@ int SetCudaDevice(int device_id) {
     MS_LOG(ERROR) << "cudaGetDevice failed, device is untrustable. error code: " << ret;
     return RET_ERROR;
   }
-  int set_device_id = device_id + GetRankID();
+  int set_device_id = device_id;
   int deviceCnt = 0;
 
   ret = cudaGetDeviceCount(&deviceCnt);
@@ -476,5 +478,8 @@ nvinfer1::ITensor *PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *networ
     }
   }
   return output;
+}
+int GetDimsVolume(const nvinfer1::Dims &dims) {
+  return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
 }
 }  // namespace mindspore::lite

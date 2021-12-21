@@ -71,10 +71,24 @@ enum class MS_API ConvertMode {
   COLOR_RGBA2GRAY = 11                ///< Convert RGBA image to GRAY image.
 };
 
+// \brief Possible density function in Dither.
+enum MS_API DensityFunction {
+  kTPDF = 0,  ///< Use triangular probability density function.
+  kRPDF = 1,  ///< Use rectangular probability density function.
+  kGPDF = 2   ///< Use gaussian probability density function.
+};
+
 /// \brief Values of norm in CreateDct.
 enum class MS_API NormMode {
   kNone = 0,  ///< None type norm.
   kOrtho = 1  ///< Ortho type norm.
+};
+
+/// \brief The mode for manual offload.
+enum class MS_API ManualOffloadMode {
+  kUnspecified,  ///< Not set, will use auto_offload setting instead.
+  kDisabled,     ///< Do not perform offload.
+  kEnabled       ///< Attempt to offload.
 };
 
 /// \brief Target devices to perform map operation.
