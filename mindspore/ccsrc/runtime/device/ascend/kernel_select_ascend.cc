@@ -668,7 +668,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
     select_status = kStatusAllMatched;
   } else {
     // selected kernel info using raised precision or reduce precision
-    filtered_kernel_info_list =
+    filtered_kernel_info_list =      
       FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
     selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
     if (selected_kernel_info == nullptr) {

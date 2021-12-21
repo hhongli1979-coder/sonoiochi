@@ -81,11 +81,7 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     switch (kernel_type) {
       case KernelType::TBE_KERNEL: {
-        if (AnfAlgo::GetCNodeName(anf_node) == kAtomicAddrCleanOpName) {
-          tbe_nodes.push_back(anf_node);
-        } else {
-          tbe_fuzzy_nodes.push_back(anf_node);
-        }
+        tbe_nodes.push_back(anf_node);
         break;
       }
       case KernelType::AKG_KERNEL: {

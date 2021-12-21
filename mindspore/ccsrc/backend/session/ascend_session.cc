@@ -752,6 +752,7 @@ void AscendSession::BatchBuildKernel(const std::vector<std::shared_ptr<SessionTa
   }
   // Build AtomicClean.
   BuildKernel(atomic_node_to_build);
+  MS_LOG(INFO) << "UpdateGraphDynamicAttr";
   for (auto &graph : graphs) {
     graph->UpdateGraphDynamicAttr();
   }
