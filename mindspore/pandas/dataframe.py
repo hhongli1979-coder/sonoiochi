@@ -211,8 +211,13 @@ class DataFrame(object):
         if hashable(by):
             drop = by in self.columns
             if axis == 0 and by in self.columns:
-                by_dataframe = self.backend_frame.get_columns(by)
-                by_names = by
+                if not isinstance(self.backend_frame.index, pandas.DatetimeIndex):
+                    by_dataframe = self.backend_frame.get_columns(by)
+                    by_names = by
+                else:
+                    #Timestamp index, default to pandas without getting columns
+                    by_dataframe = None
+                    by_names = by
             else:
                 error("Current groupby doesn't support the single key not in the columns.")
         elif isinstance(by, list):

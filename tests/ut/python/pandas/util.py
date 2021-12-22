@@ -303,15 +303,16 @@ class TestUtil:
             function_time = t4 - t3
             total_time = t4 - t1
             print("##",function.__name__, ",", name, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
-            if have_orig_df:
-                df_np = df.to_numpy()
-                df_orig_np = df_orig.to_numpy()
-                if isinstance(df_orig, pd.Series):
-                    df_np = np.squeeze(df_np)
-                assert (np.all(df_np == df_orig_np))
-            else:
-                have_orig_df = True
-                df_orig = df
-
+            if not ('plot' in function.__name__ or 'hist' in function.__name__):
+                if have_orig_df:
+                    if function.__name__ == 'groupby_resample':
+                        assert(df_orig.equals(df))
+                    elif isinstance(df_orig, pd.Series):
+                        assert(df_orig.equals(df.backend_frame))
+                    else:
+                        assert df_orig.equals(df.to_pandas())
+                else:
+                    have_orig_df = True
+                    df_orig = df
 
 TESTUTIL = TestUtil()

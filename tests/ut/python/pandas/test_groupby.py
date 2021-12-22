@@ -13,12 +13,10 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import pandas
 import pytest
-#import mindspore.dataset as ds
 import mindspore.pandas as ms_pd
 import pandas as pd
-
+import itertools
 
 from util import TESTUTIL, TestUtil
 
@@ -128,7 +126,7 @@ def test_groupby_default_to_pandas_corrwith_filter_ops():
     TESTUTIL.compare(groupby_corrwith, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
     TESTUTIL.compare(groupby_filter, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
 
-def skip_test_groupby_default_to_pandas_periodic_ops():
+def test_groupby_default_to_pandas_periodic_ops():
     def create_groupby_default_to_pandas_test_frame_periodic(module):
         idx = pd.date_range('1/1/2000', periods=4, freq='T')
         pandas_df = pd.DataFrame(data=4 * [range(2)],
@@ -151,7 +149,7 @@ def skip_test_groupby_default_to_pandas_periodic_ops():
         return df.groupby(by='a').shift(periods=1)
 
     def groupby_tshift(df):
-        return df.groupby(by='a').tshift(periods=1, freq=None)
+        return df.groupby(by='a').tshift(periods=1, freq=pd.infer_freq(df.index))
 
     def groupby_pct_change(df):
         return df.groupby(by='a').pct_change()
@@ -200,8 +198,7 @@ def test_groupby_default_to_pandas_take_op():
 
     TESTUTIL.compare(groupby_take, create_fn=create_groupby_default_to_pandas_test_frame_take)
 
-#Mark function with skip as it cannot be run with pytest without a by_key and csv_file
-def skip_test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
+def test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_simple_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
@@ -227,19 +224,15 @@ def skip_test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, 
     TESTUTIL.compare(groupby_prod, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_rank, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_cumprod, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
-    ##Currently fails because nan cannot equal nan
-    '''
     TESTUTIL.compare(groupby_diff, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
-    '''
 
-#Mark function with skip as it cannot be run with pytest without a by_key and csv_file
-def skip_test_groupby_default_to_pandas_major_ops(by_key, csv_file):
+def test_groupby_default_to_pandas_major_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
         elif module == pd:
             return pd.read_csv(csv_file)
-    
+
     def groupby_boxplot(df):
         return df.groupby(by=by_key).boxplot()
 
@@ -327,7 +320,20 @@ def skip_test_groupby_default_to_pandas_major_ops(by_key, csv_file):
     def groupby_skew(df):
         return df.groupby(by=by_key).skew(axis=0)
 
+    #Check visually instead of with assert comparison
+    TESTUTIL.compare(groupby_boxplot, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_hist, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_plot, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+
+    #Check with assert comparison
     TESTUTIL.compare(groupby_cumcount, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_cummax, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_cummin, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_cumsum, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_head, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_nth, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_tail, create_fn=create_groupby_default_to_pandas_test_frame_csv)
+    TESTUTIL.compare(groupby_corr, create_fn=create_groupby_default_to_pandas_test_frame_csv)
     TESTUTIL.compare(groupby_first, create_fn=create_groupby_default_to_pandas_test_frame_csv)
     TESTUTIL.compare(groupby_last, create_fn=create_groupby_default_to_pandas_test_frame_csv)
     TESTUTIL.compare(groupby_max, create_fn=create_groupby_default_to_pandas_test_frame_csv)
@@ -347,24 +353,6 @@ def skip_test_groupby_default_to_pandas_major_ops(by_key, csv_file):
     TESTUTIL.compare(groupby_quantile, create_fn=create_groupby_default_to_pandas_test_frame_csv)
     TESTUTIL.compare(groupby_skew, create_fn=create_groupby_default_to_pandas_test_frame_csv)
 
-    ##Currently fails because nan cannot equal nan
-    '''
-    TESTUTIL.compare(groupby_cummax, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_cummin, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_cumsum, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_head, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_nth, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_tail, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_corr, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    '''
-
-    ##Currently fails because the output is a plot and cannot be compared via numpy arrays
-    '''
-    TESTUTIL.compare(groupby_boxplot, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_plot, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    TESTUTIL.compare(groupby_hist, create_fn=create_groupby_default_to_pandas_test_frame_csv)
-    '''
-
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -379,13 +367,16 @@ if __name__ == "__main__":
 
     test_groupby_default_to_pandas_boolean_ops()
     test_groupby_default_to_pandas_nunique_op()
+    test_groupby_default_to_pandas_periodic_ops()
     test_groupby_default_to_pandas_corrwith_filter_ops()
     test_groupby_default_to_pandas_sample_op()
     test_groupby_default_to_pandas_take_op()
+    test_groupby_default_to_pandas_nan_ops()
+
     if args.csv_file_list != None:
         print(args.by_keys_list)
         print(args.csv_file_list)
-        skip_test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
+        test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
                                                                        args.csv_file_list[0][0])
-        skip_test_groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
+        test_groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
                                                  args.csv_file_list[1][0])
