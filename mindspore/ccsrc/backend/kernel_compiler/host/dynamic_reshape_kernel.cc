@@ -19,6 +19,7 @@
 #include <functional>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "abstract/utils.h"
+#include "runtime/mem.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -97,9 +98,18 @@ void DynamicReshapeKernel::Execute() {
   size_t input_size_byte = LongToSize(arr_prod) * abstract::TypeIdSize(type_x);
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
-  if (!output_addr->SyncDeviceToDevice(output_shapes, input_size_byte, address_x->type_id(), address_x->GetPtr(),
-                                       address_x->format())) {
-    MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
+  if (address_x->DeviceType() == device::DeviceAddressType::kCPU) {
+    auto ret =
+      memcpy_s(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), address_x->GetPtr(), input_size_byte);
+    if (ret != EOK) {
+      MS_LOG(ERROR) << "Execute DynamicReshapeKernel memcpy_s failed";
+    }
+  } else {
+    auto status = rtMemcpyAsync(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), address_x->GetPtr(),
+                                input_size_byte, RT_MEMCPY_DEVICE_TO_HOST, stream_);
+    if (status != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Host Reshape sync device to host failed.";
+    }
   }
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }

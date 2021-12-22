@@ -106,7 +106,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
-  virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
+  virtual DeviceAddressType DeviceType() const { return dev_addr_type_; }
+  virtual void SetDeviceType(DeviceAddressType type) { dev_addr_type_ = type; }
   void *GetMutablePtr() const override { return ptr_; }
   std::string device_name() const { return device_name_; }
   uint32_t device_id() const { return device_id_; }
@@ -150,6 +151,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
 
+  DeviceAddressType dev_addr_type_{DeviceAddressType::kUnknown};
   mutable void *ptr_{nullptr};
   size_t size_{0};
   string format_{"DefaultFormat"};
