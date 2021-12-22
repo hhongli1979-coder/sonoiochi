@@ -501,7 +501,14 @@ typedef struct QuantMulArg {
   int right_shift_;
 } QuantMulArg;
 
-typedef enum ActType { ActType_No, ActType_Relu, ActType_Sigmod, ActType_Relu6, ActType_Prelu } ActType;
+typedef enum ActType {
+  ActType_No,
+  ActType_Relu,
+  ActType_Sigmod,
+  ActType_Relu6,
+  ActType_Prelu,
+  ActType_LeakyRelu
+} ActType;
 typedef enum PadMode { Pad_pad, Pad_same, Pad_valid } PadMode;
 typedef enum RoundingMode { Rounding_No, Rounding_Away_from_zero, Rounding_Up } RoundingMode;
 typedef enum CalFixedMultiplierMode {

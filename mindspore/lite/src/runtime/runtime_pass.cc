@@ -16,6 +16,7 @@
 
 #include "src/runtime/runtime_pass.h"
 #include "nnacl/conv_parameter.h"
+#include "nnacl/fp32/activation_fp32.h"
 
 namespace {
 const constexpr int kMaxDepth = 2048;
@@ -227,12 +228,66 @@ void ConvNormC4PassAct(std::vector<kernel::LiteKernel *> *kernels) {
   return;
 }
 
+void ConvActFusionPass(kernel::SubGraphKernel *subgraph) {
+  MS_CHECK_TRUE_RET_VOID(subgraph != nullptr);
+  for (auto itr = subgraph->nodes().begin(); itr < subgraph->nodes().end(); itr++) {
+    auto kernel = *itr;
+    MS_CHECK_TRUE_RET_VOID(kernel != nullptr);
+    if (kernel->subgraph_type() == kernel::kCpuFP32SubGraph || kernel->subgraph_type() == kernel::kCpuFP16SubGraph) {
+      ConvActFusionPass(reinterpret_cast<kernel::SubGraphKernel *>(subgraph));
+    } else if (kernel->subgraph_type() != kernel::kNotSubGraph) {
+      continue;
+    }
+    if (kernel->IsTrain() || kernel->type() != schema::PrimitiveType_Activation) {
+      continue;
+    }
+    auto act_param = reinterpret_cast<ActivationParameter *>(kernel->op_parameter());
+    MS_CHECK_TRUE_RET_VOID(act_param != nullptr);
+    if (act_param->type_ != schema::ActivationType_LEAKY_RELU) {
+      continue;
+    }
+    MS_CHECK_TRUE_RET_VOID(kernel->in_kernels().size() == 1);
+    auto conv_kernel = kernel->in_kernels().front();
+    MS_CHECK_TRUE_RET_VOID(conv_kernel != nullptr);
+    if (conv_kernel->type() != schema::PrimitiveType_Conv2DFusion || conv_kernel->out_kernels().size() != 1) {
+      continue;
+    }
+    auto output_kernels = subgraph->out_nodes();
+    if (std::find(output_kernels.begin(), output_kernels.end(), kernel) != output_kernels.end() ||
+        std::find(output_kernels.begin(), output_kernels.end(), conv_kernel) != output_kernels.end()) {
+      continue;
+    }
+    auto conv_param = reinterpret_cast<ConvParameter *>(conv_kernel->op_parameter());
+    MS_CHECK_TRUE_RET_VOID(conv_param != nullptr);
+    if (conv_param->act_type_ != ActType_No && conv_param->act_type_ != ActType_Relu) {
+      continue;
+    }
+    conv_param->alpha_ = conv_param->act_type_ == ActType_Relu ? 0.f : act_param->alpha_;
+    conv_param->act_type_ = ActType_LeakyRelu;
+
+    // remove leakyRelu kernel.
+    conv_kernel->set_out_kernels(kernel->out_kernels());
+    conv_kernel->set_out_tensors(kernel->out_tensors());
+    for (auto out_kernel : kernel->out_kernels()) {
+      auto in_kernels = out_kernel->in_kernels();
+      auto in_itr = std::find(in_kernels.begin(), in_kernels.end(), kernel);
+      MS_CHECK_TRUE_RET_VOID(in_itr != in_kernels.end());
+      in_kernels.at(in_itr - in_kernels.begin()) = conv_kernel;
+      out_kernel->set_in_kernels(in_kernels);
+    }
+    subgraph->DropNode(kernel);
+    itr--;
+  }
+  return;
+}
+
 void RuntimePass(std::vector<kernel::LiteKernel *> *subgraphs, std::vector<Tensor *> *tensors) {
   for (auto subgraph : *subgraphs) {
     auto sub = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
     if (RuntimePassValid(sub) == false) {
       continue;
     }
+    ConvActFusionPass(sub);
 
     int i = 0;
     auto &kernels = sub->nodes();
