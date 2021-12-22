@@ -47,11 +47,22 @@ Status ShardWriter::GetFullPathFromFileName(const std::vector<std::string> &path
                                  "Invalid file, mindrecord file name: " + path +
                                    " contains invalid uft-8 character. Please rename mindrecord file name.");
     // get realpath
-    auto realpath = FileUtils::GetRealPath(path.data());
-    if (!realpath.has_value()) {
-      RETURN_STATUS_UNEXPECTED("[Internal ERROR] Failed to get real path, path: " + path);
+    std::optional<std::string> dir = "";
+    std::optional<std::string> local_file_name = "";
+    FileUtils::SplitDirAndFileName(path, &dir, &local_file_name);
+    if (!dir.has_value()) {
+      dir = ".";
     }
-    file_paths_.emplace_back(string(realpath.value()));
+
+    auto realpath = FileUtils::GetRealPath(dir.value().data());
+    CHECK_FAIL_RETURN_UNEXPECTED(
+      realpath.has_value(),
+      "Invalid dir, failed to get the realpath of mindrecord file dir. Please check path: " + dir.value());
+
+    std::optional<std::string> whole_path = "";
+    FileUtils::ConcatDirAndFileName(&realpath, &local_file_name, &whole_path);
+
+    file_paths_.emplace_back(whole_path.value());
   }
   return Status::OK();
 }

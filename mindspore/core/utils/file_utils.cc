@@ -77,7 +77,7 @@ bool IsStrUTF_8(const char *str) {
           n_bytes = 3;
         } else if (chr >= 0xC0) {
           n_bytes = 2;
-        } else{
+        } else {
           return false;
         }
         n_bytes--;
@@ -203,10 +203,8 @@ std::string FileUtils::GB2312ToUTF_8(const char *gb2312) {
     return "";
   }
 
-  std::string out = "";
   if (IsStrUTF_8(gb2312)) {
-    out = gb2312;
-    return out;
+    return std::string(gb2312);
   }
 
   int len = MultiByteToWideChar(CP_ACP, 0, gb2312, -1, nullptr, 0);
