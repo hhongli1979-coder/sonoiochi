@@ -2422,6 +2422,19 @@ test_case_nn_ops = [
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
+    ('MultilabelMarginLoss', {
+        'block': P.MultilabelMarginLoss(reduction="none"),
+        'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.4, 0.8], [0.1, 0.2, 0.3, 0.4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 1, -1, 1], [1, -1, 2, 1]]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([1, 2]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('MultilabelMarginLossGrad', {
+        'block': G.MultilabelMarginLossGrad(reduction="none"),
+        'desc_inputs': [Tensor(np.array([1, 2]).astype(np.float32)),
+                        Tensor(np.array([[0.1, 0.2, 0.4, 0.8], [0.1, 0.2, 0.3, 0.4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 1, -1, 1], [1, -1, 2, 1]]).astype(np.int32)),
+                        Tensor(np.array([[0, 1, 1, 0], [0, 1, 0, 0]]).astype(np.int32))],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
