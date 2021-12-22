@@ -32,6 +32,10 @@
 #include "cxx_api/model/acl/model_converter.h"
 #include "backend/kernel_compiler/cpu/nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "src/runtime/kernel/ascend310/src/acl_env_guard.h"
+#include "acl/acl.h"
+#include "acl/acl_mdl.h"
+#include "acl/acl_rt.h"
 
 namespace mindspore {
 namespace opt {
@@ -102,7 +106,10 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph) {
 AclPassImpl::AclPassImpl(const converter::Flags &config)
     : device_type_(config.device),
       fmk_type_(config.fmk),
-      acl_model_option_cfg_(std::move(config.aclModelOptionCfgParam)) {}
+      acl_model_option_cfg_(std::move(config.aclModelOptionCfgParam)),
+      om_parameter_(nullptr),
+      custom_node_(nullptr),
+      options_(nullptr) {}
 
 ParameterPtr AclPassImpl::CreateOmParameter(const FuncGraphPtr &func_graph, const Buffer &om_data) {
   ParameterPtr om_parameter = func_graph->add_parameter();
@@ -132,7 +139,6 @@ ParameterPtr AclPassImpl::CreateOmParameter(const FuncGraphPtr &func_graph, cons
   om_parameter->set_default_param(param_value);
   return om_parameter;
 }
-
 // now build the whole graph, not split
 STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
   Buffer om_data;
@@ -144,6 +150,10 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
   if (om_parameter_ == nullptr) {
     MS_LOG(ERROR) << "Convert graph  to om failed.";
     return lite::RET_ERROR;
+  }
+  // get aipp input from input;
+  if(!acl_model_option_cfg_.insert_op_config_file_path.empty()) {
+    (void)CreateAippInputs(func_graph, om_data, &aipp_inputs_);
   }
   MS_LOG(DEBUG) << "Build graph success.";
   return lite::RET_OK;
