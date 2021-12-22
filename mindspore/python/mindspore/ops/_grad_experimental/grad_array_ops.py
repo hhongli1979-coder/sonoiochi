@@ -157,3 +157,24 @@ def get_bprop_extract_volume_patches(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.Diag)
+def get_brop_diag(self):
+    """Grad definition for 'Diag' operation"""
+    diag_part = P.DiagPart()
+
+    def brop(input, out, dout):
+        return diag_part(dout)
+    
+    return brop
+
+@bprop_getters.register(P.DiagPart)
+def get_brop_diag_part(self):
+    """Grad definition for 'DiagPart' operation"""
+    diag = P.Diag()
+
+    def brop(input, out, dout):
+        return diag(dout)
+    
+    return brop
