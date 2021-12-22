@@ -230,14 +230,16 @@ getCommonFile() {
     file=$(echo ${file} | awk -F '/' '{print $NF}')
     echo "CommonFile,common,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
   done
-
-  for val in ${train_files_h[@]}; do
-    REMOVE_LISTS_STR="$REMOVE_LISTS_STR|$val"
-  done
+  
   all_files_train=("${all_files[@]}" "${train_files[@]}" "${others_train_files[@]}"
   )
   all_files_train_h=("${all_files_h[@]}" "${train_files_h[@]}"
   )
+  REMOVE_LISTS_STR="${all_files_train_h[0]}"
+  # shellcheck disable=SC2068
+  for val in ${all_files_train_h[@]:1}; do
+    REMOVE_LISTS_STR="$REMOVE_LISTS_STR|$val"
+  done
   getFilesFromArr all_files_train "train_source"
   getFilesFromArr all_files_train_h "train_source"
   # shellcheck disable=SC2068
