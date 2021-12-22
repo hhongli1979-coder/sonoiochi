@@ -272,7 +272,7 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
   MS_EXCEPTION_IF_NULL(block_dim);
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr.";
+    MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr." << kernel_pack.kernel_json_info().kernel_name;
   }
   auto kernel_contents = kernel->contents;
   if (kernel_contents == nullptr) {

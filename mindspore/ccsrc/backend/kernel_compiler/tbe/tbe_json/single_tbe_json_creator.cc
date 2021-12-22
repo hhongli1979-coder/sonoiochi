@@ -514,6 +514,7 @@ void GeneralizeTbeJsonCreator::LimitedGeneralization(const std::vector<int64_t> 
   };
   FixRange(new_range);
   //LimitedShapeGeneralization(shape, format, range, new_shape, new_range);
+  /*
   MS_LOG_WARNING << "ORI==============";
   MS_LOG_WARNING << "shape:" << new_ori_shape;
   std::ostringstream s;
@@ -530,6 +531,7 @@ void GeneralizeTbeJsonCreator::LimitedGeneralization(const std::vector<int64_t> 
   }
   MS_LOG_WARNING << s.str();
   MS_LOG_WARNING << "==============";
+  */
   //MS_LOG_WARNING << "generalzied ori_shape: "  <<  new_ori_shape << ":" << new_shape; 
   //MS_LOG_WARNING << "generalized ori_range: "  << new_ori_range << ":" << new_range;
   GeneralizedInfo info = {new_ori_shape, new_ori_range, new_shape, new_range};

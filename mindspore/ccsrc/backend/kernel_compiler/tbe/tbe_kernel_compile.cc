@@ -56,6 +56,7 @@ constexpr auto kInitialize = "Initialize";
 constexpr auto kPreCompile = "PreCompile";
 constexpr auto kFinalize = "Finalize";
 constexpr auto kCompile = "Compile";
+constexpr auto kGeneralizedCompile = "GeneralizedCompile";
 constexpr auto kSyncCompile = "SyncCompile";
 constexpr auto kFusionCompile = "FusionOpCompile";
 constexpr auto kTune = "Tune";
@@ -447,6 +448,7 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
   } else {
     (void)TbeKernelBuild::GetIOSize(json, &input_size_list, &output_size_list);
   }
+
   info.json_name = json_name;
   info.input_size_list.assign(input_size_list.begin(), input_size_list.end());
   info.output_size_list.assign(output_size_list.begin(), output_size_list.end());
@@ -455,13 +457,14 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
 
 void TbeKernelCompileManager::SaveTaskInfo(const bool is_dynamic, const nlohmann::json &json,
                                            const std::string &json_name, const std::string &full_name, int task_id,
-                                           int64_t scope_id) {
+                                           int64_t scope_id, bool is_generalized = false) {
   struct TaskInfo task_info;
   task_info.json_name = json_name;
   task_info.full_name = full_name;
   task_info.build_json = json;
   task_info.task_id = task_id;
-  task_info.is_dynamic = is_dynamic;
+  task_info.is_dynamic = is_generalized ? true : is_dynamic;
+  task_info.is_generalized = is_generalized;
   // only fusion save scope_id
   if (scope_id != INT64_MAX) {
     task_info.scope_id = scope_id;
@@ -497,6 +500,8 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
         ClearOldTask();
         MS_LOG(EXCEPTION) << "Single op compile failed, op: " << kernel_name
                           << "\n except_msg: " << target_status.except_msg << trace::DumpSourceLines(target_node);
+      } else if (type == kGeneralizedCompile) {
+        MS_LOG(INFO) << "Generalized op compile failed, op: " << kernel_name;
       } else {
         MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : " << target_status.except_msg;
         (void)success_job->emplace_back(target_status.target_job_id);
@@ -519,7 +524,8 @@ void TbeKernelCompileManager::Query(const std::string &type) {
       JsonAssemble(kQuery, kernel_json, &query_json);
       auto job_result = DispatchCompileTask(query_json);
       query_cnt++;
-      QueryProcess(type, job_result, &success_job);
+      std::string query_type = task_info.is_generalized ? kGeneralizedCompile:type ;
+      QueryProcess(query_type, job_result, &success_job);
       (void)iter++;
     }
     for (auto k : success_job) {
@@ -550,22 +556,26 @@ KernelPackPtr GetKernelPack(const std::string &json_name) {
 
 
 void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_list) {
-  MS_LOG(INFO) << "Gen kernel mod start!";
+  MS_LOG(WARNING) << "Gen kernel mod start!";
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
-    auto jit = AnfAlgo::GetNeedJit(node);
-    if (!jit && AnfAlgo::GetKernelMod(node) != nullptr) {
+    //auto jit = AnfAlgo::GetNeedJit(node);
+    if (AnfAlgo::GetKernelMod(node) != nullptr) {
       continue;  // kernel mod already exist, continue;
     }
     auto full_name = node->fullname_with_scope();
 
     auto json_name = full_name_to_json_name_[full_name];
     KernelPackPtr kernel_pack;
+    /*
     if (op_compile_fail_.count(node)) {
       kernel_pack = std::make_shared<KernelPack>();
     } else {
       kernel_pack = GetKernelPack(json_name);
-    }
+    }*/
+    MS_LOG_WARNING << "Gen kernel mod: " << json_name;
+    kernel_pack = GetKernelPack(json_name);
+    /*
     if (jit) {
       auto kernel_mod_ptr_ori = AnfAlgo::GetKernelMod(node);
       MS_EXCEPTION_IF_NULL(kernel_mod_ptr_ori);
@@ -575,6 +585,7 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
         continue;
       }
     }
+    */
 
     auto kernel_info_json = kernel_pack->kernel_json_info();
     auto kernel_mod_ptr = std::make_shared<TbeKernelMod>(kernel_pack);
@@ -660,6 +671,7 @@ JsonNameMap TbeKernelCompileManager::GetAllSuccessFusion() {
   return success_fusion_ops_;
 }
 
+
 void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> &node_list,
                                                     const std::string &job_type) {
   auto json_creator = std::make_shared<BuildTbeJsonCreator>();
@@ -688,9 +700,9 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     full_name_to_json_name_[full_name] = json_name;
     // save all task io size info for gen kernel mod
     SaveIOSizeInfo(kernel_json, json_name);
-    if (op_compile_fail_.count(node)) {
+    /*if (op_compile_fail_.count(node)) {
       continue;
-    }
+    }*/
     if (job_type == kCompile || job_type == kTune) {
       if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
         continue;  // same op no need build
@@ -840,101 +852,112 @@ bool TbeKernelCompileManager::TbeOpGeneralize(const CNodePtr &node, OpGeneralize
 
 void TbeKernelCompileManager::TbeGeneralizedOpCompile(const std::vector<CNodePtr> &nodes){
   for(auto &node : nodes){
-    TbeGeneralizedOpCompile(node);
+    TbeGeneralizedOpCompilePynative(node);
   }
-  //Query(kCompile);
+  Query(kCompile);
   GenKernelMod(nodes);
-  for(auto &node : nodes) {
-    if (op_compile_fail_.count(node)) {
-      if (AnfAlgo::IsDynamicShape(node)) {
-        AnfAlgo::SetNeedJit(true, node.get());
-      }
-    }
-  }
 }
 
-void TbeKernelCompileManager::TbeGeneralizedOpCompile(const CNodePtr &node){
+void TbeKernelCompileManager::PackAccurateKernelJson(const CNodePtr &node, nlohmann::json *kernel_json, std::string &json_name){
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG_WARNING << "[GeneralizeCompile]";
-  std::string job_type = kSyncCompile;
-  OpGeneralizedInfo generalized_res;
-  if(!TbeOpGeneralize(node, generalized_res)){
-    op_compile_fail_.insert(node);
-    MS_LOG(WARNING) << "Op generalized Failed. [" << node->fullname_with_scope() << "]"; 
-    // return;
-  } else {
-    if (op_compile_fail_.count(node)) {
-      op_compile_fail_.erase(node);
-    }
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  if (!json_creator->GenJson(node, kernel_json)) {
+    MS_LOG(EXCEPTION) << "Generate compile json failed, [" << node->fullname_with_scope() << "]"
+                      << trace::DumpSourceLines(node);
   }
-  if (!op_compile_fail_.count(node)) {
-    AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), node);
-    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), node);
-    AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), node);
+  json_name = json_creator->GetJsonName();
+}
+
+bool TbeKernelCompileManager::KernelCached(const std::string &json_name){
+  if (op_debug_level_ != "1" && tbe::TbeUtils::SearchCache(json_name, false) != nullptr) {
+    return true;  // cache exist, no need build
   }
-  if (op_compile_fail_.count(node)) {
-    return DistributeCompileTask({node}, kCompile);
-  }
+  return false;
+}
+
+void TbeKernelCompileManager::PackGeneralizedKernelJson(const CNodePtr &node, const OpGeneralizedInfo &ge_info, nlohmann::json *kernel_json, std::string &json_name){
+  MS_EXCEPTION_IF_NULL(node);
   auto json_creator = std::make_shared<GeneralizeTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  json_creator->SetGeneralizedInfo(generalized_res);
-  auto full_name = node->fullname_with_scope();
-  nlohmann::json kernel_json;
-  nlohmann::json build_json;
-  if(full_name == "Default/Mul-op17"){
-      MS_LOG_WARNING << AnfAlgo::GetKernelMod(node);
-  }
-  if ((full_name_to_json_name_.find(full_name) != full_name_to_json_name_.end()) &&
-      tbe::TbeUtils::SearchCache(full_name_to_json_name_[full_name], false) != nullptr) {
-    return;  // skip fusion ops
-  }
-  if (!AnfAlgo::GetNeedJit(node) && AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_) {
-    return;  // kernel mode exist, no need build
-  }
-  if (!json_creator->GenJson(node, &kernel_json)) {
+  json_creator->SetGeneralizedInfo(ge_info);
+  if (!json_creator->GenJson(node, kernel_json)) {
     MS_LOG(EXCEPTION) << "Generate compile json failed, [" << node->fullname_with_scope()
                         << "], trace: " << trace::DumpSourceLines(node);
   }
-  MS_LOG_WARNING << "wyann_kernel_json: " << kernel_json; 
-  auto json_name = json_creator->GetJsonName();
-  
-  full_name_to_json_name_[full_name] = json_name;
+  json_name = json_creator->GetJsonName();
+  MS_LOG_WARNING << "wyann_kernel_json: " << *kernel_json; 
+}
 
-    // save all task io size info for gen kernel mod
-  SaveIOSizeInfo(kernel_json, json_name);
+void TbeKernelCompileManager::SetNodeDynamic(const CNodePtr &node){
+  AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), node);
+  AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), node);
+  AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), node);
+}
+
+
+void TbeKernelCompileManager::TbeOpCompile(const CNodePtr &node, const nlohmann::json &kernel_json, const std::string &json_name, bool is_generalized = false){
+  auto full_name = node->fullname_with_scope();
   if (single_processed_kernels_.find(json_name) != single_processed_kernels_.end()) {
     return;  // same op no need build
   }
   (void)single_processed_kernels_.insert(json_name);
-  if (!is_tune_flag_ && op_debug_level_ != "1" && tbe::TbeUtils::SearchCache(json_name, false) != nullptr) {
-    return;  // cache exist, no need build
-  }
-  
-  JsonAssemble(job_type, kernel_json, &build_json);
+  nlohmann::json build_json;
+  JsonAssemble(kCompile, kernel_json, &build_json);
+
   // save compile json to file; cache io size for gen kernel mod
   auto build_str = build_json.dump(indent);
   TbeUtils::SaveJsonInfo(json_name, build_str);
-  
   auto task_id = GetJsonValue<int>(build_json, kJobId);
-  SaveTaskInfo(true, build_json, json_name, full_name, task_id, INT64_MAX);
+  bool is_dynamic = AnfAlgo::IsDynamicShape(node);
+  SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX, is_generalized);
   // save pair<task_id, node> for exception print and get node trace
   (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
   // start compile
-  auto build_result = DispatchCompileTask(build_json);
-  MS_LOG_WARNING << "generalized_build_result:" << build_result;
+  DispatchCompileTask(build_json);
+}
+void TbeKernelCompileManager::ChooseKernel(const std::string &full_name, const std::string &kernel_name, const nlohmann::json &kernel_json){
+    SaveIOSizeInfo(kernel_json, kernel_name);
+    full_name_to_json_name_[full_name] = kernel_name;
+}
 
-  auto json_obj = TurnStrToJson(build_result);
-  if (GetJsonValue<std::string>(json_obj, kStatus) == kSuccess){
-    auto compile_result = GetJsonValue<std::string>(json_obj, kResult);
-    SaveSucceedTaskCompileResult(task_id, compile_result, job_type);
+void TbeKernelCompileManager::TbeGeneralizedOpCompilePynative(const CNodePtr &node){
+  MS_EXCEPTION_IF_NULL(node);
+  if (AnfAlgo::GetKernelMod(node) != nullptr && !is_tune_flag_) {
+    return;  // kernel mode exist, no need build
+  }
+  auto full_name = node->fullname_with_scope();
+  if ((full_name_to_json_name_.find(full_name) != full_name_to_json_name_.end()) &&
+      tbe::TbeUtils::SearchCache(full_name_to_json_name_[full_name], false) != nullptr) {
+    return;  // skip fusion ops
+  }
+  MS_LOG_WARNING << "[GeneralizeCompile]";
+  nlohmann::json accurate_kernel_json;
+  std::string accurate_json_name;
+  PackAccurateKernelJson(node, &accurate_kernel_json, accurate_json_name);
+  OpGeneralizedInfo generalized_res;
+  if (KernelCached(accurate_json_name)){
+    MS_LOG(WARNING) << "accurate_cache_exist: " << full_name << ":" << accurate_json_name;
+    ChooseKernel(full_name, accurate_json_name, accurate_kernel_json);
+  }else if (TbeOpGeneralize(node, generalized_res)){
+    nlohmann::json generalized_kernel_json;
+    std::string generalized_json_name;
+    PackGeneralizedKernelJson(node, generalized_res, &generalized_kernel_json, generalized_json_name);
+    if (KernelCached(generalized_json_name)){
+      MS_LOG(WARNING) << "generalize_cache_exist: " << full_name << ":" << generalized_json_name;
+      SetNodeDynamic(node);
+      ChooseKernel(full_name, generalized_json_name, generalized_kernel_json);
+    } else {
+      MS_LOG(WARNING) << "generalize_seccues_accurate_compile_json: " << full_name << ":" << accurate_json_name;
+      TbeOpCompile(node, accurate_kernel_json, accurate_json_name);
+      ChooseKernel(full_name, accurate_json_name, accurate_kernel_json);
+      TbeOpCompile(node, generalized_kernel_json, generalized_json_name, true);
+    }
   }else{
-    ClearOldTask();
-    MS_LOG(EXCEPTION) << "Generalized op compile failed, op: " << json_name << trace::DumpSourceLines(node);
-  } 
-  // print message of build
-  PrintCompileResult(json_obj);
-  //Query(kCompile);
-  // GenKernelMod({node});
+    MS_LOG(WARNING) << "generalize_failed_accurate_compile_json: " <<  full_name << ":" << accurate_json_name;;
+    TbeOpCompile(node, accurate_kernel_json, accurate_json_name);
+    ChooseKernel(full_name, accurate_json_name, accurate_kernel_json);
+  }
   return;
 }
 
