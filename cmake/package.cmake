@@ -129,21 +129,12 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
         )
     endif()
-    if(PYTHON_VERSION MATCHES "3.8" OR PYTHON_VERSION MATCHES "3.7")
-      install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.2.0
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.2 COMPONENT mindspore)
-      install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.2.0
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.2 COMPONENT mindspore)
-      install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.2.0
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.2 COMPONENT mindspore)
-    elseif(PYTHON_VERSION MATCHES "3.9")
-      install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.1
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
-      install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.1
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5 COMPONENT mindspore)
-      install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.1
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.5 COMPONENT mindspore)
-    endif()
+    install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5 COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.5 COMPONENT mindspore)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT mindspore)
 
@@ -298,7 +289,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 # set python files
-file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/*.py)
+file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)
 install(
     FILES ${MS_PY_LIST}
     DESTINATION ${INSTALL_PY_DIR}
@@ -307,20 +298,20 @@ install(
 
 install(
     DIRECTORY
-        ${CMAKE_SOURCE_DIR}/mindspore/nn
-        ${CMAKE_SOURCE_DIR}/mindspore/_extends
-        ${CMAKE_SOURCE_DIR}/mindspore/parallel
-        ${CMAKE_SOURCE_DIR}/mindspore/mindrecord
-        ${CMAKE_SOURCE_DIR}/mindspore/numpy
-        ${CMAKE_SOURCE_DIR}/mindspore/scipy
-        ${CMAKE_SOURCE_DIR}/mindspore/train
-        ${CMAKE_SOURCE_DIR}/mindspore/boost
-        ${CMAKE_SOURCE_DIR}/mindspore/common
-        ${CMAKE_SOURCE_DIR}/mindspore/ops
-        ${CMAKE_SOURCE_DIR}/mindspore/communication
-        ${CMAKE_SOURCE_DIR}/mindspore/profiler
-        ${CMAKE_SOURCE_DIR}/mindspore/compression
-        ${CMAKE_SOURCE_DIR}/mindspore/run_check
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/nn
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/_extends
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/parallel
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mindrecord
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/numpy
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/scipy
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/train
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/boost
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/common
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/communication
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/profiler
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -339,9 +330,9 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
     )
 endif()
 
-if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
+if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
     install(
-        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/dataset
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset
         DESTINATION ${INSTALL_PY_DIR}
         COMPONENT mindspore
     )
@@ -350,9 +341,9 @@ endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     message("offline debugger does not support windows system temporarily")
 else()
-    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/offline_debug)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug)
         install(
-            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/offline_debug
+            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug
             DESTINATION ${INSTALL_PY_DIR}
             COMPONENT mindspore
         )
@@ -379,6 +370,14 @@ install(
     DESTINATION ${INSTALL_BASE_DIR}/include/dataset
     COMPONENT mindspore
 )
+
+install(
+    FILES
+        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/format.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/type_id.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/types.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
+    COMPONENT mindspore)
 
 ## config files
 install(

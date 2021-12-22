@@ -47,6 +47,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/e2e_dump.h"
+#include "debug/debugger/debugger_utils.h"
 #endif
 #include "debug/anf_ir_utils.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
@@ -61,6 +62,7 @@
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
 #include "common/util/error_manager/error_manager.h"
+#include "toolchain/adx_datadump_callback.h"
 #include "toolchain/adx_datadump_server.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
@@ -75,6 +77,7 @@
 #ifndef ENABLE_SECURITY
 #include "profiler/device/ascend/memory_profiling.h"
 
+using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::ascend::MemoryProfiling;
 #endif
@@ -316,7 +319,9 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     auto output_tensor = item.first;
     output_tensor->set_device_address(item.second);
   }
-  SyncStream();
+  if (!tensor_device_addr_map_.empty()) {
+    SyncStream();
+  }
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto tensor = inputs[i];
     MS_EXCEPTION_IF_NULL(tensor);
@@ -481,13 +486,14 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   DumpAllGraphs(all_graphs);
   // Save memory profiling data to proto file
 #ifndef ENABLE_SECURITY
-  auto profiling_instance = MemoryProfiling::GetInstance();
-  if (profiling_instance.IsMemoryProfilingEnable()) {
+  if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
-    uint64_t mem_size = runtime_instance->GetAvailableMemMaxSize();
-    profiling_instance.SetDeviceMemSize(mem_size);
-    profiling_instance.SaveMemoryProfiling();
+    uint64_t mem_size = runtime_instance->GetMsUsedHbmSize();
+    MemoryProfiling::GetInstance().SetDeviceMemSize(mem_size);
+    if (MemoryProfiling::GetInstance().NeedSaveMemoryProfiling()) {
+      MemoryProfiling::GetInstance().SaveMemoryProfiling();
+    }
   }
 #endif
   // return the root_graph id to backend
@@ -753,7 +759,7 @@ void AscendSession::PrepareForOutputTensor(const KernelGraphPtr &graph,
                                            std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
                                            VectorRef *outputs) const {
   // Create DeviceAddress For Output Tensor(contain: Shape, Format, DType)
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   runtime_instance->RunOpMallocPre(*graph, input_tensors);
   runtime_instance->UpdateRefNodeOutputMem(*graph);
   // CREATE OUTPUT TENSOR ADDRESS
@@ -809,6 +815,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
 
   MS_EXCEPTION_IF_NULL(input_tensors);
+  ProcessInputTensorsForHeterogeneous("Ascend", *input_tensors);
   bool cache_miss = run_op_graphs_.find(graph_info) == run_op_graphs_.end();
   auto graph = CreateKernelGraph(graph_info, op_run_info, input_tensors, tensors_mask, cache_miss);
   EraseValueNodeTensor(tensors_mask, input_tensors);
@@ -846,8 +853,8 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
                                     const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(op_run_info);
+  ProcessInputTensorsForHeterogeneous("Ascend", *input_tensors);
   const auto &graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
-
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // wait for allreduce
@@ -856,9 +863,10 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
       tensor->WaitDevice();
     }
   }
+
   // malloc mem
   RunOpRemoveNopNode(graph);
-  RunOpMemoryAlloc(*input_tensors, graph.get());
+  RunOpMemoryAlloc(*input_tensors, graph.get(), op_run_info->is_gradient_out);
   RunOpGenKernelEvent(graph.get());
   AnfAlgo::CacheAddrForGraph(graph);
   // Build dynamic kernel
@@ -992,7 +1000,7 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     GetOpInputStubTensors(kernel, parameter_index, graph_inputs, op_output_info, &input_tensor_info);
     // Get OpRunInfo and GraphInfo
     const GraphInfo &graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
-    OpRunInfo op_run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info);
+    OpRunInfo op_run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info, nullptr);
     if (op_run_info.is_dynamic_shape) {
       MS_LOG(INFO) << "BuildOpsInGraph stop, op " << op_run_info.op_name << " is dynamic shape.";
       break;
@@ -1046,6 +1054,12 @@ void DumpInit(uint32_t device_id) {
   json_parser.CopyHcclJsonToDir(device_id);
   json_parser.CopyMSCfgJsonToDir(device_id);
   if (json_parser.async_dump_enabled()) {
+#ifdef ENABLE_D
+    // register callback to adx
+    if (json_parser.FileFormatIsNpy()) {
+      AdxRegDumpProcessCallBack(DumpDataCallBack);
+    }
+#endif
     if (AdxDataDumpServerInit() != 0) {
       MS_LOG(EXCEPTION) << "Adx data dump server init failed";
     }
@@ -1306,19 +1320,19 @@ void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
   MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << kernel_graph->graph_id()
                << ", Memory Statistics:" << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
   MS_LOG(INFO) << "The dynamic memory pool total size is "
-               << device::ascend::AscendMemoryPool::GetInstance().total_mem_statistics() / kMBToByte
+               << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
                << "M, total used size is "
-               << device::ascend::AscendMemoryPool::GetInstance().used_mem_statistics() / kMBToByte
+               << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
                << "M, used peak size is "
-               << device::ascend::AscendMemoryPool::GetInstance().used_mem_peak_statistics() / kMBToByte << "M.";
+               << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
 }
 
-void AscendSession::RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors,
-                                     KernelGraph *kernel_graph) const {
+void AscendSession::RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph,
+                                     bool is_gradient_out) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->RunOpAssignMemory(input_tensors, *kernel_graph);
+  runtime_instance->RunOpAssignMemory(input_tensors, *kernel_graph, is_gradient_out);
 }
 
 void AscendSession::RunOpMemoryAllocNew(const std::vector<tensor::TensorPtr> &input_tensors,
@@ -1326,7 +1340,7 @@ void AscendSession::RunOpMemoryAllocNew(const std::vector<tensor::TensorPtr> &in
                                         const KernelGraph &kernel_graph) const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->RunOpAssignMemory(input_tensors, kernel_graph, tensor_to_node);
+  runtime_instance->RunOpAssignMemory(input_tensors, kernel_graph, false, tensor_to_node);
 }
 
 void AscendSession::RunOpGenKernelEvent(const KernelGraph *graph) const {
@@ -1429,8 +1443,11 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
       std::string target_dir = root_dir + "/graphs";
+      std::string net_name = json_parser.net_name();
+      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id_, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
+      DumpConstantInfo(graph, cst_file_dir);
       DumpIR("trace_code_graph", graph, true, kWholeStack, ir_file_path);
       DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,
                         graph->execution_order());
@@ -1757,7 +1774,7 @@ void AscendSession::SyncStream() const {
 std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
   auto bucket = std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size);
 
-  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(kernel_runtime);
   auto compute_stream = kernel_runtime->compute_stream();
   auto communication_stream = kernel_runtime->communication_stream();

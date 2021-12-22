@@ -68,6 +68,9 @@ class Profiling : std::enable_shared_from_this<Profiling> {
   // Stop collecting data
   Status Stop();
 
+  // Clear all collected data
+  virtual void Clear() = 0;
+
  protected:
   bool active_;  // show current state of ProfilingManager (running, or paused)
   std::mutex lock_;
@@ -113,6 +116,10 @@ class Tracing : public Profiling {
               const uint64_t time_stamp);
   Status TimeIntervalForStepRange(int32_t start_step, int32_t end_step, uint64_t *start_ts, uint64_t *end_ts);
   Status StepIntervalForTimeRange(uint64_t start_ts, uint64_t end_ts, int32_t *start_step, int32_t *end_step);
+  size_t GetNumberSteps();
+
+  // Clear all collected data
+  void Clear() override;
 
  protected:
   Tracing() = default;
@@ -414,7 +421,7 @@ class ProfilingManager {
   // Register profile node to tree
   // @param node - Profiling node
   // @return Status The status code returned
-  Status RegisterTracingNode(std::shared_ptr<Tracing> node);
+  Status RegisterTracingNode(const std::shared_ptr<Tracing> &node);
 
   /// \brief API to initialize profiling manager
   /// \param for_autotune flag to indicate if Profiler is initialized for autotuning or profiling purposes
@@ -436,6 +443,10 @@ class ProfilingManager {
   /// Get number of epochs that have been already profiled
   /// \return number of epochs
   int32_t GetNumOfProfiledEpochs() { return epoch_end_step_.size() - 1; }
+
+  // Get number of steps taken in pipeline
+  /// \return number of steps
+  Status GetNumberOfProfiledSteps(int32_t *size);
 
   /// Determine if the Profiler is being used for autotuning.
   /// \return boolean
@@ -479,7 +490,7 @@ class ProfilingManager {
   // Register profile node to tree
   // @param node - Profiling node
   // @return Status The status code returned
-  Status RegisterSamplingNode(std::shared_ptr<Sampling> node);
+  Status RegisterSamplingNode(const std::shared_ptr<Sampling> &node);
 
   /// \brief Helper to convert a given epoch number to a step interval
   /// \param [in] epoch_num The epoch number to be converted

@@ -19,7 +19,7 @@ if(NOT MSVC)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
     endif()
     if("${X86_64_SIMD}" STREQUAL "avx512")
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma -mavx512f")
     endif()
     if("${X86_64_SIMD}" STREQUAL "sse")
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
@@ -33,6 +33,7 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
+    #${NNACL_DIR}/experiment/HPC-generator/*.c
 )
 
 if((NOT DEFINED MSLITE_ENABLE_INT8) OR MSLITE_ENABLE_INT8)
@@ -130,7 +131,7 @@ if(ENABLE_CPU)
     elseif("${X86_64_SIMD}" STREQUAL "avx")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX)
     elseif("${X86_64_SIMD}" STREQUAL "avx512")
-        target_compile_definitions(nnacl_mid PRIVATE ENABLE_AVX512)
+        target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX ENABLE_AVX512)
         target_compile_options(nnacl_mid PRIVATE -mavx512f)
     endif()
     target_compile_options(nnacl_mid PRIVATE -fPIC)

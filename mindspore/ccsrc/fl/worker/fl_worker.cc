@@ -104,10 +104,14 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
     std::this_thread::yield();
   }
 
+#ifdef __APPLE__
+  std::shared_ptr<unsigned char> message(new unsigned char[size], std::default_delete<unsigned char[]>());
+#else
   std::shared_ptr<unsigned char[]> message;
   std::unique_ptr<unsigned char[]> message_addr = std::make_unique<unsigned char[]>(size);
   MS_EXCEPTION_IF_NULL(message_addr);
   message = std::move(message_addr);
+#endif
   MS_EXCEPTION_IF_NULL(message);
 
   uint64_t src_size = size;
@@ -216,9 +220,9 @@ void FLWorker::InitializeFollowerScaler() {
                                                            std::bind(&FLWorker::ProcessAfterScalingOut, this));
   worker_node_->RegisterFollowerScalerHandlerAfterScaleIn("WorkerPipeline",
                                                           std::bind(&FLWorker::ProcessAfterScalingIn, this));
-  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::CustomEvent::kIterationRunning),
+  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::UserDefineEvent::kIterationRunning),
                                             std::bind(&FLWorker::HandleIterationRunningEvent, this));
-  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::CustomEvent::kIterationCompleted),
+  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::UserDefineEvent::kIterationCompleted),
                                             std::bind(&FLWorker::HandleIterationCompletedEvent, this));
 }
 

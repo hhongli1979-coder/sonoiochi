@@ -60,7 +60,6 @@
 #endif
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
 #include "utils/config_manager.h"
-#include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #ifdef ENABLE_TDTQUE
 #include "minddata/dataset/engine/tdt/tdt_handle.h"
@@ -113,6 +112,20 @@ void IntHandler(int, siginfo_t *, void *) {
   int this_pid = getpid();
   MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
   (void)kill(this_pid, SIGTERM);
+}
+
+void AscendEnableDynamicRuntimeCache(const KernelGraph *graph) {
+  const auto &node_list = graph->TopoSort(graph->get_return());
+  for (auto &node : node_list) {
+    auto kernel_info = node->kernel_info();
+    if (!kernel_info) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    auto runtime_cache = kernel_info->runtime_cache();
+    MS_EXCEPTION_IF_NULL(runtime_cache);
+    runtime_cache->set_valid();
+  }
 }
 }  // namespace
 
@@ -241,17 +254,6 @@ void AsyncDataDumpUninit() {
     }
   }
 }
-
-void AscendKernelRuntime::ReportProfilingData() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (ProfilingManager::GetInstance().IsProfilingStart() &&
-      context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    // Save Profiling Framework data
-    OpNameTaskStreamReporter reporter(device_id_, "nonsink", stream_id_task_id_op_name_map_);
-    reporter.ReportData();
-  }
-}
 #endif
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
@@ -269,9 +271,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     return;
   }
   SetCurrentContext();
-#ifndef ENABLE_SECURITY
-  ReportProfilingData();
-#endif
+
   // release ge runtime
   ClearGraphModelMap();
 
@@ -318,7 +318,7 @@ bool AscendKernelRuntime::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-
+#ifndef ENABLE_SECURITY
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   auto profiling_flag = profiler_manager->GetProfilingEnableFlag();
@@ -326,6 +326,7 @@ bool AscendKernelRuntime::Init() {
   if (execution_mode == kPynativeMode && profiling_flag) {
     pynative_mode_profiling_flag_ = true;
   }
+#endif
   if (initialized_) {
     SetCurrentContext();
     return true;
@@ -632,8 +633,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
                         << "Task overflow infos task_id: " << task_fail_info->taskid
                         << ", stream_id: " << task_fail_info->streamid << ", tid: " << task_fail_info->tid
                         << ", device_id: " << task_fail_info->deviceid << ", retcode: " << task_fail_info->retcode
-                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")"
-                        << ", trace: " << trace::DumpSourceLines(node);
+                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node);
         overflow_tasks_[key] = 1;
       } else {
         overflow_tasks_[key]++;
@@ -709,7 +709,7 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
     }
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
-                  << " trace: " << trace::DumpSourceLines(node);
+                  << trace::DumpSourceLines(node);
     E2eDump::DumpInputImpl(node, false, path, &full_scope_name, nullptr);
     E2eDump::DumpOutputImpl(node, false, path, &full_scope_name, nullptr);
   }
@@ -774,6 +774,49 @@ void AscendKernelRuntime::SetKernelModStream(const std::vector<CNodePtr> &kernel
   }
   (void)std::transform(last_kernel.begin(), last_kernel.end(), std::back_inserter(*last_stream_nodes),
                        [](const std::pair<void *, size_t> &item) { return item.second; });
+}
+
+void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &graph,
+                                                  std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) {
+  auto input_nodes = graph.input_nodes();
+  for (auto &node : input_nodes) {
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(node, graph);
+    for (auto &knode : input_nodes) {
+      if (knode == node) break;
+      if (!AnfAlgo::IsTupleOutput(front_node) && front_node != nullptr &&
+          front_node == AnfAlgo::FetchFrontNodeByBackendNode(knode, graph)) {
+        shadow_backend_node_map->emplace(node, knode);
+        break;
+      }
+    }
+  }
+}
+
+DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::KernelGraph &graph,
+                                                               const AnfNodePtr &node) {
+  auto front_node = graph.GetFrontNodeByInternalParameter(node);
+  if (front_node.first == nullptr) {
+    return nullptr;
+  }
+  auto pre_graphs = graph.get_pre_graphs();
+  for (auto pre_graph_item : pre_graphs) {
+    auto pre_graph = pre_graph_item.second.lock();
+    MS_EXCEPTION_IF_NULL(pre_graph);
+    auto graph_output = pre_graph->GetGraphOutputByFrontNode(front_node);
+    if (graph_output.first == nullptr) {
+      continue;
+    }
+    if (!AnfAlgo::OutputAddrExist(graph_output.first, 0)) {
+      return nullptr;
+    }
+    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, 0);
+    MS_EXCEPTION_IF_NULL(output_device_address);
+    if (output_device_address->GetPtr() != nullptr &&
+        output_device_address->DeviceType() == DeviceAddressType::kAscend) {
+      return output_device_address;
+    }
+  }
+  return nullptr;
 }
 
 void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
@@ -880,6 +923,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     MS_LOG(ERROR) << "GraphId:" << graph.graph_id() << " Not Found! Please generator executor first";
     return false;
   }
+  AscendEnableDynamicRuntimeCache(&graph);
 
   auto dynamic_kernels = iter->second;
   for (const auto &dynamic_kernel : dynamic_kernels) {
@@ -1143,6 +1187,7 @@ bool AscendKernelRuntime::CheckGraphIdValid(GraphId graph_id) const {
 }
 
 void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) {
+#ifndef ENABLE_SECURITY
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   if (!profiler_manager->GetProfilingEnableFlag()) {
@@ -1165,6 +1210,7 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   if (stream_id_task_id_op_name_map_.size() > kProfilingMaxTaskIdInStream) {
     MS_LOG(EXCEPTION) << "Too many profiling data";
   }
+#endif
 }
 
 std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceEvent() {
@@ -1183,6 +1229,12 @@ uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
   auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
   MS_EXCEPTION_IF_NULL(ascend_mem_manager);
   return ascend_mem_manager->GetMsMaxMemSize();
+}
+
+uint64_t AscendKernelRuntime::GetMsUsedHbmSize() const {
+  auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
+  MS_EXCEPTION_IF_NULL(ascend_mem_manager);
+  return ascend_mem_manager->GetMsUsedHbmSize();
 }
 
 bool AscendKernelRuntime::DeleteDumpDir(const std::string &path) {

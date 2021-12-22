@@ -39,7 +39,7 @@ std::vector<int64_t> GetListInt(const ValuePtr &attr_value) {
     return static_cast<int64_t>(GetValue<int>(value));
   };
   std::vector<int64_t> list_int;
-  const auto &vals = attr_value->cast<ValueSequeuePtr>()->value();
+  const auto &vals = attr_value->cast<ValueSequencePtr>()->value();
   (void)std::transform(vals.begin(), vals.end(), std::back_inserter(list_int), get_int_value);
   if (!is_int64) {
     MS_LOG(WARNING) << "Vector type should be 'int64_t' but got 'int'";
@@ -136,7 +136,9 @@ tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const std::string &o
     {"Rsqrt", [](const std::vector<TM> &n) { return TM(1) / sqrt(n[0]); }},
   };
 
-  if (func_map.find(op) == func_map.end()) return nullptr;
+  if (func_map.find(op) == func_map.end()) {
+    return nullptr;
+  }
   return std::make_shared<tensor::Tensor>(static_cast<TD>(func_map[op](inputs_tm)), TypeIdToType(tid));
 }
 

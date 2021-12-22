@@ -46,12 +46,13 @@
 #include "frontend/optimizer/py_pass_manager.h"
 #include "utils/ms_context.h"
 #include "vm/transform.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
 #include "fl/worker/fl_worker.h"
 #include "fl/server/server.h"
+#include "distributed/cluster/cluster_context.h"
 #endif
 
 namespace mindspore {
@@ -80,6 +81,13 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   func_graph->set_parameters(new_paras);
 }
 
+bool IsDynamicShapeGraph(FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  return std::any_of(node_list.begin(), node_list.end(),
+                     [](const AnfNodePtr &node) { return AnfAlgo::IsNodeDynamicShape(node); });
+}
+
 // Disable mindRT in the control flow scenario.
 void ResetMindRTEnable(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -95,22 +103,31 @@ void ResetMindRTEnable(const ResourcePtr &res) {
     auto manager = func_graph->manager();
     size_t graph_nums = manager->func_graphs().size();
     // Heterogeneous scenario
-    if (graph_nums == 1 && context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    if (graph_nums == 1 && (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+                            context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
       return;
     }
     if (common::GetEnv("ENABLE_ASCEND_MINDRT") == "1" || common::kEnableAscendMindRT) {
       MS_LOG(INFO) << "Enable Ascend MindRT";
       // No control flow && control flow without while need multigraph-sink, so enable mindrt.
       // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
-      auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-      std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      std::string backend = context_ptr->backend_policy();
-      if (!func_graph->ContainMultiTarget() && task_sink &&
-          context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-        auto graphs = manager->func_graphs();
-        bool exist_while =
-          std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-        if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+      if (!common::kEnableAscendSubGraphMindRT) {
+        auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+        std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+        std::string backend = context_ptr->backend_policy();
+        if (!func_graph->ContainMultiTarget() && task_sink &&
+            context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+          auto graphs = manager->func_graphs();
+          bool exist_while =
+            std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+          if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+            return;
+          }
+        }
+      } else {
+        // Exception scenarios: dynamic shape and heterogeneous
+        std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+        if (!IsDynamicShapeGraph(func_graph) || !func_graph->ContainMultiTarget() || (device_target != kAscendDevice)) {
           return;
         }
       }
@@ -121,30 +138,27 @@ void ResetMindRTEnable(const ResourcePtr &res) {
     // Update the backend.
     auto new_backend = compile::CreateBackend();
     new_backend->SetDebugger();
-    res->results()[kBackend] = new_backend;
+    res->SetResult(kBackend, new_backend);
   }
 }
 
 void TaskEmitActionForMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   // Get the mindRT backend.
-  auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
+  auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
 
   // The output of graph compiler is actor.
-  res->results()[kOutput] = mindrt_bc_ptr->CompileGraphs(res->func_graph());
+  auto actor_info = mindrt_bc_ptr->CompileGraphs(res->func_graph());
+  res->SetResult(kOutput, actor_info);
 }
 
 void ExecuteActionForMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
-  if (!res->results()[kOutput].is<compile::ActorInfo>()) {
-    MS_LOG(EXCEPTION) << "Execute args error";
-  }
-  const auto &actor_info = res->results()[kOutput].cast<compile::ActorInfo>();
-
+  const auto actor_info = res->GetResult(kOutput).cast<compile::ActorInfo>();
   // Get the mindRT backend.
-  std::shared_ptr<compile::Backend> bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::Backend>>();
+  std::shared_ptr<compile::Backend> bc_ptr = res->GetResult(kBackend).cast<std::shared_ptr<compile::Backend>>();
   auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr)).get();
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
 
@@ -157,7 +171,7 @@ void ExecuteActionForMindRT(const ResourcePtr &res) {
       MS_LOG(DEBUG) << "out size " << outputs.size();
       return outputs[0];
     });
-  res->results()[kOutput] = run;
+  res->SetResult(kOutput, run);
 }
 
 // Modify the output node of func_graph to add forward nodes used in bprop graph.
@@ -361,6 +375,7 @@ void CheckRootInputShapeAndType(const ResourcePtr &res, const FuncGraphPtr &load
 
 bool ParseAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
+  TraceManager::OpenRecordDebugInfoFlag();
   if (!res->source_input()) {
     MS_LOG(EXCEPTION) << "Parse error";
   }
@@ -595,9 +610,9 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
         auto func_graph = res->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
-        func_graph->DumpFuncGraph(fg_name);
         DumpIR(fg_name + ".ir", func_graph);
         ExportIR(fg_name + ".dat", func_graph);
+        func_graph->DumpFuncGraph(fg_name);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
 #endif
@@ -623,12 +638,15 @@ bool OptInlineAction(const ResourcePtr &res) {
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &res) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
     kVmPasses.push_back({"server_communication_op_fusion", ps::Util::FuseServerCommOps});
   }
 #endif
-  return OptimizeAction(res, kVmPasses);
+  auto ret = OptimizeAction(res, kVmPasses);
+  TraceManager::ClearParseOrResolveDebugInfo();
+  TraceManager::CloseRecordDebugInfoFlag();
+  return ret;
 }
 
 bool PynativeElimOpt(const ResourcePtr &res) {
@@ -723,11 +741,14 @@ bool TaskEmitAction(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
-  // Disable mindRT in the control flow scenario.
-  ResetMindRTEnable(res);
+  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
+  if (closure_env == nullptr) {
+    // Disable mindRT in the control flow scenario.
+    ResetMindRTEnable(res);
+  }
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
+  auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   auto context_ptr = MsContext::GetInstance();
   std::string backend = MsContext::GetInstance()->backend_policy();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -740,6 +761,9 @@ bool TaskEmitAction(const ResourcePtr &res) {
     std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     auto manager = func_graph->manager();
     auto graphs = manager->func_graphs();
+    if (graphs.size() > 1 && device_target == kAscendDevice) {
+      MS_LOG(INFO) << "This func_graph has control flow nodes, owns " << graphs.size() << " subgraphs.";
+    }
     bool exist_while =
       std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
     if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
@@ -761,7 +785,8 @@ bool TaskEmitAction(const ResourcePtr &res) {
 
   // The graph compiling of control sink.
   if (IsCtrlSink() && backend == kMsConvert) {
-    res->results()[kOutput] = bc_ptr->CompileGraph(NOT_NULL(func_graph));
+    auto graph_id = bc_ptr->CompileGraph(NOT_NULL(func_graph));
+    res->SetResult(kOutput, graph_id);
     return true;
   }
   std::vector<PrimitivePtr> cut_list = compile::nonlinear_ops;
@@ -769,7 +794,8 @@ bool TaskEmitAction(const ResourcePtr &res) {
     cut_list = compile::GetMsNonlinearOps();
   }
   std::shared_ptr<CompileGraphs> compile = std::make_shared<CompileGraphs>(bc_ptr, cut_list);
-  res->results()[kOutput] = compile->CompileAndLink(func_graph);
+  auto vm = compile->CompileAndLink(func_graph);
+  res->SetResult(kOutput, vm);
   return true;
 }
 
@@ -779,7 +805,7 @@ bool ExecuteAction(const ResourcePtr &res) {
       CheckGraphOutputConstOrParameter(res->func_graph())) {
     return true;
   }
-  if (res->results().count(kOutput) == 0) {
+  if (!res->HasResult(kOutput)) {
     MS_LOG(EXCEPTION) << "Execute args error";
   }
   std::string backend = MsContext::GetInstance()->backend_policy();
@@ -791,11 +817,8 @@ bool ExecuteAction(const ResourcePtr &res) {
 
   // The graph running of control sink.
   if (IsCtrlSink() && backend == kMsConvert) {
-    if (!res->results()[kOutput].is<GraphId>()) {
-      MS_LOG(EXCEPTION) << "Execute args error";
-    }
-    auto graph_id = res->results()[kOutput].cast<GraphId>();
-    std::shared_ptr<compile::Backend> bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::Backend>>();
+    auto graph_id = res->GetResult(kOutput).cast<GraphId>();
+    std::shared_ptr<compile::Backend> bc_ptr = res->GetResult(kBackend).cast<std::shared_ptr<compile::Backend>>();
     compile::MsBackend *msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr).get();
     MS_EXCEPTION_IF_NULL(msbc_ptr);
     compile::VmEvalFuncPtr run =
@@ -805,25 +828,22 @@ bool ExecuteAction(const ResourcePtr &res) {
         MS_LOG(DEBUG) << "out size " << outs.size();
         return outs[0];
       });
-    res->results()[kOutput] = run;
+    res->SetResult(kOutput, run);
     return true;
   }
 
-  if (!res->results()[kOutput].is<compile::FinalVMPtr>()) {
-    MS_LOG(EXCEPTION) << "Execute args error";
-  }
-  compile::FinalVMPtr vm = res->results()[kOutput].cast<compile::FinalVMPtr>();
+  compile::FinalVMPtr vm = res->GetResult(kOutput).cast<compile::FinalVMPtr>();
   if (vm == nullptr) {
     MS_LOG(INFO) << "Call GE to Run the func_graph instead of VM";
     return true;
   }
   compile::VmEvalFuncPtr run =
     std::make_shared<compile::VmEvalFunc>(std::bind(&compile::FinalVM::Eval, vm, std::placeholders::_1));
-  res->results()[kOutput] = run;
+  res->SetResult(kOutput, run);
   return true;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
@@ -834,6 +854,15 @@ bool StartFLWorkerAction(const ResourcePtr &) {
 }
 
 bool StartPSServerAction(const ResourcePtr &res) {
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    MS_LOG(INFO) << "This node is server. Start wait for finalizing.";
+    if (!distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX)) {
+      MS_LOG(ERROR) << "Failed to finalize server.";
+      return false;
+    }
+    MS_LOG(INFO) << "Server is successfully finalized.";
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   auto &ps = ps::ParameterServer::GetInstance();
@@ -879,6 +908,10 @@ bool StartServerAction(const ResourcePtr &res) {
     std::max(static_cast<size_t>(std::ceil(share_secrets_threshold * share_secrets_ratio)), update_model_threshold);
   size_t client_list_threshold = std::max(static_cast<size_t>(std::ceil(update_model_threshold * share_secrets_ratio)),
                                           reconstruct_secrets_threshold);
+  size_t push_list_sign_threshold = std::max(
+    static_cast<size_t>(std::ceil(client_list_threshold * share_secrets_ratio)), reconstruct_secrets_threshold);
+  size_t get_list_sign_threshold = std::max(
+    static_cast<size_t>(std::ceil(push_list_sign_threshold * share_secrets_ratio)), reconstruct_secrets_threshold);
 #ifdef ENABLE_ARMOUR
   std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
   if (encrypt_type == ps::kPWEncryptType) {
@@ -889,6 +922,10 @@ bool StartServerAction(const ResourcePtr &res) {
     rounds_config.push_back({"getSecrets", true, cipher_time_window, true, get_secrets_threshold});
     rounds_config.push_back({"getClientList", true, cipher_time_window, true, client_list_threshold});
     rounds_config.push_back({"reconstructSecrets", true, cipher_time_window, true, reconstruct_secrets_threshold});
+    if (ps::PSContext::instance()->pki_verify()) {
+      rounds_config.push_back({"pushListSign", true, cipher_time_window, true, push_list_sign_threshold});
+      rounds_config.push_back({"getListSign", true, cipher_time_window, true, get_list_sign_threshold});
+    }
   }
   if (encrypt_type == ps::kStablePWEncryptType) {
     MS_LOG(INFO) << "Add stable secure aggregation rounds.";
@@ -897,8 +934,9 @@ bool StartServerAction(const ResourcePtr &res) {
   }
 #endif
   fl::server::CipherConfig cipher_config = {
-    share_secrets_ratio,     cipher_time_window,    exchange_keys_threshold, get_keys_threshold,
-    share_secrets_threshold, get_secrets_threshold, client_list_threshold,   reconstruct_secrets_threshold};
+    share_secrets_ratio,     cipher_time_window,           exchange_keys_threshold, get_keys_threshold,
+    share_secrets_threshold, get_secrets_threshold,        client_list_threshold,   push_list_sign_threshold,
+    get_list_sign_threshold, reconstruct_secrets_threshold};
 
   size_t executor_threshold = 0;
   if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
@@ -918,6 +956,15 @@ bool StartServerAction(const ResourcePtr &res) {
 }
 
 bool StartPSSchedulerAction(const ResourcePtr &) {
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    MS_LOG(INFO) << "This node is scheduler. Start wait for finalizing.";
+    if (!distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX)) {
+      MS_LOG(ERROR) << "Failed to finalize server.";
+      return false;
+    }
+    MS_LOG(INFO) << "Scheduler is successfully finalized.";
+    return true;
+  }
   ps::Scheduler::GetInstance().Run();
   return true;
 }
@@ -1117,7 +1164,7 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
 
   auto multi_graphs = parallel::CostModelContext::GetInstance()->is_multi_subgraphs();
-  if (!multi_graphs) {
+  if (!multi_graphs && pipeline::GetJitLevel() != "o0") {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 
@@ -1163,13 +1210,17 @@ std::vector<ActionItem> VmPipeline() {
   (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
 
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_worker()) {
-    std::string server_mode = ps::PSContext::instance()->server_mode();
-    if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
-      (void)actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+    if (distributed::cluster::ClusterContext::instance()->initialized()) {
+      MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
     } else {
-      (void)actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+      std::string server_mode = ps::PSContext::instance()->server_mode();
+      if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
+        (void)actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+      } else {
+        (void)actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+      }
     }
   }
 #endif
@@ -1201,7 +1252,7 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#if ((defined ENABLE_CPU) && (!defined _WIN32))
 std::vector<ActionItem> ServerPipeline() {
   auto actions = CommonPipeline();
   (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
@@ -1220,7 +1271,10 @@ std::vector<ActionItem> PServerPipeline() {
 }
 
 std::vector<ActionItem> PSchedulerPipeline() {
-  std::vector<ActionItem> actions;
+  auto actions = CommonPipeline();
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   (void)actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
   return actions;
 }

@@ -43,7 +43,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/lstm_adjust_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/cast_op_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
@@ -55,14 +54,12 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
 
-        ../optimizer/common/*.cc
-        ../optimizer/format/*.cc
-        ../optimizer/fusion/*.cc
-        ../optimizer/fisson/*.cc
-        ../optimizer/parallel/*.cc
-        ../optimizer/graph/*.cc
+        ../optimizer/*.cc
         )
 
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_subdirectory(adapter/dpico)
+endif()
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -101,6 +98,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
+        ${SRC_DIR}/tensor_category.cc
         ${SRC_DIR}/schema_tensor_wrapper.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
@@ -119,6 +117,13 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         )
+
+if(MSLITE_ENABLE_CONTROLFLOW)
+    file(GLOB CONTROL_FLOW_SRC
+            ${SRC_DIR}/control_flow/*.cc
+            )
+    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_SRC})
+endif()
 
 if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
@@ -140,6 +145,13 @@ if(MSLITE_ENABLE_MINDRT)
             ${SRC_DIR}/lite_mindrt.cc
             ${SRC_DIR}/mindrt_executor.cc
             )
+
+    if(MSLITE_ENABLE_CONTROLFLOW)
+        file(GLOB CONTROL_FLOW_ACTOR_SRC
+                ${SRC_DIR}/control_flow/actor/*.cc
+                )
+        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
+    endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
@@ -183,7 +195,9 @@ add_executable(converter_lite
         ${LITE_SRC}
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
-
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_dependencies(converter_lite dpico_atc_adapter)
+endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     include_directories(${SRC_DIR}/runtime/kernel/opencl)

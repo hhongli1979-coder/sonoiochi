@@ -86,7 +86,8 @@ int PoolTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   if (activation_type_ == schema::ActivationType::ActivationType_NO_ACTIVATION) {
     activation_layer = pooling_layer;
   } else {
-    activation_layer = ActivationTensorRT::AddActivation(network, activation_type_, 0, pooling_layer->getOutput(0));
+    activation_layer =
+      ActivationTensorRT::AddActivation(network, activation_type_, 0, 0, 0, pooling_layer->getOutput(0));
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for pool failed";
       return RET_ERROR;
@@ -94,19 +95,11 @@ int PoolTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
   nvinfer1::ITensor *out_trt_tensor = activation_layer->getOutput(0);
-  if (out_trt_tensor->getDimensions().nbDims == DIMENSION_4D) {
-    // transpose output from nchw to nhwc
-    nvinfer1::IShuffleLayer *transpose_layer_out = NCHW2NHWC(network, *out_trt_tensor);
-    if (transpose_layer_out == nullptr) {
-      MS_LOG(ERROR) << "op action convert failed";
-      return RET_ERROR;
-    }
-    transpose_layer_out->setName((op_name_ + "_transpose2NHWC").c_str());
-    out_trt_tensor = transpose_layer_out->getOutput(0);
-  }
   out_trt_tensor->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{out_trt_tensor, Format::NHWC});
-  MS_LOG(DEBUG) << "output " << GetTensorFormat(out_trt_tensor, Format::NHWC);
+  bool same_format = SameDims(out_trt_tensor->getDimensions(), out_tensors_[0].Shape()) &&
+                     SameDims(tensorrt_in_tensors_[0].trt_tensor_->getDimensions(), in_tensors_[0].Shape());
+  this->AddInnerOutTensors(ITensorHelper{out_trt_tensor, Format::NCHW, same_format});
+  MS_LOG(DEBUG) << "output " << GetTensorFormat(out_trt_tensor, Format::NCHW);
   return RET_OK;
 }
 
@@ -120,19 +113,28 @@ int PoolTensorRT::ParseParams() {
       }
       pooling_type_ = nvinfer1::PoolingType::kAVERAGE;
 
-      auto kernel_size = pool_primitive->kernel_size();
-      if (kernel_size == nullptr) {
-        MS_LOG(ERROR) << "get kernel size failed: " << op_name_;
-        return RET_ERROR;
-      }
-      kernel_size_ = std::vector<int64_t>(kernel_size->begin(), kernel_size->end());
-
       auto stride = pool_primitive->strides();
       if (stride == nullptr) {
         MS_LOG(ERROR) << "get stride failed: " << op_name_;
         return RET_ERROR;
       }
       stride_ = std::vector<int64_t>(stride->begin(), stride->end());
+
+      auto kernel_size = pool_primitive->kernel_size();
+      if (kernel_size == nullptr) {
+        int in_h = in_tensors_[0].Shape()[kNHWC_H];
+        int in_w = in_tensors_[0].Shape()[kNHWC_W];
+        int out_h = out_tensors_[0].Shape()[kNHWC_H];
+        int out_w = out_tensors_[0].Shape()[kNHWC_W];
+        int kernel_h = in_h - (out_h - 1) * stride_[0];
+        int kernel_w = in_w - (out_w - 1) * stride_[1];
+        kernel_size_.push_back(kernel_h);
+        kernel_size_.push_back(kernel_w);
+        MS_LOG(WARNING) << op_name_ << "don't has kernel size, calculate kernel size on ms tensor, kernel_h is "
+                        << kernel_h << ", kernel_w is " << kernel_w;
+      } else {
+        kernel_size_ = std::vector<int64_t>(kernel_size->begin(), kernel_size->end());
+      }
 
       auto padding = pool_primitive->pad();
       if (padding == nullptr) {

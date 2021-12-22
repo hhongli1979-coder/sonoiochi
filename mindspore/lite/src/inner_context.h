@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_INNER_CONTEXT_H
 #include <set>
 #include <string>
+#include <unordered_map>
 #include "include/context.h"
 #include "src/runtime/inner_allocator.h"
 #include "thread/threadpool.h"
@@ -69,6 +70,14 @@ struct InnerContext : public Context {
 
   bool device_and_pkg_support_fp16() const;
 
+  std::set<void *> GetLinkInfo(void *pre) const;
+
+  std::unordered_map<void *, std::set<void *>> GetAllLinkInfo() const;
+
+  void SetLinkInfo(void *pre, void *suc);
+
+  void SetAllLinkInfo(const std::unordered_map<void *, std::set<void *>> &all_link_info);
+
  private:
   bool IsAllDeviceTypeValid() const;
 
@@ -87,6 +96,9 @@ struct InnerContext : public Context {
   bool device_and_pkg_support_fp16_ = false;
 
   ThreadPool *thread_pool_{nullptr};
+
+  // key is the precursor tensor's pointer, value is the group of successors' pointer.
+  std::unordered_map<void *, std::set<void *>> link_info_{};
 };
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);

@@ -17,6 +17,7 @@
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include <cstdlib>
 #include <vector>
+#include "common/util/error_manager/error_manager.h"
 #include "securec/include/securec.h"
 #include "./prof_mgr_core.h"
 #include "utils/log_adapter.h"
@@ -37,6 +38,8 @@ constexpr Status PROF_FAILED = 0xFFFFFFFF;
 namespace mindspore {
 namespace device {
 namespace ascend {
+constexpr auto kUnknownErrorString = "Unknown error occurred";
+
 ProfilingManager &ProfilingManager::GetInstance() {
   static ProfilingManager inst{};
   return inst;
@@ -150,6 +153,13 @@ rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /* len */) {
   return RT_ERROR_NONE;
 }
 
+void ProfilingManager::ReportErrorMessage() const {
+  const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+  if (!error_message.empty() && error_message.find(kUnknownErrorString) == std::string::npos) {
+    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+  }
+}
+
 Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter_data) const {
   if (prof_cb_.msprofReporterCallback == nullptr) {
     MS_LOG(ERROR) << "MsprofReporterCallback callback is nullptr.";
@@ -161,7 +171,7 @@ Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter
                                     static_cast<void *>(reporter_data.get()), sizeof(ReporterData));
 
   if (ret != UintToInt(PROF_SUCCESS)) {
-    MS_LOG(ERROR) << "Call MsprofReporterCallback failed. ret: " << ret;
+    ReportErrorMessage();
     return PROF_FAILED;
   }
   return PROF_SUCCESS;
@@ -231,6 +241,26 @@ Status ProfCtrlSwitchHandle(void *data) {
 }
 
 Status ProfCommandHandle(ProfCommandHandleType type) { return ProfilingManager::GetInstance().ProfCommandHandle(type); }
+
+void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &src_str, uint64_t &hash_id) {
+  // when some profiling data size exceeds the specified size, query its hashId instead.
+  MsprofHashData hash_data{};
+  hash_data.deviceId = device_id;
+  hash_data.dataLen = src_str.size();
+  hash_data.data = reinterpret_cast<unsigned char *>(const_cast<char *>(src_str.c_str()));
+
+  const int32_t ret = prof_cb_.msprofReporterCallback(
+    static_cast<int32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
+    static_cast<int32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_HASH), &hash_data, sizeof(MsprofHashData));
+  if (ret != UintToInt(PROF_SUCCESS)) {
+    ReportErrorMessage();
+    MS_LOG(EXCEPTION) << "[Profiling] Query hash id of long string failed, src string is " << src_str.c_str()
+                      << ", ret is " << ret;
+  }
+
+  hash_id = hash_data.hashId;
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

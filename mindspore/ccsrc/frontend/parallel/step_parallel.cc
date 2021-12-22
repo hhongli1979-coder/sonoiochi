@@ -102,7 +102,7 @@ void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_input, co
 std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name) {
   MS_EXCEPTION_IF_NULL(node);
   OperatorArgs arg_forward = op.second;
-  ValuePtr pyop_instance = CreatOpInstance(arg_forward.first, op.first, instance_name);
+  ValuePtr pyop_instance = CreateOpInstance(arg_forward.first, op.first, instance_name);
   MS_EXCEPTION_IF_NULL(pyop_instance);
   OperatorParams params = arg_forward.second;
 
@@ -165,7 +165,7 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
     }
   }
 
-  ValuePtr pyop_instance = CreatOpInstance(arg_forward.first, op_name, instance_name);
+  ValuePtr pyop_instance = CreateOpInstance(arg_forward.first, op_name, instance_name);
   MS_EXCEPTION_IF_NULL(pyop_instance);
   OperatorParams params = arg_forward.second;
 
@@ -733,9 +733,21 @@ void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
   if (manager == nullptr) {
     MS_LOG(EXCEPTION) << "Failure:AddNode error since manager is nullptr";
   }
+
+  // When reshape(bool), insert cast in the begin and end of op_list to avoid AllGather(bool).
+  auto reshape_type_str = node->abstract()->BuildType()->ToString();
+  auto replace_op_info = distribute_operator->replace_op_info();
+  if (reshape_type_str.find(BOOL) != std::string::npos) {
+    auto cast_int = CreateCastOp(kInt32);
+    auto cast_bool = CreateCastOp(kBool);
+    replace_op.insert(replace_op.begin(), cast_int);
+    replace_op.insert(replace_op.end(), cast_bool);
+    replace_op_info.insert(replace_op_info.begin(), {false, 1});
+    replace_op_info.insert(replace_op_info.end(), {false, 1});
+  }
+
   // step2:traverse op_list and insert node
   std::reverse(replace_op.begin(), replace_op.end());
-  auto replace_op_info = distribute_operator->replace_op_info();
   std::reverse(replace_op_info.begin(), replace_op_info.end());
   if (!replace_op_info.empty() && replace_op_info.size() != replace_op.size()) {
     MS_LOG(EXCEPTION) << "replace_op_info is not empty and size not equal to replace_op!";
@@ -1073,12 +1085,13 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
   if (IsPrimitiveCNode(node, prim::kPrimSend)) {
     return true;
   }
-  if ((node->inputs().size() == 2) && (IsValueNode<ValueSequeue>(node->input(1)))) {
+  constexpr size_t kSingleArgCNodeSize = 2;
+  if ((node->inputs().size() == kSingleArgCNodeSize) && (IsValueNode<ValueSequence>(node->input(1)))) {
     MS_LOG(INFO) << "Input is ValueList, skip it.";
     return false;
   }
 
-  if ((node->inputs().size() == 2) &&
+  if ((node->inputs().size() == kSingleArgCNodeSize) &&
       (AnfNodeIsPrimitive(node->input(1), MAKE_TUPLE) || AnfNodeIsPrimitive(node->input(1), MAKE_LIST))) {
     MS_LOG(INFO) << "The mirror for " << GetPrimName(node) << " has handle by make_tuple node";
     return false;
@@ -1333,7 +1346,7 @@ StrategyPtr ExtractStrategy(const ValuePtr &stra) {
     Strategys strategy;
     for (uint64_t index = 0; index < elements.size(); ++index) {
       Dimensions dim;
-      if (elements[index]->isa<ValueSequeue>()) {
+      if (elements[index]->isa<ValueSequence>()) {
         auto value_tuple = elements[index]->cast<ValueTuplePtr>();
         std::vector<ValuePtr> value_vector = value_tuple->value();
         (void)std::transform(value_vector.begin(), value_vector.end(), std::back_inserter(dim),
@@ -1754,29 +1767,6 @@ void CoverSliceShape(const FuncGraphPtr &root) {
   g_RefMap.clear();
 }
 
-void LableBatchSizeSplit(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  FuncGraphPtr func_graph = node->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphManagerPtr manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto node_user_map = manager->node_users();
-  auto node_users = node_user_map[node];
-  for (auto &node_user : node_users) {
-    if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
-      auto data_users = manager->node_users()[node_user.first];
-      auto node_first = data_users.front().first;
-      for (auto &data_user : data_users) {
-        PrimitivePtr prim = GetCNodePrimitive(data_user.first);
-        MS_EXCEPTION_IF_NULL(prim);
-        if (prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
-          SetStridedSliceStrategy(data_user.first);
-        }
-      }
-    }
-  }
-}
-
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -1923,15 +1913,6 @@ static bool CheckExtractInfomation(const CNodePtr &cnode) {
   return true;
 }
 
-void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
-  for (auto &node : all_nodes) {
-    auto cnode = node->cast<CNodePtr>();
-    if (IsPrimitiveCNode(cnode, prim::kPrimVirtualDataset)) {
-      LableBatchSizeSplit(cnode);
-    }
-  }
-}
-
 static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info) {
   StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
   auto attrs = prim->attrs();
@@ -1966,8 +1947,7 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
 
   MS_EXCEPTION_IF_NULL(in_strategy);
   if (op_info->Init(in_strategy, out_strategy) == FAILED) {
-    MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed"
-                      << " trace: " << trace::DumpSourceLines(cnode);
+    MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed" << trace::DumpSourceLines(cnode);
   }
 }
 
@@ -2853,7 +2833,7 @@ void InsertShapeOp(const CNodePtr &node, const AnfNodePtr &pre_node, const FuncG
   // shape op doesn't have params and attrs.
   OperatorParams params;
   OperatorAttrs attrs;
-  auto shape_value = GetValueNode(node->input(2))->cast<ValueSequeuePtr>();
+  auto shape_value = GetValueNode(node->input(2))->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
   auto shape = shape_value->value();
   if (shape.empty()) {
@@ -3283,7 +3263,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   // step parallel only run once
   root->set_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY, true);
-  res->results()[pipeline::kStepParallelGraph] = root;
+  res->SetResult(pipeline::kStepParallelGraph, root);
 
   // in auto parallel mode, no need to check if stategies set
   root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);

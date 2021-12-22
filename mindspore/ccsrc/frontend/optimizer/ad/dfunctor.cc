@@ -203,7 +203,7 @@ AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, Fun
   // and eliminate it in "real_op_elimiate" pass.
   MS_EXCEPTION_IF_NULL(fg);
   if (din->abstract() == nullptr) {
-    return fg->NewCNode({NewValueNode(prim::kPrimReal), din});
+    return fg->NewCNode({NewValueNode(prim::kPrimRealInner), din});
   }
 
   TypePtr din_type = din->Type();
@@ -853,7 +853,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
                  << ", J operation: " << j_user->DebugString() << ", Primal call: ";
     size_t count = 0;
     for (const auto &user : primal_users) {
-      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << ", trace: " << trace::DumpSourceLines(user);
+      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user);
     }
     return nullptr;
   }

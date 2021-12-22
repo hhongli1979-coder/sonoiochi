@@ -32,9 +32,8 @@ class ModelC {
     }
   }
 
-  Status Build(const void *model_data, size_t data_size, ModelType model_type,
-               const mindspore::Context::Data *model_context);
-  Status Build(const std::string &model_path, ModelType model_type, const mindspore::Context::Data *model_context);
+  Status Build(const void *model_data, size_t data_size, ModelType model_type, const ContextC *model_context);
+  Status Build(const std::string &model_path, ModelType model_type, const ContextC *model_context);
   Status Resize(const std::vector<MSTensor::Impl *> &inputs, const std::vector<std::vector<int64_t>> &shapes);
 
   Status Predict(const MSTensorHandle *inputs, size_t input_num, MSTensorHandle **outputs, size_t *output_num,
@@ -46,8 +45,8 @@ class ModelC {
   MSTensor::Impl *GetOutputByTensorName(const std::string &name);
 
  private:
-  std::shared_ptr<session::LiteSession> session_ = nullptr;
-  std::shared_ptr<const Context::Data> context_ = nullptr;
+  std::shared_ptr<lite::LiteSession> session_ = nullptr;
+  std::shared_ptr<const ContextC> context_ = nullptr;
   std::map<mindspore::tensor::MSTensor *, MSTensor::Impl *> tensor_map_;
   std::vector<MSTensor::Impl *> inputs_;
   std::vector<MSTensor::Impl *> outputs_;
@@ -56,37 +55,42 @@ class ModelC {
   MSTensor::Impl *TensorToTensorImpl(mindspore::tensor::MSTensor *tensor);
 };
 
-Status ModelC::Build(const void *model_data, size_t data_size, ModelType model_type,
-                     const mindspore::Context::Data *model_context) {
+Status ModelC::Build(const void *model_data, size_t data_size, ModelType model_type, const ContextC *model_context) {
   context_.reset(model_context);
-  lite::Context lite_context;
-  auto status = A2L_ConvertContext(model_context, &lite_context);
-  if (status != kSuccess) {
-    return status;
-  }
-  session_ = std::shared_ptr<session::LiteSession>(
-    session::LiteSession::CreateSession(static_cast<const char *>(model_data), data_size, &lite_context));
+  session_ = std::make_shared<lite::LiteSession>();
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "Allocate session failed.";
+    MS_LOG(ERROR) << "create session failed";
     return kLiteNullptr;
   }
-  return kSuccess;
+  auto ret = session_->Init(ContextUtils::Convert(model_context));
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init session failed";
+    return static_cast<StatusCode>(ret);
+  }
+  ret = session_->LoadModelAndCompileByBuf(static_cast<const char *>(model_data), model_type, data_size);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Load and compile failed";
+  }
+  return static_cast<StatusCode>(ret);
 }
 
-Status ModelC::Build(const std::string &model_path, ModelType model_type,
-                     const mindspore::Context::Data *model_context) {
+Status ModelC::Build(const std::string &model_path, ModelType model_type, const ContextC *model_context) {
   context_.reset(model_context);
-  lite::Context lite_context;
-  auto status = A2L_ConvertContext(model_context, &lite_context);
-  if (status != kSuccess) {
-    return status;
-  }
-  session_ = std::shared_ptr<session::LiteSession>(lite::LiteSession::CreateSession(model_path, &lite_context));
+  session_ = std::make_shared<lite::LiteSession>();
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "Allocate session failed.";
-    return kLiteError;
+    MS_LOG(ERROR) << "create session failed";
+    return kLiteNullptr;
   }
-  return kSuccess;
+  auto ret = session_->Init(ContextUtils::Convert(model_context));
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init session failed";
+    return static_cast<StatusCode>(ret);
+  }
+  ret = session_->LoadModelAndCompileByPath(model_path, model_type);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Load and compile failed";
+  }
+  return static_cast<StatusCode>(ret);
 }
 
 Status ModelC::Resize(const std::vector<MSTensor::Impl *> &inputs, const std::vector<std::vector<int64_t>> &shapes) {
@@ -310,7 +314,7 @@ MSModelHandle MSModelCreate() {
 }
 
 void MSModelDestroy(MSModelHandle *model) {
-  if (*model != nullptr) {
+  if (model != nullptr && *model != nullptr) {
     auto impl = static_cast<mindspore::ModelC *>(*model);
     delete impl;
     *model = nullptr;
@@ -332,7 +336,7 @@ MSStatus MSModelBuild(MSModelHandle model, const void *model_data, size_t data_s
     MS_LOG(ERROR) << "param is invalid.";
     return kMSStatusLiteParamInvalid;
   }
-  mindspore::Context::Data *context = static_cast<mindspore::Context::Data *>(model_context);
+  mindspore::ContextC *context = static_cast<mindspore::ContextC *>(model_context);
   auto impl = static_cast<mindspore::ModelC *>(model);
   auto ret = impl->Build(model_data, data_size, static_cast<mindspore::ModelType>(model_type), context);
   return static_cast<MSStatus>(ret.StatusCode());
@@ -348,7 +352,7 @@ MSStatus MSModelBuildFromFile(MSModelHandle model, const char *model_path, MSMod
     MS_LOG(ERROR) << "param is invalid.";
     return kMSStatusLiteParamInvalid;
   }
-  mindspore::Context::Data *context = static_cast<mindspore::Context::Data *>(model_context);
+  mindspore::ContextC *context = static_cast<mindspore::ContextC *>(model_context);
   auto impl = static_cast<mindspore::ModelC *>(model);
   auto ret = impl->Build(model_path, static_cast<mindspore::ModelType>(model_type), context);
   return static_cast<MSStatus>(ret.StatusCode());

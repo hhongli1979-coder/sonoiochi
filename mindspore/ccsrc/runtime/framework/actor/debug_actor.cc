@@ -75,11 +75,32 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
   ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
+void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                               OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(op_context);
+  MS_EXCEPTION_IF_NULL(from_aid);
+#ifdef ENABLE_DEBUGGER
+  LoadDataForDump(graph);
+#endif
+  // Call back to the from actor to process after debug finished.
+  ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
+}
+
 void DebugActor::DebugOnStepBegin(std::vector<KernelGraphPtr> graphs, std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(from_aid);
 #ifdef ENABLE_DEBUGGER
+  if (!graphs.empty()) {
+    // First graph is the dataset graph when dataset_sink_mode = True
+    auto graph = graphs[0];
+    std::string error_info = CheckDatasetSinkMode(graph);
+    if (!error_info.empty()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+    }
+  }
   auto debugger = Debugger::GetInstance();
   if (debugger != nullptr && debugger->DebuggerBackendEnabled()) {
     debugger->PreExecuteGraphDebugger(graphs);
@@ -107,7 +128,8 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
 
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
-    CPUE2eDump::DumpParametersAndConst();
+    CPUE2eDump::DumpParametersData();
+    CPUE2eDump::DumpConstantsData();
   }
 #endif
 

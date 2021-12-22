@@ -151,6 +151,7 @@ class OperatorInfo {
   StrategyPtr GetStrategyFromSWCByInputLayout(TensorLayout input_layout, size_t input_index);
   StrategyPtr GetStrategyFromSWCByOutputLayout(TensorLayout output_layout, size_t output_index);
   bool IsReshape();
+  bool IsTmpIdentity();
 
   void set_swc_index(int64_t, int64_t);
   int64_t swc_index() { return swc_index_; }
@@ -189,6 +190,7 @@ class OperatorInfo {
   void set_last_node_flag(const bool &is_last_node) { is_last_node_ = is_last_node; }
   const bool &is_last_node() const { return is_last_node_; }
   const mindspore::HashMap<std::string, ValuePtr> &attrs() const { return attrs_; }
+  void addAttr(const std::string &name, const ValuePtr &val) { attrs_[name] = val; }
   void set_stage_id(int32_t stage_id) { stage_id_ = stage_id; }
   int32_t stage_id() const { return stage_id_; }
   Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
@@ -315,6 +317,7 @@ Operator CreateVirtualDivOp(int64_t div_num);
 Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &group);
 Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &group);
 Operator CreateAllGatherOp(const std::string &group);
+Operator CreateCastOp(TypePtr type);
 Operator CreateMiniStepAllGatherOp(const std::string &group);
 void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node);
 void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror);
@@ -341,7 +344,10 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
                                        std::vector<StrategyPtr> *sp_vector);
 
 Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
-std::vector<ValuePtr> GetValueSequeue(const ValuePtr &sequeue);
+std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequeue);
+ValuePtr MakeListValue(const std::vector<int64_t> &v);
+ValuePtr MakeTupleListValue(const Shapes &v);
+AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple);
 }  // namespace parallel
 }  // namespace mindspore
 

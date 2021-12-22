@@ -32,6 +32,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/conll2000_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/dbpedia_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
@@ -41,9 +42,19 @@
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/speech_commands_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/udpos_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/yahoo_answers_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/yelp_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yes_no_node.h"
 
 // IR leaf nodes disabled for android
@@ -55,6 +66,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/qmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/sogou_news_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
@@ -145,6 +157,18 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                         dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(coco->ValidateParams());
                       return coco;
+                    }));
+                }));
+
+PYBIND_REGISTER(CoNLL2000Node, 2, ([](const py::module *m) {
+                  (void)py::class_<CoNLL2000Node, DatasetNode, std::shared_ptr<CoNLL2000Node>>(
+                    *m, "CoNLL2000Node", "to create a CoNLL2000Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<CoNLL2000Node> conll2000 = std::make_shared<CoNLL2000Node>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(conll2000->ValidateParams());
+                      return conll2000;
                     }));
                 }));
 
@@ -266,6 +290,43 @@ PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(IWSLT2016Node, 2, ([](const py::module *m) {
+                  (void)py::class_<IWSLT2016Node, DatasetNode, std::shared_ptr<IWSLT2016Node>>(
+                    *m, "IWSLT2016Node", "to create an IWSLT2016Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::vector<std::string> language_pair,
+                                     std::string valid_set, std::string test_set, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<IWSLT2016Node> iwslt2016 = std::make_shared<IWSLT2016Node>(
+                        dataset_dir, usage, language_pair, valid_set, test_set, num_samples, toShuffleMode(shuffle),
+                        num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(iwslt2016->ValidateParams());
+                      return iwslt2016;
+                    }));
+                }));
+
+PYBIND_REGISTER(IWSLT2017Node, 2, ([](const py::module *m) {
+                  (void)py::class_<IWSLT2017Node, DatasetNode, std::shared_ptr<IWSLT2017Node>>(
+                    *m, "IWSLT2017Node", "to create an IWSLT2017Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::vector<std::string> language_pair,
+                                     int64_t num_samples, int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<IWSLT2017Node> iwslt2017 =
+                        std::make_shared<IWSLT2017Node>(dataset_dir, usage, language_pair, num_samples,
+                                                        toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(iwslt2017->ValidateParams());
+                      return iwslt2017;
+                    }));
+                }));
+
+PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
+                  (void)py::class_<KMnistNode, DatasetNode, std::shared_ptr<KMnistNode>>(*m, "KMnistNode",
+                                                                                         "to create a KMnistNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto kmnist = std::make_shared<KMnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(kmnist->ValidateParams());
+                      return kmnist;
+                    }));
+                }));
+
 PYBIND_REGISTER(LJSpeechNode, 2, ([](const py::module *m) {
                   (void)py::class_<LJSpeechNode, DatasetNode, std::shared_ptr<LJSpeechNode>>(*m, "LJSpeechNode",
                                                                                              "to create a LJSpeechNode")
@@ -324,6 +385,18 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                       auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(mnist->ValidateParams());
                       return mnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(PennTreebankNode, 2, ([](const py::module *m) {
+                  (void)py::class_<PennTreebankNode, DatasetNode, std::shared_ptr<PennTreebankNode>>(
+                    *m, "PennTreebankNode", "to create a PennTreebankNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int32_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto penn_treebank = std::make_shared<PennTreebankNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(penn_treebank->ValidateParams());
+                      return penn_treebank;
                     }));
                 }));
 
@@ -388,6 +461,51 @@ PYBIND_REGISTER(SBUNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(SogouNewsNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SogouNewsNode, DatasetNode, std::shared_ptr<SogouNewsNode>>(
+                    *m, "SogouNewsNode", "to create a SogouNewsNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto sogou_news = std::make_shared<SogouNewsNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(sogou_news->ValidateParams());
+                      return sogou_news;
+                    }));
+                }));
+
+PYBIND_REGISTER(SpeechCommandsNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SpeechCommandsNode, DatasetNode, std::shared_ptr<SpeechCommandsNode>>(
+                    *m, "SpeechCommandsNode", "to create a SpeechCommandsNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto speech_commands =
+                        std::make_shared<SpeechCommandsNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(speech_commands->ValidateParams());
+                      return speech_commands;
+                    }));
+                }));
+
+PYBIND_REGISTER(STL10Node, 2, ([](const py::module *m) {
+                  (void)py::class_<STL10Node, DatasetNode, std::shared_ptr<STL10Node>>(*m, "STL10Node",
+                                                                                       "to create a STL10Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto stl10 = std::make_shared<STL10Node>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(stl10->ValidateParams());
+                      return stl10;
+                    }));
+                }));
+
+PYBIND_REGISTER(TedliumNode, 2, ([](const py::module *m) {
+                  (void)py::class_<TedliumNode, DatasetNode, std::shared_ptr<TedliumNode>>(*m, "TedliumNode",
+                                                                                           "to create a TedliumNode")
+                    .def(py::init([](std::string dataset_dir, std::string release, std::string usage,
+                                     std::string extensions, py::handle sampler) {
+                      auto tedlium = std::make_shared<TedliumNode>(dataset_dir, release, usage, extensions,
+                                                                   toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(tedlium->ValidateParams());
+                      return tedlium;
+                    }));
+                }));
+
 PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
                   (void)py::class_<TextFileNode, DatasetNode, std::shared_ptr<TextFileNode>>(*m, "TextFileNode",
                                                                                              "to create a TextFileNode")
@@ -424,6 +542,18 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(UDPOSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<UDPOSNode, DatasetNode, std::shared_ptr<UDPOSNode>>(*m, "UDPOSNode",
+                                                                                       "to create an UDPOSNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<UDPOSNode> udpos = std::make_shared<UDPOSNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(udpos->ValidateParams());
+                      return udpos;
+                    }));
+                }));
+
 PYBIND_REGISTER(USPSNode, 2, ([](const py::module *m) {
                   (void)py::class_<USPSNode, DatasetNode, std::shared_ptr<USPSNode>>(*m, "USPSNode",
                                                                                      "to create an USPSNode")
@@ -446,6 +576,30 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                                                   toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(voc->ValidateParams());
                       return voc;
+                    }));
+                }));
+
+PYBIND_REGISTER(YahooAnswersNode, 2, ([](const py::module *m) {
+                  (void)py::class_<YahooAnswersNode, DatasetNode, std::shared_ptr<YahooAnswersNode>>(
+                    *m, "YahooAnswersNode", "to create a YahooAnswersNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto yahoo_answers = std::make_shared<YahooAnswersNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(yahoo_answers->ValidateParams());
+                      return yahoo_answers;
+                    }));
+                }));
+
+PYBIND_REGISTER(YelpReviewNode, 2, ([](const py::module *m) {
+                  (void)py::class_<YelpReviewNode, DatasetNode, std::shared_ptr<YelpReviewNode>>(
+                    *m, "YelpReviewNode", "to create a YelpReviewNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<YelpReviewNode> yelp_review = std::make_shared<YelpReviewNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(yelp_review->ValidateParams());
+                      return yelp_review;
                     }));
                 }));
 

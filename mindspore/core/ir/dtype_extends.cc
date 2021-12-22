@@ -60,24 +60,77 @@ bool TypeListEqual::operator()(TypePtrList const &lhs, TypePtrList const &rhs) c
   return true;
 }
 
+std::string GetExcptionTypeString(TypeId id) {
+  static mindspore::HashMap<TypeId, std::string> type_id_to_string = {{kMetaTypeType, "MetaType"},
+                                                                      {kMetaTypeObject, "MetaTypeObject"},
+                                                                      {kObjectTypeNumber, "Number"},
+                                                                      {kObjectTypeRowTensorType, "RowTensor"},
+                                                                      {kObjectTypeSparseTensorType, "SparseTensor"},
+                                                                      {kObjectTypeUndeterminedType, "Undetermined"},
+                                                                      {kObjectTypeClass, "Class"},
+                                                                      {kObjectTypeFunction, "Function"},
+                                                                      {kObjectTypeJTagged, "JTagged"},
+                                                                      {kObjectTypeSymbolicKeyType, "SymbolicKey"},
+                                                                      {kNumberTypeUInt, "uint"},
+                                                                      {kNumberTypeComplex, "Complex"},
+                                                                      {kNumberTypeInt4, "Int4"},
+                                                                      {kNumberTypeGLUInt, "GLUInt"},
+                                                                      {kObjectTypeMonad, "Monad"},
+                                                                      {kObjectTypeCSRTensorType, "CSRTensor"}};
+
+  auto it = type_id_to_string.find(id);
+  std::string type = "";
+  if (it != type_id_to_string.end()) {
+    type = it->second;
+  } else {
+    type = std::to_string(id);
+  }
+
+  return type;
+}
+
 TypePtr TypeIdToType(TypeId id) {
-  static mindspore::HashMap<TypeId, TypePtr> type_id_to_type = {
-    {kNumberTypeFloat16, kFloat16},     {kNumberTypeFloat, kFloat32},         {kNumberTypeFloat32, kFloat32},
-    {kNumberTypeFloat64, kFloat64},     {kNumberTypeComplex64, kComplex64},   {kNumberTypeInt8, kInt8},
-    {kNumberTypeInt16, kInt16},         {kNumberTypeInt32, kInt32},           {kNumberTypeInt, kInt32},
-    {kNumberTypeInt64, kInt64},         {kNumberTypeUInt8, kUInt8},           {kNumberTypeUInt16, kUInt16},
-    {kNumberTypeUInt32, kUInt32},       {kNumberTypeUInt64, kUInt64},         {kNumberTypeBool, kBool},
-    {kNumberTypeComplex64, kComplex64}, {kNumberTypeComplex128, kComplex128}, {kMetaTypeExternal, kTypeExternal},
-    {kMetaTypeAnything, kAnyType},      {kMetaTypeNone, kTypeNone},           {kMetaTypeNull, kTypeNull},
-    {kMetaTypeEllipsis, kTypeEllipsis}, {kObjectTypeEnvType, kTypeEnv},       {kObjectTypeRefKey, kRefKeyType},
-    {kObjectTypeRef, kRefType},         {kMetaTypeTypeType, kTypeType},       {kObjectTypeString, kString},
-    {kObjectTypeList, kList},           {kObjectTypeTuple, kTuple},           {kObjectTypeDictionary, kDict},
-    {kObjectTypeSlice, kSlice},         {kObjectTypeKeyword, kKeyword},       {kObjectTypeTensorType, kTensorType},
-    {kObjectTypeUMonad, kUMonadType},   {kObjectTypeIOMonad, kIOMonadType},   {kTypeUnknown, kTypeNone},
-    {kMetaTypeProblem, kTypeNone}};
+  static mindspore::HashMap<TypeId, TypePtr> type_id_to_type = {{kNumberTypeFloat16, kFloat16},
+                                                                {kNumberTypeFloat, kFloat32},
+                                                                {kNumberTypeFloat32, kFloat32},
+                                                                {kNumberTypeFloat64, kFloat64},
+                                                                {kNumberTypeComplex64, kComplex64},
+                                                                {kNumberTypeInt8, kInt8},
+                                                                {kNumberTypeInt16, kInt16},
+                                                                {kNumberTypeInt32, kInt32},
+                                                                {kNumberTypeInt, kInt32},
+                                                                {kNumberTypeInt64, kInt64},
+                                                                {kNumberTypeUInt8, kUInt8},
+                                                                {kNumberTypeUInt16, kUInt16},
+                                                                {kNumberTypeUInt32, kUInt32},
+                                                                {kNumberTypeUInt64, kUInt64},
+                                                                {kNumberTypeBool, kBool},
+                                                                {kNumberTypeComplex64, kComplex64},
+                                                                {kNumberTypeComplex128, kComplex128},
+                                                                {kMetaTypeExternal, kTypeExternal},
+                                                                {kMetaTypeAnything, kAnyType},
+                                                                {kMetaTypeNone, kTypeNone},
+                                                                {kMetaTypeNull, kTypeNull},
+                                                                {kMetaTypeEllipsis, kTypeEllipsis},
+                                                                {kObjectTypeEnvType, kTypeEnv},
+                                                                {kObjectTypeRefKey, kRefKeyType},
+                                                                {kObjectTypeRef, kRefType},
+                                                                {kMetaTypeTypeType, kTypeType},
+                                                                {kObjectTypeString, kString},
+                                                                {kObjectTypeList, kList},
+                                                                {kObjectTypeTuple, kTuple},
+                                                                {kObjectTypeDictionary, kDict},
+                                                                {kObjectTypeSlice, kSlice},
+                                                                {kObjectTypeKeyword, kKeyword},
+                                                                {kObjectTypeTensorType, kTensorType},
+                                                                {kObjectTypeUMonad, kUMonadType},
+                                                                {kObjectTypeIOMonad, kIOMonadType},
+                                                                {kTypeUnknown, kTypeNone},
+                                                                {kMetaTypeProblem, kTypeNone},
+                                                                {kObjectTypeCSRTensorType, kCSRTensorType}};
   const auto &it = type_id_to_type.find(id);
   if (it == type_id_to_type.end()) {
-    MS_LOG(EXCEPTION) << "Not support the type: " << id;
+    MS_LOG(EXCEPTION) << "Not support the type: " << GetExcptionTypeString(id);
   }
   return it->second;
 }
@@ -117,25 +170,27 @@ TypePtr StringToNumberType(const std::string &type_name, const std::string &num_
   return type;
 }
 
-std::vector<TypePtr> StringToVectorOfType(const std::string &type_names) {
-  std::vector<TypePtr> types;
+/// Cnvert a string(like "type1, type2, type3") to Vector(TypeID_1, TypeID_1, TypeID_1)
+/// \param type_names
+/// \param types  The return types
+/// \return : true, convert success;  false, format error
+bool StringToVectorOfType(const std::string &type_names, std::vector<TypePtr> *types) {
   if (type_names.length() == 0) {
-    return types;
+    return true;
   }
   std::string::size_type start = 0;
   std::string::size_type end = type_names.find_first_of(',');
   while (end != std::string::npos) {
-    types.push_back(StringToType(type_names.substr(start, end)));
+    types->push_back(StringToType(type_names.substr(start, end)));
     // Skip ',' to find the next element.
     start = end + 1;
     end = type_names.find_first_of(',', start);
   }
   if (start >= type_names.size()) {
-    MS_LOG(EXCEPTION) << "Expect type list format 'type1, type2, type3', but got '" << type_names
-                      << "' which has empty type.";
+    return false;
   }
-  types.push_back(StringToType(type_names.substr(start)));
-  return types;
+  types->push_back(StringToType(type_names.substr(start)));
+  return true;
 }
 
 TypePtr TensorStrToType(const std::string &type_name) {
@@ -231,16 +286,20 @@ TypePtr ListStrToType(const std::string &type_name) {
   if (type_name == "List") {
     type = std::make_shared<List>();
   } else {
-    auto start = type_name.find_first_of('[') + 1;
+    auto start = type_name.find_first_of('[');
     auto end = type_name.find_last_of(']');
-    if (start >= type_name.size()) {
-      return nullptr;
+    // It's better to using regular expression, now just do simple check.
+    if (start == std::string::npos || end == std::string::npos || end < start) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'List[type1, type2, ...]', but got '" << type_name
+                                    << "' that not provide pair of ('[', ']').";
     }
+    start = start + 1;
     std::string element_strs = type_name.substr(start, end - start);
-    std::vector<TypePtr> element_types = StringToVectorOfType(element_strs);
-    bool wrong = std::any_of(element_types.begin(), element_types.end(), [](const TypePtr &x) { return x == nullptr; });
-    if (wrong) {
-      return nullptr;
+    std::vector<TypePtr> element_types;
+    auto ret = StringToVectorOfType(element_strs, &element_types);
+    if (!ret) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'List[type1, type2, ...]', but got '" << type_name
+                                    << "' that miss typename after ','.";
     }
     type = std::make_shared<List>(element_types);
   }
@@ -253,16 +312,20 @@ TypePtr TupleStrToType(const std::string &type_name) {
   if (type_name == "Tuple") {
     type = std::make_shared<Tuple>();
   } else {
-    size_t start = type_name.find_first_of('[') + 1;
+    size_t start = type_name.find_first_of('[');
     size_t end = type_name.find_last_of(']');
-    if (start >= type_name.size()) {
-      return nullptr;
+    // It's better to using regular expression, now just do simple check.
+    if (start == std::string::npos || end == std::string::npos || end < start) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Tuple[type1, type2, ...]', but got '" << type_name
+                                    << "' that not provide pair of ('[', ']').";
     }
+    start = start + 1;
     std::string element_strs = type_name.substr(start, end - start);
-    std::vector<TypePtr> element_types = StringToVectorOfType(element_strs);
-    bool wrong = std::any_of(element_types.begin(), element_types.end(), [](const TypePtr &x) { return x == nullptr; });
-    if (wrong) {
-      return nullptr;
+    std::vector<TypePtr> element_types;
+    auto ret = StringToVectorOfType(element_strs, &element_types);
+    if (!ret) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Tuple[type1, type2, ...]', but got '" << type_name
+                                    << "' that miss typename after ','.";
     }
     type = std::make_shared<Tuple>(element_types);
   }
@@ -276,30 +339,38 @@ TypePtr FunctionStrToType(const std::string &type_name) {
     type = std::make_shared<Function>();
   } else {
     // format: [(para1, para2, para3, ...) retval]
-    size_t start = type_name.find_first_of('[') + 1;
+    size_t start = type_name.find_first_of('[');
     size_t end = type_name.find_last_of(']');
-    if (start >= type_name.size()) {
-      return nullptr;
+    // It's better to using regular expression, now just do simple check.
+    if (start == std::string::npos || end == std::string::npos || end < start) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Function[(type1, type2, ...), ret_type]', but got '"
+                                    << type_name << "' that not provide pair of ('[', ']').";
     }
+    start = start + 1;
     std::string str_all = type_name.substr(start, end - start);
-    size_t start_a = str_all.find_first_of('(') + 1;
+    size_t start_a = str_all.find_first_of('(');
     size_t end_a = str_all.find_last_of(')');
-    if (start_a >= str_all.size()) {
-      return nullptr;
+    // It's better to using regular expression, now just do simple check.
+    if (start_a == std::string::npos || end_a == std::string::npos || end_a < start_a) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Function[(type1, type2, ...), ret_type]', but got '"
+                                    << type_name << "' that not provide pair of ('(', ')').";
     }
+    start_a = start_a + 1;
     std::string str_args = str_all.substr(start_a, end_a - start_a);
     // bypass " " between ")" and retval
     start = end_a + 2;
     if (start >= str_all.size()) {
-      return nullptr;
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Function[(type1, type2, ...), ret_type]', but got '"
+                                    << type_name;
     }
     std::string str_retval = str_all.substr(start);
-    std::vector<TypePtr> args_type = StringToVectorOfType(str_args);
-    TypePtr retval = StringToType(str_retval);
-    bool wrong = std::any_of(args_type.begin(), args_type.end(), [](const TypePtr &x) { return x == nullptr; });
-    if (retval == nullptr || wrong) {
-      return nullptr;
+    std::vector<TypePtr> args_type;
+    auto ret = StringToVectorOfType(str_args, &args_type);
+    if (!ret) {
+      MS_EXCEPTION(NotSupportError) << "Expect format like 'Function[(type1, type2, ...), ret_type]', but got '"
+                                    << type_name;
     }
+    TypePtr retval = StringToType(str_retval);
     type = std::make_shared<Function>(args_type, retval);
   }
   return type;

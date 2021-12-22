@@ -24,6 +24,7 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "debug/anf_ir_utils.h"
+#include "debug/data_dump/dump_utils.h"
 #include "debug/common.h"
 #include "debug/debugger/debugger.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -31,6 +32,7 @@
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
+#include "debug/data_dump/e2e_dump.h"
 
 namespace mindspore {
 
@@ -138,8 +140,8 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
   } else if (val->isa<Float>()) {
     value_proto->set_dtype(debugger::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(debugger::DT_BASE_FLOAT);
-  } else if (val->isa<ValueSequeue>()) {
-    SetSequenceToProto(dyn_cast<ValueSequeue>(val), value_proto);
+  } else if (val->isa<ValueSequence>()) {
+    SetSequenceToProto(dyn_cast<ValueSequence>(val), value_proto);
   } else if (val->isa<None>()) {
     value_proto->set_dtype(debugger::DT_NONE);
     value_proto->set_str_val("None");
@@ -225,7 +227,7 @@ void DebuggerProtoExporter::SetScalarToProto(const ScalarPtr &val, debugger::Val
   }
 }
 
-void DebuggerProtoExporter::SetSequenceToProto(const ValueSequeuePtr &val, debugger::ValueProto *value_proto) {
+void DebuggerProtoExporter::SetSequenceToProto(const ValueSequencePtr &val, debugger::ValueProto *value_proto) {
   if (val == nullptr || value_proto == nullptr) {
     return;
   }
@@ -500,6 +502,14 @@ void DebuggerProtoExporter::ExportValueNodes(const std::map<AnfNodePtr, size_t> 
     debugger::NamedValueProto *named_value = graph_proto->add_const_vals();
     MS_EXCEPTION_IF_NULL(named_value);
     named_value->set_key(GetConstNodeId(item.second));
+
+    // cst full name: Default--data-x
+    std::string node_name = GetKernelNodeName(item.first);
+    GetFileKernelName(NOT_NULL(&node_name));
+    named_value->set_full_name(node_name);
+    if (GetValueNode(item.first)->isa<tensor::Tensor>()) {
+      continue;
+    }
     SetValueToProto(GetValueNode(item.first), named_value->mutable_value());
   }
 }
@@ -576,6 +586,12 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
   // set file mode to read only by user
   ChangeFileMode(file_path, S_IRUSR);
 }
+
+void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir) {
+  // Dump constant to npy file
+  MS_LOG(INFO) << "Start e2e dump Const values";
+  E2eDump::DumpConstantData(graph.get(), target_dir);
+}
 #else
 void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std::string &, LocDebugDumpMode) {
   static bool already_printed = false;
@@ -585,6 +601,15 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled,"
                   << "because ENABLE_DEBUGGER option is off"
+                  << "please recompile source to enable it. See help of building script.";
+}
+void DumpConstantInfo(const KernelGraphPtr &, const std::string &) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping function graph constant is disabled, "
                   << "please recompile source to enable it. See help of building script.";
 }
 #endif

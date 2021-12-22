@@ -15,6 +15,12 @@
  */
 
 #include "src/lite_session.h"
+#ifndef RUNTIME_PASS_CLIP
+#include "src/runtime/runtime_pass.h"
+#endif
+#if defined(MACHINE_LINUX_ARM64)
+#include <malloc.h>
+#endif
 #include <vector>
 #include <utility>
 #include "include/errorcode.h"
@@ -178,7 +184,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
 
   auto ret = DecompressTensor(*src_tensor, dst_tensor);
   if (ret == RET_NO_CHANGE) {
-    if (src_tensor->length() < dst_tensor->Size()) {
+    if (dst_tensor->Size() == 0 || src_tensor->length() < dst_tensor->Size()) {
       MS_LOG(ERROR) << "Tensor data shape invalid";
       return RET_ERROR;
     }
@@ -492,7 +498,24 @@ int LiteSession::IsolateOutputTensor() {
       }
     }
   }
+
+  UpdateLinkInfoForIsolateOutput();
   return RET_OK;
+}
+
+void LiteSession::UpdateLinkInfoForIsolateOutput() {
+  auto link_info = context_->GetAllLinkInfo();
+  for (auto &item : isolate_graph_output_map_) {
+    for (auto &info : link_info) {
+      auto &receivers = info.second;
+      if (receivers.find(item.second) != receivers.end()) {
+        receivers.erase(item.second);
+        receivers.insert(item.first);
+      }
+    }
+  }
+  context_->SetAllLinkInfo(link_info);
+  return;
 }
 
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
@@ -578,6 +601,9 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   is_running_.store(false);
+#if defined(MACHINE_LINUX_ARM64)
+  (void)malloc_trim(0);
+#endif
   return RET_OK;
 }
 
@@ -706,70 +732,108 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   return ret;
 }
 
-int LiteSession::Init(InnerContext *context) {
+int LiteSession::ContextInit(InnerContext *context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
-    is_running_.store(false);
     return RET_NULL_PTR;
   }
   this->context_ = context;
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
 
   auto ret = this->context_->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
-    is_running_.store(false);
     return ret;
+  }
+
+  ms_context_ = MSContextFromContext(context);
+  if (ms_context_ == nullptr) {
+    MS_LOG(ERROR) << "transfer context to ms context failed.";
+    return RET_NULL_PTR;
   }
 
 #ifdef MS_COMPILE_IOS
   context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
   context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
+  return RET_OK;
+}
 
-  if (context->delegate != nullptr) {
-#ifndef DELEGATE_CLIP
-    delegate_ = context->delegate;
-    delegate_device_type_ = -1;
-#else
-    MS_LOG(ERROR) << unsupport_delegate_log;
-    is_running_.store(false);
-    return RET_NOT_SUPPORT;
-#endif
-  }
-  ms_context_ = MSContextFromContext(context);
-  if (ms_context_ == nullptr) {
-    MS_LOG(ERROR) << "transfer context to ms context failed.";
-    is_running_.store(false);
-    return RET_NULL_PTR;
-  }
-#ifndef DELEGATE_CLIP
-#if SUPPORT_NPU
-  if (delegate_ == nullptr && context_->IsNpuEnabled()) {
-    delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
-    if (delegate_ == nullptr) {
-      MS_LOG(ERROR) << "New delegate_ failed";
-      return RET_ERROR;
-    }
-    delegate_device_type_ = DT_NPU;
-    this->context_->delegate = delegate_;
-  }
-#endif
+int LiteSession::CreateTensorRTDelegate() {
 #if GPU_TENSORRT
-  if (delegate_ == nullptr && context_->IsGpuEnabled()) {
-    delegate_ = std::make_shared<TensorRTDelegate>(ms_context_);
-    if (delegate_ == nullptr) {
-      MS_LOG(ERROR) << "New tensorrt delegate_ failed";
-      return RET_ERROR;
+  std::string cache_model_path;
+  size_t vocab_size = 0;
+  size_t device_cache_size = 0;
+  if (config_info_ != nullptr) {
+    auto ms_cache_iter = config_info_->find(kMSCache);
+    if (ms_cache_iter != config_info_->end()) {
+      auto ms_cache = ms_cache_iter->second;
+      auto model_path_iter = ms_cache.find(kMSCacheModelPath);
+      if (model_path_iter != ms_cache.end()) {
+        cache_model_path = model_path_iter->second;
+      }
+
+      auto vocab_size_iter = ms_cache.find(kMSCacheVocabSize);
+      if (vocab_size_iter != ms_cache.end()) {
+        auto vocab_size_opt = GenericParseValue<size_t>(vocab_size_iter->second);
+        if (!vocab_size_opt.IsNone()) {
+          vocab_size = vocab_size_opt.Get();
+        }
+      }
+
+      auto device_cache_size_iter = ms_cache.find(kMSCacheDeviceSize);
+      if (device_cache_size_iter != ms_cache.end()) {
+        auto device_cache_size_opt = GenericParseValue<size_t>(device_cache_size_iter->second);
+        if (!device_cache_size_opt.IsNone()) {
+          device_cache_size = device_cache_size_opt.Get();
+        }
+      }
     }
-    delegate_device_type_ = DT_GPU;
-    this->context_->delegate = delegate_;
   }
+
+  delegate_ = std::make_shared<TensorRTDelegate>(ms_context_, cache_model_path, vocab_size, device_cache_size);
+  if (delegate_ == nullptr) {
+    MS_LOG(ERROR) << "New tensorrt delegate_ failed";
+    return RET_ERROR;
+  }
+  delegate_device_type_ = DT_GPU;
+  this->context_->delegate = delegate_;
 #endif
+  return RET_OK;
+}
+
+int LiteSession::CreateNPUDelegate() {
+#if SUPPORT_NPU
+  delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
+  if (delegate_ == nullptr) {
+    MS_LOG(ERROR) << "New delegate_ failed";
+    return RET_ERROR;
+  }
+  delegate_device_type_ = DT_NPU;
+  this->context_->delegate = delegate_;
+#endif
+  return RET_OK;
+}
+
+int LiteSession::DelegateInit() {
+#ifndef DELEGATE_CLIP
+  if (context_->delegate != nullptr) {
+    delegate_ = context_->delegate;
+    delegate_device_type_ = -1;
+  } else {
+    if (context_->IsNpuEnabled()) {
+      auto ret = CreateNPUDelegate();
+      if (ret != RET_OK) {
+        return ret;
+      }
+    }
+
+    if (context_->IsGpuEnabled()) {
+      auto ret = CreateTensorRTDelegate();
+      if (ret != RET_OK) {
+        return ret;
+      }
+    }
+  }
 
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
@@ -784,7 +848,36 @@ int LiteSession::Init(InnerContext *context) {
       return RET_ERROR;
     }
   }
+#else
+  if (context_->delegate != nullptr) {
+    MS_LOG(ERROR) << unsupport_delegate_log;
+    return RET_NOT_SUPPORT;
+  }
 #endif
+  return RET_OK;
+}
+
+int LiteSession::Init(InnerContext *context) {
+  bool expected = false;
+  if (!is_running_.compare_exchange_strong(expected, true)) {
+    MS_LOG(ERROR) << "Not support multi-threading";
+    return RET_ERROR;
+  }
+
+  auto ret = ContextInit(context);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init Context failed";
+    is_running_.store(false);
+    return ret;
+  }
+
+  ret = DelegateInit();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init delegate failed.";
+    is_running_.store(false);
+    return ret;
+  }
+
   ret = InitGPURuntime();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
@@ -932,7 +1025,8 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   }
 }
 
-int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
+int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels,
+                               const std::unordered_map<Tensor *, Tensor *> isolate_input_map) {
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -944,6 +1038,13 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       ret = kernel->ReSize();
     } else {
 #endif
+      // resize subgraph inputs
+      auto sub_graph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      for (auto input : sub_graph_kernel->in_tensors()) {
+        if (isolate_input_map.find(input) != isolate_input_map.end()) {
+          input->set_shape(isolate_input_map.at(input)->shape());
+        }
+      }
       if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
@@ -1037,7 +1138,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     return ret;
   }
 
-  ret = ReSizeKernels(kernels_);
+  ret = ReSizeKernels(kernels_, isolate_input_map_);
   if (ret != RET_OK) {
     ResetInputsShape(old_dims);
     auto resize_ret = ReSizeKernels(kernels_);
@@ -1053,8 +1154,18 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     is_running_.store(false);
     return RET_ERROR;
   }
+#ifndef RUNTIME_PASS_CLIP
+  auto status = GraphOptimizePass(&kernels_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "GraphOptimizePass failed.";
+    return RET_ERROR;
+  }
+#endif
 
   is_running_.store(false);
+#if defined(MACHINE_LINUX_ARM64)
+  (void)malloc_trim(0);
+#endif
   return RET_OK;
 }
 
@@ -1313,7 +1424,10 @@ int LiteSession::InitGPURuntime() {
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
 #ifdef ENABLE_OPENGL_TEXTURE
+    MS_LOG(INFO) << " InitGLQueue";
     opencl_runtime->SetGLTextureEnable(gpu_device_info.enable_gl_texture_);
+    opencl_runtime->SetGLContext(gpu_device_info.gl_context_);
+    opencl_runtime->SetGLDisplay(gpu_device_info.gl_display_);
     if (opencl_runtime->InitGLQueue() != RET_OK) {
       MS_LOG(ERROR)
         << "Init OpenCL Runtime failed, the device unspport OpenGL sharing context or OpenGL Context is not Init";
@@ -1366,7 +1480,6 @@ session::LiteSession *session::LiteSession::CreateSession(const lite::Context *c
     delete session;
     return nullptr;
   }
-
   auto ret = session->Init(inner_context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
@@ -1383,7 +1496,8 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
     MS_LOG(ERROR) << "Create session failed";
     return nullptr;
   }
-  auto ret = lite::LiteSession::CreateSessionByBuf(model_buf, mindspore::ModelType::kMindIR_Opt, size, session);
+  auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByBuf(
+    model_buf, mindspore::ModelType::kMindIR_Opt, size);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1398,7 +1512,8 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
     MS_LOG(ERROR) << "Create session failed";
     return nullptr;
   }
-  auto ret = lite::LiteSession::CreateSessionByPath(model_path, mindspore::ModelType::kMindIR_Opt, session);
+  auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByPath(
+    model_path, mindspore::ModelType::kMindIR_Opt);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1450,14 +1565,14 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     return nullptr;
   }
   if (buf_model_type == mindspore::ModelType::kMindIR) {
-    free(model_buf);
+    delete[] model_buf;
     model_buf = nullptr;
   }
   return lite_buf;
 }
 
-int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::ModelType model_type,
-                                          const size_t &buf_size, session::LiteSession *session) {
+int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
+                                                const size_t &buf_size) {
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
   auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
@@ -1471,33 +1586,41 @@ int lite::LiteSession::CreateSessionByBuf(const char *model_buf, mindspore::Mode
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-  auto ret = session->CompileGraph(model);
+  auto ret = CompileGraph(model);
+  model->buf = nullptr;
+  if (buf_model_type == mindspore::ModelType::kMindIR) {
+    delete[] lite_buf;
+    lite_buf = nullptr;
+  }
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
-    model->buf = nullptr;
     delete model;
     return RET_ERROR;
   }
-  model->buf = nullptr;
-  (reinterpret_cast<lite::LiteSession *>(session))->set_model(model);
+  set_model(model);
   return RET_OK;
 }
 
-int lite::LiteSession::CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
-                                           session::LiteSession *session) {
-  auto *model = lite::ImportFromPath(model_path.c_str());
+int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type) {
+  size_t model_size;
+  auto model_buf = LoadModelByPath(model_path, model_type, &model_size);
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "Read model file failed";
+    return RET_ERROR;
+  }
+  auto *model = lite::ImportFromBuffer(model_buf, model_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
-  auto ret = session->CompileGraph(model);
+  auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
     return RET_ERROR;
   }
-  (reinterpret_cast<lite::LiteSession *>(session))->set_model(model);
+  set_model(model);
   return RET_OK;
 }
 }  // namespace mindspore

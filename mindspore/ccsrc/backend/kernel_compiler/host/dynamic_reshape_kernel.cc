@@ -20,6 +20,8 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "abstract/utils.h"
 #include "utils/trace_base.h"
+#include "utils/ms_context.h"
+#include "runtime/device/ascend/ascend_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -30,14 +32,14 @@ std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
   auto shape_x = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
-    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size()
-                      << "-D. trace: " << trace::DumpSourceLines(cnode);
+    MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
+                      << trace::DumpSourceLines(cnode);
   }
   session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(cnode, index);
   auto type_x = AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
   if (type_x != TypeId::kNumberTypeInt64 && type_x != TypeId::kNumberTypeInt32) {
     MS_LOG(EXCEPTION) << "Input x type must be int64 or int32, but got " << TypeIdToType(type_x)
-                      << ". trace: " << trace::DumpSourceLines(cnode);
+                      << trace::DumpSourceLines(cnode);
   }
 
   size_t x_num = shape_x[0];
@@ -71,7 +73,7 @@ void DynamicReshapeKernel::Execute() {
   auto input_num = AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != kInputNum) {
     MS_LOG(EXCEPTION) << "Invalid input num, should be " << kInputNum << ", but got " << input_num
-                      << ". trace: " << trace::DumpSourceLines(cnode);
+                      << trace::DumpSourceLines(cnode);
   }
 
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, 0);
@@ -97,8 +99,12 @@ void DynamicReshapeKernel::Execute() {
   size_t input_size_byte = LongToSize(arr_prod) * abstract::TypeIdSize(type_x);
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
-  if (!output_addr->SyncDeviceToDevice(output_shapes, input_size_byte, address_x->type_id(), address_x->GetPtr(),
-                                       address_x->format())) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto temp_device_address = std::make_shared<device::ascend::AscendDeviceAddress>(
+    address_x->GetMutablePtr(), input_size_byte, address_x->format(), address_x->type_id(), kAscendDevice, device_id);
+  if (!output_addr->SyncDeviceToDevice(temp_device_address.get())) {
     MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
   }
   MS_LOG(INFO) << "Execute host ReshapeKernel End";

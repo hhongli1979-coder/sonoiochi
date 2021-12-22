@@ -62,7 +62,7 @@ def test_inner_scalar_mod():
 
     x = Tensor(2, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="Could not mod to zero."):
+    with pytest.raises(Exception, match="Cannot perform modulo operation on zero."):
         ret = net(x)
         print("ret:", ret)
 
@@ -84,7 +84,7 @@ def test_inner_scalar_mod_args_length():
 
     x = Tensor(2, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="Function S-Prim-Mod's input length is not equal to Signature length."):
+    with pytest.raises(Exception, match="The size of input in the operator should be 2"):
         ret = net(x)
         print("ret:", ret)
 
@@ -97,14 +97,74 @@ def test_make_range_input_is_empty():
     """
     class Net(Cell):
         def construct(self, x, y):
-            for _ in F.make_range():
+            for _ in range():
                 x += y
             return x
 
     x = Tensor(2, dtype=ms.int32)
     y = Tensor(4, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="The inputs of make_range operator could not be empty."):
+    with pytest.raises(Exception, match="For 'range', the arguments could not be empty."):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_step_zero():
+    """
+    Feature: Check the length of inputs of make_range operator.
+    Description: The step value of MakeRange operator could not be 0.
+    Expectation: The step value of MakeRange operator could not be 0.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            for _ in range(1, 2, 0):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="For 'range', the argument 'step' could not be 0."):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_error_input_1():
+    """
+    Feature: Check the inputs of make_range operator.
+    Description: If start > stop, the step need smaller than zero.
+    Expectation: If start > stop, the step need smaller than zero.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            for _ in range(1, -1, 3):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="For 'range', while the argument 'start'"):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_error_input_2():
+    """
+    Feature: Check the length of inputs of make_range operator.
+    Description: If start < stop, the step need greater than zero.
+    Expectation: If start < stop, the step need greater than zero.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            for _ in range(-1, 1, -3):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="For 'range', while the argument 'start'"):
         ret = net(x, y)
         print("ret:", ret)
 
@@ -117,14 +177,54 @@ def test_make_range_input_type():
     """
     class Net(Cell):
         def construct(self, x, y):
-            for _ in F.make_range(0, 0.02):
+            for _ in range(0, 0.02):
                 x += y
             return x
 
     x = Tensor(2, dtype=ms.int32)
     y = Tensor(4, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="The type of inputs of make_range operator only support int64 number."):
+    with pytest.raises(Exception, match="The type of inputs in range operator only support int64 number."):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_input_type_2():
+    """
+    Feature: Check the type of inputs of make_range operator.
+    Description: The type of inputs of make_range operator must be int64.
+    Expectation: The type of inputs of make_range operator must be int64.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            for _ in range(0, 1, 3.00):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="The type of inputs in range operator only support int64 number."):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_input_type_3():
+    """
+    Feature: Check the type of inputs of make_range operator.
+    Description: The type of inputs of make_range operator must be int64.
+    Expectation: The type of inputs of make_range operator must be int64.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            for _ in range(3.00):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="The type of inputs in range operator only support int64 number."):
         ret = net(x, y)
         print("ret:", ret)
 
@@ -137,19 +237,40 @@ def test_make_range_input_size():
     """
     class Net(Cell):
         def construct(self, x, y):
-            for _ in F.make_range(1, 2, 3, 4):
+            for _ in range(1, 2, 3, 4):
                 x += y
             return x
 
     x = Tensor(2, dtype=ms.int32)
     y = Tensor(4, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="The size of inputs of make_range operator could not exceed 3."):
+    with pytest.raises(Exception, match="For 'range', the size of arguments could not exceed 3."):
         ret = net(x, y)
         print("ret:", ret)
 
 
 def test_make_range_overflow():
+    """
+    Feature: Check the size of inputs of range operator.
+    Description: The size of inputs of make_range operator could not exceed 3.
+    Expectation: The size of inputs of make_range operator could not exceed 3.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            max_index = sys.maxsize
+            for _ in range(max_index - 1, max_index, 3):
+                x += y
+            return x
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    net = Net()
+    with pytest.raises(Exception, match="Integer overflow error occurred when traversing the range."):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_make_range_overflow_2():
     """
     Feature: Check the size of inputs of make_range operator.
     Description: The size of inputs of make_range operator could not exceed 3.
@@ -157,15 +278,15 @@ def test_make_range_overflow():
     """
     class Net(Cell):
         def construct(self, x, y):
-            max_index = sys.maxsize
-            for _ in F.make_range(max_index - 1, max_index, 3):
+            min_index = -sys.maxsize
+            for _ in range(min_index, min_index - 1, -3):
                 x += y
             return x
 
     x = Tensor(2, dtype=ms.int32)
     y = Tensor(4, dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="For make range, the required cycles number is greater than max cycles number"):
+    with pytest.raises(Exception, match="Integer overflow error occurred when traversing the range."):
         ret = net(x, y)
         print("ret:", ret)
 
@@ -182,7 +303,8 @@ def test_typeof():
 
     x = Tensor([2, 3, 4, 5], dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="Typeof evaluator requires 1 parameter, while the input size is 2."):
+    with pytest.raises(Exception, match="The Typeof operator must requires 1 argument, "
+                                        "but the size of arguments is 2."):
         ret = net(x)
         print("ret:", ret)
 
@@ -200,7 +322,43 @@ def test_tuple_div():
     x = (8, 14, 20)
     y = (2, 2)
     net = Net()
-    with pytest.raises(Exception, match="The size of inputs of tuple_div operator must be same"):
+    with pytest.raises(Exception, match="The size of inputs of 'tuple_div' operator must be the same"):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_tuple_div_type():
+    """
+    Feature: Check the size of inputs of tuple_div operator.
+    Description: The type of inputs of tuple_div operator must be int64 number.
+    Expectation: The type of inputs of tuple_div operator must be int64 number.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            return F.tuple_div(x, y)
+
+    x = (8, 14, 20)
+    y = (2, 2, 2.0)
+    net = Net()
+    with pytest.raises(Exception, match="The data type of inputs of 'tuple_div' operator should be an int64 number,"):
+        ret = net(x, y)
+        print("ret:", ret)
+
+
+def test_tuple_div_zero():
+    """
+    Feature: Check the size of inputs of tuple_div operator.
+    Description: The divisor value should not be 0.
+    Expectation: The divisor value should not be 0.
+    """
+    class Net(Cell):
+        def construct(self, x, y):
+            return F.tuple_div(x, y)
+
+    x = (8, 14, 20)
+    y = (2, 2, 0)
+    net = Net()
+    with pytest.raises(Exception, match="The divisor value should not be 0"):
         ret = net(x, y)
         print("ret:", ret)
 
@@ -218,7 +376,7 @@ def test_tuple_div_input_is_not_divisible():
     x = (8, 14)
     y = (2, 3)
     net = Net()
-    with pytest.raises(Exception, match="The inputs of tuple_div is not divisible"):
+    with pytest.raises(Exception, match="The inputs of 'tuple_div' operator should be divisible,"):
         ret = net(x, y)
         print("ret:", ret)
 
@@ -231,10 +389,10 @@ def test_make_slice_scalar():
     """
     class Net(Cell):
         def construct(self, data):
-            return data[F.make_slice(1.01, None, None)]
+            return data[1.01:None:None]
 
     x = Tensor((8, 10, 12), dtype=ms.int32)
     net = Net()
-    with pytest.raises(Exception, match="The 0th input of scalar should be int or bool"):
+    with pytest.raises(Exception, match="Slice indices must be integers or bool."):
         ret = net(x)
         print("ret:", ret)

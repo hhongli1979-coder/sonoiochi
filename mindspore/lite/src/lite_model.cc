@@ -106,7 +106,7 @@ int LiteModel::ConvertAttrToTensors() {
 
 void LiteModel::Free() {
   if (this->buf != nullptr) {
-    free(this->buf);
+    delete[](this->buf);
     this->buf = nullptr;
   }
   auto nodes_size = this->all_nodes_.size();
@@ -279,6 +279,20 @@ int LiteModel::SubGraphVerify() const {
       MS_LOG(ERROR) << "Index of graph->node_indices_ is beyond node_size.";
       return RET_ERROR;
     }
+    // Check the graph valid
+    for (auto output : graph->output_indices_) {
+      bool found_output = std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(), [&](uint32_t node_idx) {
+        auto node = this->all_nodes_.at(node_idx);
+        return std::any_of(node->output_indices_.begin(), node->output_indices_.end(),
+                           [&output](uint32_t idx) { return output == idx; });
+      });
+      bool is_input = std::any_of(graph->input_indices_.begin(), graph->input_indices_.end(),
+                                  [&output](uint32_t idx) { return output == idx; });
+      if (!found_output && !is_input) {
+        MS_LOG(ERROR) << "The output is not valid.";
+        return RET_ERROR;
+      }
+    }
   }
   return RET_OK;
 }
@@ -380,6 +394,7 @@ int LiteModel::GenerateModelByVersion() {
   if (this->version_ != Version()) {
     MS_LOG(WARNING) << "model version is " << this->version_ << ", inference version is " << Version() << " not equal";
   }
+  MS_LOG(INFO) << "MindSpore Lite inference version: " << Version();
   return status;
 }
 
@@ -397,7 +412,7 @@ int InitModelBuffer(LiteModel *model, const char *model_buf, size_t size, bool t
       MS_LOG(ERROR) << "Input model buffer size invalid, require (0, 2GB].";
       return RET_ERROR;
     }
-    model->buf = reinterpret_cast<char *>(malloc(size));
+    model->buf = new char[size];
     if (model->buf == nullptr) {
       MS_LOG(ERROR) << "new inner model buf fail!";
       return RET_NULL_PTR;

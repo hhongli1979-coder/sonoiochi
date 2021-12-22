@@ -29,8 +29,10 @@
 #include "ops/call.h"
 #include "ops/control_depend.h"
 #include "ops/depend.h"
-#include "tools/converter/ops/ops_def.h"
 #include "ops/quant_dtype_cast.h"
+#include "ops/make_tuple.h"
+#include "ops/return.h"
+#include "ops/tuple_get_item.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -236,7 +238,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   lite::DataInfo data_info;
   auto param_node = input->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_NULL_PTR, "cast ptr failed");
-  if (FetchFromDefaultParam(param_node, converter::FmkType(meta_graphT->fmkType), &data_info) != RET_OK) {
+  if (FetchFromDefaultParam(param_node, converter::FmkType(meta_graphT->fmkType), &data_info, true) != RET_OK) {
     MS_LOG(ERROR) << "FetchFromDefaultParam failed.";
     return RET_ERROR;
   }
@@ -392,10 +394,13 @@ void AnfExporter::SetNonTailCall(const CNodePtr &cnode, schema::CNodeT *node) {
   return;
 }
 
-int AnfExporter::SetTailCall(const CNodePtr &return_cnode) {
+int AnfExporter::SetTailCallForReturn(const CNodePtr &return_cnode) {
   auto return_cnode_input_size = return_cnode->inputs().size();
   for (size_t i = 1; i < return_cnode_input_size; ++i) {
-    if (!IsCall(return_cnode->input(i))) {
+    if (!utils::isa<CNodePtr>(return_cnode->input(i))) {
+      continue;
+    }
+    if (!opt::CheckPrimitiveType(return_cnode->input(i), prim::kPrimCall)) {
       continue;
     }
     auto call_cnode = return_cnode->input(i)->cast<CNodePtr>();
@@ -408,9 +413,25 @@ int AnfExporter::SetTailCall(const CNodePtr &return_cnode) {
   return RET_OK;
 }
 
+int AnfExporter::SetTailCallForNonOutput() {
+  for (auto item : call_node_map_) {
+    auto call_cnode = item.first;
+    auto mg = call_cnode->func_graph()->manager();
+    if (mg == nullptr) {
+      MS_LOG(ERROR) << "manager is nullptr.";
+      return RET_NULL_PTR;
+    }
+    auto node_user = mg->node_users()[call_cnode];
+    if (node_user.empty()) {
+      (item.second)->primitive->value.AsCall()->is_tail_call = true;
+    }
+  }
+  return RET_OK;
+}
+
 bool AnfExporter::CaseToContinue(const string &prim_name) {
-  return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::lite::kNameTupleGetItem ||
-         prim_name == mindspore::lite::kNameMakeTuple || prim_name == "make_tuple";
+  return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
+         prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
 }
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -445,15 +466,15 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       break;
     }
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
-      node->name = mindspore::lite::kNameReturn;
+      node->name = mindspore::ops::kNameReturn;
       ret = SetSubGraphOutputIndex(cnode, subgraph_index, meta_graphT, node.get());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetOpOutputN failed";
         break;
       }
-      ret = SetTailCall(cnode);
+      ret = SetTailCallForReturn(cnode);
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "SetTailCall failed";
+        MS_LOG(ERROR) << "SetTailCallForReturn failed";
         return ret;
       }
 
@@ -624,6 +645,13 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
     return nullptr;
   }
 
+  ret = SetTailCallForNonOutput();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetTailCallForNonOutput failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
+    return nullptr;
+  }
+
   ret = SetMetaGraphInput(func_graph, meta_graphT);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SetMetaGraphInput failed.";
@@ -733,8 +761,8 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     return RET_OK;
   }
   DataInfo data_info;
-  if (FetchDataFromParameterNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info) !=
-      RET_OK) {
+  if (FetchDataFromParameterNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info,
+                                 true) != RET_OK) {
     MS_LOG(ERROR) << "parse const node failed.";
     return RET_ERROR;
   }
@@ -762,7 +790,8 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
                                        const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        schema::CNodeT *op_node) {
   DataInfo data_info;
-  auto status = FetchDataFromValueNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info);
+  auto status =
+    FetchDataFromValueNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info, true);
   if (status == RET_NO_CHANGE) {
     return RET_OK;
   }

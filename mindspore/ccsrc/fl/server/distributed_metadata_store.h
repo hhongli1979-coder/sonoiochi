@@ -20,7 +20,6 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
-#include "utils/hash_map.h"
 #include "proto/ps.pb.h"
 #include "fl/server/common.h"
 #include "ps/core/server_node.h"
@@ -89,6 +88,9 @@ class DistributedMetadataStore {
   // Do updating metadata in the server where the metadata for the name is stored.
   bool DoUpdateMetadata(const std::string &name, const PBMetadata &meta);
 
+  // Do updating metadata about pairwise-encryption in the server where the metadata for the name is stored.
+  bool DoUpdateEncryptMetadata(const std::string &name, const PBMetadata &meta);
+
   // Update client keys stored in server
   bool UpdatePairClientKeys(const std::string &name, const PBMetadata &meta);
 
@@ -107,7 +109,7 @@ class DistributedMetadataStore {
   // We store metadata which is serialized by ProtoBuffer so that data storage and data transmission API is easy to use.
   // Key: data name.
   // Value: ProtoBuffer Struct.
-  mindspore::HashMap<std::string, PBMetadata> metadata_;
+  std::unordered_map<std::string, PBMetadata> metadata_;
 
   // Because the metadata is read/written conccurently, we must ensure the operations are threadsafe.
   std::unordered_map<std::string, std::mutex> mutex_;

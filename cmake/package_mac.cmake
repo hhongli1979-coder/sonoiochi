@@ -16,6 +16,7 @@ set(CPACK_ENABLE_SYM_FILE ${ENABLE_SYM_FILE})
 set(CPACK_CMAKE_BUILD_TYPE ${CMAKE_BUILD_TYPE})
 set(CPACK_PYTHON_EXE ${Python3_EXECUTABLE})
 set(CPACK_PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
+set(CPACK_OSX_DEPLOYMENT_TARGET ${CMAKE_OSX_DEPLOYMENT_TARGET})
 
 
 if(ENABLE_GPU)
@@ -40,15 +41,20 @@ set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
-
-message("offline debugger does not support macosx system temporarily")
-
 # set package files
 install(
     TARGETS _c_expression
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
 )
+
+if(ENABLE_DEBUGGER)
+    install(
+        TARGETS _mindspore_offline_debug
+        DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+    )
+endif()
 
 install(
     TARGETS mindspore_shared_lib
@@ -66,6 +72,25 @@ if(USE_GLOG)
     file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog*)
     install(
         FILES ${GLOG_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
+install(FILES ${libevent_LIBPATH}/libevent-2.1.7.dylib
+  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+install(FILES ${libevent_LIBPATH}/libevent_core-2.1.7.dylib
+  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.7.dylib
+  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.7.dylib
+  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.7.dylib
+  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+
+if(ENABLE_CPU AND NOT WIN32)
+    install(
+        TARGETS ps_cache
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
@@ -183,7 +208,7 @@ install(
 )
 
 # set python files
-file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/*.py)
+file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)
 install(
     FILES ${MS_PY_LIST}
     DESTINATION ${INSTALL_PY_DIR}
@@ -192,27 +217,35 @@ install(
 
 install(
     DIRECTORY
-    ${CMAKE_SOURCE_DIR}/mindspore/nn
-    ${CMAKE_SOURCE_DIR}/mindspore/_extends
-    ${CMAKE_SOURCE_DIR}/mindspore/parallel
-    ${CMAKE_SOURCE_DIR}/mindspore/mindrecord
-    ${CMAKE_SOURCE_DIR}/mindspore/numpy
-    ${CMAKE_SOURCE_DIR}/mindspore/scipy
-    ${CMAKE_SOURCE_DIR}/mindspore/train
-    ${CMAKE_SOURCE_DIR}/mindspore/boost
-    ${CMAKE_SOURCE_DIR}/mindspore/common
-    ${CMAKE_SOURCE_DIR}/mindspore/ops
-    ${CMAKE_SOURCE_DIR}/mindspore/communication
-    ${CMAKE_SOURCE_DIR}/mindspore/profiler
-    ${CMAKE_SOURCE_DIR}/mindspore/compression
-    ${CMAKE_SOURCE_DIR}/mindspore/run_check
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/nn
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/_extends
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/parallel
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mindrecord
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/numpy
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/scipy
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/train
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/boost
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/common
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/communication
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/profiler
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
 
-if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
+if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
     install(
-        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/dataset
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset
+        DESTINATION ${INSTALL_PY_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
+if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug)
+    install(
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug
         DESTINATION ${INSTALL_PY_DIR}
         COMPONENT mindspore
     )

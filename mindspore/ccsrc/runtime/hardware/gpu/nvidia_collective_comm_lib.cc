@@ -19,6 +19,8 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
+NvidiaCollectiveCommLib::NvidiaCollectiveCommLib() { global_group_name_ = kNCCLGlobalGroupName; }
+
 bool NvidiaCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
   if (initialized_) {
     return false;
@@ -32,7 +34,10 @@ bool NvidiaCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
 
 bool NvidiaCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                        const std::vector<uint32_t> &group_ranks) {
-  CHECK_RET((groups_.count(group_name) == 0), true, "The NCCL group " + group_name + " has already existed.");
+  if (groups_.count(group_name) != 0) {
+    MS_LOG(ERROR) << "The NCCL group " << group_name << " has already existed.";
+    return false;
+  }
 
   NvidiaCommunicationGroupPtr group =
     std::make_shared<NvidiaCommunicationGroup>(group_name, group_ranks, global_rank_id_);
@@ -40,52 +45,183 @@ bool NvidiaCollectiveCommLib::CreateCommunicationGroup(const std::string &group_
   groups_[group_name] = group;
   return true;
 }
+
+bool NvidiaCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                                        const std::string &group_name, void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(ncclAllGather(send_buff, recv_buff, send_count, kNCCLDataTypeMap.at(data_type), group->nccl_communicator(),
+                          static_cast<cudaStream_t>(stream)),
+            ncclSuccess, "ncclAllGather failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, size_t send_count,
+                                                ncclDataType_t data_type, const std::string &group_name,
+                                                cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclAllGather(send_buff, recv_buff, send_count, data_type, group->nccl_communicator(), stream);
+}
+
+bool NvidiaCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                                        CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+  if (!CheckNCCLReduceType(reduce_op)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(
+    ncclAllReduce(send_buff, recv_buff, send_count, kNCCLDataTypeMap.at(data_type), kNCCLReduceTypeMap.at(reduce_op),
+                  group->nccl_communicator(), static_cast<cudaStream_t>(stream)),
+    ncclSuccess, "ncclAllReduce failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size_t send_count,
+                                                ncclDataType_t data_type, ncclRedOp_t reduce_op,
+                                                const std::string &group_name, cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclAllReduce(send_buff, recv_buff, send_count, data_type, reduce_op, group->nccl_communicator(), stream);
+}
+
+bool NvidiaCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                                        uint32_t root_rank, const std::string &group_name, void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(ncclBroadcast(send_buff, recv_buff, send_count, kNCCLDataTypeMap.at(data_type), static_cast<int>(root_rank),
+                          group->nccl_communicator(), static_cast<cudaStream_t>(stream)),
+            ncclSuccess, "ncclBroadcast failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size_t send_count,
+                                                ncclDataType_t data_type, uint32_t root_rank,
+                                                const std::string &group_name, cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclBroadcast(send_buff, recv_buff, send_count, data_type, static_cast<int>(root_rank),
+                       group->nccl_communicator(), stream);
+}
+
+bool NvidiaCollectiveCommLib::ReduceScatter(const void *send_buff, void *recv_buff, size_t recv_count, TypeId data_type,
+                                            CollectiveOpReduceType reduce_op, const std::string &group_name,
+                                            void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+  if (!CheckNCCLReduceType(reduce_op)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(
+    ncclReduceScatter(send_buff, recv_buff, recv_count, kNCCLDataTypeMap.at(data_type),
+                      kNCCLReduceTypeMap.at(reduce_op), group->nccl_communicator(), static_cast<cudaStream_t>(stream)),
+    ncclSuccess, "ncclReduceScatter failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::ReduceScatter(const void *send_buff, void *recv_buff, size_t recv_count,
+                                                    ncclDataType_t data_type, ncclRedOp_t reduce_op,
+                                                    const std::string &group_name, cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclReduceScatter(send_buff, recv_buff, recv_count, data_type, reduce_op, group->nccl_communicator(), stream);
+}
+
+bool NvidiaCollectiveCommLib::Send(const void *send_buff, size_t count, TypeId data_type, uint32_t peer,
+                                   const std::string &group_name, void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(ncclSend(send_buff, count, kNCCLDataTypeMap.at(data_type), static_cast<int>(peer),
+                     group->nccl_communicator(), static_cast<cudaStream_t>(stream)),
+            ncclSuccess, "ncclSend failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::Send(const void *send_buff, size_t count, ncclDataType_t data_type, uint32_t peer,
+                                           const std::string &group_name, cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclSend(send_buff, count, data_type, static_cast<int>(peer), group->nccl_communicator(), stream);
+}
+
+bool NvidiaCollectiveCommLib::Recv(void *recv_buff, size_t count, TypeId data_type, uint32_t peer,
+                                   const std::string &group_name, void *stream) {
+  if (!CheckNCCLDataType(data_type)) {
+    return false;
+  }
+
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+
+  CHECK_RET(ncclRecv(recv_buff, count, kNCCLDataTypeMap.at(data_type), peer, group->nccl_communicator(),
+                     static_cast<cudaStream_t>(stream)),
+            ncclSuccess, "ncclRecv failed.");
+  return true;
+}
+
+ncclResult_t NvidiaCollectiveCommLib::Recv(void *recv_buff, size_t count, ncclDataType_t data_type, uint32_t peer,
+                                           const std::string &group_name, cudaStream_t stream) {
+  CHECK_RET((groups_.count(group_name) != 0), true, "The NCCL group " + group_name + " does not existed.");
+  auto group = std::dynamic_pointer_cast<NvidiaCommunicationGroup>(groups_[group_name]);
+  CHECK_IF_NULL(group);
+  return ncclRecv(recv_buff, count, data_type, static_cast<int>(peer), group->nccl_communicator(), stream);
+}
+
+ncclResult_t NvidiaCollectiveCommLib::GroupStart() { return ncclGroupStart(); }
+
+ncclResult_t NvidiaCollectiveCommLib::GroupEnd() { return ncclGroupEnd(); }
+
+bool NvidiaCollectiveCommLib::CheckNCCLDataType(TypeId data_type) {
+  CHECK_RET((kNCCLDataTypeMap.count(data_type) != 0), true,
+            "Data type " + std::to_string(data_type) + " is not supported in NCCL.");
+  return true;
+}
+
+bool NvidiaCollectiveCommLib::CheckNCCLReduceType(CollectiveOpReduceType reduce_op) {
+  CHECK_RET((kNCCLReduceTypeMap.count(reduce_op) != 0), true,
+            "Reduce type " + std::to_string(reduce_op) + " is not supported in NCCL.");
+  return true;
+}
 }  // namespace gpu
 
-// The exported APIs for 'dlsym' to load.
 using NvidiaCollectiveCommLib = mindspore::device::gpu::NvidiaCollectiveCommLib;
 CollectiveCommunicationLib *communication_lib_instance() { return &NvidiaCollectiveCommLib::GetInstance(); }
-
-bool InitializeCollectiveLib(uint32_t global_rank, uint32_t global_rank_size) {
-  return NvidiaCollectiveCommLib::GetInstance().Initialize(global_rank, global_rank_size);
-}
-
-bool FinalizeCollectiveLib() { return NvidiaCollectiveCommLib::GetInstance().Finalize(); }
-
-bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
-  return NvidiaCollectiveCommLib::GetInstance().CreateCommunicationGroup(group_name, group_ranks);
-}
-
-bool DestroyCommunicationGroup(const std::string &group_name) {
-  return NvidiaCollectiveCommLib::GetInstance().DestroyCommunicationGroup(group_name);
-}
-
-uint32_t GetRankId(const std::string &group_name) {
-  return NvidiaCollectiveCommLib::GetInstance().GetRankId(group_name);
-}
-
-uint32_t GetCommunicationGroupSize(const std::string &group_name) {
-  return NvidiaCollectiveCommLib::GetInstance().GetGroupSize(group_name);
-}
-
-bool AssignLocalRank() { return NvidiaCollectiveCommLib::GetInstance().AssignLocalRank(); }
-
-CommunicationGroupPtr GetGroup(const std::string &group_name) {
-  return NvidiaCollectiveCommLib::GetInstance().GetGroup(group_name);
-}
-
-bool AllGather(const void *send_buff, void *recv_buff, size_t send_count, mindspore::TypeId data_type,
-               const std::string &group_name, void *stream) {
-  return NvidiaCollectiveCommLib::GetInstance().AllGather(send_buff, recv_buff, send_count, data_type, group_name,
-                                                          stream);
-}
-
-bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count, mindspore::TypeId data_type,
-               uint32_t root_rank, const std::string &group_name, void *stream) {
-  return NvidiaCollectiveCommLib::GetInstance().Broadcast(send_buff, recv_buff, send_count, data_type, root_rank,
-                                                          group_name, stream);
-}
-
-uint32_t local_rank_id() { return NvidiaCollectiveCommLib::GetInstance().local_rank_id(); }
 }  // namespace device
 }  // namespace mindspore

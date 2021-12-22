@@ -33,6 +33,7 @@
 #include "minddata/dataset/text/kernels/sentence_piece_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/sliding_window_op.h"
 #include "minddata/dataset/text/kernels/to_number_op.h"
+#include "minddata/dataset/text/kernels/to_vectors_op.h"
 #include "minddata/dataset/text/kernels/truncate_sequence_pair_op.h"
 #include "minddata/dataset/text/kernels/unicode_char_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
@@ -43,6 +44,7 @@
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/util/path.h"
+#include "minddata/dataset/util/validators.h"
 
 #include "minddata/dataset/text/ir/validators.h"
 
@@ -232,7 +234,7 @@ NgramOperation::NgramOperation(const std::vector<int32_t> &ngrams, const std::pa
 
 Status NgramOperation::ValidateParams() {
   if (ngrams_.size() == 0) {
-    std::string err_msg = "Ngram : Container cannot be empty.";
+    std::string err_msg = "Ngram : The size of the parameter 'ngrams' is not to be 0.";
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   } else {
     for (int32_t i = 0; i < ngrams_.size(); ++i) {
@@ -414,10 +416,31 @@ Status ToNumberOperation::to_json(nlohmann::json *out_json) {
 }
 
 Status ToNumberOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
-  CHECK_FAIL_RETURN_UNEXPECTED(op_params.find("data_type") != op_params.end(), "Failed to find data_type");
+  RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "data_type", kToNumberOperation));
   std::string data_type = op_params["data_type"];
   *operation = std::make_shared<text::ToNumberOperation>(data_type);
   return Status::OK();
+}
+
+// ToVectorsOperation
+ToVectorsOperation::ToVectorsOperation(const std::shared_ptr<Vectors> &vectors, const std::vector<float> &unk_init,
+                                       bool lower_case_backup)
+    : vectors_(vectors), unk_init_(unk_init), lower_case_backup_(lower_case_backup) {}
+
+ToVectorsOperation::~ToVectorsOperation() = default;
+
+Status ToVectorsOperation::ValidateParams() {
+  if (vectors_ == nullptr) {
+    std::string err_msg = "ToVectors: vectors can't be nullptr.";
+    MS_LOG(ERROR) << err_msg;
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> ToVectorsOperation::Build() {
+  std::shared_ptr<ToVectorsOp> tensor_op = std::make_shared<ToVectorsOp>(vectors_, unk_init_, lower_case_backup_);
+  return tensor_op;
 }
 
 // TruncateSequencePairOperation

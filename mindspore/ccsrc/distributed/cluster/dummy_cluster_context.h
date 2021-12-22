@@ -38,8 +38,10 @@ class ClusterContext {
   static std::shared_ptr<ClusterContext> instance();
 
   bool Initialize() const;
-  bool Finalize() const;
+  bool Finalize(uint32_t timeout = kDefaultFinishTimeout) const;
   std::string node_role() const;
+  uint32_t node_num(const std::string &node_role);
+  bool initialized() const;
 
  private:
   ClusterContext() = default;

@@ -53,10 +53,13 @@ class LiteSession : public session::LiteSession {
 
   static session::LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
 
-  static int CreateSessionByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size,
-                                session::LiteSession *session);
-  static int CreateSessionByPath(const std::string &model_path, mindspore::ModelType model_type,
-                                 session::LiteSession *session);
+  int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size);
+
+  int LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type);
+
+  static mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
+                                              size_t *size, mindspore::ModelType model_type);
+  static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size);
 
   virtual int Init(InnerContext *context);
 
@@ -130,13 +133,11 @@ class LiteSession : public session::LiteSession {
 
   int PrepareKernels(const Model *model);
 
-  static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
+  static int ReSizeKernels(
+    const std::vector<kernel::LiteKernel *> &kernels,
+    const std::unordered_map<Tensor *, Tensor *> isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
 
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
-
-  static mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
-                                              size_t *size, mindspore::ModelType model_type);
-  static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size);
 
  private:
   int PreCheck(Model *model);
@@ -145,11 +146,20 @@ class LiteSession : public session::LiteSession {
 
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
+  int ContextInit(InnerContext *context);
+
+  int CreateTensorRTDelegate();
+
+  int CreateNPUDelegate();
+
+  int DelegateInit();
+
   int InitGPURuntime();
 
  private:
   int IsolateOutputTensor();
   bool IsIsolatedSubGraph(const kernel::LiteKernel *kernel);
+  void UpdateLinkInfoForIsolateOutput();
   std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   std::unordered_map<Tensor *, Tensor *> isolate_input_map_;        /* <calculate-tensor,  src-subgraph-input-tensor> */
 

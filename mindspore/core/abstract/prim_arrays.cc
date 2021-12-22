@@ -148,7 +148,7 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
 
   ValuePtr axis = primitive->GetAttr("axis");
   // Axis value should be in [-(rank_base + 1), rank_base).
-  int64_t axis_value = CheckAxis(op_name, axis, -(rank_base + 1), rank_base);
+  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base);
 
   for (size_t i = 1; i < tuple_len; ++i) {
     AbstractTensorPtr tensor = nullptr;
@@ -848,9 +848,9 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
   if (args_spec_list.size() == 2) {
     auto input_value = args_spec_list[1]->BuildValue();
     if (input_value->isa<tensor::Tensor>()) {
-      shape = CheckAndConvertUtils::CheckTensorIntValue("reshape args value", input_value, op_name);
+      shape = CheckAndConvertUtils::CheckTensorIntValue("shape", input_value, op_name);
     } else {
-      shape = CheckAndConvertUtils::CheckAttrTupleInt("reshape args value", input_value, op_name);
+      shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", input_value, op_name);
     }
   } else {
     ValuePtr sh = primitive->GetAttr("shape");
@@ -948,7 +948,7 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
   int64_t rank = SizeToLong(x_shape.size());
 
   ValuePtr axis = primitive->GetAttr("axis");
-  int64_t axis_value_pos = CheckAxis(op_name, axis, -(rank + 1), rank);
+  int64_t axis_value_pos = CheckAxis(op_name, "axis", axis, -(rank + 1), rank);
   int64_t output_num_value = GetValue<int64_t>(primitive->GetAttr("output_num"));
   if ((x_shape[axis_value_pos] != Shape::SHP_ANY) && (x_shape[axis_value_pos] % output_num_value != 0)) {
     MS_LOG(EXCEPTION) << "x_shape[" << axis_value_pos << "] = " << x_shape[axis_value_pos]
@@ -1093,7 +1093,7 @@ AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &p
 
   ValuePtr axis = primitive->GetAttr("axis");
   // Axis value should be in [-(rank_base + 1), rank_base).
-  int64_t axis_value = CheckAxis(op_name, axis, -(rank_base + 1), rank_base);
+  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base);
 
   int64_t all_shp = shape_base[axis_value];
   int64_t min_all_shp = min_shape_base[axis_value];
@@ -1299,7 +1299,7 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   }
 
   // input0: indices
-  auto input_tuple = args_spec_list[0]->cast<abstract::AbstractSequeuePtr>();
+  auto input_tuple = args_spec_list[0]->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(input_tuple);
   auto indices = input_tuple->elements();
   auto input_indice_size = input_tuple->size();
@@ -1323,7 +1323,7 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
   auto indices0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(indices0->BuildShape())[kShape];
 
   // input1: data
-  auto input_tuple_1 = args_spec_list[1]->cast<abstract::AbstractSequeuePtr>();
+  auto input_tuple_1 = args_spec_list[1]->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(input_tuple_1);
   auto data = input_tuple_1->elements();
   auto data0 = data[0]->cast<abstract::AbstractTensorPtr>();

@@ -43,7 +43,7 @@ using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;
 using GraphCompilerInfo = runtime::GraphCompilerInfo;
 using ControlNodeParser = runtime::ControlNodeParser;
-using FuncGraphToKernelGraph = runtime::FuncGraphToKernelGraph;
+using FuncGraphToKernelGraphGroup = runtime::FuncGraphToKernelGraphGroup;
 using ControlNodeParserPtr = runtime::ControlNodeParserPtr;
 using KernelWithIndex = session::KernelWithIndex;
 
@@ -121,6 +121,10 @@ class MindRTBackend : public Backend {
   void SyncLazyTasks() const;
   // Clear resource when python exit.
   void ClearOpBuilderResource() const;
+  // Get the device target.
+  std::string GetDeviceTarget() { return device_name_; }
+  // Sync default stream in PyNative mode.
+  void SyncStream();
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
@@ -141,7 +145,9 @@ class MindRTBackend : public Backend {
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
                         size_t *output_position, VectorRef *outputs);
-
+  // In the control flow, the output of the call node needs to be created by abstract.
+  BaseRef ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
+                                    const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position);
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
   std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 
@@ -177,7 +183,8 @@ class MindRTBackend : public Backend {
   // the corresponding device_context.
   std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
   // Funcgraph will be cut into multiple kernel graphs, and the map is used to save the correspondence.
-  std::map<FuncGraphPtr, std::vector<GraphId>> func_graph_to_kernel_graph_ids_;
+  // The kernel graphs which not cut by control flow are placed in the same group.
+  std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
   std::map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
   std::vector<AnfNodePtr> control_nodes_;
 
@@ -194,6 +201,7 @@ class MindRTBackend : public Backend {
   int ms_execution_mode_{kGraphMode};
   int real_execution_mode_{kGraphMode};
 };
+using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
 }  // namespace mindspore
 #endif

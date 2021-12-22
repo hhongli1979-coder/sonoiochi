@@ -24,6 +24,7 @@
 #include <vector>
 #include <cfloat>
 #include <map>
+#include <set>
 #include "ops/primitive_c.h"
 #include "schema/inner/model_generated.h"
 #include "src/lite_session.h"
@@ -74,12 +75,19 @@ class FullQuantQuantizer : public Quantizer {
   int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                          const PrimitivePtr &primitive, bool is_input, size_t index) const;
 
-  int DoWeightQuant(const std::string &op_name, const AnfNodePtr &weight, const PrimitivePtr &primitive,
-                    bool per_channel, int input_index) const;
+  int DoParameterWeightQuant(const ParameterPtr &weight, const PrimitivePtr &primitive, bool per_channel,
+                             int input_index) const;
 
-  int DoParameterNodeQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+  int DoValueNodeWeightQuant(const ValueNodePtr &weight, const PrimitivePtr &primitive, bool per_channel,
+                             int input_index) const;
 
-  int DoBiasQuant(const AnfNodePtr &bias, const PrimitivePtr &primitive);
+  int DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node, size_t input_index);
+
+  int DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &input_node, size_t input_index);
+
+  int IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+
+  int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
   int Int8Inference();
   int BiasCorrection(const FuncGraphPtr &func_graph);
   int BiasCorrection(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
@@ -89,17 +97,26 @@ class FullQuantQuantizer : public Quantizer {
   KernelCallBack GetFloatAfterCallBack();
   void InitQMinMax();
   void InitCpuConfig();
+  void InitKirinConfig();
   int MarkQuantNode(const FuncGraphPtr &func_graph);
 
  private:
   // Config
-  TypeId target_data_type_{kNumberTypeInt8};
+  TypeId activation_quant_data_type_{kNumberTypeInt8};
+  TypeId activation_target_data_type_{kNumberTypeInt8};
+  // quant and export are same data type.
+  TypeId weight_data_type_{kNumberTypeInt8};
   size_t bit_num_{8};
-  int q_max_{INT8_MAX};
-  int q_min_{INT8_MIN};
+  int activation_q_min_{INT8_MIN};
+  int activation_q_max_{INT8_MAX};
+  int weight_q_min_{INT8_MIN};
+  int weight_q_max_{INT8_MAX};
   bool activation_symmetry_{false};
   bool weight_symmetry_{true};
-  QuantRuntimeDevice device_ = CPU;
+  std::set<PrimitivePtr> support_int8_ops_;
+  std::set<PrimitivePtr> skip_check_dtype_ops_;
+  std::set<PrimitivePtr> per_channel_ops_;
+  std::set<mindspore::ActivationType> support_activation_;
 
   std::unique_ptr<Calibrator> calibrator_{nullptr};
   session::LiteSession *fp32_session_{nullptr};

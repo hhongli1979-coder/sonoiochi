@@ -32,7 +32,11 @@ namespace mindspore {
 #endif
 class TensorLoader {
  public:
+#ifndef __APPLE__
   TensorLoader() : iter_num_(-1), mem_total_(0), mem_usage_(0) {}
+#else
+  TensorLoader() : mem_total_(0), mem_usage_(0) {}
+#endif
 
   ~TensorLoader() { EmptyTensor(); }
 
@@ -92,10 +96,6 @@ class TensorLoader {
     if (tensor_list_map_.find(key_name) != tensor_list_map_.end() &&
         tensor->GetIteration() == tensor_list_map_[key_name]->GetPrevIteration()) {
       key_name += ":prev";
-    }
-    auto iter = tensor_list_map_.find(key_name);
-    if (iter != tensor_list_map_.end()) {
-      iter->second->DeleteDataPtr();
     }
 #endif
     tensor_list_map_[key_name] = tensor;  // use [] instead of insert to ensure latest value
@@ -176,13 +176,18 @@ class TensorLoader {
       // wait until there is any not-in-use candidate to be evicted from cache
       evict_cond.wait(lk, [&] { return !cache_evict_queue_.empty(); });
       candidate_name = cache_evict_queue_.front();
-      candidates_size = tensor_list_map_[candidate_name]->GetByteSize();
+      cache_evict_queue_.pop_front();
       // evict candidate tensor
       lock_.lock();
-      tensor_list_map_[candidate_name]->DeleteDataPtr();
+      auto tensor = GetTensor(candidate_name);
+      if (tensor == nullptr) {
+        MS_LOG(INFO) << "Tensor: " << candidate_name << " has already been evicted.";
+        lock_.unlock();
+        continue;
+      }
+      candidates_size = tensor->GetByteSize();
       tensor_list_map_.erase(candidate_name);
       lock_.unlock();
-      cache_evict_queue_.pop_front();
       mem_usage_ = std::max(uint64_t(0), mem_usage_ - candidates_size);
       MS_LOG(INFO) << "Evict tensor: " << candidate_name;
     }
@@ -227,7 +232,9 @@ class TensorLoader {
   // the pair is (device_id, iteration)
   std::map<std::string, std::shared_ptr<TensorData>> tensor_list_map_;
   std::map<std::string, std::shared_ptr<TensorData>> prev_tensor_list_map_;
+#ifndef __APPLE__
   uint32_t iter_num_;
+#endif
   std::mutex lock_;
   std::mutex mem_lock_;
   uint64_t mem_total_;

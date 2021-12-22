@@ -76,7 +76,10 @@ bool IsSetRecomputeCNodeAttr(const AnfNodePtr &node) {
   return cnode_recompute_val != nullptr && cnode_recompute_val->isa<BoolImm>() && GetValue<bool>(cnode_recompute_val);
 }
 
-bool IsCandidateRecomputedNode(const CNodePtr &node) { return !IsBpropNode(node) && IsSetRecomputeCNodeAttr(node); }
+bool IsCandidateRecomputedNode(const CNodePtr &node) {
+  // The tuple_getitem in the bprop function should also be recomputed.
+  return (!IsBpropNode(node) || IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) && IsSetRecomputeCNodeAttr(node);
+}
 
 std::vector<CNodePtr> FindCandidateRecomputedNodes(const FuncGraphManagerPtr &mng,
                                                    const std::vector<CNodePtr> &cnodes) {
@@ -176,7 +179,8 @@ void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
     for (const auto &node_index_set : output_set_iter->second) {
       auto output_node = node_index_set.first;
       MS_EXCEPTION_IF_NULL(output_node);
-      if (!IsBpropNode(output_node)) {
+      // The tuple_getitem to be recomputed can be in the bprop function.
+      if (!IsBpropNode(output_node) || IsPrimitiveCNode(output_node, prim::kPrimTupleGetItem)) {
         continue;
       }
       target_nodes->insert(output_node->cast<CNodePtr>());
@@ -397,6 +401,7 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
     auto depend_node = graph->NewCNode(depend_inputs);
     MS_EXCEPTION_IF_NULL(depend_node);
     depend_node->set_abstract(first_input->abstract());
+    depend_node->AddAttr("recompute_depend", MakeValue(true));
     new_inputs[1] = depend_node;
   }
   auto recomputed_node = CreateNewRecomputedNode(graph, origin_node, new_inputs);

@@ -19,7 +19,10 @@
 
 #include <string>
 #include <memory>
+#include <map>
 #include <utility>
+#include <vector>
+#include <queue>
 #include "runtime/framework/actor/debug_aware_actor.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/hardware/device_context.h"
@@ -27,6 +30,7 @@
 
 namespace mindspore {
 namespace runtime {
+using mindspore::device::DeviceAddress;
 using mindspore::device::DeviceContext;
 
 // The Super kernel actor is used to represent the sink executing of graph which is the combination of kernels.
@@ -44,10 +48,15 @@ class SuperKernelActor : public DebugAwareActor {
 
   size_t FetchInputNodePosition(const AnfNodePtr &intput_node);
 
+  // The debug related operation interface.
+  void SendDebugReq(OpContext<DeviceTensor> *const context) override;
+
   const KernelGraphPtr &graph() const { return graph_; }
 
  protected:
   void Run(OpContext<DeviceTensor> *const context) override;
+  // The input may come from the control actor, so need free the input memory by the dynamic ref count.
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class GraphScheduler;
@@ -55,6 +64,11 @@ class SuperKernelActor : public DebugAwareActor {
   bool CopyInputData(const OpContext<DeviceTensor> *context);
 
   KernelGraphPtr graph_;
+
+  std::map<AnfNodePtr, DeviceAddress *> ref_node_addr_map_;
+
+  // The lists of device tensors which need free by dynamic ref count, will be cleared at the end of step.
+  std::queue<std::vector<DeviceTensor *>> memory_free_lists_;
 };
 
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;

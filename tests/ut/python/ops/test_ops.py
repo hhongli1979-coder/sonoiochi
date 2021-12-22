@@ -53,6 +53,7 @@ class TargetNet(nn.Cell):
     def construct(self, x, y):
         return self.mul(x, y)
 
+
 # Recursive GradOperation in Cell.
 class Grad(nn.Cell):
     def __init__(self, network):
@@ -63,11 +64,15 @@ class Grad(nn.Cell):
     def construct(self, x, y):
         return self.grad(self.network)(x, y)
 
+
 # Recursive GradOperaton with GradOperation object.
 grad1 = C.GradOperation()
+
+
 @ms_function
 def f1(x, y):
     return grad1(grad1(TargetNet()))(x, y)
+
 
 def test_recursive_grad():
     x = Tensor(3, mstype.float32)
@@ -938,6 +943,7 @@ class StridedSliceNet(nn.Cell):
         out_3 = self.strided_slice_3(x, self.begins, self.ends, self.strides) + self.const_3
         return out_0, out_1, out_2, out_3
 
+
 @pytest.mark.skip(reason='0 in shape is not support')
 def test_strided_slice_const():
     class StridedSLiceConstNet(nn.Cell):
@@ -1008,6 +1014,33 @@ class EditDistance(nn.Cell):
         return self.edit_distance(hypothesis_indices, hypothesis_values, self.hypothesis_shape,
                                   truth_indices, truth_values, self.truth_shape)
 
+class ApplyAdamWithAmsgradNet(nn.Cell):
+    def __init__(self, beta1=0.1, beta2=0.1, epsilon=0.001, use_locking=False):
+        super(ApplyAdamWithAmsgradNet, self).__init__()
+        self.apply_adam_with_amsgrad = P.ApplyAdamWithAmsgrad(beta1, beta2, epsilon, use_locking)
+        self.var = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="m")
+        self.v = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="v")
+        self.vhat = Parameter(Tensor(np.array([[0.2, 0.3], [0.1, 0.4]]).astype(np.float32)), name="vhat")
+
+    def construct(self, beta1_power, beta2_power, lr, grad):
+        out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat, beta1_power, beta2_power, lr, grad)
+        return out
+
+class SparseApplyAdadeltaNet(nn.Cell):
+    def __init__(self, epsilon, use_locking=True):
+        super(SparseApplyAdadeltaNet, self).__init__()
+        self.sparse_apply_adadelta = P.SparseApplyAdadelta(epsilon, use_locking)
+        self.lr = 0.001
+        self.rho = 0.0
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.accum_update = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum_update")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_adadelta(self.var, self.accum, self.accum_update, self.lr, self.rho, grad, indices)
+        return out
+
 
 class ApplyAdagradDANet(nn.Cell):
     def __init__(self, use_locking=False):
@@ -1018,6 +1051,7 @@ class ApplyAdagradDANet(nn.Cell):
                                               name="gradient_accumulator")
         self.gradient_squared_accumulator = Parameter(Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
                                                       name="gradient_squared_accumulator")
+
     def construct(self, grad, lr, l1, l2, global_step):
         out = self.apply_adagrad_d_a(self.var, self.gradient_accumulator, self.gradient_squared_accumulator, grad,
                                      lr, l1, l2, global_step)
@@ -1047,6 +1081,7 @@ class ApplyKerasMomentumNet(nn.Cell):
     def construct(self, lr, grad, momentum):
         out = self.apply_keras_momentum(self.var, self.accum, lr, grad, momentum)
         return out
+
 
 test_case_math_ops = [
     ('Ger', {
@@ -1195,7 +1230,10 @@ test_case_math_ops = [
     ('IsInf', {
         'block': P.IsInf(),
         'desc_inputs': [Tensor(np.array([np.log(-1), 1, np.log(0)]).astype(np.float32))],
-        'desc_bprop': [],
+        'desc_bprop': []}),
+    ('IsClose', {
+        'block': P.IsClose(rtol=1e-05, atol=1e-08, equal_nan=True),
+        'desc_inputs': [Tensor(1.0, mstype.float32), Tensor(2.0, mstype.float32)],
         'skip': ['backward']}),
     ('ACos', {
         'block': P.ACos(),
@@ -1746,6 +1784,32 @@ test_case_math_ops = [
         'desc_inputs': (Tensor(np.array([0, 1, 2]).astype(np.int32)),
                         Tensor(np.array([[0.5, 1.0, 1.5], [1.0, 1.5, 2.0], [2.0, 2.5, 3.0]]).astype(np.float32))),
         'desc_bprop': [Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))]}),
+    ('Addcdiv', {
+        'block': P.Addcdiv(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1, 1]).astype(np.float32)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.float32)),
+                        Tensor(np.array([4, 3, 2, 1]).astype(np.float32)),
+                        Tensor(np.array(1).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([1, 1, 1, 1]).astype(np.float32))]}),
+    ('Addcmul', {
+        'block': P.Addcmul(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1]).astype(np.float32)),
+                        Tensor(np.array([[1], [2], [3]]).astype(np.float32)),
+                        Tensor(np.array([[1, 2, 3]]).astype(np.float32)),
+                        Tensor(np.array(1).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[2, 3, 4], [3, 5, 7], [4, 7, 10]]).astype(np.float32))]}),
+    ('Real', {
+        'block': P.Real(),
+        'desc_inputs': [[2, 2]],
+        'skip': ['backward']}),
+    ('Imag', {
+        'block': P.Imag(),
+        'desc_inputs': [[2, 2]],
+        'skip': ['backward']}),
+    ('Conj', {
+        'block': P.Real(),
+        'desc_inputs': [[2, 2]],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
@@ -2319,6 +2383,11 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.array([[0.5, 1, 2.0], [0.0533, 0.0776, -2.1233]]), mstype.float32)],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('SparseApplyAdadelta', {
+        'block': SparseApplyAdadeltaNet(1e-6),
+        'desc_inputs': [Tensor(np.random.rand(3, 3), mstype.float32),
+                        Tensor(np.ones((3,)), mstype.int32)],
+        'skip': ['backward']}),
     ('HShrinkGrad', {
         'block': G.HShrinkGrad(),
         'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]), mstype.float16),
@@ -2331,6 +2400,15 @@ test_case_nn_ops = [
                         Tensor(0.001, mstype.float32),
                         Tensor(0.001, mstype.float32),
                         Tensor(2, mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('ApplyAdamWithAmsgrad', {
+        'block': ApplyAdamWithAmsgradNet(),
+        'desc_inputs': [Tensor(0.3, mstype.float32),
+                        Tensor(0.3, mstype.float32),
+                        Tensor(0.3, mstype.float32),
+                        Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))],
+        'desc_bprop': [],
         'skip': ['backward']}),
     ('SparseApplyRMSProp', {
         'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),
@@ -2660,6 +2738,22 @@ test_case_array_ops = [
     }),
 ]
 
+test_case_image_ops = [
+    ('NonMaxSuppressionV3', {
+        'block': P.NonMaxSuppressionV3(),
+        'desc_inputs': [Tensor(np.array([[20, 5, 200, 100],
+                                         [50, 50, 200, 200],
+                                         [20, 120, 150, 150],
+                                         [250, 250, 400, 350],
+                                         [90, 10, 300, 300],
+                                         [40, 220, 280, 380]]).astype(np.float32)),
+                        Tensor(np.array([0.353, 0.624, 0.667, 0.5, 0.3, 0.46]).astype(np.float32)),
+                        Tensor(4, mstype.int32),
+                        Tensor(0.1, mstype.float32),
+                        Tensor(0, mstype.float32)],
+        'skip': ['backward']}),
+]
+
 test_case_other_ops = [
     ('ScalarLog', {
         'block': F.scalar_log,
@@ -2983,7 +3077,7 @@ test_case_quant_ops = [
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops]
+                   test_case_other_ops, test_case_quant_ops, test_case_image_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm

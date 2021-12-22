@@ -42,6 +42,7 @@
 #include "src/delegate/tensorrt/op/topk_tensorrt.h"
 #include "src/delegate/tensorrt/op/reducescatter_tensorrt.h"
 #include "src/delegate/tensorrt/op/allgather_tensorrt.h"
+#include "src/delegate/tensorrt/op/lstm_tensorrt.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -96,6 +97,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_BiasAdd, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_Equal, GetTensorRTOp<EqualTensorRT>},
     {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
+    {schema::PrimitiveType_LSTM, GetTensorRTOp<LSTMTensorRT>},
     {schema::PrimitiveType_MatMul, GetTensorRTOp<MatMulTensorRT>},
     {schema::PrimitiveType_FullConnection, GetTensorRTOp<MatMulTensorRT>},
     {schema::PrimitiveType_AvgPoolFusion, GetTensorRTOp<PoolTensorRT>},
@@ -120,7 +122,7 @@ Status TensorRTDelegate::Init() {
   };
   unsupport_hw_op_lists_ = {schema::PrimitiveType_Reshape, schema::PrimitiveType_ReduceScatter,
                             schema::PrimitiveType_AllGather};
-  unsupport_resize_op_list_ = {schema::PrimitiveType_StridedSlice};
+  unsupport_resize_op_list_ = {schema::PrimitiveType_StridedSlice, schema::PrimitiveType_LSTM};
   int ret = lite::SetCudaDevice(device_info_);
   if (ret != RET_OK) {
     return mindspore::kLiteError;
@@ -133,12 +135,18 @@ Status TensorRTDelegate::Init() {
     return mindspore::kLiteError;
   }
 
+  auto cuda_ret = cudaStreamCreate(&stream_);
+  if (cuda_ret != cudaSuccess) {
+    MS_LOG(ERROR) << "Cuda create stream failed";
+    return mindspore::kLiteError;
+  }
+
   cache_mgr_ = std::make_shared<cache::EmbeddingCacheManager>();
   if (cache_mgr_ == nullptr) {
     MS_LOG(ERROR) << "malloc EmbeddingCacheManager failed.";
     return kLiteMemoryFailed;
   }
-  auto cache_ret = cache_mgr_->Init("");
+  auto cache_ret = cache_mgr_->Init(cache_model_path_, vocab_size_, device_cache_size_);
   if (cache_ret != mindspore::kSuccess) {
     MS_LOG(ERROR) << "cache_mgr_ init failed.";
     return cache_ret;
@@ -147,40 +155,37 @@ Status TensorRTDelegate::Init() {
   return mindspore::kSuccess;
 }
 
-Status TensorRTDelegate::Build(DelegateModel<schema::Primitive> *model) {
-  int ret = lite::SetCudaDevice(device_info_);
-  if (ret != RET_OK) {
-    return mindspore::kLiteError;
+void TensorRTDelegate::CheckSupportResize(schema::PrimitiveType type) {
+  if (support_resize_) {
+    auto opt_iter = unsupport_resize_op_list_.find(type);
+    if (opt_iter != unsupport_resize_op_list_.end()) {
+      support_resize_ = false;
+      support_hw_resize_ = false;
+      MS_LOG(WARNING) << "network has op don't support resize, op: " << type;
+      return;
+    }
   }
+  if (support_hw_resize_) {
+    auto opt_iter = unsupport_hw_op_lists_.find(type);
+    if (opt_iter != unsupport_hw_op_lists_.end()) {
+      support_hw_resize_ = false;
+      MS_LOG(WARNING) << "network has op don't support hw resize, op: " << type;
+    }
+  }
+}
+
+Status TensorRTDelegate::BuildSubGraph(DelegateModel<schema::Primitive> *model) {
   KernelIter from, end;
   std::vector<TensorRTOp *> tensorrt_ops;
   for (KernelIter iter = model->BeginKernelIterator(); iter != model->EndKernelIterator(); iter++) {
     kernel::Kernel *kernel = *iter;
-    if (support_resize_) {
-      for (auto no_type : unsupport_resize_op_list_) {
-        if (model->GetPrimitive(kernel)->value_type() == no_type) {
-          support_resize_ = false;
-          support_hw_resize_ = false;
-          MS_LOG(INFO) << "network has op don't support resize.";
-          continue;
-        }
-      }
-    }
-    if (support_hw_resize_) {
-      for (auto no_type : unsupport_hw_op_lists_) {
-        if (model->GetPrimitive(kernel)->value_type() == no_type) {
-          support_hw_resize_ = false;
-          MS_LOG(INFO) << "network has op don't support hw resize.";
-          continue;
-        }
-      }
-    }
+    CheckSupportResize(model->GetPrimitive(kernel)->value_type());
     auto tensorrt_op = FindTensorRTOp(kernel, model->GetPrimitive(kernel));
     if (tensorrt_op != nullptr) {
       if (cache_mgr_->CheckIsCacheKernel(kernel)) {
-        auto cache_ret = cache_mgr_->InitCacheKernel(kernel);
+        auto cache_ret = cache_mgr_->InitCacheKernel(kernel, device_info_->GetDeviceID(), &stream_);
         if (cache_ret != kSuccess) {
-          MS_LOG(INFO) << "InitCacheKernel failed " << kernel->name();
+          MS_LOG(ERROR) << "InitCacheKernel failed " << kernel->name();
           return cache_ret;
         }
       }
@@ -189,6 +194,7 @@ Status TensorRTDelegate::Build(DelegateModel<schema::Primitive> *model) {
       if (tensorrt_ops.size() == 0) {
         from = iter;
       }
+      tensorrt_op->SetRuntime(this->runtime_);
       tensorrt_ops.push_back(tensorrt_op);
       end = iter;
     } else {
@@ -206,12 +212,34 @@ Status TensorRTDelegate::Build(DelegateModel<schema::Primitive> *model) {
   if (tensorrt_ops.size() > 0) {
     auto tensorrt_subgraph = CreateTensorRTGraph(tensorrt_ops, model, from, end);
     if (tensorrt_subgraph == nullptr) {
-      MS_LOG(DEBUG) << "Create TensorRT Graph failed.";
+      MS_LOG(ERROR) << "Create TensorRT Graph failed.";
       return mindspore::kLiteNullptr;
     }
     model->Replace(from, end + 1, tensorrt_subgraph);
     tensorrt_ops.clear();
   }
+  return mindspore::kSuccess;
+}
+
+Status TensorRTDelegate::Build(DelegateModel<schema::Primitive> *model) {
+  int ret = lite::SetCudaDevice(device_info_);
+  if (ret != RET_OK) {
+    return mindspore::kLiteError;
+  }
+  if (cache_model_path_.empty() && vocab_size_ > 0) {
+    auto cache_ret = cache_mgr_->Init(model, vocab_size_, device_cache_size_);
+    if (cache_ret != mindspore::kSuccess) {
+      MS_LOG(ERROR) << "cache_mgr_ init failed.";
+      return cache_ret;
+    }
+  }
+
+  auto build_ret = BuildSubGraph(model);
+  if (build_ret != kSuccess) {
+    MS_LOG(INFO) << "BuildSubGraph failed";
+    return build_ret;
+  }
+
   return mindspore::kSuccess;
 }
 
@@ -246,7 +274,7 @@ TensorRTSubGraph *TensorRTDelegate::CreateTensorRTGraph(const std::vector<Tensor
   FindPreNextOps<TensorRTOp>(ops);
 
   // 2. Init TensorRT SubGraph.
-  auto ret = tensorrt_graph->Init();
+  auto ret = tensorrt_graph->Init(stream_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "TensorRTGraph init failed.";
     return nullptr;

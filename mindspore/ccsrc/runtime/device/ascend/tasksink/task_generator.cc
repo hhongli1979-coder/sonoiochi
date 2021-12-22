@@ -212,7 +212,7 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
     if (!HasAbstractMonad(anf_node_ptr)) {
       size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node_ptr);
       for (size_t i = 0; i < output_num; ++i) {
-        auto it = AnfAlgo::GetOutputAddr(anf_node_ptr, i);
+        auto it = AnfAlgo::GetOutputAddr(anf_node_ptr, i, false);
         AddressPtr output = std::make_shared<Address>();
         output->addr = it->ptr_;
         output->size = it->size_;
@@ -325,7 +325,7 @@ void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
-                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+                  << "please recompile the source codes with '-D on' option.";
 }
 void TaskGenerator::DumpTaskInfo(const string &real_filename,
                                  const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
@@ -335,7 +335,7 @@ void TaskGenerator::DumpTaskInfo(const string &real_filename,
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
-                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+                  << "please recompile the source codes with '-D on' option.";
 }
 #endif
 

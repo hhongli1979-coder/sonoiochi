@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
+#include <mutex>
 #include <vector>
+#include <string>
+#include <memory>
 #include "distributed/cluster/cluster_context.h"
+#include "distributed/collective/collective_manager.h"
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
 #include "debug/common.h"
@@ -30,13 +34,14 @@ ClusterContext::ClusterContext()
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
       node_(nullptr),
-      node_role_(kEnvRoleOfWorker),
+      node_role_(""),
       cluster_config_(nullptr) {}
 
 ClusterContext::~ClusterContext() {
   if (!finalized_) {
     Finalize();
   }
+  finalized_ = true;
 }
 
 std::shared_ptr<ClusterContext> ClusterContext::instance() {
@@ -54,12 +59,23 @@ bool ClusterContext::Initialize() {
     return true;
   }
 
+  // MindSpore cluster does not support PyNative mode.
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(EXCEPTION) << "PyNative mode is not supported in MindSpore cluster.";
+    return false;
+  }
+
   // Step 1: Initialize cluster configuration.
   InitClusterConfig();
 
   // Step 2: Build network for this cluster. Every process will block in this method until networking is done.
   if (!BuildCluster()) {
-    MS_LOG(EXCEPTION) << "Building networking for " << node_role_ << " failed.";
+    MS_EXCEPTION_IF_NULL(node_);
+    if (!node_->Stop()) {
+      MS_LOG(ERROR) << "Failed to stop node after the failure of BuildCluster";
+      return false;
+    }
+    MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
     return false;
   }
 
@@ -68,12 +84,12 @@ bool ClusterContext::Initialize() {
   return true;
 }
 
-bool ClusterContext::Finalize() {
+bool ClusterContext::Finalize(uint32_t timeout) {
   if (finalized_) {
     return true;
   }
   // In some cases, one node calls the Finish function while other nodes don't. So timeout is acceptable.
-  if (!node_->Finish()) {
+  if (!node_->Finish(timeout)) {
     MS_LOG(WARNING) << "Finishing node " << node_role_ << " timeout.";
   }
   if (!node_->Stop()) {
@@ -81,16 +97,29 @@ bool ClusterContext::Finalize() {
     return false;
   }
   finalized_ = true;
-  wait_finish_cond_.notify_all();
   return true;
 }
 
-std::string ClusterContext::node_role() const { return node_role_; }
+const std::shared_ptr<ps::core::Node> &ClusterContext::node() const { return node_; }
+
+const std::string &ClusterContext::node_role() const { return node_role_; }
+
+uint32_t ClusterContext::node_num(const std::string &node_role) {
+  if (node_num_each_role_.count(node_role) == 0) {
+    MS_LOG(EXCEPTION) << "Node role " << node_role << " is invalid.";
+    return 0;
+  }
+  MS_LOG(INFO) << "Number of role " << node_role << " is " << node_num_each_role_[node_role];
+  return node_num_each_role_[node_role];
+}
+
+bool ClusterContext::initialized() const { return inited_; }
 
 void ClusterContext::InitClusterConfig() {
   InitNodeRole();
   InitSchedulerIp();
   InitSchedulerPort();
+  ps::PSContext::instance()->set_ms_role(node_role_);
   ps::PSContext::instance()->set_worker_num(node_num_each_role_[kEnvRoleOfWorker]);
   ps::PSContext::instance()->set_server_num(node_num_each_role_[kEnvRoleOfServer]);
   ps::PSContext::instance()->set_scheduler_ip(scheduler_host_);
@@ -117,7 +146,7 @@ bool ClusterContext::BuildCluster() {
 
   RegisterEventCallback();
   if (!node_->Start()) {
-    MS_LOG(EXCEPTION) << "Building network failed.";
+    MS_LOG(ERROR) << "Building network failed.";
     return false;
   }
   MS_LOG(INFO) << "Cluster is successfully initialized.";
@@ -148,12 +177,7 @@ void ClusterContext::InitNodeRole() {
   }
 }
 
-void ClusterContext::InitSchedulerIp() {
-  scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
-  if (scheduler_host_ != kLocalHost) {
-    MS_LOG(EXCEPTION) << "Scheduler IP should be 127.0.0.1";
-  }
-}
+void ClusterContext::InitSchedulerIp() { scheduler_host_ = common::GetEnv(kEnvSchedulerHost); }
 
 void ClusterContext::InitSchedulerPort() {
   TRY_AND_CATCH_WITH_EXCEPTION((scheduler_port_ = static_cast<uint16_t>(std::stoi(common::GetEnv(kEnvSchedulerPort)))),
@@ -167,9 +191,21 @@ void ClusterContext::RegisterEventCallback() {
   auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(node_);
   if (abstract_node != nullptr) {
     abstract_node->RegisterEventCallback(ps::core::ClusterEvent::SCHEDULER_TIMEOUT, [this]() {
+      std::unique_lock<std::mutex> lock(finish_mutex_);
       MS_LOG(ERROR) << "Event SCHEDULER_TIMEOUT is captured.";
-      Finalize();
       try {
+        MS_LOG(INFO) << "Start finalize cluster...";
+        if (!Finalize()) {
+          MS_LOG(EXCEPTION) << "Failed to finalize cluster.";
+        }
+        MS_LOG(INFO) << "Successfully finalize cluster.";
+
+        MS_LOG(INFO) << "Start finalize collective communication...";
+        if (!collective::CollectiveManager::instance()->Finalize()) {
+          MS_LOG(EXCEPTION) << "Failed to finalize collective communication.";
+        }
+        MS_LOG(INFO) << "Successfully finalize collective communication.";
+
         MS_LOG(EXCEPTION)
           << "Event SCHEDULER_TIMEOUT is captured. This is because scheduler node is finalized or crashed.";
       } catch (std::exception &) {
@@ -178,9 +214,21 @@ void ClusterContext::RegisterEventCallback() {
     });
 
     abstract_node->RegisterEventCallback(ps::core::ClusterEvent::NODE_TIMEOUT, [this]() {
+      std::unique_lock<std::mutex> lock(finish_mutex_);
       MS_LOG(ERROR) << "Event NODE_TIMEOUT is captured.";
-      Finalize();
       try {
+        MS_LOG(INFO) << "Start finalize cluster...";
+        if (!Finalize()) {
+          MS_LOG(EXCEPTION) << "Failed to finalize cluster.";
+        }
+        MS_LOG(INFO) << "Successfully finalize cluster.";
+
+        MS_LOG(INFO) << "Start finalize collective communication...";
+        if (!collective::CollectiveManager::instance()->Finalize()) {
+          MS_LOG(EXCEPTION) << "Failed to finalize collective communication.";
+        }
+        MS_LOG(INFO) << "Successfully finalize collective communication.";
+
         MS_LOG(EXCEPTION) << "Event NODE_TIMEOUT is captured. This is because some nodes are finalized or crashed.";
       } catch (std::exception &) {
         MsException::Instance().SetException();

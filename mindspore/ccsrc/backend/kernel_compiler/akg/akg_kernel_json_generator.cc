@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
+#include "backend/optimizer/graph_kernel/core/graph_builder.h"
 
 #ifdef ENABLE_GPU
 #include <cuda.h>
@@ -179,7 +180,7 @@ class OpInfoExtractor {
 
   bool ExcludeAttr(const std::string &name) const {
     const std::set<std::string> black_list = {"IsFeatureMapInputList", "IsFeatureMapOutput", kAttrOutputNames,
-                                              kAttrInputNames};
+                                              kAttrInputNames, "is_load"};
     return black_list.count(name) != 0;
   }
 
@@ -203,8 +204,8 @@ class OpInfoExtractor {
       } else if (v->isa<Type>()) {
         // convert the TypeId to string
         op_attr->set_type("str");
-      } else if (v->isa<ValueSequeue>()) {
-        const auto &vec = v->cast<ValueSequeuePtr>()->value();
+      } else if (v->isa<ValueSequence>()) {
+        const auto &vec = v->cast<ValueSequencePtr>()->value();
         if (vec.empty()) {
           op_attr->set_type("listInt");
         } else if (vec[0]->isa<Int32Imm>() || vec[0]->isa<Int64Imm>()) {
@@ -214,7 +215,7 @@ class OpInfoExtractor {
         }
       }
       if (op_attr->type().empty()) {
-        MS_LOG(WARNING) << "Unknown type, ignore attr: " << name;
+        MS_LOG(DEBUG) << "Unknown type, ignore attr: " << name;
         continue;
       }
       op_info->add_attrs_ptr(op_attr);
@@ -397,7 +398,7 @@ void AkgKernelJsonGenerator::GetAttrJson(const AnfNodePtr &anf_node, const std::
     (*attr_json)[kJsonKeyValue] = GetValue<float>(attr_value);
   } else if (type == "listInt") {
     std::vector<int> list_int;
-    const auto &vals = attr_value->cast<ValueSequeuePtr>()->value();
+    const auto &vals = attr_value->cast<ValueSequencePtr>()->value();
     (void)std::transform(vals.begin(), vals.end(), std::back_inserter(list_int), get_int_value);
     (*attr_json)[kJsonKeyValue] = list_int;
   } else if (type == "listStr") {
@@ -689,13 +690,13 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
     return false;
   }
 
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = op_name + "_";
   (void)kernel_name_.append(std::to_string(hash_id));
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = false;
   if (dump_option_.get_compute_capability) {
     (*kernel_json)[kJsonKeyComputeCapability] = ComputeCapability::Get();
@@ -769,6 +770,7 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   // Add parallel fusion information.
   GenParallelJson(anf_nodes, input_list, output_list, node_json_map, kernel_json);
 
+  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = "Fused_";
   auto fg = anf_nodes[0]->func_graph();
@@ -794,7 +796,6 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyComposite] = true;
   (*kernel_json)[kJsonKeyCompositeGraph] = fg->ToString();
   if (dump_option_.get_compute_capability) {
@@ -993,16 +994,46 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
 bool AkgKernelJsonGenerator::CollectFusedJsonWithSingleKernel(const CNodePtr &c_node) {
   kernel_json_ = nlohmann::json();
   std::vector<AnfNodePtr> node_list, input_list, output_list;
-  node_list.push_back(c_node);
-  (void)input_list.insert(input_list.begin(), c_node->inputs().begin() + 1, c_node->inputs().end());
-  auto output_num = static_cast<int64_t>(AnfUtils::GetOutputTensorNum(c_node));
+  FuncGraphPtr fg = std::get<0>(BuildGraphFromNodes({c_node}));
+  FuncGraphManagerPtr mng = fg->manager();
+  if (mng == nullptr) {
+    mng = Manage(fg, false);
+    fg->set_manager(mng);
+  }
+  auto out_cnode = fg->output()->cast<CNodePtr>();
+  if (out_cnode == nullptr) {
+    MS_LOG(ERROR) << "Wrong graph generated for Kernel [" << c_node->fullname_with_scope() << "]";
+    return false;
+  }
+  // check all inputs in the cnodes: if it is a valuenode, replace it by a parameter
+  std::set<AnfNodePtr> value_nodes;
+  auto &inputs = out_cnode->inputs();
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    const auto &tnode = inputs[i];
+    auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
+    if (tensor) {
+      (void)value_nodes.insert(tnode);
+    }
+  }
+
+  for (auto &vnode : value_nodes) {
+    auto parameter = fg->add_parameter();
+    parameter->set_abstract(vnode->abstract());
+    parameter->set_kernel_info(vnode->kernel_info_ptr());
+    (void)mng->Replace(vnode, parameter);
+  }
+
+  node_list.push_back(out_cnode);
+  (void)input_list.insert(input_list.begin(), out_cnode->inputs().begin() + 1, out_cnode->inputs().end());
+  auto output_num = static_cast<int64_t>(AnfUtils::GetOutputTensorNum(out_cnode));
   if (output_num > 1) {
     for (int64_t idx = 0; idx < output_num; idx++) {
-      auto gt = c_node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), c_node, NewValueNode(idx)});
-      output_list.emplace_back(std::move(gt));
+      auto gt =
+        out_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), out_cnode, NewValueNode(idx)});
+      (void)output_list.emplace_back(std::move(gt));
     }
   } else {
-    output_list.push_back(c_node);
+    output_list.push_back(out_cnode);
   }
   return CollectFusedJson(node_list, input_list, output_list, &kernel_json_);
 }

@@ -55,7 +55,8 @@ void ProcessDefault(const std::string &func_name, size_t actual_param_number, co
     for (size_t i = actual_param_number; i < sig_size; ++i) {
       auto default_value = signature[i].default_value;
       if (default_value == nullptr) {
-        MS_LOG(EXCEPTION) << "Function " << func_name << "'s input length is not equal to Signature length.";
+        MS_LOG(EXCEPTION) << "The size of input in the operator should be " << sig_size << ", but got "
+                          << actual_param_number << ". Please check inputs of the operator.";
       } else {
         (*op_inputs).push_back(NewValueNode(default_value));
       }
@@ -241,7 +242,7 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
       continue;
     }
     MS_LOG(DEBUG) << "Do cast for inputs " << i << " " << (*op_inputs)[i + 1]->ToString() << " " << arg_type_id
-                  << " to " << it->second;
+                  << " to " << it->second << ".";
     (*op_inputs)[i + 1] = DoCast((*op_inputs)[i + 1], it->second, graph);
   }
 }
@@ -315,7 +316,7 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
       RaiseExceptionForCheckParameter(func_name, i, type->ToString());
     }
     MS_LOG(DEBUG) << "Function " << func_name << "'s input " << i << " " << param->DebugString(2) << " abs "
-                  << args_spec_list[i]->ToString() << " type " << type->ToString();
+                  << args_spec_list[i]->ToString() << " type " << type->ToString() << ".";
     input_types.push_back(type);
     op_inputs.push_back(param);
   }
@@ -346,11 +347,10 @@ FuncGraphPtr DoSignatureMetaFuncGraph::GenerateFuncGraph(const AbstractBasePtrLi
 
 void RaiseExceptionForConvertRefDtype(const std::string &func_name, const std::string &ref_type,
                                       const std::string &target_type) {
-  MS_LOG(EXCEPTION) << "In op '" << func_name << "', \n"
-                    << "the type of writable argument is '" << ref_type << "', "
-                    << "but the largest type in the same SignatureEnumDType is '" << target_type
-                    << "'. The writable arg type is not equal to the largest type, "
-                    << "so can not cast automatically.";
+  MS_LOG(EXCEPTION) << "Data type conversion of parameter is not supported, so data type " << ref_type
+                    << " cannot be converted to data type " << target_type << " by inserting cast automatically.\n"
+                    << "For more details, please refer at "
+                    << "https://www.mindspore.cn/docs/note/zh-CN/master/operator_list_implicit.html.";
 }
 void RaiseExceptionForCheckParameter(const std::string &func_name, size_t i, const std::string &source_type) {
   MS_EXCEPTION(TypeError) << "Function " << func_name << "'s input " << i << " should be a Parameter, but "

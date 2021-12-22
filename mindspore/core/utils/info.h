@@ -24,11 +24,12 @@
 
 #include "base/base.h"
 #include "utils/visible.h"
+#include "ir/scope.h"
 #include "utils/trace_info.h"
 
 namespace mindspore {
 enum SourceLineTip { kSourceLineTipDiscard = 0, kSourceLineTipNextLine = 1, kSourceLineTipInLine = 2 };
-
+typedef enum CacheBool { UNCACHED = -1, FALSE, TRUE } CacheBool;
 // Location class record the location in source code.
 class Location {
  public:
@@ -121,14 +122,28 @@ class MS_CORE_API TraceManager {
   /// \brief Get debug info for parse or resolve.
   ///
   /// \return The debug info for parse or resolve.
-  static DebugInfoPtr GetParseOrResolveDebugInfo();
+  static DebugInfoPtr record_debug_info();
+
+  /// \brief Get the flag of recording a debug info.
+  ///
+  /// \return A bool.
+  static bool record_debug_info_flag();
+
+  /// \brief Set the flag to false for not recording a debug info.
+  static void CloseRecordDebugInfoFlag();
+
+  /// \brief Set the flag to true for recording a debug info.
+  static void OpenRecordDebugInfoFlag();
 
  private:
   /// \brief Trace context stack for current thread.
   thread_local static std::vector<TraceContext> trace_context_stack_;
 
-  /// \brief Debug info for parse or resolve for current thread.
-  thread_local static DebugInfoPtr parse_or_resolve_debug_info_;
+  /// \brief Record a debug info for print.
+  thread_local static DebugInfoPtr record_debug_info_;
+
+  /// \brief A flag to decide whether record a debug info or not.
+  thread_local static bool record_debug_info_flag_;
 };
 
 class TraceGuard {
@@ -251,7 +266,7 @@ class MS_CORE_API DebugInfo {
 class MS_CORE_API NodeDebugInfo : public DebugInfo {
  public:
   /// \brief Construct a default NodeDebugInfo.
-  NodeDebugInfo() {
+  NodeDebugInfo() : DebugInfo() {
     auto top = TraceManager::CurrentContextInfo();
     if (top != nullptr) {
       py_func_belonged_ = top->func_name();
@@ -304,7 +319,7 @@ using NodeDebugInfoPtr = std::shared_ptr<NodeDebugInfo>;
 
 class GraphDebugInfo : public DebugInfo {
  public:
-  GraphDebugInfo() {
+  GraphDebugInfo() : DebugInfo() {
     auto top = TraceManager::CurrentContextInfo();
     if (top != nullptr) {
       py_func_name_ = top->func_name();
@@ -374,8 +389,10 @@ inline TraceContext::TraceContext(const LocationPtr &loc, const std::string &fun
 }
 
 struct DebugInfoCompare {
-  bool operator()(const DebugInfoPtr &left, const DebugInfoPtr &right);
+  bool operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const;
 };
+
+void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_INFO_H_

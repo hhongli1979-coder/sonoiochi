@@ -55,27 +55,11 @@ def test_use_monad():
 
 
 @ms_function
-def use_tensor_with_mstype():
-    me_x = Tensor(1, mstype.int32)
-    return me_x
-
-
-def test_tensor_with_mstype():
-    """
-    Feature: JIT Fallback
-    Description: Test tensor with mstype in graph mode.
-    Expectation: No exception.
-    """
-    print(use_tensor_with_mstype())
-
-
-@ms_function
 def use_tuple_of_tensor():
     me_x = (Tensor(1), Tensor(1))
     return me_x
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
 def test_tuple_of_tensor():
     """
     Feature: JIT Fallback
@@ -83,6 +67,21 @@ def test_tuple_of_tensor():
     Expectation: No exception.
     """
     print(use_tuple_of_tensor())
+
+
+@ms_function
+def use_list_of_tensor():
+    me_x = [Tensor(1), Tensor(1)]
+    return me_x
+
+
+def test_list_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test list of tensor in graph mode.
+    Expectation: No exception.
+    """
+    print(use_list_of_tensor())
 
 
 class Net(nn.Cell):
@@ -156,7 +155,6 @@ def test_div_mod_func2_tensor():
     assert "Not support Tensor or variable type as input during running JIT Fallback, but got" in str(err.value)
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def select_func(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -175,7 +173,6 @@ def test_select_func():
     print(select_func(cond, x, y))
 
 
-# Not interpret 'Tensor'.
 @ms_function
 def select_func2(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -194,7 +191,6 @@ def test_select_func2():
     print(select_func2(cond, x, y))
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def slice_func(a, b):
     a[1:3, ::] = b
@@ -207,51 +203,23 @@ def test_slice_func():
     print(slice_func(a, b))
 
 
-@ms_function
-def np_fallback_func_tensor_index(x):
-    array_x = tuple([2, 3, 4, 5])
-    np_x = np.array(array_x).astype(np.float32)
-    me_x = Tensor(np_x)
-    me_x = me_x + me_x
-    return me_x[x]
-
-
-# NameError: name 'array_x' is not defined.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_fallback_func_tensor_index():
+def test_context():
     """
-    Feature: Fallback feature: support Tensor index.
-    Description: Fallback feature: support Tensor index.
-    Expectation: Fallback feature: support Tensor index.
-    """
-    x = Tensor(1, mstype.int32)
-    output = np_fallback_func_tensor_index(x)
-    output_expect = Tensor(6, mstype.float32)
-    assert output == output_expect
-
-
-# EvalCNode: This may be not defined, or it can't be a operator.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_add():
-    """
-    Feature: Fallback feature
-    Description: support Tensor add.
+    Feature: JIT Fallback
+    Description: Test context in graph.
     Expectation: No exception.
     """
-    @ms_function
-    def np_tensor_add():
-        a = Tensor(np.array(4))
-        b = Tensor(np.array(5))
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        x = 6
-        np_x = np.array(x)
-        c = Tensor(np_x)
-        d = tensor_list[-1] + c
-        tensor_list.append(d)
-        return tensor_list
+    class ContextNet(nn.Cell):
+        def __init__(self):
+            super(ContextNet, self).__init__()
+            self.mode = context.get_context("mode")
 
-    tensor_list = np_tensor_add()
-    print("tensor_list:", tensor_list)
-    assert tensor_list[-1] == 11
+        def construct(self):
+            out = 1
+            if self.mode == context.GRAPH_MODE:
+                out = 2
+            return out
+
+    net = ContextNet()
+    out = net()
+    print(out)

@@ -171,9 +171,9 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
   std::string path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
   auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
-    MS_LOG(WARNING) << "Invalid path is: " << realpath.value()
-                    << "Please check (1) whether the path exists, (2) whether the path has the access "
-                    << "permission, (3) whether the path is too long. ";
+    MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
+                    << "', the path is: " << realpath.value() << ". Please check (1) whether the path exists, "
+                    << "(2) whether the path has the access permission, (3) whether the path is too long. ";
     return;
   }
   ChangeFileMode(realpath.value(), S_IWUSR);
@@ -215,8 +215,13 @@ void TbeUtils::UpdateCache(const std::string &kernel_name) {
   return bin_map->UpdateCache(kernel_name);
 }
 
-KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg) {
+KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg, const bool is_tune,
+                                    const std::string op_debug_level) {
   // search cache.
+  if (is_tune || op_debug_level != "0") {
+    return nullptr;
+  }
+
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
     MS_LOG(INFO) << "kernel cache is invalid.";

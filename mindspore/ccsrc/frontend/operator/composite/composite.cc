@@ -115,23 +115,24 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
 
   size_t size = type->elements().size();
   size_t num = 0;
+  std::ostringstream oss;
   bool is_not_same =
-    std::any_of(arg_map.begin(), arg_map.end(), [&num, size](const std::pair<AnfNodePtr, TypePtr> &item) {
+    std::any_of(arg_map.begin(), arg_map.end(), [&num, size, &oss](const std::pair<AnfNodePtr, TypePtr> &item) {
       num++;
       auto lhs = std::static_pointer_cast<List>(item.second);
       if (lhs == nullptr) {
-        MS_LOG(EXCEPTION) << "The elements[" << (num - 1) << "] has wrong type, expected a List, but got "
-                          << item.second->ToString();
+        MS_LOG(EXCEPTION) << "The " << (num - 1) << "th element in HyperMap has wrong type, expected a List, but got "
+                          << item.second->ToString() << ".";
       }
       if (lhs->elements().size() != size) {
-        MS_LOG(ERROR) << "The elements[" << (num - 1) << "] has different length, expected " << size << ", but got "
-                      << lhs->elements().size();
+        oss << "The length of " << (num - 1) << "th List in HyperMap is " << size << ", but the length of " << num
+            << "th List in HyperMap is " << lhs->elements().size() << ".\n";
         return true;
       }
       return false;
     });
   if (is_not_same) {
-    MS_LOG(EXCEPTION) << "List in HyperMap should have same length.";
+    MS_LOG(EXCEPTION) << "The lists in HyperMap should have the same length. " << oss.str();
   }
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
@@ -173,23 +174,24 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
 
   size_t size = type->elements().size();
   size_t num = 0;
+  std::ostringstream oss;
   bool is_not_same =
-    std::any_of(arg_map.begin(), arg_map.end(), [&num, size](const std::pair<AnfNodePtr, TypePtr> &item) {
+    std::any_of(arg_map.begin(), arg_map.end(), [&num, size, &oss](const std::pair<AnfNodePtr, TypePtr> &item) {
       num++;
       auto lhs = std::static_pointer_cast<Tuple>(item.second);
       if (lhs == nullptr) {
-        MS_LOG(EXCEPTION) << "The elements[" << (num - 1) << "] has wrong type, expected a Tuple, but got "
-                          << item.second->ToString();
+        MS_LOG(EXCEPTION) << "The " << (num - 1) << "th element in HyperMap has wrong type, expected a Tuple, but got "
+                          << item.second->ToString() << ".";
       }
       if (lhs->elements().size() != size) {
-        MS_LOG(ERROR) << "The elements[" << (num - 1) << "] has different length, expected " << size << ", but got "
-                      << lhs->elements().size();
+        oss << "The length of " << (num - 1) << "th Tuple in HyperMap is " << size << ", but the length of " << num
+            << "th Tuple in HyperMap is " << lhs->elements().size() << ".\n";
         return true;
       }
       return false;
     });
   if (is_not_same) {
-    MS_LOG(EXCEPTION) << "Tuple in HyperMap should have same length.";
+    MS_LOG(EXCEPTION) << "The length of tuples in HyperMap must be the same. " << oss.str();
   }
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
@@ -292,9 +294,11 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
           << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
       int64_t idx = 0;
       for (auto &item : arg_map) {
-        oss << ++idx << ": " << item.second->ToString() << "\n";
+        oss << "The type of " << (++idx + 1) << "th argument in HyperMap is " << item.second->ToString() << ".\n";
       }
-      MS_LOG(EXCEPTION) << "HyperMap cannot match up all input types of arguments.\n" << oss.str();
+      MS_LOG(EXCEPTION) << "The types of arguments in HyperMap must be consistent, "
+                        << "but the types of arguments are inconsistent.\n"
+                        << oss.str();
     }
   }
 
@@ -365,7 +369,7 @@ FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
 abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
   if (fn_leaf_ == nullptr) {
     if (args_spec_list.empty()) {
-      MS_LOG(EXCEPTION) << "The args spec list is empty.";
+      MS_LOG(EXCEPTION) << "The size of arguments in list should not be empty. But the size of arguments is 0.";
     }
     MS_EXCEPTION_IF_NULL(args_spec_list[0]);
     // Assert that hypermap's function param does not contain free variables
@@ -405,7 +409,7 @@ bool CheckSequenceAllTensor(const abstract::AbstractTuplePtr &tuple) {
   return true;
 }
 
-bool CheckTailGradFristSequence(const abstract::AbstractSequeuePtr &sequeue, bool enable_tuple_grad) {
+bool CheckTailGradFristSequence(const abstract::AbstractSequencePtr &sequeue, bool enable_tuple_grad) {
   return sequeue->size() > 1 && (*sequeue)[1] != nullptr &&
          ((*sequeue)[1]->isa<abstract::AbstractUndetermined>() ||
           (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && (*sequeue)[1]->BuildType() != nullptr &&
@@ -414,8 +418,8 @@ bool CheckTailGradFristSequence(const abstract::AbstractSequeuePtr &sequeue, boo
            CheckSequenceAllTensor((*sequeue)[1]->cast<abstract::AbstractTuplePtr>())));
 }
 
-FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &sequeue,
-                                            const abstract::AbstractSequeuePtr &pos) const {
+FuncGraphPtr Tail::GenerateSequenceFuncGraph(const abstract::AbstractSequencePtr &sequeue,
+                                             const abstract::AbstractSequencePtr &pos) const {
   MS_EXCEPTION_IF_NULL(sequeue);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -506,15 +510,15 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
     if (args_spec_list.size() > 1) {
       AbstractBasePtr pos = args_spec_list[1];
       if (pos->isa<AbstractTuple>() || pos->isa<AbstractList>()) {
-        return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>(),
-                                        pos->cast<abstract::AbstractSequeuePtr>());
+        return GenerateSequenceFuncGraph(a->cast<abstract::AbstractSequencePtr>(),
+                                         pos->cast<abstract::AbstractSequencePtr>());
       }
-      MS_LOG(EXCEPTION) << "'Tail' arg1 must be AbstractTuple or AbstractList, but: " << pos->ToString();
+      MS_LOG(EXCEPTION) << "'Tail' arg1 must be AbstractTuple or AbstractList, but got " << pos->ToString();
     }
-    return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>());
+    return GenerateSequenceFuncGraph(a->cast<abstract::AbstractSequencePtr>());
   }
 
-  MS_LOG(EXCEPTION) << "'Tail' arg0 must be AbstractTuple or AbstractList, but: " << a->ToString();
+  MS_LOG(EXCEPTION) << "'Tail' arg0 must be AbstractTuple or AbstractList, but got " << a->ToString();
 }
 
 REGISTER_PYBIND_DEFINE(
@@ -792,13 +796,15 @@ FuncGraphPtr ListMap::GenerateFuncGraph(const AbstractBasePtrList &args_spec_lis
   size_t args_num = args_spec_list.size();
   // args: fn, list1, list2, ...
   if (args_num < 2) {
-    MS_LOG(EXCEPTION) << "list_map takes at least two arguments";
+    MS_LOG(EXCEPTION) << "The list_map operator must need at least two arguments, but the size of arguments is "
+                      << args_num << ".";
   }
 
   for (size_t i = 1; i < args_num; ++i) {
     if (typeid(args_spec_list[i]) != typeid(AbstractBase)) {
       // The function currently not be use
-      MS_LOG(EXCEPTION) << "list_map requires lists, not {t}'";
+      MS_LOG(EXCEPTION) << "The type of arguments of list_map operator must be lists. But got "
+                        << args_spec_list[i]->ToString();
     }
   }
 
@@ -949,8 +955,8 @@ FuncGraphPtr TupleAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_li
                     << ", function: " << stub->ToString();
       return stub;
     }
-    MS_LOG(EXCEPTION) << "TupleAdd argument should be tuple, but " << args_spec_list[0]->ToString() << ", "
-                      << args_spec_list[1]->ToString();
+    MS_LOG(EXCEPTION) << "The type of argument in TupleAdd operator should be tuple, but the first argument is "
+                      << args_spec_list[0]->ToString() << ", the second argument is" << args_spec_list[1]->ToString();
   }
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -998,7 +1004,7 @@ int64_t CheckSliceMember(const AbstractBasePtr &member, int64_t default_value, c
     return default_value;
   }
 
-  MS_LOG(EXCEPTION) << member_name << " should be a AbstractScalar or AbstractNone, but got " << member->ToString();
+  MS_LOG(EXCEPTION) << "The argument of SliceMember operator must be a Scalar or None, but got " << member->ToString();
 }
 
 void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSlicePtr &slice, int64_t *start_index,
@@ -1020,7 +1026,7 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
 
   *step_value = CheckSliceMember(slice->step(), step_default, step_name);
   if (*step_value == 0) {
-    MS_EXCEPTION(ValueError) << "TupleSlice require the step value could not be 0, but got 0.";
+    MS_EXCEPTION(ValueError) << "Slice step cannot be zero.";
   }
 
   if (*step_value < 0) {
@@ -1108,6 +1114,77 @@ REGISTER_PYBIND_DEFINE(TupleGetItemTensor_, ([](const py::module *m) {
                          (void)py::class_<TupleGetItemTensor, MetaFuncGraph, std::shared_ptr<TupleGetItemTensor>>(
                            *m, "TupleGetItemTensor_")
                            .def(py::init<std::string &>());
+                       }));
+
+namespace {
+FuncGraphPtr GetShard(const AnfNodePtr &shard, const std::vector<AnfNodePtr> &origin_graph_params) {
+  FuncGraphPtr shard_child = std::make_shared<FuncGraph>();
+  shard_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+
+  std::vector<AnfNodePtr> inputs;
+  inputs.reserve(origin_graph_params.size() + 1);
+  (void)inputs.emplace_back(shard);
+  for (size_t i = 0; i < origin_graph_params.size(); ++i) {
+    (void)inputs.emplace_back(shard_child->add_parameter());
+  }
+  auto shard_app = shard_child->NewCNodeInOrder(std::move(inputs));
+
+  shard_child->set_output(shard_app);
+  return shard_child;
+}
+}  // namespace
+
+FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t shard_input_size = 5;
+  if (args_spec_list.size() != shard_input_size) {
+    MS_LOG(EXCEPTION) << "'Shard' requires " << shard_input_size
+                      << " inputs. Includes a Cell or function, in_axes, out_axes, device and level.";
+  }
+
+  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  if (fn == nullptr) {
+    MS_LOG(EXCEPTION) << "'Shard' arg0 must be a 'Function' or 'Cell', but got " << args_spec_list[0]->ToString()
+                      << ".";
+  }
+
+  auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
+  MS_EXCEPTION_IF_NULL(real_fn);
+  FuncGraphPtr origin_graph = real_fn->func_graph();
+  MS_EXCEPTION_IF_NULL(origin_graph);
+  origin_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  FuncGraphPtr shard_fg = nullptr;
+  {
+    TraceGuard g(std::make_shared<TraceShard>(origin_graph->debug_info()));
+    shard_fg = std::make_shared<FuncGraph>();
+  }
+  // Create the debug info
+  auto parameter_size = origin_graph->parameters().size();
+  std::ostringstream ss;
+  ss << "shard{" << parameter_size << "}";
+  shard_fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  shard_fg->debug_info()->set_name(ss.str());
+  // Make the Shard node.
+  std::vector<AnfNodePtr> inputs;
+  inputs.reserve(args_spec_list.size() + 1);
+  (void)inputs.emplace_back(NewValueNode(prim::kPrimShard));
+  for (size_t i = 0; i < args_spec_list.size(); ++i) {
+    (void)inputs.emplace_back(shard_fg->add_parameter());
+  }
+  auto shard = shard_fg->NewCNodeInOrder(std::move(inputs));
+
+  FuncGraphPtr shard_child = nullptr;
+  {
+    TraceGuard guard(std::make_shared<TraceShard>(shard_fg->debug_info()));
+    shard_child = GetShard(shard, origin_graph->parameters());
+  }
+  shard_fg->set_output(NewValueNode(shard_child));
+  return shard_fg;
+}
+
+REGISTER_PYBIND_DEFINE(Shard_, ([](const py::module *m) {
+                         (void)py::class_<Shard, MetaFuncGraph, std::shared_ptr<Shard>>(*m, "Shard_")
+                           .def(py::init<std::string &>(), py::arg("fn"));
                        }));
 }  // namespace prim
 }  // namespace mindspore

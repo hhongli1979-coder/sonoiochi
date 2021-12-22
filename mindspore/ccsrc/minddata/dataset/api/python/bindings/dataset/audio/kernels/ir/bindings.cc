@@ -35,10 +35,12 @@
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
+#include "minddata/dataset/audio/ir/kernels/dither_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
 #include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
+#include "minddata/dataset/audio/ir/kernels/gain_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
@@ -49,6 +51,7 @@
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
+#include "minddata/dataset/audio/ir/kernels/spectrogram_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
@@ -229,6 +232,24 @@ PYBIND_REGISTER(DetectPitchFrequencyOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(DensityFunction, 0, ([](const py::module *m) {
+                  (void)py::enum_<DensityFunction>(*m, "DensityFunction", py::arithmetic())
+                    .value("DE_DENSITYFUNCTION_TPDF", DensityFunction::kTPDF)
+                    .value("DE_DENSITYFUNCTION_RPDF", DensityFunction::kRPDF)
+                    .value("DE_DENSITYFUNCTION_GPDF", DensityFunction::kGPDF)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(DitherOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::DitherOperation, TensorOperation, std::shared_ptr<audio::DitherOperation>>(
+                    *m, "DitherOperation")
+                    .def(py::init([](DensityFunction density_function, bool noise_shaping) {
+                      auto dither = std::make_shared<audio::DitherOperation>(density_function, noise_shaping);
+                      THROW_IF_ERROR(dither->ValidateParams());
+                      return dither;
+                    }));
+                }));
+
 PYBIND_REGISTER(EqualizerBiquadOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::EqualizerBiquadOperation, TensorOperation,
                                    std::shared_ptr<audio::EqualizerBiquadOperation>>(*m, "EqualizerBiquadOperation")
@@ -298,6 +319,16 @@ PYBIND_REGISTER(
           return frequency_masking;
         }));
   }));
+
+PYBIND_REGISTER(GainOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::GainOperation, TensorOperation, std::shared_ptr<audio::GainOperation>>(
+                    *m, "GainOperation")
+                    .def(py::init([](float gain_db) {
+                      auto gain = std::make_shared<audio::GainOperation>(gain_db);
+                      THROW_IF_ERROR(gain->ValidateParams());
+                      return gain;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   HighpassBiquadOperation, 1, ([](const py::module *m) {
@@ -408,6 +439,29 @@ PYBIND_REGISTER(SlidingWindowCmnOperation, 1, ([](const py::module *m) {
                       return sliding_window_cmn;
                     }));
                 }));
+
+PYBIND_REGISTER(WindowType, 0, ([](const py::module *m) {
+                  (void)py::enum_<WindowType>(*m, "WindowType", py::arithmetic())
+                    .value("DE_BARTLETT", WindowType::kBartlett)
+                    .value("DE_BLACKMAN", WindowType::kBlackman)
+                    .value("DE_HAMMING", WindowType::kHamming)
+                    .value("DE_HANN", WindowType::kHann)
+                    .value("DE_KAISER", WindowType::kKaiser)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(
+  SpectrogramOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::SpectrogramOperation, TensorOperation, std::shared_ptr<audio::SpectrogramOperation>>(
+      *m, "SpectrogramOperation")
+      .def(py::init([](int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                       float power, bool normalized, bool center, BorderType pad_mode, bool onesided) {
+        auto spectrogram = std::make_shared<audio::SpectrogramOperation>(n_fft, win_length, hop_length, pad, window,
+                                                                         power, normalized, center, pad_mode, onesided);
+        THROW_IF_ERROR(spectrogram->ValidateParams());
+        return spectrogram;
+      }));
+  }));
 
 PYBIND_REGISTER(
   TimeMaskingOperation, 1, ([](const py::module *m) {

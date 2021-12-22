@@ -132,8 +132,7 @@ std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix, So
     return "";
   }
   if (tip == kSourceLineTipDiscard) {
-    std::replace(debug_info.begin(), debug_info.end(), '\r', '/');
-    std::replace(debug_info.begin(), debug_info.end(), '\n', '/');
+    ReplaceLinefeed(&debug_info);
   }
   std::ostringstream oss;
   oss << prefix << debug_info;
@@ -146,11 +145,13 @@ std::string DumpSourceLines(const AnfNodePtr &node) {
     return "";
   }
   std::ostringstream oss;
-  oss << "\n";
   for (auto &src_info : vec_source) {
     oss << src_info;
   }
-  return oss.str();
+  if (oss.str().empty()) {
+    return "";
+  }
+  return "\nThe function call stack:\n" + oss.str();
 }
 
 std::string DumpSourceLines(AnfNode *node) {

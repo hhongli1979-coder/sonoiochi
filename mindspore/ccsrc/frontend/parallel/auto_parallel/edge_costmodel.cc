@@ -374,7 +374,7 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(next_stras.begin(), next_stras.end(),
               [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second < b.second;
+                return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
               });
     return next_stras[0].first;
   }
@@ -384,7 +384,7 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
   }
   std::sort(next_op_stras.begin(), next_op_stras.end(),
             [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second < b.second;
+              return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
             });
   return next_op_stras[0].first;
 }
@@ -414,7 +414,7 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(prev_stras.begin(), prev_stras.end(),
               [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second < b.second;
+                return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
               });
     return prev_stras[0].first;
   }
@@ -424,7 +424,7 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
   }
   std::sort(prev_op_stras.begin(), prev_op_stras.end(),
             [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second < b.second;
+              return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
             });
   return prev_op_stras[0].first;
 }
@@ -520,8 +520,20 @@ bool Edge::CheckStrategyConsistency(StrategyPtr prev_stra, StrategyPtr next_stra
   }
   auto cost = GetCostByStrategyPair({prev_stra, next_stra});
   if (cost == nullptr || cost->communication_cost_ > 0.0) {
+    MS_LOG(INFO) << "The edge " << edge_name_ << "'s strategy: ";
+    PrintStrategy(prev_stra);
     PrintStrategy(next_stra);
-    PrintStrategy(next_stra);
+    if (prev_op_->IsTmpIdentity()) {
+      MS_LOG(ERROR) << "The parameter: " << prev_op_->refkey_parameter_name()
+                    << " has been used by operators with "
+                       "different sharding strategies. These operators are: ";
+      auto const &succ_edges = prev_op_->succ_edges();
+      for (auto const &succ_edge : succ_edges) {
+        MS_LOG(ERROR) << succ_edge->next_operator()->name() << ", the corresponding fullname is: "
+                      << succ_edge->next_operator()->cnode()->fullname_with_scope();
+      }
+      MS_LOG(EXCEPTION) << "Configure these operators with consistent sharding strategies.";
+    }
     MS_LOG(WARNING) << "There are redistribution cost occurs at edge: " << edge_name() << ".";
     return false;
   }

@@ -50,7 +50,7 @@ struct DeviceContextKey {
 class DeviceContext {
  public:
   explicit DeviceContext(const DeviceContextKey &device_context_key)
-      : device_context_key_(device_context_key), collective_comm_lib_ptr_(nullptr) {}
+      : device_context_key_(device_context_key), collective_comm_lib_(nullptr) {}
   virtual ~DeviceContext() = default;
 
   // Initialize the device context.
@@ -150,17 +150,31 @@ class DeviceContext {
   virtual bool LoadCollectiveCommLib() { return true; }
 
   // Return collective communication object for caller to access
-  void *collective_comm_lib() const { return collective_comm_lib_ptr_; }
+  CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
 
   // TODO(jiaorui): will be delete
   // Dump all graphs.
   virtual void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs) const {}
 
+  void EnableRuntimeCache(const KernelGraphPtr &graph) const {
+    auto node_list = graph->TopoSort(graph->get_return());
+    for (auto &node : node_list) {
+      auto kernel_info = node->kernel_info();
+      if (!kernel_info) {
+        continue;
+      }
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      auto runtime_cache = kernel_info->runtime_cache();
+      MS_EXCEPTION_IF_NULL(runtime_cache);
+      runtime_cache->set_valid();
+    }
+  }
+
  protected:
   DeviceContextKey device_context_key_;
 
-  // The dynamically loaded handle for collective communication library by 'dlopen'.
-  void *collective_comm_lib_ptr_;
+  // The collective communication library.
+  CollectiveCommunicationLib *collective_comm_lib_;
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 }  // namespace device

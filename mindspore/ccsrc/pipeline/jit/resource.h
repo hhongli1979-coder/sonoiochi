@@ -34,6 +34,7 @@
 #include "pipeline/jit/resource_base.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "load_mindir/load_model.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -72,6 +73,9 @@ class Resource : public ResourceBase {
   FuncGraphPtr func_graph() const { return func_graph_; }
   void set_func_graph(const FuncGraphPtr &func_graph) { func_graph_ = func_graph; }
 
+  FuncGraphPtr optimize_graph() const { return optimize_graph_; }
+  void set_optimize_graph(const FuncGraphPtr &optimize_graph) { optimize_graph_ = optimize_graph; }
+
   const abstract::AbstractBasePtrList &args_spec() const { return args_spec_; }
   void set_args_spec(const abstract::AbstractBasePtrList &args_spec) { args_spec_ = args_spec; }
 
@@ -83,6 +87,9 @@ class Resource : public ResourceBase {
   bool is_load() { return is_load_; }
   bool vm_loop_flag() { return vm_loop_flag_; }
   int64_t loop_size() { return loop_size_; }
+
+  void set_layout_map(const LayoutMap &layout_map) { layout_map_ = layout_map; }
+  const LayoutMap &get_layout_map() const { return layout_map_; }
 
   bool enable_compile_cache() { return enable_compile_cache_; }
   void set_enable_compile_cache(bool enable_compile_cache) { enable_compile_cache_ = enable_compile_cache; }
@@ -103,6 +110,7 @@ class Resource : public ResourceBase {
  private:
   abstract::AnalysisEnginePtr engine_;
   FuncGraphPtr func_graph_;
+  FuncGraphPtr optimize_graph_;
   abstract::AbstractBasePtrList args_spec_;
   // The source obj to compile, usually a `Cell` or `ms_function` decorated function.
   py::object source_input_;
@@ -114,6 +122,7 @@ class Resource : public ResourceBase {
   bool enable_compile_cache_{false};
   size_t compile_cache_id_{0};
   std::string compile_cache_dep_files_hash_;
+  LayoutMap layout_map_{};
 };
 
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;

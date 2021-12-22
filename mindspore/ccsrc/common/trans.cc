@@ -30,6 +30,7 @@
 using mindspore::abstract::Shape;
 namespace mindspore {
 namespace trans {
+namespace {
 const int b1 = 1;
 const int b2 = 2;
 const int b4 = 4;
@@ -217,7 +218,6 @@ bool CastKernel(const TypeIdArgs &args, void *dst, const size_t data_size, const
   }
 }
 
-namespace {
 bool HasShapeDynamic(const std::vector<int64_t> &shape_list) {
   return std::any_of(shape_list.begin(), shape_list.end(), [](int64_t shape) { return shape == Shape::SHP_ANY; });
 }
@@ -829,6 +829,25 @@ std::vector<int64_t> NDRNNBiasDeviceDynamicShape(const std::vector<int64_t> &sha
   }
   return device_shape;
 }
+
+std::optional<std::vector<int64_t>> GetFixedDeviceShape(const AnfNodePtr &node, const size_t index,
+                                                        bool is_output = true) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return {};
+  }
+  auto attr_name = is_output ? kAttrFixedOutputDeviceShape : kAttrFixedInputDeviceShape;
+  auto cnode = node->cast<CNodePtr>();
+  if (!AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+    return {};
+  }
+
+  auto shapes = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(cnode, attr_name);
+  if (index >= shapes.size()) {
+    MS_LOG(INFO) << "Index is out of range, got index: " << index << ", shape size: " << shapes.size();
+    return {};
+  }
+  return std::optional<std::vector<int64_t>>(std::move(shapes[index]));
+}
 }  // namespace
 
 int64_t GetAttrGroups(const AnfNodePtr &node, const size_t index) {
@@ -982,20 +1001,21 @@ void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5
 std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format,
                                        const int64_t groups, const std::vector<int64_t> &input_hidden_size) {
   using DeviceShapeTransfer = std::function<std::vector<size_t>(const std::vector<size_t> &)>;
-  const std::map<std::string, DeviceShapeTransfer> device_shape_map{{kOpFormat_NCHW, NchwDeviceShape},
-                                                                    {kOpFormat_NHWC, NhwcDeviceShape},
-                                                                    {kOpFormat_HWCN, HwchDeviceShape},
-                                                                    {kOpFormat_FRAC_Z, FracZDeviceShape},
-                                                                    {kOpFormat_NC1HWC0, Nc1hwc0DeviceShape},
-                                                                    {kOpFormat_C1HWNCoC0, C1hwncoc0DeviceShape},
-                                                                    {kOpFormat_FRACTAL_Z_C04, FracZc04DeviceShape},
-                                                                    {kOpFormat_NC1HWC0_C04, Nc1hwc04DeviceShape},
-                                                                    {kOpFormat_NCDHW, NcdhwDeviceShape},
-                                                                    {kOpFormat_ChannelLast, ChannelLastDeviceShape},
-                                                                    {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
-                                                                    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape},
-                                                                    {kOpFormat_FRAC_NZ, FracNZDeviceShape},
-                                                                    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceShape}};
+  static const std::map<std::string, DeviceShapeTransfer> device_shape_map{
+    {kOpFormat_NCHW, NchwDeviceShape},
+    {kOpFormat_NHWC, NhwcDeviceShape},
+    {kOpFormat_HWCN, HwchDeviceShape},
+    {kOpFormat_FRAC_Z, FracZDeviceShape},
+    {kOpFormat_NC1HWC0, Nc1hwc0DeviceShape},
+    {kOpFormat_C1HWNCoC0, C1hwncoc0DeviceShape},
+    {kOpFormat_FRACTAL_Z_C04, FracZc04DeviceShape},
+    {kOpFormat_NC1HWC0_C04, Nc1hwc04DeviceShape},
+    {kOpFormat_NCDHW, NcdhwDeviceShape},
+    {kOpFormat_ChannelLast, ChannelLastDeviceShape},
+    {kOpFormat_NDC1HWC0, Ndc1hwc0DeviceShape},
+    {kOpFormat_FRACTAL_Z_3D, Fracz3DDeviceShape},
+    {kOpFormat_FRAC_NZ, FracNZDeviceShape},
+    {kOpFormat_FRACTAL_ZN_LSTM, FracNZLSTMDeviceShape}};
 
   if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
     return shape;
@@ -1070,6 +1090,22 @@ std::vector<int64_t> TransShapeToDevice(const std::vector<int64_t> &shape, const
     MS_LOG(EXCEPTION) << "Unexpected format[" << format << "]";
   }
   return iter->second(temp_shape);
+}
+
+std::optional<std::vector<int64_t>> GetFixedDeviceShape(const std::vector<int64_t> &, const AnfNodePtr &node,
+                                                        const size_t index, bool is_output) {
+  return GetFixedDeviceShape(node, index, is_output);
+}
+
+std::optional<std::vector<size_t>> GetFixedDeviceShape(const std::vector<size_t> &, const AnfNodePtr &node,
+                                                       const size_t index, bool is_output) {
+  auto shape_opt = GetFixedDeviceShape(node, index, is_output);
+  if (!shape_opt.has_value()) {
+    return {};
+  }
+  std::vector<size_t> shape;
+  (void)std::transform(shape_opt->begin(), shape_opt->end(), std::back_inserter(shape), LongToSize);
+  return std::optional<std::vector<size_t>>(std::move(shape));
 }
 
 bool CheckArgs(const FormatArgs &args, size_t *size, size_t *total_size) {

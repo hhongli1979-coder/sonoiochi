@@ -345,8 +345,8 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
         MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
         return false;
       }
-      tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
       data = plain_data.get();
+      tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
     } else {
       // Read file
       std::basic_ifstream<char> fid(file, std::ios::in | std::ios::binary);
@@ -947,13 +947,21 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
     }
   }
   MS_EXCEPTION_IF_NULL(prim);
+  auto prim_to_add_attr = prim;
+  if (prim->isa<prim::DoSignaturePrimitive>()) {
+    auto func = prim->cast<prim::DoSignaturePrimitivePtr>()->function();
+    if (func != nullptr && func->isa<Primitive>()) {
+      prim_to_add_attr = func->cast<PrimitivePtr>();
+      prim_to_add_attr->set_attr("is_load", MakeValue(true));
+    }
+  }
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
     const mind_ir::AttributeProto &attr_proto = node_proto.attribute(i);
     // CNode abstract
     if (attr_proto.ref_attr_name().find("shape:") != string::npos) {
       continue;
     }
-    if (!GetAttrValueForCNode(prim, attr_proto)) {
+    if (!GetAttrValueForCNode(prim_to_add_attr, attr_proto)) {
       MS_LOG(ERROR) << "Parser prim: " << node_type << " attributes error : " << attr_proto.DebugString();
       return nullptr;
     }
@@ -1172,6 +1180,28 @@ bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
   return BuildReturnForFuncGraph(outputFuncGraph, importProto);
 }
 
+bool MSANFModelParser::BuildAttrForFuncGraph(const FuncGraphPtr &outputFuncGraph,
+                                             const mind_ir::GraphProto &importProto) {
+  for (auto i = 0; i < importProto.attribute_size(); ++i) {
+    const mind_ir::AttributeProto &attr_proto = importProto.attribute(i);
+    const int attr_type = attr_proto.type();
+    switch (attr_type) {
+      case mind_ir::AttributeProto_AttributeType_STRING: {
+        outputFuncGraph->set_attr(attr_proto.name(), ParseAttrInSingleScalar_string_string(attr_proto));
+        break;
+      }
+      case mind_ir::AttributeProto_AttributeType_BOOL: {
+        outputFuncGraph->set_attr(attr_proto.name(), ParseAttrInSingleScalar_int32_t_bool(attr_proto));
+        break;
+      }
+      default:
+        MS_LOG(ERROR) << "Obtain attr for graph has not support input type: " << attr_type << "!";
+        return false;
+    }
+  }
+  return true;
+}
+
 bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   GraphDebugInfoPtr debug_info_ptr = outputFuncGraph->debug_info();
@@ -1185,8 +1215,12 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const
     outputFuncGraph->set_bprop_hash(importProto.bprop_hash());
   }
 
+  if (!BuildAttrForFuncGraph(outputFuncGraph, importProto)) {
+    MS_LOG(ERROR) << "Build attribute for graph fail!";
+  }
+
   if (!ImportParametersForGraph(outputFuncGraph, importProto)) {
-    MS_LOG(ERROR) << "import parameters for graph fail!";
+    MS_LOG(ERROR) << "Import parameters for graph fail!";
     return false;
   }
   return ImportNodesForGraph(outputFuncGraph, importProto);
@@ -1309,6 +1343,41 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   // Release resource
   anfnode_build_map_.clear();
   return dstGraph;
+}
+
+const LayoutMap MSANFModelParser::ParseLayout(const mind_ir::ModelProto &model_proto) {
+  LayoutMap ret;
+  mind_ir::ParallelProto parallel_proto = model_proto.parallel();
+  for (int i = 0; i < parallel_proto.layout_size(); ++i) {
+    const mind_ir::LayoutProto &layout_proto = parallel_proto.layout(i);
+    LayoutPtr cur_layout = std::make_shared<Layout>();
+    const std::string name = layout_proto.name();
+    std::vector<int64_t> device_arrangement;
+    for (int num = 0; num < layout_proto.device_arrangement_int_size(); ++num) {
+      device_arrangement.emplace_back(layout_proto.device_arrangement_int(num));
+    }
+    std::vector<int64_t> tensor_map;
+    for (int num = 0; num < layout_proto.tensor_map_int_size(); ++num) {
+      tensor_map.emplace_back(layout_proto.tensor_map_int(num));
+    }
+    std::vector<int64_t> slice_shape;
+    for (int num = 0; num < layout_proto.slice_shape_int_size(); ++num) {
+      slice_shape.emplace_back(layout_proto.slice_shape_int(num));
+    }
+    int64_t field_size = layout_proto.field_size();
+    bool uniform_spilt = layout_proto.uniform_split();
+    const std::string opt_shard_group = layout_proto.opt_shard_group();
+
+    cur_layout->set_device_arrangement(device_arrangement);
+    cur_layout->set_tensor_map(tensor_map);
+    cur_layout->set_slice_shape(slice_shape);
+    cur_layout->set_field_size(field_size);
+    cur_layout->set_uniform_split(uniform_spilt);
+    cur_layout->set_opt_shard_group(opt_shard_group);
+
+    ret[name] = cur_layout;
+  }
+  return ret;
 }
 
 AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {

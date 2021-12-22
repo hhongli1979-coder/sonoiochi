@@ -86,7 +86,6 @@ std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
 bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
 int Sign(float x);
-int GetReductionInt(const std::string &reduction);
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list);
@@ -122,6 +121,36 @@ inline std::string Vector2Str(const std::vector<T> &inputs) {
     return oss.str();
   }
   return "";
+}
+
+template <typename T>
+inline std::string Map2Str(const std::map<std::string, T> value) {
+  std::stringstream ss;
+  ss << "(";
+  for (auto it = value.begin(); it != value.end(); it++) {
+    if (it == value.begin()) {
+      ss << it->first;
+    } else {
+      ss << ", " << it->first;
+    }
+  }
+  ss << ")";
+  return ss.str();
+}
+
+template <typename T>
+inline std::string Unorderedmap2Str(const std::unordered_map<std::string, T> value) {
+  std::stringstream ss;
+  ss << "(";
+  for (auto it = value.begin(); it != value.end(); it++) {
+    if (it == value.begin()) {
+      ss << it->first;
+    } else {
+      ss << ", " << it->first;
+    }
+  }
+  ss << ")";
+  return ss.str();
 }
 
 template <typename T>

@@ -88,7 +88,9 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
     try {
       device_contexts_[0]->UpdateDynamicShape(kernel_);
     } catch (const std::exception &e) {
-      MsException::Instance().SetException();
+      if (strategy_ == GraphExecutionStrategy::kPipeline) {
+        MsException::Instance().SetException();
+      }
       std::string error_info = "Update Dynamic shape exception: " + kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
     }
@@ -177,7 +179,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list_, device_contexts_[0],
-                          context);
+                          context, GetAID());
   } else {
     FreeMemory(memory_free_list_, device_contexts_[0]);
   }
@@ -197,7 +199,9 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
     }
   } catch (const std::exception &e) {
-    MsException::Instance().SetException();
+    if (strategy_ == GraphExecutionStrategy::kPipeline) {
+      MsException::Instance().SetException();
+    }
     std::string error_info = "Launch kernel exception: " + kernel_->fullname_with_scope();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
@@ -335,7 +339,11 @@ void KernelActor::FetchOutputDeviceTensor() {
     MS_EXCEPTION_IF_NULL(output_address);
     if (output_size_list[i] != output_address->GetSize()) {
       // The size of output address may be changed in dynamic shape scenario.
-      output_address->SetSize(output_size_list[i]);
+      // If the format of the DeviceAddress is different, then the size is originally different.
+      // Such as NCHW(1,1,1,3) and NC1HWC0(1,1,1,1,16). So we don't need to update the size.
+      if (AnfAlgo::GetOutputFormat(kernel_, i) == output_address->format()) {
+        output_address->SetSize(output_size_list[i]);
+      }
     }
 
     // When the tensor is the output of graph or in dynamic shape scenario, the output tensor may be changed.

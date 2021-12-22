@@ -73,7 +73,10 @@ enum SubGraphType {
   kGpuFp16SubGraph,
   kNpuSubGraph,
   kApuSubGraph,
-  kCustomSubGraph
+  kCustomSubGraph,
+  kEntranceSubGraph,
+  kExitSubGraph,
+  kStackSubGraph
 };
 
 class LiteKernel {

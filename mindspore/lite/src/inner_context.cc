@@ -149,8 +149,8 @@ int InnerContext::Init() {
           device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_MEDIUM &&
           device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_HIGH &&
           device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_EXTREME) {
-        MS_LOG(INFO) << "NPU frequency set to 3, original value "
-                     << device_ctx.device_info_.npu_device_info_.frequency_;
+        MS_LOG(WARNING) << "NPU frequency set to 3, original value "
+                        << device_ctx.device_info_.npu_device_info_.frequency_;
         device_ctx.device_info_.npu_device_info_.frequency_ = hiai::AiModelDescription_Frequency_HIGH;
       }
     }
@@ -175,7 +175,7 @@ int InnerContext::IsValid() const {
     return RET_NOT_SUPPORT;
   }
   if (this->device_list_.size() > kMaxInnerContextDeviceNums) {
-    MS_LOG(ERROR) << "Not support device list more than 2.";
+    MS_LOG(ERROR) << "Not support device list more than " << kMaxInnerContextDeviceNums;
     return RET_NOT_SUPPORT;
   }
   if (thread_num_ < 1) {
@@ -279,7 +279,7 @@ bool InnerContext::IsProviderEnabled() const {
 
 bool InnerContext::IsAllDeviceTypeValid() const {
   return std::all_of(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
-    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_ASCEND310;
+    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_ASCEND;
   });
 }
 
@@ -352,6 +352,29 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
 ThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
 
 bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
+
+std::set<void *> InnerContext::GetLinkInfo(void *pre) const {
+  if (link_info_.find(pre) == link_info_.end()) {
+    MS_LOG(WARNING) << "Not found precursor in link information.";
+    return {};
+  }
+  return link_info_.at(pre);
+}
+
+std::unordered_map<void *, std::set<void *>> InnerContext::GetAllLinkInfo() const { return link_info_; }
+
+void InnerContext::SetLinkInfo(void *pre, void *suc) {
+  if (link_info_.find(pre) != link_info_.end()) {
+    link_info_.at(pre).insert(suc);
+    return;
+  }
+  std::set<void *> suc_set{suc};
+  link_info_[pre] = suc_set;
+}
+
+void InnerContext::SetAllLinkInfo(const std::unordered_map<void *, std::set<void *>> &all_link_info) {
+  link_info_ = all_link_info;
+}
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
   ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();

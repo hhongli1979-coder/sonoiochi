@@ -32,15 +32,17 @@
 #ifndef DELEGATE_CLIP
 #include "include/api/delegate.h"
 #endif
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+#include "src/control_flow/control_flow_scheduler.h"
+#endif
 
 namespace mindspore::lite {
 constexpr int kDefaultDeviceType = -1;
 class Scheduler {
  public:
-  Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
-            std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
-            const std::vector<Tensor *> &output_tensors, bool is_train_session, int *is_infershape,
-            bool *is_control_flow, std::map<std::string, TypeId> *executions,
+  Scheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
+            const std::vector<Tensor *> &input_tensors, const std::vector<Tensor *> &output_tensors,
+            bool is_train_session, int *is_infershape, bool *is_control_flow, std::map<std::string, TypeId> *executions,
             std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
       : context_(ctx),
         ms_context_(ms_ctx),
@@ -131,6 +133,7 @@ class Scheduler {
   void SubGraphMarkScheduled(const int &index);
   void SetSubgraphForPartialNode();
   int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
+  int RecordControlFlowLinkInfo();
 #endif
 
 #ifndef DELEGATE_CLIP
@@ -141,10 +144,12 @@ class Scheduler {
 
 #ifdef ENABLE_OPENGL_TEXTURE
   bool GetEnableGLTexture() { return context_->GetGpuInfo().enable_gl_texture_; }
+  void *GetGLContext() { return context_->GetGpuInfo().gl_context_; }
+  void *GetGLDisplay() { return context_->GetGpuInfo().gl_display_; }
 #endif
 
  protected:
-  const InnerContext *context_ = nullptr;
+  InnerContext *context_ = nullptr;
   const mindspore::Context *ms_context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;
@@ -167,6 +172,7 @@ class Scheduler {
   std::set<int> scheduled_subgraph_index_{};
   std::unordered_map<kernel::LiteKernel *, size_t> partial_kernel_subgraph_index_map_{};
   std::set<lite::Model::Node *> partial_cnode_inferred_{};
+  ControlFlowSchedulerPtr control_flow_scheduler_ = nullptr;
 #endif
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::map<std::string, TypeId> *execution_plan_ = nullptr;

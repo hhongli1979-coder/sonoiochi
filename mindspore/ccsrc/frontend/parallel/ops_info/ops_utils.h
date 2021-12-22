@@ -53,6 +53,7 @@ constexpr size_t SOFTMAX_ATTR_SIZE = 1;
 constexpr size_t ACTIVATION_INPUTS_SIZE = 1;
 constexpr size_t ACTIVATION_OUTPUTS_SIZE = 1;
 constexpr size_t EXPANDDIMS_INPUT_SIZE = 2;
+constexpr size_t CUMSUM_INPUT_SIZE = 2;
 constexpr size_t DROPOUT_DO_MASK_CNODE_INPUT_SIZE = 4;
 constexpr size_t DROPOUT_GEN_MASK_CNODE_INPUT_SIZE = 3;
 constexpr size_t DROPOUT_GEN_MASK_INDEX = 2;
@@ -172,11 +173,17 @@ constexpr char REPLACE[] = "replace";
 constexpr char CONNSYMBOL[] = "/";
 constexpr char INSTANCE_NAME[] = "instance_name";
 constexpr char SPLIT_SENS[] = "split_sens";
-constexpr char SEND_RNAK_IDS[] = "send_rank_ids";
-constexpr char RECV_RNAK_IDS[] = "recv_rank_ids";
+constexpr char SEND_RANK_IDS[] = "send_rank_ids";
+constexpr char RECV_RANK_IDS[] = "recv_rank_ids";
 constexpr char RECV_SHAPES[] = "recv_shapes";
 constexpr char SEND_SHAPES[] = "send_shapes";
 constexpr char RECV_TYPE[] = "recv_type";
+constexpr char SEND_LENS[] = "send_lens";
+constexpr char RECV_LENS[] = "recv_lens";
+constexpr char ORI_IMAGE_SIZE[] = "ori_image_size";
+constexpr char SPLIT_SIZE[] = "split_size";
+constexpr char SRC_START_W[] = "src_start_w";
+constexpr char DST_START_W[] = "dst_start_w";
 constexpr char SPLIT_TENSOR[] = "split_tensor";
 constexpr char DEV_MAT[] = "dev_mat";
 constexpr char TENSOR_MAP[] = "tensor_map";
@@ -230,6 +237,7 @@ constexpr char MOMENTUM[] = "momentum";
 constexpr char DEVICE_NUM[] = "device_num";
 constexpr char REPEAT_DIM_DIRECT[] = "repeat_dim_direct";
 constexpr char RIGHT[] = "right";
+constexpr char BOOL[] = "Bool";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -238,6 +246,7 @@ constexpr char SPLIT[] = "Split";
 constexpr char ALL_TO_ALL[] = "AlltoAll";
 constexpr char NEIGHBOREXCHANGE[] = "NeighborExchange";
 constexpr char NEIGHBOREXCHANGEV2[] = "NeighborExchangeV2";
+constexpr char PARALLEL_RESIZE_BILINEAR[] = "ParallelResizeBilinear";
 constexpr char PERMUTE_BY_AXIS[] = "PermuteByAxis";
 constexpr char CONCAT_BY_AXIS[] = "ConcatByAxis";
 constexpr char SPLIT_BY_AXIS[] = "SplitByAxis";
@@ -258,6 +267,7 @@ constexpr char SOFTMAX_CROSS_ENTROPY_WITH_LOGITS[] = "SoftmaxCrossEntropyWithLog
 constexpr char SIGMOID_CROSS_ENTROPY_WITH_LOGITS[] = "SigmoidCrossEntropyWithLogits";
 constexpr char MATMUL[] = "MatMul";
 constexpr char GELU[] = "GeLU";
+constexpr char FAST_GELU[] = "FastGeLU";
 constexpr char TANH[] = "Tanh";
 constexpr char RECEIVE[] = "Receive";
 constexpr char SEND[] = "Send";
@@ -407,6 +417,7 @@ constexpr char GATHERD[] = "GatherD";
 constexpr char DSD_MATMUL[] = "DSDMatmul";
 constexpr char RESIZE_BILINEAR[] = "ResizeBilinear";
 constexpr char RESIZE_NEAREST_NEIGHBOR[] = "ResizeNearestNeighbor";
+constexpr char CUMSUM[] = "CumSum";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -428,6 +439,7 @@ constexpr char ACCU_GRAD[] = "accu_grad";
 constexpr char PARAMETER_START[] = "parameter_start";
 constexpr char PARAM_INDEX[] = "param_index";
 constexpr char PARAMETER[] = "parameter";
+constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
 
 // Parallel don't care
 constexpr char STRING_EQUAL[] = "string_equal";

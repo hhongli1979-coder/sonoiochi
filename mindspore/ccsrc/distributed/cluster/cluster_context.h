@@ -19,6 +19,7 @@
 
 #include <map>
 #include <set>
+#include <mutex>
 #include <string>
 #include <memory>
 #include <atomic>
@@ -46,10 +47,20 @@ class ClusterContext {
   // Initialize the cluster configuration and build network.
   bool Initialize();
 
-  // Finalize the cluster and process exits.
-  bool Finalize();
+  // Finalize the cluster and process exits. If timeout is set to UINT32_MAX, this method will block without timeout.
+  bool Finalize(uint32_t timeout = kDefaultFinishTimeout);
 
-  std::string node_role() const;
+  // Return node object of this process.
+  const std::shared_ptr<ps::core::Node> &node() const;
+
+  // Return node role in this cluster.
+  const std::string &node_role() const;
+
+  // Returns total number of the specified node role. This is used as the group size of this node role.
+  uint32_t node_num(const std::string &node_role);
+
+  // Return cluster is initialized.
+  bool initialized() const;
 
  private:
   ClusterContext();
@@ -75,9 +86,8 @@ class ClusterContext {
   // The flag that whether this cluster context instance is already finalized.
   std::atomic_bool finalized_;
 
-  // The condition variable and mutex about exiting status of this node.
-  std::mutex wait_finish_mutex_;
-  std::condition_variable wait_finish_cond_;
+  // The mutex about exiting status of this node.
+  std::mutex finish_mutex_;
 
   // Node role to role number map.
   std::map<std::string, uint32_t> node_num_each_role_;

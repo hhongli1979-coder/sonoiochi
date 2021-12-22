@@ -29,6 +29,9 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "debug/data_dump/e2e_dump.h"
+#include "utils/config_manager.h"
+
+constexpr int kFailure = 1;
 
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::KernelLaunchInfo;
@@ -165,6 +168,41 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_
   debugger->PostExecuteNode(cnode, last_kernel);
 }
 
+std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
+  std::string error_info = "";
+  bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
+  auto debugger = Debugger::GetInstance();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && is_gpu) {
+    error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
+  }
+  if (debugger->CheckDebuggerEnabled() && sink_mode) {
+    error_info = "Debugger is not supported with dataset_sink_mode=True. Please set dataset_sink_mode=False";
+  }
+  return error_info;
+}
+
+void LoadDataForDump(const KernelGraphPtr &graph_ptr) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    return;
+  }
+#ifdef ENABLE_DEBUGGER
+  MS_LOG(INFO) << "Start load step";
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->SetGraphPtr(graph_ptr);
+  // load output
+  debugger->LoadGraphOutputs();
+  // load parameters
+  debugger->LoadParametersAndConst();
+
+#endif
+}
+
 #ifdef ENABLE_D
 int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
   MS_LOG(DEBUG) << "ADX DumpDataCallBack is called";
@@ -201,9 +239,27 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
       E2eDump::DumpOpDebugToFile(file_name, dump_data, data_buf.data());
     } else {
       // save tensor data
-      auto op_type = file_base_name.substr(0, file_base_name.find("."));
-      auto file_base_name_no_scope = GetOpNameWithoutScope(file_base_name, "_");
-      E2eDump::DumpTensorToFile(path_name + "/" + op_type + "." + file_base_name_no_scope, dump_data, data_buf.data());
+      // generate fully qualified file name
+      // before: op_type.op_name.task_id.stream_id.timestamp
+      // after: op_type.op_name_no_scope.task_id.stream_id.timestamp
+      size_t first_dot = file_base_name.find(".");
+      size_t second_dot = file_base_name.size();
+      const int kNumDots = 3;
+      int nth_dot_from_back = 0;
+      while (nth_dot_from_back != kNumDots && second_dot != std::string::npos) {
+        second_dot = file_base_name.rfind(".", second_dot - 1);
+        nth_dot_from_back++;
+      }
+      if (first_dot == std::string::npos || second_dot == std::string::npos) {
+        MS_LOG(ERROR) << "Failed to generate fully qualified file name for " << file_name;
+        return 0;
+      }
+      auto op_type = file_base_name.substr(0, first_dot);
+      auto task_stream_timestamp = file_base_name.substr(second_dot);
+      std::string op_name = dump_data.op_name();
+      auto op_name_no_scope = GetOpNameWithoutScope(op_name, "/");
+      E2eDump::DumpTensorToFile(path_name + "/" + op_type + "." + op_name_no_scope + task_stream_timestamp, dump_data,
+                                data_buf.data());
     }
 
     debugger->ClearDumpDataBuilder(file_name);

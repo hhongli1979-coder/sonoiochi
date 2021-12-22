@@ -133,7 +133,7 @@ class AnfNodeConfig : public Config {
 
   AnalysisEnginePtr engine() const { return engine_.lock(); }
 
-  size_t hash() const {
+  size_t hash() const override {
     std::size_t node_hash = PointerHash<AnfNodePtr>{}(node_);
     if (context_->IsDummyContext()) {
       return node_hash;
@@ -257,7 +257,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
       : prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
     forward_count_ = 0;
-    enable_recursive_eval_ = (common::GetEnv("ENV_RECURSIVE_EVAL") == "1");
+    enable_recursive_eval_ = (common::GetEnv("MS_DEV_RECURSIVE_EVAL") == "1");
   }
   ~AnalysisEngine() = default;
 
@@ -289,6 +289,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &fn);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<TypedPrimitiveAbstractClosure> &);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &fn);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &fn);
 
   FuncGraphManagerPtr func_graph_manager() { return func_graph_manager_; }
   const AnfNodeConfigMap &anfnode_config_map() const { return anfnode_config_map_; }

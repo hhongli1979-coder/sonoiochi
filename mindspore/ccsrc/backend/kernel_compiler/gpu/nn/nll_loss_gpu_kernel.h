@@ -48,8 +48,8 @@ class NLLLossGpuKernel : public GpuKernel {
     T *loss_device = GetDeviceAddress<T>(outputs, 0);
     S *total_weight_device = GetDeviceAddress<S>(outputs, 1);
 
-    T *tmp_loss_device =
-      reduction_ != 0 ? GetDeviceAddress<T>(workspace, 0) : GetPossiblyNullDeviceAddress<T>(workspace, 0);
+    T *tmp_loss_device = reduction_ != ReductionMode::kNone ? GetDeviceAddress<T>(workspace, 0)
+                                                            : GetPossiblyNullDeviceAddress<T>(workspace, 0);
 
     S *tmp_target_weight_device = GetDeviceAddress<S>(workspace, 1);
 
@@ -59,16 +59,16 @@ class NLLLossGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "logits");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'NllLossGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
     if (input_shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "For 'NllLossGpuKernel', the rank of input cannot less than 2, but got "
-                        << input_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of logits cannot be less than 2, but "
+                        << "got the " << input_shape.size();
     }
     n_ = static_cast<int>(input_shape[0]);
     c_ = static_cast<int>(input_shape[1]);
@@ -76,8 +76,8 @@ class NLLLossGpuKernel : public GpuKernel {
       input_size_ *= input_shape[i];
     }
     string reduction = GetAttr<string>(kernel_node, "reduction");
-    reduction_ = GetReductionInt(reduction);
-    if ((reduction_ == 2) || (reduction_ == 1)) {
+    reduction_ = kReductionModeMap[reduction];
+    if ((reduction_ == ReductionMode::kSum) || (reduction_ == ReductionMode::kMean)) {
       tmp_loss_size_ = sizeof(T) * n_;
     }
     tmp_target_weight_size_ = n_ * sizeof(S);
@@ -91,7 +91,7 @@ class NLLLossGpuKernel : public GpuKernel {
     n_ = 0;
     c_ = 0;
     is_null_input_ = false;
-    reduction_ = 1;  // default value
+    reduction_ = ReductionMode::kMean;  // default value
     tmp_loss_size_ = 0;
     tmp_target_weight_size_ = 0;  // tmp_target_weight (N,) array
     input_size_list_.clear();
@@ -105,7 +105,7 @@ class NLLLossGpuKernel : public GpuKernel {
     input_size_list_.push_back(n_ * sizeof(int32_t));     // target tensor with shape (N)
     input_size_list_.push_back(c_ * sizeof(S));           // weight tensor with shape (C)
 
-    if (reduction_ == 0) {
+    if (reduction_ == ReductionMode::kNone) {
       output_size_list_.push_back(n_ * sizeof(T));  // loss output of shape (N,)
     } else {
       output_size_list_.push_back(sizeof(T));  // scalar loss output
@@ -117,7 +117,7 @@ class NLLLossGpuKernel : public GpuKernel {
 
  private:
   size_t input_size_;
-  int reduction_;
+  ReductionMode reduction_;
   size_t tmp_loss_size_;
   size_t tmp_target_weight_size_;
   int n_;

@@ -19,6 +19,8 @@
 
 namespace mindspore {
 namespace ps {
+constexpr int kRetryDuration = 2000;
+
 void Worker::Run() {
   std::lock_guard<std::mutex> lock(running_mutex_);
 
@@ -211,7 +213,7 @@ void Worker::AddEmbeddingTable(const Key &key, const size_t &row_count) {
 
 bool Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &input_shape,
                                   const std::vector<size_t> &indices_shape, const std::vector<size_t> &output_shape,
-                                  const ParamInitInfoMessage &info) {
+                                  const ParamInitInfoMessage &info, uint32_t timeout) {
   bool has_init = IsKeyInit(key);
   if (has_init) {
     MS_LOG(DEBUG) << "The key embedding table of key " << key << " is initialized.";
@@ -227,7 +229,11 @@ bool Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &
 
   std::string kv_data = embedding_table_meta.SerializeAsString();
 
+#ifdef __APPLE__
+  std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
   std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
   size_t dest_size = kv_data.length();
   int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
   if (ret != 0) {
@@ -235,7 +241,16 @@ bool Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &
     return false;
   }
 
-  return worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kInitEmbeddingsCmd);
+  while (!worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kInitEmbeddingsCmd, timeout)) {
+    MS_LOG(INFO) << "Worker Broadcast failed!, retrying.";
+    if (!running_) {
+      MS_LOG(ERROR) << "Worker Broadcast failed!";
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDuration));
+  }
+
+  return true;
 }
 
 void Worker::InitPSParamAndOptim(const AnfNodePtr &input_node, const tensor::TensorPtr &tensor) {
@@ -293,8 +308,11 @@ bool Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
     if (messages.at(i).first) {
       rank_ids.push_back(i);
       std::string kv_data = messages.at(i).second.SerializeAsString();
-
+#ifdef __APPLE__
+      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
       size_t dest_size = kv_data.length();
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
@@ -307,10 +325,15 @@ bool Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
   }
 
   std::vector<VectorPtr> resp;
-  if (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(cmd), &resp)) {
-    MS_LOG(ERROR) << "Worker send failed!";
-    return false;
+  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(cmd), &resp)) {
+    MS_LOG(INFO) << "Worker send failed!, retrying.";
+    if (!running_) {
+      MS_LOG(ERROR) << "Worker send failed!";
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDuration));
   }
+
   int64_t single_id_len = SizeToLong(lookup_result->size() / lookup_ids.size());
   mindspore::HashMap<Key, std::shared_ptr<std::pair<float *, int64_t>>> id_addr_map;
   std::shared_ptr<std::vector<float>> values = std::make_shared<std::vector<float>>();
@@ -354,8 +377,8 @@ bool Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
     src_size = size;
     dst_data = result_addr + offset;
     src_data = pair->first;
-    MS_EXCEPTION_IF_NULL(dst_data);
-    MS_EXCEPTION_IF_NULL(src_data);
+    MS_ERROR_IF_NULL(dst_data);
+    MS_ERROR_IF_NULL(src_data);
     auto mem_ret = memcpy_s(dst_data, dst_size, src_data, src_size);
     if (mem_ret != 0) {
       MS_LOG(ERROR) << "memcpy_s error, errorno(" << mem_ret << ")";
@@ -382,7 +405,11 @@ bool Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
       rank_ids.push_back(i);
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
+#ifdef __APPLE__
+      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
       size_t dest_size = kv_data.length();
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
@@ -393,7 +420,17 @@ bool Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
       sizes.push_back(kv_data.length());
     }
   }
-  return worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(kUpdateEmbeddingsCmd));
+
+  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(kUpdateEmbeddingsCmd))) {
+    MS_LOG(INFO) << "Worker send failed!, retrying.";
+    if (!running_) {
+      MS_LOG(ERROR) << "Worker send failed!";
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDuration));
+  }
+
+  return true;
 }
 
 void Worker::Finalize() {
@@ -403,7 +440,11 @@ void Worker::Finalize() {
     kvs.add_keys(0);
     kvs.add_values(0.0f);
     std::string kv_data = kvs.SerializeAsString();
+#ifdef __APPLE__
+    std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
     std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
     size_t dest_size = kv_data.length();
     int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
     if (ret != 0) {
@@ -644,7 +685,11 @@ void Worker::PushData(const std::vector<Key> &keys, const std::vector<float> &va
       SendForPush(cmd, kvs, worker_init_embedding_partitioner_, {});
     } else {
       std::string kv_data = kvs.SerializeAsString();
+#ifdef __APPLE__
+      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
       size_t dest_size = kv_data.length();
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
@@ -950,7 +995,11 @@ void Worker::SendForPush(int cmd, const KVMessage &send, const KVPartitioner &pa
       rank_ids.push_back(i);
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
+#ifdef __APPLE__
+      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
       size_t dest_size = kv_data.length();
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
@@ -977,7 +1026,11 @@ void Worker::SendForPull(int cmd, const KVMessage &send, const KVPartitioner &pa
       rank_ids.push_back(i);
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
+#ifdef __APPLE__
+      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
+#else
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
+#endif
       size_t dest_size = kv_data.length();
       int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {

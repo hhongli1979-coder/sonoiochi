@@ -35,7 +35,7 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
 #endif
 
 #if defined(ENABLE_ARM64)
-#if !defined(SUPPORT_NNIE)
+#if !defined(SUPPORT_NNIE) && !defined(MACHINE_LINUX_ARM64)
   if (mindspore::lite::IsSupportSDot()) {
     matmul_func_ = MatMulRInt8_optimize_handler;
     support_optimize_ = true;
@@ -43,7 +43,7 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
 #endif
     tile_num_ = 4;
     support_optimize_ = false;
-#if !defined(SUPPORT_NNIE)
+#if !defined(SUPPORT_NNIE) && !defined(MACHINE_LINUX_ARM64)
   }
 #endif
 #endif
@@ -105,6 +105,7 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   if (in_tensors_.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<int32_t *>(in_tensors_.at(kBiasIndex)->data());
     CHECK_NULL_RETURN(ori_bias);
+    MS_CHECK_GT(output_channel, 0, RET_ERROR);
     memcpy(bias_data_, ori_bias, static_cast<size_t>(output_channel) * sizeof(int32_t));
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);

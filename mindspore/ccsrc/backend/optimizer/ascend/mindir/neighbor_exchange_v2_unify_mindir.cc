@@ -164,7 +164,7 @@ std::vector<std::vector<size_t>> CalAllToAllvOutputShape(const std::vector<size_
 std::vector<AnfNodePtr> CreateAllToAllvInput(const std::vector<std::vector<AnfNodePtr>> &split_outputs,
                                              const std::vector<int64_t> &send_rank_ids) {
   std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
-  std::vector<size_t> split_idx = {0, 2, 1, 3, 0, 3, 1, 2};
+  std::vector<size_t> split_idx = {0, 5, 3, 7, 1, 6, 2, 4};
   std::vector<bool> is_begin = {true, false, false, false, false, true, true, true};
   for (size_t idx = 0; idx < send_rank_ids.size(); ++idx) {
     if (send_rank_ids[idx] != kInvalidId) {
@@ -368,110 +368,81 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
   if (neighbor_exchange_v2->size() <= kNeighborExchangeV2InputIdx) {
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2->DebugString() << " input size "
                       << neighbor_exchange_v2->size() << ", should be " << kNeighborExchangeV2InputIdx
-                      << ". trace: " << trace::DumpSourceLines(neighbor_exchange_v2);
+                      << trace::DumpSourceLines(neighbor_exchange_v2);
   }
   std::vector<CNodePtr> split_nodes = {};
 
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
 
+  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);
+  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
+  if (SizeToLong(shape.size()) != kShapeSize) {  // only support NCHW now
+    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!"
+                      << trace::DumpSourceLines(neighbor_exchange_v2);
+  }
+
+  // splitv for 0, 4, 6, 2
   bool is_top = IsTop(send_rank_ids);
   bool is_bottom = IsBottom(send_rank_ids);
   bool is_left = (send_rank_ids[kRankIdSix] != kInvalidId);
   bool is_right = (send_rank_ids[kRankIdTwo] != kInvalidId);
+  std::vector<bool> splitvs_is_first = {true, false, true, false};  // is left or top
+  std::vector<bool> splitvs_is_exist = {is_top, is_bottom, is_left, is_right};
+  std::vector<size_t> splitvs_dim = {kHDim, kHDim, kWDim, kWDim};
+  for (size_t i = 0; i < splitvs_is_first.size(); ++i) {
+    int64_t num_split = 0;
+    CNodePtr split_v = nullptr;
+    if (splitvs_is_exist[i]) {
+      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+                                             neighbor_exchange_v2_input};
 
-  auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);
-  auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
-  if (SizeToLong(shape.size()) != kShapeSize) {  // only support NCHW now
-    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size()
-                      << ", only support NCHW input now! trace: " << trace::DumpSourceLines(neighbor_exchange_v2);
+      split_v = CreateSplitNode(graph, split_input, shape, splitvs_is_first[i], !splitvs_is_first[i], splitvs_dim[i],
+                                send_lens, dtype, &num_split, *this);
+    }
+    split_nodes.emplace_back(split_v);
+    split_num->push_back(num_split);
   }
 
-  // splitv for top & bottom
-  int64_t num_split_h = 0;
-  CNodePtr split_v_top_bottom = nullptr;
-  if (is_top || is_bottom) {
-    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
-                                           neighbor_exchange_v2_input};
-
-    split_v_top_bottom =
-      CreateSplitNode(graph, split_input, shape, is_top, is_bottom, kHDim, send_lens, dtype, &num_split_h, *this);
-  }
-  split_nodes.emplace_back(split_v_top_bottom);
-  split_num->push_back(num_split_h);
-
-  // splitv for left & right
-  int64_t num_split_w = 0;
-  CNodePtr split_v_left_right = nullptr;
-  if (is_left || is_right) {
-    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
-                                           neighbor_exchange_v2_input};
-    split_v_left_right =
-      CreateSplitNode(graph, split_input, shape, is_left, is_right, kWDim, send_lens, dtype, &num_split_w, *this);
-  }
-  split_nodes.emplace_back(split_v_left_right);
-  split_num->push_back(num_split_w);
-
-  // splitv for corner
-  if ((send_rank_ids[kRankIdOne] != kInvalidId) || (send_rank_ids[kRankIdSeven] != kInvalidId) ||
-      (send_rank_ids[kRankIdThree] != kInvalidId) || (send_rank_ids[kRankIdFive] != kInvalidId)) {
-    // top_bottom_split outputs
-    std::vector<AnfNodePtr> split_outputs_top_bottom;
-    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>((*split_num)[0]),
-                                   &split_outputs_top_bottom);
-    if (split_outputs_top_bottom.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString()
-                        << " should have at least one output, but got 0. trace: "
+  // splitv for 7, 1, 5, 3
+  std::vector<bool> corner_splitvs_is_first = {true, false, true, false};
+  std::vector<bool> corner_splitvs_is_exist = {send_rank_ids[7] != kInvalidId, send_rank_ids[1] != kInvalidId,
+                                               send_rank_ids[5] != kInvalidId, send_rank_ids[3] != kInvalidId};
+  std::vector<bool> corner_splitvs_is_input_top = {true, true, false, false};
+  std::vector<AnfNodePtr> split_outputs_top;
+  std::vector<AnfNodePtr> split_outputs_bottom;
+  if (split_nodes[0] != nullptr) {
+    CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>((*split_num)[0]), &split_outputs_top);
+    if (split_outputs_top.empty()) {
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString() << " should have at least one output, but got 0"
                         << trace::DumpSourceLines(split_nodes[0]);
     }
-
-    // for top corner
-    if ((send_rank_ids[kRankIdOne] != kInvalidId) || (send_rank_ids[kRankIdSeven] != kInvalidId)) {
-      auto shape_tmp(shape);
-      shape_tmp[kHDim] = send_lens[0];
-      bool is_first = (send_rank_ids[kRankIdSeven] != kInvalidId);
-      bool is_last = (send_rank_ids[kRankIdOne] != kInvalidId);
-
-      std::vector<AnfNodePtr> split_v_corner_top_input = {
-        NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
-      split_v_corner_top_input.insert(split_v_corner_top_input.end(), split_outputs_top_bottom.begin(),
-                                      split_outputs_top_bottom.begin() + 1);
-      int64_t num_split_top_corner = 0;
-      CNodePtr split_v_corner_top = CreateSplitNode(graph, split_v_corner_top_input, shape_tmp, is_first, is_last,
-                                                    kWDim, send_lens, dtype, &num_split_top_corner, *this);
-
-      split_nodes.emplace_back(split_v_corner_top);
-      split_num->push_back(num_split_top_corner);
-    } else {
-      split_nodes.emplace_back(nullptr);
-      split_num->push_back(0);
+  }
+  if (split_nodes[1] != nullptr) {
+    CreateMultipleOutputsOfAnfNode(graph, split_nodes[1], static_cast<size_t>((*split_num)[1]), &split_outputs_bottom);
+    if (split_outputs_bottom.empty()) {
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[1]->DebugString() << " should have at least one output, but got 0"
+                        << trace::DumpSourceLines(split_nodes[1]);
     }
+  }
+  for (size_t i = 0; i < corner_splitvs_is_first.size(); ++i) {
+    int64_t num_split = 0;
+    CNodePtr split_v = nullptr;
+    if (corner_splitvs_is_exist[i]) {
+      auto shape_tmp = shape;
+      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
+      if (corner_splitvs_is_input_top[i]) {
+        split_input.insert(split_input.end(), split_outputs_top.begin(), split_outputs_top.begin() + 1);
+        shape_tmp[kHDim] = send_lens[0];
+      } else {
+        split_input.insert(split_input.end(), split_outputs_bottom.end() - 1, split_outputs_bottom.end());
+        shape_tmp[kHDim] = send_lens[1];
+      }
 
-    // for bottom corner
-    if ((send_rank_ids[kRankIdThree] != kInvalidId) || (send_rank_ids[kRankIdFive] != kInvalidId)) {
-      auto shape_tmp(shape);
-      shape_tmp[kHDim] = send_lens[1];
-      bool is_first = (send_rank_ids[kRankIdFive] != kInvalidId);
-      bool is_last = (send_rank_ids[kRankIdThree] != kInvalidId);
-
-      std::vector<AnfNodePtr> split_v_corner_bottom_input = {
-        NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
-      split_v_corner_bottom_input.insert(split_v_corner_bottom_input.end(), split_outputs_top_bottom.end() - 1,
-                                         split_outputs_top_bottom.end());
-
-      int64_t num_split_bottom_corner = 0;
-      CNodePtr split_v_corner_bottom = CreateSplitNode(graph, split_v_corner_bottom_input, shape_tmp, is_first, is_last,
-                                                       kWDim, send_lens, dtype, &num_split_bottom_corner, *this);
-      split_nodes.emplace_back(split_v_corner_bottom);
-      split_num->push_back(num_split_bottom_corner);
-    } else {
-      split_nodes.emplace_back(nullptr);
-      split_num->push_back(0);
+      split_v = CreateSplitNode(graph, split_input, shape_tmp, corner_splitvs_is_first[i], !corner_splitvs_is_first[i],
+                                kWDim, send_lens, dtype, &num_split, *this);
     }
-  } else {
-    split_nodes.emplace_back(nullptr);
-    split_num->push_back(0);
-    split_nodes.emplace_back(nullptr);
-    split_num->push_back(0);
+    split_nodes.emplace_back(split_v);
+    split_num->push_back(num_split);
   }
 
   return split_nodes;
@@ -613,8 +584,8 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(all_to_all_output_num),
                                  &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString()
-                      << " should have at least one output, but got 0. trace: " << trace::DumpSourceLines(all_to_all_v);
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
+                      << trace::DumpSourceLines(all_to_all_v);
   }
 
   if (recv_rank_ids[kRankIdZero] == kInvalidId && recv_rank_ids[kRankIdFour] == kInvalidId) {
@@ -650,8 +621,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     std::vector<AnfNodePtr> concat_left_outputs;
     CreateMultipleOutputsOfAnfNode(graph, concat_left, 1, &concat_left_outputs);
     if (concat_left_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << concat_left->DebugString()
-                        << " should have at least one output, but got 0. trace: "
+      MS_LOG(EXCEPTION) << "The node " << concat_left->DebugString() << " should have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_left);
     }
     concat_input_all.insert(concat_input_all.end(), concat_left_outputs.begin(), concat_left_outputs.end());
@@ -663,8 +633,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
   std::vector<AnfNodePtr> concat_middle_outputs;
   CreateMultipleOutputsOfAnfNode(graph, concat_middle, 1, &concat_middle_outputs);
   if (concat_middle_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << concat_middle->DebugString()
-                      << " should have at least one output, but got 0. trace: "
+    MS_LOG(EXCEPTION) << "The node " << concat_middle->DebugString() << " should have at least one output, but got 0."
                       << trace::DumpSourceLines(concat_middle);
   }
   concat_input_all.insert(concat_input_all.end(), concat_middle_outputs.begin(), concat_middle_outputs.end());
@@ -677,8 +646,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     std::vector<AnfNodePtr> concat_right_outputs;
     CreateMultipleOutputsOfAnfNode(graph, concat_right, 1, &concat_right_outputs);
     if (concat_right_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << concat_right->DebugString()
-                        << " should have at least one output, but got 0. trace: "
+      MS_LOG(EXCEPTION) << "The node " << concat_right->DebugString() << " should have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_right);
     }
     concat_input_all.insert(concat_input_all.end(), concat_right_outputs.begin(), concat_right_outputs.end());
@@ -707,15 +675,15 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   if (neighbor_exchange_v2_grad->size() <= kNeighborExchangeV2InputIdx) {
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2_grad->DebugString() << " input size "
                       << neighbor_exchange_v2_grad->size() << ", should be " << kNeighborExchangeV2InputIdx
-                      << ". trace: " << trace::DumpSourceLines(neighbor_exchange_v2_grad);
+                      << trace::DumpSourceLines(neighbor_exchange_v2_grad);
   }
 
   auto neighbor_exchange_v2_grad_input = neighbor_exchange_v2_grad->input(kNeighborExchangeV2InputIdx);
   auto dtype = AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_grad_input, 0);
   auto shape = AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_grad_input, 0);
   if (SizeToLong(shape.size()) != kShapeSize) {
-    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size()
-                      << ", only support NCHW input now! trace: " << trace::DumpSourceLines(neighbor_exchange_v2_grad);
+    MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!"
+                      << trace::DumpSourceLines(neighbor_exchange_v2_grad);
   }
 
   std::vector<CNodePtr> split_nodes = {};
@@ -741,8 +709,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
     CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(num_split_h), &split_outputs_top_bottom);
     if (split_outputs_top_bottom.empty()) {
       MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString()
-                        << " should have at least one output, but got 0. trace: "
-                        << trace::DumpSourceLines(split_nodes[0]);
+                        << " should have at least one output, but got 0." << trace::DumpSourceLines(split_nodes[0]);
     }
     size_split_h = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(split_nodes[0], kAttrSizeSplits);
   } else {
@@ -842,8 +809,8 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(all_to_all_output_num),
                                  &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString()
-                      << " should have at least one output, but got 0. trace: " << trace::DumpSourceLines(all_to_all_v);
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
+                      << trace::DumpSourceLines(all_to_all_v);
   }
   // create pad nodes
   // slice begin & size
@@ -887,8 +854,8 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
     std::vector<AnfNodePtr> pad_outputs;
     CreateMultipleOutputsOfAnfNode(graph, pad, 1, &pad_outputs);
     if (pad_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << pad->DebugString()
-                        << " should have at least one output, but got 0. trace: " << trace::DumpSourceLines(pad);
+      MS_LOG(EXCEPTION) << "The node " << pad->DebugString() << " should have at least one output, but got 0."
+                        << trace::DumpSourceLines(pad);
     }
     addn_inputs.insert(addn_inputs.end(), pad_outputs.begin(), pad_outputs.end());
     ++pad_num;

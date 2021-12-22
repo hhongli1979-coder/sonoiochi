@@ -150,6 +150,31 @@ void DeConvolutionFp16CPUKernel::FreeRunBuf() {
   return;
 }
 
+static int DeConvPreFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  auto deconv = reinterpret_cast<DeConvolutionFp16CPUKernel *>(cdata);
+  auto error_code = deconv->DoDeconvPre(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DoDeconvPre error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int DeConvolutionFp16CPUKernel::DoDeconvPre(int task_id) {
+  int plan_stride = UP_DIV(matmul_param_->row_16_ / C16NUM, thread_count_) * C16NUM;
+  int cur_plan_rest = input_plane_ - task_id * plan_stride;
+  int plan = MSMIN(plan_stride, cur_plan_rest);
+  if (plan <= 0) {
+    return RET_OK;
+  }
+
+  float16_t *src_in = batch_input_ + task_id * plan_stride * conv_param_->input_channel_;
+  float16_t *pack_in = pack_input_ + task_id * plan_stride * conv_param_->input_channel_;
+
+  RowMajor2Col16MajorFp16Opt(src_in, pack_in, plan, conv_param_->input_channel_);
+  return RET_OK;
+}
+
 static int DeConvFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconv = reinterpret_cast<DeConvolutionFp16CPUKernel *>(cdata);
   auto error_code = deconv->DoDeconv(task_id);
@@ -241,7 +266,12 @@ int DeConvolutionFp16CPUKernel::Run() {
     batch_input_ = input_ptr + batch_index * conv_param_->input_channel_ * input_plane_;
     batch_output_ = output_ptr + batch_index * conv_param_->output_channel_ * output_plane_;
 
-    RowMajor2Col16MajorFp16Opt(batch_input_, pack_input_, input_plane_, conv_param_->input_channel_);
+    error_code = ParallelLaunch(this->ms_context_, DeConvPreFp16Run, this, thread_count_);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "deconv fp16 pre run error! error_code[" << error_code << "]";
+      FreeRunBuf();
+      return error_code;
+    }
 
     error_code = ParallelLaunch(this->ms_context_, DeConvFp16Run, this, thread_count_);
     if (error_code != RET_OK) {
@@ -249,6 +279,9 @@ int DeConvolutionFp16CPUKernel::Run() {
       FreeRunBuf();
       return error_code;
     }
+
+    PackNC8HW8ToNHWCFp16(pack_output_, batch_output_, 1, conv_param_->output_w_ * conv_param_->output_h_,
+                         conv_param_->output_channel_);
   }
 
   FreeRunBuf();
@@ -266,6 +299,10 @@ kernel::InnerKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   if (conv_param->group_ == 1) {
     if ((conv_param->stride_h_ != 1 || conv_param->stride_w_ != 1) &&
+#ifndef ENABLE_ARM32
+        (conv_param->kernel_h_ / conv_param->stride_h_ > C2NUM ||
+         conv_param->kernel_w_ / conv_param->stride_w_ > C2NUM) &&
+#endif
         (conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1)) {
       kernel = new (std::nothrow) kernel::DeConvWinogradFp16CPUKernel(op_parameter, inputs, outputs,
                                                                       static_cast<const lite::InnerContext *>(ctx));

@@ -160,9 +160,9 @@ int ConvertTensorToNCOrNH(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
     if (!input_node->has_default()) {
       return lite::RET_OK;
     }
-    status = lite::FetchDataFromParameterNode(cnode, index, fmk_type, train_flag, &data_info);
+    status = lite::FetchDataFromParameterNode(cnode, index, fmk_type, train_flag, &data_info, true);
   } else {
-    status = lite::FetchDataFromValueNode(cnode, index, fmk_type, train_flag, &data_info);
+    status = lite::FetchDataFromValueNode(cnode, index, fmk_type, train_flag, &data_info, true);
   }
   if (status != lite::RET_OK) {
     return lite::RET_ERROR;
@@ -409,6 +409,33 @@ STATUS DecreaseTransposeAlgo::InsertPostTransNode(const FuncGraphPtr &func_graph
   return lite::RET_OK;
 }
 
+STATUS DecreaseTransposeAlgo::HandleGraphSingleNode(const FuncGraphPtr &func_graph, const TransTypePair &trans_info,
+                                                    const CNodePtr &cnode) {
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto status = ConvertTensorToNCOrNH(func_graph, cnode, i, fmk_type_, train_flag_, trans_info.post_);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "ConvertTensorToNCOrNH failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  auto status = transpose_strategy_.ChangeOpAxis(func_graph, cnode, trans_info.post_);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "change op attr failed.";
+    return lite::RET_ERROR;
+  }
+  status = ModifyCNodeFormat(cnode, trans_info.post_);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "ModifyCNodeFormat failed.";
+    return lite::RET_ERROR;
+  }
+  status = node_infer_shape_.InferShape(cnode);
+  if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
+    MS_LOG(ERROR) << "infer shape failed.";
+    return lite::RET_ERROR;
+  }
+  return RET_OK;
+}
+
 STATUS DecreaseTransposeAlgo::HandleGraphMultiNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                    std::set<CNodePtr> *visit_transposes) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr && visit_transposes != nullptr);
@@ -452,27 +479,10 @@ STATUS DecreaseTransposeAlgo::HandleGraphMultiNode(const FuncGraphPtr &func_grap
     if (IsSpecialType(middle_cnode)) {
       continue;
     }
-    for (size_t i = 1; i < middle_cnode->size(); ++i) {
-      status = ConvertTensorToNCOrNH(func_graph, middle_cnode, i, fmk_type_, train_flag_, trans_info.post_);
-      if (status != lite::RET_OK) {
-        MS_LOG(ERROR) << "ConvertTensorToNCOrNH failed.";
-        return lite::RET_ERROR;
-      }
-    }
-    status = transpose_strategy_.ChangeOpAxis(func_graph, middle_cnode, trans_info.post_);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "change op attr failed.";
-      return lite::RET_ERROR;
-    }
-    status = ModifyCNodeFormat(middle_cnode, trans_info.post_);
-    if (status != lite::RET_OK) {
-      MS_LOG(ERROR) << "ModifyCNodeFormat failed.";
-      return lite::RET_ERROR;
-    }
-    status = node_infer_shape_.InferShape(middle_cnode);
-    if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
-      MS_LOG(ERROR) << "infer shape failed.";
-      return lite::RET_ERROR;
+    status = HandleGraphSingleNode(func_graph, trans_info, middle_cnode);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Decrease transpose for op failed.";
+      return status;
     }
   }
   return lite::RET_OK;
@@ -496,36 +506,34 @@ int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGra
       MS_LOG(ERROR) << "Get index failed: " << e.what();
       return lite::RET_ERROR;
     }
-    param_node->set_abstract(GetCNodeInputAbstract(cnode, index)->Clone());
+    auto abstract = GetCNodeInputAbstract(cnode, index);
+    MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "abstract is a nullptr.");
+    param_node->set_abstract(abstract->Clone());
     if (utils::isa<CNodePtr>(cnode->input(index))) {
       ShapeVector shape_vec = {-1};
-      auto out_cnode = cnode->input(index)->cast<CNodePtr>();
-      MS_ASSERT(out_cnode != nullptr);
-      MS_ASSERT(trans_cnode != nullptr);
-      auto out_prim = GetValueNode<PrimitivePtr>(out_cnode->input(0));
-      MS_CHECK_TRUE_MSG(out_prim != nullptr, lite::RET_ERROR, "GetValueNode failed");
-      if (out_prim->GetAttr(kInferDone) == nullptr || !GetValue<bool>(out_prim->GetAttr(kInferDone))) {
-        param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vec));
+      bool has_inferred{false};
+      auto ret = DetermineCertainVarInputHasInferred(cnode, index, &has_inferred);
+      MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "determine infer flag failed.");
+      if (!has_inferred) {
+        auto abstract_shape = std::make_shared<abstract::Shape>(shape_vec);
+        MS_CHECK_TRUE_MSG(abstract_shape != nullptr, RET_ERROR, "create shape failed.");
+        param_node->abstract()->set_shape(abstract_shape);
       }
-    } else {
+    }
+    if (utils::isa<Parameter>(cnode->input(index))) {
+      param_node->set_default_param(cnode->input(index)->cast<ParameterPtr>()->default_param());
+    }
+    if (utils::isa<ValueNode>(cnode->input(index))) {
       lite::DataInfo data_info;
-      if (utils::isa<ParameterPtr>(cnode->input(index))) {
-        if (cnode->input(index)->cast<ParameterPtr>()->has_default()) {
-          param_node->set_default_param(cnode->input(index)->cast<ParameterPtr>()->default_param());
-        }
-        continue;
-      }
-      auto status = lite::FetchDataFromValueNode(cnode, index, fmk_type_, train_flag_, &data_info);
+      auto status = lite::FetchDataFromValueNode(cnode, index, fmk_type_, train_flag_, &data_info, true);
       if (status != lite::RET_OK) {
         continue;
       }
       ShapeVector shape_vec(data_info.shape_.begin(), data_info.shape_.end());
-      if (data_info.data_.empty()) {
-        param_node->set_default_param(std::make_shared<tensor::Tensor>((TypeId)data_info.data_type_, shape_vec));
-      } else {
-        param_node->set_default_param(std::make_shared<tensor::Tensor>((TypeId)data_info.data_type_, shape_vec,
-                                                                       data_info.data_.data(), data_info.data_.size()));
-      }
+      auto tensor_info = lite::CreateTensorInfo(data_info.data_.data(), data_info.data_.size(), shape_vec,
+                                                static_cast<TypeId>(data_info.data_type_));
+      MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_ERROR, "create a tensor failed.");
+      param_node->set_default_param(tensor_info);
     }
   }
   return lite::RET_OK;

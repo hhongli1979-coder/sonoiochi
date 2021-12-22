@@ -61,6 +61,9 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetContext() override;
   void CreateContext() override;
   const void *context() const override { return rt_context_; }
+  DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &graph, const AnfNodePtr &node) override;
+  void GetShadowBackendNodeMap(const session::KernelGraph &graph,
+                               std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) override;
 #ifndef ENABLE_SECURITY
   void PreInit() override;
 #endif
@@ -73,6 +76,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void *GetModelStream(uint32_t graph_id) const override;
   // add for MindRT
   void ReleaseDeviceRes() override;
+  uint64_t GetMsUsedHbmSize() const;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -97,7 +101,6 @@ class AscendKernelRuntime : public KernelRuntime {
 #ifndef ENABLE_SECURITY
   void DistributeDebugTask(const session::KernelGraph &graph, const NotNull<std::function<void *()>> &model_handle);
   void LaunchDataDump(GraphId graph_id);
-  void ReportProfilingData();
 #endif
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
   static std::string GetDumpPath();
