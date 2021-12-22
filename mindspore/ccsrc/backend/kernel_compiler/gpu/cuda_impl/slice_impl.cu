@@ -100,9 +100,8 @@ __global__ void Slice6D(const size_t s1, const size_t s2, const size_t s3, const
     size_t q = pos / l6 % l5;
     size_t r = pos % l6;
 
-    size_t offset =
-      (i + s1) * (d2 * d3 * d4 * d5 * d6) + (j + s2) * (d3 * d4 * d5 * d6) + (k + s3) * (d4 * d5 * d6) + (o + s4) *
-      (d5 * d6) + (q + s5) * d6 + (r + s6);
+    size_t offset = (i + s1) * (d2 * d3 * d4 * d5 * d6) + (j + s2) * (d3 * d4 * d5 * d6) + (k + s3) * (d4 * d5 * d6) +
+                    (o + s4) * (d5 * d6) + (q + s5) * d6 + (r + s6);
     output[pos] = input[offset];
   }
 }
@@ -123,18 +122,17 @@ __global__ void Slice7D(const size_t s1, const size_t s2, const size_t s3, const
     size_t r = pos / l7 % l6;
     size_t s = pos % l7;
 
-    size_t offset =
-      (i + s1) * (d2 * d3 * d4 * d5 * d6 * d7) + (j + s2) * (d3 * d4 * d5 * d6 * d7) + (k + s3) * (d4 * d5 * d6 * d7)+
-      (o + s4) * (d5 * d6 * d7) + (q + s5) * (d6 * d7) + (r + s6) * d7 + (s + s7);
+    size_t offset = (i + s1) * (d2 * d3 * d4 * d5 * d6 * d7) + (j + s2) * (d3 * d4 * d5 * d6 * d7) +
+                    (k + s3) * (d4 * d5 * d6 * d7) + (o + s4) * (d5 * d6 * d7) + (q + s5) * (d6 * d7) + (r + s6) * d7 +
+                    (s + s7);
     output[pos] = input[offset];
   }
 }
 
 template <typename T>
-__global__ void Slice4DGrad(const size_t s1, const size_t s2, const size_t s3, const size_t s4,
-                        const size_t l1, const size_t l2, const size_t l3, const size_t l4,
-                        const size_t d1, const size_t d2, const size_t d3, const size_t d4,
-                        const T *dy, T *dx) {
+__global__ void Slice4DGrad(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                            const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                            const size_t d3, const size_t d4, const T *dy, T *dx) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (l1 * l2 * l3 * l4); pos += blockDim.x * gridDim.x) {
     size_t i = pos / (l2 * l3 * l4) % l1;
     size_t j = pos / (l3 * l4) % l2;
@@ -191,25 +189,23 @@ void Slice6DKernel(const size_t s1, const size_t s2, const size_t s3, const size
                    const size_t l1, const size_t l2, const size_t l3, const size_t l4, const size_t l5, const size_t l6,
                    const size_t d1, const size_t d2, const size_t d3, const size_t d4, const size_t d5, const size_t d6,
                    const T *input, T *output, cudaStream_t stream) {
-  Slice6D<<<GET_BLOCKS(l1 * l2 * l3 * l4 * l5 * l6), GET_THREADS, 0, stream>>>(s1, s2, s3, s4, s5, s6, l1, l2, l3, l4,
-                                                                               l5, l6, d1, d2, d3, d4, d5, d6, input,
-                                                                               output);
+  Slice6D<<<GET_BLOCKS(l1 * l2 * l3 * l4 * l5 * l6), GET_THREADS, 0, stream>>>(
+    s1, s2, s3, s4, s5, s6, l1, l2, l3, l4, l5, l6, d1, d2, d3, d4, d5, d6, input, output);
 }
 template <typename T>
 void Slice7DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5, const size_t s6,
                    const size_t s7, const size_t l1, const size_t l2, const size_t l3, const size_t l4, const size_t l5,
                    const size_t l6, const size_t l7, const size_t d1, const size_t d2, const size_t d3, const size_t d4,
                    const size_t d5, const size_t d6, const size_t d7, const T *input, T *output, cudaStream_t stream) {
-  Slice7D<<<GET_BLOCKS(l1 * l2 * l3 * l4 * l5 * l6 * l7), GET_THREADS, 0, stream>>>(s1, s2, s3, s4, s5, s6, s7, l1, l2,
-                                                                                    l3, l4, l5, l6, l7, d1, d2, d3, d4,
-                                                                                    d5, d6, d7, input, output);
+  Slice7D<<<GET_BLOCKS(l1 * l2 * l3 * l4 * l5 * l6 * l7), GET_THREADS, 0, stream>>>(
+    s1, s2, s3, s4, s5, s6, s7, l1, l2, l3, l4, l5, l6, l7, d1, d2, d3, d4, d5, d6, d7, input, output);
 }
 template <typename T>
 void CalSlice4DGrad(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
-                   const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
-                   const size_t d3, const size_t d4, const T *dy, T *dx, cudaStream_t stream) {
+                    const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                    const size_t d3, const size_t d4, const T *dy, T *dx, cudaStream_t stream) {
   Slice4DGrad<<<GET_BLOCKS(l1 * l2 * l3 * l4), GET_THREADS, 0, stream>>>(s1, s2, s3, s4, l1, l2, l3, l4, d1, d2, d3, d4,
-                                                                     dy, dx);
+                                                                         dy, dx);
 }
 
 template <typename T>
@@ -297,7 +293,8 @@ template void Slice1DKernel(const size_t s1, const size_t l1, const size_t d1, c
                             cudaStream_t stream);
 template void Slice1DKernel(const size_t s1, const size_t l1, const size_t d1, const int *input, int *output,
                             cudaStream_t stream);
-template void Slice1DKernel(const size_t s1, const size_t l1, const size_t d1, const short *input, short *output,  // NOLINT
+template void Slice1DKernel(const size_t s1, const size_t l1, const size_t d1, const int16_t *input,
+                            int16_t *output,  // NOLINT
                             cudaStream_t stream);
 template void Slice1DKernel(const size_t s1, const size_t l1, const size_t d1, const unsigned char *input,
                             unsigned char *output, cudaStream_t stream);
@@ -315,7 +312,7 @@ template void Slice2DKernel(const size_t s1, const size_t s2, const size_t l1, c
 template void Slice2DKernel(const size_t s1, const size_t s2, const size_t l1, const size_t l2, const size_t d1,
                             const size_t d2, const int *input, int *output, cudaStream_t stream);
 template void Slice2DKernel(const size_t s1, const size_t s2, const size_t l1, const size_t l2, const size_t d1,
-                            const size_t d2, const short *input, short *output, cudaStream_t stream);  // NOLINT
+                            const size_t d2, const int16_t *input, int16_t *output, cudaStream_t stream);  // NOLINT
 template void Slice2DKernel(const size_t s1, const size_t s2, const size_t l1, const size_t l2, const size_t d1,
                             const size_t d2, const unsigned char *input, unsigned char *output, cudaStream_t stream);
 template void Slice2DKernel(const size_t s1, const size_t s2, const size_t l1, const size_t l2, const size_t d1,
@@ -336,8 +333,9 @@ template void Slice3DKernel(const size_t s1, const size_t s2, const size_t s3, c
                             const size_t l3, const size_t d1, const size_t d2, const size_t d3, const int *input,
                             int *output, cudaStream_t stream);
 template void Slice3DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t l1, const size_t l2,
-                            const size_t l3, const size_t d1, const size_t d2, const size_t d3, const short *input,  // NOLINT
-                            short *output, cudaStream_t stream);  // NOLINT
+                            const size_t l3, const size_t d1, const size_t d2, const size_t d3,
+                            const int16_t *input,                   // NOLINT
+                            int16_t *output, cudaStream_t stream);  // NOLINT
 template void Slice3DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t l1, const size_t l2,
                             const size_t l3, const size_t d1, const size_t d2, const size_t d3,
                             const unsigned char *input, unsigned char *output, cudaStream_t stream);
@@ -362,7 +360,7 @@ template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, c
                             const size_t d3, const size_t d4, const int *input, int *output, cudaStream_t stream);
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
-                            const size_t d3, const size_t d4, const short *input, short *output,  // NOLINT
+                            const size_t d3, const size_t d4, const int16_t *input, int16_t *output,  // NOLINT
                             cudaStream_t stream);
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
@@ -399,7 +397,7 @@ template void Slice5DKernel(const size_t s1, const size_t s2, const size_t s3, c
 template void Slice5DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5,
                             const size_t l1, const size_t l2, const size_t l3, const size_t l4, const size_t l5,
                             const size_t d1, const size_t d2, const size_t d3, const size_t d4, const size_t d5,
-                            const short *input, short *output, cudaStream_t stream);  // NOLINT
+                            const int16_t *input, int16_t *output, cudaStream_t stream);  // NOLINT
 template void Slice5DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5,
                             const size_t l1, const size_t l2, const size_t l3, const size_t l4, const size_t l5,
                             const size_t d1, const size_t d2, const size_t d3, const size_t d4, const size_t d5,
@@ -437,7 +435,8 @@ template void Slice6DKernel(const size_t s1, const size_t s2, const size_t s3, c
 template void Slice6DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5,
                             const size_t s6, const size_t l1, const size_t l2, const size_t l3, const size_t l4,
                             const size_t l5, const size_t l6, const size_t d1, const size_t d2, const size_t d3,
-                            const size_t d4, const size_t d5, const size_t d6, const short *input, short *output,  // NOLINT
+                            const size_t d4, const size_t d5, const size_t d6, const int16_t *input,
+                            int16_t *output,       // NOLINT
                             cudaStream_t stream);  // NOLINT
 template void Slice6DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5,
                             const size_t s6, const size_t l1, const size_t l2, const size_t l3, const size_t l4,
@@ -479,7 +478,7 @@ template void Slice7DKernel(const size_t s1, const size_t s2, const size_t s3, c
                             const size_t s6, const size_t s7, const size_t l1, const size_t l2, const size_t l3,
                             const size_t l4, const size_t l5, const size_t l6, const size_t l7, const size_t d1,
                             const size_t d2, const size_t d3, const size_t d4, const size_t d5, const size_t d6,
-                            const size_t d7, const short *input, short *output, cudaStream_t stream);  // NOLINT
+                            const size_t d7, const int16_t *input, int16_t *output, cudaStream_t stream);  // NOLINT
 template void Slice7DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t s5,
                             const size_t s6, const size_t s7, const size_t l1, const size_t l2, const size_t l3,
                             const size_t l4, const size_t l5, const size_t l6, const size_t l7, const size_t d1,
@@ -504,11 +503,12 @@ template void CalSlice4DGrad<half>(const size_t s1, const size_t s2, const size_
 template void CalSlice4DGrad<int>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                                   const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                                   const size_t d3, const size_t d4, const int *dy, int *dx, cudaStream_t stream);
-template void CalSlice4DGrad<short>(const size_t s1, const size_t s2, const size_t s3, const size_t s4,  // NOLINT
-                                    const size_t l1,
-                                    const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
-                                    const size_t d3, const size_t d4, const short *dy, short *dx,  // NOLINT
-                                    cudaStream_t stream);
+template void CalSlice4DGrad<int16_t>(const size_t s1, const size_t s2, const size_t s3, const size_t s4,  // NOLINT
+                                      const size_t l1, const size_t l2, const size_t l3, const size_t l4,
+                                      const size_t d1, const size_t d2, const size_t d3, const size_t d4,
+                                      const int16_t *dy,
+                                      int16_t *dx,  // NOLINT
+                                      cudaStream_t stream);
 template void CalSlice4DGrad<unsigned char>(const size_t s1, const size_t s2, const size_t s3, const size_t s4,
                                             const size_t l1, const size_t l2, const size_t l3, const size_t l4,
                                             const size_t d1, const size_t d2, const size_t d3, const size_t d4,
@@ -525,8 +525,8 @@ template void FillDeviceArray<bool>(const size_t input_size, bool *addr, const f
 template void FillDeviceArray<int64_t>(const size_t input_size, int64_t *addr, const float value,
                                        cudaStream_t cuda_stream);
 template void FillDeviceArray<int>(const size_t input_size, int *addr, const float value, cudaStream_t cuda_stream);
-template void FillDeviceArray<short>(const size_t input_size, short *addr, const float value,  // NOLINT
-                                     cudaStream_t cuda_stream);
+template void FillDeviceArray<int16_t>(const size_t input_size, int16_t *addr, const float value,  // NOLINT
+                                       cudaStream_t cuda_stream);
 template void FillDeviceArray<int8_t>(const size_t input_size, int8_t *addr, const float value,
                                       cudaStream_t cuda_stream);
 template void FillDeviceArray<uint64_t>(const size_t input_size, uint64_t *addr, const float value,
@@ -562,7 +562,7 @@ template void StridedSlice(const std::vector<size_t> &input_shape, const std::ve
                            const int *input, int *output, cudaStream_t cuda_stream);
 template void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
                            const std::vector<int64_t> &strides, const std::vector<size_t> &output_shape,
-                           const short *input, short *output, cudaStream_t cuda_stream);  // NOLINT
+                           const int16_t *input, int16_t *output, cudaStream_t cuda_stream);  // NOLINT
 template void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
                            const std::vector<int64_t> &strides, const std::vector<size_t> &output_shape,
                            const int8_t *input, int8_t *output, cudaStream_t cuda_stream);
@@ -599,8 +599,8 @@ template void StridedSliceGrad(const std::vector<size_t> &dy_shape, const std::v
                                int *dx, cudaStream_t cuda_stream);
 template void StridedSliceGrad(const std::vector<size_t> &dy_shape, const std::vector<int64_t> &begin,
                                const std::vector<int64_t> &strides, const std::vector<size_t> &dx_shape,
-                               const short *dy,                       // NOLINT
-                               short *dx, cudaStream_t cuda_stream);  // NOLINT
+                               const int16_t *dy,                       // NOLINT
+                               int16_t *dx, cudaStream_t cuda_stream);  // NOLINT
 template void StridedSliceGrad(const std::vector<size_t> &dy_shape, const std::vector<int64_t> &begin,
                                const std::vector<int64_t> &strides, const std::vector<size_t> &dx_shape,
                                const int8_t *dy, int8_t *dx, cudaStream_t cuda_stream);
