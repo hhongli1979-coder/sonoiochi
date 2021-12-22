@@ -47,23 +47,38 @@
 #define MS_INT32X4 int32x4_t
 #define MS_UINT32X4 uint32x4_t
 #define MS_LDQ_F32 vld1q_f32
+#define MS_LD128_F32 vld1q_f32
 #define MS_LDQ_EPI32 vld1q_s32
+#define MS_LD128_EPI32 vld1q_s32
 #define MS_ADDQ_F32 vaddq_f32
+#define MS_ADD128_F32 vaddq_f32
 #define MS_ADDQ_EPI32 vaddq_s32
+#define MS_ADD128_EPI32 vaddq_s32
 #define MS_MOVQ_F32 vmovq_n_f32
+#define MS_MOV128_F32 vmovq_n_f32
 #define MS_MOVQ_EPI32 vmovq_n_s32
+#define MS_MOV128_EPI32 vmovq_n_s32
 #define MS_SUBQ_F32 vsubq_f32
 #define MS_MLAQ_F32(src1, src2, src3) vmlaq_f32(src1, src2, src3)
 #define MS_STQ_F32 vst1q_f32
+#define MS_ST128_F32 vst1q_f32
 #define MS_STQ_EPI32 vst1q_s32
+#define MS_ST128_EPI32 vst1q_s32
 #define MS_MAXQ_F32 vmaxq_f32
 #define MS_MAXQ_EPI32 vmaxq_s32
+#define MS_MAX128_F32 vmaxq_f32
+#define MS_MAX128_EPI32 vmaxq_s32
 #define MS_MINQ_F32 vminq_f32
 #define MS_MINQ_EPI32 vminq_s32
 #define MS_MULQ_F32(src1, src2) vmulq_f32(src1, src2)
 #define MS_MULQ_EPI32(src1, src2) vmulq_s32(src1, src2)
+#define MS_MIN128_F32 vminq_f32
+#define MS_MIN128_EPI32 vminq_s32
+#define MS_MUL128_F32(src1, src2) vmulq_f32(src1, src2)
+#define MS_MUL128_EPI32(src1, src2) vmulq_s32(src1, src2)
 #ifdef ENABLE_ARM64
 #define MS_DIVQ_F32(src1, src2) vdivq_f32(src1, src2)
+#define MS_DIV128_F32(src1, src2) vdivq_f32(src1, src2)
 #else
 static inline float32x4_t vrecp(float32x4_t v) {
   float32x4_t r = vrecpeq_f32(v);
@@ -72,6 +87,7 @@ static inline float32x4_t vrecp(float32x4_t v) {
   return r;
 }
 #define MS_DIVQ_F32(src1, src2) vmulq_f32(src1, vrecp(src2))
+#define MS_DIV128_F32(src1, src2) vmulq_f32(src1, vrecp(src2))
 #endif
 #define MS_MULQ_N_F32(src1, src2) vmulq_n_f32(src1, src2)
 #define MS_MULQ_N_EPI32(src1, src2) vmulq_n_s32(src1, src2)
@@ -125,22 +141,37 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_FLOAT32X4 __m128
 #define MS_INT32X4 __m128i
 #define MS_LDQ_F32 _mm_loadu_ps
+#define MS_LD128_F32 _mm_loadu_ps
 #define MS_LDQ_EPI32(src) _mm_loadu_si128((__m128i const *)(src))
+#define MS_LD128_EPI32(src) _mm_loadu_si128((__m128i const *)(src))
 #define MS_ADDQ_F32 _mm_add_ps
+#define MS_ADD128_F32 _mm_add_ps
 #define MS_ADDQ_EPI32 _mm_add_epi32
+#define MS_ADD128_EPI32 _mm_add_epi32
 #define MS_MOVQ_F32 _mm_set1_ps
+#define MS_MOV128_F32 _mm_set1_ps
 #define MS_MOVQ_EPI32 _mm_set1_epi32
+#define MS_MOV128_EPI32 _mm_set1_epi32
 #define MS_MLAQ_F32(src1, src2, src3) _mm_add_ps(src1, _mm_mul_ps(src2, src3))
 #define MS_STQ_F32 _mm_storeu_ps
+#define MS_ST128_F32 _mm_storeu_ps
 #define MS_STQ_EPI32(src1, src2) _mm_storeu_si128((__m128i *)(src1), src2)
+#define MS_ST128_EPI32(src1, src2) _mm_storeu_si128((__m128i *)(src1), src2)
 #define MS_SUBQ_F32 _mm_sub_ps
 #define MS_MAXQ_F32 _mm_max_ps
 #define MS_MAXQ_EPI32 _mm_max_epi32
+#define MS_MAX128_F32 _mm_max_ps
+#define MS_MAX128_EPI32 _mm_max_epi32
 #define MS_MINQ_F32 _mm_min_ps
 #define MS_MINQ_EPI32 _mm_min_epi32
 #define MS_MULQ_F32(src1, src2) _mm_mul_ps(src1, src2)
 #define MS_MULQ_EPI32(src1, src2) _mm_mul_epi32(src1, src2)
+#define MS_MIN128_F32 _mm_min_ps
+#define MS_MIN128_EPI32 _mm_min_epi32
+#define MS_MUL128_F32(src1, src2) _mm_mul_ps(src1, src2)
+#define MS_MUL128_EPI32(src1, src2) _mm_mul_epi32(src1, src2)
 #define MS_DIVQ_F32(src1, src2) _mm_div_ps(src1, src2)
+#define MS_DIV128_F32(src1, src2) _mm_div_ps(src1, src2)
 #define MS_MULQ_N_F32(src1, src2) _mm_mul_ps(src1, _mm_set1_ps(src2))
 #define MS_MULQ_N_EPI32(src1, src2) _mm_mul_epi32(src1, _mm_set1_epi32(src2))
 #define MS_DIVQ_N_F32(src1, src2) _mm_div_ps(src1, _mm_set1_ps(src2))
@@ -305,5 +336,74 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
   return MS_MIN256_F32(MS_MAX256_F32(MS_DIV256_F32(a, b), neg), pos);
 }
 #endif
+
+#ifdef ENABLE_AVX
+#define MS_DIV256_EPI32(src1, src2) _mm256_div_epi32(src1, src2)
+#endif
+
+#ifdef ENABLE_SSE
+#define MS_DIV128_EPI32(src1, src2) _mm_cvttps_epi32(MS_DIV128_F32(_mm_cvtepi32_ps(src1), _mm_cvtepi32_ps(src2)))
+#endif
+
+#ifdef ENABLE_ARM
+static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
+  int32x4_t result;
+  result[0] = src1[0] / src2[0];
+  result[1] = src1[1] / src2[1];
+  result[2] = src1[2] / src2[2];
+  result[3] = src1[3] / src2[3];
+  return result;
+}
+#endif
+
+// Scaler
+#define MS_FLOAT32X1 float
+#define MS_INT32X1 int
+#define MS_MOV32_F32(value) value
+#define MS_MOV32_EPI32(value) value
+#define MS_LD32_F32(address) *address
+#define MS_LD32_EPI32(address) *address
+#define MS_ST32_F32(address, value) *address = (value)
+#define MS_ST32_EPI32(address, value) *address = (value)
+#define MS_ADD32_F32(value1, value2) ((value1) + (value2))
+#define MS_ADD32_EPI32(value1, value2) ((value1) + (value2))
+#define MS_DIV32_F32(value1, value2) ((value1) / (value2))
+#define MS_DIV32_EPI32(value1, value2) ((value1) / (value2))
+#define MS_MIN32_F32(value1, value2) ((value1) < (value2) ? (value1) : (value2))
+#define MS_MIN32_EPI32(value1, value2) ((value1) < (value2) ? (value1) : (value2))
+#define MS_MAX32_F32(value1, value2) ((value1) > (value2) ? (value1) : (value2))
+#define MS_MAX32_EPI32(value1, value2) ((value1) > (value2) ? (value1) : (value2))
+
+// define (float/int) data
+#define MS_FLOAT_32xN(byte_num) MS_FLOAT32##X##byte_num
+#define MS_INT_32xN(byte_num) MS_INT32##X##byte_num
+
+// move (float/int) data
+#define MS_MOVN_F32(byte_num, ...) MS_MOV##byte_num##_F32(__VA_ARGS__)
+#define MS_MOVN_EPI32(byte_num, ...) MS_MOV##byte_num##_EPI32(__VA_ARGS__)
+
+// load (float/int) data
+#define MS_LD_F32(bit_num, ...) MS_LD##bit_num##_F32(__VA_ARGS__)
+#define MS_LD_EPI32(bit_num, ...) MS_LD##bit_num##_EPI32(__VA_ARGS__)
+
+// stored (float/int) data
+#define MS_ST_F32(bit_num, ...) MS_ST##bit_num##_F32(__VA_ARGS__)
+#define MS_ST_EPI32(bit_num, ...) MS_ST##bit_num##_EPI32(__VA_ARGS__)
+
+// add (float/int) op
+#define MS_ADD_F32(bit_num, ...) MS_ADD##bit_num##_F32(__VA_ARGS__)
+#define MS_ADD_EPI32(bit_num, ...) MS_ADD##bit_num##_EPI32(__VA_ARGS__)
+
+// div (float/int) op
+#define MS_DIV_F32(bit_num, ...) MS_DIV##bit_num##_F32(__VA_ARGS__)
+#define MS_DIV_EPI32(bit_num, ...) MS_DIV##bit_num##_EPI32(__VA_ARGS__)
+
+// min (float/int) op
+#define MS_MIN_F32(bit_num, ...) MS_MIN##bit_num##_F32(__VA_ARGS__)
+#define MS_MIN_EPI32(bit_num, ...) MS_MIN##bit_num##_EPI32(__VA_ARGS__)
+
+// max (float/int) op
+#define MS_MAX_F32(bit_num, ...) MS_MAX##bit_num##_F32(__VA_ARGS__)
+#define MS_MAX_EPI32(bit_num, ...) MS_MAX##bit_num##_EPI32(__VA_ARGS__)
 
 #endif  // MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
