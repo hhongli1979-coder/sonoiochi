@@ -118,13 +118,19 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
 
 
 def _check_add_offload(dataset, dataset_helper, network):
+    """Check if any map operations were removed to be offloaded and apply the transforms if so."""
     from mindspore.dataset.engine import offload
-    if offload.check_map_offload(dataset.__transfer_dataset__):
+    if hasattr(dataset, '__no_send__'):
+        # Dataset was not sent to device. Skip adding offload.
+        return network
+    offload_model = dataset.__transfer_dataset__.get_offload_model()
+    # See if the offload pass identified any operations to be offloaded
+    if offload_model.transform_list != []:
+        offload.check_concat_zip_dataset(dataset.__transfer_dataset__)
         # A temporary solution to ensure there are two columns in dataset.
         dataset_types, _ = dataset_helper.types_shapes()
         if len(dataset_types) != 2:
             raise RuntimeError("Offload can currently only use datasets with two columns.")
-        offload_model = dataset.__transfer_dataset__.get_offload_model()
         network = offload.ApplyPreTransform(offload_model, network)
     return network
 
@@ -357,8 +363,8 @@ class _DatasetIter:
                 # PS mode does not support loop sink and need get the real sink size.
                 if not _is_role_worker():
                     self.sink_size = dataset.__loop_size__
-            create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and context.get_context(
-                "device_target") == "Ascend")
+            create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
+                                      and context.get_context("device_target") == "Ascend")
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
                                                            create_data_info_queue=create_data_info_queue)
 
@@ -385,7 +391,8 @@ class _DatasetIter:
         return self.op()
 
     def types_shapes(self):
-        """Return the types and shapes of the dataset. The type and shape of each data in the dataset should be consistent."""
+        """Return the types and shapes of the dataset. The type and shape of each data in the dataset
+        should be consistent."""
         return self.dataset_types, self.dataset_shapes
 
     def get_sink_count(self, dataset):

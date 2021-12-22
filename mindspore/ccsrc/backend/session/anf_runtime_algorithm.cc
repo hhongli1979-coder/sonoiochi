@@ -54,6 +54,7 @@ constexpr size_t kPartialFuncGraphPos = 1;
 constexpr size_t kSwitchLayerBranchPos = 2;
 constexpr size_t kSwitchTrueBranchPos = 2;
 constexpr size_t kMakeTupleInputStartPos = 1;
+const std::set<std::string> kNodeTupleOutSet = {prim::kPrimMakeTuple->name(), prim::kPrimGetNext->name()};
 
 const PrimitiveSet follow_first_input_prims = {prim::kPrimDepend, prim::kPrimLoad};
 
@@ -395,39 +396,6 @@ size_t AnfRuntimeAlgorithm::GetOutputNumByAbstract(const AbstractBasePtr &node_a
     result += GetOutputNumByAbstract(sub_abstract);
   }
   return result;
-}
-
-std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputByCallNode(const KernelWithIndex &output_with_index) {
-  MS_EXCEPTION_IF_NULL(output_with_index.first);
-  auto node_abstract = output_with_index.first->abstract();
-  MS_EXCEPTION_IF_NULL(node_abstract);
-  if (!node_abstract->isa<abstract::AbstractTuple>()) {
-    return {output_with_index};
-  }
-
-  auto tuple_abstract = node_abstract->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_abstract);
-  const auto &sub_abstracts = tuple_abstract->elements();
-  if (GetOutputNumByAbstract(tuple_abstract) <= output_with_index.second) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << output_with_index.second
-                      << "for node:" << output_with_index.first->DebugString();
-  }
-
-  // There may be tuples in the output of the call node, these outputs will be all numbered, so it is necessary
-  // to count the number of outputs before the target in order to accurately obtain its number.
-  size_t pre_output_num = 0;
-  for (size_t i = 0; i < output_with_index.second; ++i) {
-    MS_EXCEPTION_IF_NULL(sub_abstracts[i]);
-    pre_output_num += GetOutputNumByAbstract(sub_abstracts[i]);
-  }
-
-  MS_EXCEPTION_IF_NULL(sub_abstracts[output_with_index.second]);
-  size_t output_num = GetOutputNumByAbstract(sub_abstracts[output_with_index.second]);
-  std::vector<KernelWithIndex> results;
-  for (size_t i = 0; i < output_num; ++i) {
-    results.emplace_back(output_with_index.first, pre_output_num + i);
-  }
-  return results;
 }
 
 std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllOutputWithIndex(const AnfNodePtr &node) {
@@ -1213,9 +1181,11 @@ void AnfRuntimeAlgorithm::SetOutputTypeAndDetailShape(const std::vector<TypeId> 
     MS_LOG(EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size()
                       << " trace: " << trace::DumpSourceLines(node);
   }
-  if (shapes.empty() && node_name != prim::kPrimMakeTuple->name()) {
+
+  auto tuple_node = kNodeTupleOutSet.find(node_name);
+  if (shapes.empty() && tuple_node == kNodeTupleOutSet.end()) {
     node->set_abstract(std::make_shared<abstract::AbstractNone>());
-  } else if (shapes.size() == 1 && node_name != prim::kPrimMakeTuple->name()) {
+  } else if (shapes.size() == 1 && tuple_node == kNodeTupleOutSet.end()) {
     // single output handle
     auto abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shapes[0]);
     node->set_abstract(abstract);
@@ -1246,9 +1216,11 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
                       << " trace: " << trace::DumpSourceLines(node);
   }
   auto abstract_ptr = node_ptr->abstract();
-  if (shapes.empty() && node_name != prim::kPrimMakeTuple->name()) {
+
+  auto tuple_node = kNodeTupleOutSet.find(node_name);
+  if (shapes.empty() && tuple_node == kNodeTupleOutSet.end()) {
     node->set_abstract(std::make_shared<abstract::AbstractNone>());
-  } else if (shapes.size() == 1 && node_name != prim::kPrimMakeTuple->name()) {
+  } else if (shapes.size() == 1 && tuple_node == kNodeTupleOutSet.end()) {
     // single output handle
     ShapeVector shape_int;
     abstract::AbstractTensorPtr abstract = nullptr;
