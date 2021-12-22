@@ -73,21 +73,16 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
                                            const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline start";
 
-  if (!cust_kernel_) {
-    if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
-      node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else {
-      if (node_so_ != kLibCpuKernelSoName) {
-        node_so_ = kLibAicpuKernelSoName;
-      }
-    }
+  if (kCustAiCpuKernelOps.find(node_name_) != kCustAiCpuKernelOps.end()) {
+    node_so_ =
+      std::string(CUST_AICPU_OPS_SO_NAME, 0, 14) + "_" + node_name_ + std::string(CUST_AICPU_OPS_SO_NAME, 14, 3);
+    node_name_ = kCustRunApi;
+  } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
+    node_so_ = AICPU_OPS_SO_NAME;
+    node_name_ = kCustRunApi;
   } else {
-    if (kCpuKernelBaseOps.find(node_name_) == kCpuKernelBaseOps.end()) {
-      node_name_ = kCpuRunApi;
+    if (node_so_ != CUST_AICPU_OPS_SO_NAME) {
+      node_so_ = AICPU_OPS_SO_NAME;
     }
   }
   // InputOutputAddr
@@ -179,21 +174,16 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
 
   stream_id_ = stream_id;
-  if (!cust_kernel_) {
-    if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
-      node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
-    } else {
-      if (node_so_ != kLibCpuKernelSoName) {
-        node_so_ = kLibAicpuKernelSoName;
-      }
-    }
+  if (kCustAiCpuKernelOps.find(node_name_) != kCustAiCpuKernelOps.end()) {
+    node_so_ =
+      std::string(CUST_AICPU_OPS_SO_NAME, 0, 14) + "_" + node_name_ + std::string(CUST_AICPU_OPS_SO_NAME, 14, 3);
+    node_name_ = kCustRunApi;
+  } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
+    node_so_ = AICPU_OPS_SO_NAME;
+    node_name_ = kCustRunApi;
   } else {
-    if (kCpuKernelBaseOps.find(node_name_) == kCpuKernelBaseOps.end()) {
-      node_name_ = kCpuRunApi;
+    if (node_so_ != CUST_AICPU_OPS_SO_NAME) {
+      node_so_ = AICPU_OPS_SO_NAME;
     }
   }
   std::vector<void *> input_data_addrs;
