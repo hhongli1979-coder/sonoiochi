@@ -142,7 +142,7 @@ int BatchnormCPUKernel::RestoreDefaultMomentum() {
 }
 
 int BatchnormCPUKernel::SetupVirtualBatch(int virtual_batch_multiplier, int param) {
-  if ((virtual_batch_multiplier <= 1)) {
+  if ((virtual_batch_multiplier > 0)) {
     int momentum = (param < 0.0f) ? (this->get_momentum() / virtual_batch_multiplier) : param;
     return this->set_momentum(momentum);
   } else {
