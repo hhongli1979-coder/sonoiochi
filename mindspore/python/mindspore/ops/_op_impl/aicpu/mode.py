@@ -1,0 +1,24 @@
+"""Mode op"""
+from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
+
+mode_op_info = AiCPURegOp("Mode") \
+    .fusion_type("OPAQUE") \
+    .attr("dim", "int")\
+    .attr("keepdim", "bool")\
+    .input(0, "x", "required") \
+    .output(0, "values", "required") \
+    .output(1, "indices", "required") \
+    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.I64_Default) \
+    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I8_Default, DataType.I8_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I16_Default, DataType.I16_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.U8_Default, DataType.U8_Default, DataType.I64_Default) \
+    .get_op_info()
+
+@op_info_register(mode_op_info)
+def _mode_aicpu():
+    """Mode aicpu register"""
+    return

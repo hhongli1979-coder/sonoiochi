@@ -333,6 +333,7 @@ constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kAssignOpName = "Assign";
+constexpr auto kModeName = "Mode";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
