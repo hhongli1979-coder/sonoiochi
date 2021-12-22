@@ -25,17 +25,109 @@
 #include "utils/system/env.h"
 #include "utils/utils.h"
 
+#if defined(_WIN32) || defined(_WIN64)
+#include <windows.h>
+#include <wchar.h>
+#endif
+
 namespace mindspore {
+int IncludeChinese(const char *str) {
+  if (str == nullptr) {
+    return 0;
+  }
+
+  char *tmp_str = const_cast<char *>(str);
+  while (1) {
+    char c = *tmp_str++;
+
+    // end the input str
+    if (c == 0) {
+      break;
+    }
+
+    // The highest bit of chinese character is 1
+    if (c & 0x80) {
+      if (*tmp_str & 0x80) {
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+#if defined(_WIN32) || defined(_WIN64)
+void UTF_8ToUnicode(WCHAR *p_out, char *p_text) {
+  MS_EXCEPTION_IF_NULL(p_out);
+  MS_EXCEPTION_IF_NULL(p_text);
+  char *uchar = reinterpret_cast<char *>(p_out);
+  uchar[1] = ((p_text[0] & 0x0F) << 4) + ((p_text[1] >> 2) & 0x0F);
+  uchar[0] = ((p_text[1] & 0x03) << 6) + (p_text[2] & 0x3F);
+  return;
+}
+
+void UnicodeToGB2312(char *p_out, WCHAR u_data) {
+  MS_EXCEPTION_IF_NULL(p_out);
+  WideCharToMultiByte(CP_ACP, 0, &u_data, 1, p_out, sizeof(WCHAR), nullptr, nullptr);
+  return;
+}
+
+std::string FileUtils::UTF_8ToGB2312(const char *text) {
+  if (text == nullptr) {
+    return "";
+  }
+
+  std::string out;
+  if (!IncludeChinese(text)) {
+    out = text;
+    return out;
+  }
+  char buf[4];
+  int len = strlen(text);
+  char *new_text = const_cast<char *>(text);
+  char *rst = new char[len + (len >> 2) + 2];
+  memset_s(buf, 4, 0, 4);
+  memset_s(rst, len + (len >> 2) + 2, 0, len + (len >> 2) + 2);
+
+  int i = 0;
+  int j = 0;
+
+  while (i < len) {
+    if (*(new_text + i) >= 0) {
+      rst[j++] = new_text[i++];
+    } else {
+      WCHAR w_temp;
+      UTF_8ToUnicode(&w_temp, new_text + i);
+      UnicodeToGB2312(buf, w_temp);
+
+      rst[j] = buf[0];
+      rst[j + 1] = buf[1];
+      rst[j + 2] = buf[2];
+
+      i += 3;
+      j += 2;
+    }
+  }
+
+  rst[j] = '\0';
+  out = rst;
+  delete[] rst;
+  rst = nullptr;
+  return out;
+}
+#endif
+
 std::optional<std::string> FileUtils::GetRealPath(const char *path) {
   if (path == nullptr) {
+#if !defined(_WIN32) && !defined(_WIN64)
     MS_LOG(ERROR) << "Input path is nullptr";
+#endif
     return std::nullopt;
   }
 
   char real_path[PATH_MAX] = {0};
 #if defined(_WIN32) || defined(_WIN64)
-  if (strlen(path) >= PATH_MAX || _fullpath(real_path, path, PATH_MAX) == nullptr) {
-    MS_LOG(ERROR) << "Get _fullpath failed";
+  std::string new_path = FileUtils::UTF_8ToGB2312(path);
+  if (new_path.length() >= PATH_MAX || _fullpath(real_path, new_path.data(), PATH_MAX) == nullptr) {
     return std::nullopt;
   }
 #else
@@ -80,13 +172,17 @@ void FileUtils::ConcatDirAndFileName(const std::optional<std::string> *dir, cons
 
 std::optional<std::string> FileUtils::CreateNotExistDirs(const std::string &path, const bool support_relative_path) {
   if (path.size() >= PATH_MAX) {
+#if !defined(_WIN32) && !defined(_WIN64)
     MS_LOG(ERROR) << "The length of the path is greater than or equal to:" << PATH_MAX;
+#endif
     return std::nullopt;
   }
   if (!support_relative_path) {
     auto dot_pos = path.find("..");
     if (dot_pos != std::string::npos) {
+#if !defined(_WIN32) && !defined(_WIN64)
       MS_LOG(ERROR) << "Do not support relative path";
+#endif
       return std::nullopt;
     }
   }
@@ -103,7 +199,9 @@ std::optional<std::string> FileUtils::CreateNotExistDirs(const std::string &path
         std::string path_handle(temp_path);
         if (!fs->FileExist(path_handle)) {
           if (!fs->CreateDir(path_handle)) {
+#if !defined(_WIN32) && !defined(_WIN64)
             MS_LOG(ERROR) << "Create " << path_handle << " dir error";
+#endif
             return std::nullopt;
           }
         }
@@ -114,7 +212,9 @@ std::optional<std::string> FileUtils::CreateNotExistDirs(const std::string &path
 
   if (!fs->FileExist(path)) {
     if (!fs->CreateDir(path)) {
+#if !defined(_WIN32) && !defined(_WIN64)
       MS_LOG(ERROR) << "Create " << path << " dir error";
+#endif
       return std::nullopt;
     }
   }

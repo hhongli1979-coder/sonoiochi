@@ -203,6 +203,13 @@ uint32_t GetMaxThreadNum();
 /// \param ds shared ptr of vector of absolute path
 /// \return Status
 Status GetDatasetFiles(const std::string &path, const json &addresses, std::shared_ptr<std::vector<std::string>> *ds);
+
+#if defined(_WIN32) || defined(_WIN64)
+/// \brief gb2312 to utf8
+/// \param gb2312 string
+/// \return utf8 string
+std::string GB2312ToUTF_8(const char *gb2312);
+#endif
 }  // namespace mindrecord
 }  // namespace mindspore
 
