@@ -112,6 +112,9 @@ constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 
+// Other
+constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
+
 // Here list all primitives used in backend or some special primitives used by core.
 // GetNext
 inline const PrimitivePtr kPrimGetNext = std::make_shared<Primitive>(kGetNext);
@@ -656,6 +659,8 @@ inline const PrimitivePtr kPrimPull = std::make_shared<Primitive>("Pull");
 inline const PrimitivePtr kPrimPush = std::make_shared<Primitive>("Push");
 inline const PrimitivePtr kPrimNPUAllocFloatStatus = std::make_shared<Primitive>("NPUAllocFloatStatus");
 inline const PrimitivePtr kPyFunc = std::make_shared<Primitive>("PyFunc");
+inline const PrimitivePtr kPrimSampleDistortedBoundingBoxV2 =
+  std::make_shared<Primitive>(kSampleDistortedBoundingBoxV2);
 
 // Structures
 inline const PrimitivePtr kPrimMakeList = std::make_shared<Primitive>("make_list");

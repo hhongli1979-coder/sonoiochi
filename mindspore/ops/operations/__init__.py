@@ -89,7 +89,7 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink)
 from . import _quant_ops
 from ._quant_ops import *
-from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
+from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode, SampleDistortedBoundingBoxV2,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
                         PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys)
@@ -313,6 +313,7 @@ __all__ = [
     'CheckValid',
     'BoundingBoxEncode',
     'BoundingBoxDecode',
+    'SampleDistortedBoundingBoxV2',
     'L2Normalize',
     'ScatterAdd',
     'ScatterSub',
