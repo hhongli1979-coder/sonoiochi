@@ -31,11 +31,11 @@ class Net(nn.Cell):
         return self.diag(input)
 
 
-input = np.array([1, 2, 3, 4]).astype(np.float32)
+x = np.array([1, 2, 3, 4]).astype(np.float32)
 
 
 def test_net():
-    add = Net()
-    output = add(Tensor(input))
-    print(input)
+    diag = Net()
+    output = diag(Tensor(x))
+    print(x)
     print(output.asnumpy())
