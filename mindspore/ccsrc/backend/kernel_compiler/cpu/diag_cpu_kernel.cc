@@ -27,7 +27,7 @@ void DiagCPUKernel::InitKernel(const CNodePtr &kernel_node)
 
 template <typename T>
 bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace, 
-                const std::vector<AddressPtr> &outputs)
+            const std::vector<AddressPtr> &outputs)
 {
     auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
 	auto output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
