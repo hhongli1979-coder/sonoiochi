@@ -222,18 +222,6 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 
-void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  for (auto &item_with_index : output_nodes) {
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    // if is graph return nothing ,the function should return a null anylist
-    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
-      continue;
-    }
-    outputs->emplace_back(CreateOutputTensor(item_with_index.first, item_with_index.second));
-  }
-}
-
 void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : graph->execution_order()) {
@@ -1257,6 +1245,24 @@ void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runt
   }
 }
 
+void BindFinalDeviceAddressToTensor(const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  for (const auto &item : tensor_to_node) {
+    auto &tensor = item.first;
+    auto &node = item.second.first;
+    auto &output_index = item.second.second;
+    session::DeviceAddressPtr address = nullptr;
+    if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+      address = AnfAlgo::GetMutableOutputAddr(node, output_index, false);
+    } else {
+      address = AnfAlgo::GetMutableOutputAddr(node, output_index);
+    }
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_device_address(address);
+  }
+}
+
 void MindRTBackend::LazyExecuteTaskCallback() {
   auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
   if (op_lazy_builder.QueueEmpty()) {
@@ -1279,6 +1285,9 @@ void MindRTBackend::LazyExecuteTaskCallback() {
       const auto &context = op_run_task->context();
       RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
                        context->graph_compiler_info(), context->device_context());
+      // Bind real device_address to output tensor.
+      // The device address of output node will be changed.
+      BindFinalDeviceAddressToTensor(context->tensor_to_output());
       ClearGraphDeviceAddress(context->graph(), context->device_context(), false);
 
       UpdateInputDeviceAddress(context->graph());
@@ -1337,7 +1346,8 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
       CompileSingleOpGraph(graph, device_context, graph_compiler_info);
     }
     RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
-    UpdateOutput(output_nodes, outputs);
+    std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_output;
+    UpdateOutput(output_nodes, &tensor_to_output, outputs);
     ClearGraphDeviceAddress(graph, device_context, false);
     UpdateInputDeviceAddress(graph);
     if (op_run_info->is_dynamic_shape) {
@@ -1347,9 +1357,11 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
       EraseSingleOpCache(graph_compiler_info->name_, graph);
     }
   } else {
-    UpdateOutput(output_nodes, outputs);
-    auto run_op_context = std::make_shared<runtime::OpLazyBuilderContext>(
-      graph_compiler_info, graph, output_nodes, *op_run_info, graph_compiler_info->device_contexts_.front());
+    std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_output;
+    UpdateOutput(output_nodes, &tensor_to_output, outputs);
+    auto run_op_context =
+      std::make_shared<runtime::OpLazyBuilderContext>(graph_compiler_info, graph, output_nodes, tensor_to_output,
+                                                      *op_run_info, graph_compiler_info->device_contexts_.front());
     if (!single_op_cache_hit) {
       op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context));
     }
@@ -1360,6 +1372,27 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     if (op_lazy_builder.QueueFull()) {
       op_lazy_builder.ExecuteRemainingTasks();
     }
+  }
+}
+
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes,
+                                 std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_output,
+                                 VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(tensor_to_output);
+  for (auto &item_with_index : output_nodes) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    // if is graph return nothing ,the function should return a null anylist
+    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+      continue;
+    }
+    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    output_tensor->set_lazy_callback([this]() { LazyExecuteTaskCallback(); });
+    auto iter = tensor_to_output->try_emplace(output_tensor, item_with_index);
+    if (!iter.second) {
+      MS_LOG(WARNING) << "Duplicate output tensor:" << output_tensor.get();
+    }
+    outputs->emplace_back(output_tensor);
   }
 }
 
