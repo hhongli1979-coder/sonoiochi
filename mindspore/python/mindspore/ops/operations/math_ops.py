@@ -2255,7 +2255,7 @@ class Exp(PrimitiveWithInfer):
         return None
 
 
-class Expm1(PrimitiveWithInfer):
+class Expm1(Primitive):
     r"""
     Returns exponential then minus 1 of a tensor element-wise.
 
@@ -2289,12 +2289,6 @@ class Expm1(PrimitiveWithInfer):
         """Initialize Expm1."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, [mstype.float16, mstype.float32], self.name)
-        return x_type
 
 
 class HistogramFixedWidth(PrimitiveWithInfer):
@@ -3541,16 +3535,6 @@ class ApproximateEqual(_LogicBinaryOp):
         """Initialize ApproximateEqual"""
         validator.check_value_type("tolerance", tolerance, [float], self.name)
 
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args_dtype = {"x": x_dtype, "y": y_dtype}
-        valid_type = [mstype.float32, mstype.float16]
-        validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name=self.name)
-        return mstype.tensor_type(mstype.bool_)
-
 
 class EqualCount(PrimitiveWithInfer):
     """
@@ -4796,7 +4780,7 @@ class Atanh(Primitive):
     Inputs:
         - **x** (Tensor): The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-           The data type should be one of the following types: float16, float32.
+          The data type should be one of the following types: float16, float32.
 
     Outputs:
         A Tensor, has the same type as the input.
@@ -5029,6 +5013,68 @@ class BitwiseXor(_BitwiseBinaryOp):
         >>> print(output)
         [ 0  1  0  0 -2  3  2]
     """
+
+
+class BesselI0(Primitive):
+    """
+    Computes BesselI0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_i0 = ops.BesselI0()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_i0(x)
+        >>> print(output)
+        [1.014452  1.179784  1.0241697 1.0020261]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselI0"""
+
+
+class BesselI1(Primitive):
+    """
+    Computes BesselI1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_i1 = ops.BesselI1()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_i1(x)
+        >>> print(output)
+        [0.1208661  0.45177728 0.1568694  0.04504559]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselI1"""
 
 
 class BesselI0e(Primitive):

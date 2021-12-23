@@ -819,6 +819,44 @@ class Tensor(Tensor_):
         perm = tuple(range(self.ndim-1, -1, -1))
         return reshape_op(trans_op(self, perm), (-1,))
 
+    def narrow(self, axis, start, length):
+        """
+        Returns a narrowed tensor from input tensor.
+        The dimension axis is input from start to start + length.
+
+        Args:
+            axis (int): the axis along which to narrow.
+            start (int): the starting dimension.
+            length (int): the distance to the ending dimension.
+
+        Returns:
+            Tensor.
+
+            - output (Tensors) - The narrowed tensor.
+
+        Raises:
+            TypeError: If the input is not a tensor or tuple or list of tensors.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
+            >>> output = x.narrow(0, 0, 2)
+            >>> print(output)
+            [[ 1,  2,  3],
+             [ 4,  5,  6]]
+            >>> output = x.narrow(1, 1, 2)
+            >>> print(output)
+            [[ 2,  3],
+             [ 5,  6],
+             [ 8,  9]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('narrow')()(self, axis, start, length)
+
     def swapaxes(self, axis1, axis2):
         """
         Interchange two axes of a tensor.
@@ -2133,9 +2171,16 @@ class RowTensor:
     The dense tensor dense represented by an RowTensor slices has
     `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]`.
 
+    For example, if indices is [0], values is [[1, 2]], dense_shape is
+    (3, 2), then the dense representation of the row tensor will be:
+    [[1, 2],
+     [0, 0],
+     [0, 0]]
+
     RowTensor can only be used in the `Cell`'s construct method.
 
-    It is not supported in pynative mode at the moment.
+    Note:
+        RowTensor is not supported in pynative mode.
 
     Args:
         indices (Tensor): A 1-D integer Tensor of shape [D0].
@@ -2194,10 +2239,17 @@ class SparseTensor:
 
     SparseTensor can only be used in the `Cell`'s construct method.
 
-    Pynative mode not supported at the moment.
-
     For a tensor dense, its SparseTensor(indices, values, dense_shape) has
     `dense[indices[i]] = values[i]`.
+
+    For example, if indices is [[0, 1], [1, 2]], values is [1, 2], dense_shape is
+    (3, 4), then the dense representation of the sparse tensor will be:
+    [[0, 1, 0, 0],
+     [0, 0, 2, 0],
+     [0, 0, 0, 0]]
+
+    Note:
+        SparseTensor is not supported in Pynative mode at the moment.
 
     Args:
         indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,

@@ -268,19 +268,9 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     }
     ConvertTensorsQuantParam(src_tensor, dst_tensor);
     if (IsContain(model_input_indices, i)) {
-      if (dst_tensor->data() != nullptr) {
-        MS_LOG(ERROR) << "Graph input shouldn't have data";
-        delete dst_tensor;
-        return RET_ERROR;
-      }
       dst_tensor->set_category(Category::GRAPH_INPUT);
     }
     if (IsContain(model_output_indices, i)) {
-      if (dst_tensor->data() != nullptr) {
-        MS_LOG(ERROR) << "Graph output shouldn't have data";
-        delete dst_tensor;
-        return RET_ERROR;
-      }
       // a tensor is as both input and output, would be treated as an input.
       if (!dst_tensor->IsGraphInput()) {
         dst_tensor->set_category(Category::GRAPH_OUTPUT);
@@ -1542,6 +1532,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     *lite_buf = const_cast<char *>(model_buf);
     return mindspore::ModelType::kMindIR_Opt;
   }
+  MS_LOG(WARNING) << "Invalid mslite model.";
 
 #ifdef RUNTIME_CONVERT
   *lite_buf = RuntimeConvert(model_buf, buf_size, size);

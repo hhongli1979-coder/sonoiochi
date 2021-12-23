@@ -64,6 +64,7 @@ from .apply_proximal_gradient_descent import _apply_proximal_gradient_descent_tb
 from .sparse_apply_ftrl_v2 import _sparse_apply_ftrl_v2_tbe
 from .sparse_apply_adagrad_v2 import _sparse_apply_adagrad_v2_tbe
 from .approximate_equal import _approximate_equal_tbe
+from .approximate_equal_ds import _approximate_equal_ds_tbe
 from .adam_apply_one import _adam_apply_one_tbe
 from .assign import _assign_tbe
 from .assign_ds import _assign_ds_tbe
@@ -517,3 +518,4 @@ from .extract_volume_patches import _extract_volume_patches_tbe
 from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
 from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe
+from .expm1_ds import _expm1_ds_tbe
