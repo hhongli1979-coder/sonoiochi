@@ -44,6 +44,10 @@ void GrpcClient::Init(const std::string &host, const std::string &port) {
 
 void GrpcClient::Reset() { stub_ = nullptr; }
 
+void GrpcClient::ResetStub(EventListener::StubInterface* stub stub) { 
+  stub_ = stub; 
+}
+
 EventReply GrpcClient::WaitForCommand(const Metadata &metadata) {
   EventReply reply;
   grpc::ClientContext context;

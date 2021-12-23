@@ -45,6 +45,8 @@ class GrpcClient {
 
   void Reset();
 
+  void SetStub(EventListener::StubInterface* stub);
+
   EventReply WaitForCommand(const Metadata &metadata);
 
   EventReply SendMetadata(const Metadata &metadata);
