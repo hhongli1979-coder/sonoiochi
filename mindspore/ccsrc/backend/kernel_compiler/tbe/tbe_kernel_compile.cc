@@ -562,6 +562,7 @@ void TbeKernelCompileManager::GenKernelMod(const std::vector<CNodePtr> &node_lis
     kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
     kernel_mod_ptr->SetWorkspaceSizeList(kernel_info_json.workspaces);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
+    AnfAlgo::SetNodeAttr(kAttrTbeKernelName, MakeValue(json_name), node);
   }
   ClearOldTask();
   MS_LOG(INFO) << "Gen kernel mod end!";

@@ -509,6 +509,7 @@ constexpr auto kAttrInputToAttrName = "input_to_attr_name";
 constexpr auto kAttrFuncType = "func_type";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutput = "is_internal_output";
+constexpr auto kAttrTbeKernelName = "tbe_kernel_name";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";

@@ -379,15 +379,7 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
 void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
-  auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_json;
-  if (!json_creator->GenJson(node, &kernel_json)) {
-    MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
-    *get_flag = false;
-    return;
-  }
-  auto json_name = json_creator->GetJsonName();
+  auto json_name = AnfAlgo::GetNodeAttr<std::string>(node, kAttrTbeKernelName);
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
@@ -399,7 +391,8 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   std::ifstream file(path.c_str());
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &read_new_json)) {
-    MS_LOG(EXCEPTION) << "Parse compile info error :" << ori_file;
+    MS_LOG(EXCEPTION) << "Parse compile info error :" << ori_file << " full name: " << node->fullname_with_scope()
+                      << " file path:" << path;
   }
   auto build_res_str = GetJsonValue<std::string>(read_new_json, kBuildRes);
   nlohmann::json build_res_json;
