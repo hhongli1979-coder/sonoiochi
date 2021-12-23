@@ -76,10 +76,16 @@ SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # unsupported external type
 SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3    # unsupported special type
 SYNTAX_UNSUPPORTED_NAMESPACE = 4       # unsupported namespace
 
-# Process expr statement white list
-# add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
-parse_expr_statement_white_list = (
+# Process expr statement white list which expressions has no return value.
+# For example: x.append(y)  -> x = x.append(y)
+# Internal method means that supported in graph mode.
+parse_expr_statement_internal_method = (
     "append", "insert",
+)
+
+# Internal method means that supported in JIT Fallback.
+external_method = (
+    "clear", "extend", "remove", "reverse", "sort",
 )
 
 _builtin_function_or_method_type = type(abs)
@@ -440,12 +446,19 @@ def expand_expr_statement(node):
                     hasattr(func, "value"):
                 method = func.attr
                 target = func.value
-                if method in parse_expr_statement_white_list:
+                if method in parse_expr_statement_internal_method:
                     logger.debug("Expand expr, target:%s, method:%s", target, method)
                     return True, expr_value, target
         if not isinstance(expr_value, ast.Str):
             return True, expr_value
     return (False,)
+
+
+def is_external_method(method):
+    if method in external_method:
+        logger.debug("Is external method: %s", method)
+        return True
+    return False
 
 
 def get_ast_namespace_symbol(obj):

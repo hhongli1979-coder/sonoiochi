@@ -1366,14 +1366,36 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     if (script_obj == nullptr) {
       MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
     }
-
+    auto cur_node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(cur_node);
+    auto fg = cur_node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
     // Make global and local parameters.
     py::tuple params = MakeParameters(args_spec_list);
+
+    if (!fg->func_local_dict().empty()) {
+      params[1] = fg->func_local_dict();
+      MS_LOG(DEBUG) << "Update local dict in node: " << cur_node->DebugString()
+                    << " with func_graph local dict: " << py::str(fg->func_local_dict()) << ".";
+    }
 
     // Call python script string.
     MS_LOG(DEBUG) << "Call script: " << script_obj->script() << ", params: " << py::str(params);
     auto obj = parse::data_converter::CallPythonScript(py::str(script_obj->script()), params);
-    if (py::isinstance<py::none>(obj)) {
+
+    // Update func_graph local dict.
+    py::dict old_local_dict = fg->func_local_dict();
+    py::dict new_local_dict = old_local_dict;
+    py::dict param_local_dict = py::cast<py::dict>(params[1]);
+    for (auto &iter : param_local_dict) {
+      new_local_dict[iter] = iter.second;
+    }
+    fg->set_func_local_dict(new_local_dict);
+    MS_LOG(DEBUG) << "Update func_graph local dict in : " << fg->ToString()
+                  << " with local dict: " << py::str(new_local_dict) << ".";
+
+    // Expressions that return None, such as print.
+    if (py::isinstance<py::none>(obj) && cur_node->interpret_special_type()) {
       AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
       auto infer_result = std::make_shared<EvalResult>(res, nullptr);
       evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
