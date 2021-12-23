@@ -70,11 +70,10 @@ file(GLOB C_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/c_api/*.cc
         )
 
-set(API_SRC
-        ${CORE_DIR}/utils/status.cc
-        ${CXX_API_SRCS}
-        ${C_API_SRCS}
-        )
+set(API_SRC ${CXX_API_SRCS} ${C_API_SRCS})
+if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
+    set(API_SRC ${API_SRC} ${CORE_DIR}/utils/status.cc)
+endif()
 
 file(GLOB CXX_API_TRAIN_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
@@ -424,12 +423,14 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
     target_link_libraries(mindspore-lite
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
-            config_parser_mid mslite_converter_plugin mindspore_core
+            config_parser_mid mslite_converter_plugin
+            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::protobuf ${SECUREC_LIBRARY})
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
-            config_parser_mid mslite_converter_plugin mindspore_core
+            config_parser_mid mslite_converter_plugin
+            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::protobuf ${SECUREC_LIBRARY})
 endif()
 

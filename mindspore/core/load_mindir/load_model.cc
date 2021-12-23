@@ -203,7 +203,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size) {
   }
 
   MSANFModelParser model_parser;
-  model_parser.SetLite();
+  MSANFModelParser::LoadTensorMapClear();
   FuncGraphPtr func_graph = model_parser.Parse(model);
 
   return func_graph;
