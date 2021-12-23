@@ -15,9 +15,9 @@
 
 """Define the grad rules of math related operations."""
 import numpy as np
-import mindspore.python.mindspore.numpy as mnp
-from mindspore.python.mindspore.common import dtype as mstype
-from mindspore.python.mindspore.nn.layer import math
+import mindspore.numpy as mnp
+from ...common import dtype as mstype
+from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
