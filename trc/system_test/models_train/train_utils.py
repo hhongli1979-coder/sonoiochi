@@ -4,6 +4,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common.parameter import ParameterTuple
 import mindspore as M
+import mindspore.common.dtype as mstype
 
 
 def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
@@ -117,12 +118,11 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
     i = 1
     for t in y:
       file_name = name + "_output" + str(i) + ".bin"
-      saveT(t, file_name)
+      saveT(t.astype(mstype.float32), file_name)
       i = i+1
   else:
     y_name = name + "_output1.bin"
-    saveT(y, y_name)
-    # print(y)
+    saveT(y.astype(mstype.float32), y_name)
 
 
 def saveInOutInference(name, x, net):
@@ -161,8 +161,8 @@ def myGradPrint(name, grad_input, grad_output):
           print("out{} data{}".format(i, gradTmp[0,0,0,:6,0])) 
 
 def setupGradPrint(net):
-  # for _, cell in net.network._backbone.cells_and_names():
-  for _, cell in net.network.yolo_network.cells_and_names():
+  for _, cell in net.network._backbone.cells_and_names():
+  # for _, cell in net.network.yolo_network.cells_and_names():
     if isinstance(cell, (M.nn.Conv2d, M.nn.BatchNorm2d, M.nn.LeakyReLU, M.nn.ReLU, M.nn.Sigmoid, M.ops.StridedSlice, M.ops.Sub, M.ops.Mul, M.ops.Square, M.ops.ReduceSum, M.ops.Minimum, M.ops.Maximum)):
       cell.register_backward_hook(myGradPrint)
     # print(cell)

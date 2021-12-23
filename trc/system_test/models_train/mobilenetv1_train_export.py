@@ -140,18 +140,27 @@ label = M.Tensor(np.zeros([batch, 10]).astype(np.float32))
 
 # get epoch number
 epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
+if '-e' in sys.argv:
+    i = sys.argv.index('-e')
+    epoch_num = int(sys.argv[i+1])
+    if (epoch_num < 0):
+        print("epoch number must be equal/greater than 0")
+        sys.exit(1) 
 
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=0.4)
 #optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
-net = TrainWrap(n, loss_fn, optimizer)
+if '-o' in sys.argv:
+    net = M.amp.build_train_network(n, optimizer, loss_fn, level="O2", loss_scale_manager=None)
+    name = "mobilenetv1_mix_precision"
+else:
+    net = TrainWrap(n, loss_fn, optimizer)
+    name = "mobilenetv1"
 
 
-export(net, x, label, file_name="mobilenetv1_train", file_format='MINDIR')
+export(net, x, label, file_name=name + "_train", file_format='MINDIR')
 # save_checkpoint(net, "MBv1.ckpt")
 # load_checkpoint("MBv1.ckpt", net)
 
@@ -167,7 +176,7 @@ for _, cell in net.network._backbone.cells_and_names():
     if isinstance(cell, nn.AvgPool2d):
         cell.register_backward_hook(myPrint)
 
-saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
+saveInOut("../train_io/" + name, x, label, n, net, epoch=epoch_num)
 #LEAKY 410
 
 

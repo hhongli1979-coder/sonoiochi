@@ -171,6 +171,9 @@ while getopts "fhi:t:pdve:m:Fol:waE" opt; do
             exit 1;;
     esac
 done
+if ${enableFp16}; then
+   model_name=${model_name}_mix_precision
+fi   
 model_path=${base}/mindspore/lite/test/st/benchmark_train_test/${model_name}_${model_name_suffix}.ms
 
 if [ ${platform} = "pc" ]; then 
