@@ -81,8 +81,7 @@ const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubA
                                             kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext, kInitData, kRandomChoiceWithMask};
 const std::set<std::string> kDynamicInputOps{
-  kPrint,          kPack,          kMeshgrid,     kStackInitOpName, kStackDestroyOpName, kStackPushOpName,
-  kStackPopOpName, kDynamicStitch, kMatrixDiagV3, kMatrixSetDiagV3, kMatrixDiagPartV3};
+  kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

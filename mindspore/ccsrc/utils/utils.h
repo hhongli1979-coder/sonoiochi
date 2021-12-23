@@ -329,6 +329,9 @@ constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kAssignOpName = "Assign";
+constexpr auto kMatrixDiagV3OpName = "MatrixDiagV3";
+constexpr auto kMatrixDiagPartV3OpName = "MatrixDiagPartV3";
+constexpr auto kMatrixSetDiagV3OpName = "MatrixSetDiagV3";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -720,7 +723,8 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName};
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kMatrixDiagV3OpName, kMatrixDiagPartV3OpName,
+  kMatrixSetDiagV3OpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
