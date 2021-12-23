@@ -42,6 +42,7 @@ class IgammaGradACPUKernel : public CPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
  private:
   std::vector<size_t> a_shape;
   std::vector<size_t> x_shape;
