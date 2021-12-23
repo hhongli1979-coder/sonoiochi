@@ -1083,6 +1083,16 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class BincountNet(nn.Cell):
+    def __init__(self):
+        super(BincountNet, self).__init__()
+        self.bincount = P.Bincount()
+        self.size = Tensor(8, mstype.int32)
+
+    def construct(self, array, weights):
+        return self.bincount(array, self.size, weights)
+
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -2743,6 +2753,12 @@ test_case_array_ops = [
         'block': P.ExtractVolumePatches(kernel_size=[1, 1, 2, 2, 2], strides=[1, 1, 1, 1, 1], padding="VALID"),
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
+    }),
+    ('Bincount', {
+        'block': BincountNet(),
+        'desc_inputs': [Tensor(np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], np.int32)),
+                        Tensor([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], mstype.float32)],
+        'skip': ['backward'],
     }),
 ]
 
