@@ -168,7 +168,7 @@ class Cauchy(Distribution):
         self.sqrt = P.Sqrt()
         self.tan = P.Tan()
         self.uniform = C.uniform
-
+        self.pi = np.pi
         self.entropy_const = np.log(4 * np.pi)
 
 
@@ -251,7 +251,7 @@ class Cauchy(Distribution):
         loc, scale = self._check_param_type(loc, scale)
         z = (value - loc) / scale
         log_unnormalized_prob = (-1) * self.log1p(self.sq(z))
-        log_normalization = self.log(np.pi * scale)
+        log_normalization = self.log(self.pi * scale)
         return log_unnormalized_prob - log_normalization
 
     def _cdf(self, value, loc=None, scale=None):
@@ -270,7 +270,7 @@ class Cauchy(Distribution):
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
         z = (value - loc) / scale
-        return self.atan(z) / np.pi + 0.5
+        return self.atan(z) / self.pi + 0.5
 
     def _log_cdf(self, value, loc=None, scale=None):
         r"""
@@ -290,11 +290,11 @@ class Cauchy(Distribution):
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
         z = (value - loc) / scale
-        return self.log1p(2. * self.atan(z) / np.pi) - self.log(self.const(2.))
+        return self.log1p(2. * self.atan(z) / self.pi) - self.log(self.const(2.))
 
     def _quantile(self, p, loc=None, scale=None):
         loc, scale = self._check_param_type(loc, scale)
-        return loc + scale * self.tan(np.pi * (p - 0.5))
+        return loc + scale * self.tan(self.pi * (p - 0.5))
 
     def _kl_loss(self, dist, loc_b, scale_b, loc_a=None, scale_a=None):
         r"""
