@@ -1113,7 +1113,7 @@ class EmbedEvaluator : public SymbolicPrimEvaluator {
   ~EmbedEvaluator() override = default;
   MS_DECLARE_PARENT(EmbedEvaluator, SymbolicPrimEvaluator);
   EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) override {
-    // arg: free variable to be embedded
+    // The 'args_conf_list' has only one item, and it is free variable to be embedded.
     if (args_conf_list.size() != 1) {
       MS_LOG(EXCEPTION) << "EmbedEvaluator requires 1 parameter, but got " << args_conf_list.size();
     }
@@ -1122,27 +1122,12 @@ class EmbedEvaluator : public SymbolicPrimEvaluator {
     MS_EXCEPTION_IF_NULL(node_conf->ObtainEvalResult());
     AbstractBasePtr x = node_conf->ObtainEvalResult()->abstract();
     x = SensitivityTransform(x);
+    MS_LOG(DEBUG) << "EmbedEvaluator, node: " << node_conf->node()->DebugString() << ", x: " << x->ToString();
     SymbolicKeyInstancePtr key = std::make_shared<SymbolicKeyInstance>(node_conf->node(), x);
     AbstractScalarPtr abs_scalar = std::make_shared<AbstractScalar>(key, std::make_shared<SymbolicKeyType>());
     return std::make_shared<EvalResult>(abs_scalar, std::make_shared<AttrValueMap>());
   }
 };
-
-static AnfNodePtr FindParameterNodeByString(const FuncGraphManagerPtr &manager, const std::string &name) {
-  MS_EXCEPTION_IF_NULL(manager);
-  auto root_g_set = manager->roots();
-  if (root_g_set.size() != 1) {
-    return nullptr;
-  }
-  const FuncGraphPtr &root_g = root_g_set.back();
-  for (auto &param_node : root_g->parameters()) {
-    auto param = param_node->cast<ParameterPtr>();
-    if (param && name == param->name()) {
-      return param;
-    }
-  }
-  return nullptr;
-}
 
 class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
  public:
@@ -1150,57 +1135,43 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
   ~RefToEmbedEvaluator() override = default;
   MS_DECLARE_PARENT(RefToEmbedEvaluator, SymbolicPrimEvaluator);
   EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) override {
+    // The 'args_conf_list' has only one item, and it is free variable to be embedded.
     if (args_conf_list.size() != 1) {
-      MS_LOG(ERROR) << "Requires 1 parameter, but has: " << args_conf_list.size();
-      return nullptr;
+      MS_LOG(EXCEPTION) << "EmbedEvaluator requires 1 parameter, but got " << args_conf_list.size();
     }
-    static TypePtr type = std::make_shared<SymbolicKeyType>();
-    auto node_conf = dyn_cast<AnfNodeConfig>(args_conf_list[0]);
-    if (node_conf == nullptr) {
-      MS_LOG(ERROR) << "Conf should be AnfNodeConfig";
-      return nullptr;
-    }
+    AnfNodeConfigPtr node_conf = dyn_cast<AnfNodeConfig>(args_conf_list[0]);
+    MS_EXCEPTION_IF_NULL(node_conf);
     MS_EXCEPTION_IF_NULL(node_conf->ObtainEvalResult());
-    AbstractBasePtr abs = node_conf->ObtainEvalResult()->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    AbstractRefPtr ref_abs = abs->cast<AbstractRefPtr>();
+    AbstractBasePtr x = node_conf->ObtainEvalResult()->abstract();
+
+    // If the 'x' is a Ref but has no ref_key, ignore SymbolicKeyInstance.
+    MS_EXCEPTION_IF_NULL(x);
+    AbstractRefPtr ref_abs = x->cast<AbstractRefPtr>();
     if (ref_abs == nullptr) {
-      MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << abs->ToString();
+      MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << x->ToString();
       return nullptr;
     }
     auto key_abs = ref_abs->ref_key();
-    if (key_abs == nullptr) {
-      MS_LOG(ERROR) << "RefToEmbed input Ref key is nullptr.";
-      return nullptr;
-    }
+    MS_EXCEPTION_IF_NULL(key_abs);
     auto key_value = key_abs->BuildValue();
-    if (key_value == nullptr) {
-      MS_LOG(ERROR) << "RefToEmbed input Ref key value is nullptr.";
-      return nullptr;
-    }
+    MS_EXCEPTION_IF_NULL(key_value);
     auto refkey = key_value->cast<RefKeyPtr>();
     if (refkey == nullptr) {
+      static TypePtr type = std::make_shared<SymbolicKeyType>();
       auto ret = std::make_shared<AbstractScalar>(type);
       auto ref_value = ref_abs->ref();
       MS_EXCEPTION_IF_NULL(ref_value);
+      MS_LOG(DEBUG) << "RefToEmbedEvaluator, refkey is null, node: " << node_conf->node()->DebugString()
+                    << ", key_value: " << key_value->ToString() << ", key_abs: " << key_abs->ToString()
+                    << ", -> ref_value: " << ref_value->ToString();
       return std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
     }
 
-    std::string name = refkey->tag();
-    MS_EXCEPTION_IF_NULL(node_conf->node());
-    if (node_conf->node()->func_graph() == nullptr) {
-      MS_LOG(EXCEPTION) << "Should not evaluate a ValueNode, node: " << node_conf->node()->DebugString();
-    }
-    const auto &manager = node_conf->node()->func_graph()->manager();
-    auto node = FindParameterNodeByString(manager, name);
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "RefToEmbed input can't find parameter \"" << name << "\" in graph.";
-      return nullptr;
-    }
-    AbstractBasePtr x = ref_abs->ref();
     x = SensitivityTransform(x);
-    std::shared_ptr<SymbolicKeyInstance> key = std::make_shared<SymbolicKeyInstance>(node, x);
-    std::shared_ptr<AbstractScalar> abs_scalar = std::make_shared<AbstractScalar>(key, type);
+    MS_LOG(DEBUG) << "RefToEmbedEvaluator, node: " << node_conf->node()->DebugString() << ", x: " << x->ToString()
+                  << ", refkey.tag:" << refkey->tag();
+    SymbolicKeyInstancePtr key = std::make_shared<SymbolicKeyInstance>(node_conf->node(), x);
+    AbstractScalarPtr abs_scalar = std::make_shared<AbstractScalar>(key, std::make_shared<SymbolicKeyType>());
     return std::make_shared<EvalResult>(abs_scalar, std::make_shared<AttrValueMap>());
   }
 };
