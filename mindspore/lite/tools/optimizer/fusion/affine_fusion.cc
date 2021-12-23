@@ -20,7 +20,7 @@
 #include "ops/affine.h"
 #include "src/common/log_adapter.h"
 #include "ops/splice.h"
-#include "ops/mat_mul.h"
+#include "ops/fusion/mat_mul_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 
@@ -46,7 +46,7 @@ const AnfNodePtr AffineFusion::Process(const FuncGraphPtr &func_graph, const Anf
     return nullptr;
   }
   // matmul
-  if (!CheckPrimitiveType(node, prim::kPrimMatMul)) {
+  if (!CheckPrimitiveType(node, prim::kPrimMatMul) && !CheckPrimitiveType(node, prim::kPrimMatMulFusion)) {
     MS_LOG(ERROR) << "the layer processed by affine fusion is not matmul.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_PARAM_INVALID);
     return nullptr;
@@ -60,7 +60,7 @@ const AnfNodePtr AffineFusion::Process(const FuncGraphPtr &func_graph, const Anf
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return nullptr;
   }
-  auto matmul_prim = GetValueNode<std::shared_ptr<ops::MatMul>>(matmul_node->input(kAnfPrimitiveIndex));
+  auto matmul_prim = GetValueNode<std::shared_ptr<ops::MatMulFusion>>(matmul_node->input(kAnfPrimitiveIndex));
   MS_CHECK_TRUE_RET(matmul_prim != nullptr, nullptr);
   // splice
   AnfNodePtr pre_node = matmul_node->input(1);
