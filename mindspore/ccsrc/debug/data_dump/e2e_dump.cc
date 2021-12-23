@@ -445,10 +445,12 @@ void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
     Debugger::GetInstance()->UpdateGraphIterMap(graph->graph_id(), iter_num);
     auto graph_iter_map = Debugger::GetInstance()->GetGraphIterMap();
     auto step_per_epoch = graph_iter_map[graph->graph_id()];
-    for (int i = 0; i < step_per_epoch; i++) {
-      auto step = (json_parser.cur_dump_iter() * step_per_epoch) + i;
+    int32_t step = 0;
+    for (int i = 1; i < step_per_epoch + 1; i++) {
+      step = dump_iter_ + i;
       fout << (std::to_string(step) + "\n");
     }
+    dump_iter_ = step;
   } else {
     fout << std::to_string(json_parser.cur_dump_iter()) + "\n";
   }

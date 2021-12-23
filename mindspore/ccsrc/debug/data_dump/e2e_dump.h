@@ -104,6 +104,8 @@ class E2eDump {
 #endif
 
   inline static unsigned int starting_graph_id = INT32_MAX;
+  // store current dump iter when dataset_sink_mode is true
+  inline static int dump_iter_ = -1;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_UTIL_H_
