@@ -1035,6 +1035,13 @@ Status Flanger(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out
   return Status::OK();
 }
 
+/// \brief Get the waveform and sampling rate of audio file.
+/// \param[in] file_path The path of audio file.
+/// \param[in] waveform Get the waveform.
+/// \param[in] sample_rate Get the sampling rate.
+/// \return Status The status code returned.
+Status ReadAudioFile(const std::string &file_path, std::vector<float> *waveform, int32_t *sample_rate);
+
 // A brief structure of wave file header.
 struct WavHeader {
   int8_t chunk_id[4] = {0};

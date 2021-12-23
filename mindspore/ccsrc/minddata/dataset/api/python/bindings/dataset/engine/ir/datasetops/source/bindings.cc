@@ -32,6 +32,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/common_voice_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/conll2000_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/dbpedia_node.h"
@@ -159,6 +160,19 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                       return coco;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(CommonVoiceNode, 2, ([](const py::module *m) {
+                  (void)py::class_<CommonVoiceNode, DatasetNode, std::shared_ptr<CommonVoiceNode>>(
+                    *m, "CommonVoiceNode", "to create a CommonVoiceNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto common_voice =
+                        std::make_shared<CommonVoiceNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(common_voice->ValidateParams());
+                      return common_voice;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(CoNLL2000Node, 2, ([](const py::module *m) {
                   (void)py::class_<CoNLL2000Node, DatasetNode, std::shared_ptr<CoNLL2000Node>>(

@@ -1,0 +1,4 @@
+client_id	path	sentence	up_votes	down_votes	age	gender	accent	locale	segment
+12345	zh-CN_00000000.mp3	中文语句1。	2	0				zh-CN	
+67890	zh-CN_00000001.mp3	中文语句2。	2	0				zh-CN	
+24680	zh-CN_00000002.mp3	中文语句3。	2	0				zh-CN	
