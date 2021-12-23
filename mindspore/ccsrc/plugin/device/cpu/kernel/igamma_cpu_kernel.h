@@ -46,6 +46,7 @@ class IgammaCPUKernel : public CPUKernel {
   bool BcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   void SpecialCompute(int64_t type, int64_t start, int64_t end, const T *input1, const T *input2, T *output);
   bool NoBcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
  private:
   std::vector<size_t> a_shape;
   std::vector<size_t> x_shape;
