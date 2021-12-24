@@ -27,9 +27,7 @@
 #include "nnacl/intrinsics/ms_simd_avx512_instructions.h"
 #endif
 
-#if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
 #include "nnacl/intrinsics/ms_simd_instructions.h"
-#endif
 
 #define C1NUM 1
 #define C2NUM 2
