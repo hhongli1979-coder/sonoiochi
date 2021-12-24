@@ -165,7 +165,14 @@ class AsyncDumpConverter:
             # 1. check if arguments are valid
             convert.check_arguments_valid()
             # 2. convert format for dump data
-            ret_code = self.handle_multi_process(convert, self.files_to_convert)
+            # transform tensors in sequence if number of files is less than the threshold, otherwise do it in multiprocess
+            num_files = len(self.files_to_convert)
+            self._init_progress(num_files, convert)
+            NUM_FILES_THRESHOLD = 16
+            if num_files < NUM_FILES_THRESHOLD:
+                ret_code = self._process_big_file(self.files_to_convert, convert)
+            else:
+                ret_code = self.handle_multi_process(convert, self.files_to_convert)
             if ret_code != self.convert_tool.compare_none_error:
                 self.convert_tool.log.print_info_log('An error has occurred while converting format.')
         finally:
@@ -179,11 +186,6 @@ class AsyncDumpConverter:
         """
         return_code = self.convert_tool.compare_none_error
         # try looking for function in compatibility with the toolkit package version.
-        progress = self.convert_tool.progress(len(files))
-        if hasattr(convert_obj, 'multi_process'):
-            setattr(convert_obj.multi_process, '_progress', progress)
-        else:
-            setattr(convert_obj, 'progress', progress)
         multi_process_file_list, big_file_list = self._get_file_list(files, convert_obj)
         if multi_process_file_list:
             if hasattr(convert_obj, 'multi_process'):
@@ -202,6 +204,13 @@ class AsyncDumpConverter:
                     'The list of file that failed to convert has been written to "'
                     + self.failed_file_path + '".')
         return return_code
+
+    def _init_progress(self, num_files, convert_obj):
+        progress = self.convert_tool.progress(num_files)
+        if hasattr(convert_obj, 'multi_process'):
+            setattr(convert_obj.multi_process, '_progress', progress)
+        else:
+            setattr(convert_obj, 'progress', progress)
 
     def _get_file_list(self, files, convert_obj):
         """
