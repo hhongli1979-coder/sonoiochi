@@ -71,6 +71,6 @@ AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto maxpoolgrad_infer_shape = MaxPoolGradInferShape(primitive, input_args)->shape();
   return std::make_shared<abstract::AbstractTensor>(maxpoolgrad_infer_type, maxpoolgrad_infer_shape);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGrad, MaxPoolGradInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGradV0, MaxPoolGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameMaxPool = "MaxPool";
+constexpr auto kNameMaxPool = "MaxPoolV0";
 /// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPool for more details.
 class MaxPool : public PrimitiveC {
  public:
