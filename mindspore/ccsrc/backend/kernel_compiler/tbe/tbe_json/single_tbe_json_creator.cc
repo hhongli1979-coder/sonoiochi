@@ -447,7 +447,7 @@ bool GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::string &json_str,
       GeneralizedInfo tmp; 
       auto format = entry["format"].get<std::string>();
       tmp.ori_shape = entry["ori_shape"].get<std::vector<int64_t>>();
-      auto shape = entry["ori_shape"].get<std::vector<int64_t>>();
+      auto shape = entry["shape"].get<std::vector<int64_t>>();
       auto range = entry["range"].get<RangePair>();
       if(entry.find("ori_range") != entry.end()){ 
         tmp.shape = shape.size() == tmp.ori_shape.size() ? tmp.ori_shape : trans::TransShapeToDevice(tmp.ori_shape, format); 
