@@ -19,15 +19,58 @@
 
 namespace mindspore {
 namespace ops {
+abstract::ShapePtr MaxPoolGradInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
+  auto op_name = primitive->name();
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
+  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
+
+  auto pad_mode_value = (primitive->GetAttr(kPadMode));
+  auto pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+
+  if (format == NHWC) {
+    std::vector<int64_t> ksize_NHWC = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NHWC));
+    (void)primitive->DelAttr("data_format");
+    (void)primitive->AddAttr("data_format", MakeValue("NHWC"));
+  } else if (format == NCHW) {
+    std::vector<int64_t> ksize_NCHW = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NCHW));
+    (void)primitive->DelAttr("data_format");
+    (void)primitive->AddAttr("data_format", MakeValue("NCHW"));
+  }
+  if (pad_mode == VALID) {
+    (void)primitive->AddAttr("padding", MakeValue("VALID"));
+  } else if (pad_mode == SAME) {
+    (void)primitive->AddAttr("padding", MakeValue("SAME"));
+  }
+
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+TypePtr MaxPoolGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto name = prim->name();
+  const std::set<TypePtr> maxpool_grad_valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kFloat32,
+                                                      kFloat64, kUInt8, kUInt16, kUInt32, kUInt64};
+  auto orig_input_type = input_args[0]->BuildType();
+  auto orig_output_type = input_args[0]->BuildType();
+  auto grad_type = input_args[0]->BuildType();
+  auto inferred_type =
+    CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, maxpool_grad_valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, maxpool_grad_valid_types,
+                                                   prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, maxpool_grad_valid_types, prim->name());
+  return inferred_type;
+}
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(input_args[0]->BuildValue());
-  auto x1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto tensor_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  return std::make_shared<abstract::AbstractTensor>(element, x1_shape);
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  auto maxpoolgrad_infer_type = MaxPoolGradInferType(primitive, input_args);
+  auto maxpoolgrad_infer_shape = MaxPoolGradInferShape(primitive, input_args)->shape();
+  return std::make_shared<abstract::AbstractTensor>(maxpoolgrad_infer_type, maxpoolgrad_infer_shape);
 }
-REGISTER_PRIMITIVE_C(kNameMaxPoolGrad, MaxPoolGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGrad, MaxPoolGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
