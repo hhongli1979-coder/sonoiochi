@@ -233,6 +233,7 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
 
 // 'configured_stra_ops_' includes all operators that are configured sharding strategies.
 std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> configured_stra_ops_;
+std::set<OperatorInfoPtr> ignore_candidate_;
 void InitCostGraph() {
   if (entire_costgraph == nullptr) {
     entire_costgraph = std::make_shared<CostGraph>();
@@ -241,6 +242,7 @@ void InitCostGraph() {
   CostModelContext::GetInstance()->PrintCostModel();
   entire_costgraph->Init();
   configured_stra_ops_.clear();
+  ignore_candidate_.clear();
 }
 
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
@@ -696,6 +698,9 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
     }
     MS_LOG(INFO) << "Set strategy for: " << prev_op_info->name() << " under the strategy of: " << node_op_info->name();
     (void)configured_stra_ops_.emplace(prev_op_info, cast_stra);
+
+    // add CAST into ignore_cadidate_
+    ignore_candidate_.insert(prev_op_info);
   }
   MS_LOG(INFO) << "Successfully adding the edge between " << prev_op_info->name() << " and " << node_op_info->name();
   (*edge_count)++;
@@ -968,6 +973,33 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
   }
 }
 
+
+Status ShrinkCostGraph() {
+  for (const auto& op : ignore_candidate_) {
+    if (op->prev_edges().size() != 0 || op->succ_edges().size() != 1) {
+      continue;
+    }
+    auto succ_edge = op->succ_edges()[0];
+    auto next_op = succ_edge->next_operator();
+    entire_costgraph->RemoveOperator(op);
+    entire_costgraph->RemoveEdge(op, next_op, succ_edge);
+    op->RemoveSuccEdge(succ_edge);
+    next_op->RemovePrevEdge(succ_edge);
+
+    auto it = configured_stra_ops_.find(op);
+    if (it == configured_stra_ops_.end()) {
+      MS_LOG(EXCEPTION) << "WRONG!";
+    }
+    configured_stra_ops_.erase (it);
+    auto cnodes = op->cnodes();
+    for (auto& cnode : cnodes) {
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->set_user_data<OperatorInfo>(nullptr);
+    }
+  }
+  return SUCCESS;
+}
+
 Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   // There are 4 meta-steps to determine the parallelization strategy for the ANF graph.
   // Step 1: Traverse the ANF graph, and create NODEs for costgraph:
@@ -1030,12 +1062,21 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     MS_LOG(EXCEPTION) << "Calculating memory cost failed.";
   }
 
+
+  if (ShrinkCostGraph() != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Shrinking CostGraph failed.";
+  }
+  MS_LOG(INFO) << "After the shrinking procedure, there are " << entire_costgraph->GetOperators().size() << " operators, and "
+                << entire_costgraph->GetNumEdges() << " edges.";
+
+
   // Step 4: run the strategy searching algorithm
   bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == SHARDING_PROPAGATION) ||
                 (ParallelContext::GetInstance()->sharding_propagation());
   if (use_sp) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
     configured_stra_ops_.clear();
+    ignore_candidate_.clear();
   } else if (GetStrategy(entire_costgraph) != SUCCESS) {
     MS_LOG(ERROR) << "Strategy search for cost-graph fails";
     return FAILED;

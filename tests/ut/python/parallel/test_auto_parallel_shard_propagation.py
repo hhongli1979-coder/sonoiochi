@@ -23,19 +23,17 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None, strategy3=None):
         super().__init__()
-        self.mul = P.Mul().shard(strategy1)
-        self.sigmoid = P.Sigmoid().shard(strategy2)
-        self.relu = P.ReLU().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
+        self.matmul = P.MatMul().shard(((2, 1), (1, 8)))
+        self.cast = P.Cast()
 
     def construct(self, x, b):
-        out = self.mul(x, self.mul_weight)
-        out = self.sigmoid(out)
-        out = self.relu(out)
+        weight = self.cast(self.mul_weight, ms.float16)
+        out = self.matmul(x, weight)
         return out
 
 
-_x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+_x = Tensor(np.ones([32, 64]), dtype=ms.float16)
 _w1 = Tensor(np.ones([64, 32]), dtype=ms.float32)
 _b = Tensor(np.ones([64, 32]), dtype=ms.float32)
 
@@ -50,9 +48,10 @@ def compile_net(net):
 
 
 def test_auto_parallel_activation1():
+    context.set_context(save_graphs=True)
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0,
                                       search_mode="sharding_propagation")
-    strategy1 = ((4, 4), (4, 4))
+    strategy1 = None
     strategy2 = None
     net = Net(_w1, strategy1, strategy2)
     compile_net(net)
