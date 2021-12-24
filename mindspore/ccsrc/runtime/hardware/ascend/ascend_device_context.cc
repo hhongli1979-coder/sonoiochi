@@ -329,38 +329,52 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Status record: Destroy success.";
 }
 
+bool AscendDeviceContext::IsDynamicShapeGraph(FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  return std::any_of(node_list.begin(), node_list.end(),
+                     [](const AnfNodePtr &node) { return AnfAlgo::IsNodeDynamicShape(node); });
+}
+
 std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   const FuncGraphPtr &func_graph, const std::vector<GraphSegmentPtr> &default_partition_segments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   bool is_multi_graphs_sink = false;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string backend = context_ptr->backend_policy();
-  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (func_graph->ContainMultiTarget() || !task_sink) {
-    context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-    context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
-  } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+
+  // todo: laiyongqiang disable kernel by kernel for dynamic shape graph temporarily
+  if (IsDynamicShapeGraph(func_graph)) {
+    MS_LOG(INFO) << "Disable kernel by kernel for dynamic shape graph temporarily";
+    is_multi_graphs_sink = true;
+  }
+
+  if (IsGraphMode()) {
     std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    std::string backend = context_ptr->backend_policy();
+    auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
     auto manager = func_graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
     auto graphs = manager->func_graphs();
     bool exist_while =
       std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
-      MS_LOG(INFO) << "Run graph mode with multigraph sink.";
+    if (device_target == kAscendDevice && task_sink && backend != kMsVm && !exist_while) {
       is_multi_graphs_sink = true;
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
-    } else {
-      MS_LOG(INFO) << "Run graph mode with vm.";
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-      context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
     }
   }
+
   if (is_multi_graphs_sink) {
+    MS_LOG(INFO) << "Run graph with multi-graph sink.";
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
+    context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, true);
     return std::vector<GraphSegmentPtr>();
+  } else {
+    MS_LOG(INFO) << "Run graph with vm.";
+    context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
+    return default_partition_segments;
   }
-  return default_partition_segments;
 }
 
 void AscendDeviceContext::UnifyMindIR(const KernelGraphPtr &graph) const {

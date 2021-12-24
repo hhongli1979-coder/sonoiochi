@@ -174,6 +174,7 @@ class AscendDeviceContext : public DeviceContext {
   void *GetKernelStream(const CNodePtr &node) const;
   bool GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                            std::vector<AddressPtr> *real_inputs) const;
+  bool IsDynamicShapeGraph(FuncGraphPtr func_graph);
 };
 }  // namespace ascend
 }  // namespace device
