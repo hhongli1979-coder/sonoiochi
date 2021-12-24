@@ -4197,6 +4197,42 @@ class ROIAlign(PrimitiveWithInfer):
         return inputs_type
 
 
+
+class RoiExtractor(PrimitiveWithInfer):
+    """
+    RoiExtractor
+    """
+
+    @prim_attr_register
+    def __init__(self, finest_scale=56, roi_scale_factor=0.0,
+                 spatial_scale=(4.0, 8.0, 16.0, 32.0), pooled_height=7,
+                 pooled_width=7, sample_num=0,
+                 pool_mode="avg", aligned=True):
+        self.add_prim_attr('side_effect_mem', True)
+        self.finest_scale = validator.check_value_type("finest_scale", finest_scale, [int], self.name)
+        self.roi_scale_factor = validator.check_value_type("roi_scale_factor", roi_scale_factor, [float], self.name)
+        self.spatial_scale = list(spatial_scale)
+        validator.check_value_type("roi_scale_factor", self.spatial_scale, [list], self.name)
+        for scale in spatial_scale:
+            validator.check_value_type("finest_scale", scale, [float], self.name)
+        validator.check_int(len(self.spatial_scale), 4, Rel.GE, "the dim of spatial_scale", self.name)
+        self.pooled_height = validator.check_value_type("pooled_height", pooled_height, [int], self.name)
+        self.pooled_width = validator.check_value_type("pooled_width", pooled_width, [int], self.name)
+        self.sample_num = validator.check_value_type("sample_num", sample_num, [int], self.name)
+        self.pool_mode = validator.check_value_type("pool_mode", pool_mode, [str], self.name)
+        self.aligned = validator.check_value_type("aligned", aligned, [bool], self.name)
+
+    def infer_shape(self, features_shape, rois_shape):
+        y_shape = [rois_shape[0], features_shape[0][1], self.pooled_height, self.pooled_width]
+        return y_shape
+
+    def infer_dtype(self, features_dtype, rois_dtype):
+        for features in features_dtype:
+            validator.check_tensor_dtype_valid("features dtype", features, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("roi dtype", rois_dtype, [mstype.float16, mstype.float32], self.name)
+        return rois_dtype
+
+
 class Adam(Primitive):
     r"""
     Updates gradients by the Adaptive Moment Estimation (Adam) algorithm.

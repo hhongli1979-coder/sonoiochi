@@ -41,6 +41,9 @@ DECLARE_OP_USE_OUTPUT(BoundingBoxDecode)
 DECLARE_OP_ADAPTER(ROIAlign)
 DECLARE_OP_USE_OUTPUT(ROIAlign)
 
+DECLARE_OP_ADAPTER(RoiExtractor)
+DECLARE_OP_USE_OUTPUT(RoiExtractor)
+
 DECLARE_OP_ADAPTER(ROIAlignGrad)
 DECLARE_OP_USE_OUTPUT(ROIAlignGrad)
 }  // namespace mindspore::transform
