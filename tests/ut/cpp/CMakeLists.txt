@@ -228,7 +228,7 @@ add_dependencies(_ut_ut_obj engine-cache-server graph)
 add_executable(ut_tests $<TARGET_OBJECTS:_ut_ut_obj>
         $<TARGET_OBJECTS:_ut_mindspore_obj>)
 
-if(ENABLE_GE)
+if(ENABLE_D)
     if(ENABLE_TRAIN)
         target_link_libraries(ut_tests PRIVATE graph ge_runner)
     else()
