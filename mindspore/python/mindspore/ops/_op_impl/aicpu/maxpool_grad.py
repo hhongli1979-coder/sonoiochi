@@ -17,7 +17,7 @@
 """MaxPoolGrad op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-maxpool_grad_op_info = AiCPURegOp("MaxPoolGrad") \
+maxpool_grad_op_info = AiCPURegOp("MaxPoolGradV0") \
     .fusion_type("OPAQUE") \
     .input(0, "x1", "required") \
     .input(1, "x2", "required") \

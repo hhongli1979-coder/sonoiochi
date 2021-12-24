@@ -1661,7 +1661,7 @@ class _Pool(PrimitiveWithInfer):
         return x_dtype
 
 
-class MaxPool(Primitive):
+class MaxPoolV0(Primitive):
     r"""
     Max pooling operation.
 
@@ -1713,7 +1713,7 @@ class MaxPool(Primitive):
 
     Examples:
         >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
-        >>> maxpool_op = ops.MaxPool(pad_mode="VALID", kernel_size=2, strides=1)
+        >>> maxpool_op = ops.MaxPoolV0(pad_mode="VALID", kernel_size=2, strides=1)
         >>> output = maxpool_op(x)
         >>> print(output)
         [[[[ 5.  6.  7.]
@@ -1752,7 +1752,7 @@ class MaxPool(Primitive):
             self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
         strides_adapted = self.strides if 'NCHW' == self.format else (
             self.strides[0], self.strides[2], self.strides[3], self.strides[1])
-            
+
         self.add_prim_attr("kernel_size", kernel_size_adapted)
         self.add_prim_attr("strides", strides_adapted)
 
