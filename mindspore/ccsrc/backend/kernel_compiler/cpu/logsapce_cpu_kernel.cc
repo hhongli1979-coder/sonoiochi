@@ -55,6 +55,8 @@ void LogSpaceCPUKernel<S, T>::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(ERROR) << "base is " << steps
                   << ", but base should be greater than 0 and not equal to 1.";
   }
+  MS_LOG(ERROR) << "steps  = " << steps;
+  MS_LOG(ERROR) << "base  = " << base;
 }
 
 template <typename S, typename T>
@@ -65,6 +67,8 @@ bool LogSpaceCPUKernel<S, T>::Launch(const std::vector<kernel::AddressPtr> &inpu
   auto *input_end_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto input_start = input_start_addr[0];
   auto input_end = input_end_addr[0];
+  MS_LOG(ERROR) << "input_start  = " << input_start;
+  MS_LOG(ERROR) << "input_end  = " << input_end;
   auto *output_addr = reinterpret_cast<S *>(outputs[0]->addr);
   double w = (input_end - input_start) / (steps - 1);
   double q = pow(base, w);
@@ -73,6 +77,7 @@ bool LogSpaceCPUKernel<S, T>::Launch(const std::vector<kernel::AddressPtr> &inpu
     double item = pow(base, input_start_value) * pow(q, i);
     *(output_addr + i) = static_cast<S>(item);
   }
+  MS_LOG(ERROR) << "qqqqqqqqqqqqqqqqqqqqqqq  = ";
   return true;
 }
 

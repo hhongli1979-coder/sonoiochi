@@ -55,6 +55,7 @@ TypePtr LogSpaceInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   MS_EXCEPTION_IF_NULL(dtype_attr);
   auto infer_type = dtype_attr->cast<TypePtr>();
   MS_EXCEPTION_IF_NULL(infer_type);
+  MS_LOG(ERROR) << "end end end end  = ";
   return infer_type;
 }
 
@@ -66,6 +67,7 @@ AbstractBasePtr LogSpaceInfer(const abstract::AnalysisEnginePtr &, const Primiti
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, op_name);
   auto infer_type = LogSpaceInferType(primitive, input_args);
   auto infer_shape = LogSpaceInferShape(primitive, input_args);
+  MS_LOG(ERROR) << "111111111111111111111111111111  = ";
   return abstract::MakeAbstract(infer_shape, infer_type);
 
 }
