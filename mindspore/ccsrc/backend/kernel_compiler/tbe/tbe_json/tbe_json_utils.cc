@@ -120,4 +120,12 @@ std::vector<int64_t> TbeJsonUtils::GetOutputDeviceShapeForTbeBuild(const AnfNode
   }
   return shape;
 }
+std::string TbeJsonUtils::GetDefaultFormat(const AnfNodePtr &anf_node){
+  std::string def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  auto op_name = AnfAlgo::GetCNodeName(anf_node);
+  if(op_name == "MatMul" || op_name == "BatchMatMul"){
+    def_format = kOpFormat_ND;
+  }
+  return def_format;
+}
 }  // namespace mindspore::kernel

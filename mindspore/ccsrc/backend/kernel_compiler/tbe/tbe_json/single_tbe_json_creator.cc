@@ -160,7 +160,7 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
     ori_shape.emplace_back(1);
   }
 
-  auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  auto def_format = TbeJsonUtils::GetDefaultFormat(anf_node);
   auto format = AnfAlgo::GetInputFormat(anf_node, real_input_index);
   format = TbeAdapter::FormatPass(format, ori_shape.size());
   format =
@@ -380,7 +380,7 @@ void SelectTbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_o
   }
   shape = ori_shape;
 
-  auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  auto def_format = TbeJsonUtils::GetDefaultFormat(anf_node);
   auto format = def_format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputInferDataType(anf_node, node_out_idx));
@@ -402,7 +402,7 @@ void SelectTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   }
   auto shape = ori_shape;
 
-  auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
+  auto def_format = TbeJsonUtils::GetDefaultFormat(anf_node);
   auto format = def_format;
   (*input_desc)[kJDtype] = tbe::TypeIdToString(AnfAlgo::GetPrevNodeOutputInferDataType(anf_node, real_input_index));
   (*input_desc)[kJDataType] = GetJsonValue<std::string>(*input_desc, kJDtype);
@@ -443,18 +443,19 @@ bool GeneralizeTbeJsonCreator::ConvertJsonStrToInfo(const std::string &json_str,
   }
   for (nlohmann::json::iterator it = j.begin(); it != j.end(); ++it) {
     auto entry = *it;
-    if(entry.is_object()){
+    if(entry.is_object() && entry.find("shape") != entry.end()){
       GeneralizedInfo tmp; 
       auto format = entry["format"].get<std::string>();
       tmp.ori_shape = entry["ori_shape"].get<std::vector<int64_t>>();
       auto shape = entry["ori_shape"].get<std::vector<int64_t>>();
+      auto range = entry["range"].get<RangePair>();
       if(entry.find("ori_range") != entry.end()){ 
-        tmp.shape = trans::TransShapeToDevice(tmp.ori_shape, format); 
+        tmp.shape = shape.size() == tmp.ori_shape.size() ? tmp.ori_shape : trans::TransShapeToDevice(tmp.ori_shape, format); 
         tmp.ori_range = entry["ori_range"].get<RangePair>();
-        tmp.range = tbe::DynamicShapeRangeTrans(tmp.ori_range, format);
+        tmp.range = tmp.ori_range.size() == range.size() ? tmp.ori_range : tbe::DynamicShapeRangeTrans(tmp.ori_range, format);
       }else{
         tmp.shape = shape;
-        tmp.range = entry["range"].get<RangePair>();
+        tmp.range = range;
       }
       info.push_back(tmp);
     }
