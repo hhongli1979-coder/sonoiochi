@@ -18,10 +18,10 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 matrix_set_diag_v3_op_info = AiCPURegOp("MatrixSetDiagV3") \
     .fusion_type("OPAQUE") \
-    .input(0, "x", "dynamic") \
-    .input(1, "diagonal", "dynamic") \
+    .input(0, "x", "required") \
+    .input(1, "diagonal", "required") \
     .input(2, "k", "required") \
-    .output(0, "y", "dynamic") \
+    .output(0, "y", "required") \
     .attr("align", "str") \
     .dtype_format(DataType.I8_Default, DataType.I8_Default,
                   DataType.I32_Default, DataType.I8_Default) \
