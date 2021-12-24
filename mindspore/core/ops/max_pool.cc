@@ -127,11 +127,9 @@ abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::v
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
   if (pad_mode == VALID) {
-    MS_LOG(ERROR)<<"padding is valid";
     out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
   } else if (pad_mode == SAME) {
-    MS_LOG(ERROR)<<"padding is same";
     out_h = static_cast<int64_t>(std::ceil(in_h / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
   }
@@ -157,10 +155,7 @@ abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::v
   } else if (pad_mode == SAME) {
     (void)primitive->AddAttr("padding", MakeValue("SAME"));
   }
-
-  // MS_LOG(ERROR) << "output size is" << out_shape[0] << out_shape[1] << out_shape[2] << out_shape[3];
-  // MS_LOG(ERROR) << "ksize strides is " << kernel_size[0] << kernel_size[1] << kernel_size[2] << kernel_size[3] << " "
-  //               << strides[0] << strides[1] << strides[2] << strides[3];
+  
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -184,6 +179,6 @@ AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   auto maxpool_infer_shape = MaxPoolInferShape(primitive, input_args)->shape();
   return std::make_shared<abstract::AbstractTensor>(maxpool_infer_type, maxpool_infer_shape);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPoolV0, MaxPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

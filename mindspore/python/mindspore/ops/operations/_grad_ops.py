@@ -838,7 +838,7 @@ class AvgPool3DGrad(Primitive):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
 
 
-class MaxPoolGrad(Primitive):
+class MaxPoolGradV0(Primitive):
     """Performs gradients of the max pool operation."""
 
     @prim_attr_register
@@ -887,7 +887,7 @@ class MaxPoolGrad(Primitive):
             kernel_size_adapted = kernel_size
         if len(strides)==4:
             strides_adapted=strides
-            
+
         self.add_prim_attr("kernel_size", kernel_size_adapted)
         self.add_prim_attr("strides", strides_adapted)
 

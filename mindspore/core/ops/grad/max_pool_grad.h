@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameMaxPoolGrad = "MaxPoolGrad";
+constexpr auto kNameMaxPoolGrad = "MaxPoolGradV0";
 class MS_CORE_API MaxPoolGrad : public PoolGrad {
  public:
   MaxPoolGrad() : PoolGrad(kNameMaxPoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
