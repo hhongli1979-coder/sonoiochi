@@ -44,7 +44,7 @@ def test_net(data_dir,
     param_dict = load_checkpoint(ckpt_path)
     load_param_into_net(net, param_dict)
     net = UnetEval(net)
-    if 'dataset' in cfg and cfg['dataset'] != "ISBI":
+    if ('multiclass' in cfg and cfg['multiclass']) or 'dataset' in cfg and cfg['dataset'] != "ISBI":
         split = cfg['split'] if 'split' in cfg else 0.8
         valid_dataset = create_multi_class_dataset(data_dir, cfg['img_size'], 1, 1,
                                                    num_classes=cfg['num_classes'], is_train=False,

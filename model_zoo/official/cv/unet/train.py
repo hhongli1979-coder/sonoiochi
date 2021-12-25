@@ -79,7 +79,7 @@ def train_net(args_opt,
         criterion = MultiCrossEntropyWithLogits()
     else:
         criterion = CrossEntropyWithLogits()
-    if 'dataset' in cfg and cfg['dataset'] != "ISBI":
+    if ('multiclass' in cfg and cfg['multiclass']) or 'dataset' in cfg and cfg['dataset'] != "ISBI":
         repeat = cfg['repeat'] if 'repeat' in cfg else 1
         split = cfg['split'] if 'split' in cfg else 0.8
         dataset_sink_mode = True

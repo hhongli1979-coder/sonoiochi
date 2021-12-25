@@ -16,11 +16,29 @@
 Preprocess dataset.
 Images within one folder is an image, the image file named `"image.png"`, the mask file named `"mask.png"`.
 """
+import ast
 import os
 import argparse
 import cv2
 import numpy as np
-from model_zoo.official.cv.unet.src.config import cfg_unet
+from src.config import cfg_unet
+from PIL import Image
+from PIL import ImageSequence
+
+
+def do_patch(img, shape, stride):
+    y = 0
+    result = []
+    while y < img.shape[0] - shape[0] + stride:
+        y = min(y, img.shape[0] - shape[0])
+        x = 0
+        while x < img.shape[1] - shape[1] + stride:
+            x = min(x, img.shape[1] - shape[1])
+            result.append(img[y: y + shape[0], x: x + shape[1]])
+            x += stride
+        y += stride
+    return result
+
 
 def annToMask(ann, height, width):
     """Convert annotation to RLE and then to binary mask."""
@@ -35,6 +53,28 @@ def annToMask(ann, height, width):
         rle = ann['segmentation']
     m = maskHelper.decode(rle)
     return m
+
+
+def preprocess_isbi_dataset(data_dir):
+    def _load_tif(path):
+        return (np.array(p) for p in ImageSequence.Iterator(Image.open(path)))
+
+    images = _load_tif(os.path.join(data_dir, 'train-volume.tif'))
+    masks = _load_tif(os.path.join(data_dir, 'train-labels.tif'))
+
+    for i, (img, msk) in enumerate(zip(images, masks)):
+        patched_images = do_patch(img, args.patch_size, args.patch_stride)
+        patched_masks = do_patch(msk, args.patch_size, args.patch_stride)
+        for j, (_p_img, _p_msk) in enumerate(zip(patched_images,
+                                                 patched_masks)):
+            patch_save_dir = os.path.join(
+                data_dir, "multiclass",
+                f"{i}_{'x'.join(list(map(lambda x: str(x), msk.shape)))}"
+                f"_{args.patch_stride}_{j}")
+            os.makedirs(patch_save_dir, exist_ok=True)
+            cv2.imwrite(os.path.join(patch_save_dir, "image.png"), _p_img)
+            cv2.imwrite(os.path.join(patch_save_dir, "mask.png"), _p_msk)
+
 
 def preprocess_cell_nuclei_dataset(param_dict):
     """
@@ -57,8 +97,23 @@ def preprocess_cell_nuclei_dataset(param_dict):
                 mask_ = cv2.imread(os.path.join(path, "masks", mask_file), cv2.IMREAD_GRAYSCALE)
                 mask.append(mask_)
             mask = np.max(mask, axis=0)
-            cv2.imwrite(os.path.join(path, "image.png"), img)
-            cv2.imwrite(os.path.join(path, "mask.png"), mask)
+            patched_img_lst = do_patch(img, args.patch_size,
+                                       args.patch_stride)
+            patched_msk_lst = do_patch(mask, args.patch_size,
+                                       args.patch_stride)
+            for i, (_img, _mask) in enumerate(zip(patched_img_lst,
+                                                  patched_msk_lst)):
+                patch_save_dir = os.path.join(
+                    data_dir, "multiclass",
+                    f"{img_id}_{'x'.join(list(map(lambda x: str(x), _mask.shape)))}"
+                    f"_{args.patch_stride}_{i}")
+                os.makedirs(patch_save_dir, exist_ok=True)
+                os.makedirs(patch_save_dir, exist_ok=True)
+                cv2.imwrite(os.path.join(patch_save_dir, "image.png"),
+                            _img)
+                cv2.imwrite(os.path.join(patch_save_dir, "mask.png"),
+                            _mask)
+
 
 def preprocess_coco_dataset(param_dict):
     """
@@ -109,7 +164,9 @@ def preprocess_coco_dataset(param_dict):
 
 def preprocess_dataset(cfg, data_dir):
     """Select preprocess function."""
-    if cfg['dataset'].lower() == "cell_nuclei":
+    if 'dataset' not in cfg or cfg['dataset'] == 'ISBI':
+        preprocess_isbi_dataset(data_dir)
+    elif cfg['dataset'].lower() == "cell_nuclei":
         preprocess_cell_nuclei_dataset({"data_dir": data_dir})
     elif cfg['dataset'].lower() == "coco":
         if 'split' in cfg and cfg['split'] == 1.0:
@@ -134,5 +191,9 @@ if __name__ == '__main__':
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument('-d', '--data_url', dest='data_url', type=str, default='data/',
                         help='save data directory')
+    parser.add_argument('-z', '--patch_size', default=[96, 96],
+                        type=ast.literal_eval, help='patch size')
+    parser.add_argument('-s', '--patch_stride', default=48, type=int,
+                        help='patch stride')
     args = parser.parse_args()
     preprocess_dataset(cfg_unet, args.data_url)
