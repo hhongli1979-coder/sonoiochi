@@ -304,8 +304,13 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
 }
 
 bool UMonad::operator==(const Value &other) const { return other.isa<UMonad>(); }
-const ValuePtr kUMonad = std::make_shared<UMonad>();
-
+const ValuePtr GetUMonad() {
+  static const ValuePtr kUMonad = std::make_shared<UMonad>();
+  return kUMonad;
+}
 bool IOMonad::operator==(const Value &other) const { return other.isa<IOMonad>(); }
-const ValuePtr kIOMonad = std::make_shared<IOMonad>();
+const ValuePtr GetIOMonad() {
+  static const ValuePtr kIOMonad = std::make_shared<IOMonad>();
+  return kIOMonad;
+}
 }  // namespace mindspore

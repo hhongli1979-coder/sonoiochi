@@ -108,7 +108,7 @@ class FuncGraphTransform {
   explicit FuncGraphTransform(const PrimitivePtr prim, const FuncGraphPtr func_graph = nullptr)
       : prim_(prim), func_graph_(FuncGraphWeakPtr(func_graph)) {}
 
-  explicit FuncGraphTransform(const FuncGraphPtr &func_graph, const PrimitivePtr &prim = func_graph_prim_)
+  explicit FuncGraphTransform(const FuncGraphPtr &func_graph, const PrimitivePtr &prim = GetFuncGraphPrim())
       : prim_(prim), func_graph_(FuncGraphWeakPtr(func_graph)) {}
 
   FuncGraphTransform(const FuncGraphTransform &t) : prim_(t.prim_), func_graph_(t.func_graph_) {}
@@ -142,7 +142,7 @@ class FuncGraphTransform {
   // And use weak_ptr can break the reference cycle between "primal" and "grad" graph in
   // FPropRemapper::FinalizeGraph().
   FuncGraphWeakPtr func_graph_;
-  static const PrimitivePtr func_graph_prim_;
+  static const PrimitivePtr GetFuncGraphPrim();
 };
 
 class FuncGraphBase : public Value {

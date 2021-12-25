@@ -35,6 +35,11 @@ SSLClient::SSLClient() : ssl_ctx_(nullptr), check_time_thread_(nullptr), running
   InitSSL();
 }
 
+SSLClient &SSLClient::GetInstance() {
+  static SSLClient instance{};
+  return instance;
+}
+
 SSLClient::~SSLClient() { CleanSSL(); }
 
 void SSLClient::InitSSL() {

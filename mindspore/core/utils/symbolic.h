@@ -127,7 +127,7 @@ class EnvInstance : public Value {
 
 using EnvInstancePtr = std::shared_ptr<EnvInstance>;
 
-extern std::shared_ptr<EnvInstance> newenv;
+std::shared_ptr<EnvInstance> GetNewEnv();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_SYMBOLIC_H_

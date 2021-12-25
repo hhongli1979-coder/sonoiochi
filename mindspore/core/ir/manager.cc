@@ -665,7 +665,7 @@ void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const F
   source->DropNode(source_return);
   for (auto &node : source->nodes()) {
     node->set_func_graph(target);
-    if (node->scope() == kDefaultScope) {
+    if (node->scope() == GetDefaultScope()) {
       node->set_scope(scope);
     }
   }

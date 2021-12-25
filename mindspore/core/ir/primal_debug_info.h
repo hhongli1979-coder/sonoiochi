@@ -27,10 +27,7 @@
 namespace mindspore {
 class PrimalDebugInfoManager {
  public:
-  static PrimalDebugInfoManager &GetInstance() noexcept {
-    static PrimalDebugInfoManager instance;
-    return instance;
-  }
+  static PrimalDebugInfoManager &GetInstance() noexcept;
   PrimalDebugInfoManager(const PrimalDebugInfoManager &) = delete;
   PrimalDebugInfoManager &operator=(const PrimalDebugInfoManager &) = delete;
   ~PrimalDebugInfoManager() = default;

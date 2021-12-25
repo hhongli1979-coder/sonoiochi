@@ -250,10 +250,7 @@ class MS_CORE_API DebugInfo {
   virtual std::string get_python_func_belonged() { return ""; }
 
  protected:
-  static int64_t gen_unique_id() {
-    static int64_t cur_unique_id = 0;
-    return cur_unique_id++;
-  }
+  int64_t gen_unique_id();
 
   mutable int64_t id_ = 0;
   int64_t unique_id_;

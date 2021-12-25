@@ -89,7 +89,7 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   }
   AnfNodePtrList args_inputs{out_node_inputs.begin() + 1, out_node_inputs.end()};
 
-  ScopePtr scope = kDefaultScope;
+  ScopePtr scope = GetDefaultScope();
   if (out_conf != nullptr) {
     scope = out_conf->node()->scope();
   }
@@ -191,7 +191,7 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
                        std::back_inserter(graph_specialize_args_without_sens), [](AbstractBasePtr abs) { return abs; });
   auto new_graph = forward_graph->GenerateGraph(graph_specialize_args_without_sens);
   engine->func_graph_manager()->AddFuncGraph(new_graph);
-  ScopePtr scope = kDefaultScope;
+  ScopePtr scope = GetDefaultScope();
   if (out_conf != nullptr) {
     scope = out_conf->node()->scope();
   }
@@ -1085,7 +1085,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   MS_LOG(DEBUG) << "Args[1]: " << args_spec_list[1]->ToString();
   TypePtr data_type = args_spec_list[0]->BuildType();
   ValuePtr item_value = args_spec_list[1]->BuildValue();
-  ScopePtr scope = kDefaultScope;
+  ScopePtr scope = GetDefaultScope();
   if (out_conf != nullptr) {
     scope = out_conf->node()->scope();
   }

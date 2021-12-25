@@ -266,9 +266,9 @@ AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type) {
 
 AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type) {
   if (type->isa<UMonadType>()) {
-    return kUMonad->ToAbstract();
+    return GetUMonad()->ToAbstract();
   } else if (type->isa<IOMonadType>()) {
-    return kIOMonad->ToAbstract();
+    return GetIOMonad()->ToAbstract();
   }
   MS_EXCEPTION(UnknownError) << "Unsupported to convert type " << type->ToString() << " to monad abstract";
 }

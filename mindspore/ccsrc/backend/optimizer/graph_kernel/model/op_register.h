@@ -29,10 +29,7 @@ namespace mindspore::graphkernel::inner {
 
 class OpRegistry {
  public:
-  static OpRegistry &Instance() {
-    static OpRegistry instance{};
-    return instance;
-  }
+  static OpRegistry &Instance();
   void Register(const std::string &op_name,
                 const std::function<PrimOpPtr(const std::string &, const std::string &)> &func) {
     creators.insert({op_name, func});

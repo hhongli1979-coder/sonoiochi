@@ -380,7 +380,7 @@ TEST_F(TestPrim, test_env_setitem) {
 
   FuncGraphPtr func_graph = MakeFuncGraph(prim::kPrimEnvSetItem, 3);
 
-  AbstractBasePtr abstract_env = ToAbstract(newenv);
+  AbstractBasePtr abstract_env = ToAbstract(GetNewEnv());
   AbstractBasePtr abstract_y = FromValue(static_cast<int64_t>(2), false);
   args_spec_list = {abstract_env, embed_x, abstract_y};
 
@@ -400,7 +400,7 @@ TEST_F(TestPrim, test_env_getitem) {
 
   FuncGraphPtr graph_setitem = MakeFuncGraph(prim::kPrimEnvSetItem, 3);
 
-  AbstractBasePtr abstract_env = ToAbstract(newenv);
+  AbstractBasePtr abstract_env = ToAbstract(GetNewEnv());
   AbstractBasePtr abstract_y = FromValue(static_cast<int64_t>(2), false);
   args_spec_list = {abstract_env, embed_x, abstract_y};
 
@@ -430,7 +430,7 @@ TEST_F(TestPrim, test_env_add) {
 
   FuncGraphPtr graph_setitem = MakeFuncGraph(prim::kPrimEnvSetItem, 3);
 
-  AbstractBasePtr abstract_env = ToAbstract(newenv);
+  AbstractBasePtr abstract_env = ToAbstract(GetNewEnv());
   AbstractBasePtr abstract_y = FromValue(static_cast<int64_t>(2), false);
   args_spec_list = {abstract_env, embed_x, abstract_y};
 

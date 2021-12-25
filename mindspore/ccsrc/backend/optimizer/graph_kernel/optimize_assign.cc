@@ -93,8 +93,8 @@ bool HasPathToParamUser(const AnfNodePtr &gk_node, const AnfNodePtr &param_user,
 void KeepExecOrder(const FuncGraphPtr &func_graph, const AnfNodePtr &getitem, const AnfNodePtr &assign_to_node,
                    const FuncGraphManagerPtr &mng) {
   // Insert update_state_node, need mount a monad node.
-  auto u = NewValueNode(kUMonad);
-  u->set_abstract(kUMonad->ToAbstract());
+  auto u = NewValueNode(GetUMonad());
+  u->set_abstract(GetUMonad()->ToAbstract());
   AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), u, getitem};
   auto update_state_node = func_graph->NewCNode(update_state_inputs);
   update_state_node->set_abstract(getitem->abstract());
