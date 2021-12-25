@@ -663,12 +663,18 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   if (graph_id == final_graph_id_) {
     MS_LOG(EXCEPTION) << "Unexpected graph id:" << graph_id << ", final_graph_id_:" << final_graph_id_;
   }
-  auto single_graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(single_graph);
-  CompileChildGraph(single_graph);
+
+  // No need to build empty graph
+  if (graph->execution_order().empty()) {
+    DumpAllGraphs({graph});
+    graph->set_executable(false);
+    return;
+  }
+
+  CompileChildGraph(graph);
   // set the distinction label of single graph
-  single_graph->set_stream_distinction_label(graph_id);
-  single_graph->UpdateExecuteKernelStreamLabel();
+  graph->set_stream_distinction_label(graph_id);
+  graph->UpdateExecuteKernelStreamLabel();
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
 #if ENABLE_CPU && ENABLE_D

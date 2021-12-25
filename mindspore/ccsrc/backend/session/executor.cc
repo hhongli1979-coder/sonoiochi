@@ -374,12 +374,17 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
                              const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(session);
   MS_EXCEPTION_IF_NULL(outputs);
+  auto graph = session->GetGraph(graph_id);
+  if (!graph->executable()) {
+    std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
+    session->CreateOutputTensors(graph_id, inputs, outputs, &tensor_to_node);
+    return;
+  }
   auto task = std::make_shared<RunGraphTask>();
   task->session_ = session;
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
   task->input_need_lock_tensors_ = session->GetInputNeedLockTensors(graph_id, inputs);
-  auto graph = session->GetGraph(task->graph_id_);
   if (graph != nullptr && !graph->IsPostGraphFinished()) {
     mindspore::ScopedLongRunning long_running;
     std::unique_lock<std::mutex> lock(reenter_mutex_);
