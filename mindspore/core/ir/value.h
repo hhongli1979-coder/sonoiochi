@@ -512,7 +512,7 @@ class MS_CORE_API Monad : public Value {
 class MS_CORE_API UMonad final : public Monad {
  public:
   /// \brief Constructor of UMonad.
-  UMonad() : Monad(kUMonadType) {}
+  UMonad() : Monad(GetUMonadType()) {}
   /// \brief Destructor of UMonad.
   ~UMonad() override = default;
   MS_DECLARE_PARENT(UMonad, Monad)
@@ -535,13 +535,13 @@ class MS_CORE_API UMonad final : public Monad {
   std::string ToString() const override { return "U"; }
 };
 using UMonadPtr = std::shared_ptr<UMonad>;
-extern const ValuePtr kUMonad;
+const ValuePtr GetUMonad();
 
 /// \brief IOMonad defines a Value class which related to IO side effect.
 class MS_CORE_API IOMonad final : public Monad {
  public:
   /// \brief Constructor of IOMonad.
-  IOMonad() : Monad(kIOMonadType) {}
+  IOMonad() : Monad(GetIOMonadType()) {}
   /// \brief Destructor of IOMonad.
   ~IOMonad() override = default;
   MS_DECLARE_PARENT(IOMonad, Monad)
@@ -564,7 +564,7 @@ class MS_CORE_API IOMonad final : public Monad {
   std::string ToString() const override { return "IO"; }
 };
 using IOMonadPtr = std::shared_ptr<IOMonad>;
-extern const ValuePtr kIOMonad;
+const ValuePtr GetIOMonad();
 
 template <>
 inline const char *GetValue(const ValuePtr &value) {

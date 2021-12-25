@@ -123,8 +123,8 @@ TypePtr TypeIdToType(TypeId id) {
                                                                 {kObjectTypeSlice, kSlice},
                                                                 {kObjectTypeKeyword, kKeyword},
                                                                 {kObjectTypeTensorType, kTensorType},
-                                                                {kObjectTypeUMonad, kUMonadType},
-                                                                {kObjectTypeIOMonad, kIOMonadType},
+                                                                {kObjectTypeUMonad, GetUMonadType()},
+                                                                {kObjectTypeIOMonad, GetIOMonadType()},
                                                                 {kTypeUnknown, kTypeNone},
                                                                 {kMetaTypeProblem, kTypeNone},
                                                                 {kObjectTypeCSRTensorType, kCSRTensorType}};
@@ -392,8 +392,8 @@ TypePtr GetTypeByFullString(const std::string &type_name) {
                                                     {"String", std::make_shared<String>()},
                                                     {"Problem", std::make_shared<Problem>()},
                                                     {"mstype", std::make_shared<TypeType>()},
-                                                    {"UMonad", kUMonadType},
-                                                    {"IOMonad", kIOMonadType}};
+                                                    {"UMonad", GetUMonadType()},
+                                                    {"IOMonad", GetIOMonadType()}};
 
   auto iter = type_map.find(type_name);
   return iter == type_map.end() ? nullptr : iter->second;

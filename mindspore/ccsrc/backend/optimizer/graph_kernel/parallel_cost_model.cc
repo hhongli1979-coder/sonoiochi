@@ -117,4 +117,9 @@ ParallelCostModelPtr ParellelCostModelWarehouse::GetParallelCostModel(const std:
   }
   return cost_model_;
 }
+
+ParellelCostModelWarehouse &ParellelCostModelWarehouse::Instance() {
+  static ParellelCostModelWarehouse instance{};
+  return instance;
+}
 }  // namespace mindspore::graphkernel

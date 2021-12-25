@@ -24,7 +24,10 @@
 
 namespace mindspore {
 namespace abstract {
-std::list<AnalysisContextPtr> AnalysisContext::all_context_;
+std::list<AnalysisContextPtr> AnalysisContext::GetAllContext() {
+  static std::list<AnalysisContextPtr> AnalysisContext::all_context{};
+  return all_context;
+}
 AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
                                                const AbstractBasePtrList &args_spec_list) {
   // Find func graph's parent and its parent context firstly.
@@ -113,8 +116,11 @@ bool AnalysisContext::IsDummyContext() {
   return parent_ == nullptr && func_graph_ == nullptr && args_spec_list_.empty();
 }
 
-const AnalysisContextPtr kDummyAnalysisContext =
-  AnalysisContext::CreateContext(nullptr, nullptr, AbstractBasePtrList());
+const AnalysisContextPtr GetDummyAnalysisContext() {
+  static const AnalysisContextPtr kDummyAnalysisContext =
+    AnalysisContext::CreateContext(nullptr, nullptr, AbstractBasePtrList());
+  return kDummyAnalysisContext;
+}
 
 bool AnalysisContext::operator==(const AnalysisContext &other) const {
   if (func_graph_ != other.func_graph_) {
@@ -223,20 +229,20 @@ std::string AnalysisContext::ToString() const {
 }
 
 void AnalysisContext::ClearContext() {
-  for (auto &item : all_context_) {
+  for (auto &item : GetAllContext()) {
     item->parent_ = nullptr;
     item->func_graph_ = nullptr;
     item->args_spec_list_.clear();
     item->extant_context_cache_.clear();
     item->children_cache_.clear();
   }
-  all_context_.clear();
+  GetAllContext().clear();
 }
 
 AnalysisContextPtr AnalysisContext::CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
                                                   const AbstractBasePtrList &args_spec_list) {
   auto context = std::make_shared<AnalysisContext>(parent, fg, args_spec_list);
-  (void)all_context_.emplace_back(context);
+  (void)GetAllContext().emplace_back(context);
   return context;
 }
 }  // namespace abstract

@@ -16,23 +16,31 @@
 
 #include "ir/scope.h"
 namespace mindspore {
-const ScopePtr kDefaultScope = std::make_shared<Scope>("Default");
+const ScopePtr GetDefaultScope() {
+  static const ScopePtr kDefaultScope = std::make_shared<Scope>("Default");
+  return kDefaultScope;
+}
+
+ScopeManager &ScopeManager::GetInstance() noexcept {
+  static ScopeManager instance;
+  return instance;
+}
 
 void ScopeManager::EnterScope(const ScopePtr &scope) {
-  if (scope != kDefaultScope) {
+  if (scope != GetDefaultScope()) {
     scope_stack_.push(scope);
   }
 }
 
 void ScopeManager::LeaveScope(const ScopePtr &scope) noexcept {
-  if (scope != kDefaultScope && !scope_stack_.empty()) {
+  if (scope != GetDefaultScope() && !scope_stack_.empty()) {
     scope_stack_.pop();
   }
 }
 ScopePtr ScopeManager::GetCurrentScope() {
   // if the scope stack is empty, return the default scope
   if (scope_stack_.empty()) {
-    return kDefaultScope;
+    return GetDefaultScope();
   }
   return scope_stack_.top();
 }

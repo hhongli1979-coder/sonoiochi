@@ -1332,7 +1332,7 @@ class AscendAutoMonadConverter {
     if (monad_value_ == nullptr) {
       // We should create monad value node by kernel graph,
       // so that kernel_info is properly set for it.
-      monad_value_ = kernel_graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+      monad_value_ = kernel_graph_->NewValueNode(GetUMonad()->ToAbstract(), GetUMonad());
     }
     return monad_value_;
   }
@@ -1556,7 +1556,7 @@ class ExecuteOrderGenerator {
       auto cnode = graph_->NewCNode({label_set});
       AnfAlgo::CopyNodeAttrs(*iter, cnode);
       AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(new_label), cnode);
-      auto monad = graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+      auto monad = graph_->NewValueNode(GetUMonad()->ToAbstract(), GetUMonad());
       cnode->set_abstract(monad->abstract());
       (void)device::ascend::SelectKernelInfo(cnode);
       (void)nodes->insert(iter, cnode);

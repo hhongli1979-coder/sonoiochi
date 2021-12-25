@@ -60,7 +60,7 @@ Cloner::Cloner(const FuncGraphVector &func_graphs, bool clone_all_valuenodes, bo
   for (auto &func_graph : func_graphs) {
     AddClone(func_graph);
   }
-  scope_ = kDefaultScope;
+  scope_ = GetDefaultScope();
   type_ = kBasic;
 }
 
@@ -99,7 +99,7 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
     new_param->set_default_param(old_param->default_param());
   }
   new_param->set_is_top_graph_param(old_param->is_top_graph_param());
-  ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
+  ScopePtr scope = ((node->scope() == GetDefaultScope()) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_param->set_scope(scope);
   repl_node_[node] = std::move(new_param);
 }
@@ -123,7 +123,7 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   if (this->update_info() != nullptr && this->update_info()->scope_ != nullptr) {
     scope = this->update_info()->scope_;
   } else {
-    scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
+    scope = ((node->scope() == GetDefaultScope()) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   }
   new_node->set_scope(scope);
   repl_node_[node] = std::move(new_node);
@@ -133,7 +133,7 @@ void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(GetValueNode(node), std::move(debug_info));
-  ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
+  ScopePtr scope = ((node->scope() == GetDefaultScope()) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
   new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());
@@ -145,7 +145,7 @@ void Cloner::CloneValueNode(const AnfNodePtr &node, const FuncGraphPtr &target) 
   MS_EXCEPTION_IF_NULL(target);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(target, std::move(debug_info));
-  ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
+  ScopePtr scope = ((node->scope() == GetDefaultScope()) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
   new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());

@@ -483,14 +483,14 @@ static void AdjustForAutoMonad(const PrimitivePtr &prim, const FuncGraphPtr &bpr
   auto effect_info = GetPrimEffectInfo(prim);
   if (effect_info.memory) {
     MS_LOG(DEBUG) << "Append U monad for Bprop FuncGraph of Primitive " << prim->ToString();
-    auto u = NewValueNode(kUMonad);
-    u->set_abstract(kUMonad->ToAbstract());
+    auto u = NewValueNode(GetUMonad());
+    u->set_abstract(GetUMonad()->ToAbstract());
     AppendMonadOutput(bprop_fg, u);
   }
   if (effect_info.io) {
     MS_LOG(DEBUG) << "Append IO monad for Bprop FuncGraph of Primitive " << prim->ToString();
-    auto io = NewValueNode(kIOMonad);
-    io->set_abstract(kIOMonad->ToAbstract());
+    auto io = NewValueNode(GetIOMonad());
+    io->set_abstract(GetIOMonad()->ToAbstract());
     AppendMonadOutput(bprop_fg, io);
   }
 }
@@ -590,9 +590,9 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
       // as a free variable of primal_graph.
       // Notes: if the implementation of zeros_like changes, here too.
       if (HasAbstractUMonad(primal_node)) {
-        extra_node = NewValueNode(kUMonad);
+        extra_node = NewValueNode(GetUMonad());
       } else if (HasAbstractIOMonad(primal_node)) {
-        extra_node = NewValueNode(kIOMonad);
+        extra_node = NewValueNode(GetIOMonad());
       } else {
         MS_EXCEPTION(TypeError)
           << "The params of function 'bprop' of Primitive or Cell requires the forward inputs as well "
@@ -611,7 +611,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
 
     std::vector<AnfNodePtr> args;
     args.push_back(NewValueNode(prim::kPrimMakeTuple));
-    args.push_back(NewValueNode(newenv));
+    args.push_back(NewValueNode(GetNewEnv()));
     (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
     if (!extra_args.empty()) {
       args.insert(args.end(), extra_args.cbegin(), extra_args.cend());
@@ -622,7 +622,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
   // Set bprop output as (env, dx)
   std::string model_name("mindspore.ops.composite.multitype_ops.add_impl");
   std::string python_ops("_tuple_add");
-  auto tuple_env = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewValueNode(newenv)}, bprop_fg);
+  auto tuple_env = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewValueNode(GetNewEnv())}, bprop_fg);
   auto tuple_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
   if (!extra_args.empty()) {
     extra_args.insert(extra_args.begin(), NewValueNode(prim::kPrimMakeTuple));

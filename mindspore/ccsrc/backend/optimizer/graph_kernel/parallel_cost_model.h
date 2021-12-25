@@ -105,10 +105,7 @@ using ParallelCostModelPtr = std::shared_ptr<ParallelCostModel>;
 
 class ParellelCostModelWarehouse {
  public:
-  static ParellelCostModelWarehouse &Instance() {
-    static ParellelCostModelWarehouse instance;
-    return instance;
-  }
+  static ParellelCostModelWarehouse &Instance();
   ParallelCostModelPtr GetParallelCostModel(const std::string &target) const;
 
  private:

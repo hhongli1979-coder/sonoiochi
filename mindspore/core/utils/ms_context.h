@@ -183,8 +183,7 @@ class MsContext {
  private:
   inline static DeviceSeter seter_ = nullptr;
   inline static DeviceTypeSeter device_type_seter_ = nullptr;
-  static std::shared_ptr<MsContext> inst_context_;
-  static std::map<std::string, MsBackendPolicy> policy_map_;
+  static std::map<std::string, MsBackendPolicy> GetPolicyMap();
 
   bool bool_params_[MsCtxParam::NUM_BOOL_PARAMS];
   int int_params_[MsCtxParam::NUM_INT_PARAMS];
