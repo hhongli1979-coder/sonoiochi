@@ -51,7 +51,7 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto element0_rank = element0_shape.size();
   auto axis_temp = prim->get_axis();
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
-                                              {-element0_rank - 1, element0_rank}, prim_name);
+                                              {-SizeToLong(element0_rank) - 1, element0_rank}, prim_name);
   auto axis = axis_temp < 0 ? LongToSize(axis_temp) + element0_rank : LongToSize(axis_temp);
 
   std::map<std::string, TypePtr> types;

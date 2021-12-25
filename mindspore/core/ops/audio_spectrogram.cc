@@ -78,7 +78,7 @@ int64_t AudioSpectrogram::Log2Ceil(int64_t length) const {
   int64_t floor = 0;
   for (int64_t i = 4; i >= 0; --i) {
     const int64_t shift = (int64_t)(1 << i);
-    int64_t tmp = SizeToLong(length >> shift);
+    int64_t tmp = static_cast<int64_t>(length >> shift);
     if (tmp != 0) {
       length = tmp;
       floor += shift;
@@ -89,7 +89,7 @@ int64_t AudioSpectrogram::Log2Ceil(int64_t length) const {
 
 int64_t AudioSpectrogram::GetFftLength(int64_t length) {
   int64_t shift = Log2Ceil(length);
-  return SizeToLong(1 << (unsigned int)shift);
+  return static_cast<int64_t>(1 << shift);
 }
 
 void AudioSpectrogram::set_mag_square(const bool mag_square) { (void)this->AddAttr(kMagSquare, MakeValue(mag_square)); }

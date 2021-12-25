@@ -186,7 +186,7 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
         return nullptr;
       }
 
-      if (param_graph.parameter_size() < 0 || param_graph.parameter_size() > INT_MAX) {
+      if (param_graph.parameter_size() <= 0 || param_graph.parameter_size() > INT_MAX) {
         MS_LOG(ERROR) << "param_graph.parameter_size() is : " << param_graph.parameter_size();
         return nullptr;
       }
