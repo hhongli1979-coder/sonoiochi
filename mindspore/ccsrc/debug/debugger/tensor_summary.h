@@ -83,13 +83,62 @@ class VarianceAndMeanCalculator {
   double m2;
 };
 
+class NoChangeCalculator {
+ public:
+  NoChangeCalculator(std::vector<double>*);
+  ~NoChangeCalculator() = default;
+  bool IsNotChanging(size_t);
+  void set_num_iterations(int32_t value) { num_iterations = value; }
+
+ private:
+  std::vector<double>* mean_vector;
+  int32_t num_iterations;
+};
+
+class ValFreqCalculator {
+ public:
+  ValFreqCalculator(std::vector<double>*);
+  ~ValFreqCalculator() = default;
+  bool IsValFrequent(size_t);
+  void set_value(int32_t param_value) { value = param_value; }
+  void set_frequency(int32_t value) { frequency = value; }
+  void set_inequality_type(std::string value) { inequality_type = value; }
+  void set_actual_frequency(double value) { actual_frequency = value; }
+  double get_actual_frequency() { return actual_frequency; }
+
+private:
+  std::vector<double>* mean_vector;
+  double value, frequency, actual_frequency;
+  std::string inequality_type;
+};
+
+struct greater_than_value
+{
+   explicit greater_than_value(double _threshold) : threshold(_threshold){}
+   bool operator()(double next_val) const
+   {
+      return next_val > threshold;
+   }
+   double threshold;
+};
+
+struct less_than_value
+{
+   explicit less_than_value(double _threshold) : threshold(_threshold){}
+   bool operator()(double next_val) const
+   {
+      return next_val < threshold;
+   }
+   double threshold;
+};
+
 class ITensorSummary {
  public:
   enum WatchpointPos { eHitPos = 0, eErrorCodePos = 1, eParamListPos = 2 };
   virtual ~ITensorSummary() = default;
-  virtual void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &) = 0;
+  virtual void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &, const bool) = 0;
   virtual std::tuple<bool, int32_t, std::vector<DebugServices::parameter_t>> IsWatchpointHit(
-    DebugServices::watchpoint_t) = 0;
+    DebugServices::watchpoint_t, size_t) = 0;
 };
 
 template <typename T>
@@ -98,13 +147,15 @@ class TensorSummary : public ITensorSummary {
   TensorSummary() = default;
   ~TensorSummary() override = default;
   TensorSummary(void *, void *const, uint32_t);
-  void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &) override;
+  TensorSummary(void *, void *const, std::vector<double> *, uint32_t);
+  void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &, const bool) override;
   // returns hit, error_code, parameter_list
-  std::tuple<bool, int, std::vector<DebugServices::parameter_t>> IsWatchpointHit(DebugServices::watchpoint_t) override;
+  std::tuple<bool, int, std::vector<DebugServices::parameter_t>> IsWatchpointHit(DebugServices::watchpoint_t, size_t) override;
 
  private:
   T *current_tensor_ptr;
   T *prev_tensor_ptr;
+  std::vector<double> *previous_n_tensors_ptr;
   uint32_t num_elements;
   double min;
   double max;
@@ -114,6 +165,8 @@ class TensorSummary : public ITensorSummary {
   double epsilon;
   bool mean_sd_cal_enabled;
   VarianceAndMeanCalculator current_mean_variance;
+  std::unordered_map<uint32_t, std::unique_ptr<NoChangeCalculator>> no_change;
+  std::unordered_map<uint32_t, std::unique_ptr<ValFreqCalculator>> val_freq;
   std::unordered_map<std::string, std::unique_ptr<MeanCalculator>> means;
   std::unordered_map<uint32_t, std::unique_ptr<AllCloseCalculator>> all_close;
   std::unordered_map<uint32_t, std::unique_ptr<RangeCountCalculator>> range_counts;

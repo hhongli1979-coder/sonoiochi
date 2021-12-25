@@ -53,49 +53,68 @@ void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition,
 void DebugServices::RemoveWatchpoint(unsigned int id) {
   std::lock_guard<std::mutex> lg(lock_);
   watchpoint_table.erase(id);
+
+  // removing wp from mean tensor map
+  std::unordered_map<std::string, unsigned int> tensor_to_check = wp_tensor_idx[id];
+  wp_tensor_idx.erase(id);
+  // checking if vector of means should be erased
+  for (const auto tensor : tensor_to_check) {
+    std::string tensor_name = tensor.first;
+    bool erase = true;
+    for (auto wp_map : wp_tensor_idx) {
+      unsigned int id = wp_map.first;
+      if (wp_tensor_idx[id].find(tensor_name) != wp_tensor_idx[id].end()){
+        erase = false;
+        continue;
+      }
+      if (erase){
+        tensor_loader_->EmptyPrevNTensors(tensor_name);
+        tensor_step_size.erase(tensor_name);
+      }
+    }
+  }
 }
 
-std::unique_ptr<ITensorSummary> GetSummaryPtr(const mindspore::tensor::TensorPtr &tensor_ptr,
-                                              void *const previous_tensor_ptr, uint32_t num_elements,
-                                              int tensor_dtype) {
+std::unique_ptr<ITensorSummary> GetSummaryPtr(const mindspore::tensor::TensorPtr &tensor_ptr, void *previous_tensor_ptr,
+                                              std::vector<double> *previous_n_tensors_ptr, uint32_t num_elements, int tensor_dtype) {
   switch (tensor_dtype) {
     case kNumberTypeUInt8: {
-      return std::make_unique<TensorSummary<uint8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<uint8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeInt8: {
-      return std::make_unique<TensorSummary<int8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<int8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeUInt16: {
-      return std::make_unique<TensorSummary<uint16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<uint16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeInt16: {
-      return std::make_unique<TensorSummary<int16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<int16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeUInt32: {
-      return std::make_unique<TensorSummary<uint32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<uint32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeInt32:
     case kNumberTypeInt: {
-      return std::make_unique<TensorSummary<int32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<int32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeUInt64: {
-      return std::make_unique<TensorSummary<uint64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<uint64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeInt64: {
-      return std::make_unique<TensorSummary<int64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<int64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeFloat16: {
-      return std::make_unique<TensorSummary<float16>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<float16>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeFloat32:
     case kNumberTypeFloat: {
-      return std::make_unique<TensorSummary<float>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<float>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeFloat64: {
-      return std::make_unique<TensorSummary<double>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<double>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     case kNumberTypeBool: {
-      return std::make_unique<TensorSummary<bool>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+      return std::make_unique<TensorSummary<bool>>(tensor_ptr->data_c(), previous_tensor_ptr, previous_n_tensors_ptr, num_elements);
     }
     default:
       MS_LOG(INFO) << "Unsupported tensor type";
@@ -104,10 +123,12 @@ std::unique_ptr<ITensorSummary> GetSummaryPtr(const mindspore::tensor::TensorPtr
   }
 }
 
-void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
+void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, bool &check_prev_tensors,
                                           const std::string &tensor_name, const std::string &tensor_name_no_slot,
                                           std::string *const qualified_tensor_name,
                                           std::vector<watchpoint_t> *const watchpoints_to_check) {
+  bool found_prev_tensors = tensor_loader_->ContainsPrevNTensors(tensor_name);
+  bool empty_prev_tensors = true;                                    
   for (auto w_table_item : watchpoint_table) {
     auto wp = std::get<1>(w_table_item);
     // check ONLY init conditions on initial suspended state.
@@ -117,6 +138,10 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
     if ((wp.condition.type == INIT) && !init_dbg_suspend) continue;
     // check change conditions only on step end.
     if (wp.change_condition() && !step_end) continue;
+    // check whether the previous tensors should be deleted
+    if (wp.multiple_step_condition()){
+      if (found_prev_tensors) empty_prev_tensors = false;
+    }
     // if recheck, ignore the cache results and reanalyze everything.
     // if not a recheck, check only unanalyzed tensors
     if (!recheck && wp_id_cache[tensor_name].count(wp.id)) continue;
@@ -124,7 +149,21 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
     if (!found.empty()) {
       *qualified_tensor_name = found;
       watchpoints_to_check->push_back(w_table_item.second);
+      if (wp.multiple_step_condition()){
+        check_prev_tensors = true;
+        // adding wp starting index for vector of means
+        if ( wp_tensor_idx[wp.id].find(tensor_name) == wp_tensor_idx[wp.id].end() ) {
+          size_t prev_size = 0;
+          if (tensor_step_size.find(tensor_name) != tensor_step_size.end()) prev_size = tensor_step_size[tensor_name];
+          wp_tensor_idx[wp.id][tensor_name] = prev_size;
+        }
+      }
     }
+  }
+  // clearing vector of tensor means if no wp requires it
+  if (found_prev_tensors && empty_prev_tensors){
+    tensor_loader_->EmptyPrevNTensors(tensor_name);
+    tensor_step_size.erase(tensor_name);
   }
 }
 
@@ -136,7 +175,12 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
                                      const std::vector<std::shared_ptr<TensorData>> &tensor_list,
                                      const bool init_dbg_suspend, const bool step_end, const bool recheck) {
   std::lock_guard<std::mutex> lg(lock_);
-  if (watchpoint_table.empty()) return;
+  if (watchpoint_table.empty()){
+    tensor_loader_->EmptyPrevNTensors();
+    wp_tensor_idx.clear();
+    tensor_step_size.clear();
+    return;
+  }
 
   for (const auto &tensor : tensor_list) {
     const auto tensor_name = tensor->GetName();
@@ -148,7 +192,8 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     int tensor_dtype = tensor_ptr->data_type_c();
     std::vector<watchpoint_t> watchpoints_to_check;
     std::string qualified_tensor_name;
-    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, tensor_name, tensor_name_no_slot, &qualified_tensor_name,
+    bool check_prev_tensors = false;
+    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, check_prev_tensors, tensor_name, tensor_name_no_slot, &qualified_tensor_name,
                           &watchpoints_to_check);
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) continue;
@@ -157,14 +202,24 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     void *previous_tensor_ptr = tensor_loader_->GetPrevTensor(tensor_name)
                                   ? tensor_loader_->GetPrevTensor(tensor_name)->GetTensor()->data_c()
                                   : nullptr;
+
+    std::vector<double>* previous_n_tensors_ptr = check_prev_tensors
+                                                    ? tensor_loader_->GetPrevNTensors(tensor_name)
+                                                    : nullptr;
+
+    bool update_prev_tensors = check_prev_tensors && (prev_tensor_cache.count(tensor_name) == 0);                             
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
-      base_summary_ptr = GetSummaryPtr(tensor_ptr, previous_tensor_ptr, num_elements, tensor_dtype);
+      base_summary_ptr = GetSummaryPtr(tensor_ptr, previous_tensor_ptr, previous_n_tensors_ptr, num_elements, tensor_dtype);
       if (base_summary_ptr != nullptr) {
-        base_summary_ptr->SummarizeTensor(watchpoints_to_check);
+        base_summary_ptr->SummarizeTensor(watchpoints_to_check, update_prev_tensors);
+        if (previous_n_tensors_ptr != nullptr){
+          tensor_step_size[tensor_name] = previous_n_tensors_ptr->size();
+        }
       } else {
         continue;
       }
+      
     }
 
     for (auto &wp : watchpoints_to_check) {
@@ -174,7 +229,10 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       if (wp.condition.type == IS_OVERFLOW) {
         is_hit = (std::find(op_overflows.begin(), op_overflows.end(), tensor_name_no_slot) != op_overflows.end());
       } else if (base_summary_ptr != nullptr) {
-        auto item = base_summary_ptr->IsWatchpointHit(wp);
+        size_t index = wp.multiple_step_condition()
+                                  ? wp_tensor_idx[wp.id][tensor_name]
+                                  : -1;
+        auto item = base_summary_ptr->IsWatchpointHit(wp, index);
         is_hit = std::get<ITensorSummary::eHitPos>(item);
         error_code = std::get<ITensorSummary::eErrorCodePos>(item);
         parameter_list = std::get<ITensorSummary::eParamListPos>(item);
@@ -182,6 +240,11 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       // add analyzed tensor to cache
       if (!recheck) {
         wp_id_cache[tensor_name].insert(wp.id);
+      }
+
+      // mean has been computed
+      if (wp.multiple_step_condition()) {
+        prev_tensor_cache.insert(tensor_name);
       }
 
       if (is_hit || error_code) {
@@ -283,11 +346,11 @@ std::unordered_map<unsigned int, DebugServices::watchpoint_t> DebugServices::Get
 
 void DebugServices::ResetLoadedTensors() {
   wp_id_cache.clear();
-  MS_LOG(INFO) << "Resetting loaded tensors";
   tensor_loader_->MoveParametersCurrentToPrev();
   tensor_loader_->EmptyCurrentTensor();
   // will move parameters from previous to current map
   tensor_loader_->SwapCurrentPrev();
+  prev_tensor_cache.clear();
 }
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNodePtr &kernel) {

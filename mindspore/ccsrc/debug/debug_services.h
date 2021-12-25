@@ -63,7 +63,10 @@ class DebugServices {
     CHANGE_TOO_LARGE,
     CHANGE_TOO_SMALL,
     NOT_CHANGED,
-    RANGE
+    RANGE,
+    NOT_CHANGED_N,
+    VAL_FREQ,
+    MEAN_EQ
   };
 
   struct condition_t {
@@ -158,12 +161,20 @@ class DebugServices {
     }
     bool allclose_enabled() const { return condition.type == NOT_CHANGED; }
 
+    bool nochange_enabled() const { return condition.type == NOT_CHANGED_N; }
+
+    bool val_freq_enabled() const { return condition.type == VAL_FREQ; }
+
     bool range_enabled() const {
       return condition.type == RANGE && (!parameter_list[0].disabled || !parameter_list[1].disabled);
     }
 
     bool change_condition() const {
-      return condition.type == CHANGE_TOO_LARGE || condition.type == CHANGE_TOO_SMALL || condition.type == NOT_CHANGED;
+      return condition.type == CHANGE_TOO_LARGE || condition.type == CHANGE_TOO_SMALL || condition.type == NOT_CHANGED; 
+    }
+
+    bool multiple_step_condition() const {
+      return nochange_enabled() || val_freq_enabled(); 
     }
   };
 
@@ -180,7 +191,7 @@ class DebugServices {
                         const std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
                         const bool step_end, const bool recheck);
 
-  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, const std::string &tensor_name,
+  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, bool &check_prev_tensors, const std::string &tensor_name,
                              const std::string &tensor_name_no_slot, std::string *qualified_tensor_name,
                              std::vector<watchpoint_t> *watchpoints_to_check);
 
@@ -228,6 +239,10 @@ class DebugServices {
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
+
+  std::set<std::string> prev_tensor_cache;
+  std::unordered_map<std::string, unsigned int> tensor_step_size;
+  std::unordered_map<unsigned int, std::unordered_map<std::string, unsigned int>> wp_tensor_idx;
 
   std::shared_ptr<TensorLoader> tensor_loader_;
 };
