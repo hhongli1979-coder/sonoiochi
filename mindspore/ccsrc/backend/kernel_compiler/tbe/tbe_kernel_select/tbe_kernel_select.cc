@@ -284,12 +284,7 @@ void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_
     builder->SetFusionType(fusion_type);
   }
   builder->SetOpPattern(op_info.op_pattern());
-  auto dy_op_info = mindspore::kernel::OpLib::FindOp(node_name_, OpImplyType::kTBE, true);
-  if(op_info.dynamic_compile_static() || op_info.dynamic_shape() || (dy_op_info && op_info.kernel_name() == dy_op_info->kernel_name())){
-    builder->SetKernelType(TBE_FUZZ_KERNEL);
-  }else{
-    builder->SetKernelType(TBE_KERNEL);
-  }
+  builder->SetKernelType(TBE_KERNEL);
 }
 
 std::vector<int64_t> TbeKernelSelect::GetNodeDynamicInputs() {

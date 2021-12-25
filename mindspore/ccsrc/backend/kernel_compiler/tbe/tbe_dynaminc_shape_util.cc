@@ -274,7 +274,7 @@ RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &
     {kOpFormat_FRACTAL_Z_3D, FracZ3DRange},
   };
 
-  if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
+  if (format == kOpFormat_ND || format == kOpFormat_DEFAULT || format == kOpFormat_NCHW) {
     return ori_range;
   }
   if (format == kOpFormat_FRACTAL_ZN_LSTM) {

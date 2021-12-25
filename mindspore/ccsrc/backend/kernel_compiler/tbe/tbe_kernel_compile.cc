@@ -501,7 +501,9 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
         MS_LOG(EXCEPTION) << "Single op compile failed, op: " << kernel_name
                           << "\n except_msg: " << target_status.except_msg << trace::DumpSourceLines(target_node);
       } else if (type == kGeneralizedCompile) {
-        MS_LOG(INFO) << "Generalized op compile failed, op: " << kernel_name;
+        MS_LOG(INFO) << "Generalized op compile failed, op: " << kernel_name
+                     << "\n except_msg : " << target_status.except_msg;
+        (void)success_job->emplace_back(target_status.target_job_id);
       } else {
         MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : " << target_status.except_msg;
         (void)success_job->emplace_back(target_status.target_job_id);
@@ -946,7 +948,8 @@ void TbeKernelCompileManager::TbeGeneralizedOpCompilePynative(const CNodePtr &no
     if (KernelCached(generalized_json_name)){
       MS_LOG(WARNING) << "generalize_cache_exist: " << full_name << ":" << generalized_json_name;
       SetNodeDynamic(node);
-      ChooseKernel(full_name, generalized_json_name, generalized_kernel_json);
+      // set the io_size according to accurate_kernel
+      ChooseKernel(full_name, generalized_json_name, accurate_kernel_json);
     } else {
       MS_LOG(WARNING) << "generalize_seccues_accurate_compile_json: " << full_name << ":" << accurate_json_name;
       TbeOpCompile(node, accurate_kernel_json, accurate_json_name);
