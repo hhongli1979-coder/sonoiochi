@@ -15,16 +15,22 @@
 """NASNet-A-Mobile model definition"""
 import numpy as np
 
+from mindspore import context
 from mindspore import Tensor
 import mindspore.nn as nn
-from mindspore.nn.loss.loss import _Loss
+
+#for mindspore >= 1.3 , use the following code
+#from mindspore.nn.loss.loss import LossBase
+
+#for mindspore < 1.3 , use the following code
+from mindspore.nn.loss.loss import _Loss as LossBase
+
 import mindspore.ops.operations as P
 import mindspore.ops.functional as F
 import mindspore.ops.composite as C
 import mindspore.common.dtype as mstype
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.context import ParallelMode
-from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_gradients_mean
 
 
 GRADIENT_CLIP_TYPE = 1
@@ -57,7 +63,7 @@ def _clip_grad(clip_type, clip_value, grad):
     return new_grad
 
 
-class CrossEntropy(_Loss):
+class CrossEntropy(LossBase):
     """the redefined loss function with SoftmaxCrossEntropyWithLogits"""
     def __init__(self, smooth_factor=0, num_classes=1000, factor=0.4):
         super(CrossEntropy, self).__init__()
@@ -917,12 +923,12 @@ class NASNetAMobileTrainOneStepWithClipGradient(nn.Cell):
         self.sens = sens
         self.reducer_flag = False
         self.grad_reducer = None
-        parallel_mode = _get_parallel_mode()
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
         if parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = _get_gradients_mean()
-            degree = _get_device_num()
+            mean = context.get_auto_parallel_context("gradients_mean")
+            degree = context.get_auto_parallel_context("device_num")
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
 
     def construct(self, *inputs):
@@ -934,4 +940,5 @@ class NASNetAMobileTrainOneStepWithClipGradient(nn.Cell):
         if self.reducer_flag:
             # apply grad reducer on grads
             grads = self.grad_reducer(grads)
-        return F.depend(loss, self.optimizer(grads))
+        self.optimizer(grads)
+        return loss
