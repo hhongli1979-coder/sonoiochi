@@ -5340,6 +5340,7 @@ class Range(PrimitiveWithCheck):
             return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
         return None
 
+
 class MaskedSelect(PrimitiveWithInfer):
     """
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
