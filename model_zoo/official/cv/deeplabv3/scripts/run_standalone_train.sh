@@ -31,6 +31,7 @@ cd ${train_path}/device${DEVICE_ID} || exit
 # Otherwise, it can be empty string with "".
 
 python ${train_code_path}/train.py --data_file=/PATH/TO/MINDRECORD_NAME  \
+                    --run_eval=False \
                     --train_dir=${train_path}/ckpt  \
                     --data_root=/PATH/TO/DATA \
                     --run_eval=False \

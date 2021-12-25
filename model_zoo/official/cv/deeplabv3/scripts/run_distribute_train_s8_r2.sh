@@ -39,6 +39,7 @@ do
     mkdir ${train_path}/device${DEVICE_ID}
     cd ${train_path}/device${DEVICE_ID} || exit
     python ${train_code_path}/train.py --train_dir=${train_path}/ckpt  \
+                                               --run_eval=False \
                                                --data_file=/PATH/TO/MINDRECORD_NAME  \
                                                --data_root=/PATH/TO/DATA \
                                                --run_eval=False \
