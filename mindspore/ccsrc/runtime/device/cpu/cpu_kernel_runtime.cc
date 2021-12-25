@@ -234,9 +234,7 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
     }
     (void)bound_addresses_.insert(address);
   }
-  if (address->ptr_ != nullptr) {
-    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
-  }
+  tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
   session::KernelWithIndex node_index(node, index);
   tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
