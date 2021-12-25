@@ -15,6 +15,7 @@
 """Loss scale cell for loss scale training."""
 import mindspore.context as context
 from mindspore.context import ParallelMode
+from mindspore import nn
 from mindspore.parallel._utils import _get_enable_parallel_optimizer
 from .cell_wrapper import TrainOneStepCell
 from ..cell import Cell
@@ -52,6 +53,31 @@ def _tensor_grad_overflow(grad):
 @_grad_overflow.register("RowTensor")
 def _tensor_grad_overflow_row_tensor(grad):
     return grad_overflow(grad.values)
+
+
+
+_clip_grad = C.MultitypeFuncGraph("clip_grad")
+
+
+@_clip_grad.register("Number", "Number", "Tensor")
+def tensor_grad_clip(clip_type, clip_value, grad):
+    dtype = F.dtype(grad)
+    if clip_type == 0:
+        new_grad = C.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dtype),
+                                   F.cast(F.tuple_to_array((clip_value,)), dtype))
+    else:
+        new_grad = nn.ClipByNorm()(grad, F.cast(F.tuple_to_array((clip_value,)), dtype))
+    return new_grad
+
+@_clip_grad.register("Number", "Number", "RowTensor")
+def tensor_grad_clip_row_tensor(clip_type, clip_value, grad):
+    dtype = F.dtype(grad)
+    if clip_type == 0:
+        new_grad = C.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dtype),
+                                   F.cast(F.tuple_to_array((clip_value,)), dtype))
+    else:
+        new_grad = nn.ClipByNorm()(grad, F.cast(F.tuple_to_array((clip_value,)), dtype))
+    return RowTensor(grad.indices, new_grad, grad.dense_shape)
 
 
 class DynamicLossScaleUpdateCell(Cell):
@@ -546,3 +572,128 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
             succ = self.optimizer(grads)
         ret = (loss, overflow, scaling_sens)
         return F.depend(ret, succ)
+
+
+class TrainOneStepWithLossScaleCellAndGradClip(TrainOneStepWithLossScaleCell):
+    r"""
+    Network training with loss scaling and grad cliping.
+
+    This is a training step supplement to TrainOneStepWithLossScaleCell.
+
+    Args:
+        network (Cell): The training network. The network only supports single output.
+        optimizer (Cell): Optimizer for updating the network parameters.
+        scale_sense (Union[Tensor, Cell]): If this value is a Cell, it will be called by `TrainOneStepWithLossScaleCell`
+            to update loss scale. If this value is a Tensor, the loss scale can be modified by `set_sense_scale`,
+            the shape should be :math:`()` or :math:`(1,)`.
+        clip_mode: If clip_mode is None, it will not apply grad cliping. If clip_mode is "global_norm", it will clip
+            grad's global norm. If clip_mode is "norm", it will clip grad's norm. If clip_mode is "value", it will
+            clip grad's value.
+        clip_grad (Union[int, float, Tensor]): The value of grad to clip.
+
+    Inputs:
+        - **(*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
+
+    Outputs:
+        Tuple of 3 Tensor, the loss, overflow flag and current loss scale value.
+
+        - **loss** (Tensor) -  Tensor with shape :math:`()`.
+        - **overflow** (Tensor) -  Tensor with shape :math:`()`, type is bool.
+        - **loss scale** (Tensor) -  Tensor with shape :math:`()`
+
+    Raises:
+        TypeError: If `scale_sense` is neither Cell nor Tensor.
+        ValueError: If shape of `scale_sense` is neither (1,) nor ().
+        ValueError: If `clip_mode` not in [None, 'global_norm', 'norm', 'value'].
+        TypeError: If `clip_grad` is none of float, int tor Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, Parameter, nn, ops
+        >>> from mindspore import dtype as mstype
+        >>>
+        >>> class Net(nn.Cell):
+        ...     def __init__(self, in_features, out_features):
+        ...         super(Net, self).__init__()
+        ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),
+        ...                                 name='weight')
+        ...         self.matmul = ops.MatMul()
+        ...
+        ...     def construct(self, x):
+        ...         output = self.matmul(x, self.weight)
+        ...         return output
+        ...
+        >>> size, in_features, out_features = 16, 16, 10
+        >>> #1) when the type of scale_sense is Cell:
+        >>> net = Net(in_features, out_features)
+        >>> loss = nn.MSELoss()
+        >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> net_with_loss = nn.WithLossCell(net, loss)
+        >>> manager = nn.DynamicLossScaleUpdateCell(loss_scale_value=2**12, scale_factor=2, scale_window=1000)
+        >>> train_network = nn.TrainOneStepWithLossScaleCellAndGradClip(net_with_loss, optimizer, scale_sense=manager,
+                                                                        clip_mode="global_norm", clip_grad=5)
+        >>> input = Tensor(np.ones([out_features, in_features]), mindspore.float32)
+        >>> labels = Tensor(np.ones([out_features,]), mindspore.float32)
+        >>> output = train_network(input, labels)
+        >>>
+        >>> #2) when the type of scale_sense is Tensor:
+        >>> net = Net(in_features, out_features)
+        >>> loss = nn.MSELoss()
+        >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> net_with_loss = nn.WithLossCell(net, loss)
+        >>> inputs = Tensor(np.ones([size, in_features]).astype(np.float32))
+        >>> label = Tensor(np.zeros([size, out_features]).astype(np.float32))
+        >>> scaling_sens = Tensor([1024], dtype=mstype.float32)
+        >>> train_network = nn.TrainOneStepWithLossScaleCellAndGradClip(net_with_loss, optimizer, \
+                                                                        scale_sense=scaling_sens, \
+                                                                        clip_mode="value", clip_grad=1.)
+        >>> output = train_network(inputs, label)
+        >>>
+        >>> # update scaling sens and train the network
+        >>> scaling_sens = Tensor([1], dtype=mstype.float32)
+        >>> train_network.set_sense_scale(scaling_sens)
+        >>> output = train_network(inputs, label)
+    """
+    def __init__(self, network, optimizer, scale_sense, clip_mode=None, clip_grad=5.):
+        super(TrainOneStepWithLossScaleCellAndGradClip).__init__(network, optimizer, scale_sense)
+        if  clip_mode in [None, "global_norm", "norm", "value"]:
+            raise ValueError(f"{clip_mode} is not in [None, 'global_norm', 'norm', 'value']")
+        if not isinstance(clip_grad, (float, int, Tensor)):
+            raise ValueError("clip_grad should be float, int or Tensor")
+        self.clip_mode = clip_mode
+        self.clip_grad = Tensor(clip_grad, dtype=mstype.float32)
+
+    def construct(self, *inputs):
+        weights = self.weights
+        loss = self.network(*inputs)
+        scaling_sens = self.scale_sense
+
+        status, scaling_sens = self.start_overflow_check(loss, scaling_sens)
+
+        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
+        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+        # apply grad reducer on grads
+        grads = self.grad_reducer(grads)
+
+        # get the overflow buffer
+        cond = self.get_overflow_status(status, grads)
+        overflow = self.process_loss_scale(cond)
+        # if there is no overflow, do optimize
+        if not overflow:
+            if self.clip_grad is not None:
+                grads = self._grad_clip(grads)
+            loss = F.depend(loss, self.optimizer(grads))
+        return loss, cond, scaling_sens
+
+    def _grad_clip(self, grads):
+        if self.clip_mode == "global_norm":
+            grads = P.clip_by_global_norm(grads, clip_norm=self.clip_grad)
+        else:
+            clip_type = 1 if self.clip_mode == "norm" else 0
+            grads = self.hyper_map(F.partial(_clip_grad, clip_type, self.clip_grad), grads)
+        return grads
