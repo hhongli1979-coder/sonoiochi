@@ -133,7 +133,7 @@ class DataFrame(object):
             return result
 
     def _get_axis_number(self, axis):
-        return pandas.DataFrame._get_axis_number(axis)
+        return pandas.DataFrame._get_axis_number(axis) if axis is not None else 0
 
     def to_numpy(self):
         return self.backend_frame.to_numpy()
