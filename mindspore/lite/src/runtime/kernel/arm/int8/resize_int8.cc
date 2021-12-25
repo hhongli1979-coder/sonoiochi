@@ -67,7 +67,7 @@ void ResizeInt8CPUKernel::FreeFloatResizeBiLinear() {
 
 ResizeInt8CPUKernel::~ResizeInt8CPUKernel() {
   if (method_ == schema::ResizeMethod_LINEAR) {
-    if (quant_in_->zp_ == 0) {
+    if ((quant_in_ != nullptr) && (quant_in_->zp_ == 0)) {
       FreeResizeBiLinear();
     } else {
       FreeFloatResizeBiLinear();
