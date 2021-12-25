@@ -318,6 +318,7 @@ class EditStep:
                 background.fill(mask)
             else:
                 for c in range(3):
+                    # pylint: disable=unsupported-assignment-operation
                     background[..., c, :, :] = mask[c]
 
         if not edit_steps:
