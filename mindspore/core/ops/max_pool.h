@@ -27,9 +27,9 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameMaxPool = "MaxPoolV0";
+constexpr auto kNameMaxPool = "MaxPool";
 /// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPool for more details.
-class MaxPool : public PrimitiveC {
+class MS_CORE_API MaxPool : public PrimitiveC {
  public:
   /// \brief Constructor.
   MaxPool() : PrimitiveC(kNameMaxPool) { InitIOName({"x"}, {"output"}); }
@@ -82,7 +82,6 @@ class MaxPool : public PrimitiveC {
 
 AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
-using PrimMaxPoolPtr = std::shared_ptr<MaxPool>;
 }  // namespace ops
 }  // namespace mindspore
 

@@ -204,7 +204,7 @@ def get_bprop_max_pool_with_argmax(self):
     return bprop
 
 
-@bprop_getters.register(G.MaxPoolGradV0)
+@bprop_getters.register(G.MaxPoolGrad)
 def get_bprop_max_pool_grad_grad(self):
     """Grad definition for `MaxPoolGrad` operation."""
     maxpool_grad_grad = G.MaxPoolGradGrad(
@@ -224,7 +224,7 @@ def get_bprop_max_pool_grad_grad(self):
 @bprop_getters.register(G.MaxPoolGradGrad)
 def get_bprop_max_pool_grad_grad_grad(self):
     """Grad definition for `MaxPoolGradGrad` operation."""
-    maxpool_grad = G.MaxPoolGradV0(
+    maxpool_grad = G.MaxPoolGrad(
         kernel_size=self.kernel_size,
         strides=self.strides,
         pad_mode=self.pad_mode)
@@ -238,10 +238,26 @@ def get_bprop_max_pool_grad_grad_grad(self):
     return bprop
 
 
-@bprop_getters.register(P.MaxPoolV0)
+@bprop_getters.register(P.MaxPool)
 def get_bprop_max_pool_grad(self):
     """Grad definition for `MaxPool` operation."""
-    maxpool_grad = G.MaxPoolGradV0(
+    maxpool_grad = G.MaxPoolGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.format)
+
+    def bprop(x, out, dout):
+        dx = maxpool_grad(x, out, dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.MaxPoolV1)
+def get_bprop_max_pool_grad(self):
+    """Grad definition for `MaxPoolV1` operation."""
+    maxpool_grad = G.MaxPoolGradV1(
         kernel_size=self.kernel_size,
         strides=self.strides,
         pad_mode=self.pad_mode,

@@ -14,10 +14,10 @@
 # limitations under the License.
 # ============================================================================
 
-"""MaxPool op"""
+"""MaxPoolV1 op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-maxpool_op_info = AiCPURegOp("MaxPoolV0") \
+maxpool_op_info = AiCPURegOp("MaxPoolV1") \
     .fusion_type("OPAQUE") \
     .input(0, "x", "required") \
     .output(0, "y", "required") \
@@ -38,6 +38,6 @@ maxpool_op_info = AiCPURegOp("MaxPoolV0") \
 
 
 @op_info_register(maxpool_op_info)
-def _maxpool_aicpu():
+def _maxpool_v1_aicpu():
     """MaxPool aicpu register"""
     return

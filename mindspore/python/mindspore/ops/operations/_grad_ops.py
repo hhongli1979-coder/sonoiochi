@@ -853,8 +853,23 @@ class AvgPool3DGrad(Primitive):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
 
 
-class MaxPoolGradV0(Primitive):
+class MaxPoolGrad(_PoolGrad):
     """Performs gradients of the max pool operation."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
+        super(MaxPoolGrad, self).__init__(
+            kernel_size, strides, pad_mode, data_format)
+
+    def infer_shape(self, x1_shape, x2_shape, grad_shape):
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
+        return x1_dtype
+
+
+class MaxPoolGradV1(Primitive):
+    """Performs gradients of the MaxPoolV1 operation."""
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
