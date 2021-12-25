@@ -121,6 +121,13 @@ void ResetMindRTEnable(const ResourcePtr &res) {
           bool exist_while =
             std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
           if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+            // enable kernel by kernel mode
+            if (common::kEnableAscendKernelByKernelMindRT) {
+              MS_LOG(INFO) << "Enable Ascend MindRT Kernel By Kernel mode.";
+              common::SetEnv(kGraphOpRun, "1");
+              context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+              context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+            }
             return;
           }
         }
