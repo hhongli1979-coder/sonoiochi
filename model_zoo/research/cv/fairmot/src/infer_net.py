@@ -22,10 +22,15 @@ from src.util import Sigmoid
 class GatherFeat(nn.Cell):
     """gather feature."""
 
-    def __init__(self):
+    def __init__(self, infer_310=False):
         super(GatherFeat, self).__init__()
         self.expand_dims = ops.ExpandDims()
-        self.gather = ops.GatherD()
+        self.infer_310 = infer_310
+        self.squeeze = ops.Squeeze(0)
+        if self.infer_310 is False:
+            self.gather = ops.GatherD()
+        else:
+            self.gather = ops.GatherV2()
 
     def construct(self, feat, ind):
         """gather feature."""
@@ -34,7 +39,12 @@ class GatherFeat(nn.Cell):
         shape = (ind.shape[0], ind.shape[1], dim)
         broadcast_to = ops.BroadcastTo(shape)
         ind = broadcast_to(ind)
-        feat = self.gather(feat, 1, ind)
+        if self.infer_310 is False:
+            feat = self.gather(feat, 1, ind)
+        else:
+            feat = self.gather(feat, ind, 1)
+            feat = self.squeeze(feat)
+            feat = feat[:, :, 0, :]
         # if mask is not None:
         #     mask = self.expand_dims(mask, 2)
         #     broadcast = ops.BroadcastTo(feat.shape)
@@ -47,10 +57,10 @@ class GatherFeat(nn.Cell):
 class TranposeAndGatherFeat(nn.Cell):
     """transpose and gather feature."""
 
-    def __init__(self):
+    def __init__(self, infer_310=False):
         super(TranposeAndGatherFeat, self).__init__()
         self.transpose = ops.Transpose()
-        self.GatherFeat = GatherFeat()
+        self.GatherFeat = GatherFeat(infer_310)
 
     def construct(self, feat, ind):
         """transpose and gather feature."""
@@ -65,15 +75,15 @@ class MotDecode(nn.Cell):
     Network tracking results of the decoder
     """
 
-    def __init__(self, ltrb=False):
+    def __init__(self, ltrb=False, infer_310=False):
         super(MotDecode, self).__init__()
         self.cast = ops.Cast()
         self.concat = ops.Concat(axis=2)
         self.ltrb = ltrb
         self.topk = ops.TopK(sorted=True)
         self.div = ops.Div()
-        self.GatherFeat = GatherFeat()
-        self.TranposeAndGatherFeat = TranposeAndGatherFeat()
+        self.GatherFeat = GatherFeat(infer_310)
+        self.TranposeAndGatherFeat = TranposeAndGatherFeat(infer_310)
         self.select = ops.Select()
         self.zeroslike = ops.ZerosLike()
         self.equal = ops.Equal()
@@ -135,12 +145,12 @@ class InferNet(nn.Cell):
     Network tracking results of the decoder
     """
 
-    def __init__(self):
+    def __init__(self, infer_310=False):
         super(InferNet, self).__init__()
         self.sigmoid = Sigmoid()
         self.l2_normalize = ops.L2Normalize(axis=1, epsilon=1e-12)
-        self.mot_decode = MotDecode(ltrb=True)
-        self.TranposeAndGatherFeat = TranposeAndGatherFeat()
+        self.mot_decode = MotDecode(ltrb=True, infer_310=infer_310)
+        self.TranposeAndGatherFeat = TranposeAndGatherFeat(infer_310)
         self.squeeze = ops.Squeeze(0)
 
     def construct(self, feature):
