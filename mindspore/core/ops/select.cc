@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,7 +64,7 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
     MS_LOG(ERROR) << " y shape :" << input_args[kYIndex]->BuildShape()->ToString();
     MS_EXCEPTION(ValueError) << "The x_shape is not same as y_shape and cond_shape";
   }
-  return input_args[1]->BuildShape();
+  return input_args[kXIndex]->BuildShape();
 }
 
 TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
