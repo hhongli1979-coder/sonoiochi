@@ -227,7 +227,7 @@ class DataFrame(object):
                 by_names = by
             drop = True
         else:
-            error("Current groupby doesn't support keys not in the columns.")
+            raise NotImplementedError("Current groupby doesn't support keys not in the columns.")
 
         return DataFrameGroupBy(
             obj=self,

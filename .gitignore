@@ -1,5 +1,6 @@
 # MindSpore
 build/
+akg/
 mindspore/lib
 output
 *.ir

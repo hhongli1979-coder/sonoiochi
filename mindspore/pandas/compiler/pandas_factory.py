@@ -1,5 +1,6 @@
 import pandas
 
+
 class SumCount:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
         self.axis = axis
@@ -16,6 +17,7 @@ class SumCount:
         result = result if self.axis else result.T
         return result
 
+
 class isna:
     def __init__(self, **kwargs):
         pass
@@ -23,12 +25,14 @@ class isna:
     def __call__(self, df):
         return  pandas.DataFrame(df.isna())
 
+
 class isin:
     def __init__(self, **kwargs):
         self.values = kwargs["values"]
 
     def __call__(self, df):
         return  pandas.DataFrame(df.isin(values=self.values))
+
 
 class Dropna:
     def __init__(self, axis, how, thresh, subset, inplace):
@@ -41,6 +45,7 @@ class Dropna:
         df = df.dropna(axis=self.axis, how=self.how, thresh=self.thresh,
                        subset=self.subset, inplace=self.inplace)
         return df
+
 
 class ReduceMean:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -62,8 +67,9 @@ class ReduceMean:
         return sum_val/count_val
 
 
-class GroupbyCount:
-    def __init__(self, **kwargs):
+class GroupbyMap:
+    def __init__(self, method_name, **kwargs):
+        self.method_name = method_name
         self.kwargs = kwargs
 
     def __call__(self, df, by):
@@ -74,7 +80,8 @@ class GroupbyCount:
             else:
                 df = pandas.concat([df] + [by[[b for b in by_cols if b not in df]]], axis=1)
                 by = list(by.columns)
-        return pandas.DataFrame(df.groupby(by).count())
+        result = getattr(df.groupby(by), self.method_name)(**self.kwargs)
+        return pandas.DataFrame(result)
 
 
 class GroupbyReduceSum:
@@ -94,21 +101,6 @@ class GroupbyReduceSum:
             return output
 
 
-class GroupbySum:
-    def __init__(self, **kwargs):
-        self.kwargs = kwargs
-
-    def __call__(self, df, by):
-        if isinstance(by, pandas.DataFrame):
-            by_cols = list(by.columns)
-            if len(by_cols) == 1:
-                by = by[by_cols[0]] # converting single column DataFrame by to Series
-            else:
-                df = pandas.concat([df] + [by[[b for b in by_cols if b not in df]]], axis=1)
-                by = list(by.columns)
-        return pandas.DataFrame(df.groupby(by).sum())
-
-
 class Fillna:
     def __init__(self, **kwargs):
         self.value = kwargs.pop("value")
@@ -116,6 +108,7 @@ class Fillna:
 
     def __call__(self, df):
         return pandas.DataFrame(df.fillna(value=self.value, **self.kwargs))
+
 
 class Sum:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):

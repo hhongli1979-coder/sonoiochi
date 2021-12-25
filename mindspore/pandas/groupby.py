@@ -108,29 +108,30 @@ class DataFrameGroupBy(object):
         else:
             error("The input key columns are not included in the DataFrameGroupBy results.")
 
-    def count(self, **kwargs):
+    def func_wrapper(self, groupby_method_name, **kwargs):
         if self._drop == True:
             by_list = [self._by] if not isinstance(self._by, list) else self._by
             if self._axis == 0:
                 masked_dataframe = qc.groupby_drop(self, columns=by_list)
             else:
                 masked_dataframe = qc.groupby_drop(self, index=by_list)
-            output_dataframe = qc.groupby_count(self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
+            output_dataframe = qc.groupby_reduce(groupby_method_name, self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
         else:
-            output_dataframe = qc.groupby_count(self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
+            output_dataframe = qc.groupby_reduce(groupby_method_name, self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
 
+    def count(self, **kwargs):
+        return self.func_wrapper('count', **kwargs)
+
     def sum(self, **kwargs):
-        if self._drop == True:
-            by_list = [self._by] if not isinstance(self._by, list) else self._by
-            if self._axis == 0:
-                masked_dataframe = qc.groupby_drop(self, columns=by_list)
-            else:
-                masked_dataframe = qc.groupby_drop(self, index=by_list)
-            output_dataframe = qc.groupby_sum(self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
-        else:
-            output_dataframe = qc.groupby_sum(self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
-        return output_dataframe
+        return self.func_wrapper('sum', **kwargs)
+
+    def size(self, **kwargs):
+        result = self.func_wrapper('size', **kwargs)
+        # #TODO: ADD front-end squeeze and rename API to handle DataFrame output
+        # if not isinstance(output_dataframe, Series):
+        #     result = result.squeeze(axis=1)
+        return result
 
     def all(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'all', **kwargs)
@@ -261,8 +262,8 @@ class DataFrameGroupBy(object):
     def shift(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'shift', **kwargs)
 
-    def size(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'size', **kwargs)
+    # def size(self, **kwargs):
+    #     return qc.groupby_default_to_pandas(self, 'size', **kwargs)
 
     def skew(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'skew', **kwargs)
