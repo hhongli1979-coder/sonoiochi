@@ -163,6 +163,7 @@ def test_neighbor_data_parallel():
     Description: only shard batch dimension
     Expectation: compile success
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1, 1, 1), (1, 1, 1, 1))
     strategy2 = ((8, 1, 1, 1),)
@@ -177,6 +178,7 @@ def test_neighbor_model_parallel_align_corners_shard_HW():
     Description: the align_corners is True, and shard N/C/H/W
     Expectation: compile failed
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 1, 1), (2, 2, 1, 1))
     strategy2 = ((2, 2, 2, 2),)
@@ -192,6 +194,7 @@ def test_neighbor_out_strategy():
     Description:
     Expectation: compile failed
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 1, 1), (2, 2, 1, 1))
     strategy2 = ((2, 2, 2, 2),)
@@ -208,6 +211,7 @@ def test_neighbor_model_parallel_align_corners_shard_NC():
     Description: the align_corners is True, and shard N/C
     Expectation: compile success
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 1, 1), (2, 2, 1, 1))
     strategy2 = ((4, 4, 1, 1),)
@@ -222,6 +226,7 @@ def test_neighbor_model_parallel_align_corners_is_false():
     Description: the align_corners is False, and shard N/C/H/W
     Expectation: compile success
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 1, 1), (2, 2, 1, 1))
     strategy2 = ((2, 2, 2, 2),)
@@ -236,6 +241,7 @@ def test_neighbor_auto_parallel():
     Description:
     Expectation: compile success
     """
+    context.set_context(device_target="GPU")
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net2(_w1, _w2, out_channel=8, kernel_size=2, pad_mode="same", stride=1)
     compile_net(net)

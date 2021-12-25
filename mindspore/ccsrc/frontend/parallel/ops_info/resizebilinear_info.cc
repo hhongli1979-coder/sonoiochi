@@ -41,6 +41,15 @@ Status ResizeBilinearInfo::GetAttrs() {
   align_corners_ = GetBoolAttr(ALIGN_CORNERS);
   MS_LOG(INFO) << name_ << ": The input size is " << size_ << ", align_corners is " << align_corners_;
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  MS_LOG(INFO) << name_ << ": The backend is " << backend;
+  if (backend != kAscendDevice && backend != kDavinciDevice) {
+    is_ascend_backend_ = false;
+  } else {
+    is_ascend_backend_ = true;
+  }
   return SUCCESS;
 }
 
@@ -70,6 +79,10 @@ Status ResizeBilinearInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   if (input_strategy[3] != 1) {
+    if (!is_ascend_backend_) {
+      MS_LOG(ERROR) << name_ << ": The backend is not Ascend, do not support split H dimension or W dimension";
+      return FAILED;
+    }
     need_exchange_overlap_ = true;
     MS_LOG(INFO) << name_ << ": Split the w dimension";
   }
@@ -204,9 +217,7 @@ Status ResizeBilinearInfo::InferRankBias() {
     right_rank_id_ = *(it + 1);
   }
 
-  Group group = g_device_manager->CreateGroup(group_devices);
-  all_to_all_group_ = group.name();
-
+  all_to_all_group_ = g_device_manager->world_group();  // use world group temporarily
   MS_LOG(INFO) << name_ << ": The current rank is " << rank << ", the device list of w dimension is " << group_devices
                << ", the rank bias is " << rank_bias_ << ", the left rank bias is " << left_rank_bias_
                << ", the right rank bias is " << right_rank_bias_ << ", the left rank id is " << left_rank_id_
@@ -446,6 +457,46 @@ Status ResizeNearestNeighborInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   return SUCCESS;
+}
+
+void ResizeNearestNeighborInfo::ReplaceNodeInputOrAttrs() {
+  // if Ascend, use replace_graph()
+  if (is_ascend_backend_) {
+    return;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode_->input(0));
+  prim->set_attr(SIZE, MakeValue(slice_size_));
+  MS_LOG(INFO) << name_ << ": Replace node attr";
+}
+
+ReplaceGraphPtr ResizeNearestNeighborInfo::replace_graph(const CNodePtr &cnode) {
+  if (!is_ascend_backend_) {
+    return nullptr;
+  }
+
+  MS_LOG(INFO) << name_ << ": Use dynamic op";
+  auto graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+
+  GenerateGraph gen_g = GenerateGraph(attrs_);
+  if (gen_g.Init(cnode) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Init generator graph failed";
+  }
+
+  // create attr
+  Attr align_corners = {ALIGN_CORNERS, MakeValue(align_corners_)};
+  OperatorAttrs attrs = {align_corners};
+
+  // create input: size
+  auto size = CreateValueTupleAnfNodePtr(slice_size_);
+  auto dynamic_node =
+    gen_g.PushBack({gen_g.NewOpInst(DYNAMIC_RESIZE_NEAREST_NEIGHBOR, attrs), gen_g.virtual_input_node(), size});
+
+  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(dynamic_node, 1)};
+  replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+    std::make_pair(input_nodes, dynamic_node));
+
+  return replace_graph_;
 }
 
 std::vector<StrategyPtr> ResizeNearestNeighborInfo::GenerateOpStrategies(int64_t stage_id) {

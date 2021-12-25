@@ -247,6 +247,7 @@ constexpr char ALL_TO_ALL[] = "AlltoAll";
 constexpr char NEIGHBOREXCHANGE[] = "NeighborExchange";
 constexpr char NEIGHBOREXCHANGEV2[] = "NeighborExchangeV2";
 constexpr char PARALLEL_RESIZE_BILINEAR[] = "ParallelResizeBilinear";
+constexpr char DYNAMIC_RESIZE_NEAREST_NEIGHBOR[] = "DynamicResizeNearestNeighbor";
 constexpr char PERMUTE_BY_AXIS[] = "PermuteByAxis";
 constexpr char CONCAT_BY_AXIS[] = "ConcatByAxis";
 constexpr char SPLIT_BY_AXIS[] = "SplitByAxis";
