@@ -142,7 +142,8 @@ struct GpuTensorInfo {
     auto runtime_wrapper = lite::opencl::OpenCLRuntimeInnerWrapper();
     int alignment = runtime_wrapper.GetInstance()->GetImagePitchAlignment();
     MS_ASSERT(alignment);
-    size_t row_pitch = UP_ROUND(width, alignment) * FLT4_size;
+    // size_t row_pitch = UP_ROUND(width, alignment) * FLT4_size;
+    size_t row_pitch = UP_ROUND(width * FLT4_size, alignment);
     return row_pitch;
   }
 
