@@ -106,3 +106,4 @@ from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
 from .cross import _cross_aicpu
 from .cummax import _cummax_aicpu
 from .floor_div import _floor_div_aicpu
+from .non_max_suppression_with_overlaps import _non_max_suppression_with_overlaps_aicpu
