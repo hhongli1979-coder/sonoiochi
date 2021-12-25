@@ -31,6 +31,7 @@
 #endif
 
 namespace mindspore {
+#if defined(_WIN32) || defined(_WIN64)
 int IncludeChinese(const char *str) {
   if (str == nullptr) {
     return 0;
@@ -55,7 +56,83 @@ int IncludeChinese(const char *str) {
   return 0;
 }
 
-#if defined(_WIN32) || defined(_WIN64)
+bool IsStrUTF_8(const char *str) {
+  MS_EXCEPTION_IF_NULL(str);
+  uint32_t n_bytes = 0;
+  bool b_all_ascii = true;
+  for (uint32_t i = 0; str[i] != '\0'; ++i) {
+    unsigned char chr = *(str + i);
+    if (n_bytes == 0 && (chr & 0x80) != 0) {
+      b_all_ascii = false;
+    }
+    if (n_bytes == 0) {
+      if (chr >= 0x80) {
+        if (chr >= 0xFC && chr <= 0xFD) {
+          n_bytes = 6;
+        } else if (chr >= 0xF8) {
+          n_bytes = 5;
+        } else if (chr >= 0xF0) {
+          n_bytes = 4;
+        } else if (chr >= 0xE0) {
+          n_bytes = 3;
+        } else if (chr >= 0xC0) {
+          n_bytes = 2;
+        } else{
+          return false;
+        }
+        n_bytes--;
+      }
+    } else {
+      if ((chr & 0xC0) != 0x80) {
+        return false;
+      }
+      n_bytes--;
+    }
+  }
+
+  if (n_bytes != 0) {
+    return false;
+  }
+  if (b_all_ascii) {
+    return true;
+  }
+  return true;
+}
+
+bool IsStrGBK(const char *str) {
+  MS_EXCEPTION_IF_NULL(str);
+  uint32_t n_bytes = 0;
+  bool b_all_ascii = true;
+  for (uint32_t i = 0; str[i] != '\0'; ++i) {
+    unsigned char chr = *(str + i);
+    if ((chr & 0x80) != 0 && n_bytes == 0) {
+      b_all_ascii = false;
+    }
+    if (n_bytes == 0) {
+      if (chr >= 0x80) {
+        if (chr >= 0x81 && chr <= 0xFE) {
+          n_bytes = +2;
+        } else {
+          return false;
+        }
+        n_bytes--;
+      }
+    } else {
+      if (chr < 0x40 || chr > 0xFE) {
+        return false;
+      }
+      n_bytes--;
+    }
+  }
+  if (n_bytes != 0) {
+    return false;
+  }
+  if (b_all_ascii) {
+    return true;
+  }
+  return true;
+}
+
 void UTF_8ToUnicode(WCHAR *p_out, char *p_text) {
   MS_EXCEPTION_IF_NULL(p_out);
   MS_EXCEPTION_IF_NULL(p_text);
@@ -77,7 +154,12 @@ std::string FileUtils::UTF_8ToGB2312(const char *text) {
   }
 
   std::string out;
-  if (!IncludeChinese(text)) {
+  if (!IncludeChinese(text) && IsStrUTF_8(text)) {
+    out = text;
+    return out;
+  }
+
+  if (IsStrGBK(text) && !IsStrUTF_8(text)) {
     out = text;
     return out;
   }
