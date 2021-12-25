@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include <numeric>
 #include <mutex>
@@ -136,6 +137,30 @@ class WaitEvent : public ExceptionListener {
   bool need_wait_{false};
   mutable std::mutex mutex_;
   mutable std::condition_variable cond_var_;
+};
+
+// The container is an object used to store DeviceAddress in Tensor.
+// The DeviceAddress in Tensor may be changed on the backend.
+// If a new Tensor is generated through the copy constructor,
+// the backend will not be able to update the correct DeviceAddress to the new Tensor.
+// To solve this problem, we need a container to store the DeviceAddress.
+// the shared_ptr will be copied with Tensor's copy constructor,
+// and only update the DeviceAddress in the container on the backend.
+// Both Tensor1 and Tensor2 share the same container throughout the process.
+// For example:
+// Original Tensor: Tensor1 { AddressContainer1 { DeviceAddress1 } }
+// Generate Tensor2 with copy constructor. Tensor2 { AddressContainer1 { DeviceAddress1 } }
+// Then we update Tensor1 device_address in AddressContainer1 to DeviceAddress2,
+// the device_address in AddressContainer1 of Tensor2 is also updated.
+class AddressContainer {
+ public:
+  explicit AddressContainer(DeviceSyncPtr device_address) : device_address_(std::move(device_address)) {}
+  ~AddressContainer() = default;
+  DeviceSyncPtr device_address() const { return device_address_; }
+  void set_device_address(const DeviceSyncPtr &device_address) { device_address_ = device_address; }
+
+ private:
+  DeviceSyncPtr device_address_{nullptr};
 };
 
 // Tensor entity class
@@ -349,7 +374,12 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Get the device address.
   ///
   /// \return The device address.
-  DeviceSyncPtr device_address() const { return device_sync_; }
+  DeviceSyncPtr device_address() const {
+    if (device_address_container_ == nullptr) {
+      return nullptr;
+    }
+    return device_address_container_->device_address();
+  }
 
   /// \brief Set the device address.
   ///
@@ -357,12 +387,17 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] need_update_ref_count If need_update_ref_count is true, the device address cannot be released and
   /// reused, so the feature map should set false when set device address of tensor.
   void set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count = true) {
-    device_sync_ = device_sync;
+    if (device_address_container_ == nullptr) {
+      device_address_container_ = std::make_shared<AddressContainer>(device_sync);
+    } else {
+      device_address_container_->set_device_address(device_sync);
+    }
+
     // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the
     // device address cannot be released through ref count and set max ref count in this scenario.
-    if (need_update_ref_count && (device_sync_ != nullptr)) {
-      device_sync_->set_original_ref_count(SIZE_MAX);
-      device_sync_->ResetRefCount();
+    if (need_update_ref_count && (device_sync != nullptr)) {
+      device_sync->set_original_ref_count(SIZE_MAX);
+      device_sync->ResetRefCount();
     }
   }
 
@@ -526,6 +561,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set whether this Tensor is updated by the device.
   void SetIsUpdateByDevice() { updated_by_device_ = true; }
 
+  void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
+
+  void execute_lazy_task() const;
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};
@@ -535,7 +574,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   bool graph_output_{false};
   bool updated_by_device_{false};
-  DeviceSyncPtr device_sync_{nullptr};
+  std::shared_ptr<AddressContainer> device_address_container_{nullptr};
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
@@ -544,6 +583,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
+  std::function<void(void)> lazy_callback_{nullptr};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;

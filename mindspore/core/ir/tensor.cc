@@ -499,13 +499,14 @@ Tensor::Tensor(const Tensor &tensor)
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
-      device_sync_(tensor.device_sync_),
+      device_address_container_(tensor.device_address_container_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
-      device_event_(tensor.device_event_) {}
+      device_event_(tensor.device_event_),
+      lazy_callback_(tensor.lazy_callback_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
@@ -515,13 +516,14 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
-      device_sync_(tensor.device_sync_),
+      device_address_container_(tensor.device_address_container_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
-      device_event_(tensor.device_event_) {}
+      device_event_(tensor.device_event_),
+      lazy_callback_(tensor.lazy_callback_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -579,11 +581,17 @@ bool Tensor::ValueEqual(const Tensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_->equals(*tensor.data_)));
 }
 
+void Tensor::execute_lazy_task() const {
+  if (lazy_callback_ != nullptr) {
+    lazy_callback_();
+  }
+}
+
 // assign value to this tensor
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
     MetaTensor::operator=(tensor);
-    device_sync_ = tensor.device_sync_;
+    device_address_container_ = tensor.device_address_container_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
     data_ = tensor.data_;
     id_ = tensor.id_;
@@ -592,6 +600,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     sync_status_ = tensor.sync_status_;
     padding_type_ = tensor.padding_type_;
     device_event_ = tensor.device_event_;
+    lazy_callback_ = tensor.lazy_callback_;
   }
   return *this;
 }
@@ -657,16 +666,17 @@ std::string Tensor::ToStringRepr() const {
 }
 
 void Tensor::data_sync(bool need_wait) const {
+  execute_lazy_task();
   if (need_wait) {
     Wait();
   }
-  if (device_sync_ == nullptr) {
+  if (device_address_container_ == nullptr || device_address_container_->device_address() == nullptr) {
     return;
   }
   std::vector<size_t> shape_tmp;
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
-  auto address = device_sync_;
+  auto address = device_address_container_->device_address();
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
   }

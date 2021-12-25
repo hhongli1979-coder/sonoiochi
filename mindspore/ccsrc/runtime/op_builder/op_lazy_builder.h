@@ -32,11 +32,13 @@ namespace mindspore::runtime {
 class OpLazyBuilderContext {
  public:
   OpLazyBuilderContext(GraphCompilerInfo *graph_compiler_info, KernelGraphPtr graph,
-                       std::vector<session::KernelWithIndex> output_nodes, const session::OpRunInfo &op_run_info,
-                       device::DeviceContext *device_context)
+                       std::vector<session::KernelWithIndex> output_nodes,
+                       std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_output,
+                       const session::OpRunInfo &op_run_info, device::DeviceContext *device_context)
       : graph_compiler_info_(graph_compiler_info),
         graph_(std::move(graph)),
         output_nodes_(std::move(output_nodes)),
+        tensor_to_output_(std::move(tensor_to_output)),
         op_run_info_(op_run_info),
         device_context_(device_context) {}
   ~OpLazyBuilderContext() = default;
@@ -44,6 +46,7 @@ class OpLazyBuilderContext {
   GraphCompilerInfo *graph_compiler_info() const { return graph_compiler_info_; }
   const KernelGraphPtr &graph() const { return graph_; }
   const std::vector<session::KernelWithIndex> &output_nodes() const { return output_nodes_; }
+  const std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_output() const { return tensor_to_output_; }
   const session::OpRunInfo &op_run_info() const { return op_run_info_; }
   device::DeviceContext *device_context() const { return device_context_; }
 
@@ -51,6 +54,7 @@ class OpLazyBuilderContext {
   GraphCompilerInfo *graph_compiler_info_;
   KernelGraphPtr graph_;
   std::vector<session::KernelWithIndex> output_nodes_;
+  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_output_;
   session::OpRunInfo op_run_info_;
   device::DeviceContext *device_context_;
 };
