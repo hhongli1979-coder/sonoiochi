@@ -1544,7 +1544,7 @@ using AbstractMonadPtr = std::shared_ptr<AbstractMonad>;
 
 class AbstractUMonad final : public AbstractMonad {
  public:
-  explicit AbstractUMonad(const ValuePtr &value = kUMonad) : AbstractMonad(value, kUMonadType) {}
+  explicit AbstractUMonad(const ValuePtr &value = GetUMonad()) : AbstractMonad(value, GetUMonadType()) {}
   ~AbstractUMonad() override = default;
   MS_DECLARE_PARENT(AbstractUMonad, AbstractMonad)
 
@@ -1557,7 +1557,7 @@ using AbstractUMonadPtr = std::shared_ptr<AbstractUMonad>;
 
 class AbstractIOMonad final : public AbstractMonad {
  public:
-  explicit AbstractIOMonad(const ValuePtr &value = kIOMonad) : AbstractMonad(value, kIOMonadType) {}
+  explicit AbstractIOMonad(const ValuePtr &value = GetIOMonad()) : AbstractMonad(value, GetIOMonadType()) {}
   ~AbstractIOMonad() override = default;
   MS_DECLARE_PARENT(AbstractIOMonad, AbstractMonad)
 

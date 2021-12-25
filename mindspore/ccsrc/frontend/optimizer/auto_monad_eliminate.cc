@@ -280,8 +280,8 @@ AnfNodePtr GetFirstMonad(const FuncGraphPtr &fg) {
   if (iter != end) {
     return *iter;
   }
-  auto monad = NewValueNode(kUMonad);
-  monad->set_abstract(kUMonad->ToAbstract());
+  auto monad = NewValueNode(GetUMonad());
+  monad->set_abstract(GetUMonad()->ToAbstract());
   return monad;
 }
 

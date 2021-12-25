@@ -378,8 +378,8 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
     auto input_cnode = input->cast<CNodePtr>();
     if (recomputed_origin_nodes.find(input_cnode) == recomputed_origin_nodes.end()) {
       if (IsPrimitiveCNode(input_cnode, prim::kPrimUpdateState)) {
-        auto u = NewValueNode(kUMonad);
-        u->set_abstract(kUMonad->ToAbstract());
+        auto u = NewValueNode(GetUMonad());
+        u->set_abstract(GetUMonad()->ToAbstract());
         (void)new_inputs.emplace_back(u);
       } else {
         (void)new_inputs.emplace_back(input);

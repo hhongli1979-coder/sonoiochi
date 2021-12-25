@@ -78,7 +78,7 @@ class AnalysisContext {
   // There may may be shared_ptr loop like:
   // FuncGraphAbstactClosur->AnalysisContext->children_cache_->ArgsSpec->FuncGraphAbstactClosur.
   // For break the loop, using all_context_ to clear context_.
-  static std::list<AnalysisContextPtr> all_context_;
+  static std::list<AnalysisContextPtr> GetAllContext();
 };
 
 struct ContextHasher {
@@ -92,7 +92,8 @@ struct ContextEqual {
   bool operator()(const AnalysisContextPtr &lhs, const AnalysisContextPtr &rhs) const { return *lhs == *rhs; }
 };
 
-extern const AnalysisContextPtr kDummyAnalysisContext;
+const AnalysisContextPtr GetDummyAnalysisContext();
+
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ANALYSIS_CONTEXT_H_

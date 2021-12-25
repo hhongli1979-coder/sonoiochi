@@ -248,8 +248,8 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
     return search_cnode->input(monad_index)->isa<CNode>();
   });
   if (cnode_load != nullptr) {
-    auto const_u_monad = NewValueNode(kUMonad);
-    const_u_monad->set_abstract(kUMonad->ToAbstract());
+    auto const_u_monad = NewValueNode(GetUMonad());
+    const_u_monad->set_abstract(GetUMonad()->ToAbstract());
     const auto &cnode_u = cnode_load->input(monad_index);
     MS_LOG(DEBUG) << "Replace Load with CNode U to constant U for cnode: " << cnode_load->DebugString();
     MS_EXCEPTION_IF_NULL(cnode->func_graph());

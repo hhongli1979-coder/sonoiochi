@@ -486,9 +486,9 @@ void DFunctor::MapMorphism() {
   // Set output for tape closure.
   AnfNodePtr grad_fv;
   if (lift_fv_before_grad) {
-    grad_fv = AttachFvDoutToTape(NewValueNode(newenv));
+    grad_fv = AttachFvDoutToTape(NewValueNode(GetNewEnv()));
   } else {
-    grad_fv = AttachIndirectFvDoutToTape(AttachFvDoutToTape(NewValueNode(newenv)));
+    grad_fv = AttachIndirectFvDoutToTape(AttachFvDoutToTape(NewValueNode(GetNewEnv())));
   }
 
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple), grad_fv};

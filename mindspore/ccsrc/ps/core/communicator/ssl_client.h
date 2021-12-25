@@ -44,10 +44,7 @@ namespace ps {
 namespace core {
 class SSLClient {
  public:
-  static SSLClient &GetInstance() {
-    static SSLClient instance;
-    return instance;
-  }
+  static SSLClient &GetInstance();
   SSL_CTX *GetSSLCtx() const;
 
  private:
