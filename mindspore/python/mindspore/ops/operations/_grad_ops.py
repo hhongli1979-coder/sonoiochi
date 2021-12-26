@@ -861,8 +861,7 @@ class MaxPoolGradV1(Primitive):
         self.init_prim_io_names(
             inputs=['x_origin', 'out_origin', 'grad'], outputs=['output'])
 
-        validator.check_value_type('kernel_size', kernel_size, [
-                                   int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         self.pad_mode = validator.check_string(
             pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
@@ -893,15 +892,15 @@ class MaxPoolGradV1(Primitive):
         self.kernel_size = _grad_check_int_or_tuple("kernel_size", kernel_size)
         self.strides = _grad_check_int_or_tuple("strides", strides)
 
-        kernel_size_adapted = self.kernel_size if 'NCHW' == self.format else (
+        kernel_size_adapted = self.kernel_size if self.format == 'NCHW' else (
             self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
-        strides_adapted = self.strides if 'NCHW' == self.format else (
+        strides_adapted = self.strides if self.format == 'NCHW' else (
             self.strides[0], self.strides[2], self.strides[3], self.strides[1])
 
-        if len(kernel_size)==4:
+        if len(kernel_size) == 4:
             kernel_size_adapted = kernel_size
-        if len(strides)==4:
-            strides_adapted=strides
+        if len(strides) == 4:
+            strides_adapted = strides
 
         self.add_prim_attr("kernel_size", kernel_size_adapted)
         self.add_prim_attr("strides", strides_adapted)
