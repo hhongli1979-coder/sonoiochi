@@ -102,7 +102,7 @@ Status GetParentDir(const std::string &path, std::shared_ptr<std::string> *pd_pt
   CHECK_FAIL_RETURN_UNEXPECTED(
     realpath.has_value(), "Invalid file, failed to get the realpath of mindrecord files. Please check file: " + path);
 
-  std::cout << "------------- gzj realpath: " << realpath << std::endl;
+  std::cout << "------------- gzj realpath: " << realpath.value() << std::endl;
 
   std::optional<std::string> prefix_path;
   std::optional<std::string> file_name;
