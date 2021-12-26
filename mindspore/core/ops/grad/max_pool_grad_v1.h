@@ -35,7 +35,7 @@ class MS_CORE_API MaxPoolGradV1 : public PrimitiveC {
 };
 
 AbstractBasePtr MaxPoolGradV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args);
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimMaxPoolGradV1Ptr = std::shared_ptr<MaxPoolGradV1>;
 }  // namespace ops
 }  // namespace mindspore
