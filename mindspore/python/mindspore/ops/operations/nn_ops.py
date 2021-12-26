@@ -1798,8 +1798,7 @@ class MaxPoolV1(Primitive):
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         """Initialize MaxPoolV1."""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-        validator.check_value_type('kernel_size', kernel_size, [
-                                   int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(
@@ -1818,9 +1817,9 @@ class MaxPoolV1(Primitive):
         self.strides = _check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
 
-        kernel_size_adapted = self.kernel_size if 'NCHW' == self.format else (
+        kernel_size_adapted = self.kernel_size if self.format == 'NCHW' else (
             self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
-        strides_adapted = self.strides if 'NCHW' == self.format else (
+        strides_adapted = self.strides if self.format == 'NCHW' else (
             self.strides[0], self.strides[2], self.strides[3], self.strides[1])
 
         self.add_prim_attr("kernel_size", kernel_size_adapted)
