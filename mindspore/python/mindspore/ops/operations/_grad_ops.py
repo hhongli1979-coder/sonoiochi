@@ -806,8 +806,7 @@ class AvgPoolGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
-        validator.check_value_type('kernel_size', kernel_size, [
-                                   int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         self.pad_mode = validator.check_string(
             pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
