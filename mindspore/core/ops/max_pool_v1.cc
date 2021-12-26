@@ -82,9 +82,6 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
     out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
-  if (format == NHWC) {
-    out_shape = {batch, out_h, out_w, channel};
-  }
 
   // Process attr mapping problems from mindspore to ai_cpu
   // kernel_size -> ksize
@@ -103,23 +100,27 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
   } else if (pad_mode == SAME) {
     (void)primitive->AddAttr("padding", MakeValue("SAME"));
   }
-  
+
+  if (NHWC == format) {
+    out_shape = {batch, out_h, out_w, channel};
+  }
+
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr MaxPoolV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();
   const std::set<TypePtr> maxpoolv1_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,  kUInt8,
-                                                 kUInt16, kFloat16, kFloat32, kFloat64};
+                                                   kUInt16, kFloat16, kFloat32, kFloat64};
   auto input_type = input_args[0]->BuildType();
   auto inferred_type =
-    CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, maxpoolv1_valid_types, prim->name());
+    CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, maxpoolv1_valid_types, name);
   return inferred_type;
 }
 }  // namespace
 
 AbstractBasePtr MaxPoolV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
+                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());

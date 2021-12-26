@@ -15,13 +15,13 @@
  */
 
 #include "ops/grad/max_pool_grad_v1.h"
+#include <set>
 #include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
 abstract::ShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
-  auto op_name = primitive->name();
+                                           const std::vector<AbstractBasePtr> &input_args) {
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
 
@@ -56,14 +56,14 @@ TypePtr MaxPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<Abstr
   auto orig_output_type = input_args[0]->BuildType();
   auto grad_type = input_args[0]->BuildType();
   auto inferred_type =
-    CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, maxpool_grad_valid_types, prim->name());
+    CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, maxpool_grad_valid_types, name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, maxpool_grad_valid_types,
-                                                   prim->name());
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, maxpool_grad_valid_types, prim->name());
+                                                   name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, maxpool_grad_valid_types, name);
   return inferred_type;
 }
 AbstractBasePtr MaxPoolGradV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
+                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
