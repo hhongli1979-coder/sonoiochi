@@ -1035,6 +1035,13 @@ Status Flanger(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out
   return Status::OK();
 }
 
+/// \brief Get the waveform and sample_rate by the path of flac file.
+/// \param[in] flac_file_dir the path of flac file.
+/// \param[in] waveform_vec get the waveform.
+/// \param[in] sample_rate get the sample_rate.
+/// \return Status The status code returned.
+Status ReadFlacFile(const std::string &flac_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate);
+
 // A brief structure of wave file header.
 struct WavHeader {
   int8_t chunk_id[4] = {0};

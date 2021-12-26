@@ -59,6 +59,7 @@
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/source/libri_speech_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lj_speech_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
@@ -326,6 +327,19 @@ PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
                       return kmnist;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(LibriSpeechNode, 2, ([](const py::module *m) {
+                  (void)py::class_<LibriSpeechNode, DatasetNode, std::shared_ptr<LibriSpeechNode>>(
+                    *m, "LibriSpeechNode", "to create a LibriSpeechNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto libri_speech =
+                        std::make_shared<LibriSpeechNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(libri_speech->ValidateParams());
+                      return libri_speech;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(LJSpeechNode, 2, ([](const py::module *m) {
                   (void)py::class_<LJSpeechNode, DatasetNode, std::shared_ptr<LJSpeechNode>>(*m, "LJSpeechNode",
