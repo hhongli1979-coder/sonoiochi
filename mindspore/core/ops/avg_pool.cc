@@ -79,35 +79,51 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+constexpr int64_t kFormatNCHWIndexN = 0;
+constexpr int64_t kFormatNCHWIndexC = 1;
+constexpr int64_t kFormatNCHWIndexH = 2;
+constexpr int64_t kFormatNCHWIndexW = 3;
+constexpr int64_t kFormatNHWCIndexN = 0;
+constexpr int64_t kFormatNHWCIndexH = 1;
+constexpr int64_t kFormatNHWCIndexW = 2;
+constexpr int64_t kFormatNHWCIndexC = 3;
+abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
-  if (format == NHWC) {
-    in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
-  }
+
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   auto pad_mode = PadMode(GetValue<int64_t>(primitive->GetAttr(kPadMode)));
-  auto batch = in_shape[0];
-  auto channel = in_shape[1];
-  auto in_h = in_shape[2];
-  auto in_w = in_shape[3];
   auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
   (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);
-  if (std::any_of(strides.begin(), strides.end(), [](int64_t stride) { return stride <= 0; })) {
-    MS_LOG(EXCEPTION) << "Strides is not valid, strides must be positive.";
+
+  int64_t batch = 0, in_h = 0, in_w = 0, channel = 0;
+  int64_t kernel_h = 0, kernel_w = 0;
+  int64_t stride_h = 0, stride_w = 0;
+
+  if (format == NHWC) {
+    batch = in_shape[kFormatNHWCIndexN];
+    channel = in_shape[kFormatNHWCIndexC];
+    in_h = in_shape[kFormatNHWCIndexH];
+    in_w = in_shape[kFormatNHWCIndexW];
+    kernel_h = kernel_size[kFormatNHWCIndexH];
+    kernel_w = kernel_size[kFormatNHWCIndexW];
+    stride_h = strides[kFormatNHWCIndexH];
+    stride_w = strides[kFormatNHWCIndexW];
+  } else if (format == NCHW) {
+    batch = in_shape[kFormatNCHWIndexN];
+    channel = in_shape[kFormatNCHWIndexC];
+    in_h = in_shape[kFormatNCHWIndexH];
+    in_w = in_shape[kFormatNCHWIndexW];
+    kernel_h = kernel_size[kFormatNCHWIndexH];
+    kernel_w = kernel_size[kFormatNCHWIndexW];
+    stride_h = strides[kFormatNCHWIndexH];
+    stride_w = strides[kFormatNCHWIndexW];
   }
-  if (std::any_of(kernel_size.begin(), kernel_size.end(), [](int64_t size) { return size <= 0; })) {
-    MS_LOG(EXCEPTION) << "Kernel size is not valid, kernel size must be positive.";
-  }
-  auto kernel_h = kernel_size[2];
-  auto kernel_w = kernel_size[3];
-  auto stride_h = strides[2];
-  auto stride_w = strides[3];
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
   if (pad_mode == VALID) {
@@ -121,10 +137,35 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if (format == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
   }
+
+  // Process attr mapping problems from mindspore to ai_cpu
+  // kernel_size -> ksize
+  // pad_mode -> padding
+  if (format == NHWC) {
+    std::vector<int64_t> ksize_NHWC = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NHWC));
+    (void)primitive->AddAttr("data_format", MakeValue("NHWC"));
+  } else if (format == NCHW) {
+    std::vector<int64_t> ksize_NCHW = {kernel_size[0], kernel_size[1], kernel_size[2], kernel_size[3]};
+    (void)primitive->AddAttr("ksize", MakeValue(ksize_NCHW));
+    (void)primitive->AddAttr("data_format", MakeValue("NCHW"));
+  }
+  if (pad_mode == VALID) {
+    (void)primitive->AddAttr("padding", MakeValue("VALID"));
+  } else if (pad_mode == SAME) {
+    (void)primitive->AddAttr("padding", MakeValue("SAME"));
+  }
+
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) { return input_args[0]->BuildType(); }
+TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto name = prim->name();
+  const std::set<TypePtr> avgpool_valid_types = {kFloat16, kFloat32, kFloat64};
+  auto input_type = input_args[kInputIndex0]->BuildType();
+  auto inferred_type = CheckAndConvertUtils::CheckTypeValid("input_x", input_type, avgpool_valid_types, prim->name());
+  return inferred_type;
+}
 }  // namespace
 
 AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -132,8 +173,10 @@ AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args)->shape());
+  auto avgpool_infer_type = AvgPoolInferType(primitive, input_args);
+  auto avgpool_infer_shape = AvgPoolInferShape(primitive, input_args)->shape();
+  return std::make_shared<abstract::AbstractTensor>(avgpool_infer_type, avgpool_infer_shape);
 }
-REGISTER_PRIMITIVE_C(kNameAvgPool, AvgPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
