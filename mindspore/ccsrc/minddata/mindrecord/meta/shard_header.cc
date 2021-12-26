@@ -89,14 +89,18 @@ Status ShardHeader::CheckFileStatus(const std::string &path) {
 }
 
 Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json> *header_ptr) {
+  std::cout << "=========== in ValidateHeader 1111 gzj path: " << path << std::endl;
   RETURN_UNEXPECTED_IF_NULL(header_ptr);
+  std::cout << "=========== in ValidateHeader 2222 gzj path: " << path << std::endl;
   RETURN_IF_NOT_OK(CheckFileStatus(path));
+  std::cout << "=========== in ValidateHeader 3333 gzj path: " << path << std::endl;
 
   auto realpath = FileUtils::GetRealPath(path.data());
   CHECK_FAIL_RETURN_UNEXPECTED(
     realpath.has_value(),
     "Invalid file, failed to get the realpath of mindrecord files. Please check file path: " + path);
 
+  std::cout << "=========== in ValidateHeader 4444 gzj path: " << path << std::endl;
   // read header size
   json json_header;
   std::ifstream fin(realpath.value(), std::ios::in | std::ios::binary);
@@ -104,6 +108,7 @@ Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json
                                "Invalid file, failed to open files for loading mindrecord files. Please check file "
                                "path, permission and open file limit: " +
                                  path);
+  std::cout << "=========== in ValidateHeader 5555 gzj path: " << path << std::endl;
 
   uint64_t header_size = 0;
   auto &io_read = fin.read(reinterpret_cast<char *>(&header_size), kInt64Len);
@@ -111,6 +116,7 @@ Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json
     fin.close();
     RETURN_STATUS_UNEXPECTED("[Internal ERROR] failed to read file, file path: " + path);
   }
+  std::cout << "=========== in ValidateHeader 6666 gzj path: " << path << std::endl;
 
   if (header_size > kMaxHeaderSize) {
     fin.close();
@@ -119,6 +125,7 @@ Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json
       "generate valid mindrecord files.");
   }
 
+  std::cout << "=========== in ValidateHeader 7777 gzj path: " << path << std::endl;
   // read header content
   std::vector<uint8_t> header_content(header_size);
   auto &io_read_content = fin.read(reinterpret_cast<char *>(&header_content[0]), header_size);
@@ -127,6 +134,7 @@ Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json
     RETURN_STATUS_UNEXPECTED("[Internal ERROR] Failed to read file, file path: " + path);
   }
 
+  std::cout << "=========== in ValidateHeader 8888 gzj path: " << path << std::endl;
   fin.close();
   std::string raw_header_content = std::string(header_content.begin(), header_content.end());
   // parse json content
@@ -136,14 +144,18 @@ Status ShardHeader::ValidateHeader(const std::string &path, std::shared_ptr<json
     RETURN_STATUS_UNEXPECTED("[Internal ERROR] Failed to parse the metadata in JSON format in the mindrecord files: " +
                              std::string(e.what()));
   }
+  std::cout << "=========== in ValidateHeader 9999 gzj path: " << path << std::endl;
   *header_ptr = std::make_shared<json>(json_header);
   return Status::OK();
 }
 
 Status ShardHeader::BuildSingleHeader(const std::string &file_path, std::shared_ptr<json> *header_ptr) {
+  std::cout << "=====1111 in BuildSingleHeader======= gzj file_path: " << file_path << std::endl;
   RETURN_UNEXPECTED_IF_NULL(header_ptr);
+  std::cout << "=====2222 in BuildSingleHeader======= gzj file_path: " << file_path << std::endl;
   std::shared_ptr<json> raw_header;
   RETURN_IF_NOT_OK(ValidateHeader(file_path, &raw_header));
+  std::cout << "=====3333 in BuildSingleHeader======= gzj file_path: " << file_path << std::endl;
   uint64_t compression_size =
     raw_header->contains("compression_size") ? (*raw_header)["compression_size"].get<uint64_t>() : 0;
   json header = {{"shard_addresses", (*raw_header)["shard_addresses"]},
@@ -154,6 +166,7 @@ Status ShardHeader::BuildSingleHeader(const std::string &file_path, std::shared_
                  {"blob_fields", (*raw_header)["schema"][0]["blob_fields"]},
                  {"schema", (*raw_header)["schema"][0]["schema"]},
                  {"version", (*raw_header)["version"]}};
+  std::cout << "=====4444 in BuildSingleHeader======= gzj file_path: " << file_path << std::endl;
   *header_ptr = std::make_shared<json>(header);
   return Status::OK();
 }

@@ -55,16 +55,21 @@ ShardReader::ShardReader()
 
 Status ShardReader::GetMeta(const std::string &file_path, std::shared_ptr<json> meta_data_ptr,
                             std::shared_ptr<std::vector<std::string>> *addresses_ptr) {
+  std::cout << "========in GetMeta===============gzj file_path: " << file_path << std::endl;
   RETURN_UNEXPECTED_IF_NULL(addresses_ptr);
+  std::cout << "========in GetMeta===2222=========gzj file_path: " << file_path << std::endl;
   CHECK_FAIL_RETURN_UNEXPECTED(
     IsLegalFile(file_path),
     "Invalid file, failed to verify files for reading mindrecord files. Please check file: " + file_path);
+  std::cout << "========in GetMeta===3333=========gzj file_path: " << file_path << std::endl;
   std::shared_ptr<json> header_ptr;
   RETURN_IF_NOT_OK(ShardHeader::BuildSingleHeader(file_path, &header_ptr));
+  std::cout << "========in GetMeta===4444=========gzj file_path: " << file_path << std::endl;
 
   *meta_data_ptr = {{"header_size", (*header_ptr)["header_size"]}, {"page_size", (*header_ptr)["page_size"]},
                     {"version", (*header_ptr)["version"]},         {"index_fields", (*header_ptr)["index_fields"]},
                     {"schema", (*header_ptr)["schema"]},           {"blob_fields", (*header_ptr)["blob_fields"]}};
+  std::cout << "========in GetMeta===5555=========gzj file_path: " << file_path << std::endl;
   *addresses_ptr = std::make_shared<std::vector<std::string>>((*header_ptr)["shard_addresses"]);
   return Status::OK();
 }
@@ -90,6 +95,7 @@ Status ShardReader::Init(const std::vector<std::string> &file_paths, bool load_d
     auto meta_data_ptr = std::make_shared<json>();
     std::cout << "====3333===================gzj file_path: " << file << std::endl;
     RETURN_IF_NOT_OK(GetMeta(file, meta_data_ptr, &addresses_ptr));
+    std::cout << "====3344===================gzj file_path: " << file << std::endl;
     CHECK_FAIL_RETURN_UNEXPECTED(
       *meta_data_ptr == *first_meta_data_ptr,
       "Invalid file, the metadata of mindrecord file: " + file +
