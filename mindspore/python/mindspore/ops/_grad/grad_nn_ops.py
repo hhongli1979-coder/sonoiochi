@@ -255,7 +255,7 @@ def get_bprop_max_pool_grad(self):
 
 
 @bprop_getters.register(P.MaxPoolV1)
-def get_bprop_max_pool_grad(self):
+def get_bprop_max_pool_v1_grad(self):
     """Grad definition for `MaxPoolV1` operation."""
     maxpool_grad = G.MaxPoolGradV1(
         kernel_size=self.kernel_size,
