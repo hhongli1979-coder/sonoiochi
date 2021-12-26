@@ -256,7 +256,7 @@ void SetNodedefProto(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDe
     op_name = kInitData;
   }
   if (op_name == "MaxPoolV1") {
-    op_name ="MaxPool";
+    op_name = "MaxPool";
   }
   if (op_name == "MaxPoolGradV1") {
     op_name = "MaxPoolGrad";
