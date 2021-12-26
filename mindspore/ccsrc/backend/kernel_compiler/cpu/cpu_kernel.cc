@@ -20,7 +20,6 @@
 #include <utility>
 #include <cmath>
 
-#include "common/thread_pool.h"
 #include "utils/profile.h"
 
 namespace mindspore {
@@ -202,6 +201,21 @@ void ParallelLaunch(const CTask &task, size_t count, float block_size, Content c
     size_t start = task_id * once_compute_size;
     size_t end = (start + once_compute_size) > count ? count : (start + once_compute_size);
     task(start, end);
+    return common::SUCCESS;
+  };
+  (void)thread_pool->ParallelLaunch(func, content, task_num);
+}
+
+void ParallelLaunch(const std::vector<common::Task> &tasks, Content content) {
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
+  if (kernel_thread_num == 0) {
+    MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
+  }
+
+  size_t task_num = tasks.size();
+  auto func = [&](void *, int task_id, float, float) {
+    tasks[task_id]();
     return common::SUCCESS;
   };
   (void)thread_pool->ParallelLaunch(func, content, task_num);
