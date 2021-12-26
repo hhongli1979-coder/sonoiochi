@@ -15,13 +15,13 @@
  */
 
 #include "ops/grad/avg_pool_grad.h"
+#include <set>
 #include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
 abstract::ShapePtr AvgPoolGradInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
-  auto op_name = primitive->name();
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
 
@@ -62,8 +62,9 @@ TypePtr AvgPoolGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   const std::set<TypePtr> input_grad_valid_type = {kFloat16, kFloat32, kFloat64};
 
   CheckAndConvertUtils::CheckTensorTypeValid("orig_input_shape", orig_input_shape_type, orig_input_shape_valid_type,
-                                             prim->name());
-  auto inferred_type = CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_type, input_grad_valid_type, prim->name());
+                                             name);
+  auto inferred_type =
+    CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_type, input_grad_valid_type, name);
   return inferred_type;
 }
 

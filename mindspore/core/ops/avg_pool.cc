@@ -134,9 +134,6 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::v
     out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
-  if (format == NHWC) {
-    out_shape = {batch, out_h, out_w, channel};
-  }
 
   // Process attr mapping problems from mindspore to ai_cpu
   // kernel_size -> ksize
@@ -156,6 +153,10 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive, const std::v
     (void)primitive->AddAttr("padding", MakeValue("SAME"));
   }
 
+  if (NHWC == format) {
+    out_shape = {batch, out_h, out_w, channel};
+  }
+
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -163,7 +164,7 @@ TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   auto name = prim->name();
   const std::set<TypePtr> avgpool_valid_types = {kFloat16, kFloat32, kFloat64};
   auto input_type = input_args[kInputIndex0]->BuildType();
-  auto inferred_type = CheckAndConvertUtils::CheckTypeValid("input_x", input_type, avgpool_valid_types, prim->name());
+  auto inferred_type = CheckAndConvertUtils::CheckTypeValid("input_x", input_type, avgpool_valid_types, name);
   return inferred_type;
 }
 }  // namespace
