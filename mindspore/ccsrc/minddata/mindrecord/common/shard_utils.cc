@@ -97,37 +97,18 @@ Status GetFileName(const std::string &path, std::shared_ptr<std::string> *fn_ptr
 
 Status GetParentDir(const std::string &path, std::shared_ptr<std::string> *pd_ptr) {
   RETURN_UNEXPECTED_IF_NULL(pd_ptr);
-  char real_path[PATH_MAX] = {0};
-  char buf[PATH_MAX] = {0};
-  if (strncpy_s(buf, PATH_MAX, common::SafeCStr(path), path.length()) != EOK) {
-    RETURN_STATUS_UNEXPECTED("[Internal ERROR] Failed to call securec func [strncpy_s], path: " + path);
-  }
-  char tmp[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(tmp, dirname(&(buf[0])), PATH_MAX) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to get the realpath of mindrecord files. Please check file path: " +
-                             std::string(buf));
-  }
-  if (_fullpath(real_path, common::SafeCStr(path), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "Succeed to get realpath: " << common::SafeCStr(path) << ".";
-  }
-#else
-  if (realpath(dirname(&(buf[0])), tmp) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Invalid file, failed to get the realpath of mindrecord files. Please check file path: " +
-                             std::string(buf));
-  }
-  if (realpath(common::SafeCStr(path), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Succeed to get realpath: " << common::SafeCStr(path) << ".";
-  }
-#endif
-  std::string s = real_path;
-  if (s.rfind(kPathSeparator) + 1 <= s.size()) {
-    *pd_ptr = std::make_shared<std::string>(s.substr(0, s.rfind(kPathSeparator) + 1));
-    return Status::OK();
-  }
-  std::string ss;
-  ss.push_back(kPathSeparator);
-  *pd_ptr = std::make_shared<std::string>(ss);
+
+  auto realpath = FileUtils::GetRealPath(path.data());
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    realpath.has_value(), "Invalid file, failed to get the realpath of mindrecord files. Please check file: " + path);
+
+  std::cout << "------------- gzj realpath: " << realpath << std::endl;
+
+  std::optional<std::string> prefix_path;
+  std::optional<std::string> file_name;
+  FileUtils::SplitDirAndFileName(realpath.value(), &prefix_path, &file_name);
+
+  *pd_ptr = std::make_shared<std::string>(prefix_path.value());
   return Status::OK();
 }
 
