@@ -80,7 +80,7 @@ Status ShardReader::Init(const std::vector<std::string> &file_paths, bool load_d
   auto first_meta_data_ptr = std::make_shared<json>();
   std::shared_ptr<std::vector<std::string>> addresses_ptr;
   RETURN_IF_NOT_OK(GetMeta(file_path, first_meta_data_ptr, &addresses_ptr));
-  std::cout << "====1111===================gzj file_path: " << file_paths[0] << std::endl;
+  std::cout << "====1111===================gzj file_path: " << file_paths << std::endl;
   if (file_paths.size() == 1 && load_dataset == true) {
     auto ds = std::make_shared<std::vector<std::string>>();
     RETURN_IF_NOT_OK(GetDatasetFiles(file_path, *addresses_ptr, &ds));
