@@ -19,10 +19,10 @@
 #include "utils/ms_utils.h"
 #include "./securec.h"
 
-#if defined(_WIN32) || defined(_WIN64)
-#include <windows.h>
-#include <wchar.h>
-#endif
+using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::DEBUG;
+using mindspore::MsLogLevel::ERROR;
 
 namespace mindspore {
 namespace mindrecord {
