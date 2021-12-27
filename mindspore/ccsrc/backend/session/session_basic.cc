@@ -659,12 +659,19 @@ ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf
   if (new_parameter == nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
     new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
-
     auto input_node_iter = partial_parameters_map_.find(anf);
     if (input_node_iter != partial_parameters_map_.end()) {
-      InitInternalOutputParameter(input_node_iter->second, new_parameter);
+      auto partial_input = input_node_iter->second;
+      if (partial_input->isa<Parameter>()) {
+        param_value = GetParamDefaultValue(partial_input);
+        if (param_value != nullptr) {
+          new_parameter = param_value->parameter();
+        }
+      }
+      if (new_parameter == nullptr) {
+        InitInternalOutputParameter(partial_input, new_parameter);
+      }
     }
-
     if (param_value != nullptr) {
       param_value->set_parameter(new_parameter);
     }
@@ -2130,6 +2137,19 @@ std::string SessionBasic::AddPartialParametersMap(const AnfNodePtr &partial_node
 void SessionBasic::HandleInternalOutput(const AnfNodePtr &input_front_node, const AnfNodePtr &backend_node,
                                         const FuncGraphManagerPtr &front_func_graph_manager,
                                         const std::shared_ptr<KernelGraph> &backend_graph) {
+  if (input_front_node->isa<Parameter>()) {
+    auto users = ExtendNodeUsers(front_func_graph_manager, input_front_node);
+    std::string input_target = GetCNodeTarget(input_front_node);
+    for (auto &user : users) {
+      if (AnfAlgo::CheckPrimitiveType(user, prim::kPrimPartial) && input_target != kGPUDevice &&
+          !ExistGraphCaller(user)) {
+        auto partial_target = AddPartialParametersMap(user);
+        continue;
+      }
+    }
+    return;
+  }
+
   auto front_node = GetSupportedInternalNode(input_front_node);
   if (front_node == nullptr) {
     return;
