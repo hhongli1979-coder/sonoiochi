@@ -879,7 +879,9 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   // Launch Atomic Node
   auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(atomic_node));
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+  auto ret = kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(atomic_node));
+  return ret;
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);
