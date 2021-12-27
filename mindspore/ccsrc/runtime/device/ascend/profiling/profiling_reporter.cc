@@ -98,7 +98,7 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
 
   ConstructNodeNameIndexMap();
   for (const auto &point : points) {
-    MsprofGeProfStepData step_point{};
+    MsprofMsProfStepData step_point{};
     step_point.modelId = graph_id_;
     auto op_name = point->op_name();
     step_point.streamId = GetStreamId(op_name);
@@ -108,6 +108,9 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
     step_point.threadId = 0;
     step_point.tag = point->tag();
     (void)ReportData(device_id_, reinterpret_cast<unsigned char *>(&step_point), sizeof(step_point), "step_info");
+    MS_LOG(INFO) << "ReportStepPoint, graph_id: " << graph_id_ << ", streamId: " << GetStreamId(op_name)
+                 << ", task Id: " << GetTaskId(op_name) << ", tag: " << point->tag()
+                 << ", op_name: " << point->op_name();
   }
 }
 

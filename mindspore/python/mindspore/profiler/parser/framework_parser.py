@@ -248,7 +248,7 @@ class FrameworkParser:
         # The first byte is type flag, 0 means data is string, 1 means data is hash value
         cursor = 0
         data_size = len(item_binary_data)
-        flag = struct.unpack(StructType.UCHAR.value, item_binary_data[cursor:cursor + 1])[0]
+        flag = struct.unpack(StructType.UINT8.value, item_binary_data[cursor:cursor + 1])[0]
 
         # skip rsv data, rsv has 7 bytes
         skip_size = 8
