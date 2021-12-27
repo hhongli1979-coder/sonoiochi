@@ -44,7 +44,7 @@ class DTypeTransPass : public GraphPass {
 
   STATUS InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraphT *graph, NodeIter *iter);
 
-  STATUS InsetDTypeTransNodeForUnsupportedInt8Op(schema::MetaGraphT *graph, NodeIter *iter);
+  STATUS InsetDTypeTransNodeForUnsupportedQuantOp(schema::MetaGraphT *graph, NodeIter *iter);
 
   NodeIter InsertDTypeTransNode(schema::MetaGraphT *graph, NodeIter exist_node_iter, InsertPlace place,
                                 size_t inout_idx, int32_t input_data_type, int32_t output_data_type,

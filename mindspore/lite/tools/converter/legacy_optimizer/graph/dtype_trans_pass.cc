@@ -186,14 +186,15 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraph
   return RET_OK;
 }
 
-STATUS DTypeTransPass::InsetDTypeTransNodeForUnsupportedInt8Op(schema::MetaGraphT *graph, NodeIter *iter) {
+STATUS DTypeTransPass::InsetDTypeTransNodeForUnsupportedQuantOp(schema::MetaGraphT *graph, NodeIter *iter) {
   auto node_name = (**iter)->name;
   auto status = RET_OK;
-  // insert int8 to fp32 before
+  // insert uint8/int8 to fp32 before
   for (size_t i = 0; i < (**iter)->inputIndex.size(); i++) {
     auto &pre_tensor = graph->allTensors.at((**iter)->inputIndex.at(i));
-    if (pre_tensor->dataType == kNumberTypeInt8 && quant::TensorQuantParamsInited(*pre_tensor)) {
-      *iter = InsertDTypeTransNode(graph, *iter, kBefore, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
+    if ((pre_tensor->dataType == kNumberTypeInt8 || pre_tensor->dataType == kNumberTypeUInt8) &&
+        quant::TensorQuantParamsInited(*pre_tensor)) {
+      *iter = InsertDTypeTransNode(graph, *iter, kBefore, i, pre_tensor->dataType, kNumberTypeFloat32, &status);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "InsertInt8ToFloat32Node before " << node_name.c_str() << " failed";
         return RET_ERROR;
@@ -201,11 +202,12 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForUnsupportedInt8Op(schema::MetaGraph
     }
   }
 
-  // insert fp32 to int8 after
+  // insert fp32 to uint8/int8 after
   for (size_t i = 0; i < (**iter)->outputIndex.size(); i++) {
     auto &post_tensor = graph->allTensors.at((**iter)->outputIndex.at(i));
-    if (post_tensor->dataType == kNumberTypeInt8 && quant::TensorQuantParamsInited(*post_tensor)) {
-      *iter = InsertDTypeTransNode(graph, *iter, kAfter, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
+    if ((post_tensor->dataType == kNumberTypeInt8 || post_tensor->dataType == kNumberTypeUInt8) &&
+        quant::TensorQuantParamsInited(*post_tensor)) {
+      *iter = InsertDTypeTransNode(graph, *iter, kAfter, i, kNumberTypeFloat32, post_tensor->dataType, &status);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "InsertFloat32ToInt8Node before " << node_name.c_str() << " failed";
         return RET_ERROR;
@@ -243,7 +245,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
     // quant_type is quant_none, but inputs/outputs have quant params and dtype is int8, which means this int8 op is not
     // supported yet
     if ((*iter)->quantType == QuantType_QUANT_NONE) {
-      status = InsetDTypeTransNodeForUnsupportedInt8Op(graph, &iter);
+      status = InsetDTypeTransNodeForUnsupportedQuantOp(graph, &iter);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "InsertFloat32ToInt8Node before " << node_name.c_str() << " failed";
         return status;
