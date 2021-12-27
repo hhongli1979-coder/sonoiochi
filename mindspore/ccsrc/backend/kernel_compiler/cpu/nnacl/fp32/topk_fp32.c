@@ -17,6 +17,9 @@
 #include "nnacl/fp32/topk_fp32.h"
 
 int DescendCmp(const void *a, const void *b) {
+  if (a == NULL || b == NULL) {
+    return NNACL_NULL_PTR;
+  }
   float sub = ((const TopkNode *)b)->element - ((const TopkNode *)a)->element;
   if (sub > 0) {
     return 1;

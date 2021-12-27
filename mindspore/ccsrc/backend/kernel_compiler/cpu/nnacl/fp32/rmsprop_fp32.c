@@ -30,6 +30,9 @@
 
 int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float momentum,
                            float learning_rate, float decay, float epsilon, size_t start, size_t end) {
+  if (variable == NULL || mean_square == NULL || moment == NULL || gradients == NULL) {
+    return NNACL_NULL_PTR;
+  }
   size_t c1 = start;
 #ifdef ENABLE_AVX
   size_t c8 = ((end - start) / C8NUM) * C8NUM;
@@ -79,6 +82,9 @@ int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, f
 
 int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float *mean_gradients,
                          float momentum, float learning_rate, float decay, float epsilon, size_t start, size_t end) {
+  if (variable == NULL || mean_square == NULL || moment == NULL || gradients == NULL || mean_gradients == NULL) {
+    return NNACL_NULL_PTR;
+  }
   size_t c1 = start;
 #ifdef ENABLE_AVX
   size_t c8 = ((end - start) / C8NUM) * C8NUM;
