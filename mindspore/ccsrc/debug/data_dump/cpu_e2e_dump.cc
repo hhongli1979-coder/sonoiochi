@@ -86,10 +86,12 @@ void CPUE2eDump::DumpInputImpl(const CNodePtr &node, const std::string &dump_pat
   GetFileKernelName(NOT_NULL(kernel_name));
   auto input_size = AnfAlgo::GetInputTensorNum(node);
   for (size_t j = 0; j < input_size; ++j) {
-    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, j);
+    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, j, true);
     auto input = kernel_with_index.first;
     auto index = kernel_with_index.second;
     if (!AnfAlgo::OutputAddrExist(input, index)) {
+      MS_LOG(WARNING) << "No device address found. Skip dump Node:" << node->fullname_with_scope() << ". Input node is "
+                      << input->fullname_with_scope();
       continue;
     }
     auto addr = AnfAlgo::GetOutputAddr(input, index);
