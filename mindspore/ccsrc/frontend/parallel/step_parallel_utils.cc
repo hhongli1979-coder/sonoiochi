@@ -24,6 +24,8 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <queue>
+#include <memory>
 
 #include "utils/hash_map.h"
 #include "base/core_ops.h"
@@ -284,6 +286,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
   return replace_input;
 }
 
+
 void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -300,6 +303,88 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
       SetStridedSliceStrategy(cnode);
     }
   }
+}
+//Check the given tensor, return nullptr if the given type is not an TensorType
+TypePtr CheckTensorType(const TypePtr &node_type) {
+  MS_EXCEPTION_IF_NULL(node_type);
+  if (!node_type->isa<mindspore::TensorType>()) {
+    return nullptr;
+  }
+}
+
+//Given the cnode ptr, find its users until we find the computation node, then return the type of the
+//computation node. This function is used to find the target type for CreateFP16Cast. Only returns the target type if
+//it is float16, and the source node is float32. If the situation is not matched, then return the nullptr.
+//A special case is, when the parameter has two users, one with fp16, and another is with fp32, so we should not
+//add cast.
+TypePtr FindNextComputeNodeType(const CNodePtr &cnode_ptr, const NodeUsersMap &node_users_map) {
+  auto node_ptr = cnode_ptr->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_ptr);
+  std::queue<AnfNodePtr> visited;
+  AnfNodePtr node = nullptr;
+  AnfNodePtr queue_node = nullptr;
+  CNodePtr cnode = nullptr;
+  // If the node has two users: one with real compute operations, and the another is with virtual operations.
+  // We want to find the real compute operations, such as add, matmul and cast.
+  // For the parameters used by the load, we want to find the next computation node.
+  visited.push(node_ptr);
+  while (!visited.empty()) {
+    queue_node = visited.front();
+    cnode = queue_node->cast<CNodePtr>();
+    visited.pop();
+    if (IsInAllGatherNodeList(cnode) || IsSomePrimitive(cnode, LOAD) || IsSomePrimitive(cnode, RESHAPE) ||
+        IsSomePrimitive(cnode, DEPEND)) {
+      auto node_set = node_users_map.at(queue_node);
+      for (auto &node_user : node_set) {
+        visited.push(node_user.first);
+      }
+    } else if (IsSomePrimitive(cnode, CAST)) {
+      node = queue_node;
+      break;
+    }
+  }
+  if (node == nullptr) {
+    return nullptr;
+  }
+  // get the output dtype of the operator
+  auto node_type = node->Type();
+  if (!CheckTensorType(node_type)) {
+    return nullptr;
+  }
+  auto input_element_type = node_type->cast<mindspore::TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(input_element_type);
+  auto source_node_type = node_ptr->Type();
+  if (!CheckTensorType(source_node_type)) {
+    return nullptr;
+  }
+  auto source_element_type = source_node_type->cast<mindspore::TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(input_element_type);
+  // We only add cast operation when the source is fp32 type, and the users is fp16 type.
+  if (source_element_type->type_id() == kNumberTypeFloat32 && input_element_type->type_id() == kNumberTypeFloat16) {
+    return input_element_type;
+  }
+  return nullptr;
+}
+
+//Create a cast node given the current node and the previous node. The target type of the the cast is from the
+//compute_node_type.
+//Return the new cast node with pre_node as the inputs.
+AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, const NodeUsersMap &node_user_map,
+                          const TypePtr &compute_node_type) {
+  const char kOpsFunctionModelName[] = "mindspore.ops.functional";
+  static py::object cast_prim = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
+  const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
+  MS_EXCEPTION_IF_NULL(adapter);
+  auto prim = adapter->attached_primitive();
+  if (prim == nullptr) {
+    prim = std::make_shared<PrimitivePy>(cast_prim, adapter);
+  }
+  // Insert cast.
+  auto type_node = NewValueNode(compute_node_type);
+  type_node->set_abstract(compute_node_type->ToAbstract());
+  auto new_node = node->func_graph()->NewCNode({NewValueNode(prim), pre_node, type_node});
+  new_node->set_abstract(node->abstract());
+  return new_node;
 }
 }  // namespace parallel
 }  // namespace mindspore
