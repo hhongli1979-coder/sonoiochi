@@ -13,15 +13,26 @@ else()
     set(MD5 "2ca05b9cee97f0d1a8ab15bd6ea2b747")
 endif()
 
-# due to the bug in gcc-7.3 described in https://github.com/xianyi/OpenBLAS/issues/2949
-# turn off AVX512 to avoid skylakex build, but may lower the efficiency in some circumstances -DNO_AVX512=ON
-mindspore_add_pkg(OpenBLAS
-        VER 0.3.13
-        URL ${REQ_URL}
-        MD5 ${MD5}
-        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch01
-                ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch02
-        CMAKE_OPTION -DBUILD_TESTING=OFF)
+if(ENABLE_CPU AND CMAKE_SYSTEM_NAME MATCHES "Windows")
+    # due to the bug in gcc-7.3 described in https://github.com/xianyi/OpenBLAS/issues/2949
+    # turn off AVX512 to avoid skylakex build, but may lower the efficiency in some circumstances -DNO_AVX512=ON
+    message("Windows Windows Windows")
+    mindspore_add_pkg(OpenBLAS
+            VER 0.3.13
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch02
+                    ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch03
+            CMAKE_OPTION -DBUILD_TESTING=OFF -DNO_AVX512=ON)
+else()
+    mindspore_add_pkg(OpenBLAS
+            VER 0.3.13
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch02
+            ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch03
+            CMAKE_OPTION -DBUILD_TESTING=OFF)
+endif()
 
 include_directories(${openblas_INC})
 set_property(TARGET OpenBLAS::OpenBLAS PROPERTY IMPORTED_GLOBAL TRUE)

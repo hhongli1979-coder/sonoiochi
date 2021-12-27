@@ -1,0 +1,38 @@
+diff --git a/kernel/x86_64/dasum_microk_skylakex-2.c b/kernel/x86_64/dasum_microk_skylakex-2.c
+index aea8c02d..cce63e83 100644
+--- a/kernel/x86_64/dasum_microk_skylakex-2.c
++++ b/kernel/x86_64/dasum_microk_skylakex-2.c
+@@ -11,6 +11,18 @@
+ #define ABS_K(a) ((a) > 0 ? (a) : (-(a)))
+ #endif
+ 
++#define __DEFAULT_FN_ATTRS512 __attribute__((__always_inline__, __nodebug__, __target__("avx512f"), __min_vector_width__(512)))
++typedef double __m512d __attribute__((__vector_size__(64), __aligned__(64)));
++typedef long long __v8di __attribute__((__vector_size__(64)));
++
++
++static __inline__ __m512d __DEFAULT_FN_ATTRS512
++_mm512_abs_pd_ms(__m512d __A)
++{
++  return (__m512d)_mm512_and_epi64(_mm512_set1_epi64(0x7FFFFFFFFFFFFFFF),(__v8di)__A) ;
++}
++
++
+ static FLOAT dasum_kernel(BLASLONG n, FLOAT *x1)
+ {
+     BLASLONG i = 0;
+@@ -39,10 +51,10 @@ static FLOAT dasum_kernel(BLASLONG n, FLOAT *x1)
+         accum_2 = _mm512_setzero_pd();
+         accum_3 = _mm512_setzero_pd();
+         for (i = 0; i < tail_index_AVX512; i += 32) {
+-            accum_0 += _mm512_abs_pd(_mm512_load_pd(&x1[i + 0]));
+-            accum_1 += _mm512_abs_pd(_mm512_load_pd(&x1[i + 8]));
+-            accum_2 += _mm512_abs_pd(_mm512_load_pd(&x1[i +16]));
+-            accum_3 += _mm512_abs_pd(_mm512_load_pd(&x1[i +24]));
++            accum_0 += _mm512_abs_pd_ms(_mm512_load_pd(&x1[i + 0]));
++            accum_1 += _mm512_abs_pd_ms(_mm512_load_pd(&x1[i + 8]));
++            accum_2 += _mm512_abs_pd_ms(_mm512_load_pd(&x1[i +16]));
++            accum_3 += _mm512_abs_pd_ms(_mm512_load_pd(&x1[i +24]));
+         }
+ 
+         accum_0 = accum_0 + accum_1 + accum_2 + accum_3;
