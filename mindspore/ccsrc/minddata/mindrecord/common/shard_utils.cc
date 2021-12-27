@@ -229,6 +229,13 @@ std::string GB2312ToUTF_8(const char *gb2312) {
   if (gb2312 == nullptr) {
     return "";
   }
+
+  std::string out = "";
+  if (FileUtils::IsStrUTF_8(gb2312)) {
+    out = gb2312;
+    return out;
+  }
+
   int len = MultiByteToWideChar(CP_ACP, 0, gb2312, -1, nullptr, 0);
   wchar_t *wstr = new wchar_t[len + 1];
   memset_s(wstr, len + 1, 0, len + 1);

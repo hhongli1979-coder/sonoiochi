@@ -154,11 +154,6 @@ std::string FileUtils::UTF_8ToGB2312(const char *text) {
   }
 
   std::string out;
-  if (!IncludeChinese(text)) {
-    out = text;
-    return out;
-  }
-  /*
   if (!IncludeChinese(text) && IsStrUTF_8(text)) {
     out = text;
     return out;
@@ -167,7 +162,7 @@ std::string FileUtils::UTF_8ToGB2312(const char *text) {
   if (IsStrGBK(text) && !IsStrUTF_8(text)) {
     out = text;
     return out;
-  }*/
+  }
   char buf[4];
   int len = strlen(text);
   char *new_text = const_cast<char *>(text);
