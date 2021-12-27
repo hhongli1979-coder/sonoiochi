@@ -825,6 +825,8 @@ void SetRunMode(const ResourcePtr &res) {
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
   MS_LOG(INFO) << "Run graph mode with multigraph sink.";
   set_ctx(true, true, true);
+  MS_LOG(INFO) << "!!! Force set multi-graph sink to KernelByKernel.";
+  set_ctx(false, false, false);
   return;
 }
 
