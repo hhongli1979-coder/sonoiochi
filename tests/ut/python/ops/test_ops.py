@@ -1818,6 +1818,10 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('Mode', {
+        'block': P.Mode(dim=-1, keepdim=False),
+        'desc_inputs': [Tensor(np.array([[2, 3, 4], [5, 6, 7]]).astype(np.int32))],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
