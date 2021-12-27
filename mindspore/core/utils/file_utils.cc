@@ -196,6 +196,41 @@ std::string FileUtils::UTF_8ToGB2312(const char *text) {
   rst = nullptr;
   return out;
 }
+
+// gb2312 to utf8
+std::string GB2312ToUTF_8(const char *gb2312) {
+  if (gb2312 == nullptr) {
+    return "";
+  }
+
+  std::string out = "";
+  if (IsStrUTF_8(gb2312)) {
+    out = gb2312;
+    return out;
+  }
+
+  int len = MultiByteToWideChar(CP_ACP, 0, gb2312, -1, nullptr, 0);
+  wchar_t *wstr = new wchar_t[len + 1];
+  memset_s(wstr, len + 1, 0, len + 1);
+  MultiByteToWideChar(CP_ACP, 0, gb2312, -1, wstr, len);
+  len = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, nullptr, 0, nullptr, nullptr);
+
+  char *str = new char[len + 1];
+  memset_s(str, len + 1, 0, len + 1);
+  WideCharToMultiByte(CP_UTF8, 0, wstr, -1, str, len, nullptr, nullptr);
+  std::string str_temp(str);
+
+  if (wstr != nullptr) {
+    delete[] wstr;
+    wstr = nullptr;
+  }
+  if (str != nullptr) {
+    delete[] str;
+    str = nullptr;
+  }
+
+  return str_temp;
+}
 #endif
 
 std::optional<std::string> FileUtils::GetRealPath(const char *path) {

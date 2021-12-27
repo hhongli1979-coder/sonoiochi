@@ -188,7 +188,7 @@ Status ShardIndexGenerator::CheckDatabase(const std::string &shard_address, sqli
 
   std::string whole_path_utf8 = "";
 #if defined(_WIN32) || defined(_WIN64)
-  whole_path_utf8 = GB2312ToUTF_8(whole_path.value().data());
+  whole_path_utf8 = FileUtils::GB2312ToUTF_8(whole_path.value().data());
 #endif
   if (whole_path_utf8.empty()) {
     whole_path_utf8 = whole_path.value();

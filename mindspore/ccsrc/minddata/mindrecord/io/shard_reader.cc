@@ -152,7 +152,7 @@ Status ShardReader::Init(const std::vector<std::string> &file_paths, bool load_d
 Status ShardReader::VerifyDataset(sqlite3 **db, const string &file) {
   std::string path_utf8 = "";
 #if defined(_WIN32) || defined(_WIN64)
-  path_utf8 = GB2312ToUTF_8((file + ".db").data());
+  path_utf8 = FileUtils::GB2312ToUTF_8((file + ".db").data());
 #endif
   if (path_utf8.empty()) {
     path_utf8 = file + ".db";
@@ -952,7 +952,7 @@ int64_t ShardReader::GetNumClasses(const std::string &category_field) {
   for (int x = 0; x < shard_count; x++) {
     std::string path_utf8 = "";
 #if defined(_WIN32) || defined(_WIN64)
-    path_utf8 = GB2312ToUTF_8((file_paths_[x] + ".db").data());
+    path_utf8 = FileUtils::GB2312ToUTF_8((file_paths_[x] + ".db").data());
 #endif
     if (path_utf8.empty()) {
       path_utf8 = file_paths_[x] + ".db";
