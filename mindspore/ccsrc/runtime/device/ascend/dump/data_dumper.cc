@@ -452,7 +452,11 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
   MS_LOG(INFO) << "[DataDump] DumpKernelInput start. Kernel:" << kernel->fullname_with_scope();
   auto input_size = AnfAlgo::GetInputTensorNum(kernel);
   uint64_t offset = 0;
+  auto op_name = AnfAlgo::GetCNodeName(kernel);
   for (size_t i = 0; i < input_size; ++i) {
+    if (op_name == kDynamicRNNOpName && i == 3) {
+      continue;
+    }
     aicpu::dump::Input input;
     auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
     auto input_node = input_node_with_index.first;
