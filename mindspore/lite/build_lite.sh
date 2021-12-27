@@ -98,7 +98,8 @@ build_lite_x86_64_jni_and_jar() {
     cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_x86/libs/
 
     # build java fl_client
-    if [[ "X$is_train" = "Xon" ]]; then
+    local is_enable_fl=$(echo $MSLITE_ENABLE_FL)
+    if [[ "X$is_train" = "Xon" ]] && [[ "X$is_enable_fl" = "Xon" ]]; then
         ${LITE_JAVA_PATH}/java/gradlew clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${LITE_JAVA_PATH}/java/gradlew createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
         ${LITE_JAVA_PATH}/java/gradlew build -p ${LITE_JAVA_PATH}/java/fl_client
@@ -440,7 +441,9 @@ build_aar() {
         echo "not exist"
         is_train=off
     fi
-    if [[ "X$is_train" = "Xon" ]]; then
+    local is_enable_fl=$(echo $MSLITE_ENABLE_FL)
+    rm -rf ${LITE_JAVA_PATH}/java/app/libs/mindspore-lite-java-flclient.jar
+    if [[ "X$is_train" = "Xon" ]] && [[ "X$is_enable_fl" = "Xon" ]]; then
         ${LITE_JAVA_PATH}/java/gradlew clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${LITE_JAVA_PATH}/java/gradlew createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
         ${LITE_JAVA_PATH}/java/gradlew build -p ${LITE_JAVA_PATH}/java/fl_client
