@@ -525,7 +525,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {
       auto op_name = AnfAlgo::GetCNodeName(kernel);
       TypeId input_origin_type = AnfAlgo::GetPrevNodeOutputInferDataType(kernel, i);
-      if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
+      if ((op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
       auto parameter = GetSomasParameter(prenode_index.first, prenode_index.second);

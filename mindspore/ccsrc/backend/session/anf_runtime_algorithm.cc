@@ -2404,10 +2404,6 @@ void AnfRuntimeAlgorithm::CacheAddrForKernel(const AnfNodePtr &node, kernel::Ker
   size_t input_num = GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
     auto op_name = GetCNodeName(cnode);
-    constexpr auto none_placeholder_index = 3;
-    if (op_name == kDynamicRNNOpName && i == none_placeholder_index) {
-      continue;
-    }
     if (op_name == kDynamicGRUV2OpName) {
       auto none_index = GetNodeAttr<std::vector<int64_t>>(cnode, "placeholder_index");
       auto item = std::find(none_index.begin(), none_index.end(), i);

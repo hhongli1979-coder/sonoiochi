@@ -157,7 +157,6 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   kernel_mod->set_fullname(anf_node_ptr->fullname_with_scope());
   kernel_mod->set_is_monad(AnfAlgo::IsNodeInputContainMonad(anf_node_ptr) && HasAbstractMonad(anf_node_ptr));
   auto op_name = AnfAlgo::GetCNodeName(anf_node_ptr);
-  constexpr size_t kNonePlaceholderIdx = 3;
   if ((op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, anf_node_ptr)) {
     MS_LOG(INFO) << "Skip task generation for NonTask op " << anf_node_ptr->fullname_with_scope();
     auto debug_info = std::make_shared<TaskDebugInfo>();
@@ -171,9 +170,6 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   if (op_name != kAtomicAddrCleanOpName) {
     size_t input_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
     for (size_t i = 0; i < input_num; ++i) {
-      if (op_name == kDynamicRNNOpName && i == kNonePlaceholderIdx) {
-        continue;
-      }
       if (op_name == kDynamicGRUV2OpName) {
         auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node_ptr, "placeholder_index");
         auto item = find(none_index.begin(), none_index.end(), i);
