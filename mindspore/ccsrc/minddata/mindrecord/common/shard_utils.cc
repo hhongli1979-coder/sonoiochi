@@ -202,9 +202,9 @@ uint32_t GetMaxThreadNum() {
 Status GetDatasetFiles(const std::string &path, const json &addresses, std::shared_ptr<std::vector<std::string>> *ds) {
   RETURN_UNEXPECTED_IF_NULL(ds);
   std::shared_ptr<std::string> parent_dir;
-  std:cout << "gzj ================ in GetDatasetFiles ==== 0000" << std::endl;
+  std::cout << "gzj ================ in GetDatasetFiles ==== 0000" << std::endl;
   RETURN_IF_NOT_OK(GetParentDir(path, &parent_dir));
-  std:cout << "gzj ================ in GetDatasetFiles ==== 0000 parent_dir: " << *parent_dir << std::endl;
+  std::cout << "gzj ================ in GetDatasetFiles ==== 0000 parent_dir: " << *parent_dir << std::endl;
   for (const auto &p : addresses) {
     std::string abs_path = *parent_dir + std::string(p);
     (*ds)->emplace_back(abs_path);
