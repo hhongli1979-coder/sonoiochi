@@ -198,7 +198,7 @@ std::string FileUtils::UTF_8ToGB2312(const char *text) {
 }
 
 // gb2312 to utf8
-std::string GB2312ToUTF_8(const char *gb2312) {
+std::string FileUtils::GB2312ToUTF_8(const char *gb2312) {
   if (gb2312 == nullptr) {
     return "";
   }
