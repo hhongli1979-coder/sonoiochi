@@ -19,6 +19,7 @@
 
 #include <vector>
 #include "openblas/cblas.h"
+#include "openblas/lapack.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 

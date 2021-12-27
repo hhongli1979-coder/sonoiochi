@@ -1,3 +1,6 @@
+set(openblas_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+set(openblas_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+
 include(CheckLanguage)
 check_language(Fortran)
 if(NOT CMAKE_Fortran_COMPILER)
@@ -13,15 +16,21 @@ else()
     set(MD5 "2ca05b9cee97f0d1a8ab15bd6ea2b747")
 endif()
 
-# due to the bug in gcc-7.3 described in https://github.com/xianyi/OpenBLAS/issues/2949
-# turn off AVX512 to avoid skylakex build, but may lower the efficiency in some circumstances -DNO_AVX512=ON
+# bypass the gcc bug about AVX512 on windows described in https://github.com/xianyi/OpenBLAS/issues/1708
+if(ENABLE_CPU AND CMAKE_SYSTEM_NAME MATCHES "Windows")
+    set(openblas_CFLAGS "-fno-asynchronous-unwind-tables")
+endif()
+
 mindspore_add_pkg(OpenBLAS
         VER 0.3.13
         URL ${REQ_URL}
         MD5 ${MD5}
-        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch01
-                ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch02
-        CMAKE_OPTION -DBUILD_TESTING=OFF)
+        PATCHES
+        # fix skylakex AVX512 bug in gcc-7.3 described in https://github.com/xianyi/OpenBLAS/issues/2949
+        ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch02
+        # fix target detection issue on some platform
+        ${CMAKE_SOURCE_DIR}/third_party/patch/openblas/openblas.patch03
+        CMAKE_OPTION -DBUILD_TESTING=OFF -DSSSSSSS=OFF)
 
 include_directories(${openblas_INC})
 set_property(TARGET OpenBLAS::OpenBLAS PROPERTY IMPORTED_GLOBAL TRUE)

@@ -18,8 +18,6 @@
 #include <vector>
 #include <string>
 #include <type_traits>
-#include "openblas/cblas.h"
-#include "openblas/lapack.h"
 namespace mindspore {
 namespace kernel {
 constexpr auto kSolveTriangularInputsNum = 2;
