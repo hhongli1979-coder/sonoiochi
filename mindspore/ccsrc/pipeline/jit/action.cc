@@ -574,12 +574,13 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   }
   // Analyze
   AnalysisResult result = AbstractAnalyze(res, func_graph, args_spec);
-
+  DumpIR("AbstractAnalyze.ir",func_graph);
   // The top graph may be replaced by infer, update the top graph when the infer is done
   parse::Parser::UpdateTopFuncGraph(result.context->func_graph());
 
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(res, result.context->func_graph(), result.context);
+  DumpIR("ProgramSpecialize.ir",func_graph);
   res->set_func_graph(new_fg);
 
   // Remove unused nodes in cnode order list, this is prepared for auto-monad.
