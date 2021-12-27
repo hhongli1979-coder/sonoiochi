@@ -45,7 +45,9 @@ using ProfilingRegistrationState = ProfilingManager::ProfilingRegistrationState;
 TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
 
 Status TreeConsumer::Init(std::shared_ptr<DatasetNode> d) {
+  std::cout << "gzj in TreeConsumer::Init" << std::endl;
   RETURN_IF_NOT_OK(tree_adapter_->Compile(std::move(d)));
+  std::cout << "gzj in TreeConsumer::Init 2222" << std::endl;
 #ifndef ENABLE_SECURITY
   profiling_manager_ = GlobalContext::profiling_manager();
   RETURN_IF_NOT_OK(RegisterProfilingManager());
