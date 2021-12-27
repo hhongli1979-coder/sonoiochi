@@ -12,7 +12,7 @@ from .scheduler import Scheduler
 def map(partitions, map_func):
     map_func_id = Scheduler.put(map_func)
     output_partitions = np.ndarray(partitions.shape, dtype=object)
-    input_futures = {part.data_id : part for row_parts in partitions for part in row_parts}
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
 
     pending_ids = list(input_futures.keys())
     while len(pending_ids) > 0:
@@ -27,7 +27,7 @@ def map(partitions, map_func):
 def _remote_map_axis(client, data_id_list, func_id, axis):
     num_data = len(data_id_list)
     status, values = client.get([*data_id_list, func_id], 1)
-    
+
     # sometimes has error when getting dataframe from object store.
     # TODO: Need to return errored id back to pending list.
     # The return value for error id is an empty string. 
@@ -43,15 +43,15 @@ def _remote_map_axis(client, data_id_list, func_id, axis):
     return output
 
 
-#TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
+# TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
 def reduce(partitions, reduce_func, axis=0):
     reduce_func_id = Scheduler.put(reduce_func)
     if axis == 0:
         output_partitions = np.ndarray((1, partitions.shape[1]), dtype=object)
     else:
         output_partitions = np.ndarray((partitions.shape[0], 1), dtype=object)
-    input_futures = {part.data_id : part for row_parts in partitions for part in row_parts}
-    
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+
     pending_ids_mask = np.zeros(partitions.shape)
     pending_ids = list(input_futures.keys())
     while len(pending_ids) > 0:
@@ -83,13 +83,13 @@ def repartition(partitions, output_shape):
 
     def slice_task(df, i, j, part_row_size, part_col_size, p, q):
         return Partition.put(
-                    df.iloc[i : i + part_row_size, j : j + part_col_size].copy(),
-                    (p, q),
-                    part_row_size,
-                    part_col_size)
+            df.iloc[i: i + part_row_size, j: j + part_col_size].copy(),
+            (p, q),
+            part_row_size,
+            part_col_size)
 
-    if input_shape == (1,1):
-        df = partitions[0,0].get()
+    if input_shape == (1, 1):
+        df = partitions[0, 0].get()
     else:
         df = to_pandas(partitions)
     part_row_size = max(1, ceil(len(df) / output_shape[0]))
@@ -102,7 +102,7 @@ def repartition(partitions, output_shape):
         future_parts = {}
         for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
             for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1])):
-                future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p,q)
+                future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p, q)
 
         for future in concurrent.futures.as_completed(future_parts):
             input_coord = future_parts[future]
@@ -115,7 +115,7 @@ def repartition(partitions, output_shape):
 def _remote_concat_axis(client, data_id_list, axis):
     num_data = len(data_id_list)
     status, values = client.get([*data_id_list], 1)
-    
+
     # sometimes has error when getting dataframe from object store.
     # TODO: Need to return errored id back to pending list.
     # The return value for error id is an empty string. 
@@ -145,8 +145,8 @@ def axis_partition(partitions, axis):
         output_partitions = np.ndarray((1, partitions.shape[1]), dtype=object)
     else:
         output_partitions = np.ndarray((partitions.shape[0], 1), dtype=object)
-    input_futures = {part.data_id : part for row_parts in partitions for part in row_parts}
-    
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+
     pending_ids_mask = np.zeros(partitions.shape)
     pending_ids = list(input_futures.keys())
     while len(pending_ids) > 0:
@@ -169,7 +169,7 @@ def axis_partition(partitions, axis):
                     future_id = Scheduler.remote(_remote_concat_axis, axis_id_list, axis)
                     output_part = Partition(future_id, coord=(idx, 0))
                     output_partitions[output_part.coord] = output_part
-    
+
     return output_partitions
 
 
@@ -177,7 +177,7 @@ def mask(partitions, rows_index, columns_index):
     partition_column_widths = get_column_widths(partitions)
     partition_row_lengths = get_row_lengths(partitions)
     num_rows, num_cols = partitions.shape
-    
+
     if rows_index is not None:
         rows_partition_index_dict = get_dict_of_partition_index(partitions, partition_row_lengths, rows_index)
         num_rows = len(rows_partition_index_dict)
@@ -192,7 +192,12 @@ def mask(partitions, rows_index, columns_index):
 
     output_shape = (num_rows, num_cols)
     output_partitions = np.ndarray(output_shape, dtype=object)
-    input_futures = {part.data_id : part for row_parts in partitions for part in row_parts}
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts
+                     if part.coord[0] in rows_partition_index_dict.keys() and
+                     part.coord[1] in columns_partition_index_dict.keys()}
+
+    row_id_mapping = {v: k for k, v in enumerate(rows_partition_index_dict)}
+    col_id_mapping = {v: k for k, v in enumerate(columns_partition_index_dict)}
 
     pending_ids = list(input_futures.keys())
     while len(pending_ids) > 0:
@@ -202,6 +207,7 @@ def mask(partitions, rows_index, columns_index):
             row_internal_indices = rows_partition_index_dict[coord[0]]
             col_internal_indices = columns_partition_index_dict[coord[1]]
             output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices)
+            output_part.coord = row_id_mapping.get(output_part.coord[0]), col_id_mapping.get(output_part.coord[1])
             output_partitions[output_part.coord] = output_part
 
     return output_partitions
@@ -209,13 +215,13 @@ def mask(partitions, rows_index, columns_index):
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
     map_func_id = Scheduler.put(map_func)
-    
-    #TODO: stream down finished axis_partition instead of waiting for all axis_partitions
-    keys_partitions = axis_partition(keys_partitions, axis^1)
-    keys_futures = {part.data_id : part for row_parts in keys_partitions for part in row_parts}
-    
+
+    # TODO: stream down finished axis_partition instead of waiting for all axis_partitions
+    keys_partitions = axis_partition(keys_partitions, axis ^ 1)
+    keys_futures = {part.data_id: part for row_parts in keys_partitions for part in row_parts}
+
     output_partitions = np.ndarray(partitions.shape, dtype=object)
-    input_futures = {part.data_id : part for row_parts in partitions for part in row_parts}
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
 
     input_pending_mask = np.zeros(partitions.shape)
     key_pending_mask = np.zeros(keys_partitions.shape)
@@ -248,7 +254,7 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
                             key_part = keys_futures[fid]
                             output_part = input_part.group_apply(map_func_id, key_part.data_id)
                             output_partitions[output_part.coord] = output_part
-                            input_pending_mask[row, col] = 0 #turn off so don't apply again
+                            input_pending_mask[row, col] = 0  # turn off so don't apply again
             else:
                 col = coord[1]
                 if has_input_fid and key_pending_mask[0, col] == 1:
@@ -263,6 +269,6 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
                             key_part = keys_futures[fid]
                             output_part = input_part.group_apply(map_func_id, key_part.data_id)
                             output_partitions[output_part.coord] = output_part
-                            input_pending_mask[row, col] = 0 #turn off so don't apply again
+                            input_pending_mask[row, col] = 0  # turn off so don't apply again
 
     return output_partitions

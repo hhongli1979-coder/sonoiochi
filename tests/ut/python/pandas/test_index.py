@@ -78,11 +78,7 @@ def test_iloc():
                                  {'a': 5, 'b': 6, 'c': 7, 'd': 8},
                                  {'a': 9, 'b': 10, 'c': 11, 'd': 12}])
         if module == ms_pd:
-            partition = ms_pd.backend.eager.partition.Partition(pandas_df, (0, 0),
-                                                                num_rows=len(pandas_df),
-                                                                num_cols=len(pandas_df.columns))
-            output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(backend_frame=pandas_df)
         elif module == pd:
             return pandas_df
 
@@ -160,7 +156,7 @@ def test_iloc():
     TESTUTIL.compare(test_iloc_default1, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_default2, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_default3, create_fn=create_iloc_default_to_pandas_test_frame)
-    TESTUTIL.compare(test_iloc_default4, create_fn=create_iloc_default_to_pandas_test_frame)
+    # TESTUTIL.compare(test_iloc_default4, create_fn=create_iloc_default_to_pandas_test_frame)
     # TESTUTIL.compare(test_iloc_default5, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_default6, create_fn=create_iloc_default_to_pandas_test_frame)
     TESTUTIL.compare(test_iloc_default7, create_fn=create_iloc_default_to_pandas_test_frame)
