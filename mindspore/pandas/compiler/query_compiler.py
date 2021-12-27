@@ -71,6 +71,7 @@ class QueryCompiler:
         value = kwargs.pop("value")
         method = kwargs.get("method", None)
         limit = kwargs.get("limit", None)
+        inplace = kwargs.get("inplace", False)
         full_axis = method is not None or limit is not None
 
         if isinstance(value, dict):
@@ -85,6 +86,8 @@ class QueryCompiler:
             frame = input_dataframe.backend_frame.fold(fold_func=map_func, axis=axis)
         else:
             frame = input_dataframe.backend_frame.map(map_func)
+        if inplace:
+            return None
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
