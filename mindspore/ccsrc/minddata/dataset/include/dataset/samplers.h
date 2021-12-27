@@ -39,6 +39,7 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class CityscapesDataset;
   friend class CLUEDataset;
   friend class CocoDataset;
+  friend class CommonVoiceDataset;
   friend class CSVDataset;
   friend class DIV2KDataset;
   friend class EMnistDataset;

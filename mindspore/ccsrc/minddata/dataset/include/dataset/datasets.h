@@ -1776,6 +1776,103 @@ inline std::shared_ptr<CocoDataset> MS_API Coco(const std::string &dataset_dir, 
                                        decode, sampler, cache, extra_metadata);
 }
 
+/// \class CommonVoice Dataset
+/// \brief A source dataset for reading and parsing CommonVoice dataset.
+class MS_API CommonVoiceDataset : public Dataset {
+ public:
+  /// \brief Constructor of CommonVoiceDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+  ///     "validated", "other" or "all".
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                     const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of CommonVoiceDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+  ///     "validated", "other" or "all".
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const Sampler *sampler,
+                     const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of CommonVoiceDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+  ///     "validated", "other" or "all".
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                     const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of CommonVoiceDataset.
+  ~CommonVoiceDataset() = default;
+};
+
+/// \brief Function to create a CommonVoiceDataset.
+/// \note The generated dataset has ten columns ["waveform", "sample_rate", "client_id", "path", "sentence", "up_votes",
+///     "down_votes", "age", "gender", "accent"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+///     "validated", "other" or "all" (default = "all").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the CommonVoiceDataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and CommonVoice object */
+///      std::string folder_path = "/path/to/common_voice_dataset_directory";
+///      std::shared_ptr<Dataset> ds = CommonVoice(folder_path, "test");
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      /* Note: In CommonVoice dataset, each dictionary has keys "waveform", "sample_rate",
+///         "client_id", "path", "sentence", "up_votes", "down_votes", "age", "gender" and "accent";*/
+///      auto waveform = row["waveform"];
+/// \endcode
+inline std::shared_ptr<CommonVoiceDataset> MS_API
+CommonVoice(const std::string &dataset_dir, const std::string &usage = "all",
+            const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<CommonVoiceDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a CommonVoiceDataset.
+/// \note The generated dataset has ten columns ["waveform", "sample_rate", "client_id", "path", "sentence", "up_votes",
+///     "down_votes", "age", "gender", "accent"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+///     "validated", "other" or "all".
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the CommonVoiceDataset.
+inline std::shared_ptr<CommonVoiceDataset> MS_API CommonVoice(const std::string &dataset_dir, const std::string &usage,
+                                                              const Sampler *sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<CommonVoiceDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a CommonVoiceDataset.
+/// \note The generated dataset has ten columns ["waveform", "sample_rate", "client_id", "path", "sentence", "up_votes",
+///     "down_votes", "age", "gender", "accent"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "train", "test", "dev", "invalidated",
+///     "validated", "other" or "all".
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the CommonVoiceDataset.
+inline std::shared_ptr<CommonVoiceDataset> MS_API CommonVoice(const std::string &dataset_dir, const std::string &usage,
+                                                              const std::reference_wrapper<Sampler> sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<CommonVoiceDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
 /// \class CoNLL2000Dataset
 /// \brief A source dataset for reading and parsing CoNLL2000Dataset.
 class MS_API CoNLL2000Dataset : public Dataset {

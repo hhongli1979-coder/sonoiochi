@@ -64,8 +64,9 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
 from .queue import _SharedQueue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, check_take, check_project, check_imagefolderdataset, \
-    check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, check_vocdataset, check_cocodataset, \
-    check_celebadataset, check_minddataset, check_generatordataset, check_sync_wait, check_zip_dataset, \
+    check_common_voice_dataset, check_mnist_cifar_dataset, check_manifestdataset, check_tfrecorddataset, \
+    check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, check_generatordataset, \
+    check_sync_wait, check_zip_dataset, \
     check_add_column, check_textfiledataset, check_concat, check_random_dataset, check_split, \
     check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, check_paddeddataset, \
     check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_flickr_dataset, \
@@ -1914,7 +1915,7 @@ class TextBaseDataset(Dataset):
             >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995, SentencePieceModel.UNIGRAM, {})
         """
         if not isinstance(model_type, SentencePieceModel):
-            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}."\
+            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}."
                             .format(model_type, type(model_type)))
         model_type = DE_C_INTER_SENTENCEPIECE_MODE[model_type]
         vocab = cde.SentencePieceVocab()
@@ -6669,6 +6670,147 @@ class CocoDataset(MappableDataset):
             runtime_getter = self._init_tree_getters()
             self._class_indexing = dict(runtime_getter[0].GetClassIndexing())
         return self._class_indexing
+
+
+class CommonVoiceDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing CommonVoice dataset.
+
+    The generated dataset has ten columns: :py:obj:`["waveform", "sample_rate", "client_id", "path", "sentence",
+    "up_votes", "down_votes", "age", "gender", "accent"]`.
+
+    The tensor of column :py:obj:`waveform` is of the float32 type.
+    The tensor of column :py:obj:`sample_rate` is of a scalar of uint32 type.
+    The tensor of column :py:obj:`client_id` is of a scalar of string type.
+    The tensor of column :py:obj:`path` is of a scalar of string type.
+    The tensor of column :py:obj:`sentence` is of a scalar of string type.
+    The tensor of column :py:obj:`up_votes` is of a scalar of string type.
+    The tensor of column :py:obj:`down_votes` is of a scalar of string type.
+    The tensor of column :py:obj:`age` is of a scalar of string type.
+    The tensor of column :py:obj:`gender` is of a scalar of string type.
+    The tensor of column :py:obj:`accent` is of a scalar of string type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Part of this dataset, can be "train", "test", "dev", "invalidated",
+            "validated", "other" or "all" (default = None, will read all samples).
+        num_samples (int, optional): The number of audio to be included in the dataset
+            (default=None, will read all samples).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If source raises an exception during execution.
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - CommonVoiceDataset doesn't support PKSampler.
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+        :widths: 25 25 50
+        :header-rows: 1
+
+        * - Parameter `sampler`
+          - Parameter `shuffle`
+          - Expected Order Behavior
+        * - None
+          - None
+          - random order
+        * - None
+          - True
+          - random order
+        * - None
+          - False
+          - sequential order
+        * - Sampler object
+          - None
+          - order defined by sampler
+        * - Sampler object
+          - True
+          - not allowed
+        * - Sampler object
+          - False
+          - not allowed
+
+    Examples:
+        >>> common_voice_dataset_directory = "/path/to/common_voice_dataset_directory"
+        >>>
+        >>> # 1) Read 100 samples (audio files) in common_voice_dataset_directory
+        >>> dataset = ds.CommonVoiceDataset(common_voice_dataset_directory, usage="train", num_samples=100)
+        >>>
+        >>> # 2) Read all samples (audio files) in common_voice_dataset_directory
+        >>> dataset = ds.CommonVoiceDataset(common_voice_dataset_directory)
+
+    About CommonVoice dataset:
+
+    The Common Voice corpus is a massively-multilingual collection of transcribed speech intended for speech
+    technology research and development. Common Voice is designed for Automatic Speech Recognition purposes
+    but can be useful in other domains (e.g. language identification). The most recent release includes 29
+    languages, and as of November 2019 there are a total of 38 languages collecting data. Over 50,000 individuals
+    have participated so far, resulting in 2,500 hours of collected audio. To our knowledge this is the largest audio
+    corpus in the public domain for speech recognition, both in terms of number of hours and number of languages.
+
+    You can construct the following directory structure from CommonVoice dataset and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── commonvoice_dataset_directory
+            ├── clips
+            │   ├── common_voice_zh-CN_18524189.mp3
+            |   └── ...
+            ├── dev.tsv
+            ├── invalidated.tsv
+            ├── other.tsv
+            ├── test.tsv
+            ├── train.tsv
+            ├── validated.tsv
+            └── reported.tsv
+
+    Citation:
+
+    .. code-block::
+
+        @inproceedings{commonvoice:2020,
+        title           = {Common Voice: A Massively-Multilingual Speech Corpus},
+        booktitle       = {Proceedings of the 12th Conference on Language Resources and Evaluation (LREC 2020)},
+        author          = {Ardila, R. and Branson, M. and Davis, K. and Henretty, M. and Kohler, M. and Meyer,
+                           J. and Morais, R. and Saunders, L. and Tyers, F. M. and Weber, G.},
+        pages           = {4211--4215},
+        year            = 2020
+        howpublished    = {https://commonvoice.mozilla.org/en/datasets}
+        }
+    """
+
+    @check_common_voice_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.CommonVoiceNode(self.dataset_dir, self.usage, self.sampler)
 
 
 class CoNLL2000Dataset(SourceDataset):

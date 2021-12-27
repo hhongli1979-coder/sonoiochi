@@ -95,6 +95,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/common_voice_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/conll2000_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/dbpedia_node.h"
@@ -1033,6 +1034,31 @@ CocoDataset::CocoDataset(const std::vector<char> &dataset_dir, const std::vector
                                        decode, sampler_obj, cache, extra_metadata);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
+#ifndef _WIN32
+CommonVoiceDataset::CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                       const std::shared_ptr<Sampler> &sampler,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CommonVoiceNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CommonVoiceDataset::CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                       const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<CommonVoiceNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+CommonVoiceDataset::CommonVoiceDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                                       const std::reference_wrapper<Sampler> sampler,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<CommonVoiceNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
 
 CoNLL2000Dataset::CoNLL2000Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
                                    int64_t num_samples, ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
