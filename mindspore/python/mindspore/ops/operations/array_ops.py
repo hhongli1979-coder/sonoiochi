@@ -1952,7 +1952,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
         return mstype.tensor_type(mstype.int32), x_dtype
 
 
-class Tile(PrimitiveWithInfer):
+class Tile(Primitive):
     r"""
     Replicates a tensor with given multiples times.
 
@@ -2023,58 +2023,6 @@ class Tile(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Tile"""
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
-
-    def check_elim(self, base_tensor, multiplier):
-        if not isinstance(base_tensor, Tensor):
-            raise TypeError(f"For '{self.name}', the type of 'input_x' should be Tensor, "
-                            f"but got {type(base_tensor).__name__}.")
-        if all(v == 1 for v in multiplier) and len(base_tensor.shape) >= len(multiplier):
-            return (True, base_tensor)
-        return (False, None)
-
-    def __infer__(self, x, multiples):
-        multiples_v = multiples['value']
-        if multiples_v is None:
-            if len(multiples['shape']) != 1:
-                raise ValueError(f'For \'{self.name}\' the dim of multiples must be 1.')
-            rank = max(len(x['shape']), multiples['shape'][0])
-            out_shape = [-1] * rank
-            # tile can't infer min/max shape if multiples_v is None
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': [1] * rank,
-                    'max_shape': [1] * rank
-                    }
-
-        x_shp = x['shape']
-        validator.check_value_type(
-            "multiples", multiples_v, [tuple], self.name)
-        for i, multiple in enumerate(multiples_v):
-            validator.check_positive_int(
-                multiple, "multiples[%d]" % i, self.name)
-        validator.check_value_type(
-            "x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
-        len_sub = len(multiples_v) - len(x_shp)
-        multiples_w = None
-        if len_sub == 0:
-            multiples_w = multiples_v
-        if len_sub > 0:
-            for i in range(0, len_sub):
-                x_shp.insert(0, 1)
-            multiples_w = multiples_v
-        elif len_sub < 0:
-            raise ValueError(f"For '{self.name}', the length of 'multiples' can not be smaller than "
-                             f"the dimension of 'input_x', but got length of 'multiples': {len(multiples_v)} "
-                             f"and dimension of 'input_x': {len(x_shp)}.")
-        for i, a in enumerate(multiples_w):
-            x_shp[i] *= a
-        value = None
-        if x['value'] is not None:
-            value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
-        return {'shape': x_shp,
-                'dtype': x['dtype'],
-                'value': value}
 
 
 class UnsortedSegmentSum(PrimitiveWithInfer):
