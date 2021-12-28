@@ -24,8 +24,10 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-// The minimum unit size (8MB) of memory block used for dynamic extend in graph mode.
-static const size_t ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH = 8 << 20;
+// The growth unit size (8MB) of memory block used for dynamic extend in graph mode.
+static constexpr size_t ASCEND_DYNAMIC_MEM_INC_UNIT_SIZE_FOR_GRAPH = 8 << 20;
+
+void AscendMemoryPool::Init() { SetMemPoolBlockSize(AscendMemAdapter::GetInstance().GetMsUsedHbmSize()); }
 
 size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_mem) {
   auto device_free_mem_size = free_mem_size();
@@ -46,18 +48,18 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (pynative_mode) {
+  const bool task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  if (!pynative_mode && task_sink) {
+    // The task sink mode controls itself independently
+    while (alloc_mem_size < size) {
+      alloc_mem_size = alloc_mem_size + ASCEND_DYNAMIC_MEM_INC_UNIT_SIZE_FOR_GRAPH;
+    }
+  } else {
     // Growing at twice of alloc size
     MS_LOG(DEBUG) << "Get unit block size " << alloc_mem_size;
     constexpr size_t kDouble = 2;
     while (alloc_mem_size < size) {
       alloc_mem_size = alloc_mem_size * kDouble;
-    }
-  } else {
-    // The graph mode controls itself independently
-    alloc_mem_size = ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH;
-    while (alloc_mem_size < size) {
-      alloc_mem_size = alloc_mem_size + ASCEND_DYNAMIC_MEM_ALLOC_UNIT_SIZE_FOR_GRAPH;
     }
   }
   alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
