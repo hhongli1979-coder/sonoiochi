@@ -722,9 +722,8 @@ KernelWithIndex AnfRuntimeAlgorithm::GetPrevNodeOutput(const AnfNodePtr &anf_nod
   auto kernel_info = anf_node->kernel_info();
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
-    MS_EXCEPTION_IF_NULL(runtime_cache);
-    if (runtime_cache->is_valid()) {
-      auto output = runtime_cache->get_prev_node_output(input_idx);
+    if (runtime_cache.runtime_cache().is_valid()) {
+      auto output = runtime_cache.runtime_cache().get_prev_node_output(input_idx);
       if (output.first != nullptr) {
         return output;
       }
@@ -740,9 +739,8 @@ KernelWithIndex AnfRuntimeAlgorithm::GetPrevNodeOutput(const AnfNodePtr &anf_nod
   }
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
-    MS_EXCEPTION_IF_NULL(runtime_cache);
-    if (runtime_cache->is_valid()) {
-      runtime_cache->set_prev_node_output(input_idx, res);
+    if (runtime_cache.runtime_cache().is_valid()) {
+      runtime_cache.runtime_cache().set_prev_node_output(input_idx, res);
     }
   }
   return res;
@@ -2037,7 +2035,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputMinShape(const AnfNodePtr &an
   }
 }
 
-bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
+bool AnfRuntimeAlgorithm::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
   MS_EXCEPTION_IF_NULL(anf_node_ptr);
   auto input_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
   for (size_t i = 0; i < input_num; ++i) {
@@ -2259,9 +2257,11 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
           // sync data from device to host
           tensor_ptr->data_sync();
         }
-        auto real_abs = real_input->abstract();
+        auto lock = AnfUtils::GetLock(real_input.get());
+        MS_EXCEPTION_IF_NULL(real_input->abstract());
+        auto real_abs = real_input->abstract()->Clone();
         if (real_abs->isa<abstract::AbstractTensor>()) {
-          real_input->abstract()->set_value(tensor_ptr);
+          real_abs->set_value(tensor_ptr);
         } else if (real_abs->isa<abstract::AbstractTuple>()) {
           auto tuple_get_item_index = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
           auto abstract_tuple = real_abs->cast<abstract::AbstractTuplePtr>();
@@ -2269,12 +2269,23 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
           auto tuple_elements = abstract_tuple->elements()[tuple_get_item_index];
           tuple_elements->set_value(tensor_ptr);
         }
+        real_input->set_abstract(real_abs);
       }
     }
     AddArgList(&args_spec_list, cnode_input, real_input, i);
   }
+  // auto lock = AnfUtils::GetLock(node);
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
-  node->set_abstract(eval_result);
+  // node->set_abstract(eval_result);
+  auto lock = AnfUtils::GetLock(node.get());
+  if (AnfAlgo::GetCNodeName(node) == kCastOpName) {
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    auto tmp_abstract = node->abstract()->Clone();
+    tmp_abstract->set_shape(eval_result->BuildShape());
+    node->set_abstract(tmp_abstract);
+  } else {
+    node->set_abstract(eval_result);
+  }
 }
 
 void AnfRuntimeAlgorithm::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
@@ -2285,15 +2296,18 @@ void AnfRuntimeAlgorithm::AddArgList(AbstractBasePtrList *args_spec_list, const 
       MS_LOG(EXCEPTION) << "Node input is a tuple_get_item but real input node shape is not a TupleShape. trace: "
                         << trace::DumpSourceLines(real_input);
     }
-    auto abs = real_input->abstract()->cast<abstract::AbstractTuplePtr>();
+    auto lock = AnfUtils::GetLock(real_input.get());
+    auto abs = real_input->abstract()->Clone()->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs);
     auto tuple_get_item_indexk = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
     auto abs_i = abs->elements()[tuple_get_item_indexk];
     (void)args_spec_list->emplace_back(abs_i);
   } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-    (void)args_spec_list->emplace_back(cnode_input->abstract());
+    auto lock = AnfUtils::GetLock(cnode_input.get());
+    (void)args_spec_list->emplace_back(cnode_input->abstract()->Clone());
   } else {
-    (void)args_spec_list->emplace_back(real_input->abstract());
+    auto lock = AnfUtils::GetLock(real_input.get());
+    (void)args_spec_list->emplace_back(real_input->abstract()->Clone());
   }
 }
 
