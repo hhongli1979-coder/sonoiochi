@@ -1,5 +1,5 @@
 diff --git a/kernel/x86_64/dasum_microk_skylakex-2.c b/kernel/x86_64/dasum_microk_skylakex-2.c
-index aea8c02d..cce63e83 100644
+index 83bc078b..a5e9ba88 100644
 --- a/kernel/x86_64/dasum_microk_skylakex-2.c
 +++ b/kernel/x86_64/dasum_microk_skylakex-2.c
 @@ -11,6 +11,18 @@
