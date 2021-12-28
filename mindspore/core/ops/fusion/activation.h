@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_CORE_OPS_ACTIVATION_H_
 #define MINDSPORE_CORE_OPS_ACTIVATION_H_
 #include "ops/primitive_c.h"
