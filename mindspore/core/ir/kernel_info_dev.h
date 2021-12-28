@@ -79,8 +79,7 @@ class KernelInfoDevice {
     std::mutex &mu_;
   };
   // If kernel program was built and build info is set.
-  virtual bool
-  has_build_info() const = 0;
+  virtual bool has_build_info() const = 0;
 
   RuntimeCacheScope runtime_cache() { return RuntimeCacheScope(runtime_cache_, mu_); }
 
