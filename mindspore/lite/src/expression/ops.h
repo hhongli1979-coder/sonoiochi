@@ -33,14 +33,13 @@ class BatchNorm2dM : public Node {
 
 class InputM : public Node {
  public:
-  InputM(const std::vector<int> dims) : Node(), dims_(dims) { 
-    expr()->SetSize(0);  
+  InputM(const std::vector<int> dims) : Node() { 
+    expr()->SetSize(0);
+    expr()->SetDims(dims);
     set_primitive(schema::PrimitiveType_NONE);
   }
-  std::vector<int> dims() { return dims_; }
   Param *data() override {return &data_;}
  private:
-  std::vector<int> dims_;
   Param data_;
 };
 

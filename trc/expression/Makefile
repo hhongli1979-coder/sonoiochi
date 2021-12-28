@@ -18,10 +18,11 @@ INCLUDES += -I ${BASE_DIR}
 
 
 MSLIB:=${BASE_DIR}/mindspore/lite/build/src
-
+THIRDPARTYLIB:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/lib
 CFLAGS:=-g -O0 -std=c++17 $(INCLUDES) $(DEFINES)
 LDFLAGS:= -L ${MSLIB} \
--l mindspore-lite -pthread -Wl,-rpath,${MSLIB}
+		  -L ${THIRDPARTYLIB} \
+-l mindspore-lite -pthread -Wl,-rpath,${MSLIB},-rpath,${THIRDPARTYLIB}
 
 
 

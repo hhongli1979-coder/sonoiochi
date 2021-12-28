@@ -48,12 +48,16 @@ class EXPR {
   void add_params(EXPR *e) {params_.push_back(e);}
   std::vector<EXPR *> params() { return params_; }
   void SetSize(int n) {params_.resize(n);}
+  void SetDims(std::vector<int> dims) {dims_ = dims;}
+  std::vector<int> dims() {return dims_;}
  private:
   void Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete);
   // void Delete(std::list<EXPR *> &to_delete);
   std::vector<EXPR *> params_;
   Node *node_;
   void Clear();
+  std::vector<int> dims_;
+  int format_;
 };
 }  // namespace lite
 }  // namespace mindspore
