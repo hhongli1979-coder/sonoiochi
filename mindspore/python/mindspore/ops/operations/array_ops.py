@@ -6441,6 +6441,42 @@ class Identity(Primitive):
         self.add_prim_attr('side_effect_propagate', 1)
 
 
+class IdentityN(Primitive):
+    """
+    Return a list of tensors with the same shapes and contents as the input.
+
+    This op can be used to override the gradient for complicated functions. For
+    example, suppose y = f(x) and we wish to apply a custom function g for backprop
+    such that dx = g(dy). In Python,
+
+    Inputs:
+        - **x** (Tensors) - tuple(Tensor) or List(Tensor). The data type is RealNumber.
+
+    Outputs:
+        Tensors - tuple(Tensor), the shape of tensor and the data type are the same as input `x`.
+
+    Raises:
+        TypeError: If `x` is not tuple(Tensor) or List(Tensor).
+        TypeError: If input `x` type is not RealNumber.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = [Tensor(np.array([1, 2, 3, 4]), mindspore.int64), Tensor(np.array([1, 2, 3, 4]), mindspore.int64)]
+        >>> output = ops.IdentityN()(x)
+        >>> print(output == x)
+        True
+        >>> print(output)
+        [[1, 2, 3, 4], [1, 2, 3, 4]]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize identityN"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
 class Range(PrimitiveWithCheck):
     r"""
     Creates a sequence of numbers that begins at `start` and extends by increments of

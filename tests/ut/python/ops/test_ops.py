@@ -1410,6 +1410,11 @@ test_case_math_ops = [
         'block': ops.functional.identity,
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('IdentityN', {
+        'block': P.IdentityN(),
+        'desc_inputs': [(Tensor(np.random.rand(3, 16), mstype.float32),
+                         Tensor(np.random.rand(3), mstype.int32))],
+        'desc_bprop': [(Tensor(np.random.rand(3, 16), mstype.float32),)]}),
     ('MatMul_1', {
         'block': P.MatMul(transpose_a=False, transpose_b=False),
         'desc_inputs': [[1024, 160], [160, 1024]],
