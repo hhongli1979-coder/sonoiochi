@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <set>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"

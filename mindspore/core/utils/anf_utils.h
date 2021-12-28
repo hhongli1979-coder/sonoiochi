@@ -30,8 +30,6 @@ class AbstractScope {
   explicit AbstractScope(std::recursive_mutex &mu) : mu_(mu) { mu_.lock(); }
   AbstractScope(const AbstractScope &other) = delete;
   AbstractScope operator=(const AbstractScope &other) = delete;
-  AbstractScope(const AbstractScope &&other) : mu_(other.mu_) {}
-  //AbstractScope operator=(const AbstractScope &&other) : mu_(other.mu_) {}
   ~AbstractScope() { mu_.unlock(); }
 
  private:

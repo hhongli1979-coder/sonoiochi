@@ -26,7 +26,6 @@
 #include "framework/common/debug/log.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
-#include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
@@ -39,7 +38,6 @@
 
 namespace mindspore {
 namespace kernel {
-using namespace ::ge;
 using TbeTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TbeTaskInfo>;
 using tbe::KernelManager;
 using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
