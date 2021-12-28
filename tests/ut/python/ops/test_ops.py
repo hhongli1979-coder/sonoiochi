@@ -1919,7 +1919,7 @@ test_case_nn_ops = [
         'desc_bprop': [[100, 3, 14, 14]]}),
     ('AvgPoolGrad', {
         'block': G.AvgPoolGrad(kernel_size=2, strides=2, pad_mode="VALID"),
-        'desc_inputs': [Tensor(np.array([100, 3, 14, 14]).astype(np.int32)), [100, 3, 14, 14]],
+        'desc_inputs': [Tensor(np.array([100, 3, 28, 28]).astype(np.int32)), [100, 3, 14, 14]],
         'desc_bprop': [[100, 3, 28, 28]],
         'skip': ['backward']}),
     ('AvgPool3D_1', {
