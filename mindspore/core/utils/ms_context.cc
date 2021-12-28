@@ -25,10 +25,10 @@ namespace mindspore {
 
 std::map<std::string, MsBackendPolicy> MsContext::GetPolicyMap() {
   static std::map<std::string, MsBackendPolicy> MsContext::policy_map = {{"ge", kMsBackendGePrior},
-                                                                 {"vm", kMsBackendVmOnly},
-                                                                 {"ms", kMsBackendMsPrior},
-                                                                 {"ge_only", kMsBackendGeOnly},
-                                                                 {"vm_prior", kMsBackendVmPrior}};
+                                                                         {"vm", kMsBackendVmOnly},
+                                                                         {"ms", kMsBackendMsPrior},
+                                                                         {"ge_only", kMsBackendGeOnly},
+                                                                         {"vm_prior", kMsBackendVmPrior}};
   return policy_map;
 }
 MsContext::MsContext(const std::string &policy, const std::string &target) {
