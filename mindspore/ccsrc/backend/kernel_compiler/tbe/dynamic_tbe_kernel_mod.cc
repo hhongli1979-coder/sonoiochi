@@ -241,7 +241,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     }
   }
 
-  // need skip, for reducesum empty imput axis
+  // need skip, for reducesum empty input axis
   if (need_skip_execute_) {
     // Skip reduce if axis is a empty Tensor (shape = 0)
     MS_LOG(INFO) << "The node " << cnode->fullname_with_scope() << "Need Skip.";

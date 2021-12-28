@@ -12,7 +12,7 @@ endif()
 
 if(ENABLE_D)
     file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-	"ascend_kernel_mod.cc"
+        "ascend_kernel_mod.cc"
         "kernel_query.cc"
         "tbe/*.cc"
         "host/*.cc"
