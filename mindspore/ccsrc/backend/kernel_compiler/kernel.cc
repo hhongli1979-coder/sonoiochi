@@ -116,10 +116,8 @@ bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "Node only has one input: " << cnode->fullname_with_scope();
   }
   auto cur_shape = dynamic_cast<mindspore::abstract::Shape *>(cnode->Shape().get())->shape();
-  for (auto i : cur_shape) {
-    if (i == -2) {
-      return false;
-    }
+  if (std::any_of(cur_shape.begin(), cur_shape.end(), [](int64_t x) { return x == -2; })) {
+    return false;
   }
   std::vector<int64_t> output_shape = {static_cast<int64_t>(cur_shape.size())};
   mindspore::abstract::BaseShapePtr shape = std::make_shared<mindspore::abstract::Shape>(output_shape);
