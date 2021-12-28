@@ -625,9 +625,8 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
   auto kernel_info = node->kernel_info();
   if (kernel_info != nullptr) {
     auto runtime_cache = kernel_info->runtime_cache();
-    MS_EXCEPTION_IF_NULL(runtime_cache);
-    if (runtime_cache->is_valid()) {
-      auto tmp_target = runtime_cache->device_target();
+    if (runtime_cache.runtime_cache().is_valid()) {
+      auto tmp_target = runtime_cache.runtime_cache().device_target();
       if (!tmp_target.empty()) {
         return tmp_target;
       }
@@ -646,9 +645,8 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
 
   if (kernel_info != nullptr) {
     auto runtime_cache = kernel_info->runtime_cache();
-    MS_EXCEPTION_IF_NULL(runtime_cache);
-    if (runtime_cache->is_valid()) {
-      runtime_cache->set_device_target(target);
+    if (runtime_cache.runtime_cache().is_valid()) {
+      runtime_cache.runtime_cache().set_device_target(target);
     }
   }
   return target;
