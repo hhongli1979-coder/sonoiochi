@@ -394,6 +394,5 @@ void HcclKernel::InitOp() {
   }
   MS_LOG(INFO) << "Update Hccl count:" << hccl_count_;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

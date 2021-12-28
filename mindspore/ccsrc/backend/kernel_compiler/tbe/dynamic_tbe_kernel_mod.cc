@@ -291,6 +291,5 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
 
   return true;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

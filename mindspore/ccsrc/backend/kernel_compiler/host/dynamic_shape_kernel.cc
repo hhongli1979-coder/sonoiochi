@@ -125,6 +125,5 @@ bool DynamicShapeKernelMod::Launch(const std::vector<AddressPtr> &, const std::v
   }
   return true;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

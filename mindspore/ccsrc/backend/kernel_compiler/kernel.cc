@@ -27,6 +27,7 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr int64_t kInvalidShape = -2;
 
 void KernelMod::InferShape() {
   auto node = anf_node_.lock();
@@ -116,7 +117,7 @@ bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "Node only has one input: " << cnode->fullname_with_scope();
   }
   auto cur_shape = dynamic_cast<mindspore::abstract::Shape *>(cnode->Shape().get())->shape();
-  if (std::any_of(cur_shape.begin(), cur_shape.end(), [](int64_t x) { return x == -2; })) {
+  if (std::any_of(cur_shape.begin(), cur_shape.end(), [](int64_t x) { return x == kInvalidShape; })) {
     return false;
   }
   std::vector<int64_t> output_shape = {static_cast<int64_t>(cur_shape.size())};
@@ -177,6 +178,5 @@ void KernelMod::GetDepndLists(const CNodePtr &cnode) {
                        [](const int64_t &value) { return static_cast<int>(value); });
   MS_LOG(INFO) << "Init End";
 }
-
 }  // namespace kernel
 }  // namespace mindspore
