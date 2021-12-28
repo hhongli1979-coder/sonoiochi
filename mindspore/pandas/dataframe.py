@@ -59,6 +59,8 @@ class DataFrame(object):
                 ' "value" parameter must be a scalar or dict, but '
                 'you passed a "{0}"'.format(type(value).__name__)
             )
+        if isinstance(value, DataFrame):
+            value = value.to_pandas()
         if value is None and method is None:
             raise ValueError("must specify a fill method or value")
         if value is not None and method is not None:
@@ -263,6 +265,8 @@ class DataFrame(object):
         return output_dataframe
 
     def isin(self, values):
+        if isinstance(values, DataFrame):
+            values = values.to_pandas()
         output_dataframe = qc.isin(input_dataframe=self,
                                    values=values)
         return output_dataframe
@@ -567,8 +571,6 @@ class DataFrame(object):
         return output_dataframe
 
     def sort_values(self, by, axis=0, ascending=True, inplace=False, kind='quicksort', na_position='last', ignore_index=False, key=None):
-        if inplace is not False:
-            raise NotImplementedError("sort_values() doesn't support inplace=True yet.")
         sorted_dataframe = qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
 
