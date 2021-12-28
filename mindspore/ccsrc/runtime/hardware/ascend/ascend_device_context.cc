@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <set>
 #include <unordered_map>
+#include "acl/acl_rt.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
 #include "utils/context/graph_kernel_flags.h"
@@ -29,6 +30,7 @@
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
 #include "runtime/device/ascend/ascend_bucket.h"
 #include "common/util/error_manager/error_manager.h"
+#include "runtime/device/ascend/ascend_memory_adapter.h"
 
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -258,8 +260,10 @@ void AscendDeviceContext::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_g
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
       std::string target_dir = root_dir + "/graphs";
+      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id_, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
+      DumpConstantInfo(graph, cst_file_dir);
       DumpIR("trace_code_graph", graph, true, kWholeStack, ir_file_path);
       DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,
                         graph->execution_order());
@@ -404,11 +408,18 @@ void AscendDeviceContext::UpdateExecOrder(const KernelGraphPtr &graph) const {
   node_atomics_.clear();
 }
 
+void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const {
+  MS_LOG(INFO) << "Start GenKernelEvents for graph " << root_graph->graph_id();
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  runtime_instance_->GenKernelEvents(*root_graph.get());
+  MS_LOG(INFO) << "Finish!";
+}
+
 void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "PreprocessBeforeRunGraph Start for graph " << graph->graph_id();
-  device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
   if (graph->is_executing_sink()) {
+    device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
     UpdateExecOrder(graph);
     device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(graph);
     device::KernelAdjust::GetInstance().ProcessLoopSink(graph);
@@ -416,8 +427,13 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     CreateKernel(graph->execution_order());
     AllocateGraphMemory(NOT_NULL(graph));
     LoadModel(NOT_NULL(graph));
+    AssignOutputNopNodeDeviceAddress(graph);
+  } else {
+    PreprocessBeforeRunSingleOpGraph(graph);
+    AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+    GenKernelEvents(NOT_NULL(graph));
   }
-  AssignOutputNopNodeDeviceAddress(graph);
+
   MS_LOG(INFO) << "PreprocessBeforeRunGraph success.";
 }
 
@@ -453,8 +469,8 @@ void AscendDeviceContext::AssignOutputNopNodeDeviceAddress(const KernelGraphPtr 
     auto output_type = AnfAlgo::GetOutputDeviceDataType(output, 0);
     auto device_address = CreateDeviceAddress(const_cast<void *>(ptr), size, output_format, output_type);
     device_address->set_is_ptr_persisted(true);
+    device_address->set_host_shape(trans::GetRuntimePaddingShape(output, 0));
     AnfAlgo::SetOutputAddr(device_address, 0, output.get());
-
     AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(false), output);
     MS_LOG(INFO) << "Assign device address to output nop node " << output->fullname_with_scope();
   }
@@ -471,6 +487,15 @@ void AscendDeviceContext::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
   mem_manager_->ResetDynamicMemory();
   runtime_instance_->AssignDynamicMemory(*root_graph.get());
   runtime_instance_->UpdateRefNodeOutputMem(*root_graph.get());
+
+  MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
+               << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
+  MS_LOG(INFO) << "The dynamic memory pool total size is: "
+               << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
+               << "M, total used size is "
+               << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
+               << "M, used peak size is "
+               << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
 
 #ifndef ENABLE_SECURITY
   if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
@@ -538,6 +563,19 @@ bool AscendDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddre
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
   return mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
+}
+
+void *AscendDeviceContext::AllocateMemory(size_t size) const {
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  runtime_instance_->SetContext();
+  return mem_manager_->MallocMemFromMemPool(size, false);
+}
+
+void AscendDeviceContext::FreeMemory(void *const ptr) const {
+  MS_EXCEPTION_IF_NULL(ptr);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->FreeMemFromMemPool(ptr);
 }
 
 bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
@@ -631,8 +669,9 @@ void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) con
 void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   const auto &nodes = graph->execution_order();
-  // Remove placeholder
+
   for (const auto &node : nodes) {
+    // Remove placeholder
     auto op_name = AnfAlgo::GetCNodeName(node);
     static const std::set<std::string> place_holder_nodes = {kDynamicRNNOpName, kDynamicGRUV2OpName};
     auto iter = place_holder_nodes.find(op_name);
@@ -649,6 +688,11 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
         }
       }
       node->set_inputs(new_inputs);
+    }
+
+    // Save the nop_op that needs to be memcpy
+    if (op_name == prim::kPrimTranspose->name() && AnfAlgo::HasNodeAttr("nop_op", node)) {
+      nop_op_to_memcpy_.insert(node);
     }
   }
 
@@ -675,7 +719,7 @@ std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, ui
   return bucket;
 }
 
-bool AscendDeviceContext::SyncRuning() const {
+bool AscendDeviceContext::PySyncRuning() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
@@ -685,35 +729,43 @@ bool AscendDeviceContext::SyncRuning() const {
   return true;
 }
 
-bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                                       const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
-                                       bool is_dynamic_shape) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
-  BindDeviceToCurrentThread();
-
-  if (!LaunchAtomicClean(kernel, workspace, outputs)) {
-    MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
+bool AscendDeviceContext::MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs,
+                                          const vector<AddressPtr> &outputs) const {
+  MS_LOG(DEBUG) << "Launch MemoryCopyAsync instead for kernel " << node->fullname_with_scope();
+  if (inputs.size() != 1 || outputs.size() != 1) {
+    MS_LOG(ERROR) << "Kernel " << node->fullname_with_scope() << " input output size should be 1 but"
+                  << " input size is:" << inputs.size() << " output size is:" << outputs.size();
     return false;
   }
 
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-
-  if (is_dynamic_shape) {
-    kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-    MS_EXCEPTION_IF_NULL(ascend_kernel);
-    ascend_kernel->InitDynamicKernel(kernel, compute_stream_);
-    auto dynamic_kernel = ascend_kernel->DynamicKernel();
-    MS_EXCEPTION_IF_NULL(dynamic_kernel);
-    dynamic_kernel->InferShape();
-    dynamic_kernel->UpdateArgs();
-    dynamic_kernel->Execute();
-    dynamic_kernel->PostExecute();
-    return SyncRuning();
+  aclError status = aclrtMemcpyAsync(outputs[0]->addr, outputs[0]->size, inputs[0]->addr, inputs[0]->size,
+                                     ACL_MEMCPY_DEVICE_TO_DEVICE, GetKernelStream(node));
+  if (status != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "MemCpyAsync op aclrtMemcpyAsync failed, ret:" << status;
+    return false;
   }
+  return true;
+}
 
-  std::vector<AddressPtr> real_inputs;
+void *AscendDeviceContext::GetKernelStream(const CNodePtr &node) const {
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    return compute_stream_;
+  } else {
+    auto stream = kernel_mod->GetStream();
+    if (stream == nullptr) {
+      stream = compute_stream_;
+      MS_LOG(INFO) << "Assign default compute stream for node " << node->fullname_with_scope();
+    }
+    return stream;
+  }
+}
+
+bool AscendDeviceContext::GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
+                                              std::vector<AddressPtr> *real_inputs) const {
   auto input_num = AnfAlgo::GetInputTensorNum(kernel);
   if (input_num != inputs.size()) {
     MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
@@ -726,17 +778,75 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
       MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
       return false;
     }
-    real_inputs.push_back(inputs[real_index]);
+    real_inputs->push_back(inputs[real_index]);
+  }
+  return true;
+}
+
+bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
+                                       const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
+                                       bool is_dynamic_shape) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+  BindDeviceToCurrentThread();
+
+  auto event_funcs = runtime_instance_->GetKernelEventFuncs(kernel);
+
+  std::vector<AddressPtr> real_inputs;
+  bool ret = GetKernelRealInputs(kernel, inputs, &real_inputs);
+  if (!ret) {
+    MS_LOG(ERROR) << "Get real input fail for kernel " << kernel->fullname_with_scope();
+    return false;
+  }
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  // start launch
+  std::lock_guard<std::mutex> locker(launch_mutex_);
+
+  // launch pre events
+  MS_LOG(DEBUG) << "Launch pre-events for kernel " << kernel->fullname_with_scope();
+  for (auto &pre_event_func : event_funcs.first) {
+    pre_event_func();
   }
 
-  std::lock_guard<std::mutex> locker(launch_mutex_);
-  auto ret = kernel_mod->Launch(real_inputs, workspace, outputs, compute_stream_);
-  if (!ret) {
-    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+  // launch atomic clean
+  if (!LaunchAtomicClean(kernel, workspace, outputs)) {
+    MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
     return false;
   }
 
-  return SyncRuning();
+  // launch kernel
+  if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
+    MemoryCopyAsync(kernel, real_inputs, outputs);
+  } else {
+    MS_LOG(DEBUG) << "Launch kernel " << kernel->fullname_with_scope();
+    if (is_dynamic_shape) {
+      kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+      MS_EXCEPTION_IF_NULL(ascend_kernel);
+      ascend_kernel->InitDynamicKernel(kernel, GetKernelStream(kernel));
+      auto dynamic_kernel = ascend_kernel->DynamicKernel();
+      MS_EXCEPTION_IF_NULL(dynamic_kernel);
+      dynamic_kernel->InferShape();
+      dynamic_kernel->UpdateArgs();
+      dynamic_kernel->Execute();
+      dynamic_kernel->PostExecute();
+    } else {
+      ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      }
+    }
+  }
+
+  // launch post event
+  MS_LOG(DEBUG) << "Launch post-events for kernel " << kernel->fullname_with_scope();
+  for (auto &post_event_func : event_funcs.second) {
+    post_event_func();
+  }
+
+  return PySyncRuning();
 }
 
 void AscendDeviceContext::BindDeviceToCurrentThread() const {
@@ -751,6 +861,7 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   if (iter == node_atomics_persistent_cache_.end()) {
     return true;
   }
+  MS_LOG(DEBUG) << "Launch atomic clean for kernel " << node->fullname_with_scope();
   auto atomic_node = iter->second.at(0);
   vector<AddressPtr> atomic_inputs;
   // The output addr need to clean
@@ -781,7 +892,7 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   // Launch Atomic Node
   auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->Launch(atomic_inputs, {}, {}, compute_stream_);
+  return kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(atomic_node));
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);

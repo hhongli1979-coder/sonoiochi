@@ -60,7 +60,7 @@ void DeConvolutionFp16CPUKernel::PackWeight() {
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
   void *origin_weight = (op_parameter_->is_train_session_) ? weight_tensor->data() : origin_weight_;
-  MS_ASSERT(origin_weight != nullptr);
+  CHECK_NULL_RETURN_VOID(origin_weight);
   PackNHWCFp16ToC8HWN8Fp16(reinterpret_cast<float16_t *>(origin_weight), reinterpret_cast<float16_t *>(packed_weight_),
                            input_channel, kernel_w * kernel_h, output_channel);
 }
@@ -297,7 +297,10 @@ kernel::InnerKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *
 
   kernel::InnerKernel *kernel = nullptr;
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  if (conv_param->group_ == 1) {
+  if (conv_param->group_ == 1 && conv_param->input_channel_ == 1 && conv_param->output_channel_ == 1) {
+    kernel = new (std::nothrow)
+      DeconvolutionDepthwiseFp16CPUKernel(op_parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  } else if (conv_param->group_ == 1) {
     if ((conv_param->stride_h_ != 1 || conv_param->stride_w_ != 1) &&
 #ifndef ENABLE_ARM32
         (conv_param->kernel_h_ / conv_param->stride_h_ > C2NUM ||

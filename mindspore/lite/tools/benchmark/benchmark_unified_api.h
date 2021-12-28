@@ -62,9 +62,9 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
 #ifdef ENABLE_OPENGL_TEXTURE
   int GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture);
 
-  int LoadGLTexture();
+  int LoadAndBindGLTexture();
 
-  int ReadGLTextureFile(std::map<std::string, GLuint> *inputGlTexture, std::map<std::string, GLuint> *outputGLTexture);
+  int ReadGLTextureFile(std::map<std::string, GLuint> *inputGlTexture);
 
   int FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::MSTensor *tensor, std::string name,
                             void *data = nullptr);
@@ -108,6 +108,9 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int MarkAccuracy();
 
   void UpdateDistributionName(const std::shared_ptr<mindspore::Context> &context, std::string *name);
+
+ private:
+  void UpdateConfigInfo();
 
  private:
 #ifdef ENABLE_OPENGL_TEXTURE

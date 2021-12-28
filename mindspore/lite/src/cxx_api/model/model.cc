@@ -15,10 +15,13 @@
  */
 
 #include "include/api/model.h"
+#include <mutex>
 #ifdef GPU_TENSORRT
 #include <cuda_runtime.h>
 #endif
-#include <mutex>
+#ifdef ENABLE_LITE_ACL
+#include "acl/acl_base.h"
+#endif
 #include "include/api/callback/callback.h"
 #include "include/api/context.h"
 #include "include/api/dual_abi_helper.h"
@@ -153,27 +156,36 @@ Model::Model() : impl_(nullptr) {}
 Model::~Model() {}
 
 bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type) {
-  if (device_type == kGPU) {
+  if (device_type == kCPU) {
+    return true;
+  }
 #ifdef GPU_TENSORRT
+  if (device_type == kGPU) {
     int driver_version = 0;
     int ret = cudaDriverGetVersion(&driver_version);
     if (ret != cudaSuccess || driver_version == 0) {
-      MS_LOG(WARNING) << "No nvidia GPU driver.";
+      MS_LOG(ERROR) << "No nvidia GPU driver.";
       return false;
     }
     return true;
-#else
-    return false;
-#endif
-  } else if (device_type == kCPU) {
-#ifdef ENABLE_LITE_ACL
-    return false;
-#else
-    return true;
-#endif
-  } else {
-    return false;
   }
+#endif
+#ifdef ENABLE_LITE_ACL
+  if (device_type == kAscend || device_type == kAscend310) {
+    const char *soc_name_c = aclrtGetSocName();
+    if (soc_name_c == nullptr) {
+      MS_LOG(ERROR) << "aclrtGetSocName failed.";
+      return false;
+    }
+    std::string soc_name(soc_name_c);
+    if (soc_name.find("910") != std::string::npos) {
+      MS_LOG(ERROR) << "Device not support, aclrtGetSocName: " << soc_name;
+      return false;
+    }
+    return true;
+  }
+#endif
+  return false;
 }
 
 std::vector<MSTensor> Model::GetInputs() {
@@ -351,6 +363,30 @@ std::vector<Metrics *> Model::GetMetrics() {
     return empty;
   }
   return impl_->GetMetrics();
+}
+
+Status Model::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->SetupVirtualBatch(virtual_batch_multiplier, lr, momentum);
+}
+
+Status Model::SetLearningRate(float learning_rate) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->SetLearningRate(learning_rate);
+}
+
+float Model::GetLearningRate() {
+  if (impl_ == nullptr) {
+    MS_LOG(WARNING) << "Model implement is null.";
+    return 0.0;
+  }
+  return impl_->GetLearningRate();
 }
 
 }  // namespace mindspore

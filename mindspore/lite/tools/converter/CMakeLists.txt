@@ -48,7 +48,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
 
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
@@ -57,6 +57,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/*.cc
         )
 
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_subdirectory(adapter/dpico)
+endif()
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -77,6 +80,9 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
+if(MSLITE_ENABLE_ACL)
+    list(APPEND API_SRC ${SRC_DIR}/cxx_api/kernel.cc)
+endif()
 set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/ops/ops_utils.cc
@@ -142,6 +148,13 @@ if(MSLITE_ENABLE_MINDRT)
             ${SRC_DIR}/lite_mindrt.cc
             ${SRC_DIR}/mindrt_executor.cc
             )
+
+    if(MSLITE_ENABLE_CONTROLFLOW)
+        file(GLOB CONTROL_FLOW_ACTOR_SRC
+                ${SRC_DIR}/control_flow/actor/*.cc
+                )
+        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
+    endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
@@ -185,7 +198,9 @@ add_executable(converter_lite
         ${LITE_SRC}
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
-
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_dependencies(converter_lite dpico_atc_adapter)
+endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     include_directories(${SRC_DIR}/runtime/kernel/opencl)
@@ -219,6 +234,7 @@ target_link_libraries(converter_lite PRIVATE
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
+            ascend_kernel_mid
             mindspore_shared_lib)
 endif()
 

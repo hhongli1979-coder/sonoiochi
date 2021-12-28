@@ -25,6 +25,8 @@ import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
+from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
+from mindspore.profiler.common.exceptions.exceptions import ProfilerDirNotFoundException
 from mindspore.profiler.common.util import get_file_path, fwrite_format
 from mindspore.profiler.common.validator.validate_path import \
     validate_and_normalize_path
@@ -47,6 +49,11 @@ from mindspore.nn.cell import Cell
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
 
+def deprecated(name, version):
+    msg = f"The {name} is deprecated from MindSpore {version} and will be removed in a future version."
+    logger.warning(msg)
+
+
 def _environment_check():
     if c_expression.security.enable_security():
         raise RuntimeError("Profiler is not supported if compiled with \'-s on\'")
@@ -56,9 +63,7 @@ def _environment_check():
 
 
 class ProfileOption(Enum):
-    """
-    Profile Option Enum which be used in Profiler.profile.
-    """
+    """This Class is deprecated. Profile Option Enum which be used in Profiler.profile."""
     trainable_parameters = 0
 
 
@@ -72,15 +77,19 @@ class Profiler:
 
     Args:
         output_path (str): Output data path.
-        optypes_not_deal (str): (Ascend only) Op type names, determine the data of which optype should be collected
-            and analysed, will deal with all op if null. Different op types should be separated by comma.
-        ascend_job_id (str): (Ascend only) The directory where the profiling files to be parsed are located.
-            This parameter is used to support offline parsing.
+        optypes_not_deal (str): This parameter is deprecated. (Ascend only) Op type names, determine the data of
+            which optype should be collected and analysed, will deal with all op if null.
+            Different op types should be separated by comma.
+        ascend_job_id (str): This parameter is deprecated. (Ascend only) The directory where the profiling files
+            to be parsed are located. This parameter is used to support offline parsing.
         profile_communication (bool): Whether to collect communication performance data in a multi devices training,
             collect when True. Default is False. Setting this parameter has no effect during single device training.
         profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.
         start_profile (bool): The start_profile parameter controls whether to enable or disable performance data
             collection based on conditions. The default value is True.
+
+    Raises:
+        RuntimeError: If ascend_job_id is transferred with data that does not match the current MindSpore version.
 
     Examples:
         >>> import numpy as np
@@ -227,21 +236,27 @@ class Profiler:
 
     def _parse_parameter_for_ascend(self, **kwargs):
         """Parse parameter in Proflier when the device target is Ascend."""
+        if 'optypes_not_deal' in kwargs:
+            deprecated('optypes_not_deal', '1.6')
         optypes_not_deal = kwargs.pop("optypes_not_deal", "Variable")
         if not isinstance(optypes_not_deal, str):
             raise TypeError("The parameter optypes_not_deal must be str.")
         self._filt_optype_names = optypes_not_deal.split(",") if optypes_not_deal else []
-        job_dir = kwargs.pop("ascend_job_id", "")
-        if job_dir:
-            job_dir = validate_and_normalize_path(job_dir)
-            if not os.path.exists(job_dir):
-                msg = f"Invalid ascend_job_id: {job_dir}, Please pass the absolute path of the JOB dir"
+
+        self._ascend_job_id = kwargs.pop("ascend_job_id", "")
+        if self._ascend_job_id:
+            deprecated('ascend_job_id', '1.6')
+            self._ascend_job_id = validate_and_normalize_path(self._ascend_job_id)
+            if not os.path.exists(self._ascend_job_id):
+                msg = f"Invalid ascend_job_id: {self._ascend_job_id}, Please pass the absolute path of the JOB dir"
                 logger.critical(msg)
                 raise ValueError(msg)
-            self._output_path, _ = os.path.split(job_dir)
+            self._output_path, _ = os.path.split(self._ascend_job_id)
+
         self.start_profile = kwargs.pop("start_profile", True)
         if not isinstance(self.start_profile, bool):
             raise TypeError("The parameter start_profile must be bool.")
+
         self._profile_communication = kwargs.pop("profile_communication", False)
         if not isinstance(self._profile_communication, bool):
             raise TypeError("The parameter profile_communication must be bool.")
@@ -251,14 +266,22 @@ class Profiler:
             if not self.start_profile:
                 raise RuntimeError("The parameter profile_communication can not be True while starting profiler in the "
                                    "process of training.")
+
         self._profile_memory = kwargs.pop("profile_memory", False)
         if not isinstance(self._profile_memory, bool):
             raise TypeError("The parameter profile_memory must be bool")
         if kwargs:
             logger.warning("There are invalid params which don't work.")
+
         task_sink = os.getenv("GRAPH_OP_RUN")
         if task_sink and task_sink == "1":
             logger.warning("Profiling is not supported when task is not sink.")
+
+    def _is_offline_parser(self):
+        """Return whether offline parser or online parser."""
+        if self._device_target and self._device_target == "Ascend":
+            return bool(self._ascend_job_id)
+        return False
 
     def analyse(self):
         """
@@ -299,6 +322,8 @@ class Profiler:
         job_id = self._get_profiling_job_id()
         logger.info("Profiling: job id is %s ", job_id)
 
+        self._check_output_path(output_path=self._output_path)
+
         source_path = os.path.join(self._output_path, job_id)
         # parse hwts.log.data.45.dev file, and get task profiling data
         hwts_output_filename = self._hwts_output_filename_target + self._rank_id + ".txt"
@@ -310,7 +335,7 @@ class Profiler:
         hwtslog_parser.execute()
 
         # parse Framework file, and get the relation of op and tasks
-        framework_parser = FrameworkParser(job_id, self._dev_id, self._rank_id, self._output_path)
+        framework_parser = FrameworkParser(source_path, self._rank_id, self._output_path)
         logger.info("Profiling: analyzing framework data.")
         framework_parser.parse()
         op_task_dict = framework_parser.to_task_id_full_op_name_dict()
@@ -333,7 +358,7 @@ class Profiler:
         output_data_preprocess_aicpu = self._aicpu_op_output_filename_target + self._rank_id + ".txt"
         output_data_preprocess_aicpu = os.path.join(self._output_path, output_data_preprocess_aicpu)
         output_data_preprocess_aicpu = validate_and_normalize_path(output_data_preprocess_aicpu)
-        aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
+        aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu, op_task_dict)
         logger.info("Profiling: analyzing the data preprocess data.")
         aicpu_data_parser.execute()
 
@@ -403,6 +428,16 @@ class Profiler:
         logger.info("Profiling: analyzing the operation FLOPs.")
         flops_parser.execute()
 
+    @staticmethod
+    def _check_output_path(output_path):
+        try:
+            output_path = validate_and_normalize_path(output_path)
+        except RuntimeError:
+            raise ProfilerPathErrorException('Output path is invalid.')
+        if not os.path.isdir(output_path):
+            raise ProfilerDirNotFoundException(output_path)
+        return output_path
+
     def start(self):
         """
         Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.
@@ -435,6 +470,7 @@ class Profiler:
              >>>     def end(self, run_context):
              ...         self.profiler.analyse()
         """
+
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
 
@@ -447,6 +483,10 @@ class Profiler:
         else:
             raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
                                "is set to False.")
+
+        #No need to start anything if parse profiling data offline
+        if self._is_offline_parser():
+            return
 
         self._md_profiler.start()
         self._cpu_profiler.step_profiling_enable(True)
@@ -490,6 +530,10 @@ class Profiler:
             self._has_started = False
         else:
             raise RuntimeError("The profiler has not started, so can not stop.")
+
+        #No need to stop anything if parse profiling data offline
+        if self._is_offline_parser():
+            return
 
         self._md_profiler.stop()
         self._md_profiler.save(self._output_path)
@@ -670,6 +714,9 @@ class Profiler:
             str, profiling job id.
         """
 
+        if self._is_offline_parser():
+            return self._ascend_job_id
+
         job_id = ""
         job_dirs = filter(lambda item: item.startswith('JOB') or item.startswith('PROF') and \
                                        os.path.isdir(os.path.join(self._output_path, item)),
@@ -697,6 +744,9 @@ class Profiler:
                 logger.warning("Find profiling find job path %s, but not current training device id. "
                                "Current training device id %s, but job path device id: %s, "
                                "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
+                continue
+
+            if not os.listdir(os.path.join(job_dir, 'data')):
                 continue
 
             job_start_time = self._parse_host_start_log(host_start_file_path)
@@ -900,7 +950,7 @@ class Profiler:
         Returns:
             dict, the key is the option name, the value is the result of option.
         """
-        result = dict()
+        deprecated('profile', '1.6')
         if not profile_option:
             raise ValueError("The parameter profile_option must pass a value using ProfileOption.")
 

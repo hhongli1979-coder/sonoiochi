@@ -131,6 +131,10 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     }
     auto input_node = input_nodes[input_data->index_];
     MS_EXCEPTION_IF_NULL(input_node);
+    auto input_param = input_node->cast<ParameterPtr>();
+    if (!input_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
+      continue;
+    }
     auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
     auto &input_device_tensor = input_data->data_;
@@ -166,12 +170,11 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (input_device_tensor->GetPtr() != device_address->GetPtr()) {
-      MS_LOG(ERROR) << "The input data of node:" << input_node->DebugString()
-                    << " device address:" << input_device_tensor->GetPtr()
-                    << ", type:" << input_device_tensor->DeviceType()
-                    << " is not equal to the graph node device address:" << device_address->GetPtr()
-                    << ", type:" << device_address->DeviceType() << ".";
-      return false;
+      MS_LOG(WARNING) << "The input data of node:" << input_node->DebugString()
+                      << " device address:" << input_device_tensor->GetPtr()
+                      << ", type:" << input_device_tensor->DeviceType()
+                      << " is not equal to the graph node device address:" << device_address->GetPtr()
+                      << ", type:" << device_address->DeviceType() << ".";
     }
   }
 
@@ -188,16 +191,16 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context)
     for (auto &input_data : input_op_datas_[sequential_num]) {
       MS_EXCEPTION_IF_NULL(input_data);
       MS_EXCEPTION_IF_NULL(input_data->data_);
-      if (input_data->data_->dynamic_ref_conut() != INT32_MAX) {
+      if (input_data->data_->dynamic_ref_count() != INT32_MAX) {
         memory_free_list.emplace_back(input_data->data_);
       }
     }
   }
 
   if (memory_free_list.size() > 0) {
-    memory_free_lists_.emplace_back(memory_free_list);
+    memory_free_lists_.push(memory_free_list);
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                          device_contexts_[0], context);
+                          device_contexts_[0], context, GetAID());
   }
 }
 }  // namespace runtime

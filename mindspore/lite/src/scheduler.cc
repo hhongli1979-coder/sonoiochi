@@ -320,7 +320,11 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   SetSubgraphForPartialNode();
   if (*is_control_flow_) {
-    control_flow_scheduler_->BuildBoundaryForMultipleCalledGraph(dst_kernels);
+    ret = control_flow_scheduler_->BuildBoundaryForMultipleCalledGraph(dst_kernels);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "BuildBoundaryForMultipleCalledGraph failed.";
+      return ret;
+    }
   }
   ret = RecordControlFlowLinkInfo();
   if (ret != RET_OK) {
@@ -353,12 +357,20 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   if (*is_control_flow_) {
-    control_flow_scheduler_->SplitNonTailCallSubGraphs(dst_kernels);
+    ret = control_flow_scheduler_->SplitNonTailCallSubGraphs(dst_kernels);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "SplitNonTailCallSubGraphs failed, ret: " << ret;
+      return ret;
+    }
   }
 #endif
 
 #ifndef RUNTIME_PASS_CLIP
-  RuntimePass(dst_kernels, src_tensors_);
+  auto status = RuntimePass(dst_kernels, src_tensors_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "runtime pass failed.";
+    return RET_ERROR;
+  }
 #endif
 
   ret = InitKernels(*dst_kernels);
@@ -520,7 +532,7 @@ int Scheduler::InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernel
     }
     auto ret = ReplaceDelegateKernels(&tmp_kernels);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "NPU delegate repalce delegate kernels failed.";
+      MS_LOG(ERROR) << "NPU delegate replace delegate kernels failed.";
       return ret;
     }
 
@@ -1371,10 +1383,10 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
+        control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = partial_subgraph_index;
           MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
-          control_flow_scheduler_->RecordPartialNodeCallMoreThanOnce(kernel);
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
@@ -1648,14 +1660,17 @@ void Scheduler::SetSubgraphForPartialNode() {
   for (auto &pair : partial_kernel_subgraph_index_map_) {
     auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
     auto &subgraph_index = pair.second;
-    partial_kernel->set_subgraph_kernel(subgraph_index_subgraph_kernel_map_.at(subgraph_index));
+    partial_kernel->set_subgraph_kernels({subgraph_index_subgraph_kernel_map_.at(subgraph_index)});
   }
 }
 
 int Scheduler::RecordControlFlowLinkInfo() {
   for (auto &pair : partial_kernel_subgraph_index_map_) {
-    auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
-    auto subgraph_kernel = partial_kernel->subgraph_kernel();
+    auto partial_kernel = reinterpret_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
+    MS_CHECK_TRUE_MSG(partial_kernel != nullptr, RET_ERROR, "cast to partial kernel failed.");
+    auto subgraph_kernels = partial_kernel->subgraph_kernels();
+    MS_CHECK_TRUE_MSG(!subgraph_kernels.empty(), RET_ERROR, "partial corresponding subgraph kernels empty.");
+    auto subgraph_kernel = subgraph_kernels.front();
     MS_CHECK_TRUE_MSG(partial_kernel->in_tensors().size() == subgraph_kernel->in_tensors().size(), RET_ERROR,
                       "partial inputs and corresponding subgraph inputs size not same.");
     for (size_t i = 0; i < partial_kernel->in_tensors().size(); ++i) {
@@ -1701,4 +1716,14 @@ int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *
   return RET_OK;
 }
 #endif
+
+std::vector<kernel::LiteKernel *> Scheduler::NonTailCallNodes() {
+  std::vector<kernel::LiteKernel *> ret{};
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+  if (*is_control_flow_) {
+    ret = control_flow_scheduler_->GetNonTailCalls();
+  }
+#endif
+  return ret;
+}
 }  // namespace mindspore::lite

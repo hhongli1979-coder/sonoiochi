@@ -82,6 +82,7 @@ const char PYTHON_PARSE_GET_NODE_TYPE[] = "get_node_type";
 const char PYTHON_PARSE_GET_AST_TYPE[] = "get_ast_type";
 const char PYTHON_PARSE_GET_NAMESPACE_SYMBOL[] = "get_namespace_symbol";
 const char PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL[] = "get_ast_namespace_symbol";
+const char PYTHON_PARSE_GET_OPERATION_SYMBOL[] = "get_operation_symbol";
 const char PYTHON_PARSE_GET_OPERATION_NAMESPACE_SYMBOL[] = "get_operation_namespace_symbol";
 const char PYTHON_PARSE_GET_BUILTIN_NAMESPACE_SYMBOL[] = "get_builtin_namespace_symbol";
 const char PYTHON_PARSE_GET_LOCATION[] = "get_location";
@@ -171,7 +172,8 @@ enum SyntaxSupportDef {
   SYNTAX_SUPPORTED = 0,                  // supported syntax
   SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1,  // unsupported internal type
   SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2,  // unsupported external type
-  SYNTAX_UNSUPPORTED_NAMESPACE = 3       // unsupported namespace
+  SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3,   // unsupported special type
+  SYNTAX_UNSUPPORTED_NAMESPACE = 4       // unsupported namespace
 };
 
 // Convert python object to ValuePtr.

@@ -351,10 +351,11 @@ void E2eDump::DumpConstantData(const session::KernelGraph *graph, uint32_t rank_
   if (!IsDeviceTargetGPU() || !dump_json_parser.e2e_dump_enabled()) {
     return;
   }
-  MS_LOG(INFO) << "DumpConstants. Current iteration is " << dump_json_parser.cur_dump_iter();
   uint32_t graph_id = graph->graph_id();
   std::string cst_path = GenerateDumpPath(graph_id, rank_id, true);
-  DumpConstantData(graph, cst_path, debugger);
+  if (!Common::FileExists(cst_path)) {
+    DumpConstantData(graph, cst_path, debugger);
+  }
 }
 
 void E2eDump::DumpConstantData(const session::KernelGraph *graph, const std::string &cst_dump_path,
@@ -362,8 +363,9 @@ void E2eDump::DumpConstantData(const session::KernelGraph *graph, const std::str
   // Dump constant to npy file
   MS_EXCEPTION_IF_NULL(graph);
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  uint32_t cur_iteration = dump_json_parser.cur_dump_iter();
-  if (!dump_json_parser.OutputNeedDump() || cur_iteration != 0) {
+  MS_LOG(INFO) << "DumpConstants. Current iteration is " << dump_json_parser.cur_dump_iter();
+  MS_LOG(INFO) << "Current graph id is " << graph->graph_id();
+  if (!dump_json_parser.OutputNeedDump()) {
     return;
   }
   const auto value_nodes = graph->graph_value_nodes();
@@ -404,10 +406,8 @@ void E2eDump::DumpSetup(const session::KernelGraph *graph) {
   }
 }
 
-void E2eDump::UpdateIterGPUDump() {
-  if (!IsDeviceTargetGPU()) {
-    return;
-  }
+void E2eDump::UpdateIterMindRTDump() {
+  // update dump iter for GPU and kernel by kernel ascend dump.
   DumpJsonParser::GetInstance().UpdateDumpIter();
 }
 
@@ -491,7 +491,7 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
 bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger) {
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (dump_json_parser.GetIterDumpFlag()) {
+  if (dump_json_parser.DumpEnabledForIter()) {
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
     DumpInputSingleNode(node, dump_path, debugger);
     DumpOutputSingleNode(node, dump_path, debugger);
@@ -504,7 +504,7 @@ bool E2eDump::DumpParametersData(const session::KernelGraph *graph, uint32_t ran
   bool success = false;
   uint32_t graph_id = graph->graph_id();
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (dump_json_parser.GetIterDumpFlag()) {
+  if (dump_json_parser.DumpEnabledForIter()) {
     MS_LOG(INFO) << "DumpParameters. Current iteration is " << dump_json_parser.cur_dump_iter();
     MS_LOG(INFO) << "Current graph id is " << graph_id;
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);

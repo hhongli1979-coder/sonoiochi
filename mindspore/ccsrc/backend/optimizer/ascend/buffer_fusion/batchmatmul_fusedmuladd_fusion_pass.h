@@ -13,10 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_PASS_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_PASS_H_
-
-#include <vector>
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_FUSION_PASS_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_FUSION_PASS_H_
 
 #include "utils/hash_set.h"
 #include "backend/optimizer/ascend/buffer_fusion/fusion_base_pass.h"
@@ -29,8 +27,6 @@
 
 namespace mindspore {
 namespace opt {
-using FusedNodeRecord = std::vector<mindspore::HashSet<AnfNodePtr>>;
-
 class BatchMatmulFusedMulAddFusionPass : public FusionBasePass {
  public:
   explicit BatchMatmulFusedMulAddFusionPass(FusionIdAllocatorPtr idAllocator)
@@ -47,4 +43,4 @@ class BatchMatmulFusedMulAddFusionPass : public FusionBasePass {
 }  // namespace opt
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_PASS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_BATCHMATMUL_FUSEDMULADD_FUSION_PASS_H_

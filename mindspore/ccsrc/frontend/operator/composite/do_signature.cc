@@ -55,10 +55,8 @@ void ProcessDefault(const std::string &func_name, size_t actual_param_number, co
     for (size_t i = actual_param_number; i < sig_size; ++i) {
       auto default_value = signature[i].default_value;
       if (default_value == nullptr) {
-        MS_LOG(EXCEPTION) << "The size of input in the operator should be equal to the size of the operator's "
-                          << "signature. But the size of input in the operator is " << actual_param_number
-                          << ", the length of the operator's signature is " << sig_size
-                          << ". Please check the size of inputs of the operator.";
+        MS_LOG(EXCEPTION) << "The size of input in the operator should be " << sig_size << ", but got "
+                          << actual_param_number << ". Please check inputs of the operator.";
       } else {
         (*op_inputs).push_back(NewValueNode(default_value));
       }
@@ -349,11 +347,10 @@ FuncGraphPtr DoSignatureMetaFuncGraph::GenerateFuncGraph(const AbstractBasePtrLi
 
 void RaiseExceptionForConvertRefDtype(const std::string &func_name, const std::string &ref_type,
                                       const std::string &target_type) {
-  MS_LOG(EXCEPTION) << "For '" << func_name << "' operator, "
-                    << "the type of writable argument is '" << ref_type << "', "
-                    << "but the largest type in the same SignatureEnumDType is '" << target_type
-                    << "'. The writable arg type is not equal to the largest type, "
-                    << "so can not cast automatically.";
+  MS_LOG(EXCEPTION) << "Data type conversion of 'Parameter' is not supported, so data type " << ref_type
+                    << " cannot be converted to data type " << target_type << " automatically.\n"
+                    << "For more details, please refer at "
+                    << "https://www.mindspore.cn/docs/note/zh-CN/master/operator_list_implicit.html.";
 }
 void RaiseExceptionForCheckParameter(const std::string &func_name, size_t i, const std::string &source_type) {
   MS_EXCEPTION(TypeError) << "Function " << func_name << "'s input " << i << " should be a Parameter, but "

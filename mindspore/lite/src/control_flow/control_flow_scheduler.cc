@@ -20,19 +20,11 @@
 #include "src/lite_kernel_util.h"
 #include "src/runtime/kernel/arm/base/partial_fusion.h"
 #include "nnacl/partial_fusion_parameter.h"
+#include "nnacl/call_parameter.h"
 #include "src/control_flow/entrance_subgraph_kernel.h"
 #include "src/control_flow/exit_subgraph_kernel.h"
 
 namespace mindspore::lite {
-bool ControlFlowScheduler::IsNonTailCallSubGraph(kernel::SubGraphKernel *subgraph_kernel) {
-  if (subgraph_kernel == nullptr) {
-    return false;
-  }
-  auto nodes = subgraph_kernel->nodes();
-  return std::any_of(nodes.begin(), nodes.end(),
-                     [](kernel::LiteKernel *node) { return kernel::LiteKernelUtil::IsNonTailCall(node); });
-}
-
 int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::LiteKernel *> *dst_kernels) {
   std::set<kernel::LiteKernel *> all_non_tail_subgraphs = GetNonTailCallSubGraphs(dst_kernels);
   for (auto item : all_non_tail_subgraphs) {
@@ -53,14 +45,12 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::LiteKern
       MS_LOG(ERROR) << "SplitSingleNonTailCallSubGraph failed, ret: " << ret;
       return ret;
     }
-
     // append dst_kernels
     std::copy(new_subgraphs.begin(), new_subgraphs.end(), std::back_inserter(*dst_kernels));
-
     AppendToProcessQ(&new_subgraphs, &all_non_tail_subgraphs);
   }
 
-  RemoveUselessKernels(dst_kernels, all_non_tail_subgraphs);
+  RemoveUselessKernels(dst_kernels, &all_non_tail_subgraphs);
 
   return RecordNonTailCallLinkInfo();
 }
@@ -80,7 +70,7 @@ std::set<kernel::LiteKernel *> ControlFlowScheduler::GetNonTailCallSubGraphs(
     if (subgraph_kernel == nullptr) {
       continue;
     }
-    if (!IsNonTailCallSubGraph(subgraph_kernel)) {
+    if (!kernel::LiteKernelUtil::IsNonTailCallSubGraph(subgraph_kernel)) {
       continue;
     }
     non_tail_subgraph_kernels.insert(kernel);
@@ -122,18 +112,32 @@ int ControlFlowScheduler::SplitSingleNonTailCallSubGraph(kernel::SubGraphKernel 
   auto last_subgraph = kernel::LiteKernelUtil::CreateSubGraphKernel(last_subgraph_nodes, nullptr, nullptr,
                                                                     cur_subgraph_type, *context_, schema_version_);
   subgraph_kernels->push_back(last_subgraph);
+
+  // change last non-tail call property as is tail call
+  reinterpret_cast<CallParameter *>((*last_non_tail_call_iter)->op_parameter())->is_tail_call = true;
   return RET_OK;
 }
 
 void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::LiteKernel *> *dst_kernels,
-                                                const std::set<kernel::LiteKernel *> &useless_kernels) {
+                                                std::set<kernel::LiteKernel *> *useless_kernels) {
   for (auto iter = dst_kernels->begin(); iter != dst_kernels->end();) {
-    if (useless_kernels.find(*iter) != useless_kernels.end()) {
+    if (useless_kernels->find(*iter) != useless_kernels->end()) {
       iter = dst_kernels->erase(iter);
     } else {
       iter++;
     }
   }
+
+  for (auto &kernel : *useless_kernels) {
+    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      continue;
+    }
+    subgraph_kernel->set_nodes({});
+    delete subgraph_kernel;
+  }
+  useless_kernels->clear();
+
   return;
 }
 
@@ -154,10 +158,11 @@ int ControlFlowScheduler::RecordNonTailCallLinkInfo() {
     size_t non_tail_call_output_size = non_tail_call->out_tensors().size();
     auto partial_nodes = kernel::LiteKernelUtil::GetCallInputPartials(non_tail_call);
     for (auto node : partial_nodes) {
-      auto partial_node = reinterpret_cast<kernel::PartialFusionKernel *>(node);
+      auto partial_node = reinterpret_cast<kernel::PartialFusionKernel *>(node->kernel());
       MS_CHECK_TRUE_MSG(partial_node != nullptr, RET_ERROR, "node cast to partial node failed.");
-      auto kernel = partial_node->subgraph_kernel();
-      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      auto kernels = partial_node->subgraph_kernels();
+      MS_CHECK_TRUE_MSG(!kernels.empty(), RET_ERROR, "partial subgraph kernels empty.");
+      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernels.back());
       MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "partial node's subgraph kernel is nullptr.");
       MS_CHECK_TRUE_MSG(subgraph->out_tensors().size() == non_tail_call_output_size, RET_ERROR,
                         "partial inputs and corresponding call outputs size not same.");
@@ -169,8 +174,14 @@ int ControlFlowScheduler::RecordNonTailCallLinkInfo() {
   return RET_OK;
 }
 
-void ControlFlowScheduler::RecordPartialNodeCallMoreThanOnce(kernel::LiteKernel *partial_node) {
-  more_than_once_called_partial_nodes_.insert(partial_node);
+void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::LiteKernel *partial_node) {
+  if (more_than_once_called_partial_nodes_.find(subgraph_index) == more_than_once_called_partial_nodes_.end()) {
+    std::set<kernel::LiteKernel *> tmp_set{partial_node};
+    more_than_once_called_partial_nodes_.insert(
+      std::pair<size_t, std::set<kernel::LiteKernel *>>{subgraph_index, tmp_set});
+  } else {
+    more_than_once_called_partial_nodes_[subgraph_index].insert(partial_node);
+  }
 }
 
 kernel::SubGraphKernel *ControlFlowScheduler::CreateEntranceSubGraph(kernel::SubGraphKernel *subgraph,
@@ -219,7 +230,6 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGrap
       MS_LOG(ERROR) << "new Tensor failed.";
       return nullptr;
     }
-
     src_tensors_->push_back(new_tensor);
     new_output_tensors.push_back(new_tensor);
     kernel::LiteKernelUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
@@ -231,21 +241,20 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGrap
 }
 
 int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel::LiteKernel *> *dst_kernels) {
-  for (auto node : more_than_once_called_partial_nodes_) {
-    kernel::PartialFusionKernel *partial = reinterpret_cast<kernel::PartialFusionKernel *>(node->kernel());
-    MS_CHECK_TRUE_MSG(partial != nullptr, RET_ERROR, "cast to partial node failed.");
-    auto aim_kernel = partial->subgraph_kernel();
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(aim_kernel);
-    MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "subgraph is nullptr");
-    if (!IsNonTailCallSubGraph(subgraph)) {
-      MS_LOG(DEBUG) << "graph not split, no need add entrance and exit subgraph kernel.";
+  for (auto item : more_than_once_called_partial_nodes_) {
+    if (item.second.size() == 1) {
+      MS_LOG(DEBUG) << "subgraph call only once.";
       continue;
     }
-
-    if (subgraph_kernel_and_exit_kernel_.find(subgraph) != subgraph_kernel_and_exit_kernel_.end()) {
-      auto exit_kernel = subgraph_kernel_and_exit_kernel_.at(subgraph);
-      auto exit_subgraph = reinterpret_cast<kernel::ExitSubGraphKernel *>(exit_kernel);
-      exit_subgraph->SetPartial(node);
+    auto node = item.second.begin();
+    kernel::PartialFusionKernel *partial = reinterpret_cast<kernel::PartialFusionKernel *>((*node)->kernel());
+    MS_CHECK_TRUE_MSG(partial != nullptr, RET_ERROR, "cast to partial node failed.");
+    auto aim_kernels = partial->subgraph_kernels();
+    MS_CHECK_TRUE_MSG(aim_kernels.size() == 1, RET_ERROR, "partial subgraph kernels size not right.");
+    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(aim_kernels.front());
+    MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "subgraph is nullptr");
+    if (kernel::LiteKernelUtil::IsTailCallSubGraph(subgraph) || kernel::LiteKernelUtil::IsOutputSubGraph(subgraph)) {
+      MS_LOG(DEBUG) << "tail call graph or output graph no need to build boundary.";
       continue;
     }
 
@@ -256,6 +265,7 @@ int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel
       return RET_NULL_PTR;
     }
     link_tensor->set_tensor_name(subgraph->name() + "_link_tensor");
+    link_tensor->set_category(Category::CONST_TENSOR);
     src_tensors_->push_back(link_tensor);
 
     auto entrance_subgraph = CreateEntranceSubGraph(subgraph, link_tensor);
@@ -263,14 +273,31 @@ int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel
       MS_LOG(ERROR) << "create entrance subgraph failed.";
       return RET_NULL_PTR;
     }
+    entrance_subgraph->set_name(subgraph->name() + "_entrance");
+    dst_kernels->push_back(entrance_subgraph);
 
     auto exit_subgraph = CreateExitSubGraph(subgraph, link_tensor);
     if (exit_subgraph == nullptr) {
       MS_LOG(ERROR) << "create exit subgraph failed.";
       return RET_NULL_PTR;
     }
+    exit_subgraph->set_name(subgraph->name() + "_exit");
+    dst_kernels->push_back(exit_subgraph);
 
-    subgraph_kernel_and_exit_kernel_[subgraph] = exit_subgraph;
+    // update partial's subgraph kernels
+    std::vector<kernel::LiteKernel *> subgraph_kernels{};
+    subgraph_kernels.push_back(entrance_subgraph);
+    subgraph_kernels.push_back(subgraph);
+    subgraph_kernels.push_back(exit_subgraph);
+
+    // record partial nodes of this subgraph.
+    auto exit_subgraph_kernel = reinterpret_cast<kernel::ExitSubGraphKernel *>(exit_subgraph);
+    for (auto partial_node : item.second) {
+      exit_subgraph_kernel->SetPartial(partial_node);
+      auto partial_kernel = reinterpret_cast<kernel::PartialFusionKernel *>(partial_node->kernel());
+      MS_CHECK_TRUE_MSG(partial_kernel != nullptr, RET_ERROR, "cast to partial kernel failed.");
+      partial_kernel->set_subgraph_kernels(subgraph_kernels);
+    }
   }
   return RET_OK;
 }

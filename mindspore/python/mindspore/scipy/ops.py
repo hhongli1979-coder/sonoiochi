@@ -17,6 +17,7 @@ from ..ops import PrimitiveWithInfer, prim_attr_register
 from .._checkparam import Validator as validator
 from ..common import dtype as mstype
 from .. import nn
+from ..ops import functional as F
 
 
 class SolveTriangular(PrimitiveWithInfer):
@@ -40,10 +41,10 @@ class SolveTriangular(PrimitiveWithInfer):
 
     Inputs:
         - **A** (Tensor) - A triangular matrix of shape :math:`(N, N)`.
-        - **b** (Tensor) - A tensor of shape :math:`(M,)` or :math:`(M, N)`. Right-hand side matrix in :math:`A x = b`.
+        - **b** (Tensor) - A Tensor of shape :math:`(M,)` or :math:`(M, N)`. Right-hand side matrix in :math:`A x = b`.
 
     Returns:
-        - **x** (Tensor) - A tensor of shape :math:`(M,)` or :math:`(M, N)`,
+        - **x** (Tensor) - A Tensor of shape :math:`(M,)` or :math:`(M, N)`,
             which is the solution to the system :math:`A x = b`.
             Shape of :math:`x` matches :math:`b`.
 
@@ -150,7 +151,7 @@ class CholeskySolver(PrimitiveWithInfer):
 
     Inputs:
         - **A** (Tensor) - A matrix of shape :math:`(M, M)` to be decomposed.
-        - **b** (Tensor) - A tensor of shape :math:`(M,)` or :math:`(..., M)`.
+        - **b** (Tensor) - A Tensor of shape :math:`(M,)` or :math:`(..., M)`.
                            Right-hand side matrix in :math:`A x = b`.
     Returns
     -------
@@ -224,6 +225,10 @@ class EighNet(nn.Cell):
         self.eigh = Eigh(bv, lower)
 
     def construct(self, A):
+        if F.dtype(A) in (mstype.int8, mstype.int32, mstype.int16):
+            A = F.cast(A, mstype.float32)
+        elif F.dtype(A) == mstype.int64:
+            A = F.cast(A, mstype.float64)
         r = self.eigh(A)
         if self.bv:
             return (r[0], r[1])

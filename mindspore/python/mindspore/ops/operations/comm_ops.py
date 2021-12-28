@@ -13,7 +13,8 @@
 # limitations under the License.
 # ============================================================================
 
-"""comm_ops"""
+"""Communication APIs.
+"""
 
 from mindspore.common import Tensor
 from ..._checkparam import Validator as validator
@@ -45,6 +46,10 @@ class ReduceOp:
 
     Note:
         For more, refer to example. This needs to run in an environment with multiple graphics cards.
+        The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -96,7 +101,10 @@ class AllReduce(PrimitiveWithInfer):
 
     Note:
         The operation of AllReduce does not support "prod" currently.
-        The tensors must have the same shape and format in all processes of the collection.
+        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -171,7 +179,10 @@ class AllGather(PrimitiveWithInfer):
     Gathers tensors from the specified communication group.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection.
+        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
@@ -371,7 +382,10 @@ class ReduceScatter(PrimitiveWithInfer):
 
     Note:
         The back propagation of the op is not supported yet. Stay tuned for more.
-        The tensors must have the same shape and format in all processes of the collection.
+        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -501,7 +515,10 @@ class Broadcast(PrimitiveWithInfer):
     Broadcasts the tensor to the whole group.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection.
+        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -631,13 +648,51 @@ class NeighborExchange(Primitive):
     NeighborExchange sends data from the local rank to ranks in the send_rank_ids,
     as while receive data from recv_rank_ids.
 
+    Note:
+        The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to.
         recv_rank_ids (list(int)): Ranks which the data is received from.
         recv_shapes (tuple(list(int))): Data shape which received from recv_rank_ids.
         send_shapes (tuple(list(int))): Data shape which send to the send_rank_ids.
         recv_type (type): Data type which received from recv_rank_ids
-        group (str):
+        group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> import os
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> from mindspore import context
+        >>> from mindspore.communication import init
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.neighborexchange = ops.NeighborExchange(send_rank_ids=[1], recv_rank_ids=[1],
+        ...                                                      recv_shapes=([2, 2],), send_shapes=([3, 3],),
+        ...                                                      recv_type=ms.float32)
+        ...
+        ...
+        ...     def construct(self, x):
+        ...         out = self.neighborexchange((x,))
+        ...
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> init()
+        >>> net = Net()
+        >>> input_x = Tensor(np.ones([3, 3]), dtype = ms.float32)
+        >>> output = net(input_x)
+        >>> print(output)
+        [[2. 2.], [2. 2.]]
     """
 
     @prim_attr_register
@@ -666,7 +721,10 @@ class AlltoAll(PrimitiveWithInfer):
     - The gather phase: Each process concatenates the received blocks along the concat_dimension.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection.
+        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
@@ -676,6 +734,37 @@ class AlltoAll(PrimitiveWithInfer):
 
     Raises:
         TypeError: If group is not a string.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> import os
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> from mindspore import context
+        >>> from mindspore.communication import init
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.alltoall = ops.AlltoAll(split_count = 8, split_dim = -2, concat_dim = -1)
+        ...
+        ...     def construct(self, x):
+        ...         out = self.alltoall(x)
+        ...         return out
+        ...
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> init()
+        >>> net = Net()
+        >>> rank_id = int(os.getenv("RANK_ID"))
+        >>> input_x = Tensor(np.ones([1, 1, 8, 1]) * rank_id, dtype = ms.float32)
+        >>> output = net(input_x)
+        >>> print(output)
+        [[[[0. 1. 2. 3. 4. 5. 6. 7.]]]]
     """
 
     @prim_attr_register
@@ -717,6 +806,12 @@ class NeighborExchangeV2(Primitive):
     NeighborExchangeV2 sends data from the local rank to ranks in the send_rank_ids,
     as while receive data from recv_rank_ids.
 
+    Note:
+        The user needs to preset
+        communication environment variables before running the following example, please check the details on the
+        official websit of `MindSpore \
+        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids represents 8 directions, if one
                                    direction is not send to , set it -1.
@@ -728,6 +823,40 @@ class NeighborExchangeV2(Primitive):
                                [top, bottom, left, right].
         data_format (str): Data format, only support NCHW now.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> import os
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> from mindspore import context
+        >>> from mindspore.communication import init
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.neighborexchangev2 = ops.NeighborExchangeV2(send_rank_ids=[-1, -1, -1, -1, 1, -1, -1, -1],
+        ...                                                          send_lens=[0, 1, 0, 0],
+        ...                                                          recv_rank_ids=[-1, -1, -1, -1, 1, -1, -1, -1],
+        ...                                                          recv_lens=[0, 1, 0, 0],
+        ...                                                          data_format="NCHW")
+        ...
+        ...     def construct(self, x):
+        ...         out = self.neighborexchangev2(x)
+        ...         return out
+        ...
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> init()
+        >>> input_x = Tensor(np.ones([1, 1, 2, 2]), dtype = ms.float32)
+        >>> net = Net()
+        >>> output = net(input_x)
+        >>> print(output)
+        [[[[1. 1.], [1. 1.], [2. 2.]]]]
     """
 
     @prim_attr_register

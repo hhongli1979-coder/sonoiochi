@@ -23,7 +23,6 @@
 #include <functional>
 #include <iomanip>
 #include <limits>
-#include "include/context.h"
 #include "include/ms_tensor.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
@@ -73,6 +72,7 @@ int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_
       return status;
     }
   }
+
   return RET_OK;
 }
 
@@ -111,7 +111,7 @@ int BenchmarkUnifiedApi::FillGLTextureToTensor(std::map<std::string, GLuint> *gl
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::LoadGLTexture() {
+int BenchmarkUnifiedApi::LoadAndBindGLTexture() {
   std::map<std::string, GLuint> input_gl_texture;
   std::map<std::string, GLuint> output_gl_texture;
 
@@ -123,13 +123,23 @@ int BenchmarkUnifiedApi::LoadGLTexture() {
       return status;
     }
   } else {
-    auto status = ReadGLTextureFile(&input_gl_texture, &output_gl_texture);
+    auto status = ReadGLTextureFile(&input_gl_texture);
     if (status != RET_OK) {
       std::cerr << "ReadGLTextureFile error, " << status << std::endl;
       MS_LOG(ERROR) << "ReadGLTextureFile error, " << status;
       return status;
     }
   }
+
+  for (auto &tensor : ms_outputs_for_api_) {
+    MS_ASSERT(tensor != nullptr);
+    auto status = FillGLTextureToTensor(&output_gl_texture, &tensor, tensor.Name());
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
+      return status;
+    }
+  }
+
   auto status = ms_model_.BindGLTexture2DMemory(input_gl_texture, &output_gl_texture);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "BindGLTexture2DMemory failed";
@@ -138,8 +148,7 @@ int BenchmarkUnifiedApi::LoadGLTexture() {
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_gl_texture,
-                                           std::map<std::string, GLuint> *output_gl_texture) {
+int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_gl_texture) {
   if (ms_inputs_for_api_.empty()) {
     return RET_OK;
   }
@@ -173,14 +182,7 @@ int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_
       }
     }
   }
-  for (auto &tensor : ms_outputs_for_api_) {
-    MS_ASSERT(tensor != nullptr);
-    auto status = FillGLTextureToTensor(output_gl_texture, &tensor, tensor.Name());
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
-      return status;
-    }
-  }
+
   return RET_OK;
 }
 #endif
@@ -188,7 +190,7 @@ int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_
 int BenchmarkUnifiedApi::LoadInput() {
 #ifdef ENABLE_OPENGL_TEXTURE
   if (flags_->enable_gl_texture_ == true) {
-    if (lite::BenchmarkUnifiedApi::LoadGLTexture() != RET_OK) {
+    if (lite::BenchmarkUnifiedApi::LoadAndBindGLTexture() != RET_OK) {
       MS_LOG(ERROR) << "Generate input GLTexture error";
       return RET_ERROR;
     }
@@ -239,6 +241,22 @@ int BenchmarkUnifiedApi::GenerateInputData() {
     }
   }
   return RET_OK;
+}
+
+void BenchmarkUnifiedApi::UpdateConfigInfo() {
+#define WIPE_DEEP_CONFIG_ENV '0'
+#define WIPE_DEEP_CONFIG_VOCAB_SIZE "100"
+#define WIPE_DEEP_CONFIG_DEVICE_CACHE_SIZE "40"
+
+  auto env = std::getenv("BENCHMARK_UPDATE_CONFIG_ENV");
+  if (env == nullptr) {
+    return;
+  }
+  if (env[0] == WIPE_DEEP_CONFIG_ENV) {
+    ms_model_.UpdateConfig(kMSCache, std::make_pair(kMSCacheVocabSize, WIPE_DEEP_CONFIG_VOCAB_SIZE));
+    ms_model_.UpdateConfig(kMSCache, std::make_pair(kMSCacheDeviceSize, WIPE_DEEP_CONFIG_DEVICE_CACHE_SIZE));
+  }
+  return;
 }
 
 int BenchmarkUnifiedApi::ReadInputFile() {
@@ -372,10 +390,10 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     device_list.push_back(npu_device_info);
   }
 
-  if (flags_->device_ == "Ascend310") {
-    std::shared_ptr<Ascend310DeviceInfo> ascend310_device_info = std::make_shared<Ascend310DeviceInfo>();
-    ascend310_device_info->SetDeviceID(0);
-    device_list.push_back(ascend310_device_info);
+  if (flags_->device_ == "Ascend310" || flags_->device_ == "Ascend710") {
+    std::shared_ptr<AscendDeviceInfo> ascend_device_info = std::make_shared<AscendDeviceInfo>();
+    ascend_device_info->SetDeviceID(0);
+    device_list.push_back(ascend_device_info);
   }
 
   // CPU priority is behind GPU and NPU
@@ -837,6 +855,8 @@ int BenchmarkUnifiedApi::RunBenchmark() {
       std::cout << "ms_model_.LoadConfig failed while running ", model_name.c_str();
     }
   }
+
+  UpdateConfigInfo();
 
   auto ret = ms_model_.Build(flags_->model_file_, model_type, context);
   if (ret != kSuccess) {

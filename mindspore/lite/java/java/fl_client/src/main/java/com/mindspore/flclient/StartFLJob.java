@@ -310,7 +310,7 @@ public class StartFLJob {
         }
         LOGGER.info(Common.addTag("[startFLJob] set <batch size> for client: " + batchSize));
         client.setBatchSize(batchSize);
-        tag = client.updateFeatures(flParameter.getTrainModelPath(), inferFeatureMaps);
+        tag = client.updateFeatures(flParameter.getTrainModelPath(), trainFeatureMaps);
         Common.freeSession();
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe(Common.addTag("[startFLJob] unsolved error code in <Client.updateFeatures>"));
@@ -420,12 +420,6 @@ public class StartFLJob {
             return FLClientStatus.FAILED;
         }
 
-        if (flJob.featureMapLength() <= 0) {
-            LOGGER.severe(Common.addTag("[startFLJob] the feature size get from server is zero"));
-            retCode = ResponseCode.SystemError;
-            return FLClientStatus.FAILED;
-        }
-
         retCode = flJob.retcode();
         LOGGER.info(Common.addTag("[startFLJob] ==========the response message of startFLJob is:================"));
         LOGGER.info(Common.addTag("[startFLJob] return retCode: " + retCode));
@@ -440,6 +434,11 @@ public class StartFLJob {
 
         switch (responseRetCode) {
             case (ResponseCode.SUCCEED):
+                if (flJob.featureMapLength() <= 0) {
+                    LOGGER.severe(Common.addTag("[startFLJob] the feature size get from server is zero"));
+                    retCode = ResponseCode.SystemError;
+                    return FLClientStatus.FAILED;
+                }
                 localFLParameter.setServerMod(flPlanConfig.serverMode());
                 if (flPlanConfig.lr() != 0) {
                     lr = flPlanConfig.lr();
@@ -607,6 +606,11 @@ public class StartFLJob {
             RequestFLJob.addIteration(builder, iteration);
             RequestFLJob.addDataSize(builder, dataSize);
             RequestFLJob.addTimestamp(builder, timestampOffset);
+            RequestFLJob.addSignData(builder, signDataOffset);
+            RequestFLJob.addRootCert(builder, rootCertOffset);
+            RequestFLJob.addEquipCaCert(builder, equipCACertOffset);
+            RequestFLJob.addEquipCert(builder, equipCertOffset);
+            RequestFLJob.addKeyAttestation(builder, keyAttestationOffset);
             int root = RequestFLJob.endRequestFLJob(builder);
             builder.finish(root);
             return builder.sizedByteArray();

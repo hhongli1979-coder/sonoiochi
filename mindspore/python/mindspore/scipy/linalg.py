@@ -30,22 +30,24 @@ def block_diag(*arrs):
     """
     Create a block diagonal matrix from provided arrays.
 
-    Given the inputs `A`, `B` and `C`, the output will have these
-    Tensor arranged on the diagonal::
+    Given the list of Tensors `A`, `B` and `C`, the output will have these
+    Tensors arranged on the diagonal:
+
+    .. code-block::
 
         [[A, 0, 0],
          [0, B, 0],
          [0, 0, C]]
 
     Args:
-        A, B, C, ... (Tensor): up to 2-D
-            Input Tensors.  A 1-D Tensor or a 2-D Tensor with shape ``(1,n)``.
+        arrs (list): up to 2-D Input Tensors.
+            A 1-D Tensor or a 2-D Tensor with shape :math:`(1,n)`.
 
     Returns:
         Tensor with `A`, `B`, `C`, ... on the diagonal which has the same dtype as `A`.
 
     Raises:
-        ValueError: If there are tensors with dimensions higher than 2 in all arguments.
+        ValueError: If there are Tensors with dimensions higher than 2 in all arguments.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -59,19 +61,20 @@ def block_diag(*arrs):
         >>> C = Tensor(onp.array([[7]]))
         >>> P = Tensor(onp.zeros((2, ), dtype='int32'))
         >>> block_diag(A, B, C)
+        Tensor(shape=[5, 6], dtype=Int64, value=
         [[1, 0, 0, 0, 0, 0],
          [0, 1, 0, 0, 0, 0],
          [0, 0, 3, 4, 5, 0],
          [0, 0, 6, 7, 8, 0],
-         [0, 0, 0, 0, 0, 7]]
+         [0, 0, 0, 0, 0, 7]])
         >>> block_diag(A, P, B, C)
-        [[1, 0, 0, 0, 0, 0],
-         [0, 1, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0, 0],
-         [0, 0, 3, 4, 5, 0],
-         [0, 0, 6, 7, 8, 0],
-         [0, 0, 0, 0, 0, 7]]
+        Tensor(shape=[6, 8], dtype=Int64, value=
+        [[1, 0, 0 ... 0, 0, 0],
+         [0, 1, 0 ... 0, 0, 0],
+         [0, 0, 0 ... 0, 0, 0],
+         [0, 0, 0 ... 4, 5, 0],
+         [0, 0, 0 ... 7, 8, 0],
+         [0, 0, 0 ... 0, 0, 7]])
     """
     if not arrs:
         return mnp.zeros((1, 0))
@@ -97,7 +100,7 @@ def solve_triangular(A, b, trans=0, lower=False, unit_diagonal=False,
 
     Args:
         A (Tensor): A triangular matrix of shape :math:`(N, N)`.
-        b (Tensor): A tensor of shape :math:`(M,)` or :math:`(M, N)`.
+        b (Tensor): A Tensor of shape :math:`(M,)` or :math:`(M, N)`.
             Right-hand side matrix in :math:`A x = b`.
         lower (bool, optional): Use only data contained in the lower triangle of `a`.
             Default is to use upper triangle.
@@ -158,10 +161,10 @@ def inv(a, overwrite_a=False, check_finite=True):
 
     Args:
         a (Tensor): Square matrix to be inverted.
-        overwrite_a (bool, optional): Discard data in `a` (may improve performance). Default is False.
+        overwrite_a (bool, optional): Discard data in `a` (may improve performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems (crashes, non-termination)
-            if the inputs do contain infinities or NaNs.
+            if the inputs do contain infinities or NaNs. Default: True.
 
     Returns:
         Tensor, Inverse of the matrix `a`.
@@ -180,11 +183,13 @@ def inv(a, overwrite_a=False, check_finite=True):
         >>> from mindspore.scipy.linalg import inv
         >>> a = Tensor(onp.array([[1., 2.], [3., 4.]]))
         >>> inv(a)
-        [[-2. ,  1. ],
-         [ 1.5, -0.5]]
+        Tensor(shape=[2, 2], dtype=Float64, value=
+        [[-2.00000000e+00,  1.00000000e+00],
+         [ 1.50000000e+00, -5.00000000e-01]])
         >>> mnp.dot(a, inv(a))
-        [[ 1.,  0.],
-         [ 0.,  1.]]
+        Tensor(shape=[2, 2], dtype=Float64, value=
+        [[ 1.00000000e+00,  0.00000000e+00],
+         [ 8.88178420e-16,  1.00000000e+00]])
     """
     matrix_inverse = P.MatrixInverse(adjoint=False)
     return matrix_inverse(a)
@@ -318,48 +323,52 @@ def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
          overwrite_b=False, turbo=True, eigvals=None, _type=1,
          check_finite=True):
     """
-    Solve a standard or generalized eigenvalue problem for a complex
-    Hermitian or real symmetric matrix.
+    Solve a standard or generalized eigenvalue problem for a complex Hermitian or real symmetric matrix.
 
-    Find eigenvalues Tensor ``w`` and optionally eigenvectors Tensor ``v`` of Tensor ``a``,
-    where ``b`` is positive definite such that for every eigenvalue λ (i-th entry of w) and
-    its eigenvector ``vi`` (i-th column of``v``) satisfies::
-        a @ vi = λ * b @ vi
+    Find eigenvalues Tensor `w` and optionally eigenvectors Tensor `v` of Tensor `a`,
+    where `b` is positive definite such that for every eigenvalue `λ` (i-th entry of w) and
+    its eigenvector `vi` (i-th column of `v`) satisfies::
+
+                      a @ vi = λ * b @ vi
         vi.conj().T @ a @ vi = λ
         vi.conj().T @ b @ vi = 1
-    In the standard problem, ``b`` is assumed to be the identity matrix.
+
+    In the standard problem, `b` is assumed to be the identity matrix.
 
     Args:
-        a (Tensor): A (M, M) complex Hermitian or real symmetric matrix whose eigenvalues and
+        a (Tensor): A :math:`(M, M)` complex Hermitian or real symmetric matrix whose eigenvalues and
             eigenvectors will be computed.
-        b (Tensor, optional): A (M, M) complex Hermitian or real symmetric definite positive matrix in.
-            If omitted, identity matrix is assumed.
+        b (Tensor, optional): A :math:`(M, M)` complex Hermitian or real symmetric definite positive matrix in.
+            If omitted, identity matrix is assumed. Default: None.
         lower (bool, optional): Whether the pertinent Tensor data is taken from the lower or upper
-            triangle of ``a`` and, if applicable, ``b``. (Default: lower)
+            triangle of `a` and, if applicable, `b`. Default: True.
         eigvals_only (bool, optional): Whether to calculate only eigenvalues and no eigenvectors.
-            (Default: both are calculated)
+            Default: False.
         _type (int, optional): For the generalized problems, this keyword specifies the problem type
-            to be solved for ``w`` and ``v`` (only takes 1, 2, 3 as possible inputs)::
+            to be solved for `w` and `v` (only takes 1, 2, 3 as possible inputs)::
+
                 1 =>     a @ v = w @ b @ v
                 2 => a @ b @ v = w @ v
                 3 => b @ a @ v = w @ v
-            This keyword is ignored for standard problems.
-        overwrite_a (bool, optional): Whether to overwrite data in ``a`` (may improve performance). Default is False.
-        overwrite_b (bool, optional): Whether to overwrite data in ``b`` (may improve performance). Default is False.
+
+            This keyword is ignored for standard problems. Default: 1.
+        overwrite_a (bool, optional): Whether to overwrite data in `a` (may improve performance). Default: False.
+        overwrite_b (bool, optional): Whether to overwrite data in `b` (may improve performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
             Disabling may give a performance gain, but may result in problems (crashes, non-termination)
-            if the inputs do contain infinities or NaNs.
+            if the inputs do contain infinities or NaNs. Default: True.
         turbo (bool, optional): use divide and conquer algorithm (faster but expensive in memory, only
             for generalized eigenvalue problem and if full set of eigenvalues are requested.).
-            Has no significant effect if eigenvectors are not requested.
-            eigvals (tuple, optional): Indexes of the smallest and largest (in ascending order) eigenvalues
-            and corresponding eigenvectors to be returned: 0 <= lo <= hi <= M-1. If omitted, all eigenvalues
-            and eigenvectors are returned.
+            Has no significant effect if eigenvectors are not requested. Default: True.
+        eigvals (tuple, optional): Indexes of the smallest and largest (in ascending order) eigenvalues
+            and corresponding eigenvectors to be returned: :math:`0 <= lo <= hi <= M-1`. If omitted, all eigenvalues
+            and eigenvectors are returned. Default: None.
 
     Returns:
-         - Tensor with shape (N,), The N (1<=N<=M) selected eigenvalues, in ascending order,
-        each repeated according to its multiplicity.
-         - Tensor with shape (M, N), (if ``eigvals_only == False``)
+        - Tensor with shape :math:`(N,)`, The :math:`N (1<=N<=M)` selected eigenvalues, in ascending order,
+          each repeated according to its multiplicity.
+
+        - Tensor with shape :math:`(M, N)`, (if :math:`eigvals_only == False`)
 
     Raises:
         LinAlgError: If eigenvalue computation does not converge, an error occurred, or b matrix is not
@@ -370,13 +379,13 @@ def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
         ``CPU`` ``GPU``
 
     Examples:
-        >>> import numpy as onp
+        >>> import mindspore.numpy as mnp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import eigh
-        >>> A = Tensor(onp.array([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]))
+        >>> A = Tensor([[6., 3., 1., 5.], [3., 0., 5., 1.], [1., 5., 6., 2.], [5., 1., 2., 2.]])
         >>> w, v = eigh(A)
-        >>> onp.allclose(A @ v - v @ onp.diag(w), onp.zeros((4, 4)))
-        True
+        >>> mnp.sum(mnp.dot(A, v) - mnp.dot(v, mnp.diag(w))) < 1e-10
+        Tensor(shape=[], dtype=Bool, value= True)
     """
     eigh_net = EighNet(not eigvals_only, lower=True)
     return eigh_net(a)
@@ -443,23 +452,31 @@ def check_lu_shape(in_lu, b):
 
 def lu_factor(a, overwrite_a=False, check_finite=True):
     """
-    Compute pivoted LU decomposition of a matrix.
-    The decomposition is::
+    Compute pivoted LU decomposition of a square matrix,
+    and its outputs can be directly used as the inputs of `lu_solve`.
+    The decomposition is:
+
+    .. math::
         A = P L U
+
     where P is a permutation matrix, L lower triangular with unit diagonal elements, and U upper triangular.
 
     Args:
-        a (Tensor): square matrix of (M, M) to decompose
-        overwrite_a (bool, optional): Whether to overwrite data in A (may increase performance)
+        a (Tensor): square matrix of :math:`(M, M)` to decompose.
+        overwrite_a (bool, optional): Whether to overwrite data in `A` (may increase performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
 
     Returns:
-        Tensor, a square matrix of (N, N) containing U in its upper triangle, and L in its lower triangle.
-        The unit diagonal elements of L are not stored.
-        Tensor, (N,) Pivot indices representing the permutation matrix P:
-        row i of matrix was interchanged with row piv[i].
+        - Tensor, a square matrix of :math:`(N, N)` containing `U` in its upper triangle, and `L` in its lower triangle.
+          The unit diagonal elements of `L` are not stored.
+
+        - Tensor, :math:`(N,)` Pivot indices representing the permutation matrix `P`:
+          row i of matrix was interchanged with row piv[i].
+
+    Raises:
+        ValueError: If :math:`a` is not square.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -471,14 +488,17 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
         >>> A = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
         >>> lu, piv = lu_factor(A)
         >>> lu
-        [[ 7.        ,  5.        ,  6.        ,  6.        ],
-        [ 0.28571429,  3.57142857,  6.28571429,  5.28571429],
-        [ 0.71428571,  0.12      , -1.04      ,  3.08      ],
-        [ 0.71428571, -0.44      , -0.46153846,  7.46153846]]
+        Tensor(shape=[4, 4], dtype=Float64, value=
+        [[ 7.00000000e+00,  5.00000000e+00,  6.00000000e+00,  6.00000000e+00],
+         [ 2.85714286e-01,  3.57142857e+00,  6.28571429e+00,  5.28571429e+00],
+         [ 7.14285714e-01,  1.20000000e-01, -1.04000000e+00,  3.08000000e+00],
+         [ 7.14285714e-01, -4.40000000e-01, -4.61538462e-01,  7.46153846e+00]])
         >>> piv
-        [2, 0, 3, 1]
+        Tensor(shape=[4], dtype=Int32, value= [2, 0, 3, 1])
     """
     del overwrite_a, check_finite
+    if len(a.shape) < 2 or (a.shape[-1] != a.shape[-2]):
+        raise ValueError("input of lu matrix must be square.")
     msp_lu = LU()
     m_lu, pivots, _ = msp_lu(a)
     return m_lu, pivots
@@ -486,34 +506,35 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
 
 def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
     """
-    Compute pivoted LU decomposition of a matrix.
+    Compute pivoted LU decomposition of a general matrix.
 
-    The decomposition is::
+    The decomposition is:
 
+    .. math::
         A = P L U
 
     where P is a permutation matrix, L lower triangular with unit
     diagonal elements, and U upper triangular.
 
     Args:
-        a (Tensor): a (M, N) matrix to decompose.
-        permute_l (bool, optional): Perform the multiplication P*L (Default: do not permute).
-        overwrite_a (bool, optional): Whether to overwrite data in a (may improve performance).
+        a (Tensor): a :math:`(M, N)` matrix to decompose.
+        permute_l (bool, optional): Perform the multiplication :math:`P L` (Default: do not permute). Default: False.
+        overwrite_a (bool, optional): Whether to overwrite data in a (may improve performance). Default: False.
         check_finite (bool, optional):  Whether to check that the input matrix contains
             only finite numbers. Disabling may give a performance gain, but may result
-            in problems (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            in problems (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
 
     Returns:
-        **(If permute_l == False)**
+        **If permute_l == False**
 
-        - Tensor, (M, M) Permutation matrix.
-        - Tensor, (M, K) Lower triangular or trapezoidal matrix with unit diagonal. K = min(M, N).
-        - Tensor, (K, N) Upper triangular or trapezoidal matrix.
+        - Tensor, :math:`(M, M)` Permutation matrix.
+        - Tensor, :math:`(M, K)` Lower triangular or trapezoidal matrix with unit diagonal. :math:`K = min(M, N)`.
+        - Tensor, :math:`(K, N)` Upper triangular or trapezoidal matrix.
 
-        **(If permute_l == True)**
+        **If permute_l == True**
 
-        - Tensor, (M, K) Permuted L matrix. K = min(M, N).
-        - Tensor, (K, N) Upper triangular or trapezoidal matrix.
+        - Tensor, :math:`(M, K)` Permuted L matrix. :math:`K = min(M, N)`.
+        - Tensor, :math:`(K, N)` Upper triangular or trapezoidal matrix.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -525,20 +546,23 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
         >>> A = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
         >>> p, l, u = lu(A)
         >>> p
-        [[0., 1., 0., 0.],
-         [0., 0., 0., 1.],
-         [1., 0., 0., 0.],
-         [0., 0., 1., 0.]]
+        Tensor(shape=[4, 4], dtype=Int32, value=
+        [[0, 1, 0, 0],
+         [0, 0, 0, 1],
+         [1, 0, 0, 0],
+         [0, 0, 1, 0]])
         >>> l
-        [[ 1.        ,  0.        ,  0.        ,  0.        ],
-         [ 0.28571429,  1.        ,  0.        ,  0.        ],
-         [ 0.71428571,  0.12      ,  1.        ,  0.        ],
-         [ 0.71428571, -0.44      , -0.46153846,  1.        ]]
+        Tensor(shape=[4, 4], dtype=Float64, value=
+        [[ 1.00000000e+00,  0.00000000e+00,  0.00000000e+00,  0.00000000e+00],
+         [ 2.85714298e-01,  1.00000000e+00,  0.00000000e+00,  0.00000000e+00],
+         [ 7.14285731e-01,  1.19999997e-01,  1.00000000e+00,  0.00000000e+00],
+         [ 7.14285731e-01, -4.39999998e-01, -4.61538464e-01,  1.00000000e+00]])
         >>> u
-        [[ 7.        ,  5.        ,  6.        ,  6.        ],
-         [ 0.        ,  3.57142857,  6.28571429,  5.28571429],
-         [ 0.        ,  0.        , -1.04      ,  3.08      ],
-         [ 0.        ,  0.        ,  0.        ,  7.46153846]]
+        Tensor(shape=[4, 4], dtype=Float64, value=
+        [[ 7.00000000e+00,  5.00000000e+00,  6.00000000e+00,  6.00000000e+00],
+         [ 0.00000000e+00,  3.57142854e+00,  6.28571415e+00,  5.28571415e+00],
+         [ 0.00000000e+00,  0.00000000e+00, -1.03999996e+00,  3.07999992e+00],
+         [ 0.00000000e+00, -0.00000000e+00, -0.00000000e+00,  7.46153831e+00]])
     """
     del overwrite_a, check_finite
     msp_lu = LU()

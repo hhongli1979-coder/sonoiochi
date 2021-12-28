@@ -80,6 +80,9 @@ class AscendDeviceContext : public DeviceContext {
   // Relevant function to allocate and free device memory.
   bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
   void FreeMemory(DeviceAddress *const &address) const override;
+  // Relevant function to allocate and free device memory of raw ptr.
+  void *AllocateMemory(size_t size) const override;
+  void FreeMemory(void *const ptr) const override;
 
   // Allocate continuous device memory end to end into 'addr_list'.
   // Communication operators may need continuous memory for input and output
@@ -136,7 +139,9 @@ class AscendDeviceContext : public DeviceContext {
   void LoadModel(const NotNull<KernelGraphPtr> &root_graph) const;
   void UpdateExecOrder(const KernelGraphPtr &graph) const;
   static bool IsGraphMode();
-  bool SyncRuning() const;
+  bool PySyncRuning() const;
+  bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
+  void GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const;
 
   void ReportErrorMessage() const;
   void ReportWarningMessage() const;
@@ -161,6 +166,7 @@ class AscendDeviceContext : public DeviceContext {
   // Persistent cache for single op execution.
   // node_atomics_ will be cleaned up in CompileGraph.
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_persistent_cache_;
+  mutable std::set<CNodePtr> nop_op_to_memcpy_;
   // Some NOP nodes have be hide in execution order, it doesn't have output device address, this function creates
   // output device address for these nodes, and the output device address is the same with input device address.
   void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;
@@ -168,6 +174,9 @@ class AscendDeviceContext : public DeviceContext {
                          const std::vector<AddressPtr> &outputs) const;
   void *compute_stream_;
   void *communication_stream_;
+  void *GetKernelStream(const CNodePtr &node) const;
+  bool GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
+                           std::vector<AddressPtr> *real_inputs) const;
 };
 }  // namespace ascend
 }  // namespace device

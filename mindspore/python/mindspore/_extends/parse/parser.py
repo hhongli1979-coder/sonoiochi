@@ -33,7 +33,7 @@ from mindspore import ops
 from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.dtype import pytype_to_dtype
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace
-from .resources import parse_object_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
+from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 
 # define return value
 RET_SUCCESS = 0
@@ -73,7 +73,8 @@ AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
 SYNTAX_SUPPORTED = 0                   # supported syntax
 SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1   # unsupported internal type
 SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # unsupported external type
-SYNTAX_UNSUPPORTED_NAMESPACE = 3       # unsupported namespace
+SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3    # unsupported special type
+SYNTAX_UNSUPPORTED_NAMESPACE = 4       # unsupported namespace
 
 # Process expr statement white list
 # add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
@@ -89,6 +90,10 @@ _unsupported_python_builtin_type = (
 
 _unsupported_internal_type = (
     Tensor,
+)
+
+_unsupported_special_type = (
+    print,
 )
 
 
@@ -451,6 +456,13 @@ def get_ast_namespace_symbol(obj):
     return ops_info
 
 
+def get_operation_symbol(obj):
+    """Get obj operation symbol."""
+    ops_symbol = ops_symbol_map.get(type(obj), SYMBOL_UNDEFINE)
+    logger.debug("ops symbol: %s", ops_symbol)
+    return ops_symbol
+
+
 def get_operation_namespace_symbol(var: str):
     """Get operation namespace and symbol."""
     ops_info = (trope_ns, var)
@@ -545,9 +557,6 @@ def eval_script(exp_str, params):
         logger.error(error_info)
         raise e
 
-    # Check the result of eval.
-    if obj is None:
-        raise ValueError(f"When call 'eval', the result is none. exp_str: '{exp_str}'")
     # Convert set to tuple.
     if isinstance(obj, set):
         obj = tuple(obj)
@@ -641,6 +650,13 @@ class Parser:
                 return True
         return False
 
+    def is_unsupported_special_type(self, value):
+        """To check if not supported special type, such as print"""
+        if value in _unsupported_special_type:
+            logger.debug(f"Found unsupported special type: '{value}'.")
+            return True
+        return False
+
     def get_namespace_symbol(self, var: str):
         """Get symbol type and namespace and symbol."""
         if var in self.closure_namespace:
@@ -675,6 +691,9 @@ class Parser:
             return True
         if name == 'mindspore.numpy':
             logger.debug(f"Found 'mindspore.numpy' namespace.")
+            return True
+        if name == 'mindspore.context':
+            logger.debug(f"Found 'mindspore.context' namespace.")
             return True
 
         # Check `builtins` namespace.
@@ -733,6 +752,8 @@ class Parser:
                 return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_INTERNAL_TYPE
             if self.is_unsupported_python_builtin_type(value):
                 return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
+            if self.is_unsupported_special_type(value):
+                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_SPECIAL_TYPE
             if self.is_unsupported_namespace(value) or not self.is_supported_namespace_module(value):
                 return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
             return self.global_namespace, var, value, SYNTAX_SUPPORTED

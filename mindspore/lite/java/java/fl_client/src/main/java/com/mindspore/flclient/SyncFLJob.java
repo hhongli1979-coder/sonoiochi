@@ -207,6 +207,10 @@ public class SyncFLJob {
     private FLClientStatus startFLJob(FLLiteClient flLiteClient) {
         FLClientStatus curStatus = flLiteClient.startFLJob();
         while (curStatus == FLClientStatus.WAIT) {
+            if (checkStopJobFlag()) {
+                curStatus = FLClientStatus.FAILED;
+                break;
+            }
             waitSomeTime();
             curStatus = flLiteClient.startFLJob();
         }
@@ -216,6 +220,10 @@ public class SyncFLJob {
     private FLClientStatus updateModel(FLLiteClient flLiteClient) {
         FLClientStatus curStatus = flLiteClient.updateModel();
         while (curStatus == FLClientStatus.WAIT) {
+            if (checkStopJobFlag()) {
+                curStatus = FLClientStatus.FAILED;
+                break;
+            }
             waitSomeTime();
             curStatus = flLiteClient.updateModel();
         }
@@ -225,6 +233,10 @@ public class SyncFLJob {
     private FLClientStatus getModel(FLLiteClient flLiteClient) {
         FLClientStatus curStatus = flLiteClient.getModel();
         while (curStatus == FLClientStatus.WAIT) {
+            if (checkStopJobFlag()) {
+                curStatus = FLClientStatus.FAILED;
+                break;
+            }
             waitSomeTime();
             curStatus = flLiteClient.getModel();
         }
@@ -438,19 +450,18 @@ public class SyncFLJob {
 
         flParameter.setFlName(flName);
         SyncFLJob syncFLJob = new SyncFLJob();
-        Common.setIsHttps(domainName.split("//")[0].split(":")[0]);
         switch (task) {
             case "train":
                 LOGGER.info(Common.addTag("start syncFLJob.flJobRun()"));
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
                 flParameter.setDataMap(dataMap);
                 flParameter.setTrainModelPath(trainModelPath);
                 flParameter.setInferModelPath(inferModelPath);
                 flParameter.setSslProtocol(sslProtocol);
                 flParameter.setDeployEnv(deployEnv);
                 flParameter.setDomainName(domainName);
+                if (Common.isHttps()) {
+                    flParameter.setCertPath(certPath);
+                }
                 flParameter.setUseElb(useElb);
                 flParameter.setServerNum(serverNum);
                 flParameter.setThreadNum(threadNum);
@@ -469,14 +480,14 @@ public class SyncFLJob {
                 break;
             case "getModel":
                 LOGGER.info(Common.addTag("start syncFLJob.getModel()"));
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
                 flParameter.setTrainModelPath(trainModelPath);
                 flParameter.setInferModelPath(inferModelPath);
                 flParameter.setSslProtocol(sslProtocol);
                 flParameter.setDeployEnv(deployEnv);
                 flParameter.setDomainName(domainName);
+                if (Common.isHttps()) {
+                    flParameter.setCertPath(certPath);
+                }
                 flParameter.setUseElb(useElb);
                 flParameter.setServerNum(serverNum);
                 flParameter.setServerMod(ServerMod.valueOf(serverMod));
@@ -506,17 +517,17 @@ public class SyncFLJob {
         FLParameter flParameter = FLParameter.getInstance();
         flParameter.setFlName(flName);
         SyncFLJob syncFLJob = new SyncFLJob();
-        Common.setIsHttps(domainName.split("//")[0].split(":")[0]);
         switch (task) {
             case "train":
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
+                LOGGER.info(Common.addTag("start syncFLJob.flJobRun()"));
                 flParameter.setTrainDataset(trainDataset);
                 flParameter.setTrainModelPath(trainModelPath);
                 flParameter.setTestDataset(testDataset);
                 flParameter.setInferModelPath(inferModelPath);
                 flParameter.setDomainName(domainName);
+                if (Common.isHttps()) {
+                    flParameter.setCertPath(certPath);
+                }
                 flParameter.setUseElb(useElb);
                 flParameter.setServerNum(serverNum);
                 if (ALBERT.equals(flName)) {
@@ -526,6 +537,7 @@ public class SyncFLJob {
                 syncFLJob.flJobRun();
                 break;
             case "inference":
+                LOGGER.info(Common.addTag("start syncFLJob.modelInference()"));
                 flParameter.setTestDataset(testDataset);
                 flParameter.setInferModelPath(inferModelPath);
                 if (ALBERT.equals(flName)) {
@@ -535,12 +547,13 @@ public class SyncFLJob {
                 syncFLJob.modelInference();
                 break;
             case "getModel":
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
+                LOGGER.info(Common.addTag("start syncFLJob.getModel()"));
                 flParameter.setTrainModelPath(trainModelPath);
                 flParameter.setInferModelPath(inferModelPath);
                 flParameter.setDomainName(domainName);
+                if (Common.isHttps()) {
+                    flParameter.setCertPath(certPath);
+                }
                 flParameter.setUseElb(useElb);
                 flParameter.setServerNum(serverNum);
                 syncFLJob.getModel();

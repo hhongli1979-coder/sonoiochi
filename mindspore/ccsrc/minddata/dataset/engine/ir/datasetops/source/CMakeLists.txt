@@ -5,12 +5,14 @@ add_subdirectory(samplers)
 set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         ag_news_node.cc
         album_node.cc
+        amazon_review_node.cc
         celeba_node.cc
         cifar100_node.cc
         cifar10_node.cc
         cityscapes_node.cc
         clue_node.cc
         coco_node.cc
+        conll2000_node.cc
         csv_node.cc
         dbpedia_node.cc
         div2k_node.cc
@@ -32,12 +34,14 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         qmnist_node.cc
         random_node.cc
         sbu_node.cc
+        semeion_node.cc
         sogou_news_node.cc
         speech_commands_node.cc
         stl10_node.cc
         tedlium_node.cc
         text_file_node.cc
         tf_record_node.cc
+        udpos_node.cc
         usps_node.cc
         voc_node.cc
         yahoo_answers_node.cc

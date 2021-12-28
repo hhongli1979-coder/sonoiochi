@@ -26,12 +26,14 @@
 
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/ag_news_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/amazon_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/conll2000_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/dbpedia_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/div2k_node.h"
@@ -47,10 +49,12 @@
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/semeion_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/speech_commands_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/udpos_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yahoo_answers_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yelp_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yes_no_node.h"
@@ -85,6 +89,18 @@ PYBIND_REGISTER(AGNewsNode, 2, ([](const py::module *m) {
                                                                   usage, num_shards, shard_id, nullptr);
                       THROW_IF_ERROR(ag_news->ValidateParams());
                       return ag_news;
+                    }));
+                }));
+
+PYBIND_REGISTER(AmazonReviewNode, 2, ([](const py::module *m) {
+                  (void)py::class_<AmazonReviewNode, DatasetNode, std::shared_ptr<AmazonReviewNode>>(
+                    *m, "AmazonReviewNode", "to create an AmazonReviewNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<AmazonReviewNode> amazon_review = std::make_shared<AmazonReviewNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(amazon_review->ValidateParams());
+                      return amazon_review;
                     }));
                 }));
 
@@ -155,6 +171,18 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                         dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr, extra_metadata);
                       THROW_IF_ERROR(coco->ValidateParams());
                       return coco;
+                    }));
+                }));
+
+PYBIND_REGISTER(CoNLL2000Node, 2, ([](const py::module *m) {
+                  (void)py::class_<CoNLL2000Node, DatasetNode, std::shared_ptr<CoNLL2000Node>>(
+                    *m, "CoNLL2000Node", "to create a CoNLL2000Node")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<CoNLL2000Node> conll2000 = std::make_shared<CoNLL2000Node>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(conll2000->ValidateParams());
+                      return conll2000;
                     }));
                 }));
 
@@ -447,6 +475,16 @@ PYBIND_REGISTER(SBUNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(SemeionNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SemeionNode, DatasetNode, std::shared_ptr<SemeionNode>>(*m, "SemeionNode",
+                                                                                           "to create a SemeionNode")
+                    .def(py::init([](std::string dataset_dir, py::handle sampler) {
+                      auto semeion = std::make_shared<SemeionNode>(dataset_dir, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(semeion->ValidateParams());
+                      return semeion;
+                    }));
+                }));
+
 PYBIND_REGISTER(SogouNewsNode, 2, ([](const py::module *m) {
                   (void)py::class_<SogouNewsNode, DatasetNode, std::shared_ptr<SogouNewsNode>>(
                     *m, "SogouNewsNode", "to create a SogouNewsNode")
@@ -525,6 +563,18 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                         toShuffleMode(shuffle), num_shards, shard_id, shard_equal_rows, nullptr);
                       THROW_IF_ERROR(tfrecord->ValidateParams());
                       return tfrecord;
+                    }));
+                }));
+
+PYBIND_REGISTER(UDPOSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<UDPOSNode, DatasetNode, std::shared_ptr<UDPOSNode>>(*m, "UDPOSNode",
+                                                                                       "to create an UDPOSNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<UDPOSNode> udpos = std::make_shared<UDPOSNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(udpos->ValidateParams());
+                      return udpos;
                     }));
                 }));
 

@@ -166,6 +166,7 @@ class ConfusionMatrixMetric(Metric):
                            "fall out", "false discovery rate", "false omission rate", "prevalence threshold",
                            "threat score", "accuracy", "balanced accuracy", "f1 score",
                            "matthews correlation coefficient", "fowlkes mallows index", "informedness", "markedness"].
+                           Default: "sensitivity".
         calculation_method (bool): If true, the measurement for each sample will be calculated first.
                            If not, the confusion matrix of all samples will be accumulated first.
                            As for classification task, 'calculation_method' should be False. Default: False.
@@ -177,8 +178,11 @@ class ConfusionMatrixMetric(Metric):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> metric = ConfusionMatrixMetric(skip_channel=True, metric_name="tpr",
-        ...                                calculation_method=False, decrease="mean")
+        >>> import numpy as np
+        >>> from mindspore import nn, Tensor
+        >>>
+        >>> metric = nn.ConfusionMatrixMetric(skip_channel=True, metric_name="tpr",
+        ...                                   calculation_method=False, decrease="mean")
         >>> metric.clear()
         >>> x = Tensor(np.array([[[0], [1]], [[1], [0]]]))
         >>> y = Tensor(np.array([[[0], [1]], [[0], [1]]]))

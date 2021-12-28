@@ -17,6 +17,7 @@ add_library(audio-ir-kernels OBJECT
         dc_shift_ir.cc
         deemph_biquad_ir.cc
         detect_pitch_frequency_ir.cc
+        dither_ir.cc
         equalizer_biquad_ir.cc
         fade_ir.cc
         flanger_ir.cc
@@ -32,6 +33,7 @@ add_library(audio-ir-kernels OBJECT
         phaser_ir.cc
         riaa_biquad_ir.cc
         sliding_window_cmn_ir.cc
+        spectral_centroid_ir.cc
         spectrogram_ir.cc
         time_masking_ir.cc
         time_stretch_ir.cc

@@ -43,6 +43,10 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (data_iter != output_branch_data_.end()) {
     for (auto &output_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(output_data.second);
+      if (output_data.first >= input_device_tensors_.size()) {
+        MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID()
+                          << " to actor:" << output_data.second->op_id_ << " to index:" << output_data.second->index_;
+      }
       MS_EXCEPTION_IF_NULL(input_device_tensors_[output_data.first]);
       output_data.second->data_ = input_device_tensors_[output_data.first];
     }
@@ -142,6 +146,10 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(node_with_index.first);
+    if (HasAbstractRef(node_with_index.first)) {
+      new_device_tensors.emplace_back(input_device_tensor);
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(device_contexts_[i]);
     // Create the new device tensor to take over the input_device_tensors which are the outputs of kernel graphs.
     auto new_device_tensor = device_contexts_[i]->CreateDeviceAddress(
@@ -153,7 +161,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
     // The device address which is created by actor uses the dynamic ref count.
-    new_device_tensor->set_dynamic_ref_conut(0);
+    new_device_tensor->set_dynamic_ref_count(0);
     new_device_tensor->set_original_ref_count(SIZE_MAX);
     new_device_tensor->ResetRefCount();
 
@@ -163,10 +171,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_contexts_[i],
                                                     GetAID().Name(), new_device_tensor->GetSize());
       }
-      if (!new_device_tensor->SyncDeviceToDevice(
-            trans::GetRuntimePaddingShape(node_with_index.first, node_with_index.second),
-            input_device_tensor->GetSize(), input_device_tensor->type_id(), input_device_tensor->GetPtr(),
-            input_device_tensor->format())) {
+      if (!new_device_tensor->SyncDeviceToDevice(input_device_tensor)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
       }
     } else {
@@ -176,6 +181,10 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       input_device_tensor->set_ptr(nullptr);
       input_device_tensor->set_from_mem_pool(false);
     }
+    MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
+                  << ", ptr:" << new_device_tensor->GetPtr()
+                  << ", from node:" << node_with_index.first->fullname_with_scope()
+                  << " with index:" << node_with_index.second;
   }
   input_device_tensors_.swap(new_device_tensors);
 

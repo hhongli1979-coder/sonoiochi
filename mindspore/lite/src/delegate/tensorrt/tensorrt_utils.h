@@ -95,13 +95,22 @@ int ConvertAxisFromNHWC2NCHW(int nhwc_axis);
 void PackNHWCToNCHWFp16(const void *src, void *dst, size_t batch, size_t plane, size_t channel, size_t task_id,
                         size_t thread_count);
 
-std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format = Format::NHWC);
+std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format, bool is_same);
+
+std::string GetTensorFormat(ITensorHelper tensor_helper);
+
+std::string GetTensorFormat(nvinfer1::ITensor *trt_tensors);
 
 nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode);
 
 nvinfer1::ITensor *PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network,
                                             const ITensorHelper &input_tensor_helper);
+
 int GetDimsVolume(const nvinfer1::Dims &dims);
+
+void SerializeValue(void **buffer, const void *value, size_t cpy_size);
+
+void DeserializeValue(void const **buffer, size_t *buffer_size, void *value, size_t cpy_size);
 
 template <typename T1, typename T2>
 bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
@@ -126,7 +135,7 @@ nvinfer1::Dims ConvertCudaDims(const std::vector<T> &shape) {
       dims.d[i] = static_cast<int>(shape[i]);
     }
   } else {
-    MS_LOG(ERROR) << "invalid shape.";
+    MS_LOG(WARNING) << "ms shape is invalid or empty.";
   }
   return dims;
 }

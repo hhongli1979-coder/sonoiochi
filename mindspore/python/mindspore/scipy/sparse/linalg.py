@@ -181,7 +181,7 @@ class IterativeGmres(nn.Cell):
 def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
           M=None, solve_method='batched'):
     """
-    GMRES solves the linear system A x = b for x, given A and b.
+    GMRES solves the linear system :math:`A x = b` for x, given A and b.
 
     A is specified as a function performing A(vi) -> vf = A @ vi, and in principle
     need not have any particular special properties, such as symmetry. However,
@@ -193,17 +193,17 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
 
     Args:
         A (Union[Tensor, function]): 2D Tensor or function that calculates the linear
-            map (matrix-vector product) ``Ax`` when called like ``A(x)``.
-            ``A`` must return Tensor with the same structure and shape as its argument.
+            map (matrix-vector product) :math:`Ax` when called like :math:`A(x)`.
+            As function, `A` must return Tensor with the same structure and shape as its input matrix.
         b (Tensor): Right hand side of the linear system representing a single vector.
-            Can be stored as a Tensor
+            Can be stored as a Tensor.
         x0 (Tensor, optional): Starting guess for the solution. Must have the same structure
-            as ``b``. If this is unspecified, zeroes are used.
+            as `b`. If this is unspecified, zeroes are used. Default: None.
         tol (float, optional): Tolerances for convergence,
-            ``norm(residual) <= max(tol*norm(b), atol)``. We do not implement SciPy's
+            :math:`norm(residual) <= max(tol*norm(b), atol)`. We do not implement SciPy's
             "legacy" behavior, so MindSpore's tolerance will differ from SciPy unless you
-            explicitly pass ``atol`` to SciPy's ``gmres``.
-        atol (float, optional): The same as tol.
+            explicitly pass `atol` to SciPy's `gmres`. Default: 1e-5.
+        atol (float, optional): The same as `tol`. Default: 0.0.
         restart (integer, optional): Size of the Krylov subspace ("number of iterations")
             built between restarts. GMRES works by approximating the true solution x as its
             projection into a Krylov space of this dimension - this parameter
@@ -211,15 +211,15 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
             solution. Larger values increase both number of iterations and iteration
             cost, but may be necessary for convergence. The algorithm terminates
             early if convergence is achieved before the full subspace is built.
-            Default is 20.
-        maxiter (integer): Maximum number of times to rebuild the size-``restart``
+            Default: 20.
+        maxiter (int): Maximum number of times to rebuild the size-`restart`
             Krylov space starting from the solution found at the last iteration. If GMRES
             halts or is very slow, decreasing this parameter may help.
-            Default is infinite.
+            Default: None.
         M (Union[Tensor, function]): Preconditioner for A.  The preconditioner should approximate the
             inverse of A.  Effective preconditioning dramatically improves the
             rate of convergence, which implies that fewer iterations are needed
-            to reach a given error tolerance.
+            to reach a given error tolerance. Default: None.
         solve_method (str): There are two kinds of solve methods,'incremental' or 'batched'. Default: "batched".
 
             - incremental: builds a QR decomposition for the Krylov subspace incrementally during
@@ -229,7 +229,7 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
               iteration. It does not allow for early termination, but has much less overhead on GPUs.
 
     Returns:
-        - Tensor, The converged solution. Has the same structure as ``b``.
+        - Tensor, The converged solution. Has the same structure as `b`.
         - None, Placeholder for convergence information.
 
     Supported Platforms:
@@ -237,13 +237,13 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
 
     Examples:
         >>> import numpy as onp
+        >>> import mindspore.numpy as mnp
         >>> from mindspore.common import Tensor
-        >>> from mindspore.numpy as mnp
         >>> from mindspore.scipy.sparse.linalg import gmres
         >>> A = Tensor(mnp.array([[3, 2, 0], [1, -1, 0], [0, 5, 1]], dtype=mnp.float32))
-        >>> b = Tensor(onp.array([2, 4, -1], dtype=mnp.float32))
+        >>> b = Tensor(mnp.array([2, 4, -1], dtype=mnp.float32))
         >>> x, exitCode = gmres(A, b)
-        >>> print(exitCode)            # 0 indicates successful convergence
+        >>> exitCode            # 0 indicates successful convergence
         0
         >>> onp.allclose(mnp.dot(A,x).asnumpy(), b.asnumpy())
         True
@@ -318,13 +318,13 @@ class CG(nn.Cell):
 
 
 def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
-    """Use Conjugate Gradient iteration to solve ``Ax = b``.
+    """Use Conjugate Gradient iteration to solve :math:`Ax = b`.
 
-    The numerics of MindSpore's ``cg`` should exact match SciPy's ``cg`` (up to
+    The numerics of MindSpore's `cg` should exact match SciPy's `cg` (up to
     numerical precision).
 
-    Derivatives of ``cg`` are implemented via implicit differentiation with
-    another ``cg`` solve, rather than by differentiating *through* the solver.
+    Derivatives of `cg` are implemented via implicit differentiation with
+    another `cg` solve, rather than by differentiating *through* the solver.
     They will be accurate only if both solves converge.
 
     Note:
@@ -333,24 +333,24 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
 
     Args:
         A (Union[Tensor, function]): 2D Tensor or function that calculates the linear
-            map (matrix-vector product) ``Ax`` when called like ``A(x)``.
-            ``A`` must return Tensor with the same structure and shape as its argument.
+            map (matrix-vector product) :math:`Ax` when called like :math:`A(x)`.
+            As function, `A` must return Tensor with the same structure and shape as its input matrix.
         b (Tensor): Right hand side of the linear system representing a single vector. Can be
             stored as a Tensor.
-        x0 (Tensor): Starting guess for the solution. Must have the same structure as ``b``.
-        tol (float, optional): Tolerances for convergence, ``norm(residual) <= max(tol*norm(b), atol)``.
+        x0 (Tensor): Starting guess for the solution. Must have the same structure as `b`. Default: None.
+        tol (float, optional): Tolerances for convergence, :math:`norm(residual) <= max(tol*norm(b), atol)`.
             We do not implement SciPy's "legacy" behavior, so MindSpore's tolerance will
-            differ from SciPy unless you explicitly pass ``atol`` to SciPy's ``cg``.
-        atol (float, optional): The same as tol.
+            differ from SciPy unless you explicitly pass `atol` to SciPy's `cg`. Default: 1e-5.
+        atol (float, optional): The same as `tol`. Default: 0.0.
         maxiter (int): Maximum number of iterations.  Iteration will stop after maxiter
-            steps even if the specified tolerance has not been achieved.
+            steps even if the specified tolerance has not been achieved. Default: None.
         M (Union[Tensor, function]): Preconditioner for A.  The preconditioner should approximate the
-            inverse of A.  Effective preconditioning dramatically improves the
+            inverse of A. Effective preconditioning dramatically improves the
             rate of convergence, which implies that fewer iterations are needed
-            to reach a given error tolerance.
+            to reach a given error tolerance. Default: None.
 
     Returns:
-        - Tensor, The converged solution. Has the same structure as ``b``.
+        - Tensor, The converged solution. Has the same structure as `b`.
         - None, Placeholder for convergence information.
 
     Supported Platforms:
@@ -362,8 +362,9 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
         >>> from mindspore.scipy.sparse.linalg import cg
         >>> A = Tensor(onp.array([[1, 2], [2, 1]], dtype='float32'))
         >>> b = Tensor(onp.array([1, -1], dtype='float32'))
-        >>> cg(A, b)
-        [-1.  1.]
+        >>> result, _ = cg(A, b)
+        >>> result
+        Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00])
     """
     if x0 is None:
         x0 = mnp.zeros_like(b)

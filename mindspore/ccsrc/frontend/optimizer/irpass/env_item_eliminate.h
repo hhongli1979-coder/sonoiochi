@@ -162,8 +162,7 @@ class EnvGetItemEliminater : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     PatternNode c1, c2, y;
     MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimEnvGetItem, c1, c2, y), y,
-                     (IsValueNode<EnvInstance>(c1.GetNode(node)) && IsVNode(c2.GetNode(node)) &&
-                      (GetValueNode<EnvInstancePtr>(c1.GetNode(node)))->Len() == 0));
+                     (IsValueNode<EnvInstance>(c1.GetNode(node)) && IsVNode(c2.GetNode(node))));
     return nullptr;
   }
 };
@@ -305,6 +304,10 @@ class IncorporateEnvGetitem : public AnfVisitor {
   ~IncorporateEnvGetitem() override = default;
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
+    if (enable_closure) {
+      return nullptr;
+    }
     is_match_ = false;
     auto IsGCNode = [](const AnfNodePtr &node) -> bool {
       auto cnode = node->cast<CNodePtr>();
@@ -358,6 +361,10 @@ class IncorporateEnvGetitemSwitch : public AnfVisitor {
   ~IncorporateEnvGetitemSwitch() override = default;
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
+    if (enable_closure) {
+      return nullptr;
+    }
     is_match_ = false;
     auto IsSwNode = [](const AnfNodePtr &node) -> bool {
       auto cnode = node->cast<CNodePtr>();
@@ -419,6 +426,10 @@ class IncorporateEnvGetitemSwitchLayer : public AnfVisitor {
   ~IncorporateEnvGetitemSwitchLayer() override = default;
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
+    if (enable_closure) {
+      return nullptr;
+    }
     is_match_ = false;
     AnfVisitor::Match(prim::kPrimEnvGetItem, {IsCNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
     if (!is_match_ || node->func_graph() == nullptr) {

@@ -732,25 +732,6 @@ class Squeeze(PrimitiveWithInfer):
             self.axis = (axis,)
             self.add_prim_attr("axis", (axis,))
 
-    def infer_shape(self, x_shape):
-        axis = self.axis
-        x_shape = list(x_shape)
-        ndim = len(x_shape)
-        if not axis:
-            ret = [d for d in x_shape if d != 1]
-        else:
-            for a in axis:
-                validator.check_int_range(a, -ndim, ndim - 1, Rel.INC_BOTH, 'axis or its elements', self.name)
-                if x_shape[a] != 1:
-                    raise ValueError(f"For '{self.name}', the shape of 'input_x' at {a} dimension should be 1, "
-                                     f"but got {x_shape[a]}.")
-            ret = [x_shape[i] for i in range(ndim) if not (i in axis or (i - ndim) in axis)]
-        return ret
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
-        return x_dtype
-
 
 class Transpose(Primitive):
     """
@@ -2091,7 +2072,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     .. image:: api_img/UnsortedSegmentSum.png
 
     Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - On Ascend, if the value of segment_id is less than 0 or greater than the length of the input data shape, an
+          execution error will occur.
 
     If the sum of the given segment_ids :math:`i` is empty, then :math:`\text{output}[i] = 0`. If the given segment_ids
     is negative, the value will be ignored. 'num_segments' must be equal to the number of different segment_ids.
@@ -3826,7 +3809,7 @@ class ScatterNd(PrimitiveWithInfer):
                 'value': None}
 
 
-class ResizeNearestNeighbor(PrimitiveWithInfer):
+class ResizeNearestNeighbor(Primitive):
     r"""
     Resizes the input tensor by using the nearest neighbor algorithm.
 
@@ -3873,14 +3856,6 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
             validator.check_non_negative_int(value, f'{i}th value of size', self.name)
         self.init_prim_io_names(inputs=['image_in'], outputs=['image_out'])
 
-    def infer_shape(self, x_shape):
-        validator.check('the dimension of input_x', len(x_shape), '', 4, Rel.EQ, self.name)
-        return tuple(x_shape)[:-2] + tuple(super().get_attr_dict()['size'])
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
 
 class GatherNd(Primitive):
     r"""
@@ -3901,7 +3876,6 @@ class GatherNd(Primitive):
         - **input_x** (Tensor) - The target tensor to gather values.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index tensor, with int32 or int64 data type.
-          The dimension of `indices` should be <= the dimension of `input_x`.
 
     Outputs:
         Tensor, has the same type as `input_x` and the shape is indices_shape[:-1] + x_shape[indices_shape[-1]:].
@@ -4929,7 +4903,7 @@ class ScatterNdSub(_ScatterNdOp):
     """
 
 
-class ScatterNonAliasingAdd(_ScatterNdOp):
+class ScatterNonAliasingAdd(Primitive):
     """
     Applies sparse addition to the input using individual values or slices.
 
@@ -4969,17 +4943,17 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
         [ 1. 10.  9.  4. 12.  6.  7. 17.]
     """
 
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScatterNonAliasingAdd"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
-        args = {"x": x_dtype, "updates": updates_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32, mstype.int32], self.name)
-        return x_dtype
 
 
 class SpaceToDepth(PrimitiveWithInfer):

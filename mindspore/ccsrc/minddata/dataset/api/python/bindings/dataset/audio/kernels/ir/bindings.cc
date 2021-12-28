@@ -35,6 +35,7 @@
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
+#include "minddata/dataset/audio/ir/kernels/dither_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
 #include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
@@ -50,6 +51,7 @@
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
+#include "minddata/dataset/audio/ir/kernels/spectral_centroid_ir.h"
 #include "minddata/dataset/audio/ir/kernels/spectrogram_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
@@ -228,6 +230,24 @@ PYBIND_REGISTER(DetectPitchFrequencyOperation, 1, ([](const py::module *m) {
                         sample_rate, frame_time, win_length, freq_low, freq_high);
                       THROW_IF_ERROR(detect_pitch_frequency->ValidateParams());
                       return detect_pitch_frequency;
+                    }));
+                }));
+
+PYBIND_REGISTER(DensityFunction, 0, ([](const py::module *m) {
+                  (void)py::enum_<DensityFunction>(*m, "DensityFunction", py::arithmetic())
+                    .value("DE_DENSITYFUNCTION_TPDF", DensityFunction::kTPDF)
+                    .value("DE_DENSITYFUNCTION_RPDF", DensityFunction::kRPDF)
+                    .value("DE_DENSITYFUNCTION_GPDF", DensityFunction::kGPDF)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(DitherOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::DitherOperation, TensorOperation, std::shared_ptr<audio::DitherOperation>>(
+                    *m, "DitherOperation")
+                    .def(py::init([](DensityFunction density_function, bool noise_shaping) {
+                      auto dither = std::make_shared<audio::DitherOperation>(density_function, noise_shaping);
+                      THROW_IF_ERROR(dither->ValidateParams());
+                      return dither;
                     }));
                 }));
 
@@ -430,6 +450,19 @@ PYBIND_REGISTER(WindowType, 0, ([](const py::module *m) {
                     .value("DE_KAISER", WindowType::kKaiser)
                     .export_values();
                 }));
+
+PYBIND_REGISTER(
+  SpectralCentroidOperation, 1, ([](const py::module *m) {
+    (void)
+      py::class_<audio::SpectralCentroidOperation, TensorOperation, std::shared_ptr<audio::SpectralCentroidOperation>>(
+        *m, "SpectralCentroidOperation")
+        .def(py::init([](int sample_rate, int n_fft, int win_length, int hop_length, int pad, WindowType window) {
+          auto spectral_centroid =
+            std::make_shared<audio::SpectralCentroidOperation>(sample_rate, n_fft, win_length, hop_length, pad, window);
+          THROW_IF_ERROR(spectral_centroid->ValidateParams());
+          return spectral_centroid;
+        }));
+  }));
 
 PYBIND_REGISTER(
   SpectrogramOperation, 1, ([](const py::module *m) {

@@ -17,25 +17,26 @@
 #include <algorithm>
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/default_populate.h"
-#include "src/ops/populate/strided_slice_populate.h"
+#include "nnacl/strided_slice_parameter.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/lstm_parameter.h"
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/power_parameter.h"
-#include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/fp32_grad/softmax_grad.h"
+#include "nnacl/activation_parameter.h"
+#include "nnacl/fp32_grad/softmax_crossentropy_parameter.h"
 #include "nnacl/fp32_grad/optimizer.h"
-#include "nnacl/fp32_grad/batch_norm.h"
+#include "nnacl/fp32_grad/batch_norm_parameter.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
-#include "nnacl/fp32_grad/resize_grad.h"
+#include "nnacl/fp32_grad/resize_grad_parameter.h"
 
 using mindspore::lite::Registry;
 
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr int kInputIndexOne = 1;
 constexpr int kInputIndexTwo = 2;
 constexpr int kInputIndexThree = 3;
 }  // namespace
@@ -282,8 +283,8 @@ OpParameter *PopulateConvolutionGradFilterParameter(const void *prim) {
 
   param->kernel_h_ = value->kernel_size()->Get(0);
   param->kernel_w_ = value->kernel_size()->Get(1);
-  param->stride_h_ = value->stride()->Get((value->stride()->size()) - 2);
-  param->stride_w_ = value->stride()->Get((value->stride()->size()) - 1);
+  param->stride_h_ = value->stride()->Get((value->stride()->size()) - kInputIndexTwo);
+  param->stride_w_ = value->stride()->Get((value->stride()->size()) - kInputIndexOne);
   param->dilation_h_ = value->dilation()->Get(0);
   param->dilation_w_ = value->dilation()->Get(1);
   param->pad_u_ = value->pad_list()->Get(0);
@@ -331,8 +332,8 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
 
   param->kernel_h_ = value->kernel_size()->Get(0);
   param->kernel_w_ = value->kernel_size()->Get(1);
-  param->stride_h_ = value->stride()->Get((value->stride()->size()) - 2);
-  param->stride_w_ = value->stride()->Get((value->stride()->size()) - 1);
+  param->stride_h_ = value->stride()->Get((value->stride()->size()) - kInputIndexTwo);
+  param->stride_w_ = value->stride()->Get((value->stride()->size()) - kInputIndexOne);
   param->dilation_h_ = value->dilation()->Get(0);
   param->dilation_w_ = value->dilation()->Get(1);
   param->pad_u_ = value->pad_list()->Get(0);

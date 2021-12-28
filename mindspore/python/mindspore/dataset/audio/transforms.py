@@ -23,15 +23,14 @@ import numpy as np
 
 import mindspore._c_dataengine as cde
 from ..transforms.c_transforms import TensorOperation
-from .utils import BorderType, FadeShape, GainType, Interpolation, Modulation, ScaleType, WindowType
+from .utils import BorderType, DensityFunction, FadeShape, GainType, Interpolation, Modulation, ScaleType, WindowType
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
     check_bandreject_biquad, check_bass_biquad, check_biquad, check_complex_norm, check_compute_deltas, \
     check_contrast, check_db_to_amplitude, check_dc_shift, check_deemph_biquad, check_detect_pitch_frequency, \
-    check_equalizer_biquad, check_fade, check_flanger, check_gain, check_highpass_biquad, check_lfilter, \
-    check_lowpass_biquad, check_magphase, check_masking, check_mu_law_coding, check_overdrive, check_phaser, \
-    check_riaa_biquad, check_sliding_window_cmn, check_spectrogram, check_time_stretch, check_treble_biquad, \
-    check_vol
-
+    check_dither, check_equalizer_biquad, check_fade, check_flanger, check_gain, check_highpass_biquad, \
+    check_lfilter, check_lowpass_biquad, check_magphase, check_masking, check_mu_law_coding, check_overdrive, \
+    check_phaser, check_riaa_biquad, check_sliding_window_cmn, check_spectral_centroid, check_spectrogram, \
+    check_time_stretch, check_treble_biquad, check_vol
 
 
 class AudioTensorOperation(TensorOperation):
@@ -88,12 +87,13 @@ class AmplitudeToDB(AudioTensorOperation):
     Args:
         stype (ScaleType, optional): Scale of the input tensor (default=ScaleType.POWER).
             It can be one of ScaleType.MAGNITUDE or ScaleType.POWER.
-        ref_value (float, optional): Param for generate db_multiplier.
-        amin (float, optional): Lower bound to clamp the input waveform. It must be greater than zero.
+        ref_value (float, optional): Param for generate db_multiplier (default=1.0).
+        amin (float, optional): Lower bound to clamp the input waveform. It must be greater than zero (default=1e-10).
         top_db (float, optional): Minimum cut-off decibels. The range of values is non-negative.
             Commonly set at 80 (default=80.0).
     Examples:
         >>> import numpy as np
+        >>> from mindspore.dataset.audio import ScaleType
         >>>
         >>> waveform = np.random.random([1, 400//2+1, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
@@ -336,6 +336,7 @@ class ComputeDeltas(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> from mindspore.dataset.audio import BorderType
         >>>
         >>> waveform = np.random.random([1, 400//2+1, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
@@ -495,6 +496,43 @@ class DetectPitchFrequency(AudioTensorOperation):
                                                  self.win_length, self.freq_low, self.freq_high)
 
 
+DE_C_DENSITYFUNCTION_TYPE = {DensityFunction.TPDF: cde.DensityFunction.DE_DENSITYFUNCTION_TPDF,
+                             DensityFunction.RPDF: cde.DensityFunction.DE_DENSITYFUNCTION_RPDF,
+                             DensityFunction.GPDF: cde.DensityFunction.DE_DENSITYFUNCTION_GPDF}
+
+
+class Dither(AudioTensorOperation):
+    """
+    Dither increases the perceived dynamic range of audio stored at a
+    particular bit-depth by eliminating nonlinear truncation distortion.
+
+    Args:
+        density_function (DensityFunction, optional): The density function of a continuous
+            random variable. Can be one of DensityFunction.TPDF (Triangular Probability Density Function),
+            DensityFunction.RPDF (Rectangular Probability Density Function) or
+            DensityFunction.GPDF (Gaussian Probability Density Function)
+            (default=DensityFunction.TPDF).
+        noise_shaping (bool, optional): A filtering process that shapes the spectral
+            energy of quantisation error (default=False).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.array([[1, 2, 3], [4, 5, 6]])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Dither()]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_dither
+    def __init__(self, density_function=DensityFunction.TPDF, noise_shaping=False):
+        self.density_function = density_function
+        self.noise_shaping = noise_shaping
+
+    def parse(self):
+        return cde.DitherOperation(DE_C_DENSITYFUNCTION_TYPE[self.density_function], self.noise_shaping)
+
+
 class EqualizerBiquad(AudioTensorOperation):
     """
     Design biquad equalizer filter and perform filtering. Similar to SoX implementation.
@@ -557,12 +595,13 @@ class Fade(AudioTensorOperation):
         RuntimeError: If fade_out_len exceeds waveform length.
 
     Examples:
-          >>> import numpy as np
-          >>>
-          >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])
-          >>> dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-          >>> transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]
-          >>> dataset = dataset.map(operations=transforms, input_columns=["audio"])
+        >>> import numpy as np
+        >>> from mindspore.dataset.audio import FadeShape
+        >>>
+        >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])
+        >>> dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]
+        >>> dataset = dataset.map(operations=transforms, input_columns=["audio"])
     """
 
     @check_fade
@@ -833,7 +872,7 @@ class MuLawEncoding(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.random([0.1, 0.3, 0.4])
+        >>> waveform = np.random.random([1, 3, 4])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MuLawEncoding()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
@@ -980,6 +1019,43 @@ DE_C_WINDOW_TYPE = {WindowType.BARTLETT: cde.WindowType.DE_BARTLETT,
                     WindowType.KAISER: cde.WindowType.DE_KAISER}
 
 
+class SpectralCentroid(TensorOperation):
+    """
+    Create a spectral centroid from an audio signal.
+
+    Args:
+        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).
+        n_fft (int, optional): Size of FFT, creates n_fft // 2 + 1 bins (default=400).
+        win_length (int, optional): Window size (default=None, will use n_fft).
+        hop_length (int, optional): Length of hop between STFT windows (default=None, will use win_length // 2).
+        pad (int, optional): Two sided padding of signal (default=0).
+        window (WindowType, optional): Window function that is applied/multiplied to each frame/window,
+            which can be WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN
+            or WindowType.KAISER (default=WindowType.HANN).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([5, 10, 20])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.SpectralCentroid(44100)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_spectral_centroid
+    def __init__(self, sample_rate, n_fft=400, win_length=None, hop_length=None, pad=0, window=WindowType.HANN):
+        self.sample_rate = sample_rate
+        self.pad = pad
+        self.window = window
+        self.n_fft = n_fft
+        self.win_length = win_length if win_length else n_fft
+        self.hop_length = hop_length if hop_length else self.win_length // 2
+
+    def parse(self):
+        return cde.SpectralCentroidOperation(self.sample_rate, self.n_fft, self.win_length, self.hop_length,
+                                             self.pad, DE_C_WINDOW_TYPE[self.window])
+
+
 class Spectrogram(TensorOperation):
     """
     Create a spectrogram from an audio signal.
@@ -1002,6 +1078,8 @@ class Spectrogram(TensorOperation):
         onesided (bool, optional): Controls whether to return half of results to avoid redundancy (default=True).
 
     Examples:
+        >>> import numpy as np
+        >>>
         >>> waveform = np.random.random([5, 10, 20])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Spectrogram()]
@@ -1141,6 +1219,7 @@ class Vol(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> from mindspore.dataset.audio import GainType
         >>>
         >>> waveform = np.random.random([20, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])

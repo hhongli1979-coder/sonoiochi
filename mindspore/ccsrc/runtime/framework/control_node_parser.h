@@ -114,6 +114,8 @@ class ControlNodeParser {
   bool IsInited() { return is_inited_; }
   // Check whether there is a call node in the front input nodes of the kernel graph.
   bool IsCallInputKernelGraph(KernelGraph *const graph);
+  // Check whether there is a call node in the front input nodes of the kernel graph group.
+  bool IsCallInputKernelGraphGroup(const std::string &group_name);
   // Check whether the data arrow of the kernel actor needs to be connected to the control actor.
   // There are two situations:
   // 1. In control flow, the parameter input needs to be connected to the entrance actor of the funcgraph.
@@ -121,6 +123,8 @@ class ControlNodeParser {
   bool IsControlFlowDataArrow(const KernelGraphPtr &graph, const AnfNodePtr &node);
   bool IsRootGraphParameter(const AnfNodePtr &node);
   bool IsRecursionCallNode(const AnfNodePtr &node);
+  // If there is a recursive call node in the input of the kernel graph, the graph is recursive.
+  bool IsRecursionKernelGraph(const KernelGraphPtr &graph);
   bool IsSameKernelGraphGroup(const AnfNodePtr &node, const KernelGraphPtr &graph);
 
   const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
@@ -198,7 +202,7 @@ class ControlNodeParser {
   // Get the relationship between the front and backend of the executable kernel in all kernel graphs.
   void FetchFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
-  void FetchFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs);
+  void ParseFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs);
   // nodes and call nodes of the root funcgraph.
   void ParseControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
   // Get all the front weight parameters related to the weight in the host parameter.
