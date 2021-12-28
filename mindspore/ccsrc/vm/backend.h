@@ -134,7 +134,7 @@ class MindRTBackend : public Backend {
   bool CompileGraph(const FuncGraphPtr &func_graph);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
-  void CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target);
+  void CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target, bool is_bprop);
 
   // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
   void CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
@@ -178,6 +178,8 @@ class MindRTBackend : public Backend {
   // propagation, then compile and run single op graph.
   void RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                           const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
+
+  void InsertEventForGraphPynativeMixExecution(const std::vector<KernelGraphPtr> &graphs) const;
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to

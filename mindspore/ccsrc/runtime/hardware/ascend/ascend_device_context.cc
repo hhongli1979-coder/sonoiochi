@@ -895,6 +895,18 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   return kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(atomic_node));
 }
 
+void AscendDeviceContext::InsertEventForMultiStreamGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(DEBUG) << "Insert event between PyNative and Graph";
+  auto model_stream = runtime_instance_->GetModelStream(graph->graph_id());
+  auto device_event = runtime_instance_->CreateDeviceEvent();
+  device_event->set_wait_stream(model_stream);
+  device_event->set_record_stream(compute_stream_);
+  device_event->RecordEvent();
+  device_event->WaitEvent();
+  graph_event_[graph->graph_id()] = device_event;
+}
+
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);
 }  // namespace ascend
 }  // namespace device
