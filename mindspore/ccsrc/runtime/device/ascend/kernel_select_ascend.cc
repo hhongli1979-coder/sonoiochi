@@ -24,6 +24,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "backend/kernel_compiler/aicpu/aicpu_attr_to_input_registry.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/kernel_compiler/kernel_query.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
@@ -833,8 +834,8 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
     if (kernel::GetAicpuOpAttrToInputInfo(kernel_node, &attr_to_input_infos) && !AnfAlgo::IsDynamicShape(kernel_node)) {
       ConvertAttrToInput(kernel_node, &attr_to_input_infos);
     }
-    kernel::AICPUQuery(kernel_node, aicpu_kernel_info_list);
-    auto select_status = SetMatchedKernelInfo(kernel_node, *aicpu_kernel_info_list);
+    kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
+    auto select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     AnfAlgo::SetNodeAttr(kAttrIsAICPUKernel, MakeValue(true), kernel_node);
   }
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists

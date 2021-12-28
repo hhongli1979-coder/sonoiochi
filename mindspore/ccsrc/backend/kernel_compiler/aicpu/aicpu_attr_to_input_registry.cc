@@ -1,5 +1,5 @@
 /**
-* Copyright 2020 Huawei Technologies Co., Ltd
+* Copyright 2021 Huawei Technologies Co., Ltd
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -15,15 +15,14 @@
 */
 
 #include "aicpu_attr_to_input_registry.h"
+
 #include "base/core_ops.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace kernel {
-
-std::map<string, std::vector<std::pair<string, size_t>> AicpuAttrToInputMap = {
-   {
-     prim::kPrimConcat->name(), {{"axis", 0}}
-   }
+std::map<string, std::vector<std::pair<string, size_t>>> AicpuAttrToInputMap = {
+   {prim::kPrimConcat->name(), {{"axis", 0}}}
 };
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
