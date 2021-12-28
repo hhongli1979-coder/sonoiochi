@@ -20,7 +20,6 @@
 #include "base/core_ops.h"
 #include "utils/trace_base.h"
 #include "utils/utils.h"
-#include "utils/dynamic_shape_utils.h"
 
 namespace mindspore {
 namespace {
@@ -268,8 +267,6 @@ std::pair<AnfNodePtr, size_t> AnfUtils::VisitKernel(const AnfNodePtr &anf_node, 
   if (anf_node->isa<ValueNode>()) {
     return std::make_pair(anf_node, 0);
   } else if (anf_node->isa<Parameter>()) {
-    return std::make_pair(anf_node, 0);
-  } else if (IsCustomActorNode(anf_node)) {
     return std::make_pair(anf_node, 0);
   } else if (anf_node->isa<CNode>()) {
     auto cnode = anf_node->cast<CNodePtr>();
