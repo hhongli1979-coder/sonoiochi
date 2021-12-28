@@ -128,6 +128,34 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
   explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
 
+  AnfNode(const AnfNode &other)
+      : Base(other),
+        func_graph_(other.func_graph_),
+        abstract_(other.abstract_),
+        intermediate_abstract_(other.intermediate_abstract_),
+        debug_info_(other.debug_info_),
+        fullname_with_scope_(other.fullname_with_scope_),
+        scope_(other.scope_),
+        kernel_info_(other.kernel_info_),
+        user_data_(other.user_data_),
+        interpret_(other.interpret_),
+        interpreted_node_(other.interpreted_node_) {}
+
+  AnfNode &operator=(const AnfNode &other) {
+    this->Base::operator=(other);
+    func_graph_ = other.func_graph_;
+    abstract_ = other.abstract_;
+    intermediate_abstract_ = other.intermediate_abstract_;
+    debug_info_ = other.debug_info_;
+    fullname_with_scope_ = other.fullname_with_scope_;
+    scope_ = other.scope_;
+    kernel_info_ = other.kernel_info_;
+    user_data_ = other.user_data_;
+    interpret_ = other.interpret_;
+    interpreted_node_ = other.interpreted_node_;
+    return *this;
+  }
+
   /// \brief Destructor.
   ~AnfNode() override = default;
   MS_DECLARE_PARENT(AnfNode, Base);
@@ -178,12 +206,18 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the inferred abstract value of this AnfNode.
   ///
   /// \return The inferred abstract value.
-  const AbstractBasePtr &abstract() const { return abstract_; }
+  const AbstractBasePtr &abstract() {
+    std::lock_guard<std::mutex> lock(abstract_mutex_);
+    return abstract_;
+  }
 
   /// \brief Set the abstract value of this AnfNode.
   ///
   /// \param[in] abs New abstract value.
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+  void set_abstract(const AbstractBasePtr &abs) {
+    std::lock_guard<std::mutex> lock(abstract_mutex_);
+    abstract_ = abs;
+  }
 
   /// \brief Obtain the intermediate abstract value of this AnfNode.
   ///
@@ -385,6 +419,7 @@ class MS_CORE_API AnfNode : public Base {
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
   FuncGraphWeakPtr func_graph_;
+  std::mutex abstract_mutex_;
   AbstractBasePtr abstract_;
   AbstractBasePtr intermediate_abstract_;
   NodeDebugInfoPtr debug_info_;
@@ -412,7 +447,7 @@ class MS_CORE_API AnfNode : public Base {
 // stop_gradient_: a flag used to stop gradient.
 // Using stop_gradient() to get this flag, mainly used in ad.
 // Using set_stop_gradient() to set this flag.
-class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
+class MS_CORE_API CNode : public AnfNode, public EffectInfoHolder {
  public:
   /// \brief Constructor.
   ///
@@ -733,6 +768,10 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   NodeDebugInfoSet fused_debug_infos_;
   ssize_t input_tensor_num_ = -1;
 };
+
+template <class T>
+class OpContext;
+class DeviceTensor;
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.
 class MS_CORE_API ANode : public AnfNode {
