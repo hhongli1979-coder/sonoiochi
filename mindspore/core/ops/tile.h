@@ -27,9 +27,9 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTile = prim::kTile;
+constexpr auto kNameTile = "Tile";
 /// \brief Replicates a tensor with given multiples times. Refer to Python API @ref mindspore.ops.Tile for more details.
-class MS_CORE_API Tile : public PrimitiveC {
+class Tile : public PrimitiveC {
  public:
   /// \brief Constructor.
   Tile() : PrimitiveC(kNameTile) { InitIOName({"x", "multiples"}, {"output"}); }
@@ -42,6 +42,7 @@ class MS_CORE_API Tile : public PrimitiveC {
 };
 AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
+using PrimTilePtr = std::shared_ptr<Tile>;
 }  // namespace ops
 }  // namespace mindspore
 
