@@ -29,7 +29,7 @@ namespace ops {
 constexpr auto kNameMaxPoolGradV1 = "MaxPoolGradV1";
 class MS_CORE_API MaxPoolGradV1 : public PrimitiveC {
  public:
-  MaxPoolGradV1() : PrimitiveC(kNameMaxPoolGradV1) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
+  MaxPoolGradV1() : PrimitiveC(kNameMaxPoolGradV1) { InitIOName({"orig_input", "orig_output", "grad"}, {"output"}); }
   ~MaxPoolGradV1() = default;
   MS_DECLARE_PARENT(MaxPoolGradV1, PrimitiveC);
 };

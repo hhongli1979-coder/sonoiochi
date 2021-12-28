@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -113,8 +113,7 @@ TypePtr MaxPoolV1InferType(const PrimitivePtr &prim, const std::vector<AbstractB
   const std::set<TypePtr> maxpoolv1_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,  kUInt8,
                                                    kUInt16, kFloat16, kFloat32, kFloat64};
   auto input_type = input_args[0]->BuildType();
-  auto inferred_type =
-    CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, maxpoolv1_valid_types, name);
+  auto inferred_type = CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, maxpoolv1_valid_types, name);
   return inferred_type;
 }
 }  // namespace
