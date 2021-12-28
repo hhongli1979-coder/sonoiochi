@@ -16,17 +16,24 @@
 
 #include "backend/kernel_compiler/cpu/transpose_cpu_kernel.h"
 #include <vector>
+#include <complex>
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "common/thread_pool.h"
-#include "nnacl/fp32/transpose_fp32.h"
-#include "nnacl/int8/transpose_int8.h"
+#include "nnacl/errorcode.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kTransposeInputsNum = 1;
 constexpr size_t kTransposeOutputsNum = 1;
-
+constexpr int dim_2 = 2;
+constexpr int dim_3 = 3;
+constexpr int dim_4 = 4;
+constexpr int dim_5 = 5;
+constexpr int dim_6 = 6;
+constexpr int dim_7 = 7;
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 // kMaxTransposeSerialSize = 64 * 3 * 512 * 512
 constexpr size_t kMaxTransposeSerialSize = 50331648;
 }  // namespace
@@ -40,8 +47,8 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   axes_ = {tmp.begin(), tmp.end()};
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the max dimension of input is " << MAX_TRANSPOSE_DIM_SIZE
-                      << "D, but got " << axes_.size() << "D.";
+    MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_TRANSPOSE_DIM_SIZE << "D, but got "
+                      << axes_.size() << "D.";
   }
 
   for (size_t i = 0; i < axes_.size(); ++i) {
@@ -56,6 +63,7 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
     transpose_param_.strides_[i] = SizeToInt(input_shape_[i + 1]) * transpose_param_.strides_[i + 1];
     transpose_param_.out_strides_[i] = SizeToInt(output_shape_[i + 1]) * transpose_param_.out_strides_[i + 1];
   }
+  launch_map_[kNumberTypeBool] = &TransposeCPUFwdKernel::LaunchKernel<bool>;
   launch_map_[kNumberTypeInt8] = &TransposeCPUFwdKernel::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TransposeCPUFwdKernel::LaunchKernel<int16_t>;
   launch_map_[kNumberTypeInt32] = &TransposeCPUFwdKernel::LaunchKernel<int>;
@@ -64,16 +72,16 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   launch_map_[kNumberTypeUInt16] = &TransposeCPUFwdKernel::LaunchKernel<uint16_t>;
   launch_map_[kNumberTypeUInt32] = &TransposeCPUFwdKernel::LaunchKernel<uint32_t>;
   launch_map_[kNumberTypeUInt64] = &TransposeCPUFwdKernel::LaunchKernel<uint64_t>;
+  launch_map_[kNumberTypeFloat16] = &TransposeCPUFwdKernel::LaunchKernel<float16>;
   launch_map_[kNumberTypeFloat32] = &TransposeCPUFwdKernel::LaunchKernel<float>;
   launch_map_[kNumberTypeFloat64] = &TransposeCPUFwdKernel::LaunchKernel<double>;
-  launch_map_[kNumberTypeBool] = &TransposeCPUFwdKernel::LaunchKernel<bool>;
-
+  launch_map_[kNumberTypeComplex64] = &TransposeCPUFwdKernel::LaunchKernel<complex64>;
+  launch_map_[kNumberTypeComplex128] = &TransposeCPUFwdKernel::LaunchKernel<complex128>;
   auto iter = launch_map_.find(dtype_);
   if (iter != launch_map_.end()) {
     launch_func_ = iter->second;
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
-                      << TypeIdToType(dtype_)->ToString();
+    MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
   }
 }
 
@@ -95,76 +103,317 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
     output_shape[i] = SizeToInt(output_shape_[i]);
   }
   size_t data_count = (inputs[0]->size) / sizeof(T);
-  if (axes_.size() > DIMENSION_6D || data_count >= kMaxTransposeSerialSize) {
-    ParallelRun(input_addr, output_addr, output_shape, data_count);
+  if (axes_.size() > dim_7 || data_count >= kMaxTransposeSerialSize) {
+    ParallelRun(input_addr, output_addr, output_shape, data_count, &transpose_param_);
     return;
   }
-  int res = static_cast<int>(NNACL_OK);
-  if constexpr (std::is_same_v<T, int8_t>) {
-    res = DoTransposeInt8(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, int16_t>) {
-    res = DoTransposeInt16(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, int32_t>) {
-    res = DoTransposeInt32(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, int64_t>) {
-    res = DoTransposeInt64(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, uint8_t>) {
-    res = DoTransposeUInt8(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, uint16_t>) {
-    res = DoTransposeUInt16(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, uint32_t>) {
-    res = DoTransposeUInt32(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, uint64_t>) {
-    res = DoTransposeUInt64(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, float>) {
-    res = DoTransposeFp32(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, double>) {
-    res = DoTransposeFloat64(input_addr, output_addr, output_shape, &transpose_param_);
-  } else if constexpr (std::is_same_v<T, bool>) {
-    res = DoTransposeBool(input_addr, output_addr, output_shape, &transpose_param_);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
-                      << typeid(T).name();
-  }
+  int res{static_cast<int>(NNACL_OK)};
+  res = DoTranspose(input_addr, output_addr, output_shape, &transpose_param_);
   if (res != static_cast<int>(NNACL_OK)) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', run failed, error no: " << res;
+    MS_LOG(EXCEPTION) << "Transpose run failed.";
   }
 }
-
 template <typename T>
-void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count) {
-  std::function<void(const T *, T *, const int *, TransposeParameter *, int, int)> TransposeDims;
-  if constexpr (std::is_same_v<T, int8_t>) {
-    TransposeDims = &TransposeDimsInt8;
-  } else if constexpr (std::is_same_v<T, int16_t>) {
-    TransposeDims = &TransposeDimsInt16;
-  } else if constexpr (std::is_same_v<T, int32_t>) {
-    TransposeDims = &TransposeDimsInt32;
-  } else if constexpr (std::is_same_v<T, int64_t>) {
-    TransposeDims = &TransposeDimsInt64;
-  } else if constexpr (std::is_same_v<T, uint8_t>) {
-    TransposeDims = &TransposeDimsUInt8;
-  } else if constexpr (std::is_same_v<T, uint16_t>) {
-    TransposeDims = &TransposeDimsUInt16;
-  } else if constexpr (std::is_same_v<T, uint32_t>) {
-    TransposeDims = &TransposeDimsUInt32;
-  } else if constexpr (std::is_same_v<T, uint64_t>) {
-    TransposeDims = &TransposeDimsUInt64;
-  } else if constexpr (std::is_same_v<T, float>) {
-    TransposeDims = &TransposeDimsFp32;
-  } else if constexpr (std::is_same_v<T, double>) {
-    TransposeDims = &TransposeDimsFloat64;
-  } else if constexpr (std::is_same_v<T, bool>) {
-    TransposeDims = &TransposeDimsBool;
-  }
-  auto thread_pool = GetActorMgrInnerThreadPool();
-  size_t thread_num = thread_pool->GetKernelThreadNum();
-  auto task = [this, &TransposeDims, input_addr, output_addr, output_shape, thread_num](size_t start, size_t end) {
-    for (size_t idx = start; idx < end; idx++) {
-      TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, SizeToInt(idx), SizeToInt(thread_num));
+int TransposeCPUFwdKernel::DoTranspose(const T *in_data, T *out_data, const int *output_shape,
+                                       const TransposeParameter *transpose_param) {
+  NNACL_CHECK_NULL_RETURN_ERR(in_data);
+  NNACL_CHECK_NULL_RETURN_ERR(out_data);
+  NNACL_CHECK_NULL_RETURN_ERR(output_shape);
+  NNACL_CHECK_NULL_RETURN_ERR(transpose_param);
+  const int *perm = transpose_param->perm_;
+  const int *strides = transpose_param->strides_;
+  const int *out_strides = transpose_param->out_strides_;
+  int data_size = transpose_param->data_num_ * sizeof(T);
+  int num_axes = transpose_param->num_axes_;
+  bool needTranspose = false;
+  for (int i = 1; i < num_axes; ++i) {
+    if (perm[i] - perm[i - 1] != 1) {
+      needTranspose = true;
+      break;
     }
-  };
-  ParallelLaunchAutoSearch(task, thread_num, this, &parallel_search_info_);
+  }
+  if (!needTranspose) {
+    (void)memcpy(out_data, in_data, data_size);
+    return NNACL_OK;
+  }
+  for (int i = 0; i < num_axes; ++i) {
+    if (perm[i] < 0) {
+      return NNACL_PARAM_INVALID;
+    }
+  }
+  if (num_axes == dim_2) {
+    TransposeDim2(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else if (num_axes == dim_3) {
+    TransposeDim3(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else if (num_axes == dim_4) {
+    TransposeDim4(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else if (num_axes == dim_5) {
+    TransposeDim5(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else if (num_axes == dim_6) {
+    TransposeDim6(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else if (num_axes == dim_7) {
+    TransposeDim7(in_data, out_data, strides, out_strides, perm, output_shape);
+  } else {
+    return NNACL_ERR;
+  }
+  return NNACL_OK;
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim2(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * output1;
+    int stride0_i = i * 1 * stride0;
+    for (int j = 0; j < output1; ++j) {
+      out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim3(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int stride2 = strides[perm[2]];
+  const int out_stride0 = out_strides[0];
+  const int out_stride1 = out_strides[1];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  const int output2 = output_shape[2];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
+    for (int j = 0; j < output1; ++j) {
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
+      for (int k = 0; k < output2; ++k) {
+        out_data[out_stride0_i + out_stride1_j + k] = in_data[stride0_i + stride1_j + k * stride2];
+      }
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim4(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int stride2 = strides[perm[2]];
+  const int stride3 = strides[perm[3]];
+  const int out_stride0 = out_strides[0];
+  const int out_stride1 = out_strides[1];
+  const int out_stride2 = out_strides[2];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  const int output2 = output_shape[2];
+  const int output3 = output_shape[3];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
+    for (int j = 0; j < output1; ++j) {
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
+      for (int k = 0; k < output2; ++k) {
+        int out_stride2_k = k * out_stride2;
+        int stride2_k = k * stride2;
+        for (int m = 0; m < output3; ++m) {
+          out_data[out_stride0_i + out_stride1_j + out_stride2_k + m] =
+            in_data[stride0_i + stride1_j + stride2_k + m * stride3];
+        }
+      }
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int stride2 = strides[perm[2]];
+  const int stride3 = strides[perm[3]];
+  const int stride4 = strides[perm[4]];
+  const int out_stride0 = out_strides[0];
+  const int out_stride1 = out_strides[1];
+  const int out_stride2 = out_strides[2];
+  const int out_stride3 = out_strides[3];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  const int output2 = output_shape[2];
+  const int output3 = output_shape[3];
+  const int output4 = output_shape[4];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
+    for (int j = 0; j < output1; ++j) {
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
+      for (int k = 0; k < output2; ++k) {
+        int out_stride2_k = k * out_stride2;
+        int stride2_k = k * stride2;
+        for (int m = 0; m < output3; ++m) {
+          int out_stride3_m = m * out_stride3;
+          int stride3_m = m * stride3;
+          for (int n = 0; n < output4; ++n) {
+            out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + n] =
+              in_data[stride0_i + stride1_j + stride2_k + stride3_m + n * stride4];
+          }
+        }
+      }
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int stride2 = strides[perm[2]];
+  const int stride3 = strides[perm[3]];
+  const int stride4 = strides[perm[4]];
+  const int stride5 = strides[perm[5]];
+  const int out_stride0 = out_strides[0];
+  const int out_stride1 = out_strides[1];
+  const int out_stride2 = out_strides[2];
+  const int out_stride3 = out_strides[3];
+  const int out_stride4 = out_strides[4];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  const int output2 = output_shape[2];
+  const int output3 = output_shape[3];
+  const int output4 = output_shape[4];
+  const int output5 = output_shape[5];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
+    for (int j = 0; j < output1; ++j) {
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
+      for (int k = 0; k < output2; ++k) {
+        int out_stride2_k = k * out_stride2;
+        int stride2_k = k * stride2;
+        for (int m = 0; m < output3; ++m) {
+          int out_stride3_m = m * out_stride3;
+          int stride3_m = m * stride3;
+          for (int n = 0; n < output4; ++n) {
+            int out_stride4_n = n * out_stride4;
+            int stride4_n = n * stride4;
+            for (int g = 0; g < output5; ++g) {
+              out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + g] =
+                in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + g * stride5];
+            }
+          }
+        }
+      }
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides,
+                                          const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int stride2 = strides[perm[2]];
+  const int stride3 = strides[perm[3]];
+  const int stride4 = strides[perm[4]];
+  const int stride5 = strides[perm[5]];
+  const int stride6 = strides[perm[6]];
+  const int out_stride0 = out_strides[0];
+  const int out_stride1 = out_strides[1];
+  const int out_stride2 = out_strides[2];
+  const int out_stride3 = out_strides[3];
+  const int out_stride4 = out_strides[4];
+  const int out_stride5 = out_strides[5];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  const int output2 = output_shape[2];
+  const int output3 = output_shape[3];
+  const int output4 = output_shape[4];
+  const int output5 = output_shape[5];
+  const int output6 = output_shape[6];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
+    for (int j = 0; j < output1; ++j) {
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
+      for (int k = 0; k < output2; ++k) {
+        int out_stride2_k = k * out_stride2;
+        int stride2_k = k * stride2;
+        for (int m = 0; m < output3; ++m) {
+          int out_stride3_m = m * out_stride3;
+          int stride3_m = m * stride3;
+          for (int n = 0; n < output4; ++n) {
+            int out_stride4_n = n * out_stride4;
+            int stride4_n = n * stride4;
+            for (int g = 0; g < output5; ++g) {
+              int out_stride5_g = g * out_stride5;
+              int stride5_g = g * stride5;
+              for (int s = 0; s < output6; ++s) {
+                out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + out_stride5_g +
+                         s] =
+                  in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + stride5_g + s * stride6];
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+template <typename T>
+void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count,
+                                        const TransposeParameter *transpose_param) {
+  auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+  const float block_size = 128.0;
+  const size_t thread_num =
+    count < block_size * max_thread_num ? FloatToSize(std::ceil(count / block_size)) : max_thread_num;
+  std::vector<common::Task> tasks;
+  for (int task_id = 0; task_id < SizeToInt(thread_num); ++task_id) {
+    auto task = [this, &input_addr, &output_addr, &output_shape, &transpose_param, task_id, thread_num]() {
+      TransposeDims(input_addr, output_addr, output_shape, transpose_param, task_id, SizeToInt(thread_num));
+      return common::SUCCESS;
+    };
+    (void)tasks.emplace_back(task);
+  }
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+}
+template <typename T>
+void TransposeCPUFwdKernel::TransposeDims(const T *in_data, T *out_data, const int *output_shape,
+                                          const TransposeParameter *transpose_param, int task_id, int thread_num) {
+  NNACL_CHECK_NULL_RETURN_VOID(in_data);
+  NNACL_CHECK_NULL_RETURN_VOID(out_data);
+  NNACL_CHECK_NULL_RETURN_VOID(output_shape);
+  NNACL_CHECK_NULL_RETURN_VOID(transpose_param);
+  NNACL_CHECK_ZERO_RETURN(thread_num);
+  const int *perm = transpose_param->perm_;
+  const int *strides = transpose_param->strides_;
+  const int *out_strides = transpose_param->out_strides_;
+  int num_axes = transpose_param->num_axes_;
+  size_t data_size = (*out_strides) * output_shape[0];
+  size_t offset_size = UP_DIV(data_size, thread_num);
+  size_t task_offset = offset_size * task_id;
+  int count = data_size - task_offset;
+  if (count <= 0) {
+    return;
+  }
+  count = MSMIN(offset_size, (unsigned int)count);
+  for (int idx = task_offset; (unsigned int)idx < task_offset + count; ++idx) {
+    int pos = idx;
+    int output_idx = 0;
+    int input_idx = 0;
+    for (int i = 0; i < num_axes; ++i) {
+      NNACL_CHECK_ZERO_RETURN(*(out_strides + i));
+      int position = pos / *(out_strides + i);
+      int out_stride = i < num_axes - 1 ? out_strides[i] : 1;
+      output_idx += (position * out_stride);
+      input_idx += (position * strides[perm[i]]);
+      pos -= position * (*(out_strides + i));
+    }
+    out_data[output_idx] = in_data[input_idx];
+  }
 }
 }  // namespace kernel
 }  // namespace mindspore
