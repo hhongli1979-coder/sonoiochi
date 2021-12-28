@@ -63,8 +63,7 @@ TypePtr AvgPoolGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 
   CheckAndConvertUtils::CheckTensorTypeValid("orig_input_shape", orig_input_shape_type, orig_input_shape_valid_type,
                                              name);
-  auto inferred_type =
-    CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_type, input_grad_valid_type, name);
+  auto inferred_type = CheckAndConvertUtils::CheckTensorTypeValid("grad", input_grad_type, input_grad_valid_type, name);
   return inferred_type;
 }
 

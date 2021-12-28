@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,8 +32,8 @@ constexpr auto kNameAvgPool = "AvgPool";
 class MS_CORE_API AvgPool : public PrimitiveC {
  public:
   /// \brief Constructor.
-  AvgPool() : PrimitiveC(kNameAvgPool) { InitIOName({"x"}, {"output"}); }
-  explicit AvgPool(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
+  AvgPool() : PrimitiveC(kNameAvgPool) { InitIOName({"value"}, {"output"}); }
+  explicit AvgPool(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"value"}, {"output"}); }
   /// \brief Destructor.
   ~AvgPool() = default;
   MS_DECLARE_PARENT(AvgPool, PrimitiveC);

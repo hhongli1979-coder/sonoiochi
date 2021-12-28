@@ -164,7 +164,7 @@ TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   auto name = prim->name();
   const std::set<TypePtr> avgpool_valid_types = {kFloat16, kFloat32, kFloat64};
   auto input_type = input_args[kInputIndex0]->BuildType();
-  auto inferred_type = CheckAndConvertUtils::CheckTypeValid("input_x", input_type, avgpool_valid_types, name);
+  auto inferred_type = CheckAndConvertUtils::CheckTypeValid("value", input_type, avgpool_valid_types, name);
   return inferred_type;
 }
 }  // namespace
