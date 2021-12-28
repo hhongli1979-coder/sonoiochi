@@ -106,9 +106,10 @@ class LUGpuKernel : public GpuKernel {
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
     auto in_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     // 2. check input shape not null
-    bool is_null_input = CHECK_NULL_INPUT(in_shape);
-    if (is_null_input) {
-      MS_LOG(EXCEPTION) << "For 'PureCholeskyGpuKernel', input is null";
+    is_null_input_ = CHECK_SHAPE_NULL(in_shape, kernel_name_, "input");
+    if (is_null_input_) {
+      InitSizeLists();
+      return true;
     }
     // 3. calculate input size
     if (!InitInputSize(in_shape)) {

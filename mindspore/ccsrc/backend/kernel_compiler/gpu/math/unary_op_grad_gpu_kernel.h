@@ -155,7 +155,8 @@ class UnaryGradOpGpuKernel : public GpuKernel {
       dx_size_ *= dx_shape[i];
     }
     if (input_size_ != dx_size_) {
-      MS_LOG(WARNING) << "UnaryGradOpGpuKernel inputs should be same, but got " << input_size_ << " and " << dx_size_;
+      MS_LOG(WARNING) << "For '" << kernel_name << "', both inputs should be equal, but got " << input_size_
+                        << " and " << dx_size_;
       InitSizeLists();
       return true;
     }

@@ -77,9 +77,10 @@ class CholeskyGpuKernel : public GpuKernel {
 
     auto in_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex);
 
-    is_null_input_ = CHECK_NULL_INPUT(in_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(in_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(EXCEPTION) << "For 'CholeskyGpuKernel', input is null";
+      InitSizeLists();
+      return true;
     }
 
     if (split_dim_ == 0) {

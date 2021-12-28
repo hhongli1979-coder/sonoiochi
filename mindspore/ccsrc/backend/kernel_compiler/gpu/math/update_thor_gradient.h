@@ -147,10 +147,11 @@ class UpdateThorGradientGpuKernel : public GpuKernel {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
-    if (!SetProperty(kernel_node)) {
-      return false;
+    (void)SetProperty(kernel_node);
+    if (is_null_input_) {
+      InitSizeLists();
+      return true;
     }
-    InitSizeLists();
     return true;
   }
 
@@ -192,13 +193,9 @@ class UpdateThorGradientGpuKernel : public GpuKernel {
     auto matrix_a_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto gradient_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto matrix_g_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-    is_null_input_ =
-      CHECK_NULL_INPUT(matrix_a_shape) || CHECK_NULL_INPUT(gradient_shape) || CHECK_NULL_INPUT(matrix_g_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'UpdateThorGradientGpuKernel', input is null";
-      InitSizeLists();
-      return true;
-    }
+    is_null_input_ = CHECK_SHAPE_NULL(matrix_a_shape, kernel_name_, "matrix_a") ||
+                     CHECK_SHAPE_NULL(gradient_shape, kernel_name_, "gradient") ||
+                     CHECK_SHAPE_NULL(matrix_g_shape, kernel_name_, "matrix_g");
 
     split_dim = LongToSize(GetAttr<int64_t>(kernel_node, "split_dim"));
     if (split_dim == 0) {

@@ -103,10 +103,14 @@ class CholeskySolveGpuKernel : public GpuKernel {
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
     auto in_a_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kDim0);
     auto in_b_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kDim1);
-    if (CHECK_NULL_INPUT(in_a_shape) || CHECK_NULL_INPUT(in_b_shape)) {
-      MS_LOG(EXCEPTION) << "For 'CholeskySolveGpuKernel', input is null";
+    is_null_input_ =
+      CHECK_SHAPE_NULL(in_a_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(in_b_shape, kernel_name_, "input");
+    (void)InitDim(in_a_shape, in_b_shape);
+    if (is_null_input_) {
+      InitSizeLists();
+      return true;
     }
-    return InitDim(in_a_shape, in_b_shape);
+    return true;
   }
 
  protected:
