@@ -299,6 +299,30 @@ def get_bprop_asin(self):
     return bprop
 
 
+@bprop_getters.register(P.BesselY0)
+def get_bprop_bessel_y0(self):
+    """Generate bprop for BesselY0"""
+    bessel_y1 = P.BesselY1()
+
+    def bprop(x, out, dout):
+        dx = -dout * bessel_y1(x)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(P.BesselY1)
+def get_bprop_bessel_y1(self):
+    """Generate bprop for Bessely1"""
+    div = P.Div()
+    bessel_y0 = P.BesselY0()
+
+    def bprop(x, out, dout):
+        dout_dx = bessel_y0(x) - div(out, x)
+        dx = dout * dout_dx
+        return (dx,)
+    return bprop
+
+
 @bprop_getters.register(P.Trunc)
 def get_bprop_trunc(self):
     """Grad definition for `Trunc` operation."""
