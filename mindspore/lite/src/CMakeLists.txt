@@ -239,12 +239,15 @@ set(TRAIN_SRC
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
         )
 
+
+file(GLOB EXPRESSION_EXPORT 
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exports/*.cc
+)
+
+
 set(EXPRESSION_SRC 
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportAct.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportConv.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exportInput.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
@@ -252,6 +255,7 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
+    ${EXPRESSION_EXPORT}
   )
 
 set(LITE_SRC

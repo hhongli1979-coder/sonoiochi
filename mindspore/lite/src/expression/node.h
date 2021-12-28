@@ -72,8 +72,11 @@ class Node {
   }
   virtual Param *weight() { return nullptr; }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
-  EXPR *expr() { return &expr_[0]; }
+  EXPR *expr(int i) {return &expr_[i];}
+  EXPR *expr() { return expr(0); }
   std::vector<EXPR *> inputs() { return expr()[0].params(); }
+  size_t InputsNum() {return expr()[0].params().size();}
+  size_t OutputsNum() {return expr_.size();}
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
   Node *CreateWeights(int index, std::vector<int> dims, std::string name);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }

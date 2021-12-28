@@ -83,8 +83,15 @@ void EXPR::Delete(std::vector<EXPR *> vec) {
 #endif
 
 void EXPR::Clear() {
+  EXPR *item = this;
+  if (visited == false) return;
   visited = false;
-  for (auto &itr : params_) itr->Clear();
+  while (item->params_.size() == 1) {
+    item = item->params_.front();
+    if (item->visited == false) return;
+    item->visited = false;
+  }
+  for (auto &itr : item->params_) itr->Clear();
 }
 
 void EXPR::Clear(std::vector<EXPR *> vec) {

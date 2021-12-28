@@ -21,9 +21,12 @@
 
 namespace mindspore {
 namespace lite {
-class ExportInput : public Export {
+class ExportDense : public Export {
  public:
-  void MakeEntry(Net *net, EXPR *expr) override;
+  // void MakeEntry(ExportSession *session, Node *node) override;
+private:
+std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex) override;
 };
 }  // namespace lite
 }  // namespace mindspore

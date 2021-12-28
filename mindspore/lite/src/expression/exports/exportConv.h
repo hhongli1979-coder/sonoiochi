@@ -14,18 +14,21 @@
  * limitations under the License.
  */
 
-#include "src/expression/exportInput.h"
-#include "src/expression/ops.h"
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
+
+#include "src/expression/node.h"
+#include "src/expression/export.h"
 namespace mindspore {
 namespace lite {
+class ExportConv : public Export {
+ public:
+  // void MakeEntry(ExportSession *session, Node *node) override;
 
-void ExportInput::MakeEntry(Net *net, EXPR *expr) {
-  InputM *input = static_cast<InputM *>(expr->node());
-  auto id = net->session()->meta_graph()->allTensors.size();
-  auto in_tensor = CreateTensor(expr->name() + std::to_string(id + 1), mindspore::lite::NodeType_CNode,
-                                kNumberTypeFloat32, input->dims());
-  net->session()->UpdateOutput(expr);
-  net->session()->meta_graph()->allTensors.emplace_back(std::move(in_tensor));
-}
+ private:
+  std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex) override;
+};
 }  // namespace lite
 }  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_

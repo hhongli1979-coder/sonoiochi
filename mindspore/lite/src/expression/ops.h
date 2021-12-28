@@ -23,6 +23,14 @@
 
 namespace mindspore {
 namespace lite {
+class BatchNorm2dM : public Node {
+  public:
+  BatchNorm2dM(int outp);
+};
+
+
+
+
 class InputM : public Node {
  public:
   InputM(const std::vector<int> dims) : Node(), dims_(dims) { 
@@ -66,7 +74,7 @@ class ReduceM: public Node {
 class ActM : public Node {
  public:
   ActM(): ActM(schema::ActivationType_NO_ACTIVATION) {}
-  ActM(schema::ActivationType type) : type_(type) {set_primitive(schema::PrimitiveType_Activation);}
+  ActM(schema::ActivationType type);
   schema::ActivationType type_;
 };
 class DenseM : public Node {

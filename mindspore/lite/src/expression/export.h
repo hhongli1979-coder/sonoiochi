@@ -32,18 +32,18 @@ class ExportSession {
  public:
   ~ExportSession() { std::cout << "call destructor " << std::endl; }
   int Init(const std::string model_name, std::string version);
-  void UpdateOutput(EXPR *expr) { output_tensors_[expr].push_back(meta_graph_->allTensors.size()); }
-  int GetOutput(EXPR *expr, int num) { return output_tensors_[expr].at(num); }
+  void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
+  int GetOutput(EXPR *expr) { return output_tensors_[expr]; }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
 
  private:
   schema::MetaGraphT *meta_graph_;
-  std::map<EXPR *, std::vector<int>> output_tensors_;  // output tensors per EXPR
+  std::unordered_map<EXPR *, int> output_tensors_;  // output tensors per EXPR
 };
 
 class Export {
  public:
-  virtual void MakeEntry(Net *net, EXPR *expr) {}
+  virtual void MakeEntry(ExportSession *session, Node *node);
   static void ExportReg(schema::PrimitiveType type, Export *exp) { ExportReg_[type] = exp; }
   static Export *Get(schema::PrimitiveType type);
 
@@ -56,9 +56,7 @@ class Export {
   }
 
   virtual std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
-                                                                std::vector<uint32_t> outputIndex) {
-    return std::unique_ptr<mindspore::schema::CNodeT>();
-  }
+                                                                std::vector<uint32_t> outputIndex);
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
                                                            const std::vector<int32_t> dims,
                                                            std::vector<uint8_t> data = {});

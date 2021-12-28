@@ -75,7 +75,8 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
     auto exporter = Export::Get(node->primitive());
-    if (exporter != nullptr) exporter->MakeEntry(this, node->expr());
+    if (exporter != nullptr) exporter->MakeEntry(session_, node);
+    else MS_LOG(ERROR) << "No exporter found to " << schema::EnumNamePrimitiveType(node->primitive());
   }
   auto res = session_->meta_graph();
   delete session_;
@@ -128,6 +129,10 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone();
+        if (opt == nullptr) {
+          MS_LOG(ERROR) << optimizer->name() << " is not an optimizer";
+          return RET_ERROR;
+        }
         opt->set_name(name() + "/" + UniqueName(opt->name()));
         auto optout = (*opt)({inGrad, input});
         output_.push_back(optout[0]);
@@ -148,7 +153,8 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 
 std::unique_ptr<Net> Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
-  BuildGrad(optimizer);
+  auto x = (*net)(inputs);
+  net->BuildGrad(optimizer);
   return std::unique_ptr<Net>(net);
 }
 

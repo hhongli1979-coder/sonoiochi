@@ -22,13 +22,14 @@ namespace mindspore {
 namespace lite {
 
 class ExportAct : public Export {
- public:
-  void MakeEntry(Net *net, EXPR *expr) override;
-
  private:
   std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
                                                         std::vector<uint32_t> outputIndex) override;
 };
+
+
+
+
 
 }  // namespace lite
 }  // namespace mindspore

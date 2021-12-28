@@ -14,21 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
-
-#include "src/expression/net.h"
-#include "src/expression/export.h"
+#include "src/expression/exports/exportBatchNorm.h"
+#include "nnacl/batchnorm_parameter.h"
 namespace mindspore {
 namespace lite {
-class ExportConv : public Export {
- public:
-  void MakeEntry(Net *net, EXPR *expr) override;
 
- private:
-  std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
-                                                        std::vector<uint32_t> outputIndex) override;
-};
+std::unique_ptr<mindspore::schema::CNodeT> ExportBatchnorm::CreateNode(Node *node, std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex) {
+
+  auto bn_param = reinterpret_cast<const BatchNormParameter *>(node->OpParam());
+  auto bn_node = Export::CreateNode(node,inputIndex,outputIndex);
+  auto prim = new schema::BatchNormT;
+  prim->epsilon = bn_param->epsilon_;
+  bn_node->primitive->value.value = prim;
+  return bn_node;
+}
+
+static ExportRegister<ExportBatchnorm> reg(schema::PrimitiveType_BatchNorm);
+
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_

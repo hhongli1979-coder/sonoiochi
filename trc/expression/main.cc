@@ -64,8 +64,9 @@ int main(int argc, char *argv[]) {
   auto loss = NN::SoftmaxCrossEntropy();
   Net *mnv2 = MobileNetV2();
   auto x = (*mnv2)({input});
-  mnv2->PrintDot();
-  // mnv2->TrainNet(loss, optimizer, {input,label});
   // mnv2->PrintDot();
+  // auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
+  mnv2->PrintDot();
+  auto graph = mnv2->MakeMs();
 }
 #endif

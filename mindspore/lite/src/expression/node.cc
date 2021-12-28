@@ -37,7 +37,7 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
 
 Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
   auto weights = NN::Input(dims);
-  weights->set_name(this->name() + "/" + "weights");
+  weights->set_name(this->name() + "/" + name);
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
   weights->data()->SetSize(size);
   expr()->set_params(index, weights->expr());

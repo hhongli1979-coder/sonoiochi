@@ -23,10 +23,45 @@
 #include "nnacl/conv_parameter.h"
 #include "nnacl/matmul_parameter.h"
 #include "nnacl/reduce_parameter.h"
+#include "nnacl/batchnorm_parameter.h"
+#include "nnacl/fp32/activation_fp32.h"
 #include "src/common/log.h"
 
 namespace mindspore {
 namespace lite {
+
+ActM::ActM(schema::ActivationType type) {
+  auto op_param = malloc(sizeof(ActivationParameter));
+   if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate ActivationParameter";
+    return;
+  }
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_Activation);
+  ActivationParameter *act_param = reinterpret_cast<ActivationParameter *>(opParam_.get());
+  act_param->type_ = type;
+  act_param->alpha_ = 0.f;
+  act_param->min_val_ = 0.f;
+  act_param->max_val_ = 0.f;
+}
+
+BatchNorm2dM::BatchNorm2dM(int outp) {
+  auto op_param = malloc(sizeof(BatchNormParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
+    return;
+  }
+  set_name(UniqueName("BatchNorm2D"));
+  set_primitive(schema::PrimitiveType_BatchNorm);
+  auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
+  bn_param->channel_=outp;
+  bn_param->momentum_=0.9;
+  bn_param->epsilon_ = 1e-5f;
+  SetOpParam(op_param);
+}
+
+
+
 
 ConvM::ConvM(const ConvConfig &cfg) {
   auto op_param = malloc(sizeof(ConvParameter));
@@ -140,6 +175,7 @@ ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims) {
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
   SetOpParam(param);
+  set_primitive(schema::PrimitiveType_ReduceFusion);
 }
 
 
@@ -201,8 +237,7 @@ Node *Softmax() {
   return node;
 }
 Node *BatchNorm2D(int outp) {
-  auto node = new Node(Node::UniqueName("BatchNorm2D"));
-  node->set_primitive(schema::PrimitiveType_BatchNorm);
+  auto node = new BatchNorm2dM(outp);
   return node;
 }
 
