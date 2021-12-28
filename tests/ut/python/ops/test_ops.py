@@ -1897,6 +1897,15 @@ test_case_nn_ops = [
         'desc_inputs': [[3, 4, 6, 6], [3, 4, 3, 3], [3, 4, 3, 3]],
         'desc_bprop': [[3, 4, 6, 6]],
         'skip': ['backward']}),
+    ('MaxPoolV1', {
+        'block': P.MaxPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPoolGradV1', {
+        'block': G.MaxPoolGradV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[3, 4, 6, 6], [3, 4, 3, 3], [3, 4, 3, 3]],
+        'desc_bprop': [[3, 4, 6, 6]],
+        'skip': ['backward']}),
     ('MaxPool3D', {
         'block': P.MaxPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28, 28]],
