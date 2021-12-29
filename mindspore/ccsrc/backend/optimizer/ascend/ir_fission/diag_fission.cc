@@ -16,6 +16,7 @@
 #include "backend/optimizer/ascend/ir_fission/diag_fission.h"
 #include <algorithm>
 #include <memory>
+#include <complex>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/optimizer/common/helper.h"
@@ -57,8 +58,7 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   } else if (type == kNumberTypeInt64){
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, assist_shape);
-  }
-  else if (type == kNumberTypeFloat16) {
+  } else if (type == kNumberTypeFloat16) {
     SetAssistTensorData<float16>(tensor->data_c(), float16(static_cast<float>(1)), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assist_shape);
   } else if (type == kNumberTypeFloat32) {
@@ -72,7 +72,7 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
     x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
   }
   } else if (type == kNumberTypeComplex128){
-    SetAssistTensorData<std::complex<double>>(tensor->data_c(), static_cast<std::complex<double> >(1), dims);
+    SetAssistTensorData<std::complex<double> >(tensor->data_c(), static_cast<std::complex<double> >(1), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
   }
   else {
