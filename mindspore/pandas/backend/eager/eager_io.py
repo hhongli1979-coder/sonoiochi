@@ -124,12 +124,8 @@ def run_fast_get_split_points_cpp(file_path):
     '''
     Calls cpp file and gets split_values from its output
     '''
-    cur_work_dir = str(pathlib.Path(__file__).parent.resolve())
-    # get_split_points_path = cur_work_dir + "/get_split_points"
     import mindspore._c_dataengine as cde
     num_threads = mpd.config.partition_shape[0]
-    if num_threads < 4:
-        num_threads = 4
     split_str = cde.PandasUtil.read_csv_offset(file_path, num_threads) 
     return split_str
 
@@ -139,8 +135,9 @@ def fast_make_splits(file_path):
     So if split_points is [-1, 5, 15], we create 2 splits -> [0, 5] and [6, 15]
     '''
     splits_str = run_fast_get_split_points_cpp(file_path)
-    if int(splits_str[0]) < 5000: # 5000 is the number of bytes where we can afford to combine 2 chunks. We do this to avoid chunks with only header and no dataframe.
-        splits_str.pop(0)
+    if len(splits_str) > 0:
+        if int(splits_str[0]) < 5000: # 5000 is the number of bytes where we can afford to combine 2 chunks. We do this to avoid chunks with only header and no dataframe.
+            splits_str.pop(0)
     split_points = [0 - 1]
 
     for i in splits_str:
