@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AICPU_AICPU_ATTR_TO_INPUT_REGISTRY_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AICPU_AICPU_ATTR_TO_INPUT_REGISTRY_H
 
-#include "backend/kernel_compiler/kernel.h"
-
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
+#include "backend/kernel_compiler/kernel.h"
 
 namespace mindspore {
 namespace kernel {

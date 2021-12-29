@@ -14,25 +14,33 @@
 * limitations under the License.
 */
 
-#include "aicpu_attr_to_input_registry.h"
+#include "backend/kernel_compiler/aicpu/aicpu_attr_to_input_registry.h"
 
-#include "base/core_ops.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace kernel {
-std::map<string, std::vector<std::pair<string, size_t>>> AicpuAttrToInputMap = {
-   {prim::kPrimConcat->name(), {{"axis", 0}}}
+/*
+* Parameter is input in AICPU, but is attribute in TBE.
+* {
+*   {op_name, {{attr_name, pos_index}, ...},
+*   ...
+* }
+*/
+std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {
+  {prim::kPrimConcat->name(),    {{"axis", 0}}},
+  {prim::kPrimTranspose->name(), {{"perm", 1}}}
 };
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
-  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-  if (AicpuAttrToInputMap.find(op_name) == AicpuAttrToInputMap.end()) {
-    return false;
-  } else {
-    *info = AicpuAttrToInputMap[op_name];
-    return true;
-  }
+ std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
+ if (AicpuOpAttrToInputMap.find(op_name) == AicpuOpAttrToInputMap.end()) {
+   return false;
+ } else {
+   *info = AicpuOpAttrToInputMap[op_name];
+   return true;
+ }
 }
 }  // namespace kernel
 }  // namespace mindspore

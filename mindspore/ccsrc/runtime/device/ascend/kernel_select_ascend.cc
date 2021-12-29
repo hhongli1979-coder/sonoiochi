@@ -835,7 +835,7 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
       ConvertAttrToInput(kernel_node, &attr_to_input_infos);
     }
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
-    auto select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
+    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     AnfAlgo::SetNodeAttr(kAttrIsAICPUKernel, MakeValue(true), kernel_node);
   }
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
