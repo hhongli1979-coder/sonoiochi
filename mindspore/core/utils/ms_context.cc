@@ -22,15 +22,14 @@
 #include "utils/ms_utils.h"
 
 namespace mindspore {
-std::atomic<bool> thread_1_must_end(false);
-
-std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
-std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"ge", kMsBackendGePrior},
-                                                                 {"vm", kMsBackendVmOnly},
-                                                                 {"ms", kMsBackendMsPrior},
-                                                                 {"ge_only", kMsBackendGeOnly},
-                                                                 {"vm_prior", kMsBackendVmPrior}};
-
+std::map<std::string, MsBackendPolicy> MsContext::GetPolicyMap() {
+  static std::map<std::string, MsBackendPolicy> policy_map = {{"ge", kMsBackendGePrior},
+                                                              {"vm", kMsBackendVmOnly},
+                                                              {"ms", kMsBackendMsPrior},
+                                                              {"ge_only", kMsBackendGeOnly},
+                                                              {"vm_prior", kMsBackendVmPrior}};
+  return policy_map;
+}
 MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
   set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
@@ -97,25 +96,26 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
 
-  backend_policy_ = policy_map_[policy];
+  backend_policy_ = GetPolicyMap()[policy];
 }
 
 std::shared_ptr<MsContext> MsContext::GetInstance() {
-  if (inst_context_ == nullptr) {
+  static std::shared_ptr<MsContext> inst_context = nullptr;
+  if (inst_context == nullptr) {
     MS_LOG(DEBUG) << "Create new mindspore context";
     if (device_type_seter_) {
-      device_type_seter_(inst_context_);
+      device_type_seter_(inst_context);
     }
   }
-  return inst_context_;
+  return inst_context;
 }
 
 bool MsContext::set_backend_policy(const std::string &policy) {
-  if (policy_map_.find(policy) == policy_map_.end()) {
+  if (GetPolicyMap().find(policy) == GetPolicyMap().end()) {
     MS_LOG(ERROR) << "invalid backend policy name: " << policy;
     return false;
   }
-  backend_policy_ = policy_map_[policy];
+  backend_policy_ = GetPolicyMap()[policy];
   MS_LOG(INFO) << "ms set context backend policy:" << policy;
   return true;
 }
@@ -174,9 +174,9 @@ void MsContext::DestroyTensorPrintThread() {
 
 std::string MsContext::backend_policy() const {
   auto res = std::find_if(
-    policy_map_.begin(), policy_map_.end(),
+    GetPolicyMap().begin(), GetPolicyMap().end(),
     [&, this](const std::pair<std::string, MsBackendPolicy> &item) { return item.second == backend_policy_; });
-  if (res != policy_map_.end()) {
+  if (res != GetPolicyMap().end()) {
     return res->first;
   }
   return "unknown";

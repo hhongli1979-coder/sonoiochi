@@ -788,5 +788,8 @@ api::FuncGraphPtr api::FuncGraph::GetFuncGraphFromAnfNode(const AnfNodePtr &inpu
   return fg;
 }
 
-const PrimitivePtr FuncGraphTransform::func_graph_prim_ = std::make_shared<Primitive>("FuncGraph");
+const PrimitivePtr FuncGraphTransform::GetFuncGraphPrim() {
+  static const PrimitivePtr func_graph_prim = std::make_shared<Primitive>("FuncGraph");
+  return func_graph_prim;
+}
 }  // namespace mindspore

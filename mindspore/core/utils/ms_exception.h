@@ -27,10 +27,7 @@ class ExceptionListener {
 
 class MsException {
  public:
-  static MsException &Instance() {
-    static MsException instance;
-    return instance;
-  }
+  static MsException &Instance();
 
   void SetException() {
     exception_ptr_ = std::current_exception();
@@ -61,10 +58,7 @@ class MsException {
 
 class StaticAnalysisException {
  public:
-  static StaticAnalysisException &Instance() {
-    static StaticAnalysisException instance;
-    return instance;
-  }
+  static StaticAnalysisException &Instance();
 
   void ClearException() {
     std::lock_guard<std::mutex> lock(lock_);

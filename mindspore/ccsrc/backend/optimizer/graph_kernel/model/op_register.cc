@@ -32,6 +32,10 @@ class OpRegister {
     name, [](const std::string &op) -> PrimOpPtr { return std::make_shared<cls>(op); })
 }  // namespace
 
+OpRegistry &OpRegistry::Instance() {
+  static OpRegistry instance{};
+  return instance;
+}
 // All nodes supported by GraphKernel are listed below.
 OP_REGISTER("_opaque", OpaqueOp);
 OP_REGISTER("Add", ElemwiseOp);
