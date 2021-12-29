@@ -759,8 +759,12 @@ void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
     auto origin_node = node_item.second.first;
     size_t origin_index = IntToSize(node_item.second.second);
     auto item_with_index = AnfAlgo::VisitKernelWithReturnType(origin_node, origin_index, true);
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (!AnfUtils::IsRealKernel(item_with_index.first)) {
+      MS_LOG(EXCEPTION) << "Unexpected node:" << item_with_index.first->DebugString();
+    }
     auto node = item_with_index.first;
-    size_t index = IntToSize(item_with_index.second);
+    size_t index = item_with_index.second;
     auto iter = nodes_map_.find(node.get());
     if (iter != nodes_map_.end()) {
       auto input_node = iter->second.at(0);
