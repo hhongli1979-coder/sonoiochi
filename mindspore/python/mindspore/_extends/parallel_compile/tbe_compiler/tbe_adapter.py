@@ -28,7 +28,8 @@ from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_sing
     dispatch_fusion_op_compile_task, dispatch_autotune_task, sync_op_tune_params
 from te_fusion.compile_task_manager import sync_syspath
 from te_fusion.fusion_manager import call_op_func, clear_fusion_params, check_op_impl_mode, \
-    save_op_params, build_single_op_from_c, op_params_to_json
+    save_op_params, build_single_op_from_c, op_params_to_json, generalize_shape_and_range_from_c, \
+    is_generalize_func_register_from_c      
 from te_fusion.fusion_util import dump_fusion_json
 from te_fusion.parallel_compilation import init_multi_process_env, start_ga_multi_process, deinit_multi_process_env, \
     get_finished_compilation_task
@@ -325,6 +326,30 @@ def check_support(job: TbeJob):
         job.warning("Unsupported reason is {}".format(reason))
     return True
 
+def generalize_shape_and_range(job: TbeJob):
+    op_compute_info_list = get_compute_op_list(job.content)
+    if len(op_compute_info_list) != 1:
+            job.error("Invalid op compute num ({}) in generalize_shape_and_range".format(len(op_compute_info_list)))
+            return False
+    compute_op_info = op_compute_info_list[0]
+    inputs, outputs, attrs = assemble_op_args(compute_op_info)
+    op_type = compute_op_info["type"]
+    build_type = "fuzzily_build"
+    op_module_name = compute_op_info["module_name"]
+    if is_generalize_func_register_from_c(op_type, op_module_name):
+        # TODO (hhf) : verify
+        for input_ in inputs:
+            if not input_ or not "ori_shape" in input_:
+                continue
+            for shape_dim in input_["ori_shape"]:
+                if shape_dim < 0:
+                    job.error("generalize_func only support static shape!")
+                    return False
+        res = generalize_shape_and_range_from_c((inputs, outputs, attrs), op_type, op_module_name, build_type)
+        job.result = res
+    else: 
+        job.result = "RegisterFuncNotExist"
+    return True
 
 def select_op_format(job: TbeJob):
     """
@@ -435,7 +460,37 @@ def _dump_fusion_op_info_to_json_file(job: TbeJob):
         return
     dump_fusion_json(json.dumps(job.content), job.sys_para_debug_path)
 
-
+def build_single_op_sync(job: TbeJob):
+    before_build_process(job)
+    compute_op_info_list = get_compute_op_list(job.content)
+    if len(compute_op_info_list) != 1:
+        job.error("Invalid op compute num ({}) in build single op".format(len(compute_op_info_list)))
+        return False
+    compute_op_info = compute_op_info_list[0]
+    inputs, outputs, attrs = assemble_op_args(compute_op_info)
+    op_type = compute_op_info["type"]
+    l1_size = job.content["l1_size"]
+    op_module_name = get_module_name(compute_op_info)
+    op_kernel_name = compute_op_info["op_name"]
+    full_name = compute_op_info["name"]
+    py_module_path = compute_op_info["py_module_path"]
+    op_func_name = compute_op_info["func_name"]
+    _normalize_module_name(op_module_name, py_module_path)
+    set_current_op_name(op_kernel_name)
+    unknown_shape = compute_op_info["unknown_shape"]
+    int64_mode = compute_op_info["int64mode"]
+    dynamic_compile_static = compute_op_info["dynamic_compile_static"]
+    op_pattern = compute_op_info["pattern"]
+    fuzz_build_info = get_fuzz_build_info(job.content)
+    auto_tiling_mode = job.content["SocInfo"]["autoTilingMode"]
+    device_id = job.content["SocInfo"]["deviceId"]
+    options = get_options_info(job.content)
+    res = build_single_op_from_c(op_module_name, op_func_name, op_type, "build", unknown_shape,
+                            (inputs, outputs, attrs), int64_mode, dynamic_compile_static, unknown_shape, options,
+                            op_pattern, auto_tiling_mode, device_id, json.dumps(fuzz_build_info))
+    job.result = res["pattern"]
+    return True
+    
 def build_single_pre_op(job: TbeJob):
     """
     Build single op

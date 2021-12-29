@@ -41,6 +41,8 @@ class TbeDynamicShapeUtil {
   static RangePair GetInputDynamicRange(const AnfNodePtr &anf_node, size_t index, const std::string &def_format);
   static RangePair GetOutputDynamicRange(const AnfNodePtr &anf_node, size_t index, const std::string &def_format);
 };
+RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &format);
+
 }  // namespace tbe
 }  // namespace kernel
 }  // namespace mindspore

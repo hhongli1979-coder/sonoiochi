@@ -45,6 +45,7 @@ class DynamicKernel {
   [[nodiscard]] bool have_depends() const { return !depend_list_.empty(); }
   virtual void Initialize();
   [[nodiscard]] int GetKernelType() const;
+  [[nodiscard]] CNodePtr GetKernelNode() const {return cnode_ptr_.lock();}
 
  protected:
   static void InferShapeForNopNode(AnfNodePtr *input_node);

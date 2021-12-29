@@ -44,6 +44,7 @@ class TbeKernelMod : public AscendKernelMod {
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
   device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
   std::vector<size_t> GenParameters() override;
+  KernelPackPtr GetKernelPack() { return kernel_pack_; }
 
  private:
   KernelPackPtr kernel_pack_;

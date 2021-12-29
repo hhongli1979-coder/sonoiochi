@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/hccl/hccl_kernel_build.h"
 #include "backend/kernel_compiler/rts/rt_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 
 namespace mindspore {
 namespace device {
@@ -65,8 +66,23 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   return kernel_mod_ptr;
 }
 
+static bool SupportFuzz(const CNodePtr &cnode) {
+  auto op_name = AnfAlgo::GetCNodeName(cnode);
+  if (op_name == kAtomicAddrCleanOpName) {
+    return false;
+  }
+  auto op_info = kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
+  auto kernel_name = op_info->kernel_name();
+  std::string static_shape_suffix("_d");
+  if (std::equal(static_shape_suffix.rbegin(), static_shape_suffix.rend(), kernel_name.rbegin())) {
+    return false;
+  }
+  return true;
+}
+
 static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   std::vector<CNodePtr> tbe_nodes;
+  std::vector<CNodePtr> tbe_fuzzy_nodes;
   std::vector<AnfNodePtr> akg_nodes;
   std::vector<AnfNodePtr> other_nodes;
   for (const auto &anf_node : kernels) {
@@ -80,7 +96,11 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     switch (kernel_type) {
       case KernelType::TBE_KERNEL: {
-        tbe_nodes.push_back(anf_node);
+        if (SupportFuzz(anf_node)) {
+          tbe_fuzzy_nodes.push_back(anf_node);
+        } else {
+          tbe_nodes.push_back(anf_node);
+        }
         break;
       }
       case KernelType::AKG_KERNEL: {
@@ -102,6 +122,13 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     std::string dir = config_path + "kernel_meta/";
     (void)bin_map->ReadIndex(dir);
   }
+  if(!tbe_fuzzy_nodes.empty()){
+    auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+    build_manager.TbeGeneralizedOpCompile(tbe_fuzzy_nodes);
+    auto config_path = TbeUtils::GetOpDebugPath();
+    std::string dir = config_path + "kernel_meta/";
+    (void)bin_map->ReadIndex(dir);
+  }
   bool akg_ret = true;
   if (!akg_nodes.empty()) {
     kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
@@ -118,6 +145,16 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
 bool KernelBuild(const std::vector<CNodePtr> &kernels) {
   TbeUtils::LoadCache();
   return device::ascend::KernelBuildParallelCompile(kernels);
+}
+
+void KernelJitBuild(const CNodePtr &kernel_node) {
+  auto bin_map = kernel::tbe::KernelMeta::GetInstance();
+  auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
+  std::vector<CNodePtr> cnodes{kernel_node};
+  build_manager.TbeGeneralizedOpCompile(cnodes);
+  auto config_path = TbeUtils::GetOpDebugPath();
+  std::string dir = config_path + "kernel_meta/";
+  (void)bin_map->ReadIndex(dir);
 }
 
 namespace {

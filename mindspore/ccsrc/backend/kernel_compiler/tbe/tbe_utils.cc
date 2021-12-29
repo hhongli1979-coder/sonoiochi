@@ -268,11 +268,11 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
 
 uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel_pack, bool force_reload,
                                      uint32_t *block_dim, const bool dynamic_flag, void **handle,
-                                     std::string *origin_key) {
+                                     std::string *origin_key, std::string *op_compile_info) {
   MS_EXCEPTION_IF_NULL(block_dim);
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr.";
+    MS_LOG(EXCEPTION) << "Invalid kernel pack, json or kernel is nullptr." << kernel_pack.kernel_json_info().kernel_name;
   }
   auto kernel_contents = kernel->contents;
   if (kernel_contents == nullptr) {
@@ -283,6 +283,9 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
   *block_dim = kernel_json_info.block_dim;
   string func_name = kernel_json_info.kernel_name;
   string magic = kernel_json_info.magic;
+  if (op_compile_info != nullptr) {
+    *op_compile_info = kernel_json_info.op_compile_info;
+  }
 
   if (!force_reload) {
     // use the cached object.
@@ -410,6 +413,19 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   file.close();
   file.clear();
   MS_LOG(INFO) << "Get compile info from json file success :" << *compile_info;
+}
+
+void TbeUtils::GetCompileInfo(const nlohmann::json &js, std::string *compile_info) {
+  if (!js.contains(kBuildRes)) {
+    return;
+  }
+  auto build_res_str = GetJsonValue<std::string>(js, kBuildRes);
+  nlohmann::json build_res_json;
+  if (!ParseJson(build_res_str, &build_res_json)) {
+    MS_LOG(EXCEPTION) << "Parse build result from " << js.dump() << " error :" << build_res_str;
+  }
+  *compile_info = build_res_json.dump();
+  MS_LOG(INFO) << "Get compile info from json success!";
 }
 
 void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {

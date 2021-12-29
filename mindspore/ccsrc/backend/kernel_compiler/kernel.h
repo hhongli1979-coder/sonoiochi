@@ -42,6 +42,7 @@ enum KernelType : int {
   HOST_KERNEL,
   CPU_KERNEL,
   GPU_KERNEL,
+  TBE_FUZZ_KERNEL,
 };
 
 namespace kernel {
@@ -127,6 +128,7 @@ struct KernelJsonInfo {
   std::string sha256;
   std::vector<size_t> workspaces;
   uint32_t op_para_size;
+  std::string op_compile_info;
   KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
 

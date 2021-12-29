@@ -28,6 +28,8 @@
 namespace mindspore {
 namespace kernel {
 
+constexpr size_t shape_max_size = 500 * 1000 * 1000;
+
 void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *input_size_list, size_t *size_i) {
   if (input_json[kJShape].size() == 1 && input_json[kJShape][0] == -2) {
     auto input_max_shape = input_json[kJRange];
@@ -43,7 +45,12 @@ void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *inp
           MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
         }
         MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j][1];
-        (*size_i) *= LongToSize(input_max_shape[j][1]);
+        if (input_max_shape[j][1] < 0) {
+          *size_i = shape_max_size;
+          break;
+        } else {
+          (*size_i) *= LongToSize(input_max_shape[j][1]);
+        }
         continue;
       }
       (*size_i) *= static_cast<size_t>(input_json[kJShape][j]);
@@ -90,7 +97,12 @@ void GetRealOutputSize(const nlohmann::json &output_json, std::vector<size_t> *o
           MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
         }
         MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j][1];
-        (*size_i) *= LongToSize(output_max_shape[j][1]);
+        if (output_max_shape[j][1] < 0) {
+          *size_i = shape_max_size;
+          break;
+        } else {
+          (*size_i) *= LongToSize(output_max_shape[j][1]);
+        }
         continue;
       }
       (*size_i) *= static_cast<size_t>(output_json[kJShape][j]);

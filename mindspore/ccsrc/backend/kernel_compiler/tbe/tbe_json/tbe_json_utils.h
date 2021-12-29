@@ -117,6 +117,8 @@ class TbeJsonUtils {
   static std::vector<int64_t> GetInputDeviceShapeForTbeBuild(const AnfNodePtr &anf_node, size_t real_idx);
   static std::vector<int64_t> GetOutputOriShapeForTbeBuild(const AnfNodePtr &anf_node, size_t real_idx);
   static std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const AnfNodePtr &anf_node, size_t real_idx);
+  static std::string GetDefaultFormat(const AnfNodePtr &anf_node);
+
 };
 
 }  // namespace mindspore::kernel

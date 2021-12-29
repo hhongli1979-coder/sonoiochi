@@ -39,6 +39,7 @@ class KernelInfo : public KernelInfoDevice {
     stream_id_ = UINT32_MAX;
     stream_distinction_label_ = kInvalidDistincLabel;
     graph_id_ = kInvalidGraphId;
+    need_jit_ = false;
   }
   virtual ~KernelInfo() = default;
 
@@ -72,6 +73,8 @@ class KernelInfo : public KernelInfoDevice {
   bool is_feature_map() const { return is_feature_map_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() const { return output_address_list_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() const { return workspace_address_list_; }
+  void set_need_jit(bool need_jit) { need_jit_ = need_jit; }
+  bool get_need_jit() { return need_jit_; }
 
  private:
   bool is_feature_map_;
@@ -85,6 +88,8 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t stream_distinction_label_;
   // record which graph the node belong to
   uint32_t graph_id_;
+  // Record whether the node needs to be compiled in time
+  bool need_jit_;
 };
 }  // namespace device
 }  // namespace mindspore

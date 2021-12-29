@@ -1600,7 +1600,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     } else {
       auto &kernel = kernels[i];
       MS_EXCEPTION_IF_NULL(kernel);
-
+      
       // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
       // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.
       // And hard code here should be removed after new Transdata programme is implemented in the foreseeable future.
@@ -1614,7 +1614,9 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       }
       auto ret = LaunchKernel(graph, kernel, mem_scheduler, mock);
       if (!ret) {
-        MS_LOG(ERROR) << "Launch kernel failed.";
+        
+        MS_LOG(ERROR) << graph.is_dynamic_shape() << AnfAlgo::IsDynamicShape(kernel) << "Launch kernel failed.";
+
         return false;
       }
       KernelLaunchProfiling(kernel->fullname_with_scope());

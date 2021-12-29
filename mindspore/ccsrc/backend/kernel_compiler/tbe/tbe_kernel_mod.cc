@@ -147,20 +147,29 @@ device::DynamicKernelPtr TbeKernelMod::GenDynamicKernel(const CNodePtr &cnode_pt
   device::DynamicKernelPtr executor = nullptr;
   std::string origin_key;
   void *handle = nullptr;
-  auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim, dynamic_flag, &handle, &origin_key);
+  std::string op_compile_info;
+  if (kernel_pack_->GetKernel() == nullptr) {
+    return std::make_shared<device::ascend::AiCoreDynamicKernel>(handle, block_dim, tiling_data_ptr, op_para_size,
+                                                                 stream_ptr, cnode_ptr, runtime_args, origin_key,
+                                                                 op_compile_info);
+  }
+  auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim, dynamic_flag, &handle, &origin_key,
+                                              &op_compile_info);
   if (dynamic_flag) {
     if (func_stub != 1) {
       MS_LOG(EXCEPTION) << "GenFuncStub failed.";
     }
     executor = std::make_shared<device::ascend::AiCoreDynamicKernel>(handle, block_dim, tiling_data_ptr, op_para_size,
-                                                                     stream_ptr, cnode_ptr, runtime_args, origin_key);
+                                                                     stream_ptr, cnode_ptr, runtime_args, origin_key,
+                                                                     op_compile_info);
   } else {
     if (func_stub == 0) {
       MS_LOG(EXCEPTION) << "GenFuncStub failed.";
     }
     const void *stub_func_ptr = reinterpret_cast<void *>(func_stub);
     executor = std::make_shared<device::ascend::AiCoreDynamicKernel>(stub_func_ptr, block_dim, tiling_data_ptr,
-                                                                     op_para_size, stream_ptr, cnode_ptr, runtime_args);
+                                                                     op_para_size, stream_ptr, cnode_ptr, runtime_args,
+                                                                     op_compile_info);
   }
   return executor;
 }

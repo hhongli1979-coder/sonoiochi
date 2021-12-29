@@ -28,6 +28,8 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/session/kernel_graph.h"
+#include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
+
 
 namespace mindspore {
 namespace kernel {
@@ -46,6 +48,7 @@ struct TaskInfo {
   nlohmann::json build_json;
   int task_id;
   bool is_dynamic = false;
+  bool is_generalized = false; 
   int64_t scope_id;
 };
 
@@ -76,6 +79,13 @@ class TbeKernelCompileManager {
   bool TbeOpCheckSupported(const CNodePtr &node);
   // kernel select
   std::string TbeOpSelectFormat(const CNodePtr &node);
+  // op shape generalize
+  bool TbeOpGeneralize(const CNodePtr &node, OpGeneralizedInfo &info);
+  void TbeGeneralizedOpCompile(const std::vector<CNodePtr> &nodes);
+
+  // compile op with generalization
+  void TbeGeneralizedOpCompilePynative(const CNodePtr &node);
+
   // pre build
   void TbePreBuild(const KernelGraphPtr &kernel_graph);
   // single op compile
@@ -90,7 +100,7 @@ class TbeKernelCompileManager {
   std::string DispatchCompileTask(const nlohmann::json &kernel_json);
   // save all build task: pre-build, single-build, fusion-build
   void SaveTaskInfo(const bool is_dynamic, const nlohmann::json &json, const std::string &json_name,
-                    const std::string &full_name, int task_id, int64_t scope_id);
+                    const std::string &full_name, int task_id, int64_t scope_id, bool is_generalized);
   // after job build, save some result info
   // for 'pre-build', save op-pattern and output_data_desc;
   // for 'dynamic', save compile_res
@@ -116,6 +126,14 @@ class TbeKernelCompileManager {
   JsonNameMap GetAllSuccessFusion();
   void GenKernelMod(const std::vector<CNodePtr> &anf_nodes);
   void DistributeCompileTask(const std::vector<CNodePtr> &anf_nodes, const std::string &job_type);
+  std::string TbeOpGeneralizeWithRegisterFunc(const CNodePtr &node, OpGeneralizedInfo &info);
+  bool TbeOpGeneralizeWithDefaultRule(const CNodePtr &node, OpGeneralizedInfo &info);
+  void TbeOpCompile(const CNodePtr &node, const nlohmann::json &kernel_json, const std::string &json_name, bool is_generalized);
+  void SetNodeDynamic(const CNodePtr &node);
+  void PackAccurateKernelJson(const CNodePtr &node, nlohmann::json *kernel_json, std::string &json_name);
+  void PackGeneralizedKernelJson(const CNodePtr &node, const OpGeneralizedInfo &ge_info, nlohmann::json *kernel_json, std::string &json_name);
+  bool KernelCached(const std::string &json_name);
+  void ChooseKernel(const std::string &full_name, const std::string &kernel_name, const nlohmann::json &kernel_json);
 
   // init flag
   static bool tbe_init_flag_;
@@ -140,6 +158,7 @@ class TbeKernelCompileManager {
   // for fusion op
   JsonNameMap success_fusion_ops_;
   JsonNameMap all_fusion_ops_;
+  std::set<CNodePtr> op_compile_fail_;
 };
 }  // namespace ascend
 }  // namespace kernel

@@ -29,6 +29,8 @@ class JobType(Enum):
     FUSION_COMPILE_JOB = 'FusionOpCompile'
     TUNE_JOB = 'Tune'
     QUERY_JOB = 'Query'
+    GENERALIZE_JOB = 'Generalize'
+    SYNC_COMPILE_JOB = 'SyncCompile'
 
 
 class LogLevel(Enum):

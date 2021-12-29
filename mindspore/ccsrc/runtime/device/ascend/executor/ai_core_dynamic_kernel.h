@@ -34,21 +34,25 @@ namespace ascend {
 class AiCoreDynamicKernel : public DynamicKernel {
  public:
   AiCoreDynamicKernel(const void *stub_fubc, uint32_t block_dim, void *tiling_data_ptr, uint32_t op_para_size,
-                      void *stream, const CNodePtr &cnode_ptr, const std::vector<void *> &runtime_args)
+                      void *stream, const CNodePtr &cnode_ptr, const std::vector<void *> &runtime_args,
+                      const std::string &op_compile_info)
       : DynamicKernel(stream, cnode_ptr),
         stub_func_(stub_fubc),
         block_dim_(block_dim),
         tiling_data_ptr_(tiling_data_ptr),
         op_para_size_(op_para_size),
-        runtime_args_(runtime_args) {}
+        runtime_args_(runtime_args),
+        op_compile_info_(op_compile_info) {}
   AiCoreDynamicKernel(void *handle, uint32_t block_dim, void *tiling_data_ptr, uint32_t op_para_size, void *stream,
-                      const CNodePtr &cnode_ptr, const std::vector<void *> &runtime_args, const std::string &ori_key)
+                      const CNodePtr &cnode_ptr, const std::vector<void *> &runtime_args, const std::string &ori_key,
+                      const std::string &op_compile_info)
       : DynamicKernel(stream, cnode_ptr),
         handle_(handle),
         block_dim_(block_dim),
         tiling_data_ptr_(tiling_data_ptr),
         op_para_size_(op_para_size),
         runtime_args_(runtime_args),
+        op_compile_info_(op_compile_info),
         origin_key_(ori_key) {}
   ~AiCoreDynamicKernel() override;
 
@@ -60,6 +64,8 @@ class AiCoreDynamicKernel : public DynamicKernel {
  protected:
   void AllocateWorkspace();
   void ParseCompileJson();
+  void Recompile();
+  bool NeedRecompile();
 
  private:
   const void *stub_func_{nullptr};
@@ -82,6 +88,7 @@ class AiCoreDynamicKernel : public DynamicKernel {
   bool CopyTilingToDevice();
   bool NeedSkipExecute(const CNodePtr &cnode);
 };
+using AiCoreDynamicKernelPtr = std::shared_ptr<AiCoreDynamicKernel>;
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

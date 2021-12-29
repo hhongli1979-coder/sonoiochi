@@ -712,8 +712,8 @@ void AscendSession::LaunchFunc(const KernelGraphPtr &graph,
   // Bind Device Ptr to DeviceAddress of Tensor
   BindAddressToTensor(tensor_to_node);
   RunOpGenKernelEvent(graph.get());
-
-  if (is_dynamic_shape) {
+  //MS_LOG_WARNING << "wyan:is_dyamic_shape" << graph->is_dynamic_shape(); 
+  if (is_dynamic_shape || graph->is_dynamic_shape()) {
     BuildDynamicKernel(graph);
   }
 
@@ -752,6 +752,10 @@ void AscendSession::BatchBuildKernel(const std::vector<std::shared_ptr<SessionTa
   }
   // Build AtomicClean.
   BuildKernel(atomic_node_to_build);
+  MS_LOG(INFO) << "UpdateGraphDynamicAttr";
+  for (auto &graph : graphs) {
+    graph->UpdateGraphDynamicAttr();
+  }
 }
 
 void AscendSession::PrepareForOutputTensor(const KernelGraphPtr &graph,
@@ -855,6 +859,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   MS_EXCEPTION_IF_NULL(op_run_info);
   ProcessInputTensorsForHeterogeneous("Ascend", *input_tensors);
   const auto &graph = BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
+  graph->UpdateGraphDynamicAttr();
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // wait for allreduce
@@ -870,7 +875,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   RunOpGenKernelEvent(graph.get());
   AnfAlgo::CacheAddrForGraph(graph);
   // Build dynamic kernel
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->is_dynamic_shape || graph->is_dynamic_shape()) {
     BuildDynamicKernel(graph);
   }
   // load input data to device
@@ -1112,6 +1117,7 @@ void AscendSession::AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_grap
   // Insert CLearZero op
   // prepare for next step from json get atomic info
   BuildKernel(kernel_graph);
+  // TODO : AtomicClean input format
   device::ascend::InsertAtomicCleanOps(kernel_graph);
   device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
   device::KernelAdjust::GetInstance().ProcessLoopSink(kernel_graph);
@@ -1145,6 +1151,7 @@ void AscendSession::AssignStream(NotNull<KernelGraphPtr> kernel_graph) const {
 void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Status record: start build kernel, graph id: " << kernel_graph->graph_id();
   BuildKernel(kernel_graph->execution_order());
+  kernel_graph->UpdateGraphDynamicAttr();
   MS_LOG(INFO) << "Status record: end build kernel, graph id: " << kernel_graph->graph_id();
 }
 

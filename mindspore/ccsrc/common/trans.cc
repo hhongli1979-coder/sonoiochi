@@ -1038,6 +1038,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
   if (shape.size() != kNcdhw && k3DFormatSet.find(format) != k3DFormatSet.end()) {
     temp_shape = PaddingShapeTo5dDefault(shape);
   }
+  
   auto iter = device_shape_map.find(format);
   if (iter == device_shape_map.end()) {
     MS_LOG(EXCEPTION) << "Unexpected format[" << format << "]";

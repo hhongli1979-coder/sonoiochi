@@ -68,7 +68,6 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
     return;
   }
-
   if (op_info_ptr->is_dynamic_format()) {
     GetDynamicFormatPatternKernelInfo(*op_info_ptr);
   } else {
@@ -271,6 +270,7 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoIter &kernel_build_
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp, cnode_ptr_.get());
   return ret;
 }
+
 
 void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_info,
                                             mindspore::kernel::KernelBuildInfo::KernelBuildInfoBuilder *builder) {

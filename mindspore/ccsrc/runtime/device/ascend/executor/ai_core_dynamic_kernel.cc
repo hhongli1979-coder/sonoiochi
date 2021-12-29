@@ -126,7 +126,7 @@ void AiCoreDynamicKernel::ParseCompileJson() {
 
 void AiCoreDynamicKernel::Initialize() {
   DynamicKernel::Initialize();
-  ParseCompileJson();
+  MS_LOG(INFO) << "op_compile_info_: " << op_compile_info_;
 }
 
 void AiCoreDynamicKernel::UpdateArgs() {
@@ -221,6 +221,7 @@ bool AiCoreDynamicKernel::CopyTilingToDevice() {
 }
 
 void AiCoreDynamicKernel::PostExecute() {}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

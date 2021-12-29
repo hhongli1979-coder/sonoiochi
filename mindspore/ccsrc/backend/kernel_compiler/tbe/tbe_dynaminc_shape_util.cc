@@ -147,6 +147,8 @@ RangePair FracNZRange(const RangePair &range) {
   dst_range.push_back(h1);
   dst_range.push_back(c0);
   dst_range.push_back(c0);
+
+
   return dst_range;
 }
 
@@ -253,6 +255,7 @@ RangePair FracZ3DRange(const RangePair &range) {
   dst_range.push_back(c0);
   return dst_range;
 }
+}  // namespace
 
 RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &format) {
   using RangeTransfer = std::function<RangePair(const RangePair &)>;
@@ -271,7 +274,7 @@ RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &
     {kOpFormat_FRACTAL_Z_3D, FracZ3DRange},
   };
 
-  if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
+  if (format == kOpFormat_ND || format == kOpFormat_DEFAULT || format == kOpFormat_NCHW) {
     return ori_range;
   }
   if (format == kOpFormat_FRACTAL_ZN_LSTM) {
@@ -296,7 +299,7 @@ RangePair DynamicShapeRangeTrans(const RangePair &ori_range, const std::string &
   }
   return iter->second(temp_range);
 }
-}  // namespace
+
 
 bool TbeDynamicShapeUtil::IsDynamicShapeNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);

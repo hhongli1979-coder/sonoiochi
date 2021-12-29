@@ -71,6 +71,7 @@ using mindspore::dataset::TdtHandle;
 
 #include "backend/session/pynative_task_manager.h"
 #include "profiler/device/profiling.h"
+#include "runtime/device/ascend/kernel_build_ascend.h"
 
 #ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
@@ -942,6 +943,25 @@ void AscendKernelRuntime::ProcessBoundaryEvent(
   }
 }
 
+void AscendKernelRuntime::JitProcess(DynamicKernelPtr &dynamic_kernel) {
+  auto cnode = dynamic_kernel->GetKernelNode();
+  if (AnfAlgo::GetNeedJit(cnode)) {
+    MS_LOG(INFO) << "start JitProcess for node: " << cnode->fullname_with_scope();
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    device::ascend::KernelJitBuild(cnode);
+    auto kernel_mod_new = AnfAlgo::GetKernelMod(cnode);
+    if (kernel_mod == kernel_mod_new) {
+      MS_LOG(INFO) << "kernel mod is still match";
+      return;
+    }
+    // Maybe need alloc memory before GenDynamicKernel
+    auto dynamic_kernel_new = kernel_mod_new->GenDynamicKernel(cnode, stream_);
+    dynamic_kernel_new->Initialize();
+    dynamic_kernel = dynamic_kernel_new;
+    MS_LOG(INFO) << "end JitProcess for node: " << cnode->fullname_with_scope();
+  }
+}
+
 bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "RunExecutorAsync start. GraphId:" << graph.graph_id();
   auto iter = graph_dynamic_kernel_map_.find(graph.graph_id());
@@ -951,8 +971,8 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
   }
   AscendEnableDynamicRuntimeCache(&graph);
 
-  auto dynamic_kernels = iter->second;
-  for (const auto &dynamic_kernel : dynamic_kernels) {
+  auto &dynamic_kernels = iter->second;
+  for (auto &dynamic_kernel : dynamic_kernels) {
     MS_EXCEPTION_IF_NULL(dynamic_kernel);
     if (dynamic_kernel->have_depends() || dynamic_kernel->GetKernelType() == KernelType::HCCL_KERNEL) {
       MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
@@ -964,6 +984,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
 
     if (dynamic_kernel->is_dynamic_shape()) {
       dynamic_kernel->InferShape();
+      JitProcess(dynamic_kernel);
       dynamic_kernel->UpdateArgs();
     }
 
