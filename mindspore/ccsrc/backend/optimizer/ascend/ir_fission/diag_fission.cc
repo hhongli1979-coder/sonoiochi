@@ -67,7 +67,8 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   } else if (type == kNumberTypeFloat64){
     SetAssistTensorData<double>(tensor->data_c(), static_cast<double>(1), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
-  // } else if (type == kNumberTypeComplex64){
+  } 
+  // else if (type == kNumberTypeComplex64){
   //   SetAssistTensorData<std::complex<float> >(tensor->data_c(), static_cast<std::complex<float> >(1), dims);
   //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
   // }
