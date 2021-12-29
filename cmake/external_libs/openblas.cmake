@@ -1,9 +1,11 @@
+set(OpenBLAS_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+set(OpenBLAS_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+
 include(CheckLanguage)
 check_language(Fortran)
 if(NOT CMAKE_Fortran_COMPILER)
     message(FATAL_ERROR "No Fortran compiler found, please check the fortran compiler")
 endif()
-
 
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/OpenBLAS/repository/archive/v0.3.13.tar.gz")
