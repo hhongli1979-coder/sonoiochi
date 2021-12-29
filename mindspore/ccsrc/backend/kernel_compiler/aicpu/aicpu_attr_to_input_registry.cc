@@ -21,16 +21,17 @@
 
 namespace mindspore {
 namespace kernel {
-std::map<string, std::vector<std::pair<string, size_t>>> AicpuAttrToInputMap = {
-   {prim::kPrimConcat->name(), {{"axis", 0}}}
+std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {
+  {prim::kPrimConcat->name(),    {{"axis", 0}}},
+  {prim::kPrimTranspose->name(), {{"perm", 1}}}
 };
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-  if (AicpuAttrToInputMap.find(op_name) == AicpuAttrToInputMap.end()) {
+  if (AicpuOpAttrToInputMap.find(op_name) == AicpuOpAttrToInputMap.end()) {
     return false;
   } else {
-    *info = AicpuAttrToInputMap[op_name];
+    *info = AicpuOpAttrToInputMap[op_name];
     return true;
   }
 }
