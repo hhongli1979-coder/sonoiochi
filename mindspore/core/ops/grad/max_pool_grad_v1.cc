@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,8 +57,7 @@ TypePtr MaxPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<Abstr
   auto grad_type = input_args[0]->BuildType();
   auto inferred_type =
     CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, maxpool_grad_valid_types, name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, maxpool_grad_valid_types,
-                                                   name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, maxpool_grad_valid_types, name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, maxpool_grad_valid_types, name);
   return inferred_type;
 }
