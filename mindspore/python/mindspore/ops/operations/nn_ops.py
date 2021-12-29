@@ -1806,10 +1806,6 @@ class MaxPoolV1(Primitive):
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.format = validator.check_string(
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-        #     raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-        #                      f"but got the 'data_format' is {self.format} and "
-        #                      f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
 
         self.kernel_size = _check_positive_int_or_tuple(
