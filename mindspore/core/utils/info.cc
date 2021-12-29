@@ -93,6 +93,11 @@ int64_t DebugInfo::get_id() const {
   return id_;
 }
 
+int64_t DebugInfo::gen_unique_id() {
+  static int64_t cur_unique_id = 0;
+  return cur_unique_id++;
+}
+
 int64_t DebugInfo::unique_id_through_copy() const {
   auto info = trace_info();
   if (info != nullptr) {

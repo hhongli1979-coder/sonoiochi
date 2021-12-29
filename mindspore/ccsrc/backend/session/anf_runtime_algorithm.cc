@@ -240,7 +240,7 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
 }  // namespace
 
 AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
-  return kg->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+  return kg->NewValueNode(GetUMonad()->ToAbstract(), GetUMonad());
 }
 
 // Convert: a = former(xxx)
