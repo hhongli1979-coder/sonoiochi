@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace abstract {
 std::list<AnalysisContextPtr> AnalysisContext::GetAllContext() {
-  static std::list<AnalysisContextPtr> AnalysisContext::all_context{};
+  static std::list<AnalysisContextPtr> all_context{};
   return all_context;
 }
 AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,

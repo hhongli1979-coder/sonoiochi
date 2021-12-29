@@ -22,13 +22,12 @@
 #include "utils/ms_utils.h"
 
 namespace mindspore {
-
 std::map<std::string, MsBackendPolicy> MsContext::GetPolicyMap() {
-  static std::map<std::string, MsBackendPolicy> MsContext::policy_map = {{"ge", kMsBackendGePrior},
-                                                                         {"vm", kMsBackendVmOnly},
-                                                                         {"ms", kMsBackendMsPrior},
-                                                                         {"ge_only", kMsBackendGeOnly},
-                                                                         {"vm_prior", kMsBackendVmPrior}};
+  static std::map<std::string, MsBackendPolicy> policy_map = {{"ge", kMsBackendGePrior},
+                                                              {"vm", kMsBackendVmOnly},
+                                                              {"ms", kMsBackendMsPrior},
+                                                              {"ge_only", kMsBackendGeOnly},
+                                                              {"vm_prior", kMsBackendVmPrior}};
   return policy_map;
 }
 MsContext::MsContext(const std::string &policy, const std::string &target) {
@@ -101,7 +100,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 }
 
 std::shared_ptr<MsContext> MsContext::GetInstance() {
-  static std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
+  static std::shared_ptr<MsContext> inst_context_ = nullptr;
   if (inst_context_ == nullptr) {
     MS_LOG(DEBUG) << "Create new mindspore context";
     if (device_type_seter_) {

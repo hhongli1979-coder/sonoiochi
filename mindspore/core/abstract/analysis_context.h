@@ -93,7 +93,6 @@ struct ContextEqual {
 };
 
 const AnalysisContextPtr GetDummyAnalysisContext();
-
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ANALYSIS_CONTEXT_H_
