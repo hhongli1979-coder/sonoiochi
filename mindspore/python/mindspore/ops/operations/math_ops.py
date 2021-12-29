@@ -1536,7 +1536,7 @@ class AddN(Primitive):
 
     Inputs:
         - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
-          is made up of multiple tensors whose dtype is number or bool to be added together.
+          is made up of multiple tensors whose dtype is number to be added together.
 
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `x`.
@@ -2611,15 +2611,6 @@ class Maximum(_MathBinaryOp):
         Float32
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.maximum(x, y)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
-
 
 class RealDiv(_MathBinaryOp):
     """
@@ -2938,7 +2929,7 @@ class TruncateDiv(_MathBinaryOp):
     """
 
 
-class TruncateMod(_MathBinaryOp):
+class TruncateMod(Primitive):
     r"""
     Returns the remainder of division element-wise.
 
@@ -2980,7 +2971,12 @@ class TruncateMod(_MathBinaryOp):
         >>> print(output)
         [ 2  1 -1]
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TruncateMod."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class Mod(_MathBinaryOp):
     r"""
@@ -3200,7 +3196,7 @@ class Xdivy(Primitive):
         """Initialize Xdivy."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-class Xlogy(_MathBinaryOp):
+class Xlogy(Primitive):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
     Returns zero when `x` is zero.
@@ -3241,9 +3237,12 @@ class Xlogy(_MathBinaryOp):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Xlogy."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class Acosh(Primitive):
@@ -3322,7 +3321,7 @@ class Cosh(Primitive):
         """Initialize Cosh"""
 
 
-class Asinh(PrimitiveWithInfer):
+class Asinh(Primitive):
     r"""
     Computes inverse hyperbolic sine of the input element-wise.
 
@@ -3355,13 +3354,6 @@ class Asinh(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Asinh"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Sinh(Primitive):
@@ -3671,14 +3663,6 @@ class Greater(_LogicBinaryOp):
         [False  True False]
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.greater(x, y))
-            return Tensor(out)
-        return None
-
 
 class GreaterEqual(_LogicBinaryOp):
     r"""
@@ -3864,7 +3848,7 @@ class LessEqual(_LogicBinaryOp):
     """
 
 
-class LogicalNot(PrimitiveWithInfer):
+class LogicalNot(Primitive):
     """
     Computes the "logical NOT" of a tensor element-wise.
 
@@ -3898,18 +3882,6 @@ class LogicalNot(PrimitiveWithInfer):
         """Initialize LogicalNot"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.bool_], self.name + " or '~' operator")
-        return mstype.tensor_type(mstype.bool_)
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            return Tensor(np.logical_not(x))
-        return None
 
 
 class LogicalAnd(_LogicBinaryOp):
@@ -3952,17 +3924,6 @@ class LogicalAnd(_LogicBinaryOp):
         >>> print(output)
         [ True False False]
     """
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.name)
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.logical_and(x, y))
-            return Tensor(out)
-        return None
 
 
 class LogicalOr(_LogicBinaryOp):
@@ -4429,7 +4390,7 @@ class ACos(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
-class Sin(PrimitiveWithInfer):
+class Sin(Primitive):
     r"""
     Computes sine of the input element-wise.
 
@@ -4462,12 +4423,6 @@ class Sin(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Sin."""
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Asin(Primitive):

@@ -2177,7 +2177,8 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     static_cast<int>(op_exec_info->next_input_index),
                                     graph_info,
                                     tensors_mask,
-                                    input_tensors};
+                                    input_tensors,
+                                    cur_target};
 #else
   session::OpRunInfo op_run_info = {false,
                                     op_exec_info->op_name,
@@ -2190,7 +2191,8 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->next_input_index,
                                     graph_info,
                                     tensors_mask,
-                                    input_tensors};
+                                    input_tensors,
+                                    cur_target};
 #endif
 
   VectorRef outputs;
@@ -3165,7 +3167,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
   r->manager()->AddFuncGraph(first_grad_fg);
   set_eliminate_forward(false);
   first_grad_fg->transforms().erase(kGrad);
-  FuncGraphPtr second_grad_fg = ad::Grad(first_grad_fg, r);
+  FuncGraphPtr second_grad_fg = ad::Grad(first_grad_fg, opt::Optimizer::MakeEmptyOptimizer(r));
   set_eliminate_forward(true);
   DumpGraphIR("second_grad_fg.ir", second_grad_fg);
   r->Clean();
@@ -3489,6 +3491,7 @@ void PynativeExecutor::ExitCell() {
 bool PynativeExecutor::IsTopCell() const { return cell_depth_ == 0; }
 
 void PynativeExecutor::ExecuteAllTask() {
+  mindspore::ScopedLongRunning long_running;
   session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);

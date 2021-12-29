@@ -50,7 +50,7 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::LiteKern
     AppendToProcessQ(&new_subgraphs, &all_non_tail_subgraphs);
   }
 
-  RemoveUselessKernels(dst_kernels, all_non_tail_subgraphs);
+  RemoveUselessKernels(dst_kernels, &all_non_tail_subgraphs);
 
   return RecordNonTailCallLinkInfo();
 }
@@ -119,14 +119,25 @@ int ControlFlowScheduler::SplitSingleNonTailCallSubGraph(kernel::SubGraphKernel 
 }
 
 void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::LiteKernel *> *dst_kernels,
-                                                const std::set<kernel::LiteKernel *> &useless_kernels) {
+                                                std::set<kernel::LiteKernel *> *useless_kernels) {
   for (auto iter = dst_kernels->begin(); iter != dst_kernels->end();) {
-    if (useless_kernels.find(*iter) != useless_kernels.end()) {
+    if (useless_kernels->find(*iter) != useless_kernels->end()) {
       iter = dst_kernels->erase(iter);
     } else {
       iter++;
     }
   }
+
+  for (auto &kernel : *useless_kernels) {
+    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      continue;
+    }
+    subgraph_kernel->set_nodes({});
+    delete subgraph_kernel;
+  }
+  useless_kernels->clear();
+
   return;
 }
 
@@ -219,7 +230,6 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGrap
       MS_LOG(ERROR) << "new Tensor failed.";
       return nullptr;
     }
-
     src_tensors_->push_back(new_tensor);
     new_output_tensors.push_back(new_tensor);
     kernel::LiteKernelUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
@@ -255,6 +265,7 @@ int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel
       return RET_NULL_PTR;
     }
     link_tensor->set_tensor_name(subgraph->name() + "_link_tensor");
+    link_tensor->set_category(Category::CONST_TENSOR);
     src_tensors_->push_back(link_tensor);
 
     auto entrance_subgraph = CreateEntranceSubGraph(subgraph, link_tensor);

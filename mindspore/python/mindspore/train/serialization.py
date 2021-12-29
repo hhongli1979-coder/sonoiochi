@@ -160,6 +160,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     try:
         with _ckpt_mutex:
             if os.path.exists(ckpt_file_name):
+                os.chmod(ckpt_file_name, stat.S_IWUSR)
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
                 if enc_key is not None:
@@ -973,6 +974,8 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
 
 def _save_mindir(net, file_name, *inputs, **kwargs):
     """Save MindIR format file."""
+    if context._get_mode() == context.PYNATIVE_MODE:
+        raise RuntimeError("MindIR export is not support in the Pynative mode, please convert to the Graph Mode.")
     model = mindir_model()
 
     phase_name = "predict" if net._auto_parallel_mode else "export.mindir"

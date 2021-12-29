@@ -5,6 +5,8 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     ag_news_op.cc
     album_op.cc
+    amazon_review_op.cc
+    caltech_op.cc
     celeba_op.cc
     cifar_op.cc
     cityscapes_op.cc
@@ -32,6 +34,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     qmnist_op.cc
     random_data_op.cc
     sbu_op.cc
+    semeion_op.cc
     sogou_news_op.cc
     speech_commands_op.cc
     stl10_op.cc

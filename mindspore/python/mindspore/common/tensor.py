@@ -118,7 +118,7 @@ class Tensor(Tensor_):
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
         if init is None:
             validator.check_value_type('input_data', input_data,
-                                       (Tensor_, np.ndarray, list, tuple, float, int, bool, complex), 'Tensor')
+                                       (Tensor_, np.ndarray, np.str_, list, tuple, float, int, bool, complex), 'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                             np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
             if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
@@ -855,7 +855,7 @@ class Tensor(Tensor_):
              [ 8,  9]]
         """
         self._init_check()
-        return tensor_operator_registry.get('narrow')()(self, axis, start, length)
+        return tensor_operator_registry.get('narrow')(self, axis, start, length)
 
     def swapaxes(self, axis1, axis2):
         """
@@ -1711,7 +1711,7 @@ class Tensor(Tensor_):
             indices (Tensor): The indices with shape `(Nj...)` of the values to extract.
             axis (int, optional): The axis over which to select values. By default,
                 the flattened input tensor is used. Default: `None`.
-            mode ('raise', 'wrap', 'clip', optional):
+            mode ('raise', 'wrap', 'clip', optional): Default: "clip".
 
                 'raise' – Raises an error;
 
@@ -2173,9 +2173,12 @@ class RowTensor:
 
     For example, if indices is [0], values is [[1, 2]], dense_shape is
     (3, 2), then the dense representation of the row tensor will be:
-    [[1, 2],
-     [0, 0],
-     [0, 0]]
+
+    .. code-block::
+
+        [[1, 2],
+         [0, 0],
+         [0, 0]]
 
     RowTensor can only be used in the `Cell`'s construct method.
 
@@ -2244,9 +2247,12 @@ class SparseTensor:
 
     For example, if indices is [[0, 1], [1, 2]], values is [1, 2], dense_shape is
     (3, 4), then the dense representation of the sparse tensor will be:
-    [[0, 1, 0, 0],
-     [0, 0, 2, 0],
-     [0, 0, 0, 0]]
+
+    .. code-block::
+
+        [[0, 1, 0, 0],
+         [0, 0, 2, 0],
+         [0, 0, 0, 0]]
 
     Note:
         SparseTensor is not supported in Pynative mode at the moment.

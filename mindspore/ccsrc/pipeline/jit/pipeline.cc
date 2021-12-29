@@ -170,6 +170,15 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
+  if (py::isinstance<Tensor>(arg)) {
+    auto tensor = py::cast<TensorPtr>(arg);
+    if (tensor->data_type() == kNumberTypeBool) {
+      MS_LOG(WARNING) << "The data types of Tensor:" << py::str(arg)
+                      << " is bool, which may cause SelectKernelInfo failure for operator [AddN]. "
+                         "For more details, please refer to the FAQ at https://www.mindspore.cn.";
+    }
+  }
+
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
          py::isinstance<Number>(arg) ||
          ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
@@ -1181,7 +1190,7 @@ void RDRRecordGraph(const size_t action_index, const size_t action_size, const s
 
 #ifdef ENABLE_DUMP_IR
 void RecordIR(const size_t action_index, const size_t action_size, const std::string &action_name,
-              const FuncGraphPtr graph, const std::string &phase, FuncGraphPtr *user_graph) {
+              const FuncGraphPtr graph, FuncGraphPtr *user_graph) {
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
@@ -1201,8 +1210,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 #endif
 
 #ifndef ENABLE_SECURITY
-void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr graph, const std::string &phase,
-                             const ResourcePtr resource) {
+void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr graph, const ResourcePtr resource) {
   if (graph != nullptr && action_name.find("optimize") != string::npos) {
 #ifdef ENABLE_DUMP_IR
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
@@ -1252,10 +1260,10 @@ void Pipeline::Run(const std::string &phase) {
 #ifdef ENABLE_DUMP_IR
       std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
       RDRRecordGraph(i, actions_.size(), filename, graph);
-      RecordIR(i, actions_.size(), action.first, graph, phase, &user_graph);
+      RecordIR(i, actions_.size(), action.first, graph, &user_graph);
 #endif
 #ifndef ENABLE_SECURITY
-      SaveGraphForReadability(action.first, graph, phase, resource_);
+      SaveGraphForReadability(action.first, graph, resource_);
 #endif
       i++;
 #ifdef ENABLE_TIMELINE

@@ -26,6 +26,8 @@
 
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/ag_news_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/amazon_review_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/caltech256_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
@@ -48,6 +50,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/semeion_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/speech_commands_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
@@ -77,7 +80,6 @@ namespace dataset {
 
 // PYBIND FOR LEAF NODES
 // (In alphabetical order)
-
 PYBIND_REGISTER(AGNewsNode, 2, ([](const py::module *m) {
                   (void)py::class_<AGNewsNode, DatasetNode, std::shared_ptr<AGNewsNode>>(*m, "AGNewsNode",
                                                                                          "to create an AGNewsNode")
@@ -87,6 +89,29 @@ PYBIND_REGISTER(AGNewsNode, 2, ([](const py::module *m) {
                                                                   usage, num_shards, shard_id, nullptr);
                       THROW_IF_ERROR(ag_news->ValidateParams());
                       return ag_news;
+                    }));
+                }));
+
+PYBIND_REGISTER(AmazonReviewNode, 2, ([](const py::module *m) {
+                  (void)py::class_<AmazonReviewNode, DatasetNode, std::shared_ptr<AmazonReviewNode>>(
+                    *m, "AmazonReviewNode", "to create an AmazonReviewNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<AmazonReviewNode> amazon_review = std::make_shared<AmazonReviewNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(amazon_review->ValidateParams());
+                      return amazon_review;
+                    }));
+                }));
+
+PYBIND_REGISTER(Caltech256Node, 2, ([](const py::module *m) {
+                  (void)py::class_<Caltech256Node, DatasetNode, std::shared_ptr<Caltech256Node>>(
+                    *m, "Caltech256Node", "to create a Caltech256Node")
+                    .def(py::init([](std::string dataset_dir, bool decode, py::handle sampler) {
+                      auto caltech256 =
+                        std::make_shared<Caltech256Node>(dataset_dir, decode, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(caltech256->ValidateParams());
+                      return caltech256;
                     }));
                 }));
 
@@ -458,6 +483,16 @@ PYBIND_REGISTER(SBUNode, 2, ([](const py::module *m) {
                       auto sbu = std::make_shared<SBUNode>(dataset_dir, decode, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(sbu->ValidateParams());
                       return sbu;
+                    }));
+                }));
+
+PYBIND_REGISTER(SemeionNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SemeionNode, DatasetNode, std::shared_ptr<SemeionNode>>(*m, "SemeionNode",
+                                                                                           "to create a SemeionNode")
+                    .def(py::init([](std::string dataset_dir, py::handle sampler) {
+                      auto semeion = std::make_shared<SemeionNode>(dataset_dir, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(semeion->ValidateParams());
+                      return semeion;
                     }));
                 }));
 
