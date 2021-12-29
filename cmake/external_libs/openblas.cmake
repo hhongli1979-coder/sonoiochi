@@ -18,9 +18,9 @@ endif()
 # due to gcc bug about AVX512 on windows described in https://github.com/xianyi/OpenBLAS/issues/1708
 # turn off AVX512 to avoid skylakex build, but may lower the efficiency in some circumstances
 if(ENABLE_CPU AND CMAKE_SYSTEM_NAME MATCHES "Windows")
-    set(OPENBLAS_OPTION -DBUILD_TESTING=OFF -DNO_AVX512=ON)
+    set(OPENBLAS_OPTION -DBUILD_TESTING=OFF -DNO_AVX512=ON -DSSSSSSSSS=OFF)
 else()
-    set(OPENBLAS_OPTION -DBUILD_TESTING=OFF)
+    set(OPENBLAS_OPTION -DBUILD_TESTING=OFF -DSSSSSSSSS=OFF)
 endif()
 
 message("OPENBLAS_NUM_THREADS=$ENV{OPENBLAS_NUM_THREADS}")
