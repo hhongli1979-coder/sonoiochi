@@ -104,7 +104,9 @@ from .fast_gelu_ds import _fast_gelu_ds_tbe
 from .fast_gelu_grad import _fast_gelu_grad_tbe
 from .fast_gelu_grad_ds import _fast_gelu_grad_ds_tbe
 from .max_pool import _max_pool_tbe
+from .max_pool_ds import _max_pool_ds_tbe
 from .max_pool_grad import _max_pool_grad_tbe
+from .max_pool_grad_ds import _max_pool_grad_ds_tbe
 from .max_pool_grad_with_argmax import _max_pool_grad_with_argmax_tbe
 from .max_pool_with_argmax import _max_pool_with_argmax_tbe
 from .max_pool3d import _max_pool_3d_tbe

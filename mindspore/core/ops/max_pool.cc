@@ -79,14 +79,19 @@ void MaxPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto in_shape = shape_map[kShape];
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   if (format == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
+    max_shape = {max_shape[0], max_shape[3], max_shape[1], max_shape[2]};
+    min_shape = {min_shape[0], min_shape[3], min_shape[1], min_shape[2]};
   }
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
@@ -98,6 +103,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
   auto in_w = in_shape[3];
+  auto max_batch = max_shape[0];
+  auto max_channel = max_shape[1];
+  auto max_in_h = max_shape[2];
+  auto max_in_w = max_shape[3];
+  auto min_batch = min_shape[0];
+  auto min_channel = min_shape[1];
+  auto min_in_h = min_shape[2];
+  auto min_in_w = min_shape[3];
   auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
   auto kernel_h = kernel_size[2];
   auto kernel_w = kernel_size[3];
@@ -105,26 +118,46 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto stride_w = strides[3];
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
+  int64_t max_out_h = abstract::Shape::SHP_ANY;
+  int64_t max_out_w = abstract::Shape::SHP_ANY;
+  int64_t min_out_h = abstract::Shape::SHP_ANY;
+  int64_t min_out_w = abstract::Shape::SHP_ANY;
   if (pad_mode == VALID) {
     out_h = static_cast<int64_t>(ceil((in_h - (kernel_h - 1)) + static_cast<float>(stride_h) - 1) /
                                  static_cast<float>(stride_h));
     out_w = static_cast<int64_t>(ceil((in_w - (kernel_w - 1)) + static_cast<float>(stride_w) - 1) /
                                  static_cast<float>(stride_w));
+    max_out_h = static_cast<int64_t>(ceil((max_in_h - (kernel_h - 1)) + static_cast<float>(stride_h) - 1) /
+                                     static_cast<float>(stride_h));
+    max_out_w = static_cast<int64_t>(ceil((max_in_w - (kernel_w - 1)) + static_cast<float>(stride_w) - 1) /
+                                     static_cast<float>(stride_w));
+    min_out_h = static_cast<int64_t>(ceil((min_in_h - (kernel_h - 1)) + static_cast<float>(stride_h) - 1) /
+                                     static_cast<float>(stride_h));
+    min_out_w = static_cast<int64_t>(ceil((min_in_w - (kernel_w - 1)) + static_cast<float>(stride_w) - 1) /
+                                     static_cast<float>(stride_w));
   } else if (pad_mode == SAME) {
     out_h = static_cast<int64_t>(ceil(in_h / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(ceil(in_w / static_cast<float>(stride_w)));
+    max_out_h = static_cast<int64_t>(ceil(max_in_h / static_cast<float>(stride_h)));
+    max_out_w = static_cast<int64_t>(ceil(max_in_w / static_cast<float>(stride_w)));
+    min_out_h = static_cast<int64_t>(ceil(min_in_h / static_cast<float>(stride_h)));
+    min_out_w = static_cast<int64_t>(ceil(min_in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
+  std::vector<int64_t> max_out_shape = {max_batch, max_channel, max_out_h, max_out_w};
+  std::vector<int64_t> min_out_shape = {min_batch, min_channel, min_out_h, min_out_w};
   if (format == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
+    max_out_shape = {max_batch, max_out_h, max_out_w, max_channel};
+    min_out_shape = {min_batch, min_out_h, min_out_w, min_channel};
   }
   if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t a) { return a <= 0; })) {
     MS_LOG(EXCEPTION) << "Kernel size is not valid.";
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::Shape>(out_shape, max_out_shape, min_out_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MaxPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
@@ -142,9 +175,13 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 
 AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = MaxPoolInferType(primitive, input_args);
+  auto infer_shape = MaxPoolInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_C(kNameMaxPool, MaxPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
