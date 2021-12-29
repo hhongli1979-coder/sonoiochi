@@ -56,6 +56,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/udpos_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/vctk_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yahoo_answers_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yelp_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/yes_no_node.h"
@@ -600,6 +601,18 @@ PYBIND_REGISTER(USPSNode, 2, ([](const py::module *m) {
                       return usps;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(
+  VCTKNode, 2, ([](const py::module *m) {
+    (void)py::class_<VCTKNode, DatasetNode, std::shared_ptr<VCTKNode>>(*m, "VCTKNode", "to create a VCTKNode")
+      .def(py::init([](std::string dataset_dir, std::string mic_id, std::string extensions, py::handle sampler) {
+        auto vctk = std::make_shared<VCTKNode>(dataset_dir, mic_id, extensions, toSamplerObj(sampler), nullptr);
+        THROW_IF_ERROR(vctk->ValidateParams());
+        return vctk;
+      }));
+  }));
+#endif
 
 PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
                   (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(*m, "VOCNode", "to create a VOCNode")

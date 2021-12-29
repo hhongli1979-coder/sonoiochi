@@ -44,15 +44,6 @@ void TedliumNode::Print(std::ostream &out) const {
   out << (Name() + "(cache: " + ((cache_ != nullptr) ? "true" : "false") + ")");
 }
 
-Status ValidateExtensionsParam(const std::string &dataset_name, const std::string &extensions) {
-  if (extensions != ".sph") {
-    std::string err_msg = dataset_name + ": extension " + extensions + " is not supported.";
-    MS_LOG(ERROR) << err_msg;
-    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  return Status::OK();
-}
-
 Status TedliumNode::ValidateParams() {
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
 
@@ -60,7 +51,7 @@ Status TedliumNode::ValidateParams() {
 
   RETURN_IF_NOT_OK(ValidateStringValue("TedliumNode", release_, {"release1", "release2", "release3"}));
 
-  RETURN_IF_NOT_OK(ValidateExtensionsParam("TedliumNode", extensions_));
+  RETURN_IF_NOT_OK(ValidateExtensionsParam("TedliumNode", extensions_, ".sph"));
 
   RETURN_IF_NOT_OK(ValidateDatasetSampler("TedliumNode", sampler_));
 

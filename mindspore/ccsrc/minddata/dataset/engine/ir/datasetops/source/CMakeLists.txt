@@ -2,6 +2,11 @@ file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc"
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 add_subdirectory(samplers)
 
+if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows"))
+    set(FFMPEG_DEPEND_FILES
+            vctk_node.cc)
+endif()
+
 set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         ag_news_node.cc
         album_node.cc
@@ -48,6 +53,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         yahoo_answers_node.cc
         yelp_review_node.cc
         yes_no_node.cc
+        ${FFMPEG_DEPEND_FILES}
         )
 
 if(ENABLE_PYTHON)

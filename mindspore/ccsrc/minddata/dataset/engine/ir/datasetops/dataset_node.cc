@@ -143,6 +143,17 @@ Status ValidateDatasetSampler(const std::string &dataset_name, const std::shared
   return Status::OK();
 }
 
+// Helper function to validate dataset extensions parameter
+Status ValidateExtensionsParam(const std::string &dataset_name, const std::string &extensions,
+                               const std::string &expected) {
+  if (extensions != expected) {
+    std::string err_msg = dataset_name + ": extension " + extensions + " is not supported.";
+    MS_LOG(ERROR) << err_msg;
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
 Status ValidateStringValue(const std::string &dataset_name, const std::string &str,
                            const std::unordered_set<std::string> &valid_strings) {
   if (valid_strings.find(str) == valid_strings.end()) {

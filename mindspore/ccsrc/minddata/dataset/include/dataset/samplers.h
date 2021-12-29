@@ -64,6 +64,7 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class TextFileDataset;
   friend class TFRecordDataset;
   friend class USPSDataset;
+  friend class VCTKDataset;
   friend class VOCDataset;
   friend class YesNoDataset;
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
