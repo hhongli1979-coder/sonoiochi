@@ -389,6 +389,7 @@ int ArithmeticCPUKernel::BiasCalc(int task_id) {
 
 int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
+  MS_CHECK_GT(element_num, 0, RET_ERROR);
   int stride = UP_DIV(element_num, op_parameter_->thread_num_);
   int count = MSMIN(stride, element_num - stride * task_id);
   if (count <= 0) {
