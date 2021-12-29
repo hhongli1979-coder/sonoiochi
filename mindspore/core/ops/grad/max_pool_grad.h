@@ -30,14 +30,13 @@ namespace ops {
 constexpr auto kNameMaxPoolGrad = "MaxPoolGrad";
 class MS_CORE_API MaxPoolGrad : public PoolGrad {
  public:
-  MaxPoolGrad() : PoolGrad(kNameMaxPoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
+  MaxPoolGrad() : PoolGrad(kNameMaxPoolGrad) { InitIOName({"x1", "x2", "grad"}, {"y"}); }
   ~MaxPoolGrad() = default;
   MS_DECLARE_PARENT(MaxPoolGrad, PoolGrad);
 };
-
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
-using PrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
+using kPrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
 }  // namespace ops
 }  // namespace mindspore
 
