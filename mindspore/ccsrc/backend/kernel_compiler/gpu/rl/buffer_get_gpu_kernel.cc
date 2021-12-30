@@ -14,12 +14,6 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/gpu/rl/buffer_get_gpu_kernel.h"
-
-#include <memory>
-#include <string>
-#include <vector>
-#include <algorithm>
-
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/rl/rl_buffer_impl.cuh"
 #include "runtime/device/gpu/gpu_common.h"
