@@ -475,7 +475,8 @@ class DataFrame(object):
         if is_list_like(value):
             if len(value) != len(self.index):
                 raise ValueError(f"Length of values {len(value)} does not match length of index {len(self.index)}")
-            value = list(value)
+            if not isinstance(value, set):
+                value = list(value)
         else:
             value = [value] * len(self.index)
 
