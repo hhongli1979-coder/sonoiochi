@@ -76,7 +76,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_stl10_dataset, check_yelp_review_dataset, check_penn_treebank_dataset, check_iwslt2016_dataset, \
     check_iwslt2017_dataset, check_sogou_news_dataset, check_yahoo_answers_dataset, check_udpos_dataset, \
     check_conll2000_dataset, check_amazon_review_dataset, check_semeion_dataset, check_caltech101_dataset, \
-    check_caltech256_dataset
+    check_caltech256_dataset, check_vctk_dataset
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_prefetch_size
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
@@ -6386,6 +6386,167 @@ class USPSDataset(SourceDataset):
     def parse(self, children=None):
         return cde.USPSNode(self.dataset_dir, self.usage, self.num_samples, self.shuffle_flag, self.num_shards,
                             self.shard_id)
+
+
+class VCTKDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing VCTK dataset.
+
+    The generated dataset has five columns :py:obj:`[waveform, sample_rate, transcript, speaker_id, utterance_id]`.
+    The tensor of column :py:obj:`waveform` is of the float32 type.
+    The tensor of column :py:obj:`sample_rate` is a scalar of the int32 type.
+    The tensor of column :py:obj:`transcript` is a scalar of the string type.
+    The tensor of column :py:obj:`speaker_id` is a scalar of the string type.
+    The tensor of column :py:obj:`utterance_id` is a scalar of the string type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        mic_id (str): The id of microphone, can be 'mic1' or 'mic2' (default=None, 'mic2').
+        extensions (str): The extension name of audio file, only '.flac' is valid
+            (default=None, ".flac").
+        num_samples (int, optional): The number of audio samples to be included in the dataset
+            (default=None, all samples).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> vctk_dataset_dir = "/path/to/vctk_dataset_directory"
+        >>>
+        >>> # 1) Get all samples from VCTK dataset in sequence
+        >>> dataset = ds.VCTKDataset(dataset_dir=vctk_dataset_dir, shuffle=False)
+        >>>
+        >>> # 2) Randomly select 5 samples from VCTK dataset
+        >>> dataset = ds.VCTKDataset(dataset_dir=vctk_dataset_dir, num_samples=5, shuffle=True)
+        >>>
+        >>> # 3) Get samples from VCTK dataset for shard 0 in a 2-way distributed training
+        >>> dataset = ds.VCTKDataset(dataset_dir=vctk_dataset_dir, num_shards=2, shard_id=0)
+        >>>
+        >>> # In VCTK dataset, each dictionary has keys : waveform, sample_rate, transcript,
+        >>> # speaker_id and utterance_id.
+
+    About VCTK dataset:
+
+    This CSTR VCTK Corpus includes speech data uttered by 110 English speakers with various accents.
+    Each speaker reads out about 400 sentences, which were selected from a newspaper,
+    the rainbow passage and an elicitation paragraph used for the speech accent archive.
+    The newspaper texts were taken from Herald Glasgow, with permission from Herald & Times Group.
+    Each speaker has a different set of the newspaper texts selected based a greedy algorithm
+    that increases the contextual and phonetic coverage.
+
+    Note:
+        * All the speeches from speaker `p315` will be skipped due to the lack of the corresponding text files.
+        * All the speeches from `p280` will be skipped for `mic_id="mic2"` due to the lack of the audio files.
+        * Some of the speeches from speaker `p362` will be skipped due to the lack of the audio files.
+        * See Also: https://datashare.is.ed.ac.uk/handle/10283/3443.
+
+    .. code-block::
+
+        .
+        └──VCTK-Corpus-0.92
+            └── txt
+                ├── p225
+                    ├── p225_001.txt
+                    ├── p225_002.txt
+                ├── p280
+                    ├── p280_001.txt
+                    ├── p280_002.txt
+                ├── p315
+                ├── p362
+                    ├── p362_001.txt
+                    ├── p362_002.txt
+            └── wav48_silence_trimmed
+                ├── p225
+                    ├── p225_001_mic1.flac
+                    ├── p225_001_mic2.flac
+                    ├── p225_002_mic1.flac
+                    ├── p225_002_mic2.flac
+                ├── p280
+                    ├── p280_001_mic1.flac
+                    ├── p280_002_mic1.flac
+                ├── p315
+                    ├── p315_001_mic1.flac
+                ├── p362
+                    ├── p362_002_mic1.flac
+                    ├── p362_002_mic2.flac
+            └── update.txt
+            └── speaker-info.txt
+
+    Citation:
+
+    .. code-block::
+
+        @article{
+          title={CSTR VCTK Corpus: English Multi-speaker Corpus for CSTR Voice Cloning Toolkit (version 0.92), [sound].
+                 University of Edinburgh. The Centre for Speech Technology Research (CSTR).},
+          author={Yamagishi, Junichi; Veaux, Christophe; MacDonald, Kirsten},
+          year={2019},
+          biburl={https://datashare.ed.ac.uk/handle/10283/3443}
+        }
+    """
+
+    @check_vctk_dataset
+    def __init__(self, dataset_dir, mic_id=None, extensions=None, num_samples=None,
+                 num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.mic_id = replace_none(mic_id, "mic2")
+        self.extensions = replace_none(extensions, ".flac")
+
+    def parse(self, children=None):
+        return cde.VCTKNode(self.dataset_dir, self.mic_id, self.extensions, self.sampler)
 
 
 class VOCDataset(MappableDataset):

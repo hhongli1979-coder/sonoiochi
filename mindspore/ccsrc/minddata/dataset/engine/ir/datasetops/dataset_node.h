@@ -118,6 +118,7 @@ constexpr char kTextFileNode[] = "TextFileDataset";
 constexpr char kTFRecordNode[] = "TFRecordDataset";
 constexpr char kUDPOSNode[] = "UDPOSDataset";
 constexpr char kUSPSNode[] = "USPSDataset";
+constexpr char kVCTKNode[] = "VCTKDataset";
 constexpr char kVOCNode[] = "VOCDataset";
 constexpr char kYahooAnswersNode[] = "YahooAnswersDataset";
 constexpr char kYelpReviewNode[] = "YelpReviewDataset";
@@ -135,6 +136,10 @@ Status ValidateDatasetShardParams(const std::string &dataset_name, int32_t num_s
 
 // Helper function to validate dataset sampler parameter
 Status ValidateDatasetSampler(const std::string &dataset_name, const std::shared_ptr<SamplerObj> &sampler);
+
+// Helper function to validate dataset extensions parameter
+Status ValidateExtensionsParam(const std::string &dataset_name, const std::string &extensions,
+                               const std::string &expected);
 
 Status ValidateStringValue(const std::string &dataset_name, const std::string &str,
                            const std::unordered_set<std::string> &valid_strings);
