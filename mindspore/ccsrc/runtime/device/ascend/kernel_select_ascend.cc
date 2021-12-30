@@ -30,6 +30,7 @@
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/kernel_adjust.h"
 #include "common/trans.h"
 #include "debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
@@ -370,10 +371,8 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
       AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
     return;
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   bool disable_convert = real_input_node->isa<Parameter>() || real_input_node->isa<ValueNode>();
-  if (disable_convert && context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) {
+  if (disable_convert && KernelAdjust::NeedLoopSink()) {
     disable_convert =
       trans::kTransFormatMapOfHostToDevice.find(output_format[0]) == trans::kTransFormatMapOfHostToDevice.end();
   }
