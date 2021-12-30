@@ -49,6 +49,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/imdb_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/kinetics700_node.h"
+#endif
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lfw_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/libri_tts_node.h"
@@ -409,6 +412,23 @@ PYBIND_REGISTER(IWSLT2017Node, 2, ([](const py::module *m) {
                       return iwslt2017;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(Kinetics700Node, 2, ([](const py::module *m) {
+                  (void)py::class_<Kinetics700Node, DatasetNode, std::shared_ptr<Kinetics700Node>>(
+                    *m, "Kinetics700Node", "to create a Kinetics700Node")
+                    .def(py::init([](const std::string &dataset_dir, int32_t frames_per_clip, const std::string &usage,
+                                     int32_t step_between_clips, int32_t frame_rate,
+                                     const std::vector<std::string> &extensions, const py::handle &sampler) {
+                      std::set<std::string> extensions_set(extensions.begin(), extensions.end());
+                      auto kinetics700 =
+                        std::make_shared<Kinetics700Node>(dataset_dir, frames_per_clip, usage, step_between_clips,
+                                                          frame_rate, extensions_set, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(kinetics700->ValidateParams());
+                      return kinetics700;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(KITTINode, 2, ([](const py::module *m) {
                   (void)py::class_<KITTINode, DatasetNode, std::shared_ptr<KITTINode>>(*m, "KITTINode",

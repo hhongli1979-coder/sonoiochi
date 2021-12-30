@@ -98,6 +98,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/kitti_node.h"
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/kinetics700_node.h"
+#endif
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lfw_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/libri_tts_node.h"
@@ -1412,6 +1415,43 @@ IWSLT2017Dataset::IWSLT2017Dataset(const std::vector<char> &dataset_dir, const s
                                     num_samples, shuffle, num_shards, shard_id, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
+#ifndef _WIN32
+Kinetics700Dataset::Kinetics700Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip,
+                                       const std::vector<char> &usage, int32_t step_between_clips, int32_t frame_rate,
+                                       const std::set<std::vector<char>> &extensions,
+                                       const std::shared_ptr<Sampler> &sampler,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds =
+    std::make_shared<Kinetics700Node>(CharToString(dataset_dir), frames_per_clip, CharToString(usage),
+                                      step_between_clips, frame_rate, SetCharToString(extensions), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+Kinetics700Dataset::Kinetics700Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip,
+                                       const std::vector<char> &usage, int32_t step_between_clips, int32_t frame_rate,
+                                       const std::set<std::vector<char>> &extensions, const Sampler *sampler,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds =
+    std::make_shared<Kinetics700Node>(CharToString(dataset_dir), frames_per_clip, CharToString(usage),
+                                      step_between_clips, frame_rate, SetCharToString(extensions), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+Kinetics700Dataset::Kinetics700Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip,
+                                       const std::vector<char> &usage, int32_t step_between_clips, int32_t frame_rate,
+                                       const std::set<std::vector<char>> &extensions,
+                                       const std::reference_wrapper<Sampler> sampler,
+                                       const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds =
+    std::make_shared<Kinetics700Node>(CharToString(dataset_dir), frames_per_clip, CharToString(usage),
+                                      step_between_clips, frame_rate, SetCharToString(extensions), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
 
 KITTIDataset::KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
                            const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {

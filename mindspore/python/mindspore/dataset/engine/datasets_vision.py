@@ -39,7 +39,7 @@ from .validators import check_imagefolderdataset, check_kittidataset,\
     check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
     check_photo_tour_dataset, check_svhn_dataset, check_stl10_dataset, check_semeion_dataset, \
     check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lfw_dataset, \
-    check_lsun_dataset, check_omniglotdataset
+    check_lsun_dataset, check_omniglotdataset, check_kinetics700_dataset
 
 from ..core.validator_helpers import replace_none
 
@@ -2298,6 +2298,140 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
 
     def parse(self, children=None):
         return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions, self.class_indexing)
+
+
+class Kinetics700Dataset(MappableDataset, VisionBaseDataset):
+    """
+    A source dataset that reads and parses the Kinetics700 dataset.
+
+    The generated dataset has three columns :py:obj:`[video, audio, label]`.
+    The tensor of column :py:obj:`video` is of the uint8 type.
+    The tensor of column :py:obj:`audio` is of the float32 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        frames_per_clip (int): Consider every video as a collection of video clips of fixed size.
+        usage (str, optional): Specify the 'train', 'valid', 'test' part or 'all' parts of dataset
+            (default= 'all', will read all samples).
+        step_between_clips (int, optional): The step in frames between each clip (default=1).
+        frame_rate (int, optional): Video frame rate (default=None, which means the video frame is not resampled).
+        extensions (sequence, optional): Video extension (default=(".avi", ".mp4")).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If `dataset_dir` does not contain data files.
+        RuntimeError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and sharding are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (out of range [0, `num_shards`]).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> kinetics700_dataset_dir = "/path/to/kinetics700_dataset_directory"
+        >>>
+        >>> # Read 3 samples from Kinetics700 dataset
+        >>> dataset = ds.Kinetics700Dataset(dataset_dir=kinetics700_dataset_dir, frames_per_clip = 1, num_samples=3)
+        >>>
+        >>> # Note: In kinetics700 dataset, each dictionary has keys "video", "audio" and "label"
+
+    About Kinetics700 dataset:
+
+    Kinetics-700 is a video dataset of 650,000 clips that covers 700 human action classes. The videos include
+    human-object interactions such as playing instruments, as well as human-human interactions such as shaking hands
+    and hugging. Each action class has at least 700 video clips. Each clip is annotated with an action class and
+    lasts approximately 10 seconds.
+
+    Here is the original Kinetics700 dataset structure.
+    You can unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        └── kinetics700_dataset_dir
+                ├── train
+                │   ├── playing mahjong
+                │   |    ├── video1.mp4
+                │   |    ├── ...
+                │   ├── ...
+                ├── test
+                └── valid
+
+    Citation:
+
+    .. code-block::
+
+        @misc{smaira2020short,
+            title={A Short Note on the Kinetics-700-2020 Human Action Dataset},
+            author={Lucas Smaira and João Carreira and Eric Noland and Ellen Clancy and Amy Wu and Andrew Zisserman},
+            year={2020},
+            eprint={2010.10864},
+            archivePrefix={arXiv},
+            primaryClass={cs.CV}
+        }
+    """
+
+    @check_kinetics700_dataset
+    def __init__(self, dataset_dir, frames_per_clip, usage=None, step_between_clips=1, frame_rate=None,
+                 extensions=(".avi", ".mp4"), num_samples=None, num_parallel_workers=None, shuffle=None,
+                 sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.frames_per_clip = frames_per_clip
+        self.frame_rate = replace_none(frame_rate, 0)
+        self.step_between_clips = step_between_clips
+        self.extensions = extensions
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.Kinetics700Node(self.dataset_dir, self.frames_per_clip, self.usage, self.step_between_clips,
+                                   self.frame_rate, self.extensions, self.sampler)
 
 
 class KITTIDataset(MappableDataset):
