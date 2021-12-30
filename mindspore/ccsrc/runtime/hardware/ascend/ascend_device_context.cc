@@ -806,10 +806,18 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
       dynamic_kernel->Execute();
       dynamic_kernel->PostExecute();
     } else {
-      ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
-      if (!ret) {
-        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-        return false;
+      if (AnfAlgo::CheckPrimitiveType(kernel, prim::kPrimAssign)) {
+        ret = kernel_mod->Launch(real_inputs, workspace, {real_inputs[0]}, GetKernelStream(kernel));
+        if (!ret) {
+          MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+          return false;
+        }
+      } else {
+        ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
+        if (!ret) {
+          MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+          return false;
+        }
       }
     }
   }
