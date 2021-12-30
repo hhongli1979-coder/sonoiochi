@@ -25,6 +25,7 @@
 #include "inner/model_generated.h"
 #include "src/expression/param.h"
 #include "src/expression/expr.h"
+#include "src/tensor.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {
@@ -49,7 +50,8 @@ class Node {
     auto x = construct(inputs);
     return x;
   }
-  void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive; }
+  void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive;
+    if (opParam_) opParam_->type_ = primitive_;}
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
@@ -89,8 +91,12 @@ class Node {
  protected:
   std::shared_ptr<OpParameter> opParam_;
   std::vector<EXPR> expr_;
+  int InferShape();
 
  private:
+  int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors);
+  void FreeAllTensors(std::vector<Tensor*> *tensors);
+
   static int name_id;
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;

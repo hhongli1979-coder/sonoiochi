@@ -34,7 +34,7 @@ class InvertedResidual : public Net {
 
 class MobileNetV2Backbone : public Net {
  public:
-  MobileNetV2Backbone(float width_mult = 1., int round_nearest = 8, int input_channel = 32, int last_channel = 1280);
+  MobileNetV2Backbone(float width_mult = 1., int round_nearest = 8, int input_channel = 3, int last_channel = 1280);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &input) override;
 
  private:

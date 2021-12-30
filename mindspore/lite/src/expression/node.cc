@@ -17,6 +17,7 @@
 #include "src/expression/node.h"
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
+#include "src/runtime/infer_manager.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,7 +33,75 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
     }
   }
   std::vector<EXPR *> res = {expr()};
+  InferShape();
   return res;
+}
+
+int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors) {
+  MS_ASSERT(tensors != nullptr);
+  int ret = RET_OK;
+  for (auto e : expr) {
+    // Tensor -> TensorC
+    auto type = (e->node()->primitive() != schema::PrimitiveType_NONE) ? Category::VAR : Category::CONST_TENSOR;
+    auto t = std::make_unique<Tensor>(e->data_type(), e->dims(), (mindspore::Format)e->format(), type);
+    if (t == nullptr) {
+      ret = RET_NULL_PTR;
+      break;
+    }
+    // copy data if any
+    if (type == Category::CONST_TENSOR) {
+      void *dst = t->MutableData();
+      if (dst == nullptr) {
+      ret = RET_NULL_PTR;
+      break;
+    }
+      if (e->node()->weight()) {
+        uint8_t *src = e->node()->weight()->data().data();
+        memcpy(dst, src, t->Size());
+      }
+    }
+    tensors->push_back(t.release());
+  }
+  return ret;
+}
+
+void Node::FreeAllTensors(std::vector<Tensor *> *tensors) {
+  MS_ASSERT(tensors != nullptr);
+  for (auto &t : *tensors) {
+      delete t;
+  }
+  tensors->clear();
+}
+
+int Node::InferShape() {
+  auto ret = RET_OK;
+  std::vector<Tensor *> in_tensors;
+  std::vector<Tensor *> out_tensors;
+  // build in \ out tensors
+  ret |= CreateTensorFromExpr(expr()->params(), &in_tensors);
+  std::vector<EXPR *> expr;
+  for (auto &e :  expr_) { expr.push_back(&e); }
+  ret |= CreateTensorFromExpr(expr, &out_tensors);
+  // Do infer Shape
+  ret |= KernelInferShape(in_tensors, out_tensors, OpParam());
+  std::cout << "kernel " << name_ << ":" << std::endl;
+  if (ret == RET_OK) {
+    // copy infer shape into expr
+    for (uint32_t i = 0; i < expr_.size(); i++) {
+      auto e = &expr_.at(i);
+      auto o = out_tensors.at(i);
+      e->set_format((o->format()));
+      e->set_data_type(o->data_type());
+      e->SetDims(o->shape());
+      std::cout << "\toutput " << i << "odim:" << o->shape() << " size=" << o->shape().size() << std::endl;
+      std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
+    }
+  }
+  // cleanup
+  FreeAllTensors(&in_tensors);
+  FreeAllTensors(&out_tensors);
+
+  return ret;
 }
 
 Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {

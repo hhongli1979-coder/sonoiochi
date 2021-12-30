@@ -25,7 +25,6 @@
 #include "nnacl/reduce_parameter.h"
 #include "nnacl/batchnorm_parameter.h"
 #include "nnacl/fp32/activation_fp32.h"
-#include "src/common/log.h"
 
 namespace mindspore {
 namespace lite {
@@ -93,8 +92,8 @@ ConvM::ConvM(const ConvConfig &cfg) {
 
 void ConvM::CreateWeight() {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
-  std::vector<int> dims = {conv_param->output_channel_, conv_param->input_channel_, conv_param->kernel_h_,
-                           conv_param->kernel_w_};
+  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_,
+                           conv_param->kernel_w_, conv_param->input_channel_};
   auto node = Node::CreateWeights(1, dims, "weights");
   AddLearn(node);
 }

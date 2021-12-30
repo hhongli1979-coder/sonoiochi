@@ -17,18 +17,18 @@ INCLUDES += -I $(BASE_DIR)/mindspore/ccsrc
 INCLUDES += -I ${BASE_DIR}
 
 
-MSLIB:=${BASE_DIR}/mindspore/lite/build/src
-THIRDPARTYLIB:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/lib
+MSLIB:= #${BASE_DIR}/mindspore/lite/build/src
+RUNTIME:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/lib
+GLOGLIB:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/third_party/glog
 CFLAGS:=-g -O0 -std=c++17 $(INCLUDES) $(DEFINES)
-LDFLAGS:= -L ${MSLIB} \
-		  -L ${THIRDPARTYLIB} \
--l mindspore-lite -pthread -Wl,-rpath,${MSLIB},-rpath,${THIRDPARTYLIB}
+LDFLAGS:= -L ${RUNTIME} \
+		  -L ${GLOGLIB} \
+		  -l mindspore-lite \
+		  -pthread -Wl,-rpath,${RUNTIME} -Wl,-rpath,${GLOGLIB}
 
 
 
 all:$(APP)
-
-
 
 $(APP): $(OBJ) 
 	$(CXX)  $(OBJ) $(LIBS) $(LDFLAGS) -o $@

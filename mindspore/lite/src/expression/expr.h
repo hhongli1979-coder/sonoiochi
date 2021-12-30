@@ -22,7 +22,8 @@
 #include <memory>
 #include <map>
 #include <functional>
-
+//#include "ir/dtype/type_id.h"
+#include "include/ms_tensor.h"
 namespace mindspore {
 namespace lite {
 
@@ -46,10 +47,14 @@ class EXPR {
   void set_params(std::vector<EXPR *> params) { params_ = params; }
   void set_params(int idx, EXPR *expr) { params_[idx] = expr; }
   void add_params(EXPR *e) {params_.push_back(e);}
-  std::vector<EXPR *> params() { return params_; }
+  std::vector<EXPR *>& params() { return params_; }
   void SetSize(int n) {params_.resize(n);}
   void SetDims(std::vector<int> dims) {dims_ = dims;}
   std::vector<int> dims() {return dims_;}
+  void set_format(int fmt) {format_ = fmt;}
+  int format() {return format_;}
+  void set_data_type(TypeId data_type) {data_type_ = data_type;}
+  TypeId data_type() {return data_type_;}
  private:
   void Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete);
   // void Delete(std::list<EXPR *> &to_delete);
@@ -58,6 +63,7 @@ class EXPR {
   void Clear();
   std::vector<int> dims_;
   int format_;
+  TypeId data_type_;
 };
 }  // namespace lite
 }  // namespace mindspore

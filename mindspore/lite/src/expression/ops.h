@@ -36,6 +36,8 @@ class InputM : public Node {
   InputM(const std::vector<int> dims) : Node() { 
     expr()->SetSize(0);
     expr()->SetDims(dims);
+    expr()->set_data_type(kNumberTypeFloat32);
+    expr()->set_format(NHWC);
     set_primitive(schema::PrimitiveType_NONE);
   }
   Param *data() override {return &data_;}
