@@ -54,6 +54,7 @@ class Net : public Node {
   
   mindspore::schema::MetaGraphT *MakeMs();
   schema::MetaGraph *meta_graph() { return meta_graph_; }
+  int Save(const schema::MetaGraphT& graph, std::string filename);
   virtual ~Net();
   protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
@@ -63,7 +64,6 @@ class Net : public Node {
      node->update_name(name);
   }
   }
-  protected:
   std::vector<Node *> ops_;
   private:
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression

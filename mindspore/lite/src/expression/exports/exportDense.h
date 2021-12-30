@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORTINPUT_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_EXPORTINPUT_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_EXPORTDENSE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_EXPORTDENSE_H_
 
 #include "src/expression/export.h"
 
@@ -30,4 +30,4 @@ std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<ui
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTCONV_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_EXPORTDENSE_H_

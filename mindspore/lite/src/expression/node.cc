@@ -32,8 +32,8 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
       expr()->set_params(i, inputs[i]);
     }
   }
-  std::vector<EXPR *> res = {expr()};
   InferShape();
+  std::vector<EXPR *> res = {expr()};
   return res;
 }
 
@@ -78,24 +78,36 @@ int Node::InferShape() {
   std::vector<Tensor *> in_tensors;
   std::vector<Tensor *> out_tensors;
   // build in \ out tensors
-  ret |= CreateTensorFromExpr(expr()->params(), &in_tensors);
+  ret = CreateTensorFromExpr(expr()->params(), &in_tensors);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed in create in tensors";
+    return RET_ERROR;
+  }
   std::vector<EXPR *> expr;
-  for (auto &e :  expr_) { expr.push_back(&e); }
-  ret |= CreateTensorFromExpr(expr, &out_tensors);
+  for (auto &e : expr_) {
+    expr.push_back(&e);
+  }
+  ret = CreateTensorFromExpr(expr, &out_tensors);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed in create out tensors";
+    return RET_ERROR;
+  }
   // Do infer Shape
-  ret |= KernelInferShape(in_tensors, out_tensors, OpParam());
-  std::cout << "kernel " << name_ << ":" << std::endl;
-  if (ret == RET_OK) {
-    // copy infer shape into expr
-    for (uint32_t i = 0; i < expr_.size(); i++) {
-      auto e = &expr_.at(i);
-      auto o = out_tensors.at(i);
-      e->set_format((o->format()));
-      e->set_data_type(o->data_type());
-      e->SetDims(o->shape());
-      std::cout << "\toutput " << i << "odim:" << o->shape() << " size=" << o->shape().size() << std::endl;
-      std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
-    }
+  ret = KernelInferShape(in_tensors, out_tensors, OpParam());
+  std::cout << "kernel " << name_ << ": " << ret << std::endl;
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed in infer shape for " << name();
+    return RET_ERROR;
+  }
+  // copy infer shape into expr
+  for (uint32_t i = 0; i < expr_.size(); i++) {
+    auto e = &expr_.at(i);
+    auto o = out_tensors.at(i);
+    e->set_format((o->format()));
+    e->set_data_type(o->data_type());
+    e->SetDims(o->shape());
+    std::cout << "\toutput " << i << "odim:" << o->shape() << " size=" << o->shape().size() << std::endl;
+    std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);

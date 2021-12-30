@@ -34,7 +34,6 @@ class BatchNorm2dM : public Node {
 class InputM : public Node {
  public:
   InputM(const std::vector<int> dims) : Node() { 
-    expr()->SetSize(0);
     expr()->SetDims(dims);
     expr()->set_data_type(kNumberTypeFloat32);
     expr()->set_format(NHWC);

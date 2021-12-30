@@ -17,7 +17,7 @@
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
-
+#include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {
 
@@ -157,6 +157,12 @@ std::unique_ptr<Net> Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<E
   net->BuildGrad(optimizer);
   return std::unique_ptr<Net>(net);
 }
+
+int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
+  return MetaGraphSerializer::Save(graph, file_name);
+}
+
+
 
 Net::~Net() {
   for (auto &itr : ops_) delete itr;

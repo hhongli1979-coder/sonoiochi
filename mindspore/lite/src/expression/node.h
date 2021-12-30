@@ -51,7 +51,7 @@ class Node {
     return x;
   }
   void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive;
-    if (opParam_) opParam_->type_ = primitive_;}
+    if (OpParam() != nullptr) opParam_->type_ = primitive_;}
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
