@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
 #include "include/errorcode.h"
+#include "src/pack_weight_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
@@ -116,19 +117,24 @@ int ConvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
   }
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-    packed_weight_ = malloc(pack_weight_size * sizeof(float));
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
+      in_tensors_[1], static_cast<size_t>(pack_weight_size) * sizeof(float));
+    packed_weight_ = packed.second;
+    weight_is_packed_ = packed.first;
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
     }
   }
   CHECK_LESS_RETURN(MAX_MALLOC_SIZE, channel * sizeof(float));
-  bias_data_ = malloc(channel * sizeof(float));
+  auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(in_tensors_[2],
+                                                                        static_cast<size_t>(channel) * sizeof(float));
+  bias_data_ = packed.second;
+  bias_is_packed_ = packed.first;
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
   }
-  memset(bias_data_, 0, channel * sizeof(float));
   return RET_OK;
 }
 }  // namespace mindspore::kernel

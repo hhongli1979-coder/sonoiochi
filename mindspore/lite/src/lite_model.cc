@@ -28,6 +28,7 @@
 #include "src/common/graph_util.h"
 #include "src/common/file_utils.h"
 #include "src/tensor.h"
+#include "src/pack_weight_manager.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -105,6 +106,7 @@ int LiteModel::ConvertAttrToTensors() {
 #endif
 
 void LiteModel::Free() {
+  lite::PackWeightManager::GetInstance()->DeleteSavedModelPtr(this);
   if (this->buf != nullptr) {
     delete[](this->buf);
     this->buf = nullptr;
@@ -571,7 +573,7 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
     MS_LOG(ERROR) << "new model fail!";
     return nullptr;
   }
-
+  lite::PackWeightManager::GetInstance()->StoreLiteModel(model_buf, model);
   auto status = model->ConstructModel(model_buf, size, take_buf);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "construct model failed.";

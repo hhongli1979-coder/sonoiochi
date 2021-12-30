@@ -50,17 +50,12 @@ ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (addr_map.find(reinterpret_cast<uintptr_t>(packed_weight_)) != addr_map.end()) {
     FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
   } else if (!op_parameter_->is_train_session_) {
-    if (packed_weight_ != nullptr) {
-      free(packed_weight_);
-      packed_weight_ = nullptr;
-    }
+    packed_weight_ = nullptr;
   }
   if (addr_map.find(reinterpret_cast<uintptr_t>(bias_data_)) != addr_map.end()) {
     FreeAlignedData(reinterpret_cast<void **>(&bias_data_));
-  } else if (bias_data_ != nullptr) {
-    free(bias_data_);
-    bias_data_ = nullptr;
   }
+  bias_data_ = nullptr;
 }
 
 void ConvolutionBaseCPUKernel::FreeQuantParam() {
@@ -149,11 +144,17 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
       MS_LOG(ERROR) << "Convolution op " << this->name() << " bias data is nullptr.";
       return RET_ERROR;
     }
-    memcpy(bias_data_, origin_bias_, bias_tensor->Size());
+    if (!bias_is_packed_) {
+      memcpy(bias_data_, origin_bias_, in_tensors_.at(kBiasIndex)->Size());
+    }
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
   if (!op_parameter_->is_train_session_) {
+    if (weight_is_packed_) {
+      MS_LOG(DEBUG) << "not do weight pack.";
+      return RET_OK;
+    }
     if (origin_weight_ != nullptr) {
       PackWeight();
     } else {

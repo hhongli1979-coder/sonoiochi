@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
+#include "src/pack_weight_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -305,7 +306,9 @@ int Convolution1x1CPUKernel::MallocWeightBiasData() {
   int size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float);
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, size);
-    packed_weight_ = malloc(size);
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(in_tensors_[1], size);
+    packed_weight_ = packed.second;
+    weight_is_packed_ = packed.first;
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc packed_weight_ error!";
       return RET_ERROR;
@@ -315,12 +318,13 @@ int Convolution1x1CPUKernel::MallocWeightBiasData() {
   if (in_tensors_.size() == kInputSize2) {
     size = UP_ROUND(output_channel, col_tile_) * sizeof(float);
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, size);
-    bias_data_ = malloc(size);
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(in_tensors_[2], size);
+    bias_data_ = packed.second;
+    bias_is_packed_ = packed.first;
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
       return RET_ERROR;
     }
-    memset(bias_data_, 0, size);
   }
   return RET_OK;
 }

@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
+#include "src/pack_weight_manager.h"
 #include "nnacl/fp32/conv_winograd_fp32.h"
 #include "nnacl/pack.h"
 #include "include/errorcode.h"
@@ -68,7 +69,6 @@ int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
     MS_LOG(ERROR) << "malloc col_buffer_ failed.";
     return RET_ERROR;
   }
-
   tmp_buffer_address_list_[0] = trans_input_;
   tmp_buffer_address_list_[1] = gemm_out_;
   tmp_buffer_address_list_[2] = tmp_data_;
@@ -208,15 +208,15 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {
       CHECK_LESS_RETURN(MAX_MALLOC_SIZE, trans_matrix_data_size);
-      packed_weight_ = malloc(trans_matrix_data_size);
+      auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(in_tensors_[1], trans_matrix_data_size);
+      packed_weight_ = packed.second;
+      weight_is_packed_ = packed.first;
       if (packed_weight_ == nullptr) {
         MS_LOG(ERROR) << "malloc matrix_buffer failed.";
         return RET_MEMORY_FAILED;
       }
     }
-    memset(packed_weight_, 0, trans_matrix_data_size);
   }
-
   float matrix_a[64];
   float matrix_at[64];
   float matrix_b[64];
@@ -236,13 +236,14 @@ int ConvolutionWinogradCPUKernel::MallocWeightBiasData() {
   size_t new_bias_size = UP_ROUND(out_channel, C4NUM) * sizeof(float);
   if (bias_data_ == nullptr) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, new_bias_size);
-    bias_data_ = malloc(new_bias_size);
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(in_tensors_[2], new_bias_size);
+    bias_data_ = packed.second;
+    bias_is_packed_ = packed.first;
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias_data_ failed.";
       return RET_MEMORY_FAILED;
     }
   }
-  memset(bias_data_, 0, new_bias_size);
   return RET_OK;
 }
 
