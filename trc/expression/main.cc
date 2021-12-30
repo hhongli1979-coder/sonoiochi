@@ -56,7 +56,7 @@ int main(int argc, char *argv[]) {
 }
 #else
 int main(int argc, char *argv[]) {
-  auto inputM = std::unique_ptr<Node>(NN::Input({16, 32, 32, 3}));
+  auto inputM = std::unique_ptr<Node>(NN::Input({16, 224, 224, 3}));
   auto labelM = std::unique_ptr<Node>(NN::Input({100}));
   EXPR *label = labelM->create("label");
   EXPR *input = inputM->create("input");

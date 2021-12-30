@@ -93,7 +93,6 @@ int Node::InferShape() {
       e->set_format((o->format()));
       e->set_data_type(o->data_type());
       e->SetDims(o->shape());
-      std::cout << "\toutput " << i << "odim:" << o->shape() << " size=" << o->shape().size() << std::endl;
       std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
     }
   }

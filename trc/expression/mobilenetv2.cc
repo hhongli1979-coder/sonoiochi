@@ -31,6 +31,7 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
   cfg.padding_ = {padding, padding, 0, 0};
   cfg.in_channel_ = in_planes;
   cfg.out_channel_ = out_planes;
+  cfg.stride_ = {stride, stride};
   if (groups == 1) {
     conv = NN::Conv2D(cfg);
   } else {
@@ -53,7 +54,7 @@ InvertedResidual::InvertedResidual(int inp, int oup, int stride, float expand_ra
   use_res_connect_ = (stride == 1) && (inp == oup);
   residual_ = NN::Sequential();
   if (expand_ratio != 1.f) {
-    auto conv_relu = new ConvBNReLU(hidden_dim, oup, 1);
+    auto conv_relu = new ConvBNReLU(inp, hidden_dim, 1);
     residual_->Add(conv_relu);
   }
   auto conv_relu = new ConvBNReLU(hidden_dim, hidden_dim, 3, stride, hidden_dim);
@@ -81,7 +82,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
   input_channel = MakeDivisible(input_channel * width_mult, round_nearest);
   int out_channels = MakeDivisible(last_channel * std::max(1.f, width_mult), round_nearest);
   features_ = NN::Sequential();
-  features_->Add(new ConvBNReLU(3, input_channel, 2));
+  features_->Add(new ConvBNReLU(3, input_channel, 3, 2));
   for (auto &itr : cfg) {
     float t = static_cast<float>(itr.at(0));
     int c = itr.at(1);
