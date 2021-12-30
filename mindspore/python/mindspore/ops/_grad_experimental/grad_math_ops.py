@@ -29,24 +29,6 @@ from ..primitive import constexpr
 
 transpose = P.Transpose()
 
-def igamma_grad(a, x, out, dout):
-    """Grad definition for `Igamma` operation."""
-    shape_ = P.Shape()
-    igammagrada = P.IgammaGradA()
-    lgamma = math.LGamma()
-    log_ = P.Log()
-    exp_ = P.Exp()
-    reshape_ = P.Reshape()
-    reduce_sum_ = P.ReduceSum()
-    sa = shape_(a)
-    sx = shape_(x)
-    ra, rx = broadcast_gradient_args(sa, sx)
-    partial_a = igammagrada(a, x)
-    partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
-    if ra != () or rx != ():
-        return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
-    return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
-
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
@@ -245,12 +227,13 @@ def get_bprop_igamma(self):
     exp_ = P.Exp()
     reshape_ = P.Reshape()
     reduce_sum_ = P.ReduceSum()
+    neg_ = P.Neg()
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
         ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
-        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+        partial_x = exp_(neg_(x) + (a - 1) * log_(x) - lgamma(a))
         if ra != () or rx != ():
             return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
         return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
@@ -261,6 +244,24 @@ def get_bprop_igamma(self):
 def get_bprop_igammac(self):
     """Grad definition for `Igammac` operation."""
     neg_ = P.Neg()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    shape_ = P.Shape()
+    igammagrada = P.IgammaGradA()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    lgamma_ = math.LGamma()
+    def igamma_grad(a, x, out, dout):
+        """Grad definition for `Igamma` operation."""
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(neg_(x) + (a - 1) * log_(x) - lgamma_(a))
+        if ra != () or rx != ():
+            return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+        return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
+
     def bprop(a, x, out, dout):
         igamma_grad_a, igamma_grad_x = igamma_grad(a, x, out, dout)
         return neg_(igamma_grad_a), neg_(igamma_grad_x)
