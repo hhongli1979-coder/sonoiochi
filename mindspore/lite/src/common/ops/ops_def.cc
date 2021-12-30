@@ -37,7 +37,7 @@ OP_TYPE(AvgPoolFusion)
 OP_TYPE(AvgPoolGrad)
 OP_TYPE(BatchNorm)
 OP_TYPE(BatchNormGrad)
-OP_TYPE(BatchToSpace)
+// OP_TYPE(BatchToSpace)
 OP_TYPE(BatchToSpaceND)
 OP_TYPE(BiasAdd)
 OP_TYPE(BinaryCrossEntropy)
@@ -344,10 +344,10 @@ OP_ATTR(epsilon, float)
 OP_ATTR(is_training, bool)
 OP_SCHEMA_DEF_END(BatchNormGrad)
 
-OP_SCHEMA_DEF(BatchToSpace)
-OP_ATTR(block_size, [long])
-OP_ATTR_VEC2D(crops, Vec2D);
-OP_SCHEMA_DEF_END(BatchToSpace)
+// OP_SCHEMA_DEF(BatchToSpace)
+// OP_ATTR(block_size, [long])
+// OP_ATTR_VEC2D(crops, Vec2D);
+// OP_SCHEMA_DEF_END(BatchToSpace)
 
 OP_SCHEMA_DEF(BatchToSpaceND)
 OP_ATTR(block_shape, [long])
