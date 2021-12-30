@@ -112,6 +112,11 @@ void GatherActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const contex
 
 void GatherActor::GatherInput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  for (const auto partial : input_partials_) {
+    MS_LOG(WARNING) << "hello boy ************************************ partial funcgraph:"
+                    << (partial->func_graph_ == nullptr ? "null" : partial->func_graph_->ToString());
+  }
+  MS_LOG(WARNING) << "hello boy *******************************";
   if (input_partials_.empty()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input partials is empty.");
   }
@@ -131,17 +136,22 @@ void GatherActor::GatherInput(OpContext<DeviceTensor> *const context) {
   // Put all the real parameters in the first partial.
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto &device_tensor = input_device_tensors_[i];
+    MS_LOG(WARNING) << "hello boy *******************************";
     if (device_tensor != nullptr) {
       gather_input_->device_tensors_.emplace_back(i + offset, device_tensor);
     }
   }
 
   // Put other partials in the first partial.
+  MS_LOG(WARNING) << "hello boy *******************************";
   for (size_t i = 1; i < input_partials_.size(); ++i) {
+    MS_LOG(WARNING) << "hello boy *******************************";
     if (input_partials_[i] != nullptr && input_partials_[i]->func_graph_ != nullptr) {
       gather_input_->partials_.emplace_back(i + offset, input_partials_[i]);
     }
+    MS_LOG(WARNING) << "hello boy *******************************";
   }
+  MS_LOG(WARNING) << "hello boy *******************************";
 }
 
 void GatherActor::BuildOutput(OpRealParameterWithBranchID *const output, OpContext<DeviceTensor> *const context) {
@@ -161,6 +171,8 @@ void GatherActor::BuildOutput(OpRealParameterWithBranchID *const output, OpConte
         "Invalid device tensor index:" + std::to_string(device_tensor.first) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+    MS_EXCEPTION_IF_NULL(device_tensor.second);
+    MS_EXCEPTION_IF_NULL(device_tensor.second->GetMutablePtr());
     device_tensor.first--;
   }
   for (auto &partial : output->partials_) {

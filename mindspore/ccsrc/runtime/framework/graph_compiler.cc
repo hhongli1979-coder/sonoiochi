@@ -93,20 +93,30 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
   // Create device address for anf node in nodes_list
   for (const auto &item : nodes_list) {
     auto output_size = AnfAlgo::GetOutputTensorNum(item);
+    MS_LOG(WARNING) << "hello boy **************************** item:" << item->DebugString()
+                    << " output num:" << output_size;
     for (size_t index = 0; index < output_size; index++) {
+      MS_LOG(WARNING) << "hello boy **************************** index:" << index;
       TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
+      MS_LOG(WARNING) << "hello boy **************************** item:";
       if (output_type_id == kTypeUnknown) {
+        MS_LOG(WARNING) << "hello boy **************************** item:";
         output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
       }
 
+      MS_LOG(WARNING) << "hello boy **************************** item:";
       size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
+      MS_LOG(WARNING) << "hello boy **************************** item:";
       auto device_address = device_context->CreateDeviceAddress(nullptr, tensor_size,
                                                                 AnfAlgo::GetOutputFormat(item, index), output_type_id);
       device_address->set_from_persistent_mem(item->isa<Parameter>());
+      MS_LOG(WARNING) << "hello boy **************************** item:";
       MS_LOG(DEBUG) << "Create addr for node:" << AnfAlgo::GetNodeDebugString(item) << " addr:" << device_address;
+      MS_LOG(WARNING) << "hello boy **************************** create device ";
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
+  MS_LOG(WARNING) << "hello boy **************************** create device ";
 }
 
 void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, const ValuePtr &node_value,
@@ -346,18 +356,23 @@ GraphCompilerInfo::~GraphCompilerInfo() { GraphScheduler::GetInstance().Clear(na
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                     const DeviceContext *device_context) {
+  MS_LOG(WARNING) << "hello boy **************************** create";
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   auto nodes = segment->nodes_;
   // Generate kernel graph.
   KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, true, device_context);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   MS_EXCEPTION_IF_NULL(graph);
   opt::EliminateIllegalDataTypePass(graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   SetGraphDependency(graph, segment);
+  MS_LOG(WARNING) << "hello boy **************************** create";
 
   // Unify the MindIR, must be before of the graph optimization.
   device_context->UnifyMindIR(graph);
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   // The graph common optimization.
   graph->UpdateGraphAquireGilAttr();
   opt::BackendCommonOptimization(graph);
@@ -370,13 +385,13 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   auto graph_id = CompileGraphImpl(graph, device_context);
-
-  session_->DumpGraphs({graph});
 
   // Cache the backend graph output nodes to front nodes with output index.
   auto backend_node = graph->output();
   MS_EXCEPTION_IF_NULL(backend_node);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -386,6 +401,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   return graph_id;
 }
 
@@ -409,9 +425,11 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
 
   auto graph_id = CompileGraphImpl(root_graph, device_context);
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   // dump all graphs.
   session_->DumpGraphs(all_graphs);
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   // Cache the backend graph output nodes to front nodes with output index.
   auto output = func_graph->output();
   MS_EXCEPTION_IF_NULL(output);
@@ -420,6 +438,7 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
   root_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, {output});
   AnfAlgo::UpdateGraphValidRefPair(root_graph);
 
+  MS_LOG(WARNING) << "hello boy **************************** create";
   return graph_id;
 }
 
@@ -467,6 +486,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context, false);
+  MS_LOG(WARNING) << "hello boy **************************** create";
 
   graph->set_is_all_nop_node(opt::IsAllNopNode(graph.get()));
 
@@ -579,11 +599,17 @@ KernelGraphPtr GraphCompiler::Fetch(const GraphInfo &graph_info) const {
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                         bool is_gradient_out) const {
   CreateParameterDeviceAddress(device_context, graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   CreateValueNodeDeviceAddress(device_context, graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   CreateKernelWorkspaceDeviceAddress(device_context, graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   UpdateDeviceAddressForInplaceNode(graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   UpdateDeviceAddressForRefNode(graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
 }
 
 void GraphCompiler::CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph,

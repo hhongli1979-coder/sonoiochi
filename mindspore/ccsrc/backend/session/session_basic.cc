@@ -610,7 +610,9 @@ void SessionBasic::InitInternalOutputParameter(const AnfNodePtr &out_node, const
 AnfNodePtr SessionBasic::CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(WARNING) << "hello boy ************************* add new parameter start by" << node->DebugString();
   auto new_parameter = graph->TransTupleToMakeTuple(graph->NewParameter(node->abstract()));
+  MS_LOG(WARNING) << "hello boy ************************* add new parameter end by" << node->DebugString();
   auto parameters = AnfAlgo::GetAllOutput(new_parameter);
   std::vector<AnfNodePtr> pre_graph_out = {node};
   // If a cnode is a call, it's input0 is a cnode too, so it doesn't have primitive
@@ -619,21 +621,28 @@ AnfNodePtr SessionBasic::CreateParameterFromTuple(const AnfNodePtr &node, Kernel
   }
 
   for (size_t i = 0; i < parameters.size(); ++i) {
+    MS_LOG(WARNING) << "hello boy *************************";
     const auto &parameter = parameters[i];
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == true) {
       // In control flow, if the input of the cnode is a call node, it will be processed as a make_tuple input,
       // which needs to be linked when processing the internal node.
+      MS_LOG(WARNING) << "hello boy ************************* cache new parameter backend" << parameter->DebugString()
+                      << " front node:" << node->DebugString() << " index:" << i;
       graph->CacheInternalParameterToFrontNode(parameter, {node, i});
+      MS_LOG(WARNING) << "hello boy *************************";
     }
+    MS_LOG(WARNING) << "hello boy *************************";
     auto valid_inputs = graph->MutableValidInputs();
     MS_EXCEPTION_IF_NULL(valid_inputs);
     auto graph_inputs = graph->MutableInputs();
     MS_EXCEPTION_IF_NULL(graph_inputs);
     valid_inputs->push_back(true);
     graph_inputs->push_back(parameter);
+    MS_LOG(WARNING) << "hello boy *************************";
   }
+  MS_LOG(WARNING) << "hello boy *************************";
   size_t param_index = 0;
   for (const auto &out_node : pre_graph_out) {
     size_t output_size = AnfAlgo::GetOutputTensorNum(out_node);
@@ -645,11 +654,13 @@ AnfNodePtr SessionBasic::CreateParameterFromTuple(const AnfNodePtr &node, Kernel
       InitInternalOutputParameter(out_node, parameters[param_index++]);
     }
   }
+  MS_LOG(WARNING) << "hello boy *************************";
   return new_parameter;
 }
 
 ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf, KernelGraph *graph,
                                                            const std::string &target) {
+  MS_LOG(WARNING) << "hello boy ************************************* create parameter from:" << anf->DebugString();
   MS_EXCEPTION_IF_NULL(anf);
   if (!anf->isa<Parameter>()) {
     MS_LOG(EXCEPTION) << "Anf[" << anf->DebugString() << "] is not a parameter";
@@ -877,6 +888,7 @@ void SessionBasic::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph,
     MS_EXCEPTION_IF_NULL(graph_inputs);
     std::vector<AnfNodePtr> cnode_inputs = {return_input};
     for (auto &real_input : real_inputs) {
+      MS_LOG(WARNING) << "hello boy ************************* add new parameter";
       auto new_parameter = kernel_graph->NewParameter(real_input->abstract());
       valid_inputs->push_back(true);
       graph_inputs->push_back(new_parameter);

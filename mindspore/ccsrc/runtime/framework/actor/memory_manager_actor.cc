@@ -26,6 +26,7 @@ namespace runtime {
 namespace {
 void FreeMemoryInner(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_LOG(WARNING) << "hello boy ************************************** free device tensor:" << device_tensor;
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceAddressType() != device_tensor->DeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -51,6 +52,8 @@ void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext
     }
   } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
     // The dynamic reference count is decremented to zero to free memory.
+    MS_LOG(WARNING) << "hello boy *********************************** before decrease ref:"
+                    << device_tensor->dynamic_ref_count() << " for device tensor:" << device_tensor;
     device_tensor->DecreaseDynamicRefCount(from_aid.Name());
     if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();

@@ -307,24 +307,30 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
-  MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
+  MS_LOG(WARNING) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
   if (graph_compiler_info.graphs_.size() == 0) {
     MS_LOG(EXCEPTION) << "The number of graphs is zero.";
   }
   if (graph_compiler_info.graphs_.size() != graph_compiler_info.device_contexts_.size()) {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
-
+  MS_LOG(WARNING) << "hello boy *******************************";
   PersistDeviceTensor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *******************************";
   const auto &actor_set = Build(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *******************************";
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *******************************";
   Link(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *******************************";
 
   DumpActor(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "hello boy *******************************";
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
     CheckActorValid(actor_set.get());
   }
+  MS_LOG(WARNING) << "hello boy *******************************";
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
   // Local maps and vectors clear.
@@ -348,6 +354,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceContext *> &device_contexts,
                          const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const std::vector<TensorPtr> &input_tensors_with_value_node, GraphExecutionStrategy strategy) {
+  MS_LOG(WARNING) << "hello boy ********************************** scheduler run";
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -579,7 +586,8 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
-
+      MS_LOG(WARNING) << "hello boy ***************************** check for hs data src actor parameter:"
+                      << input_node->DebugString();
       if (IsHostQueueDSActor(input_node, graph, root_parameters, graph_compiler_info.strategy_)) {
         // In control flow, parameters from subgraph need not init in data source actor.
         if (graph_compiler_info.control_node_parser_->IsInited()) {
@@ -588,7 +596,8 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
               find(root_parameters.begin(), root_parameters.end(), node_with_index.first) == root_parameters.end())
             continue;
         }
-
+        MS_LOG(WARNING) << "hello boy ***************************** true for hs data src actor parameter:"
+                        << input_node->DebugString();
         if (host_queue_ds_actor == nullptr) {
           auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
           MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
@@ -604,13 +613,20 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
         if (front_node_position_temp_map.count(front_node) > 0) {
           (void)host_queue_ds_actor->data_node_position_map_.emplace(input_node,
                                                                      front_node_position_temp_map[front_node]);
+          MS_LOG(WARNING) << "hello boy ******************************** add node to map:" << input_node->DebugString()
+                          << " index:" << front_node_position_temp_map[front_node] << " for node:"
+                          << host_queue_ds_actor->data_nodes_[front_node_position_temp_map[front_node]]->DebugString();
           continue;
         }
         (void)host_queue_ds_actor->data_nodes_.emplace_back(input_node);
         (void)host_queue_ds_actor->device_contexts_.emplace_back(device_context);
         (void)host_queue_ds_actor->data_node_position_map_.emplace(input_node, data_node_position);
+        MS_LOG(WARNING) << "hello boy ******************************** add node to map:" << input_node->DebugString()
+                        << " index:" << data_node_position << " for node:" << input_node;
         // In control flow, need to rely on the front node to find the location of the corresponding real parameter.
         (void)host_queue_ds_actor->data_node_position_map_.emplace(front_node, data_node_position);
+        MS_LOG(WARNING) << "hello boy ******************************** add node to map:" << front_node->DebugString()
+                        << " index:" << data_node_position << " for node:" << input_node;
         (void)front_node_position_temp_map.emplace(front_node, data_node_position);
         data_node_position++;
       }
@@ -644,10 +660,14 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
   // Initialize the parameter in the control node, first get all the front parameters in the control node, then find
   // the corresponding backend parameter from the map, and insert it into the host data source actor
   const auto &control_node_parameters = graph_compiler_info.control_node_parser_->control_node_parameters();
+  MS_LOG(WARNING) << "hello boy ******************************** staart add control node parameter:";
   for (const auto &parameter : control_node_parameters) {
+    MS_EXCEPTION_IF_NULL(parameter);
+    MS_LOG(WARNING) << "hello boy ************************************ parameter:" << parameter->DebugString();
     if (IsPersistentDeviceTensor(parameter)) {
       continue;
     }
+    MS_LOG(WARNING) << "hello boy ********************************control node parameter:" << parameter->DebugString();
 
     auto backend_iter = front_to_backend_parameter.find({parameter, 0});
     if (backend_iter == front_to_backend_parameter.end() || backend_iter->second.empty()) {
@@ -655,6 +675,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     }
 
     if (host_queue_ds_actor == nullptr) {
+      MS_LOG(WARNING) << "hello boy ********************************";
       auto actor_name = graph_compiler_info.name_ + "_HostDSActor";
       MS_LOG(INFO) << "Create host queue data source actor: " << actor_name;
       host_queue_ds_actor =
@@ -665,20 +686,44 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
     auto &node_map = host_queue_ds_actor->data_node_position_map_;
     if (node_map.find(parameter) != node_map.end()) {
+      MS_LOG(WARNING) << "hello boy ********************************";
       continue;
     }
     const auto &backend_node = backend_iter->second.begin()->first;
     auto iter = find(host_queue_ds_actor->data_nodes_.begin(), host_queue_ds_actor->data_nodes_.end(), backend_node);
     if (iter != host_queue_ds_actor->data_nodes_.end()) {
+      MS_LOG(WARNING)
+        << "hello boy ******************************** add node to map:" << parameter->DebugString()
+        << " index:" << iter - host_queue_ds_actor->data_nodes_.begin() << " for node:"
+        << host_queue_ds_actor->data_nodes_[iter - host_queue_ds_actor->data_nodes_.begin()]->DebugString();
       (void)node_map.emplace(parameter, iter - host_queue_ds_actor->data_nodes_.begin());
     } else {
+      MS_LOG(WARNING) << "hello boy ******************************** add node to map:" << parameter->DebugString()
+                      << " index:" << host_queue_ds_actor->data_nodes_.size()
+                      << " for node:" << backend_iter->second.begin()->first->DebugString();
       (void)node_map.emplace(parameter, host_queue_ds_actor->data_nodes_.size());
+      MS_LOG(WARNING) << "hello boy ******************************** add node to map:"
+                      << backend_iter->second.begin()->first->DebugString()
+                      << " index:" << host_queue_ds_actor->data_nodes_.size()
+                      << " for node:" << backend_iter->second.begin()->first->DebugString();
       (void)node_map.emplace(backend_iter->second.begin()->first, host_queue_ds_actor->data_nodes_.size());
       (void)host_queue_ds_actor->data_nodes_.emplace_back(backend_iter->second.begin()->first);
       (void)host_queue_ds_actor->device_contexts_.emplace_back(backend_iter->second.begin()->second);
     }
   }
+  if (host_queue_ds_actor != nullptr) {
+    for (const auto &node : host_queue_ds_actor->data_nodes_) {
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(WARNING) << "hello boy ****************************** data source actor data node:" << node->DebugString();
+    }
+    for (const auto &aa : host_queue_ds_actor->data_node_position_map_) {
+      MS_EXCEPTION_IF_NULL(aa.first);
+      MS_LOG(WARNING) << "hello boy ****************************** key node:" << aa.first->DebugString()
+                      << " position:" << aa.second;
+    }
+  }
 
+  MS_LOG(WARNING) << "hello boy ****************************** key node:";
   return data_source_actors;
 }
 
@@ -942,11 +987,14 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
 
     for (size_t i = 0; i < AnfAlgo::GetInputNum(kernel); ++i) {
       auto input_node = AnfAlgo::GetInputNode(kernel, i);
+      MS_LOG(WARNING) << "hello boy ****************************** link arrow for graph" << graph->ToString()
+                      << " kernel:" << kernel->fullname_with_scope() << " input node:" << input_node->DebugString();
       // Link the control arrows of kernel actor by the auto monad, the inputs include monad node.
       if (IsOneOfPrimitiveCNode(input_node, auto_monad_prims) || HasAbstractMonad(input_node)) {
         LinkControlArrowByAutoMonad(kernel_actor, input_node, graph, graph_compiler_info.control_node_parser_);
       }
       if (HasAbstractMonad(input_node)) {
+        MS_LOG(WARNING) << "hello boy ********************************** add monad actor:" << kernel_actor->GetAID();
         (void)auto_monad_actors->emplace_back(kernel_actor);
         continue;  // No data arrow for monad input.
       }
@@ -956,8 +1004,11 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
       // The data arrow linking is taken over by the control flow.
       if (graph_compiler_info.control_node_parser_ != nullptr &&
           graph_compiler_info.control_node_parser_->IsControlFlowDataArrow(graph, from_kernel_with_output_idx.first)) {
+        MS_LOG(WARNING) << "hello boy ******************************************";
         continue;
       }
+      MS_LOG(WARNING) << "hello boy ****************************** link arrow for graph" << graph->ToString()
+                      << " kernel:" << kernel->fullname_with_scope() << " input node:" << input_node->DebugString();
       // The gather of linking data arrows of kernel by the different from kernel type.
       LinkDataArrow(kernel_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
     }
@@ -972,7 +1023,9 @@ void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCom
                                    const KernelWithIndex &to_kernel_with_input_idx) {
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(WARNING) << "hello boy *************************** kernel link data arrow from kernel:"
+                  << from_kernel_with_output_idx.first->DebugString()
+                  << " to kernel:" << to_kernel_with_input_idx.first->DebugString();
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
   auto kernel_type = FetchKernelTransformType(from_kernel, graph, graph_compiler_info.origin_parameters_order_,
@@ -1065,6 +1118,7 @@ void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, 
   auto to_input_index = to_kernel_with_input_idx.second;
 
   // Get the position of from kernel in the data source actor.
+  MS_LOG(WARNING) << "hello boy ********************************";
   auto position = from_actor->FetchNodePosition(from_kernel);
   if ((from_actor->device_contexts_.size() <= position) || (to_actor->device_contexts_.size() <= 0)) {
     MS_LOG(EXCEPTION) << "The device contexts size is wrong.";
@@ -1087,6 +1141,7 @@ void GraphScheduler::LinkDataArrowForHostDSActor(AbstractActor *const from_actor
 
   KernelWithIndex real_from_kernel_with_output_idx = from_kernel_with_output_idx;
   // Get the position and real kernel by from kernel in the data source actor.
+  MS_LOG(WARNING) << "hello boy ********************************";
   auto position = host_ds_actor->FetchNodePosition(from_kernel_with_output_idx.first);
   real_from_kernel_with_output_idx.first = host_ds_actor->FetchNode(position);
 
@@ -1143,6 +1198,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
     InsertActor(copy_actor);
 
     // Set the member device_contexts_ of the copy actor.
+    MS_LOG(WARNING) << "hello boy ********************************";
     auto position = from_actor->FetchNodePosition(from_kernel);
     if ((from_actor->device_contexts_.size() <= position) || (to_actor->device_contexts_.size() <= 0)) {
       MS_LOG(EXCEPTION) << "The device contexts size is wrong.";
@@ -1245,6 +1301,8 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
           (!parser->IsSameKernelGraphGroup(front_output_with_index.first, graph))) {
         MS_LOG(DEBUG) << "Skip in control flow from node:" << front_output_with_index.first->DebugString()
                       << " is not in the graph:" << graph->ToString();
+        MS_LOG(WARNING) << "hello boy ************************************** from node:"
+                        << front_output_with_index.first->DebugString() << " is not in the graph:" << graph->ToString();
         continue;
       }
       real_depend_kernel = graph_output_to_actor_[front_output_with_index].second.first;
@@ -1565,6 +1623,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
         if (kernel_type == KernelTransformType::kHostDataSourceActor) {
           auto host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(from_actor);
           MS_EXCEPTION_IF_NULL(host_queue_ds_actor);
+          MS_LOG(WARNING) << "hello boy ********************************";
           auto position = host_queue_ds_actor->FetchNodePosition(output_with_index.first);
           real_from_kernel = host_queue_ds_actor->FetchNode(position);
           UpdateRefCount(output_with_index.first, output_with_index.second, true);
@@ -1578,10 +1637,13 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
 void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors) {
   const size_t kNeedUpdateDeviceTensorStoreNum = 2;
   for (auto &auto_monad_actor : auto_monad_actors) {
+    MS_LOG(WARNING) << "hello boy ******************************* handle monad actor:" << auto_monad_actor->GetAID();
     MS_EXCEPTION_IF_NULL(auto_monad_actor);
     for (auto &device_tensor_store_key : auto_monad_actor->device_tensor_store_keys_) {
       auto device_tensors = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get());
       if (device_tensors.size() < kNeedUpdateDeviceTensorStoreNum) {
+        MS_LOG(WARNING) << "hello boy ******************************* handle monad actor:" << auto_monad_actor->GetAID()
+                        << " continue for store node:" << device_tensor_store_key.second->DebugString();
         continue;
       }
       // Find the device tensor store that needs to be processed accurately.
@@ -1595,6 +1657,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
       std::string name = "copy_from:" + auto_monad_actor->GetAID().Name() +
                          "_device_tensor_store:" + device_tensor_store_key.second->fullname_with_scope();
       if (FetchActor(name) != nullptr) {
+        MS_LOG(WARNING) << "hello boy ******************************* copy actor exist:" << name; 
         continue;
       }
       auto copy_actor = std::make_shared<CopyActor>(name, memory_manager_aid_);
@@ -1633,6 +1696,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
 
 void GraphScheduler::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_LOG(WARNING) << "hello boy ****************************** add device tensor:" << device_tensor
+                  << " for node:" << anf_node->DebugString() << " device type:" << device_tensor->device_name();
   DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node), device_tensor);
   UpdateRefCount(device_tensor.get(), true);
 }
@@ -1645,6 +1710,8 @@ void GraphScheduler::AddDataArrow(AbstractActor *const from_actor, AbstractActor
   auto data_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), to_input_index);
   (void)from_actor->output_data_arrows_.emplace_back(data_arrow);
   (void)from_actor->output_data_nodes_.emplace_back(from_kernel);
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << to_actor->GetAID()
+                  << " add input num:" << to_actor->input_datas_num_;
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(from_actor->GetAID());
 
@@ -1670,6 +1737,8 @@ void GraphScheduler::AddResultArrow(AbstractActor *const from_actor, OutputActor
   auto result_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), output_position);
   (void)from_actor->output_data_arrows_.insert(from_actor->output_data_arrows_.begin(), result_arrow);
   (void)from_actor->output_data_nodes_.insert(from_actor->output_data_nodes_.begin(), from_kernel);
+  MS_LOG(WARNING) << "hello boy ****************************** actor:" << to_actor->GetAID()
+                  << " add input num:" << to_actor->input_datas_num_;
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(from_actor->GetAID());
 
@@ -1774,6 +1843,8 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       } else if (IsPersistentDeviceTensor(input_node) || HasAbstractRef(input_node)) {
         sub_front_node = FetchFrontNodeByBackendNode(input_node, graph);
       }
+      MS_LOG(WARNING) << "hello boy ***************************** persist device tensor for sub front node:"
+                      << (sub_front_node == nullptr ? "null" : sub_front_node->DebugString());
       if (sub_front_node == nullptr) {
         continue;
       }
@@ -1794,6 +1865,8 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
 
       // Share the weight in the host and device, then input_node is internal parameter and front_node is weight.
       if (!IsPersistentDeviceTensor(front_node)) {
+        MS_LOG(WARNING) << "hello boy ********************************* front node is not a persist:"
+                        << front_node->DebugString();
         continue;
       }
       if (device_tensor->is_ptr_persisted()) {
@@ -1812,7 +1885,6 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       }
     }
   }
-
   const auto &parser = graph_compiler_info.control_node_parser_;
   if (parser == nullptr) {
     return;
@@ -1834,8 +1906,13 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   if (!save_graphs) {
     return;
   }
-
-  std::string filename = GetSaveGraphsPathName("actor_set_" + actor_set->name_ + ".ir");
+  std::string name = "actor_set_" + actor_set->name_ + ".ir";
+  static int i = 1;
+  if (name.size() > 100) {
+    name = "HELLOBOY_" + std::to_string(i);
+    ++i;
+  }
+  std::string filename = GetSaveGraphsPathName(name);
   std::ofstream ofs(filename);
   if (!ofs.is_open()) {
     MS_LOG(ERROR) << "Open file [" << filename << "] failed!";

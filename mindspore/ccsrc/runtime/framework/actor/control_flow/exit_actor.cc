@@ -35,6 +35,7 @@ void ExitActor::Init() {
 }
 
 void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ******************************** fetch input for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   ControlActor::FetchInput(context);
   CopyDeviceAddress(context);
@@ -54,6 +55,7 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
 }
 
 void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ******************************** send output for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
 
   // 1.Send output in base class.
@@ -64,6 +66,10 @@ void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
   if (branch_data_iter != output_branch_data_.end()) {
     for (const auto &output_data : branch_data_iter->second) {
       MS_EXCEPTION_IF_NULL(output_data.second);
+      MS_EXCEPTION_IF_NULL(output_data.second->data_);
+      MS_LOG(WARNING) << "hello boy ****************************** send op data from actor:" << GetAID()
+                      << " to actor:" << output_data.second->op_id_ << " device address:" << output_data.second->data_;
+      MS_EXCEPTION_IF_NULL(output_data.second->data_->GetMutablePtr());
       ActorDispatcher::Send(output_data.second->op_id_, &OpActor::RunOpData, output_data.second.get(), context);
     }
   }
@@ -73,6 +79,8 @@ void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
   if (control_iter != output_branch_control_arrows_.end()) {
     auto source_aid = const_cast<AID *>(&GetAID());
     for (const auto &control_arrow : control_iter->second) {
+      MS_LOG(WARNING) << "hello boy ****************************** send op control from actor:" << GetAID()
+                      << " to actor:" << control_arrow;
       ActorDispatcher::Send(control_arrow, &OpActor::RunOpControl, source_aid, context);
     }
   }
@@ -89,6 +97,14 @@ void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
       }
       auto output_partial = input_partials_[partial_arrow->from_output_index_];
       MS_EXCEPTION_IF_NULL(output_partial->func_graph_);
+      MS_LOG(WARNING) << "hello boy ********************************** send partial arrow funcgraph:"
+                      << output_partial->func_graph_->ToString() << " from actor:" << GetAID()
+                      << " index:" << partial_arrow->from_output_index_ << " to actor:" << partial_arrow->to_op_id_
+                      << " index:" << partial_arrow->to_input_index_;
+      MS_LOG(WARNING) << "hello boy ******************************************** partial:" << GetAID()
+                      << " device tensor size:" << output_partial->device_tensors_.size()
+                      << " partial size:" << output_partial->partials_.size()
+                      << " graph:" << output_partial->func_graph_->ToString();
       ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                             IntToSize(partial_arrow->to_input_index_), context);
     }
@@ -145,6 +161,9 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
 
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
+    MS_LOG(WARNING) << "hello boy ******************************* actor:" << GetAID() << " input num:" << i
+                    << " formal node:" << formal_parameters_[i].first->DebugString()
+                    << " index:" << formal_parameters_[i].second;
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     if (HasAbstractRef(node_with_index.first)) {
       new_device_tensors.emplace_back(input_device_tensor);
@@ -155,6 +174,9 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     auto new_device_tensor = device_contexts_[i]->CreateDeviceAddress(
       nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id());
     MS_EXCEPTION_IF_NULL(new_device_tensor);
+    MS_LOG(WARNING) << "hello boy ***************************************** create device tensor for actor:"
+                    << new_device_tensor << " index:" << i
+                    << " node:" << (node_with_index.first == nullptr ? "null" : node_with_index.first->DebugString());
     created_device_tensors_.emplace_back(new_device_tensor);
     new_device_tensors.emplace_back(new_device_tensor.get());
 
@@ -179,6 +201,8 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       new_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
       new_device_tensor->set_from_mem_pool(input_device_tensor->from_mem_pool());
       input_device_tensor->set_ptr(nullptr);
+      MS_LOG(WARNING) << "hello boy ************************************ fetch ptr from device tensor:"
+                      << input_device_tensor << " for actor:" << GetAID();
       input_device_tensor->set_from_mem_pool(false);
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()

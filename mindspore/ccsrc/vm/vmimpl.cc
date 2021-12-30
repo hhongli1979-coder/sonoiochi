@@ -51,10 +51,12 @@ using ReturnWrapPtr = std::shared_ptr<ReturnWrap>;
 VMFrame::VMFrame(const AnfNodePtrList &nodes, const AnfNodePtrToBaseRefMap &values,
                  const AnfNodePtrToBaseRefMap &closure)
     : values_(values), todo_(nodes), closure_(closure) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   std::reverse(std::begin(todo_), std::end(todo_));
 }
 
 const BaseRef VMFrame::operator[](const AnfNodePtr &node) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(node);
   auto ret = values_.find(node);
   if (ret != values_.end()) {
@@ -74,17 +76,23 @@ const BaseRef VMFrame::operator[](const AnfNodePtr &node) {
 }
 
 Closure::Closure(const FuncGraphPtr &graph, const AnfNodePtrToBaseRefMap &values)
-    : func_graph_(graph), values_(values) {}
+    : func_graph_(graph), values_(values) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
+}
 
 BaseRef Closure::operator()(const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_LOG(DEBUG) << "Start closure";
   MS_EXCEPTION_IF_NULL(vm_);
   return vm_->Evaluate(func_graph_, args, values_);
 }
 
-Partial::Partial(const BaseRef &fn, const VectorRef &args, const VMPtr &vm) : fn_(fn), args_(args), vm_(vm) {}
+Partial::Partial(const BaseRef &fn, const VectorRef &args, const VMPtr &vm) : fn_(fn), args_(args), vm_(vm) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
+}
 
 BaseRef Partial::operator()(const VectorRef &nodes) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   VectorRef arglist;
   (void)arglist.insert(arglist.end(), args_.begin(), args_.end());
   (void)arglist.insert(arglist.end(), nodes.begin(), nodes.end());
@@ -93,6 +101,7 @@ BaseRef Partial::operator()(const VectorRef &nodes) {
 }
 
 SetRef VM::ComputeFvs(const FuncGraphPtr &graph) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(graph);
   SetRef rval;
   for (auto &fkv : graph->free_variables_total()) {
@@ -115,6 +124,7 @@ SetRef VM::ComputeFvs(const FuncGraphPtr &graph) {
 }
 
 void VM::AcquireGraph(const FuncGraphPtr &graph) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   // Already acquired
   if (vars_.find(graph) != vars_.end()) {
     return;
@@ -131,6 +141,7 @@ void VM::AcquireGraph(const FuncGraphPtr &graph) {
 }
 
 VectorRef VM::ExportSequence(const VectorRef &seq) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   std::vector<BaseRef> ret;
   (void)std::transform(std::begin(seq), std::end(seq), std::back_inserter(ret),
                        [&, this](const BaseRef &x) -> BaseRef { return Export(x); });
@@ -138,6 +149,7 @@ VectorRef VM::ExportSequence(const VectorRef &seq) {
 }
 
 ClosurePtr VM::ExportClosure(const ClosurePtr &clos) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(clos);
   clos->set_vm(shared_from_this());
   return clos;
@@ -145,15 +157,20 @@ ClosurePtr VM::ExportClosure(const ClosurePtr &clos) {
 
 // transform graph to executable closure
 ClosurePtr VM::ExportGraph(const FuncGraphPtr &g) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   auto c = std::make_shared<Closure>(g, AnfNodePtrToBaseRefMap());
   MS_EXCEPTION_IF_NULL(c);
   c->set_vm(shared_from_this());
   return c;
 }
 
-BaseRef VM::ExportObj(const BaseRef &obj) const { return obj; }
+BaseRef VM::ExportObj(const BaseRef &obj) const {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
+  return obj;
+}
 
 BaseRef VM::Export(const BaseRef &value) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   if (utils::isa<ValuePtr>(value) && utils::cast<ValuePtr>(value)->isa<FuncGraph>()) {
     return ExportGraph(utils::cast<ValuePtr>(value)->cast<FuncGraphPtr>());
   }
@@ -184,6 +201,7 @@ BaseRef VM::Export(const BaseRef &value) {
 // Run a graph.
 // This will evaluate the passed-in graph and return the resulting value.
 BaseRef VM::Evaluate(const FuncGraphPtr &graph, const VectorRef &args, const AnfNodePtrToBaseRefMap &closure) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(graph);
   AcquireGraph(graph);
   MS_LOG(DEBUG) << "Evalue arg size: " << args.size();
@@ -241,6 +259,7 @@ BaseRef VM::Evaluate(const FuncGraphPtr &graph, const VectorRef &args, const Anf
 }
 
 SuccFunc VM::SuccVm(const FuncGraphPtr &graph) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   auto fn = [&, this](const AnfNodePtr &node) -> AnfNodePtrList {
     MS_EXCEPTION_IF_NULL(node);
     AnfNodePtrList ret;
@@ -269,6 +288,7 @@ SuccFunc VM::SuccVm(const FuncGraphPtr &graph) {
 }
 
 BaseRef VM::Call(const BaseRef &fn, const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   if (utils::isa<PrimitivePtr>(fn)) {
     return RunOperation(utils::cast<PrimitivePtr>(fn), args);
   }
@@ -287,6 +307,7 @@ BaseRef VM::Call(const BaseRef &fn, const VectorRef &args) {
 
 // make call frame for graph
 BaseRef VM::_Call(const BaseRef &graph, const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   AnfNodePtrToBaseRefMap clos;
   auto func_graph = graph;
   if (utils::isa<ClosurePtr>(func_graph)) {
@@ -323,6 +344,7 @@ BaseRef VM::_Call(const BaseRef &graph, const VectorRef &args) {
 
 // make closure out of graph with fv values from frame
 ClosurePtr VM::MakeClosure(const FuncGraphPtr &graph, const VMFramePtr &frame) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(frame);
   AnfNodePtrToBaseRefMap clos;
 
@@ -335,6 +357,7 @@ ClosurePtr VM::MakeClosure(const FuncGraphPtr &graph, const VMFramePtr &frame) {
 }
 
 BaseRef VM::DispatchCall(const AnfNodePtr &node, const VMFramePtr &frame, const BaseRef &fn, const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   if (utils::isa<ValuePtr>(fn) && utils::cast<ValuePtr>(fn)->isa<Primitive>()) {
     auto fnval = utils::cast<ValuePtr>(fn)->cast<PrimitivePtr>();
     MS_LOG(DEBUG) << "DispatchCall prim:" << fnval->name() << ", node:" << node->DebugString(true);
@@ -388,6 +411,7 @@ BaseRef VM::DispatchCall(const AnfNodePtr &node, const VMFramePtr &frame, const 
 }
 
 BaseRef VM::HandleNode(const AnfNodePtr &node, const VMFramePtr &frame) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<Parameter>()) {
     // pass
@@ -429,6 +453,7 @@ BaseRef VM::HandleNode(const AnfNodePtr &node, const VMFramePtr &frame) {
 }
 
 VectorRef VM::RunGraph(const FuncGraphPtr &g, const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   this->manager_ = Manage(g);
 
   auto fn = utils::cast<ClosurePtr>(Export(g));
@@ -443,6 +468,7 @@ VectorRef VM::RunGraph(const FuncGraphPtr &g, const VectorRef &args) {
 }
 
 BaseRef RunOperation(const PrimitivePtr &prim, const VectorRef &args) {
+  MS_LOG(WARNING) << "hello boy &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&& vmimpl";
   MS_LOG(DEBUG) << "Operation start " << prim->name();
   MS_EXCEPTION_IF_NULL(prim);
   auto result = prim->RunComputeFunction(args);

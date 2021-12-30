@@ -410,12 +410,36 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
 bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                     bool is_dynamic_shape) const {
+
+  
+  MS_LOG(WARNING) << "hello boy **************************** Launch kernel:" << kernel->DebugString();
+  if (kernel->DebugString().find("Greater") != std::string::npos ||
+      kernel->DebugString().find("Less") != std::string::npos) {
+    MS_LOG(WARNING) << "hello boy **************************** print Greater or Less input";
+    SyncStream();
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto type = AnfAlgo::GetOutputInferDataType(kernel, i);
+      auto format = kOpFormat_DEFAULT;
+      auto device_address = std::make_unique<GPUDeviceAddress>(inputs[i]->addr, inputs[i]->size, format, type);
+      char *host_addr = new char[inputs[i]->size];
+      device_address->SyncDeviceToHost(inputs[i]->size, host_addr);
+      for (size_t j = 0; j < inputs[i]->size / sizeof(int); ++j) {
+        MS_LOG(WARNING) << "hello boy ************************** print pre value for kernel " << kernel->DebugString()
+                        << " index " << i << " size " << inputs[i]->size << ":" << ((int *)host_addr)[j];
+      }
+      delete[] host_addr;
+    }
+  }
+
+  MS_LOG(WARNING) << "hello boy ********************************* ";
   MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************* ";
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_LOG(WARNING) << "hello boy ********************************* ";
   MS_EXCEPTION_IF_NULL(kernel_mod);
   bool ret = true;
 #ifndef ENABLE_SECURITY
@@ -423,12 +447,16 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
   if (!profiler_inst->GetEnableFlag()) {
+    MS_LOG(WARNING) << "hello boy ********************************* ";
 #endif
     std::lock_guard<std::mutex> locker(launch_mutex_);
     MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+    MS_LOG(WARNING) << "hello boy ********************************* ";
 #ifndef ENABLE_SECURITY
   } else {
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     std::lock_guard<std::mutex> locker(launch_mutex_);
     MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
@@ -439,6 +467,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     return false;
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************* ";
   // Sync running.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

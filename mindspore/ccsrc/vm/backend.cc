@@ -137,6 +137,7 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
   MS_EXCEPTION_IF_NULL(inputs);
   if (utils::isa<tensor::TensorPtr>(arg)) {
     auto value = utils::cast<tensor::TensorPtr>(arg);
+    MS_LOG(WARNING) << "hello boy ******************************* 1";
     inputs->push_back(value);
   } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
     auto csr = utils::cast<tensor::CSRTensorPtr>(arg);
@@ -152,23 +153,29 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
       auto value_tuple = value->cast<ValueTuplePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
+      MS_LOG(WARNING) << "hello boy ******************************* " << tuple_value.size();
       (void)std::transform(tuple_value.begin(), tuple_value.end(), std::back_inserter(*inputs),
                            [](const ValuePtr &v) { return v->cast<tensor::TensorPtr>(); });
     } else if (value->isa<Scalar>()) {
       tensor::TensorPtr scalar_tensor = ScalarToTensor(value->cast<ScalarPtr>());
+      MS_LOG(WARNING) << "hello boy ******************************* 1";
       inputs->push_back(scalar_tensor);
     } else if (value->isa<Monad>()) {
       // If value is a monad, replace it with an unused tensor.
+      MS_LOG(WARNING) << "hello boy ******************************* 1";
       inputs->push_back(std::make_shared<tensor::Tensor>(int64_t(0), kBool));
     } else {
+      MS_LOG(WARNING) << "hello boy ******************************* 1";
       inputs->push_back(value->cast<tensor::TensorPtr>());
     }
   } else if (utils::isa<PyObjectRef>(arg)) {
     auto value = utils::cast<PyObjectRef>(arg).object_;
+    MS_LOG(WARNING) << "hello boy ******************************* 1";
     inputs->push_back(py::cast<tensor::TensorPtr>(value));
   } else if (utils::isa<VectorRefPtr>(arg)) {
     const auto &args_new = utils::cast<VectorRef>(arg);
     for (const auto &v : args_new) {
+      MS_LOG(WARNING) << "hello boy ******************************* 1";
       PushInputTensor(v, inputs);
     }
   } else {
@@ -181,6 +188,7 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
                 std::vector<tensor::TensorPtr> *input_tensor) {
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
   if (iter == parameters.end()) {
+    MS_LOG(WARNING) << "hello boy ******************************* ";
     (void)((*input_tensor).emplace_back(nullptr));
     return;
   }
@@ -480,6 +488,14 @@ bool MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
+  for (const auto &segment : segments) {
+    MS_EXCEPTION_IF_NULL(segment);
+    MS_LOG(WARNING) << "hello boy ******************************** segment start";
+    for (const auto &node : segment->nodes_) {
+      MS_LOG(WARNING) << "hello boy ********************************* node:" << node->DebugString();
+    }
+    MS_LOG(WARNING) << "hello boy ******************************** segment end";
+  }
   const auto &new_segments = device_context->PartitionGraph(func_graph, segments);
 
   // Compile the whole function graph if not split graph.
@@ -782,12 +798,19 @@ void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value)
 void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
                      size_t index, std::vector<tensor::TensorPtr> *input_tensor) {
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  for (const auto &parameter : parameters) {
+    MS_LOG(WARNING) << "hello boy ******************************* parameter:" << parameter->DebugString();
+  }
+  MS_LOG(WARNING) << "hello boy ******************************** front node:" << front_node->DebugString();
   const size_t position = iter - parameters.begin();
   // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
   // and there is no need to input a tensor.
   if (position >= args.size()) {
     MS_LOG(INFO) << "Position out of args range, position value is " << position << " and args size is " << args.size()
                  << ".";
+    MS_LOG(WARNING) << "hello boy ******************************* 0";
+    MS_LOG(WARNING) << "Position out of args range, position value is " << position << " and args size is "
+                    << args.size() << ".";
     input_tensor->push_back(nullptr);
     return;
   }
@@ -803,6 +826,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   auto input = flatted_value_tuple_value[index];
   MS_EXCEPTION_IF_NULL(input);
   auto tensor_input = input->cast<tensor::TensorPtr>();
+  MS_LOG(WARNING) << "hello boy ******************************* 1";
   input_tensor->push_back(tensor_input);
 }
 
@@ -898,13 +922,18 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   // Input tensors of the graph.
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   for (const auto &kernel_graph : graph_compiler_info.graphs_) {
+    MS_LOG(WARNING) << "hello boy ******************************* collect input tensor for kernel graph:"
+                    << kernel_graph->ToString();
     std::vector<tensor::TensorPtr> input_tensor;
     MS_EXCEPTION_IF_NULL(kernel_graph);
     for (const auto &input_node : kernel_graph->input_nodes()) {
+      MS_LOG(WARNING) << "hello boy ******************************* ";
       auto element_pair = kernel_graph->GetElementInTupleBackendFrontIndexMap(input_node);
       if (element_pair.first) {
+        MS_LOG(WARNING) << "hello boy ******************************* ";
         PushTupleTensor(args, origin_parameters, element_pair.first, element_pair.second, &input_tensor);
       } else {
+        MS_LOG(WARNING) << "hello boy ******************************* ";
         const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
         PushTensor(args, origin_parameters, front_node, &input_tensor);
       }
@@ -949,6 +978,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   auto &output_tensors = actor_set->output_actor_->outputs();
   if (output_tensors.size() > 0) {
     size_t output_position = 0;
+    MS_LOG(WARNING) << "hello boy *************************** output tensor num:" << output_tensors.size();
     ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
   }
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
@@ -969,6 +999,7 @@ BaseRef MindRTBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr
   VectorRef outputs;
 
   if (abstract->isa<abstract::AbstractCSRTensor>()) {
+    MS_LOG(WARNING) << "hello boy **************************** abstract:";
     auto csr_tensor_abstract = abstract->cast<abstract::AbstractCSRTensorPtr>();
     MS_EXCEPTION_IF_NULL(csr_tensor_abstract);
     outputs.emplace_back(ConstructOutputByAbstract(csr_tensor_abstract->indptr(), output_tensors, output_position));
@@ -1043,9 +1074,11 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   }
 
   if (AnfAlgo::IsCallNode(output_node)) {
+    MS_LOG(WARNING) << "hello boy **************************** total output num:" << outputs_num;
     auto abstract = output_node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     outputs->emplace_back(ConstructOutputByAbstract(abstract, output_tensors, output_position));
+    MS_LOG(WARNING) << "hello boy ************************************ end";
     return;
   }
 
@@ -1058,6 +1091,8 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
       if (*output_position >= output_tensors.size()) {
         MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position;
       }
+      MS_LOG(WARNING) << "hello boy **************************** output tensor:"
+                      << output_tensors[*output_position]->ToString();
       output_tuple.emplace_back(std::move(output_tensors[*output_position]));
       ++(*output_position);
     }
@@ -1071,6 +1106,7 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
       ++(*output_position);
     }
   }
+  MS_LOG(WARNING) << "hello boy ************************************ end";
 }
 
 #ifdef ENABLE_DEBUGGER
@@ -1130,6 +1166,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   size_t position = 0;
   auto outputs = AnfAlgo::GetAllOutputWithIndex(root_output);
   outputs_num = outputs.size();
+  MS_LOG(WARNING) << "hello boy ******************************* total output num:" << outputs_num;
   for (const auto &output : outputs) {
     if (outputs_order.count(output) == 0) {
       outputs_order[output] = {position++};
