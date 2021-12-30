@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .fill_diagonal import _fill_diagonal_aicpu
 from .unique import _unique_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
