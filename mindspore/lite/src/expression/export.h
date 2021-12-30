@@ -31,14 +31,16 @@ namespace lite {
 class ExportSession {
  public:
   ~ExportSession() { std::cout << "call destructor " << std::endl; }
+  ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap): outmap_(outmap) {}  
   int Init(const std::string model_name, std::string version);
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
   int GetOutput(EXPR *expr) { return output_tensors_[expr]; }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
-
+  Node *DestNode(EXPR *expr) {return outmap_[expr].front()->node();}
  private:
   schema::MetaGraphT *meta_graph_;
   std::unordered_map<EXPR *, int> output_tensors_;  // output tensors per EXPR
+  std::map<EXPR *, std::list<EXPR *>> &outmap_;
 };
 
 class Export {
@@ -58,11 +60,12 @@ class Export {
   virtual std::unique_ptr<mindspore::schema::CNodeT> CreateNode(Node *node, std::vector<uint32_t> inputIndex,
                                                                 std::vector<uint32_t> outputIndex);
   std::unique_ptr<mindspore::schema::TensorT> CreateTensor(std::string name, int type, int data_type,
-                                                           const std::vector<int32_t> dims,
-                                                           std::vector<uint8_t> data = {});
+                                                                 const std::vector<int32_t> dims,int format,
+                                                                 const std::vector<uint8_t> &data);
   std::unique_ptr<mindspore::lite::Tensor> ConvertTensor(const schema::TensorT &src_tensor);
 
  private:
+  bool IsToDepend(ExportSession *session, EXPR *expr); 
   static std::map<schema::PrimitiveType, Export *> ExportReg_;
 };
 

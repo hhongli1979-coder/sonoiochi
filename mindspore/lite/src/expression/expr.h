@@ -50,7 +50,7 @@ class EXPR {
   std::vector<EXPR *>& params() { return params_; }
   void SetSize(int n) {params_.resize(n);}
   void SetDims(std::vector<int> dims) {dims_ = dims;}
-  std::vector<int> dims() {return dims_;}
+  std::vector<int> &dims() {return dims_;}
   void set_format(int fmt) {format_ = fmt;}
   int format() {return format_;}
   void set_data_type(TypeId data_type) {data_type_ = data_type;}

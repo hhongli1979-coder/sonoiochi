@@ -186,6 +186,7 @@ ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> 
   ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
+  param->reduce_to_end_ = false; // TODO what is it?
   SetOpParam(param);
   set_primitive(schema::PrimitiveType_ReduceFusion);
   Node::CreateConstTensor(1, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());

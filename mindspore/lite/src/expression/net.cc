@@ -69,9 +69,9 @@ std::vector<Node *> Net::Sort() {
 }
 
 mindspore::schema::MetaGraphT *Net::MakeMs() {
-  session_ = new ExportSession;
-  session_->Init("name", "1.1.0");  // TODO take name from network
   auto nodes = Sort();
+  session_ = new ExportSession(outmap_);
+  session_->Init("name", "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
     auto exporter = Export::Get(node->primitive());
