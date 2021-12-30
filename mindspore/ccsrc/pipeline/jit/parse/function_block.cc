@@ -612,6 +612,15 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
                << ", state: " << state->DebugString(recursive_level);
   func_graph_->set_output(depend_node, true);
+  if (return_node) {
+    auto info = return_node->debug_info();
+    if (info) {
+      stop_grad_node->set_debug_info(info);
+      depend_node->set_debug_info(info);
+      auto new_return = func_graph_->get_return();
+      new_return->set_debug_info(info);
+    }
+  }
 }
 
 void FunctionBlock::SetAsDeadBlock() { is_dead_block_ = true; }
