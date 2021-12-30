@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,11 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_BATCH_TO_SPACE_H_
-#define MINDSPORE_CORE_OPS_BATCH_TO_SPACE_H_
+#ifndef MINDSPORE_CORE_OPS_BATCHTOSPACE_H_
+#define MINDSPORE_CORE_OPS_BATCHTOSPACE_H_
 
-#include <vector>
+#include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
@@ -25,32 +27,22 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameBatchToSpace = "BatchToSpace";
-/// \brief Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
-/// Refer to Python API @ref mindspore.ops.BatchToSpace for more details.
 class MIND_API BatchToSpace : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchToSpace);
-  /// \brief Constructor.
-  BatchToSpace() : BaseOperator(kNameBatchToSpace) {}
+  BatchToSpace() : BaseOperator(kNameBatchToSpace) { InitIOName({"x", "crops"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BatchToSpace for the inputs.
-  void Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &crops);
+  void Init(const int64_t &block_size);
   /// \brief Set block_size.
-  void set_block_size(const std::vector<int64_t> &block_size);
-  /// \brief Set crops.
-  void set_crops(const std::vector<std::vector<int64_t>> &crops);
+  void set_block_size(const int64_t &block_size);
   /// \brief Get block_size.
   ///
   /// \return block_size.
-  std::vector<int64_t> get_block_size() const;
-  /// \brief Get crops.
-  ///
-  /// \return crops.
-  std::vector<std::vector<int64_t>> get_crops() const;
+  int64_t get_block_size() const;
 };
 
 abstract::AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                            const std::vector<abstract::AbstractBasePtr> &input_args);
+                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_BATCH_TO_SPACE_H_
+#endif  // MINDSPORE_CORE_OPS_BATCHTOSPACE_H_

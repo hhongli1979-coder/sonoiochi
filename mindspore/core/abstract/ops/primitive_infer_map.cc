@@ -89,6 +89,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kExpand = prim::kPrimExpand->name();
+  static const auto &kBatchToSpace = prim::kPrimBatchToSpace->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
@@ -130,6 +131,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSparseSegmentMean, ShapeSet{2}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
+                                         {kBatchToSpace, ShapeSet{1}},
                                          {kExpand, ShapeSet{1}}};
   return host_depends;
 }

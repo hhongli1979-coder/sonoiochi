@@ -30,6 +30,7 @@ from ...common.parameter import Parameter
 from ...communication.management import GlobalComm
 
 
+
 class FillV2(Primitive):
     """
     Creates a tensor filled with a scalar value.
