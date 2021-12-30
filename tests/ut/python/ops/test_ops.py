@@ -1091,6 +1091,18 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class AvgPoolGradV1Net(nn.Cell):
+    def __init__(self):
+        super(AvgPoolGradV1Net, self).__init__()
+        self.avgpool_grad_v1 = G.AvgPoolGradV1(kernel_size=2, strides=2, pad_mode="VALID")
+        self.to_arr = P.TupleToArray()
+        self.shape = P.Shape()
+
+    def construct(self, orig_input, grad):
+        orig_input_shape = self.to_arr(self.shape(orig_input))
+        return self.avgpool_grad_v1(orig_input_shape, grad)
+
+
 test_case_math_ops = [
     ('FractionalMaxPool', {
         'block': FractionalMaxPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
@@ -1983,6 +1995,15 @@ test_case_nn_ops = [
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolV1', {
+        'block': P.AvgPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolGradV1', {
+        'block': AvgPoolGradV1Net(),
+        'desc_inputs': [[100, 3, 28, 28], [100, 3, 14, 14]],
+        'desc_bprop': [[100, 3, 28, 28]],
+        'skip': ['backward']}),
     ('AvgPool3D_1', {
         'block': P.AvgPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[10, 3, 28, 28, 28]],

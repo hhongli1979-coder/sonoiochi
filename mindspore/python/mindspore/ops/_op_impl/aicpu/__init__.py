@@ -142,3 +142,5 @@ from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .triu import _triu_aicpu
+from .avgpool_v1 import _avgpool_v1_aicpu
+from .avgpool_grad_v1 import _avgpool_grad_v1_aicpu

@@ -110,3 +110,22 @@ def get_bprop_fractional_max_pool(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.AvgPoolV1)
+def get_bprop_avg_pool_grad(self):
+    """Grad definition for `AvgPoolV1` operation."""
+    avgpool_grad_v1 = G.AvgPoolGradV1(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.format)
+    to_arr = P.TupleToArray()
+    get_shape = P.Shape()
+
+    def bprop(x, out, dout):
+        orig_input_shape = to_arr(get_shape(x))
+        dx = avgpool_grad_v1(orig_input_shape, dout)
+        return (dx,)
+
+    return bprop

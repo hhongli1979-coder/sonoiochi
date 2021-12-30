@@ -252,8 +252,13 @@ constexpr auto kGatherV2OpName = "Gather";
 constexpr auto kPaddingOpName = "Padding";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradOpName = "AvgPoolGrad";
+<<<<<<< HEAD:mindspore/ccsrc/include/common/utils/utils.h
 constexpr auto kAvgPool3DOpName = "AvgPool3D";
 constexpr auto kAvgPool3DGradOpName = "AvgPool3DGrad";
+=======
+constexpr auto kAvgPoolV1OpName = "AvgPoolV1";
+constexpr auto kAvgPoolGradV1OpName = "AvgPoolGradV1";
+>>>>>>> add nn op AvgPool and AvgPoolGrad - core code:mindspore/ccsrc/utils/utils.h
 constexpr auto kAvgPoolGradVmOpName = "AvgPoolGradVm";
 constexpr auto kMaxPoolOpName = "MaxPool";
 constexpr auto kMaxPoolGradOpName = "MaxPoolGrad";
