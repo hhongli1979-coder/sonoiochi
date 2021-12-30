@@ -47,7 +47,10 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kXIndex]->BuildShape());
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kYIndex]->BuildShape());
   bool error_flag = false;
-  if (!x_shape->IsDynamic() && !y_shape->IsDynamic() && !cond_shape->IsDynamic()) {
+  auto x_shape_ptr = input_args[kXIndex]->BuildShape();
+  auto y_shape_ptr = input_args[kYIndex]->BuildShape();
+  auto cond_shape_ptr = input_args[kCondIndex]->BuildShape();
+  if (!x_shape_ptr->IsDynamic() && !y_shape_ptr->IsDynamic() && !cond_shape_ptr->IsDynamic()) {
     if (x_shape[kShape] != cond_shape[kShape] || x_shape[kShape] != y_shape[kShape]) {
       error_flag = true;
     }
