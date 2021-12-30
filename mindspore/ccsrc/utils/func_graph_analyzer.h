@@ -66,6 +66,8 @@ class FuncGraphAnalyzer {
   // If has undirect call, return true, other wise return false.
   bool HasIncorporateCall() const;
 
+  static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<int64_t> *index_stack);
+
  private:
   FuncGraphPtr root_graph_;
   std::shared_ptr<ValueManager> value_manager_;
