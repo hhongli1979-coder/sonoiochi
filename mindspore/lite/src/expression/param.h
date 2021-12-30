@@ -20,7 +20,7 @@ class Param {
   template <typename T>
   void Copy(const T *data, size_t size) {
   auto cast_data = reinterpret_cast<const uint8_t *>(data);
-  data_ = decltype(data_)(cast_data, cast_data + size * sizeof(T)/sizeof( decltype(data_)));
+  data_ = decltype(data_)(cast_data, cast_data + size * sizeof(T)/sizeof(uint8_t));
 }
 template <typename T>
   void Copy(const std::vector<T> data) {

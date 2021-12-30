@@ -95,14 +95,9 @@ std::unique_ptr<mindspore::schema::CNodeT> Export::CreateNode(Node *node, std::v
     return cnode;
   }
 
-
-
 void Export::MakeEntry(ExportSession *session, Node *node) {
   std::vector<uint32_t> input_idx;
   std::vector<uint32_t> output_idx;
-  std::vector<Tensor *> tinput;
-  std::vector<Tensor *> toutput;
-
   // create node input
   size_t inputs = node->InputsNum();
   for (size_t i = 0; i < inputs; i++) {
@@ -110,41 +105,22 @@ void Export::MakeEntry(ExportSession *session, Node *node) {
     if (ex->node()->primitive() == schema::PrimitiveType_Depend) continue;
     uint32_t id = session->GetOutput(ex);
     input_idx.push_back(id);
-    auto tensor = session->meta_graph()->allTensors.at(id).get();
-    auto in_ms_tensor = ConvertTensor(*tensor);
-    tinput.push_back(in_ms_tensor.release());
   }
   size_t outputs = node->OutputsNum();
   size_t last_id = session->meta_graph()->allTensors.size();
   for (size_t i = 0; i < outputs; i++) {
-    auto out_ms_tensor = std::make_unique<mindspore::lite::Tensor>();
-    if (node->primitive() == schema::PrimitiveType_NONE) {
-      auto dims = static_cast<InputM *>(node)->dims();
-      out_ms_tensor->set_shape(dims);
-    }
-    toutput.push_back(out_ms_tensor.release());
     output_idx.push_back(last_id + i);
     session->UpdateOutput(node->expr(i), last_id + i);
+    auto odims = node->dims(i);
+    auto otensor = CreateTensor(node->name() + std::to_string(i + 1), mindspore::lite::NodeType_CNode,
+                                  kNumberTypeFloat32, odims); // TODO set the type and format correctly
+    session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
   if (node->primitive() != schema::PrimitiveType_NONE) {
     auto cnode = CreateNode(node, input_idx, output_idx);
-    NodeInferShpae(*cnode, tinput, &toutput);
-    std::remove_if(tinput.begin(), tinput.end(),[](Tensor *t) {delete t; return true;});
     session->meta_graph()->nodes.emplace_back(std::move(cnode));
-    for (size_t i = 0; i < outputs; i++) {
-      auto odims = toutput[i]->shape();
-      auto otensor = CreateTensor(node->name() + std::to_string(i + 1), mindspore::lite::NodeType_CNode,
-                                  kNumberTypeFloat32, odims);  // TODO set the type and format correctly
-      session->meta_graph()->allTensors.emplace_back(std::move(otensor));
-    }
-  } else {
-    auto input_node = reinterpret_cast<InputM *>(node);
-    auto odims = input_node->dims();
-    auto otensor =
-      CreateTensor(node->name(), lite::NodeType_ValueNode, kNumberTypeFloat32, odims, input_node->data()->data());
-    session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
-}
+  }
 
 static ExportRegister<Export> reg(schema::PrimitiveType_NONE);
 

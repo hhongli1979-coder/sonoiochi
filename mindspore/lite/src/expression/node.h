@@ -51,7 +51,7 @@ class Node {
     return x;
   }
   void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive;
-    if (opParam_) opParam_->type_ = primitive_;}
+    if (OpParam() != nullptr) opParam_->type_ = primitive_;}
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
@@ -81,6 +81,7 @@ class Node {
   size_t OutputsNum() {return expr_.size();}
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
   Node *CreateWeights(int index, std::vector<int> dims, std::string name);
+  Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name, const void *data);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }
   void AddLearn(Node *node) { learnable_.insert(node); }

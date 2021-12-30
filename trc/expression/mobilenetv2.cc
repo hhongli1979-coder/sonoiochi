@@ -14,7 +14,7 @@ static int MakeDivisible(float v, int divisor, int min_value = 0) {
 }
 
 GlobalAvgPooling::GlobalAvgPooling() {
-  mean_ = NN::ReduceMean(false);
+  mean_ = NN::ReduceMean(false, {1, 2});
   REG(mean_);
 }
 
@@ -81,9 +81,10 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
   const std::vector<std::vector<int>> cfg = {{1, 16, 1, 1}, {6, 24, 2, 2},  {6, 32, 3, 2}, {6, 64, 4, 2},
                                              {6, 96, 3, 1}, {6, 160, 3, 2}, {6, 320, 1, 1}};
   input_channel = MakeDivisible(input_channel * width_mult, round_nearest);
+  auto convBNReLU = new ConvBNReLU(3, input_channel, 3, 2);
   int out_channels = MakeDivisible(last_channel * std::max(1.f, width_mult), round_nearest);
   features_ = NN::Sequential();
-  features_->Add(new ConvBNReLU(3, input_channel, 3, 2));
+  features_->Add(convBNReLU);
   for (auto &itr : cfg) {
     float t = static_cast<float>(itr.at(0));
     int c = itr.at(1);
@@ -97,7 +98,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
       input_channel = output_channel;
     }
   }
-  auto convBNReLU = new ConvBNReLU(input_channel, out_channels, 1);
+  convBNReLU = new ConvBNReLU(input_channel, out_channels, 1);
   features_->Add(convBNReLU);
   REG(features_);
 }

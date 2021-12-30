@@ -33,11 +33,10 @@ class BatchNorm2dM : public Node {
 
 class InputM : public Node {
  public:
-  InputM(const std::vector<int> dims) : Node() { 
-    expr()->SetSize(0);
+  InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() {
     expr()->SetDims(dims);
-    expr()->set_data_type(kNumberTypeFloat32);
-    expr()->set_format(NHWC);
+    expr()->set_data_type(data_type);
+    expr()->set_format(fmt);
     set_primitive(schema::PrimitiveType_NONE);
   }
   Param *data() override {return &data_;}
@@ -69,7 +68,8 @@ class ConvM : public Node {
 
 class ReduceM: public Node {
   public:
-  ReduceM(schema::ReduceMode mode,bool keep_dims);
+  ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
+  Param *weight() override { return input(1)->node()->data(); }
 };
 
 class ActM : public Node {
@@ -164,7 +164,7 @@ namespace NN {
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(int in, int out, bool has_bias = false);
-Node *Input(const std::vector<int> dims);
+Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
 Node *Add();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
@@ -177,7 +177,7 @@ Node *BatchNorm2D(int outp);
 Node *Sigmoid();
 Node *DropOut();
 Node *ReLU6();
-Node *ReduceMean(bool keep_dims);
+Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
 
 };  // namespace NN
 

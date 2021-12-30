@@ -181,14 +181,15 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   return res;
 }
 
-ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims) {
+ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> &axis) {
+  expr()->SetSize(2);
   ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
   SetOpParam(param);
   set_primitive(schema::PrimitiveType_ReduceFusion);
+  Node::CreateConstTensor(1, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());
 }
-
 
 Node *AdamM::Clone() {
   auto a = new AdamM(lr_);
@@ -196,8 +197,8 @@ Node *AdamM::Clone() {
 }
 
 namespace NN {
-Node *Input(const std::vector<int> dims) {
-  auto i = new InputM(dims);
+Node *Input(const std::vector<int> dims, TypeId data_type, int fmt) {
+  auto i = new InputM(dims, data_type, fmt);
   return i;
 }
 
@@ -267,8 +268,8 @@ Node *ReLU6() {
   r->set_name(Node::UniqueName("ReLU6"));
   return r;
 }
-Node *ReduceMean(bool keep_dims) {
-  auto node = new ReduceM(schema::ReduceMode_ReduceMean,keep_dims);
+Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
+  auto node = new ReduceM(schema::ReduceMode_ReduceMean, keep_dims, axis);
   node->set_name(Node::UniqueName("ReduceMean"));
   return node;
 }

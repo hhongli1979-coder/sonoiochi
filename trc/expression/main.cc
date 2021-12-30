@@ -68,5 +68,7 @@ int main(int argc, char *argv[]) {
   // auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
   mnv2->PrintDot();
   auto graph = mnv2->MakeMs();
+  auto res = mnv2->Save(*graph,"mnv2.ms");
+  if (res != RET_OK) std::cout << "cannot save file" << std::endl;
 }
 #endif

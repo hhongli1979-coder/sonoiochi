@@ -18,7 +18,7 @@
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
 #include "src/runtime/infer_manager.h"
-
+#include "src/common/utils.h"
 namespace mindspore {
 namespace lite {
 
@@ -32,8 +32,8 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
       expr()->set_params(i, inputs[i]);
     }
   }
-  std::vector<EXPR *> res = {expr()};
   InferShape();
+  std::vector<EXPR *> res = {expr()};
   return res;
 }
 
@@ -54,9 +54,9 @@ int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tens
       if (dst == nullptr) {
       ret = RET_NULL_PTR;
       break;
-    }
-      if (e->node()->weight()) {
-        uint8_t *src = e->node()->weight()->data().data();
+      }
+      if (e->node()->data() && e->node()->data()->data().size()) {
+        uint8_t *src = e->node()->data()->data().data();
         memcpy(dst, src, t->Size());
       }
     }
@@ -78,23 +78,40 @@ int Node::InferShape() {
   std::vector<Tensor *> in_tensors;
   std::vector<Tensor *> out_tensors;
   // build in \ out tensors
-  ret |= CreateTensorFromExpr(expr()->params(), &in_tensors);
+  ret = CreateTensorFromExpr(expr()->params(), &in_tensors);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed in create in tensors";
+    FreeAllTensors(&in_tensors);
+    return RET_ERROR;
+  }
   std::vector<EXPR *> expr;
-  for (auto &e :  expr_) { expr.push_back(&e); }
-  ret |= CreateTensorFromExpr(expr, &out_tensors);
+  for (auto &e : expr_) {
+    expr.push_back(&e);
+  }
+  ret = CreateTensorFromExpr(expr, &out_tensors);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed in create out tensors";
+    FreeAllTensors(&in_tensors);
+    FreeAllTensors(&out_tensors);
+    return RET_ERROR;
+  }
   // Do infer Shape
-  ret |= KernelInferShape(in_tensors, out_tensors, OpParam());
-  std::cout << "kernel " << name_ << ":" << std::endl;
-  if (ret == RET_OK) {
-    // copy infer shape into expr
-    for (uint32_t i = 0; i < expr_.size(); i++) {
-      auto e = &expr_.at(i);
-      auto o = out_tensors.at(i);
-      e->set_format((o->format()));
-      e->set_data_type(o->data_type());
-      e->SetDims(o->shape());
-      std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
-    }
+  ret = KernelInferShape(in_tensors, out_tensors, OpParam());
+  std::cout << "kernel " << name_ << ": " << ret << std::endl;
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed in infer shape for " << name();
+    FreeAllTensors(&in_tensors);
+    FreeAllTensors(&out_tensors);
+    return RET_ERROR;
+  }
+  // copy infer shape into expr
+  for (uint32_t i = 0; i < expr_.size(); i++) {
+    auto e = &expr_.at(i);
+    auto o = out_tensors.at(i);
+    e->set_format((o->format()));
+    e->set_data_type(o->data_type());
+    e->SetDims(o->shape());
+    std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);
@@ -110,6 +127,18 @@ Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
   weights->data()->SetSize(size);
   expr()->set_params(index, weights->expr());
   return weights;
+}
+
+Node *Node::CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name,
+                              const void *data) {
+  auto tensor = NN::Input(dims, data_type, format);
+  int elem_size = DataTypeSize(data_type);
+  tensor->set_name(this->name() + "/" + name);
+  int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>()) * elem_size;
+  tensor->data()->SetSize(size);
+  tensor->data()->Copy(reinterpret_cast<const uint8_t *>(data), size);
+  expr()->set_params(index, tensor->expr());
+  return tensor;
 }
 
 void Node::RenameWeights(std::string name) {
