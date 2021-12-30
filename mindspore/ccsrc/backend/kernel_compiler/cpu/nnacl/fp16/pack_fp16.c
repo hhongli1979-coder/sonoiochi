@@ -550,10 +550,16 @@ void PackNHWC8ToNHWCFp16(const float16_t *src, float16_t *dst, int batch, int pl
   for (int b = 0; b < batch; b++) {
     const float16_t *src_batch = src + b * plane * c8_channel;
     float16_t *dst_batch = dst + b * plane * channel;
-    for (int i = 0; i < plane; i++) {
-      const float16_t *src_plane = src_batch + i * c8_channel;
-      float16_t *dst_plane = dst_batch + i * channel;
-      memcpy(dst_plane, src_plane, channel * sizeof(float16_t));
+    if (channel >= C8NUM) {
+      for (int i = 0; i < plane; i++, src_batch += c8_channel, dst_batch += channel) {
+        memcpy(dst_batch, src_batch, channel * sizeof(float16_t));
+      }
+    } else {
+      for (int i = 0; i < plane; i++, src_batch += c8_channel, dst_batch += channel) {
+        for (int j = 0; j < channel; j++) {
+          dst_batch[j] = src_batch[j];
+        }
+      }
     }
   }
 }

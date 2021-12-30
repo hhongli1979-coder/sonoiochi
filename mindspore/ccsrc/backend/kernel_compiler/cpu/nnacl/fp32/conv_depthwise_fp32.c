@@ -962,14 +962,28 @@ void DeconvDwCenter(float *dst, const float *src, const float *weight, int heigh
 void DeconvDwPost(float *dst, const float *bias, int block_channel, const ConvParameter *conv_param) {
   bool relu = conv_param->act_type_ == ActType_Relu;
   bool relu6 = conv_param->act_type_ == ActType_Relu6;
-  float *dst_k = dst;
-  for (int k = 0; k < conv_param->output_h_ * conv_param->output_w_; k++) {
+#if defined(ENABLE_NEON) || defined(ENABLE_SSE)
+  MS_FLOAT32X4 bias_value = MS_LDQ_F32(bias);
+  MS_FLOAT32X4 zero = MS_MOVQ_F32(0.0f);
+  MS_FLOAT32X4 six = MS_MOVQ_F32(6.0f);
+#endif
+
+  int hw = conv_param->output_h_ * conv_param->output_w_;
+  for (int i = 0; i < hw; i++, dst += block_channel) {
+#if defined(ENABLE_NEON) || defined(ENABLE_SSE)
+    MS_FLOAT32X4 dst_value0 = MS_LDQ_F32(dst);
+    dst_value0 = MS_ADDQ_F32(dst_value0, bias_value);
+    dst_value0 = relu ? MS_MAXQ_F32(dst_value0, zero) : dst_value0;
+    dst_value0 = relu6 ? MS_MINQ_F32(dst_value0, six) : dst_value0;
+    MS_STQ_F32(dst, dst_value0);
+#else
     for (int c = 0; c < C4NUM; c++) {
-      dst_k[c] += bias[c];
-      dst_k[c] = (relu) ? (MSMAX(0, dst_k[c])) : (dst_k[c]);
-      dst_k[c] = (relu6) ? (MSMIN(6, MSMAX(0, dst_k[c]))) : (dst_k[c]);
+      float dst_value = dst[c] + bias[c];
+      dst_value = (relu) ? (MSMAX(0.0f, dst_value)) : dst_value;
+      dst_value = (relu6) ? (MSMIN(6.0f, MSMAX(0.0f, dst_value))) : dst_value;
+      dst[c] = dst_value;
     }
-    dst_k += block_channel;
+#endif
   }
 }
 
@@ -978,11 +992,12 @@ void DeconvDwSWFp32(float *output_data, const float *input_data, const float *we
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id) {
   const float *src = input_data;
   float *dst = output_data;
-  if (conv_param->thread_num_ == 0) {
-    return;
-  }
+  NNACL_CHECK_ZERO_RETURN(conv_param->thread_num_);
+  int block_per_thread = UP_DIV(sliding->c_block_, conv_param->thread_num_);
+  int begin = block_per_thread * task_id;
+  int end = MSMIN(begin + block_per_thread, sliding->c_block_);
   for (int b = 0; b < conv_param->output_batch_; b++) {
-    for (int oc = task_id; oc < sliding->c_block_; oc += conv_param->thread_num_) {
+    for (int oc = begin; oc < end; oc++) {
       const float *src_data = src + oc * C4NUM;
       float *dst_data = dst + oc * C4NUM;
       const float *weight = weight_data + oc * sliding->kernel_step_;

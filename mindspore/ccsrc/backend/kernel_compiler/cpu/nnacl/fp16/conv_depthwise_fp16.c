@@ -798,8 +798,12 @@ void DeconvDwC8Fp16(float16_t *output_data, const float16_t *input_data, const f
                     int task_id) {
   const float16_t *src = input_data;
   float16_t *dst = output_data;
+  NNACL_CHECK_ZERO_RETURN(conv_param->thread_num_);
+  int block_per_thread = UP_DIV(sliding->c_block_, conv_param->thread_num_);
+  int begin = block_per_thread * task_id;
+  int end = MSMIN(begin + block_per_thread, sliding->c_block_);
   for (int b = 0; b < conv_param->output_batch_; b++) {
-    for (int oc = task_id; oc < sliding->c_block_; oc += conv_param->thread_num_) {
+    for (int oc = begin; oc < end; oc++) {
       const float16_t *src_data = src + oc * C8NUM;
       float16_t *dst_data = dst + oc * C8NUM;
       const float16_t *weight = weight_data + oc * sliding->kernel_step_;
