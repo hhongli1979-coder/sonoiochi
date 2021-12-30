@@ -90,6 +90,7 @@ int Node::InferShape() {
   ret = CreateTensorFromExpr(expr, &out_tensors);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed in create out tensors";
+    FreeAllTensors(&in_tensors);
     return RET_ERROR;
   }
   // Do infer Shape
@@ -97,6 +98,8 @@ int Node::InferShape() {
   std::cout << "kernel " << name_ << ": " << ret << std::endl;
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed in infer shape for " << name();
+    FreeAllTensors(&in_tensors);
+    FreeAllTensors(&out_tensors);
     return RET_ERROR;
   }
   // copy infer shape into expr

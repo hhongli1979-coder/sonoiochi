@@ -51,12 +51,12 @@ BatchNorm2dM::BatchNorm2dM(int outp) {
     return;
   }
   set_name(UniqueName("BatchNorm2D"));
-  set_primitive(schema::PrimitiveType_BatchNorm);
   auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
   bn_param->channel_=outp;
   bn_param->momentum_=0.9;
   bn_param->epsilon_ = 1e-5f;
   SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_BatchNorm);
 }
 
 
