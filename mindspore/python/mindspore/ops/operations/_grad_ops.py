@@ -1695,18 +1695,14 @@ class GatherDGrad(PrimitiveWithInfer):
         return grad_dtype
 
 
-class ResizeBilinearGrad(PrimitiveWithInfer):
+class ResizeBilinearGrad(Primitive):
     """Performs grad of ResizeBilinear operation."""
 
     @prim_attr_register
     def __init__(self, align_corners=False):
-        """init"""
+        """Initialize ResizeBilinearGrad"""
+        self.init_prim_io_names(inputs=['grad', 'origin_image'], outputs=['y'])
 
-    def infer_shape(self, dout_shape, orig_shape):
-        return orig_shape
-
-    def infer_dtype(self, dout_dtype, orig_type):
-        return orig_type
 
 
 class ResizeNearestNeighborGrad(Primitive):
