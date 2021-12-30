@@ -81,6 +81,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
   input_channel = MakeDivisible(input_channel * width_mult, round_nearest);
   int out_channels = MakeDivisible(last_channel * std::max(1.f, width_mult), round_nearest);
   features_ = NN::Sequential();
+  features_->Add(new ConvBNReLU(3, input_channel, 2));
   for (auto &itr : cfg) {
     float t = static_cast<float>(itr.at(0));
     int c = itr.at(1);
