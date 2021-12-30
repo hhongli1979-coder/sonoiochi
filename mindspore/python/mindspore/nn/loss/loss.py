@@ -111,7 +111,7 @@ class LossBase(Cell):
                 additional dimensions.
             weights (Union[float, Tensor]): Optional `Tensor` whose rank is either 0, or the same rank as inputs,
                 and must be broadcastable to inputs (i.e., all dimensions must be either `1`,
-                or the same as the corresponding inputs dimension).
+                or the same as the corresponding inputs dimension). Default: 1.0.
 
         Examples:
             >>> class Net(nn.LossBase):
@@ -710,6 +710,7 @@ def _check_ndim_multi(logits_dim, label_dim, prim_name=None):
     if label_dim < 2:
         raise ValueError(f"{msg_prefix} 'labels' dimension should be greater than 1, but got {label_dim}.")
 
+
 @constexpr
 def _check_weights(weight_shape, label_shape, prim_name=None):
     """Internal function, used to check whether the reduced shape meets the requirements."""
@@ -1221,8 +1222,8 @@ class BCEWithLogitsLoss(LossBase):
             If not None, it can be broadcast to a tensor with shape of `logits`,
             data type must be float16 or float32. Default: None.
         pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
-            number of classes. If not None, it must can be broadcast to a tensor with shape of `logits`,
-            data type must be float16 or float32. Default: None.
+            number of classes. If not None, it must be broadcast to a tensor with shape of `logits`, data type
+            must be float16 or float32. Default: None.
 
     Inputs:
         - **logits** (Tensor) - Input logits with shape :math:`(N, *)` where :math:`*` means, any number
@@ -1293,6 +1294,7 @@ def _check_ndim(logits_nidm, labels_ndim, prime_name=None):
     if logits_nidm != labels_ndim:
         raise ValueError(f"{msg_prefix} dimensions of 'logits' and 'labels' must be equal, but got "
                          f"dimension of 'logits' {logits_nidm} and dimension of 'labels' {labels_ndim}.")
+
 
 @constexpr
 def _check_channel_and_shape(logits, labels, prime_name=None):

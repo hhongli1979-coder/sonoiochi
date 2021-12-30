@@ -336,10 +336,10 @@ class HookBackward(PrimitiveWithInfer):
     Args:
         hook_fn (Function): Python function. hook function.
         cell_id (str): Used to identify whether the function registered by the hook is actually registered on
-                       the specified Cell. where the Cell is an object. For example, 'nn.Add' is a Cell object.
+                       the specified Cell. Where the Cell is an object. For example, 'nn.Add' is a Cell object.
                        The default value of cell_id is ", in this case, the system will automatically register
                        when registering. Add a value of cell_id, the value of cell_id currently does not support
-                       custom values。
+                       custom values.
 
     Inputs:
         - **inputs** (Tensor) - The variable to hook.
@@ -352,6 +352,7 @@ class HookBackward(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
         >>> from mindspore import Tensor
         >>> from mindspore import ops
         >>> from mindspore.ops import GradOperation
@@ -369,9 +370,9 @@ class HookBackward(PrimitiveWithInfer):
         >>> def backward(x, y):
         ...     return grad_all(hook_test)(x, y)
         ...
-        >>> output = backward(1, 2)
+        >>> output = backward(Tensor(1, mindspore.float32), Tensor(2, mindspore.float32))
         >>> print(output)
-        ()
+        (Tensor(shape=[], dtype=Float32, value= 4), Tensor(shape=[], dtype=Float32, value= 4))
     """
 
     def __init__(self, hook_fn, cell_id=""):
@@ -391,6 +392,8 @@ class HookBackward(PrimitiveWithInfer):
         return inputs_shape
 
     def infer_dtype(self, *inputs_type):
+        for dtype in inputs_type:
+            validator.check_subclass("input", dtype, [mstype.tensor], self.name)
         if len(inputs_type) == 1:
             return inputs_type[0]
         return inputs_type

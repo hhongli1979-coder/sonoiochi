@@ -23,7 +23,7 @@
 #include <functional>
 #include "include/version.h"
 #include "ops/fusion/full_connection.h"
-#include "ops/mat_mul.h"
+#include "ops/fusion/mat_mul_fusion.h"
 #include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -38,12 +38,86 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-const int kLstmInputWeightIndex = 1;
-const int kLstmStateWeightIndex = 2;
-const int kLstmWeightShapeSize = 3;
-const int kSingleDirBiasTensorSize = 4;
-const int kLstmBiasShapeSize = 2;
-const int kLstmBiasIndex = 3;
+namespace {
+constexpr int kLstmInputWeightIndex = 1;
+constexpr int kLstmStateWeightIndex = 2;
+constexpr int kLstmWeightShapeSize = 3;
+constexpr int kSingleDirBiasTensorSize = 4;
+constexpr int kLstmBiasShapeSize = 2;
+constexpr int kLstmBiasIndex = 3;
+constexpr size_t kBitNumPerByte = 8;
+
+int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
+                                 const float *raw_datas, const QuantParamHolderPtr &quant_param_holder,
+                                 std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas) {
+  MS_ASSERT(raw_datas != nullptr && quant_param_holder != nullptr);
+  MS_ASSERT(quant_params != nullptr && quant_datas != nullptr);
+  double bias_scale_tmp;
+  const constexpr double quanted_bias_abs_limit = 0.5 * INT32_MAX;
+  MS_CHECK_TRUE_MSG(quant_param_holder->get_input_quant_params().size() > 1, RET_ERROR, "invalid access.");
+  auto weight_quant_params = quant_param_holder->get_input_quant_params().at(1);
+  auto shape_size = quant_datas->size();
+  if (bias_scales.size() == shape_size) {
+    for (size_t i = 0; i < shape_size; i++) {
+      bias_scale_tmp = bias_scales[i];
+      if (fabs(bias_scale_tmp) <= 0.0f) {
+        MS_LOG(ERROR) << "divisor 'bias_scale_tmp' cannot be 0.";
+        return RET_ERROR;
+      }
+      if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
+        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[i].scale
+                      << " is too small, need to update";
+        // update filter scale and zp
+        double activate_scale = input_scales[0];
+        double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
+        weight_quant_params[i].scale = filter_scale;
+        weight_quant_params[i].zeroPoint = 0;
+        quant_param_holder->set_input_quant_param(1, weight_quant_params);
+        bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
+        quant_params->at(i).scale = bias_scale_tmp;
+        MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
+      }
+      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      quant_datas->at(i) = quant_data;
+    }
+    return RET_OK;
+  } else if (bias_scales.size() == 1) {
+    // for fc, per tensor quant
+    bias_scale_tmp = quant_params->front().scale;
+    float max_raw_data = 0.0f;
+    for (size_t i = 0; i < shape_size; i++) {
+      if (std::abs(raw_datas[i]) > max_raw_data) {
+        max_raw_data = std::abs(raw_datas[i]);
+      }
+    }
+    if (fabs(bias_scale_tmp) <= 0.0f) {
+      MS_LOG(ERROR) << "divisor 'bias_scale_tmp' cannot be 0.";
+      return RET_ERROR;
+    }
+    if (std::abs(max_raw_data / bias_scale_tmp) >= quanted_bias_abs_limit) {
+      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[0].scale
+                    << " is too small, need to update";
+      double activate_scale = input_scales[0];
+      MS_CHECK_TRUE_MSG(activate_scale != 0, RET_ERROR, "activate_scale == 0");
+      double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
+      weight_quant_params[0].scale = filter_scale;
+      weight_quant_params[0].zeroPoint = 0;
+      quant_param_holder->set_input_quant_param(1, weight_quant_params);
+      bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
+      quant_params->front().scale = bias_scale_tmp;
+      MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
+    }
+    for (size_t i = 0; i < shape_size; i++) {
+      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      quant_datas->at(i) = quant_data;
+    }
+    return RET_OK;
+  }
+  MS_LOG(ERROR) << "unexpected input_scales size: " << input_scales.size()
+                << " weight_scales size: " << weight_quant_params.size();
+  return RET_ERROR;
+}
+}  // namespace
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
@@ -75,97 +149,6 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     }
   }
   return true;
-}
-
-static bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
-                             size_t *min_idx) {
-  MS_ASSERT(!data.empty());
-  size_t length = data.size();
-  if (max_tmp - data.at(index) < delta) {
-    return false;
-  }
-  if (fabs(max_tmp - *min_tmp) <= 0.0f || fabs(length - *min_idx) <= 0.0f) {
-    MS_LOG(INFO) << "divisor cannot be 0";
-    return false;
-  }
-  float range_ratio = (data.at(index) - *min_tmp) / (max_tmp - *min_tmp);
-  float index_ratio = static_cast<float>(index - *min_idx) / (length - *min_idx);
-  if (fabs(index_ratio) <= 0.0f) {
-    MS_LOG(INFO) << "divisor cannot be 0";
-    return false;
-  }
-  if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
-    *min_idx = index;
-    *min_tmp = data.at(index);
-  }
-  return true;
-}
-
-static bool SearchUpperBound(const std::vector<float> &data, const size_t &index, float *max_tmp, const float &min_tmp,
-                             size_t *max_idx) {
-  MS_ASSERT(!data.empty());
-  size_t length = data.size();
-  if (data.at(index) - min_tmp < delta) {
-    return false;
-  }
-  if (fabs(*max_tmp - min_tmp) <= 0.0f || fabs(length - *max_idx) <= 0.0f) {
-    MS_LOG(INFO) << "divisor cannot be 0";
-    return false;
-  }
-  float range_ratio = (*max_tmp - data.at(index)) / (*max_tmp - min_tmp);
-  float index_ratio = static_cast<float>(index - *max_idx) / (length - *max_idx);
-  if (fabs(index_ratio) <= 0.0f) {
-    MS_LOG(INFO) << "divisor cannot be 0";
-    return false;
-  }
-  if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
-    *max_idx = index;
-    *max_tmp = data.at(index);
-  }
-  return true;
-}
-
-static float CalPercentile(const std::vector<float> &data, const int &outlier_percent) {
-  MS_ASSERT(!data.empty());
-  const int size = data.size();
-  float val = outlier_percent / kPercentBase * size;
-  int index = std::ceil(val);
-  float result;
-  if (index - val > 0) {
-    MS_ASSERT(index - 1 >= 0);
-    result = data.at(index - 1);
-  } else {
-    MS_ASSERT(index - 1 >= 0);
-    result = (data.at(index - 1) + data.at(index)) / 2;
-  }
-  return result;
-}
-
-std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<float> max_datas) {
-  MS_ASSERT(!min_datas.empty());
-  MS_ASSERT(!max_datas.empty());
-  std::sort(max_datas.begin(), max_datas.end());
-  std::sort(min_datas.begin(), min_datas.end());
-  float min_val = CalPercentile(min_datas, percent);
-  float max_val = CalPercentile(max_datas, kPercentBase - percent);
-  std::reverse(max_datas.begin(), max_datas.end());
-  MS_ASSERT(min_val < max_val);
-  MS_ASSERT(min_datas.size() == max_datas.size());
-  float min_tmp = min_val;
-  float max_tmp = max_val;
-  size_t min_idx = 0;
-  size_t max_idx = 0;
-  size_t length = min_datas.size();
-  for (size_t i = 0; i < length; i++) {
-    if (!SearchLowerBound(min_datas, i, max_tmp, &min_tmp, &min_idx)) {
-      break;
-    }
-    if (!SearchUpperBound(min_datas, i, &max_tmp, min_tmp, &max_idx)) {
-      break;
-    }
-  }
-  std::pair<float, float> result{min_tmp, max_tmp};
-  return result;
 }
 
 static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k) {
@@ -377,7 +360,7 @@ int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &wei
 int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
   size_t last_first_index = dims.size() - 1;
   size_t last_second_index = dims.size() - 2;
-  auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMul>>();
+  auto matmul_prim = primitive->cast<std::shared_ptr<ops::MatMulFusion>>();
   MS_ASSERT(matmul_prim != nullptr);
   // For MatMul A
   if (input_index == 0) {
@@ -414,7 +397,7 @@ int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_
 }
 
 int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
-  if (primitive->name() == ops::kNameMatMul) {
+  if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   }
   // The first index.
@@ -441,8 +424,8 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
     MS_LOG(ERROR) << " shape vector is empty.";
     return;
   }
-  if (primitive.value.type == schema::PrimitiveType_MatMul && static_cast<int>(shapes.size()) == DIMENSION_2D) {
-    auto matmul_prim = primitive.value.AsMatMul();
+  if (primitive.value.type == schema::PrimitiveType_MatMulFusion && static_cast<int>(shapes.size()) == DIMENSION_2D) {
+    auto matmul_prim = primitive.value.AsMatMulFusion();
     MS_ASSERT(matmul_prim != nullptr);
     *channel_at_first = index != 1 || matmul_prim->transpose_b;
   } else if (primitive.value.type == schema::PrimitiveType_LSTM) {
@@ -532,5 +515,169 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
     }
   }
   return false;
+}
+
+std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
+  size_t size_in_byte = ceil(bool_vec.size() / kBitNumPerByte);
+  std::string str(size_in_byte, '\0');
+  auto iter = str.begin();
+  size_t shift = kBitNumPerByte;
+  for (bool bit : bool_vec) {
+    *iter |= bit << (shift - 1);
+    if (--shift == 0) {
+      iter++;
+      shift = kBitNumPerByte;
+    }
+  }
+  return str;
+}
+
+int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive) {
+  CHECK_NULL_RETURN(bias);
+  CHECK_NULL_RETURN(primitive);
+  auto bias_default_param = bias->default_param();
+  auto bias_param = bias_default_param->cast<tensor::TensorPtr>();
+  MS_ASSERT(bias_parameter != nullptr);
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
+  auto active_weight_quant_params = quant_param_holder->get_input_quant_params();
+
+  auto active_params = active_weight_quant_params.at(FIRST_INPUT);
+  auto weight_params = active_weight_quant_params.at(SECOND_INPUT);
+
+  vector<double> input_scales;
+  vector<double> filter_scales;
+  vector<double> bias_scales;
+  size_t sizeX = active_params.size();
+  for (size_t i = 0; i < sizeX; i++) {
+    input_scales.emplace_back(active_params[i].scale);
+  }
+  size_t sizeY = weight_params.size();
+  if (sizeX != sizeY) {
+    if (sizeX > 1 && sizeY > 1) {
+      MS_LOG(ERROR) << "input and filter's scale count cannot match!";
+      return RET_ERROR;
+    }
+  }
+  for (size_t i = 0; i < sizeY; i++) {
+    filter_scales.emplace_back(weight_params[i].scale);
+  }
+  size_t size = std::max(sizeX, sizeY);
+  for (size_t i = 0; i < size; i++) {
+    auto scaleX = sizeX > 1 ? input_scales[i] : input_scales[0];
+    auto scaleY = sizeY > 1 ? filter_scales[i] : filter_scales[0];
+    bias_scales.push_back(scaleX * scaleY);
+  }
+  MS_ASSERT(!bias_scales.empty());
+  size_t shape_size = bias_param->DataSize();
+
+  // set bias quant param
+  std::vector<schema::QuantParamT> quant_params;
+  for (double bias_scale : bias_scales) {
+    schema::QuantParamT quant_param;
+    if (bias_scale == 0) {
+      MS_LOG(WARNING) << "bias_scale == 0";
+      quant_param.scale = 1;
+    } else {
+      quant_param.scale = bias_scale;
+    }
+    quant_param.numBits = k32Bit;
+    quant_param.zeroPoint = 0;
+    quant_param.inited = true;
+    quant_params.emplace_back(quant_param);
+  }
+  // quant bias data
+  std::vector<int32_t> quant_datas(shape_size);
+
+  auto *raw_datas = static_cast<float *>(bias_param->data_c());
+  if (ComputeBiasDataAndQuantParam(bias_scales, input_scales, raw_datas, quant_param_holder, &quant_params,
+                                   &quant_datas) != RET_OK) {
+    MS_LOG(ERROR) << "compute bias data failed.";
+    return RET_ERROR;
+  }
+  quant_param_holder->set_input_quant_param(THIRD_INPUT, quant_params);
+  auto ret = SetTensorData(bias_param, quant_datas.data(), shape_size * sizeof(int32_t));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "set tensor data failed.";
+    return RET_ERROR;
+  }
+  // set dtype
+  auto abstractBase = bias->abstract();
+  if (abstractBase == nullptr) {
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << bias->name();
+    return RET_ERROR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstractBase)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << bias->name();
+    return RET_ERROR;
+  }
+  auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
+  if (abstractTensor == nullptr || abstractTensor->element() == nullptr) {
+    MS_LOG(ERROR) << "abstractTensor is nullptr" << bias->name();
+    return RET_NULL_PTR;
+  }
+  abstractTensor->element()->set_type(TypeIdToType(kNumberTypeInt32));
+  return RET_OK;
+}
+
+int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<lite::LiteQuantParam> quant_params,
+                std::vector<double> *dequant_data, int preferred_dim) {
+  if (quant_params.size() != 1) {
+    MS_LOG(ERROR) << "unexpected quant_params size: " << quant_params.size() << " only support per-layer now.";
+    return RET_ERROR;
+  }
+  auto scale = quant_params[0].scale;
+  auto zp = quant_params[0].zeroPoint;
+  dequant_data->resize(elements_num);
+  for (int64_t i = 0; i < elements_num; i++) {
+    dequant_data->at(i) = scale * (tensor_data[i] - zp);
+  }
+  return RET_OK;
+}
+
+int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
+  return DeQuantData(static_cast<int8_t *>(tensor->data()), tensor->ElementsNum(), tensor->quant_params(), dequant_data,
+                     preferred_dim);
+}
+
+int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
+  if (bit_num > 0 && bit_num < k8Bit) {
+    std::vector<int8_t> origin_data(tensor_input->data.size());
+    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int8_t), tensor_input->data.data(),
+                           tensor_input->data.size() * sizeof(uint8_t));
+    if (status != EOK) {
+      MS_LOG(ERROR) << tensor_input->name << " memcpy failed. " << status;
+      return RET_ERROR;
+    }
+    std::vector<uint8_t> pack_data{};
+    BitPack::BitPacking<int8_t, uint8_t>(bit_num, origin_data, &pack_data);
+    tensor_input->data.resize(pack_data.size() * sizeof(uint8_t));
+    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
+                      pack_data.size() * sizeof(uint8_t));
+    if (status != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. " << status;
+      return RET_ERROR;
+    }
+  } else if (bit_num > k8Bit && bit_num < k16Bit) {
+    auto shape_size =
+      std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
+    std::vector<int16_t> origin_data(shape_size);
+    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int16_t), tensor_input->data.data(),
+                           tensor_input->data.size() * sizeof(uint8_t));
+    if (status != EOK) {
+      MS_LOG(ERROR) << "memcpy failed. " << status;
+      return RET_ERROR;
+    }
+    std::vector<uint16_t> pack_data{};
+    BitPack::BitPacking<int16_t, uint16_t>(bit_num, origin_data, &pack_data);
+    tensor_input->data.resize(pack_data.size() * sizeof(uint16_t));
+    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
+                      pack_data.size() * sizeof(uint16_t));
+    if (status != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. " << status;
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite::quant

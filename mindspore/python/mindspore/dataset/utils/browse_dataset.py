@@ -52,6 +52,47 @@ def imshow_det_bbox(image, bboxes, labels, segm=None, class_names=None, score_th
 
     Returns:
         ndarray: The image with bboxes drawn on it.
+
+    Raises:
+        ImportError: If opencv-python is not installed.
+        AssertionError: Input image is not in (H, W, C) or (C, H, W) format.
+        AssertionError: Input bboxes is not in (N, 4) or (N, 5) format.
+        AssertionError: Input labels is not in (N, 1) format.
+        AssertionError: Input segm is not in (M, H, W) format.
+        AssertionError: Input class_names is not a list, tuple or dict.
+        AssertionError: Input bbox_color is a not tuple, formatted (B, G, R).
+        AssertionError: Input text_color is a not tuple, formatted (B, G, R).
+        AssertionError: Input mask_color is a not tuple, formatted (B, G, R).
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> from mindspore.dataset.utils.browse_dataset import imshow_det_bbox
+        >>>
+        >>> # Read Detection dataset, such as VOC2012.
+        >>> voc_dataset_dir = "/path/to/voc_dataset_directory"
+        >>> dataset = ds.VOCDataset(voc_dataset_dir, task="Detection", shuffle=False, decode=True, num_samples=5)
+        >>> dataset_iter = dataset.create_dict_iterator(output_numpy=True, num_epochs=1)
+        >>>
+        >>> # draw dataset
+        >>> for index, data in enumerate(dataset_iter):
+        ...     image = data["image"]
+        ...     bbox = data["bbox"]
+        ...     label = data["label"]
+        ...     # draw image with bboxes
+        ...     imshow_det_bbox(image, bbox, label,
+        ...                     class_names=['aeroplane', 'bicycle', 'bird', 'boat', 'bottle', 'bus', 'car', 'cat',
+        ...                                  'chair', 'cow', 'diningtable', 'dog', 'horse', 'motorbike', 'person',
+        ...                                  'pottedplant', 'sheep', 'sofa', 'train', 'tvmonitor'],
+        ...                     win_name="my_window",
+        ...                     wait_time=5000,
+        ...                     show=True,
+        ...                     out_file="voc_dataset_{}.jpg".format(str(index)))
+
+    Examples using `imshow_det_bbox` on VOC2012:
+
+    .. image:: api_img/browse_dataset.png
+
     """
 
     try:

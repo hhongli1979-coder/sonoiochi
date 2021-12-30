@@ -53,7 +53,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
 
     This API for this function matches SciPy with some minor deviations:
 
-    - Gradients of ``fun`` are calculated automatically using MindSpore's autodiff
+    - Gradients of ``func`` are calculated automatically using MindSpore's autodiff
       support when required.
     - The ``method`` argument is required. You must specify a solver.
     - Various optional arguments in the SciPy interface have not yet been
@@ -64,23 +64,19 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
     It does not yet support differentiation or arguments in the form of
     multi-dimensional Tensor, but support for both is planned.
 
-    Note:
-        On CPU, the supported dtypes is float32.
-        On GPU, the supported dtypes is float32.
-
     Args:
-      fun (Callable): the objective function to be minimized, :math:`fun(x, *args) -> float`,
+      func (Callable): the objective function to be minimized, :math:`fun(x, *args) -> float`,
         where `x` is a 1-D array with shape :math:`(n,)` and `args` is a tuple
         of the fixed parameters needed to completely specify the function.
         `fun` must support differentiation.
       x0 (Tensor): initial guess. Array of real elements of size :math:`(n,)`, where `n` is
         the number of independent variables.
-      args (Tuple): extra arguments passed to the objective function.
+      args (Tuple): extra arguments passed to the objective function. Default: ().
       method (str): solver type. Currently only `"BFGS"` is supported.
       tol (float, optional): tolerance for termination. For detailed control, use solver-specific
-        options.
+        options. Default: None.
       options (Mapping[str, Any], optional): a dictionary of solver options. All methods accept the following
-        generic options:
+        generic options, Default: None.
 
         - maxiter (int): Maximum number of iterations to perform. Depending on the
           method each iteration may use several function evaluations.
@@ -101,7 +97,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
         >>>     return (x ** 2 + y - 11.) ** 2 + (x + y ** 2 - 7.) ** 2
         >>> res = minimize(func, x0, method='BFGS', options=dict(maxiter=None, gtol=1e-6))
         >>> res.x
-        [3. 2.]
+        Tensor(shape=[2], dtype=Float32, value= [ 3.00000000e+00,  2.00000000e+00])
     """
     if options is None:
         options = {}
@@ -127,6 +123,6 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
                                hess_inv=results.H_k,
                                nfev=results.nfev,
                                njev=results.ngev,
-                               nit=results.k), results
+                               nit=results.k)
 
     raise ValueError("Method {} not recognized".format(method))

@@ -141,14 +141,14 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
           return RET_ERROR;
         }
       } else if (bit_num <= kBitNum8) {
-        repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
-        repetition_packed = PackRepetition<int16_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int16_t>(bit_num, tensor_input);
       }
     }
-    if (bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
+    if (!tensor_input->data.empty() && bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
         dst_node->quantType != schema::QuantType_QUANT_NONE) {
-      auto status = DoBitPack(bit_num, tensor_input);
+      auto status = quant::DoBitPack(bit_num, tensor_input);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "do bit pack failed. " << status;
         return RET_ERROR;

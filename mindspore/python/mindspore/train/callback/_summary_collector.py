@@ -79,6 +79,7 @@ class SummaryCollector(Callback):
         2. Not all information is collected at the training phase or at the eval phase.
         3. SummaryCollector always record the data collected by the summary operator.
         4. SummaryCollector only supports Linux systems.
+        5. The Summary is not supported when compile source with `-s on` option.
 
     Args:
         summary_dir (str): The collected data will be persisted to this directory.
@@ -95,20 +96,20 @@ class SummaryCollector(Callback):
             The data that supports control is shown below. Default: None.
 
             - collect_metric (bool): Whether to collect training metrics, currently only the loss is collected.
-              The first output will be treated as the loss and it will be averaged.
-              Optional: True/False. Default: True.
+              The first output will be treated as the loss and it will be averaged. Default: True.
             - collect_graph (bool): Whether to collect the computational graph. Currently, only
-              training computational graph is collected. Optional: True/False. Default: True.
+              training computational graph is collected. Default: True.
             - collect_train_lineage (bool): Whether to collect lineage data for the training phase,
-              this field will be displayed on the lineage page of Mindinsight. Optional: True/False. Default: True.
+              this field will be displayed on the `lineage page \
+              <https://www.mindspore.cn/mindinsight/docs/en/master/lineage_and_scalars_comparison.html>`_
+              of Mindinsight. Default: True.
             - collect_eval_lineage (bool): Whether to collect lineage data for the evaluation phase,
-              this field will be displayed on the lineage page of Mindinsight. Optional: True/False. Default: True.
+              this field will be displayed on the lineage page of Mindinsight. Default: True.
             - collect_input_data (bool): Whether to collect dataset for each training.
               Currently only image data is supported.
               If there are multiple columns of data in the dataset, the first column should be image data.
-              Optional: True/False. Default: True.
-            - collect_dataset_graph (bool): Whether to collect dataset graph for the training phase.
-              Optional: True/False. Default: True.
+              Default: True.
+            - collect_dataset_graph (bool): Whether to collect dataset graph for the training phase. Default: True.
             - histogram_regular (Union[str, None]): Collect weight and bias for parameter distribution page
               and displayed in MindInsight. This field allows regular strings to control which parameters to collect.
               It is not recommended to collect too many parameters at once, as it can affect performance.
@@ -138,7 +139,7 @@ class SummaryCollector(Callback):
         keep_default_action (bool): This field affects the collection behavior of the 'collect_specified_data' field.
             True: it means that after specified data is set, non-specified data is collected as the default behavior.
             False: it means that after specified data is set, only the specified data is collected,
-            and the others are not collected. Optional: True/False, Default: True.
+            and the others are not collected. Default: True.
         custom_lineage_data (Union[dict, None]): Allows you to customize the data and present it on the MingInsight
             lineage page. In the custom data, the type of the key supports str, and the type of value supports str, int
             and float. Default: None, it means there is no custom data.
@@ -167,9 +168,7 @@ class SummaryCollector(Callback):
               - npy: export tensor as npy file.
 
     Raises:
-        ValueError: If the parameter value is not expected.
-        TypeError: If the parameter type is not expected.
-        RuntimeError: If an error occurs during data collection.
+        ValueError: The Summary is not supported, please without `-s on` and recompile source.
 
     Examples:
         >>> import mindspore.nn as nn
@@ -377,7 +376,7 @@ class SummaryCollector(Callback):
         """Check unit type and value."""
         check_value_type('unit', unit, str)
         if unit not in ["step", "epoch"]:
-            raise ValueError(f'Unit should be "step" or "epoch", but got the: {unit}')
+            raise ValueError(f'Unit should be step or epoch, but got the: {unit}')
 
     @staticmethod
     def _check_create_landscape(create_landscape):
@@ -409,21 +408,16 @@ class SummaryCollector(Callback):
         if unexpected_params:
             raise ValueError(f'For `collect_landscape` the keys {unexpected_params} are unsupported, expect'
                              f'the follow keys: {list(self._DEFAULT_SPECIFIED_DATA["collect_landscape"].keys())}')
-        if "landscape_size" in collect_landscape:
-            landscape_size = collect_landscape.get("landscape_size")
-            self._check_landscape_size(landscape_size)
-        if "unit" in collect_landscape:
-            unit = collect_landscape.get("unit")
-            self._check_unit(unit)
-        if "num_samples" in collect_landscape:
-            num_samples = collect_landscape.get("num_samples")
-            check_value_type("num_samples", num_samples, int)
-        if "create_landscape" in collect_landscape:
-            create_landscape = collect_landscape.get("create_landscape")
-            self._check_create_landscape(create_landscape)
-        if "intervals" in collect_landscape:
-            intervals = collect_landscape.get("intervals")
-            self._check_intervals(intervals)
+        landscape_size = collect_landscape.get("landscape_size", 40)
+        self._check_landscape_size(landscape_size)
+        unit = collect_landscape.get("unit", "step")
+        self._check_unit(unit)
+        num_samples = collect_landscape.get("num_samples", 2048)
+        check_value_type("num_samples", num_samples, int)
+        create_landscape = collect_landscape.get("create_landscape", {"train": True, "result": True})
+        self._check_create_landscape(create_landscape)
+        intervals = collect_landscape.get("intervals")
+        self._check_intervals(intervals)
 
     def _process_specified_data(self, specified_data, action):
         """Check specified data type and value."""
@@ -550,10 +544,9 @@ class SummaryCollector(Callback):
             intervals = collect_landscape.get('intervals')
             collect_interval = False
             for interval in intervals:
-                if "cur_epoch_num" in cb_params:
-                    if cb_params.cur_epoch_num in interval:
-                        collect_interval = True
-                        break
+                if "cur_epoch_num" in cb_params and cb_params.cur_epoch_num in interval:
+                    collect_interval = True
+                    break
 
         if collect_landscape and collect_landscape.get('unit', 'step') == 'epoch' and collect_interval:
             self._save_model_params_for_landscape(cb_params)

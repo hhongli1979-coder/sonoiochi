@@ -48,7 +48,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
 
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
@@ -80,6 +80,9 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
+if(MSLITE_ENABLE_ACL)
+    list(APPEND API_SRC ${SRC_DIR}/cxx_api/kernel.cc)
+endif()
 set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/ops/ops_utils.cc
@@ -231,6 +234,7 @@ target_link_libraries(converter_lite PRIVATE
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
+            ascend_kernel_mid
             mindspore_shared_lib)
 endif()
 

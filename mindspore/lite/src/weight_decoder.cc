@@ -20,8 +20,10 @@
 #include "tools/converter/quantizer/fse_decoder.h"
 
 namespace mindspore::lite {
+namespace {
 constexpr int kBit8 = 8;
 constexpr int kBit32 = 32;
+}  // namespace
 std::vector<bool> StringToBitVector(const std::string &str) {
   std::vector<bool> vec(str.size() * kBit8);
   size_t index = 0;
@@ -415,7 +417,7 @@ int WeightDecoder::GetMatMulPreferredDim(OpParameter *op_parameter, int input_in
 }
 
 int WeightDecoder::GetPreferredDim(OpParameter *op_parameter, int index, const std::vector<int> &dims) {
-  if (op_parameter->type_ == schema::PrimitiveType_MatMul) {
+  if (op_parameter->type_ == schema::PrimitiveType_MatMulFusion) {
     return GetMatMulPreferredDim(op_parameter, index, dims);
   }
   // The first index.

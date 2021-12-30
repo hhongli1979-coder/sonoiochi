@@ -48,7 +48,7 @@ class ReduceOp:
         For more, refer to example. This needs to run in an environment with multiple graphics cards.
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Supported Platforms:
@@ -103,7 +103,7 @@ class AllReduce(PrimitiveWithInfer):
         The operation of AllReduce does not support "prod" currently.
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -181,7 +181,7 @@ class AllGather(PrimitiveWithInfer):
     Note:
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -384,7 +384,7 @@ class ReduceScatter(PrimitiveWithInfer):
         The back propagation of the op is not supported yet. Stay tuned for more.
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -517,7 +517,7 @@ class Broadcast(PrimitiveWithInfer):
     Note:
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -651,7 +651,7 @@ class NeighborExchange(Primitive):
     Note:
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -660,7 +660,10 @@ class NeighborExchange(Primitive):
         recv_shapes (tuple(list(int))): Data shape which received from recv_rank_ids.
         send_shapes (tuple(list(int))): Data shape which send to the send_rank_ids.
         recv_type (type): Data type which received from recv_rank_ids
-        group (str):
+        group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+
+    Supported Platforms:
+        ``Ascend``
 
     Example:
         >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
@@ -720,7 +723,7 @@ class AlltoAll(PrimitiveWithInfer):
     Note:
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -731,6 +734,9 @@ class AlltoAll(PrimitiveWithInfer):
 
     Raises:
         TypeError: If group is not a string.
+
+    Supported Platforms:
+        ``Ascend``
 
     Example:
         >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
@@ -803,7 +809,7 @@ class NeighborExchangeV2(Primitive):
     Note:
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
-        official websit of MindSpore \
+        official websit of `MindSpore \
         <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
 
     Args:
@@ -817,6 +823,9 @@ class NeighborExchangeV2(Primitive):
                                [top, bottom, left, right].
         data_format (str): Data format, only support NCHW now.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+
+    Supported Platforms:
+        ``Ascend``
 
     Example:
         >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
@@ -859,6 +868,7 @@ class NeighborExchangeV2(Primitive):
         self.send_lens = send_lens
         self.recv_lens = recv_lens
         self.format = data_format
+        self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_eliminate', True)
 
     def __call__(self, tensor):

@@ -732,25 +732,6 @@ class Squeeze(PrimitiveWithInfer):
             self.axis = (axis,)
             self.add_prim_attr("axis", (axis,))
 
-    def infer_shape(self, x_shape):
-        axis = self.axis
-        x_shape = list(x_shape)
-        ndim = len(x_shape)
-        if not axis:
-            ret = [d for d in x_shape if d != 1]
-        else:
-            for a in axis:
-                validator.check_int_range(a, -ndim, ndim - 1, Rel.INC_BOTH, 'axis or its elements', self.name)
-                if x_shape[a] != 1:
-                    raise ValueError(f"For '{self.name}', the shape of 'input_x' at {a} dimension should be 1, "
-                                     f"but got {x_shape[a]}.")
-            ret = [x_shape[i] for i in range(ndim) if not (i in axis or (i - ndim) in axis)]
-        return ret
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
-        return x_dtype
-
 
 class Transpose(Primitive):
     """
@@ -1634,7 +1615,7 @@ class InvertPermutation(PrimitiveWithInfer):
         values can not be negative.
 
     Inputs:
-        - **input_x** (Union(tuple[int], list[int]) - The input is constructed by multiple
+        - **input_x** (Union(tuple[int], list[int])) - The input is constructed by multiple
           integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
           The values must include 0. There can be no duplicate values or negative values.
           Only constant value is allowed. The maximum value must be equal to length of input_x.
@@ -2091,7 +2072,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     .. image:: api_img/UnsortedSegmentSum.png
 
     Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - On Ascend, if the value of segment_id is less than 0 or greater than the length of the input data shape, an
+          execution error will occur.
 
     If the sum of the given segment_ids :math:`i` is empty, then :math:`\text{output}[i] = 0`. If the given segment_ids
     is negative, the value will be ignored. 'num_segments' must be equal to the number of different segment_ids.
@@ -3826,7 +3809,7 @@ class ScatterNd(PrimitiveWithInfer):
                 'value': None}
 
 
-class ResizeNearestNeighbor(PrimitiveWithInfer):
+class ResizeNearestNeighbor(Primitive):
     r"""
     Resizes the input tensor by using the nearest neighbor algorithm.
 
@@ -3872,14 +3855,6 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
         for i, value in enumerate(size):
             validator.check_non_negative_int(value, f'{i}th value of size', self.name)
         self.init_prim_io_names(inputs=['image_in'], outputs=['image_out'])
-
-    def infer_shape(self, x_shape):
-        validator.check('the dimension of input_x', len(x_shape), '', 4, Rel.EQ, self.name)
-        return tuple(x_shape)[:-2] + tuple(super().get_attr_dict()['size'])
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class GatherNd(Primitive):
@@ -4106,7 +4081,7 @@ class ScatterUpdate(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] = \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4169,7 +4144,7 @@ class ScatterNdUpdate(Primitive):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4234,7 +4209,7 @@ class ScatterMax(_ScatterOp):
         = max(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4288,7 +4263,7 @@ class ScatterMin(_ScatterOp):
         = min(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4341,7 +4316,7 @@ class ScatterAdd(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{+}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Note:
@@ -4454,7 +4429,7 @@ class ScatterSub(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{-}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4564,7 +4539,7 @@ class ScatterMul(_ScatterOp):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{*}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4667,7 +4642,7 @@ class ScatterDiv(_ScatterOp):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{/}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4776,7 +4751,7 @@ class ScatterNdAdd(Primitive):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -4867,7 +4842,7 @@ class ScatterNdSub(_ScatterNdOp):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     relatively highest priority data type.
 
     Args:
@@ -4936,7 +4911,7 @@ class ScatterNonAliasingAdd(Primitive):
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:

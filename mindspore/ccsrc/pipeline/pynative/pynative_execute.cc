@@ -973,7 +973,6 @@ void TopCellInfo::ClearDeviceMemory() {
     MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
     return;
   }
-  k_pynative_cell_ptr_ = nullptr;
   // Get all tensors obj in value node of running graph
   std::vector<tensor::TensorPtr> tensors_in_bprop_graph;
   MS_EXCEPTION_IF_NULL(resource_);
@@ -1011,7 +1010,7 @@ void TopCellInfo::Clear() {
   k_pynative_cell_ptr_ = nullptr;
   graph_info_map_.clear();
   sub_cell_list_.clear();
-  outputs_id_.clear();
+  forward_op_output_id_.clear();
   op_info_with_tensor_id_.clear();
   tensor_id_with_tensor_object_.clear();
   op_info_with_ms_func_forward_tensors_.clear();
@@ -2001,7 +2000,7 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
       continue;
     }
     tensor_id_with_tensor_object[tensor->id()].emplace_back(tensor);
-    top_cell()->outputs_id().insert(tensor->id());
+    top_cell()->forward_op_output_id().insert(tensor->id());
     MS_LOG(DEBUG) << "Save forward tensor " << tensor.get() << " id " << tensor->id()
                   << " device address: " << tensor->device_address() << " shape and dtype "
                   << tensor->GetShapeAndDataTypeInfo();
@@ -2178,7 +2177,8 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     static_cast<int>(op_exec_info->next_input_index),
                                     graph_info,
                                     tensors_mask,
-                                    input_tensors};
+                                    input_tensors,
+                                    cur_target};
 #else
   session::OpRunInfo op_run_info = {false,
                                     op_exec_info->op_name,
@@ -2191,7 +2191,8 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->next_input_index,
                                     graph_info,
                                     tensors_mask,
-                                    input_tensors};
+                                    input_tensors,
+                                    cur_target};
 #endif
 
   VectorRef outputs;
@@ -2942,7 +2943,8 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   bool forward_run = false;
   // Get cell id and input args info
   const auto &cell_id = GetCellId(cell, args);
-  grad_operation_ = std::to_string(grad->get_all_) + std::to_string(grad->get_by_list_) + grad->grad_position_;
+  grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
+                    std::to_string(static_cast<int>(grad->get_by_list_)) + grad->grad_position_;
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -3042,6 +3044,7 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   const auto &backend = MsContext::GetInstance()->backend_policy();
   MS_LOG(DEBUG) << "Eval run " << backend;
   grad_is_running_ = true;
+  top_cell()->set_k_pynative_cell_ptr(nullptr);
   BaseRef value = (*run)(arg_list);
   grad_is_running_ = false;
   MS_LOG(DEBUG) << "Eval run end " << value.ToString();
@@ -3165,7 +3168,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
   r->manager()->AddFuncGraph(first_grad_fg);
   set_eliminate_forward(false);
   first_grad_fg->transforms().erase(kGrad);
-  FuncGraphPtr second_grad_fg = ad::Grad(first_grad_fg, r);
+  FuncGraphPtr second_grad_fg = ad::Grad(first_grad_fg, opt::Optimizer::MakeEmptyOptimizer(r));
   set_eliminate_forward(true);
   DumpGraphIR("second_grad_fg.ir", second_grad_fg);
   r->Clean();
@@ -3489,6 +3492,7 @@ void PynativeExecutor::ExitCell() {
 bool PynativeExecutor::IsTopCell() const { return cell_depth_ == 0; }
 
 void PynativeExecutor::ExecuteAllTask() {
+  mindspore::ScopedLongRunning long_running;
   session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);

@@ -49,7 +49,7 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" |
     fi
 fi
 
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu" || $backend == "gpu_gl_texture" ]]; then
     sh $cur_path/scripts/run_benchmark_gpu.sh -r $release_path -m $models_path -d $device_id -e $backend -p $fail_not_return
     gpu_status=$?
     if [[ $gpu_status -ne 0 ]]; then
@@ -111,6 +111,15 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     hi3516_status=$?
     if [[ $hi3516_status -ne 0 ]]; then
       echo "Run nnie hi3516 failed"
+      exit 1
+    fi
+fi
+
+if [[ $backend == "all" || $backend == "simulation_sd3403" ]]; then
+    sh $cur_path/scripts/dpico/run_simulation_3403.sh -r $release_path -m $models_path -e $backend
+    simulation_sd3403_status=$?
+    if [[ simulation_sd3403_status -ne 0 ]]; then
+      echo "Run dpico simulation_sd3403 failed."
       exit 1
     fi
 fi

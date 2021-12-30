@@ -309,22 +309,34 @@ def line_search(f, xk, pk, gfk=None, old_fval=None, old_old_fval=None, c1=1e-4,
     Algorithm 3.5 from Wright and Nocedal, 'Numerical Optimization', 1999, pg. 59-61
 
     Args:
-        fun (function): function of the form f(x) where x is a flat Tensor and returns a real
+        f (function): function of the form f(x) where x is a flat Tensor and returns a real
             scalar. The function should be composed of operations with vjp defined.
         xk (Tensor): initial guess.
         pk (Tensor): direction to search in. Assumes the direction is a descent direction.
-        gfk (Tensor): initial value of value_and_gradient as position.
-        old_fval (Tensor): The same as `gfk`.
-        old_old_fval (Tensor): unused argument, only for scipy API compliance.
-        c1 (float): Wolfe criteria constant, see ref.
-        c2 (float): The same as `c1`.
-        maxiter (int): maximum number of iterations to search
+        gfk (Tensor): initial value of value_and_gradient as position. Default: None.
+        old_fval (Tensor): The same as `gfk`. Default: None.
+        old_old_fval (Tensor): unused argument, only for scipy API compliance. Default: None.
+        c1 (float): Wolfe criteria constant, see ref. Default: 1e-4.
+        c2 (float): The same as `c1`. Default: 0.9.
+        maxiter (int): maximum number of iterations to search. Default: 20.
 
     Returns:
         LineSearchResults
 
     Supported Platforms:
         ``CPU`` ``GPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore.scipy.optimize import line_search
+        >>> from mindspore.common import Tensor
+        >>> x0 = Tensor(onp.ones(2).astype(onp.float32))
+        >>> p0 = Tensor(onp.array([-1, -1]).astype(onp.float32))
+        >>> def func(x):
+        >>>     return x[0] ** 2 - x[1] ** 3
+        >>> res = line_search(func, x0, p0)
+        >>> res.a_k
+        1.0
     """
     state = LineSearch(f)(xk, pk, old_fval, old_old_fval, gfk, c1, c2, maxiter)
     # If running in graph mode, the state is a tuple.

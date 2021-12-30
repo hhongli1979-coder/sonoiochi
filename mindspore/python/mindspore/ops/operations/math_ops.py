@@ -240,6 +240,100 @@ class Add(_MathBinaryOp):
         return None
 
 
+class Addcdiv(Primitive):
+    """
+    Performs the element-wise division of tensor x1 by tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        y[i] = input_data[i] + value[i] * (x1[i] / x2[i])
+
+    Inputs:
+        - **input_data**(Tensor) - The tensor to be added, with data type float16 and float32.
+        - **x1** (Tensor) - The numerator tensor, with data type float16 and float32.
+        - **x2** (Tensor) - The denominator tensor, with data type float16 and float32.
+        - **value** (Tensor) - The multiplier for tensor x1/x2, with data type float16, float32.
+
+    Outputs:
+        Tensor y, has the same shape and dtype as x1/x2.
+
+    Raises:
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data`is not tensor.
+        TypeError: If dtype of `input_data` is not one of: float32, float16.
+        TypeError: If dtype of `x1` or 'x2' is not one of: float32, float16.
+        TypeError: If dtype of `value` is not one of: float32, float16.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1/x2`.
+        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1/x2)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
+        >>> value = Tensor([1], mindspore.float32)
+        >>> addcdiv = ops.Addcdiv()
+        >>> y = addcdiv(input_data, x1, x2, value)
+        >>> print(y)
+        [1.25      1.6666667 2.5       5.       ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Addcdiv """
+        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
+
+
+class Addcmul(Primitive):
+    """
+    Performs the element-wise product of tensor x1 and tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        output[i] = input_data[i] + value[i] * (x1[i] * x2[i])
+
+    Inputs:
+        - **input_data**(Tensor) - The tensor to be added, with data type float16, float32 and int32.
+        - **x1** (Tensor) - The tensor to be multiplied, with data type float16, float32 and int32.
+        - **x2** (Tensor) - The tensor to be multiplied, with data type float16, float32 and int32.
+        - **value** (Tensor) - The multiplier for tensor x1*x2, with data type float16, float32 and int32.
+
+    Outputs:
+        Tensor, has the same shape and dtype as x1*x2.
+
+    Raises:
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data`is not tensor.
+        TypeError: If dtype of `input_data` is not one of: float32, float16, int32.
+        TypeError: If dtype of `x1` or 'x2' is not one of: float32, float16, int32.
+        TypeError: If dtype of `value` is not one of: float32, float16, int32.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1` * `x2`.
+        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1*x2)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+        >>> value = Tensor([1], mindspore.float32)
+        >>> addcmul = ops.Addcmul()
+        >>> y = addcmul(input_data, x1, x2, value)
+        >>> print(y)
+        [[ 2.  3.  4.]
+         [ 3.  5.  7.]
+         [ 4.  7. 10.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Addcmul """
+        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
+
+
 class TensorAdd(_MathBinaryOp):
     """
     Same as operator Add. TensorAdd will be deprecated in the future.
@@ -267,7 +361,7 @@ class AssignAdd(Primitive):
     Updates a `Parameter` by adding a value to it.
 
     Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
     If `value` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
@@ -330,7 +424,7 @@ class AssignSub(Primitive):
     Updates a `Parameter` by subtracting a value from it.
 
     Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
     If `value` is a number, the number is automatically converted to Tensor,
     and the data type is consistent with the Tensor data type involved in the operation.
@@ -492,7 +586,7 @@ class _Reduce(PrimitiveWithInfer):
 
 class ReduceMean(_Reduce):
     """
-    Reduces a dimension of a tensor by averaging all elements in the dimension, by Default. And also can reduces
+    Reduces a dimension of a tensor by averaging all elements in the dimension, by default. And also can reduce
     a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
@@ -569,8 +663,8 @@ class ReduceMean(_Reduce):
 
 class ReduceSum(_Reduce):
     """
-    Reduces a dimension of a tensor by summing all elements in the dimension, by Default. And also can reduces
-    a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by summing all elements in the dimension, by default. And also can reduce a
+    dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -647,6 +741,9 @@ class ReduceSum(_Reduce):
         """Initialize ReduceSum"""
         super(ReduceSum, self).__init__(keep_dims)
         self.__setattr_flag__ = True
+
+    def __infer__(self, input_x, axis):
+        return self.do_infer(input_x, axis, mstype.number_type + (mstype.bool_,))
 
 
 class ReduceAll(_Reduce):
@@ -1097,7 +1194,7 @@ class Cdist(Primitive):
     Computes batched the p norm distance between each pair of the two collections of row vectors.
 
     Args:
-        p (float): P value for the p norm distance to calculate between each vector pair ∈[0,∞].
+        p (float): P value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
 
     Inputs:
         - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
@@ -1147,15 +1244,15 @@ class LpNorm(Primitive):
 
     Args:
         axis(int,list,tuple): Specifies which dimension or dimensions of input to calculate the norm across.
-        p(int): The order of norm.
-        keep_dims(bool): Whether the output tensors have dim retained or not.
+        p(int): The order of norm. Default: 2.
+        keep_dims(bool): Whether the output tensors have dim retained or not. Default: False.
         epsilon(float): A value added to the denominator for numerical stability. Default: 1e-12.
 
     Inputs:
         - **input** (Tensor) - Input tensor.
 
     Outputs:
-        Tensor, has the same dtype as `input`, which shape is depend on the args axis.For example, if the size of input
+        Tensor, has the same dtype as `input`, which shape depends on the args axis.For example, if the size of input
         is (2, 3, 4), axis is [0, 1], Outputs' shape will be (4,).
 
     Raises:
@@ -1442,7 +1539,7 @@ class AddN(Primitive):
 
     Inputs:
         - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
-          is made up of multiple tensors whose dtype is number or bool to be added together.
+          is made up of multiple tensors whose dtype is number to be added together.
 
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `x`.
@@ -1872,10 +1969,6 @@ class SquaredDifference(_MathBinaryOp):
         [1. 4. 9.]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        valid_type = [mstype.float16, mstype.float32, mstype.float64, mstype.int32]
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, valid_type, self.name)
-
 
 class Square(Primitive):
     """
@@ -2165,7 +2258,7 @@ class Exp(PrimitiveWithInfer):
         return None
 
 
-class Expm1(PrimitiveWithInfer):
+class Expm1(Primitive):
     r"""
     Returns exponential then minus 1 of a tensor element-wise.
 
@@ -2199,12 +2292,6 @@ class Expm1(PrimitiveWithInfer):
         """Initialize Expm1."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, [mstype.float16, mstype.float32], self.name)
-        return x_type
 
 
 class HistogramFixedWidth(PrimitiveWithInfer):
@@ -2218,7 +2305,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - Numeric Tensor. Must be one of the following types: int32, float32, float16.
-        - **range** (Tensor) - Must has the same data type as `x`, and the shape is [2].
+        - **range** (Tensor) - Must have the same data type as `x`, and the shape is [2].
           x <= range[0] will be mapped to hist[0], x >= range[1] will be mapped to hist[-1].
 
     Outputs:
@@ -2527,15 +2614,6 @@ class Maximum(_MathBinaryOp):
         Float32
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.maximum(x, y)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
-
 
 class RealDiv(_MathBinaryOp):
     """
@@ -2694,15 +2772,6 @@ class DivNoNan(_MathBinaryOp):
         """Initialize _BinaryOp"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            with np.errstate(divide='ignore', invalid='ignore'):
-                out = np.true_divide(x, y)
-                out[~np.isfinite(out)] = 0
-            return out
-        return None
 
 
 class MulNoNan(_MathBinaryOp):
@@ -2863,7 +2932,7 @@ class TruncateDiv(_MathBinaryOp):
     """
 
 
-class TruncateMod(_MathBinaryOp):
+class TruncateMod(Primitive):
     r"""
     Returns the remainder of division element-wise.
 
@@ -2905,7 +2974,12 @@ class TruncateMod(_MathBinaryOp):
         >>> print(output)
         [ 2  1 -1]
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TruncateMod."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 class Mod(_MathBinaryOp):
     r"""
@@ -2951,13 +3025,6 @@ class Mod(_MathBinaryOp):
         >>> print(output)
         [-1.  1.  0.]
     """
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            return Tensor(np.fmod(x, y))
-        return None
 
 
 class Floor(Primitive):
@@ -3125,7 +3192,7 @@ class Xdivy(Primitive):
         """Initialize Xdivy."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-class Xlogy(_MathBinaryOp):
+class Xlogy(Primitive):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
     Returns zero when `x` is zero.
@@ -3166,9 +3233,12 @@ class Xlogy(_MathBinaryOp):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, [mstype.float16, mstype.float32], self.name)
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Xlogy."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class Acosh(Primitive):
@@ -3247,7 +3317,7 @@ class Cosh(Primitive):
         """Initialize Cosh"""
 
 
-class Asinh(PrimitiveWithInfer):
+class Asinh(Primitive):
     r"""
     Computes inverse hyperbolic sine of the input element-wise.
 
@@ -3280,13 +3350,6 @@ class Asinh(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Asinh"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Sinh(Primitive):
@@ -3415,7 +3478,7 @@ class ApproximateEqual(_LogicBinaryOp):
     where :math:`\text{tolerance}` indicates Acceptable maximum tolerance.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
@@ -3450,16 +3513,6 @@ class ApproximateEqual(_LogicBinaryOp):
     def __init__(self, tolerance=1e-05):
         """Initialize ApproximateEqual"""
         validator.check_value_type("tolerance", tolerance, [float], self.name)
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args_dtype = {"x": x_dtype, "y": y_dtype}
-        valid_type = [mstype.float32, mstype.float16]
-        validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name=self.name)
-        return mstype.tensor_type(mstype.bool_)
 
 
 class EqualCount(PrimitiveWithInfer):
@@ -3606,14 +3659,6 @@ class Greater(_LogicBinaryOp):
         [False  True False]
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.greater(x, y))
-            return Tensor(out)
-        return None
-
 
 class GreaterEqual(_LogicBinaryOp):
     r"""
@@ -3656,14 +3701,6 @@ class GreaterEqual(_LogicBinaryOp):
         >>> print(output)
         [True True False]
     """
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.greater_equal(x, y))
-            return Tensor(out)
-        return None
 
 
 class Lerp(Primitive):
@@ -3799,7 +3836,7 @@ class LessEqual(_LogicBinaryOp):
     """
 
 
-class LogicalNot(PrimitiveWithInfer):
+class LogicalNot(Primitive):
     """
     Computes the "logical NOT" of a tensor element-wise.
 
@@ -3833,18 +3870,6 @@ class LogicalNot(PrimitiveWithInfer):
         """Initialize LogicalNot"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.bool_], self.name + " or '~' operator")
-        return mstype.tensor_type(mstype.bool_)
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            return Tensor(np.logical_not(x))
-        return None
 
 
 class LogicalAnd(_LogicBinaryOp):
@@ -3887,17 +3912,6 @@ class LogicalAnd(_LogicBinaryOp):
         >>> print(output)
         [ True False False]
     """
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.name)
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.logical_and(x, y))
-            return Tensor(out)
-        return None
 
 
 class LogicalOr(_LogicBinaryOp):
@@ -4364,7 +4378,7 @@ class ACos(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
-class Sin(PrimitiveWithInfer):
+class Sin(Primitive):
     r"""
     Computes sine of the input element-wise.
 
@@ -4397,12 +4411,6 @@ class Sin(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Sin."""
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Asin(Primitive):
@@ -4706,7 +4714,7 @@ class Atanh(Primitive):
     Inputs:
         - **x** (Tensor): The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-           The data type should be one of the following types: float16, float32.
+          The data type should be one of the following types: float16, float32.
 
     Outputs:
         A Tensor, has the same type as the input.
@@ -4741,7 +4749,7 @@ class Atan2(_MathBinaryOp):
     such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:
@@ -4836,7 +4844,7 @@ class BitwiseAnd(_BitwiseBinaryOp):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:
@@ -4875,7 +4883,7 @@ class BitwiseOr(_BitwiseBinaryOp):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:
@@ -4913,7 +4921,7 @@ class BitwiseXor(_BitwiseBinaryOp):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to
     make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:
@@ -4939,6 +4947,68 @@ class BitwiseXor(_BitwiseBinaryOp):
         >>> print(output)
         [ 0  1  0  0 -2  3  2]
     """
+
+
+class BesselI0(Primitive):
+    """
+    Computes BesselI0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_i0 = ops.BesselI0()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_i0(x)
+        >>> print(output)
+        [1.014452  1.179784  1.0241697 1.0020261]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselI0"""
+
+
+class BesselI1(Primitive):
+    """
+    Computes BesselI1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> bessel_i1 = ops.BesselI1()
+        >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = bessel_i1(x)
+        >>> print(output)
+        [0.1208661  0.45177728 0.1568694  0.04504559]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselI1"""
 
 
 class BesselI0e(Primitive):

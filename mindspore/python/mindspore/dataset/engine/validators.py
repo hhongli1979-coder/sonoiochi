@@ -63,6 +63,35 @@ def check_imagefolderdataset(method):
     return new_method
 
 
+def check_imdb_dataset(method):
+    """A wrapper that wraps a parameter checker around the original IMDBDataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_iwslt2016_dataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(IWSLT2016dataset)."""
 
@@ -460,6 +489,62 @@ def check_usps_dataset(method):
     return new_method
 
 
+def check_caltech101_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(Caltech101Dataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+        nreq_param_str = ['target_type']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        target_type = param_dict.get('target_type')
+        if target_type is not None:
+            check_valid_str(target_type, ["category", "annotation", "all"], "target_type")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        validate_dataset_param_value(nreq_param_str, param_dict, str)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_caltech256_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(Caltech256Dataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_vocdataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(VOCDataset)."""
 
@@ -698,6 +783,33 @@ def check_minddataset(method):
     return new_method
 
 
+def check_source_function(source):
+    """Get used variable and source document in given function."""
+    # check whether source is an instanced object of user defined class
+    from types import FunctionType
+    var = tuple()
+    source_doc = ""
+    if isinstance(source, FunctionType):
+        var = ins.getclosurevars(source)
+        source_doc = ins.getsource(source)
+    else:
+        try:
+            source_attr = source.__class__.__dict__.keys()
+            if '__init__' in source_attr:
+                var = var + ins.getclosurevars(source.__class__.__init__)
+                source_doc = source_doc + ins.getsource(source.__class__.__init__)
+            if '__getitem__' in source_attr:
+                var = var + ins.getclosurevars(source.__class__.__getitem__)
+                source_doc = source_doc + ins.getsource(source.__class__.__getitem__)
+            elif '__next__' in source_attr:
+                var = var + ins.getclosurevars(source.__class__.__next__)
+                source_doc = source_doc + ins.getsource(source.__class__.__next__)
+        except TypeError:
+            # case: like input is LambdaType or GeneratorType, it will go to else branch, and unable to run normally
+            pass
+    return str(var) + source_doc
+
+
 def check_generatordataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(GeneratorDataset)."""
 
@@ -714,6 +826,14 @@ def check_generatordataset(method):
                 raise TypeError("Input `source` function of GeneratorDataset should be callable, iterable or random"
                                 " accessible, commonly it should implement one of the method like yield, __getitem__ or"
                                 " __next__(__iter__).")
+
+        # check used variable and function document whether contain computing operator
+        check_doc = check_source_function(source)
+        check_list = ['mindspore.nn', 'mindspore.ops', 'mindspore.numpy', 'mindspore.compression']
+        for item in check_list:
+            if item in check_doc:
+                setattr(self, 'operator_mixed', True)
+                break
 
         column_names = param_dict.get('column_names')
         if column_names is not None:
@@ -957,9 +1077,22 @@ def check_map(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
-        [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
+        [operations, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
          callbacks, max_rowsize, offload], _ = \
             parse_user_args(method, *args, **kwargs)
+
+        # check whether network computing operator exist in input operations(python function)
+        # check used variable and function document whether contain computing operator
+        from types import FunctionType
+        if isinstance(operations, FunctionType):
+            var = ins.getclosurevars(operations)
+            operations_doc = ins.getsource(operations)
+            check_list = ['mindspore.nn', 'mindspore.ops', 'mindspore.numpy', 'mindspore.compression']
+            check_doc = str(var) + operations_doc
+            for item in check_list:
+                if item in check_doc:
+                    setattr(self, 'operator_mixed', True)
+                    break
 
         nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
 
@@ -2215,6 +2348,119 @@ def check_yahoo_answers_dataset(method):
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
 
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_conll2000_dataset(method):
+    """ A wrapper that wraps a parameter checker around the original Dataset(CoNLL2000Dataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+
+        # check dataset_dir
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        # check usage
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_amazon_review_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(AmazonReviewDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+
+        # check dataset_files
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        # check usage
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_semeion_dataset(method):
+    """Wrapper method to check the parameters of SemeionDataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_wiki_text_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(WikiTextDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+
+        # check dataset_dir
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        # check usage
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "valid", "test", "all"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
 
         cache = param_dict.get('cache')

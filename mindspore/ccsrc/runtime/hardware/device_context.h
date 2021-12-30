@@ -27,6 +27,10 @@
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/common_backend_optimization.h"
+#ifdef ENABLE_DUMP_IR
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -69,9 +73,12 @@ class DeviceContext {
     return default_partition_segments;
   }
 
-  // Relevant function to allocate and free device memory.
+  // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address, size_t size) const = 0;
   virtual void FreeMemory(DeviceAddress *const &address) const = 0;
+  // Relevant function to allocate and free device memory of raw ptr.
+  virtual void *AllocateMemory(size_t size) const = 0;
+  virtual void FreeMemory(void *const ptr) const = 0;
 
   // Allocate continuous device memory end to end into 'addr_list'.
   // Communication operators may need continuous memory for input and output
@@ -151,10 +158,6 @@ class DeviceContext {
 
   // Return collective communication object for caller to access
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
-
-  // TODO(jiaorui): will be delete
-  // Dump all graphs.
-  virtual void DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs) const {}
 
   void EnableRuntimeCache(const KernelGraphPtr &graph) const {
     auto node_list = graph->TopoSort(graph->get_return());

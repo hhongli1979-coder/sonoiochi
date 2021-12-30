@@ -26,7 +26,7 @@ using mindspore::lite::kHWDimNumber;
 using mindspore::lite::kNCHWDimNumber;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_MatMul;
+using mindspore::schema::PrimitiveType_MatMulFusion;
 
 namespace mindspore::kernel {
 void MatmulCPUKernel::InitShapeA() {
@@ -154,6 +154,9 @@ int MatmulCPUKernel::ReSize() {
 }
 
 int MatmulCPUKernel::Run() {
+  CHECK_NULL_RETURN(in_tensors_.at(FIRST_INPUT));
+  CHECK_NULL_RETURN(in_tensors_.at(SECOND_INPUT));
+  CHECK_NULL_RETURN(out_tensors_.at(FIRST_INPUT));
   auto ret = MatmulFp32BaseCPUKernel::Run();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MatmulFp32BaseCPUKernel failed!";
@@ -161,5 +164,5 @@ int MatmulCPUKernel::Run() {
   return ret;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MatMul, LiteKernelCreator<MatmulCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MatMulFusion, LiteKernelCreator<MatmulCPUKernel>)
 }  // namespace mindspore::kernel

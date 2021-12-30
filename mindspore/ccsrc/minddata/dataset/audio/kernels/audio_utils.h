@@ -251,6 +251,8 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   size_t channel_idx = 1;
   size_t m_num_order = b_coeffs.size() - 1;
   size_t m_den_order = a_coeffs.size() - 1;
+  CHECK_FAIL_RETURN_UNEXPECTED(a_coeffs[0] != static_cast<T>(0),
+                               "Invalid data, the first value of 'a_coeffs' should not be 0, but got 0.");
   // init A_coeffs and B_coeffs by div(a0)
   for (size_t i = 1; i < a_coeffs.size(); i++) {
     a_coeffs[i] /= a_coeffs[0];
@@ -332,6 +334,19 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
 Status Spectrogram(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int pad, WindowType window,
                    int n_fft, int hop_length, int win_length, float power, bool normalized, bool center,
                    BorderType pad_mode, bool onesided);
+
+/// \brief Transform audio signal into spectrogram.
+/// \param[in] input Tensor of shape <..., time>.
+/// \param[out] output Tensor of shape <..., time>.
+/// \param[in] sample_rate The sample rate of input tensor.
+/// \param[in] n_fft Size of FFT, creates n_fft / 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] pad Two sided padding of signal.
+/// \param[in] window A function to create a window tensor that is applied/multiplied to each frame/window.
+/// \return Status code.
+Status SpectralCentroid(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int sample_rate,
+                        int n_fft, int win_length, int hop_length, int pad, WindowType window);
 
 /// \brief Stretch STFT in time at a given rate, without changing the pitch.
 /// \param input: Tensor of shape <..., freq, time>.
@@ -1202,7 +1217,7 @@ template <typename T>
 Status TensorRowReplace(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int row) {
   RETURN_UNEXPECTED_IF_NULL(output);
   auto iter_in = input->begin<T>();
-  auto iter_out = (*output)->begin<T>() + (*output)->shape()[-1] * row;
+  auto iter_out = (*output)->begin<T>() + static_cast<ptrdiff_t>((*output)->shape()[-1] * row);
   CHECK_FAIL_RETURN_UNEXPECTED(iter_out <= (*output)->end<T>(), "TensorRowReplace: pointer out of bounds");
   CHECK_FAIL_RETURN_UNEXPECTED(input->Size() <= (*output)->shape()[-1], "TensorRowReplace: pointer out of bounds");
   for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
@@ -1215,7 +1230,7 @@ template <typename T>
 Status TensorRowAt(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int rank_index) {
   RETURN_UNEXPECTED_IF_NULL(output);
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({input->shape()[-1]}), input->type(), output));
-  auto iter_in = input->begin<T>() + input->shape()[-1] * rank_index;
+  auto iter_in = input->begin<T>() + static_cast<ptrdiff_t>(input->shape()[-1] * rank_index);
   auto iter_out = (*output)->begin<T>();
   CHECK_FAIL_RETURN_UNEXPECTED(iter_in <= input->end<T>(), "TensorRowAt: pointer out of bounds");
   for (; iter_out != (*output)->end<T>(); ++iter_in, ++iter_out) {

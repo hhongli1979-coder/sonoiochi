@@ -68,14 +68,11 @@ int LiteSwitchOpActor::GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_ker
     call_node_ = node;
     auto switch_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_Switch);
     auto switch_layer_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_SwitchLayer);
-    if (switch_node == nullptr && switch_layer_node == nullptr) {
-      continue;
-    }
-
-    if (switch_node) {
+    if (switch_node != nullptr) {
       switch_type_node_ = switch_node;
       return SetSwitchPartialNodes();
-    } else {
+    }
+    if (switch_layer_node != nullptr) {
       switch_type_node_ = switch_layer_node;
       return SetSwitchLayerPartialNodes();
     }
@@ -84,14 +81,15 @@ int LiteSwitchOpActor::GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_ker
 }
 
 void LiteSwitchOpActor::AppendOutputTensors() {
+  auto output_tensors = kernel_->out_tensors();
   for (auto &partial_node : partial_nodes_) {
     for (auto &tensor : partial_node->in_tensors()) {
-      if (std::find(output_tensors_.begin(), output_tensors_.end(), tensor) == output_tensors_.end()) {
-        output_tensors_.push_back(tensor);
+      if (std::find(output_tensors.begin(), output_tensors.end(), tensor) == output_tensors.end()) {
+        output_tensors.push_back(tensor);
       }
     }
   }
-  kernel_->set_out_tensors(output_tensors_);
+  kernel_->set_out_tensors(output_tensors);
 }
 
 int LiteSwitchOpActor::ModifySubgraphKernel() {
@@ -129,7 +127,7 @@ int LiteSwitchOpActor::UpdateActorOutput() {
       ++iter;
     }
   }
-  output_tensors_ = output_tensors;
+  kernel_->set_out_tensors(output_tensors);
   return RET_OK;
 }
 
@@ -146,7 +144,7 @@ int LiteSwitchOpActor::CompileArrow(const std::unordered_map<void *, std::set<st
     return ret;
   }
 
-  if (!output_tensors_.empty()) {
+  if (!kernel_->out_tensors().empty()) {
     CompileArrowThroughOutputTensors(receivers_map);
   }
 
@@ -285,15 +283,10 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
     return;
   }
 
-  int ret = InitInputData();
-  if (ret != RET_OK) {
-    input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
-    return;
-  }
+  InitInputData();
 
-  ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
-                  *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
+  auto ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
+                       *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
     context->SetFailed(ret);

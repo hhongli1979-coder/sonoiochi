@@ -138,6 +138,13 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
   if (utils::isa<tensor::TensorPtr>(arg)) {
     auto value = utils::cast<tensor::TensorPtr>(arg);
     inputs->push_back(value);
+  } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
+    auto csr = utils::cast<tensor::CSRTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(csr);
+    auto csr_values = csr->GetValues();
+    MS_EXCEPTION_IF_NULL(csr_values);
+    inputs->push_back(csr_values);
+    MS_LOG(INFO) << "For CSRTensor, push its values.";
   } else if (utils::isa<ValuePtr>(arg)) {
     auto value = utils::cast<ValuePtr>(arg);
     MS_EXCEPTION_IF_NULL(value);
@@ -208,6 +215,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   tensor->set_device_address(device_tensor);
+  tensor->set_sync_status(kNeedSyncDeviceToHost);
 
   // MindRT is disabled in the multi graphs scenario
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.
@@ -315,6 +323,10 @@ std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
   MS_LOG(INFO) << "new input tensor size:" << new_input_tensors.size();
   return new_input_tensors;
 }
+
+bool OpInBlackList(const OpRunInfo &op_run_info) {
+  return kOpCacheBlackList.find(op_run_info.op_name) != kOpCacheBlackList.end();
+}
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
@@ -345,7 +357,7 @@ MsBackend::MsBackend(const std::string &name, const std::string &target, uint32_
   convert_fn_ = std::bind(&MsBackend::MsConvert, this, std::placeholders::_1, std::placeholders::_2);
   target_sess_ = session::SessionFactory::Get().Create(target);
   if (target_sess_ == nullptr) {
-    MS_LOG(EXCEPTION) << "Session create failed!, please make sure target device:" << target << " is available.";
+    MS_LOG(EXCEPTION) << "Session create failed! Please make sure target device:" << target << " is available.";
   }
   target_sess_->Init(device_id);
 #ifndef ENABLE_SECURITY
@@ -360,7 +372,7 @@ void MsBackend::CreateOtherSession(const std::string &target) {
   }
   other_sess_ = session::SessionFactory::Get().Create(target);
   if (other_sess_ == nullptr) {
-    MS_LOG(EXCEPTION) << "Session create failed!, please make sure target device:" << target << " is available.";
+    MS_LOG(EXCEPTION) << "Session create failed! Please make sure target device:" << target << " is available.";
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -541,9 +553,11 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
     MS_EXCEPTION_IF_NULL(cut_node);
     MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->DebugString();
     control_nodes_.push_back(cut_node);
-    const auto &func_graph = cut_node->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
+    if (AnfAlgo::IsCallNode(cut_node)) {
+      const auto &func_graph = cut_node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
+    }
   }
 }
 
@@ -739,7 +753,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 
     auto it = std::find(params.begin(), params.end(), graph_output);
     if (it == params.end()) {
-      MS_EXCEPTION(UnknownError) << "When graph output is Parameter,  it should be found in graph parameters";
+      MS_EXCEPTION(UnknownError) << "When graph output is Parameter, it should be found in graph parameters";
     }
     size_t index = it - params.cbegin();
     if (index >= args.size()) {
@@ -800,6 +814,8 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
   SyncLazyTasks();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
+  op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
@@ -811,19 +827,14 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
                                             &graph_output_info.output_indexes);
 
     std::map<KernelWithIndex, size_t> cnode_ref_count;
-    std::map<AnfNodePtr, size_t> forward_output_refcount;
     auto iter = cnode_ref_counts_.find(graph->graph_id());
     if (iter == cnode_ref_counts_.end()) {
-      graph_compiler_->CalculateRefCount(graph, &cnode_ref_count, &forward_output_refcount);
+      graph_compiler_->CalculateRefCount(graph, &cnode_ref_count);
       (void)cnode_ref_counts_.emplace(graph->graph_id(), cnode_ref_count);
     } else {
       cnode_ref_count = iter->second;
     }
-
-    // Clear bucket resources every step
-    if (graph->is_bprop()) {
-      graph_compiler_->ClearAllBucket(graph->graph_id());
-    }
+    graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_);
 
     for (const auto &kernel : graph->execution_order()) {
       InputTensorInfo input_tensor_info;
@@ -846,8 +857,7 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
         SyncLazyTasks();
       }
 
-      graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &forward_output_refcount,
-                                      &op_output_map);
+      graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
 
       graph_output_info.graph_output_tensors.clear();
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
@@ -858,6 +868,10 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       }
     }
     SyncLazyTasks();
+    // Clear bucket resources every step
+    if (graph->is_bprop()) {
+      graph_compiler_->ClearAllBucket(graph->graph_id());
+    }
   }
 }
 
@@ -1226,6 +1240,13 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
       }
     }
   }
+
+  // Update forward op output ref counts, release it
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+    graph_compiler_->UpdateForwardOpOutputRefCount(input_tensors, &forward_op_output_tensor_id_);
+  }
 }
 
 void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpTask>> &build_tasks) {
@@ -1244,6 +1265,10 @@ void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runt
   MS_EXCEPTION_IF_NULL(build_tasks[0]);
   auto &task_context = build_tasks[0]->context();
   MS_EXCEPTION_IF_NULL(task_context);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, task_context->is_pynative_infer());
+
   auto device_context = task_context->device_context();
   graph_compiler_->BuildSingleOpGraphs(graphs, device_context);
 
@@ -1264,8 +1289,8 @@ void MindRTBackend::LazyExecuteTaskCallback() {
   try {
     MS_LOG(DEBUG) << "Start";
     auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
     auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
 
     CompileSingleOpGraphs(op_lazy_builder.GetOpBuildTasks());
     op_lazy_builder.ClearOpBuildTasks();
@@ -1275,6 +1300,7 @@ void MindRTBackend::LazyExecuteTaskCallback() {
     while (!op_run_tasks.empty()) {
       auto &op_run_task = op_run_tasks.front();
       const auto &context = op_run_task->context();
+      ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
       RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
                        context->graph_compiler_info(), context->device_context());
       ClearGraphDeviceAddress(context->graph(), context->device_context(), false);
@@ -1325,8 +1351,10 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
   // 1. Execute Dynamic shape operator. The output shape depends on the calculation result of the operator.
   // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
   // 3. Not in nn.Cell construct.
+  // 4. Operator to process dataset.
   bool lazy_build_disabled = graph_compiler_info->need_erase_ ||
-                             (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build;
+                             (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build ||
+                             OpInBlackList(*op_run_info);
   if (lazy_build_disabled) {
     if (!op_lazy_builder.QueueEmpty()) {
       op_lazy_builder.ExecuteRemainingTasks();
@@ -1346,8 +1374,12 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     }
   } else {
     UpdateOutput(output_nodes, outputs);
-    auto run_op_context = std::make_shared<runtime::OpLazyBuilderContext>(
-      graph_compiler_info, graph, output_nodes, *op_run_info, graph_compiler_info->device_contexts_.front());
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+    auto run_op_context =
+      std::make_shared<runtime::OpLazyBuilderContext>(graph_compiler_info, graph, output_nodes, *op_run_info,
+                                                      graph_compiler_info->device_contexts_.front(), infer_flag);
     if (!single_op_cache_hit) {
       op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context));
     }

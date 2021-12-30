@@ -16,6 +16,7 @@
 import os
 import time
 import json
+import stat
 import shutil
 import numbers
 
@@ -197,12 +198,10 @@ class SummaryLandscape:
         ...     summary_collector = SummaryCollector(summary_dir='./summary/lenet_interval_1',
         ...                                          collect_specified_data={'collect_landscape':{"landscape_size": 4,
         ...                                                                                        "unit": "step",
-        ...                                                                            "create_landscape":{"train":True,
-        ...                                                                                               "result":False
-        ...                                                                                                           },
-        ...                                                                            "num_samples": 2048,
-        ...                                                                            "intervals": [interval_1
-        ...                                                                                          ]}
+        ...                                                                          "create_landscape":{"train":True,
+        ...                                                                                             "result":False},
+        ...                                                                          "num_samples": 2048,
+        ...                                                                          "intervals": [interval_1]}
         ...                                                                    })
         ...     model.train(1, ds_train, callbacks=[summary_collector], dataset_sink_mode=False)
         ...
@@ -219,13 +218,11 @@ class SummaryLandscape:
         ...     summary_landscape = SummaryLandscape('./summary/lenet_interval_1')
         ...     # parameters of collect_landscape can be modified or unchanged
         ...     summary_landscape.gen_landscapes_with_multi_process(callback_fn,
-        ...                                                         collect_landscape={"landscape_size": 4,
-        ...                                                                            "create_landscape":{"train":True,
-        ...                                                                                               "result":True
-        ...                                                                                                           },
-        ...                                                                            "num_samples": 2048,
-        ...                                                                            "intervals": [interval_1
-        ...                                                                                          ]},
+        ...                                                        collect_landscape={"landscape_size": 4,
+        ...                                                                         "create_landscape":{"train":False,
+        ...                                                                                            "result":False},
+        ...                                                                          "num_samples": 2048,
+        ...                                                                          "intervals": [interval_1]},
         ...                                                         device_ids=[1])
     """
     def __init__(self, summary_dir):
@@ -244,6 +241,11 @@ class SummaryLandscape:
             file_path = self._model_params_file_map[str(epoch)]
             parameters.append(load_checkpoint(file_path).values())
         return parameters
+
+    def _create_epoch_group(self, intervals):
+        for i, interval in enumerate(intervals):
+            for j in interval:
+                self._epoch_group[i].append(j)
 
     def clean_ckpt(self):
         """Clean the checkpoint."""
@@ -305,14 +307,12 @@ class SummaryLandscape:
                     data[key] = value
 
             if "intervals" in collect_landscape.keys():
-                epoch_group = defaultdict(list)
-                for i, interval in enumerate(collect_landscape.get("intervals")):
-                    for j in interval:
-                        epoch_group[i].append(j)
-                data["epoch_group"] = epoch_group
-
+                intervals = collect_landscape.get("intervals")
+                self._create_epoch_group(intervals)
+                data["epoch_group"] = self._epoch_group
             with open(json_path, 'w') as file:
                 json.dump(data, file)
+            os.chmod(json_path, stat.S_IRUSR)
 
         for interval, landscape in self._list_landscapes(callback_fn=callback_fn, device_ids=device_ids):
             summary_record.add_value(PluginEnum.LANDSCAPE.value, f'landscape_{str(interval)}', landscape)
@@ -351,17 +351,7 @@ class SummaryLandscape:
 
             if create_landscape['train']:
                 for i, epochs in enumerate(self._epoch_group.values()):
-                    #Each epoch_group have at least three epochs.
-                    if len(epochs) < 3:
-                        logger.error(f"This group epochs(%s) length is less 3, will ignore." % (epochs))
-                        continue
-                    if create_landscape['result']:
-                        msg = f"Start to create the {i+1}/{len(self._epoch_group)+1} landscapes," \
-                              f"epochs is {epochs}, decomposition is PCA."
-                    else:
-                        msg = f"Start to create the {i+1}/{len(self._epoch_group)} landscapes," \
-                              f"epochs is {epochs}, decomposition is PCA."
-                    logger.info(msg)
+                    self._log_message(create_landscape, index=i, interval=epochs)
                     kwargs['epochs'] = epochs
                     mid_time = time.time()
                     landscape_data = self._create_landscape_by_pca(**kwargs)
@@ -374,15 +364,7 @@ class SummaryLandscape:
 
             if create_landscape['result']:
                 final_epochs = [list(self._epoch_group.values())[-1][-1]]
-                if create_landscape['train']:
-                    msg = f"Start to create the {len(self._epoch_group)+1}/{len(self._epoch_group)+1} landscapes," \
-                          f"epochs is {final_epochs}, decomposition is Random. "
-                else:
-                    msg = f"Start to create the {1}/{1} landscapes, " \
-                          f"epochs is {final_epochs}, decomposition is Random."
-                logger.info(msg)
-
-
+                self._log_message(create_landscape, final_epochs=final_epochs)
                 kwargs['epochs'] = final_epochs
                 mid_time_2 = time.time()
                 landscape_data = self._create_landscape_by_random(**kwargs)
@@ -393,6 +375,24 @@ class SummaryLandscape:
                 landscape_msg = landscape_data.transform_to_loss_landscape_msg(landscape_data)
                 yield final_epochs, landscape_msg
         logger.info("Total use time: %s s." % (round(time.time() - start, 6)))
+
+    def _log_message(self, create_landscape, index=None, interval=None, final_epochs=None):
+        """Generate drawing information using log."""
+        if final_epochs is None:
+            if create_landscape['result']:
+                msg = f"Start to create the {index + 1}/{len(self._epoch_group) + 1} landscapes, " \
+                      f"checkpoint is {interval}, decomposition is PCA."
+            else:
+                msg = f"Start to create the {index + 1}/{len(self._epoch_group)} landscapes, " \
+                      f"checkpoint is {interval}, decomposition is PCA."
+        else:
+            if create_landscape['train']:
+                msg = f"Start to create the {len(self._epoch_group) + 1}/{len(self._epoch_group) + 1} landscapes, " \
+                      f"checkpoint is {final_epochs}, decomposition is Random. "
+            else:
+                msg = f"Start to create the {1}/{1} landscapes, " \
+                      f"checkpoint is {final_epochs}, decomposition is Random."
+        logger.info(msg)
 
     @staticmethod
     def _set_context(device_id):
@@ -671,7 +671,8 @@ class SummaryLandscape:
         for parameters in parameter_group:
             testi = list()
             for param in parameters:
-                # Here as MindSpore ckpt has hyperparameters, we should skip them to make sure PCA calculation is correct
+                # Here as MindSpore ckpt has hyperparameters,
+                # we should skip them to make sure PCA calculation is correct
                 if ('weight' not in param.name and 'bias' not in param.name) or ('moment' in param.name):
                     continue
                 testi.append(param.data.asnumpy().copy())
@@ -775,7 +776,7 @@ class SummaryLandscape:
     def _check_unit(unit):
         """Check unit type and value."""
         check_value_type('unit', unit, str)
-        if "step" not in unit and "epoch" not in unit:
+        if unit not in ["step", "epoch"]:
             raise ValueError(f'Unit should be step or epoch, but got the: {unit}')
 
     @staticmethod
@@ -863,7 +864,7 @@ class SummaryLandscape:
                                  f'but got: {len(epochs)}. ')
             for epoch in epochs:
                 if str(epoch) not in model_params_file_map.keys():
-                    raise ValueError(f'The model_params_file_map does not exist {epoch}th epoch.')
+                    raise ValueError(f'The model_params_file_map does not exist {epoch}th checkpoint in intervals.')
 
         check_value_type('step_per_epoch', step_per_epoch, int)
         self._check_landscape_size(landscape_size)
@@ -907,6 +908,11 @@ class _PCA:
         else:
             u, s, _ = self._fit_few(x)
 
+        for i, _ in enumerate(s):
+            # To prevent s from being equal to 0, a small fixed noise is added.
+            # Adjust 1e-19 was found a good compromise for s.
+            if s[i] == 0:
+                s[i] = 1e-19
         u = u[:, :self._n_comps]
         u *= s[:self._n_comps]
 

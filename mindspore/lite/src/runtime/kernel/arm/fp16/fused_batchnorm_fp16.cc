@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/arm/fp16/fused_batchnorm_fp16.h"
 #include "nnacl/fp16/batchnorm_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
+#include "nnacl/fp16/scale_fp16.h"
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -35,12 +36,41 @@ constexpr static int kOutOffsetIdx = 2;
 constexpr static int kOutCurrentMeanIdx = 3;
 constexpr static int kOutCurrentVarIdx = 4;
 
+// new scale: -scale / sqrt(variance + eps)
+// new bias: -scale * mean / sqrt(variance + eps) + bias
+int FusedBatchnormFp16CPUKernel::Batchnorm2Scale(const void *scale_data, const void *bias_data, const void *mean_data,
+                                                 const void *var_data, float eps, int kernel_num) {
+  auto ret = InitScaleParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init scale parameter when converting fused_batchnorm to scale.";
+    return RET_ERROR;
+  }
+
+  scale_ = malloc(in_tensors_.at(SECOND_INPUT)->Size());
+  CHECK_NULL_RETURN(scale_);
+  auto fp16_scale = reinterpret_cast<float16_t *>(scale_);
+  for (int i = 0; i < kernel_num; i++) {
+    fp16_scale[i] = (reinterpret_cast<const float16_t *>(scale_data))[i] /
+                    sqrtf((reinterpret_cast<const float16_t *>(var_data))[i] + eps);
+  }
+
+  offset_ = malloc(in_tensors_.at(THIRD_INPUT)->Size());
+  CHECK_NULL_RETURN(offset_);
+  auto fp16_offset = reinterpret_cast<float16_t *>(offset_);
+  for (int i = 0; i < kernel_num; i++) {
+    fp16_offset[i] = (reinterpret_cast<const float16_t *>(bias_data))[i] -
+                     (reinterpret_cast<const float16_t *>(mean_data))[i] * fp16_scale[i];
+  }
+  is_scale_ = true;
+  return RET_OK;
+}
+
 void FusedBatchnormFp16CPUKernel::CalcMeanVar(float16_t *in, float16_t *scale, float16_t *offset, float16_t *save_mean,
                                               float16_t *save_variance) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   MS_ASSERT(param != nullptr);
-  float16_t *current_mean = static_cast<float16_t *>(mean_);
-  float16_t *current_var = static_cast<float16_t *>(variance_);
+  float16_t *current_mean = reinterpret_cast<float16_t *>(mean_);
+  float16_t *current_var = reinterpret_cast<float16_t *>(variance_);
 
   std::fill(current_mean, current_mean + in_tensors_.at(kInCurrentMeanIdx)->ElementsNum(), 0.f);
   std::fill(current_var, current_var + in_tensors_.at(kInCurrentVarIdx)->ElementsNum(), 0.f);
@@ -67,24 +97,33 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
   CHECK_NULL_RETURN(in_tensors_.at(0)->data());
   CHECK_NULL_RETURN(out_tensors_.at(0)->data());
   if (IsTrain() && IsTrainable() && in_tensors_.size() >= kMaxInIdx) {
-    CalcMeanVar(static_cast<float16_t *>(in_tensors_.at(0)->data()),
-                static_cast<float16_t *>(in_tensors_.at(kInScaleIdx)->data()),
-                static_cast<float16_t *>(in_tensors_.at(kInOffsetIdx)->data()),
-                static_cast<float16_t *>(in_tensors_.at(kInCurrentMeanIdx)->data()),
-                static_cast<float16_t *>(in_tensors_.at(kInCurrentVarIdx)->data()));
+    CalcMeanVar(reinterpret_cast<float16_t *>(in_tensors_.at(0)->data()),
+                reinterpret_cast<float16_t *>(in_tensors_.at(kInScaleIdx)->data()),
+                reinterpret_cast<float16_t *>(in_tensors_.at(kInOffsetIdx)->data()),
+                reinterpret_cast<float16_t *>(in_tensors_.at(kInCurrentMeanIdx)->data()),
+                reinterpret_cast<float16_t *>(in_tensors_.at(kInCurrentVarIdx)->data()));
   }
-  FusedBatchNormFp16(in_tensors_.at(0)->data(), scale_, offset_, mean_, variance_, param, task_id,
-                     out_tensors_.at(0)->data());
+
+  if (is_scale_) {
+    DoScaleFp16(reinterpret_cast<float16_t *>(in_tensors_.at(0)->data()),
+                reinterpret_cast<float16_t *>(out_tensors_.at(0)->data()), reinterpret_cast<float16_t *>(scale_),
+                reinterpret_cast<float16_t *>(offset_), task_id, scale_param_);
+  } else {
+    FusedBatchNormFp16(reinterpret_cast<float16_t *>(in_tensors_.at(0)->data()), reinterpret_cast<float16_t *>(scale_),
+                       reinterpret_cast<float16_t *>(offset_), reinterpret_cast<float16_t *>(mean_),
+                       reinterpret_cast<float16_t *>(variance_), param, task_id,
+                       reinterpret_cast<float16_t *>(out_tensors_.at(0)->data()));
+  }
   return RET_OK;
 }
 
 int FusedBatchnormFp16CPUKernel::Eval() {
   InnerKernel::Eval();
   if (trained_) {
-    float16_t *save_mean = static_cast<float16_t *>(in_tensors_.at(kInCurrentMeanIdx)->data());
-    float16_t *save_var = static_cast<float16_t *>(in_tensors_.at(kInCurrentVarIdx)->data());
-    float16_t *scale = static_cast<float16_t *>(in_tensors_.at(kInScaleIdx)->data());
-    float16_t *bias = static_cast<float16_t *>(in_tensors_.at(kInOffsetIdx)->data());
+    float16_t *save_mean = reinterpret_cast<float16_t *>(in_tensors_.at(kInCurrentMeanIdx)->data());
+    float16_t *save_var = reinterpret_cast<float16_t *>(in_tensors_.at(kInCurrentVarIdx)->data());
+    float16_t *scale = reinterpret_cast<float16_t *>(in_tensors_.at(kInScaleIdx)->data());
+    float16_t *bias = reinterpret_cast<float16_t *>(in_tensors_.at(kInOffsetIdx)->data());
     CHECK_NULL_RETURN(save_mean);
     CHECK_NULL_RETURN(save_var);
     CHECK_NULL_RETURN(scale);
