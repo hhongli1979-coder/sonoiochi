@@ -16,6 +16,12 @@
 
    获取给定采样器的子采样器。 
 
+    **样例：**
+
+    >>> sampler = ds.SequentialSampler(start_index=0, num_samples=3)
+    >>> sampler.add_child(ds.RandomSampler(num_samples=2))
+    >>> child_sampler = sampler.get_child()
+
 .. py:method:: get_num_samples()
 
     所有采样器都可以包含 `num_samples` 数值（也可以将其设置为None）。子采样器可以存在，也可以为None。如果存在子采样器，则子采样器计数可以是数值或None。这些条件会影响最终的采样结果。
@@ -58,3 +64,9 @@
     **返回：**
 
     int，样本数，可为None。
+
+    **样例：**
+
+    >>> sampler = ds.SequentialSampler(start_index=0, num_samples=3)
+    >>> num_samplers = sampler.get_num_samples()
+
