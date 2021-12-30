@@ -323,6 +323,61 @@ std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
   MS_LOG(INFO) << "new input tensor size:" << new_input_tensors.size();
   return new_input_tensors;
 }
+
+std::vector<tensor::TensorPtr> GetTensorWithoutValueNode(const OpRunInfo &op_run_info) {
+  const auto &input_tensors = op_run_info.input_tensors;
+  const auto &tensor_masks = op_run_info.tensor_mask;
+  std::vector<tensor::TensorPtr> input_tensors_without_value_node;
+  if (input_tensors.size() != tensor_masks.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensor_masks.size();
+  }
+
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    // Skip value node tensor.
+    if (tensor_masks[i] != kValueNodeTensorMask) {
+      input_tensors_without_value_node.emplace_back(input_tensors[i]);
+    }
+  }
+  return input_tensors_without_value_node;
+}
+
+bool NeedDisableLazyBuildForRefNode(const KernelGraphPtr &graph, const OpRunInfo &op_run_info) {
+  auto ref_map = graph->GetRefMap();
+  if (ref_map.empty()) {
+    return false;
+  }
+
+  auto input_nodes = graph->input_nodes();
+  std::map<AnfNodePtr, size_t> node_to_index;
+  for (size_t i = 0; i < input_nodes.size(); ++i) {
+    node_to_index.emplace(input_nodes[i], i);
+  }
+  for (const auto &ref_pair : ref_map) {
+    auto input_pair = ref_pair.second;
+    auto input_node = input_pair.first;
+    auto iter = node_to_index.find(input_node);
+    if (iter == node_to_index.end()) {
+      MS_EXCEPTION_IF_NULL(input_node);
+      MS_LOG(WARNING) << "Ref node input:" << input_node->DebugString() << " not in graph";
+      return true;
+    }
+    auto input_node_index = iter->second;
+
+    auto real_input_tensors = GetTensorWithoutValueNode(op_run_info);
+    if (input_node_index >= real_input_tensors.size()) {
+      MS_LOG(EXCEPTION) << "input_node_index:" << input_node_index
+                        << " out of range, real_input_tensors size:" << real_input_tensors.size();
+    }
+    // Find ref input tensor.
+    const auto &real_input_tensor = real_input_tensors[input_node_index];
+    if (real_input_tensor->device_address() == nullptr ||
+        real_input_tensor->device_address()->GetMutablePtr() == nullptr) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
@@ -1195,21 +1250,9 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
                                      const OpRunInfo &op_run_info, const GraphCompilerInfo *graph_compiler_info,
                                      DeviceContext *device_context) {
   // Erase value node tensor.
-  std::vector<tensor::TensorPtr> tensors_without_value_node;
-  const auto &input_tensors = op_run_info.input_tensors;
-  const auto &tensors_mask = op_run_info.tensor_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask.at(index) != kValueNodeTensorMask) {
-      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
-    }
-  }
-
+  std::vector<tensor::TensorPtr> tensors_without_value_node = GetTensorWithoutValueNode(op_run_info);
   std::vector<tensor::TensorPtr> new_input_tensors =
-    GetRealValueNodeTensorFromGraph(graph, input_tensors.size(), tensors_without_value_node);
+    GetRealValueNodeTensorFromGraph(graph, op_run_info.input_tensors.size(), tensors_without_value_node);
 
   for (auto &tensor : tensors_without_value_node) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -1222,7 +1265,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_compiler_info->name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().Run(actor_set, {}, {tensors_without_value_node},
-                                             new_input_tensors.empty() ? input_tensors : new_input_tensors,
+                                             new_input_tensors.empty() ? op_run_info.input_tensors : new_input_tensors,
                                              runtime::GraphExecutionStrategy::kStep);
 
   // Release the kernel resource.
@@ -1241,7 +1284,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    graph_compiler_->UpdateForwardOpOutputRefCount(input_tensors, &forward_op_output_tensor_id_);
+    graph_compiler_->UpdateForwardOpOutputRefCount(op_run_info.input_tensors, &forward_op_output_tensor_id_);
   }
 }
 
@@ -1347,8 +1390,10 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
   // 1. Execute Dynamic shape operator. The output shape depends on the calculation result of the operator.
   // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
   // 3. Not in nn.Cell construct.
+  // 4. RefNode without input tensor address.
   bool lazy_build_disabled = graph_compiler_info->need_erase_ ||
-                             (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build;
+                             (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build ||
+                             NeedDisableLazyBuildForRefNode(graph, *op_run_info);
   if (lazy_build_disabled) {
     if (!op_lazy_builder.QueueEmpty()) {
       op_lazy_builder.ExecuteRemainingTasks();
