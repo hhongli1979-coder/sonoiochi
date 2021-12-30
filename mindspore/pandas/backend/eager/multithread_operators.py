@@ -5,7 +5,7 @@ import pandas
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask
+from .partition_operators import to_pandas, to_numpy, mask, indexing_mask
 
 from multiprocessing import Process, Array
 from ctypes import c_bool

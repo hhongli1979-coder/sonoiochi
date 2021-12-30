@@ -9,7 +9,7 @@ from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
 
 class DataFrame(object):
-    def __init__(self, backend_frame, index=None, columns=None):
+    def __init__(self, backend_frame=None, index=None, columns=None):
         if isinstance(backend_frame, BaseFrame):
             self.backend_frame = backend_frame
         else:
@@ -26,6 +26,10 @@ class DataFrame(object):
     @property
     def shape(self):
         return len(self.index), len(self.columns)
+
+    @property
+    def empty(self):
+        return len(self.index) > 0 and len(self.columns) > 0
 
     def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         if axis is None:
@@ -510,6 +514,8 @@ class DataFrame(object):
         return self.iloc[:n]
 
     def tail(self, n=5):
+        if n == 0:
+            return self.iloc[len(self.index):]
         return self.iloc[-n:]
 
     def reindex(

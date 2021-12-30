@@ -1,5 +1,5 @@
 import numpy as np
-from pandas.api.types import is_list_like, is_bool, is_scalar
+from pandas.api.types import is_list_like, is_bool, is_scalar, is_integer
 
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 
@@ -10,6 +10,7 @@ class _BaseIndex:
     """
 
     def __init__(self, obj):
+        self._df = obj
         self._backend_frame = obj.backend_frame
 
     def get_index_results(self, row_ids, col_ids):
@@ -17,16 +18,16 @@ class _BaseIndex:
         Get the indexing results.
 
         Args:
-            row_ids (np.array): The array of row ids.
-            col_ids (np.array): The array of column ids.
+            row_ids (np.ndarray): The array of row ids.
+            col_ids (np.ndarray): The array of column ids.
 
         Returns:
             EagerFrame, the dataframe results.
         """
-        result = qc.indexing(self, row_ids, col_ids)
+        result = qc.view(self, row_ids, col_ids)
         return result
 
-    def _get_row_and_column_index(self, key):
+    def _get_row_and_column_loc(self, key):
         """
         Parse the key to get the row and column index separately.
 
@@ -34,21 +35,25 @@ class _BaseIndex:
             key (Union[scalar, tuple, callable]): The index key for the dataframe.
 
         Returns:
-            Tuple, the row and column index.
+            Tuple, the row and column locator.
         """
-        row_index, col_index = None, None
+        row_loc, col_loc = slice(None), slice(None)
 
         if isinstance(key, tuple):
             if len(key) > 2:
-                raise IndexError('The index key contains two many values.')
+                raise IndexError(f'Too many indexers, expected 1 or 2, got {len(key)}.')
 
-            row_index = key[0]
+            row_loc = key[0]
             if len(key) == 2:
-                col_index = key[1]
+                col_loc = key[1]
         else:
-            row_index = key
+            row_loc = key
 
-        return row_index, col_index
+        if callable(row_loc):
+            row_loc = row_loc(self._df)
+        if callable(col_loc):
+            col_loc = col_loc(self._df)
+        return row_loc, col_loc
 
     def _is_boolean_array(self, x):
         """
@@ -62,11 +67,42 @@ class _BaseIndex:
         """
         return is_list_like(x) and all(map(is_bool, x))
 
+    def _is_integer_slice(self, x):
+        """Check if x is an integer slice
+
+        Args:
+            x (object): The object to check
+
+        Returns:
+            boolean: True if x is a slice object of int, else False
+        """
+        if not isinstance(x, slice):
+            return False
+        for val in [x.start, x.stop, x.step]:
+            if not (is_integer(val) or val is None):
+                return False
+        return True
+
+    def _is_integer_array(self, x):
+        """Check if x is an array-like object with all elements are integer
+
+        Args:
+            x (object): The object to check
+
+        Returns:
+            boolean: True if x is an array-like object with all elements are integer, otherwise False
+        """
+        if not is_list_like(x):
+            return False
+        if not all([is_integer(i) for i in x]):
+            return False
+        return True
+
     def _get_qc_axis(self, axis):
         if axis == 0:
-            return self._backend_frame.index_from_partitions()
+            return self._df.index
         elif axis == 1:
-            return self._backend_frame.columns_from_partitions()
+            return self._df.columns
         else:
             raise ValueError("The axis should be 0 or 1.")
 
@@ -92,62 +128,54 @@ class _Loc(_BaseIndex):
         Returns:
             EagerFrame, the dataframe results.
         """
-        row_index, col_index = self._get_row_and_column_index(key)
-        if callable(row_index):
-            row_index = row_index(self._backend_frame)
-        if callable(col_index):
-            col_index = col_index(self._backend_frame)
-
-        row_ids, col_ids = self._get_row_and_column_ids(row_index, col_index)
+        row_loc, col_loc = self._get_row_and_column_loc(key)
+        row_ids, col_ids = self._get_row_and_column_ids(row_loc, col_loc)
         result = self.get_index_results(row_ids, col_ids)
 
         return result
 
-    def _get_row_and_column_ids(self, row_index, col_index):
+    def _get_row_and_column_ids(self, row_loc, col_loc):
         """
         Convert the row/column index to a list of row/column numeric ids.
         Args:
-            row_index: The row index.
-            col_index: The column index.
+            row_loc: The row locator.
+            col_loc: The column locator.
 
         Returns:
             Tuple, the row and column indexing ids.
         """
-        row_ids = self._get_ids_from_index(axis=0, index=row_index)
-        col_ids = self._get_ids_from_index(axis=1, index=col_index)
+        row_ids = self._get_ids_from_loc(axis=0, loc=row_loc)
+        col_ids = self._get_ids_from_loc(axis=1, loc=col_loc)
 
         return row_ids, col_ids
 
-    def _get_ids_from_index(self, axis, index):
+    def _get_ids_from_loc(self, axis, loc):
         """
         Get the indexing ids from the loc index.
 
         Args:
             axis (int): The index axis.
-            index (Union[scalar, list, slice]): The index value.
+            loc (scalar, list, slice, array): The index value.
 
         Returns:
-            Np.array, the loc indexing ids.
+            np.ndarray, the loc indexing ids.
         """
         axis = self._get_qc_axis(axis)
-
-        if self._is_boolean_array(index):
-            # If the index is boolean array, Get all the ids with True labels
-            ids = [x for x, val in enumerate(index) if val]
-        elif isinstance(index, slice):
+        if is_scalar(loc):
+            loc = [loc]
+        if self._is_boolean_array(loc):
+            ids = np.flatnonzero(loc)
+        elif isinstance(loc, slice):
             # If the index is a slice, get all the index ids for the slice
-            ids = axis.slice_indexer(
-                index.start, index.stop, index.step
+            indexer = axis.slice_indexer(
+                loc.start, loc.stop, loc.step
             )
-            ids = list(range(ids.stop))[ids]
-        elif index is None:
-            return index
+            ids = np.arange(max(indexer.start, indexer.stop))[indexer]
         else:
-            # If the index is scalar or array of labels, get corresponding index ids
-            if is_scalar(index):
-                index = np.array([index], dtype=axis.dtype)
-            index = np.array(index, dtype=axis.dtype)
-            ids = list(axis.get_indexer_for(index))
+            ids = axis.get_indexer_for(loc)
+            for i in range(len(ids)):
+                if ids[i] == -1:
+                    raise KeyError(f"label {loc[i]} not found in index")
 
         return ids
 
@@ -173,59 +201,50 @@ class _ILoc(_BaseIndex):
         Returns:
             EagerFrame, the dataframe results.
         """
-        row_index, col_index = self._get_row_and_column_index(key)
-        if callable(row_index):
-            row_index = row_index(self._backend_frame)
-        if callable(col_index):
-            col_index = col_index(self._backend_frame)
-
-        row_ids, col_ids = self._get_row_and_column_ids(row_index, col_index)
+        row_loc, col_loc = self._get_row_and_column_loc(key)
+        row_ids, col_ids = self._get_row_and_column_ids(row_loc, col_loc)
         result = self.get_index_results(row_ids, col_ids)
 
         return result
 
-    def _get_row_and_column_ids(self, row_index, col_index):
+    def _get_row_and_column_ids(self, row_loc, col_loc):
         """
         Convert the row/column index to a list of row/column numeric ids.
 
         Args:
-            row_index (Union[int, list, slice]): The row index.
-            col_index (Union[int, list, slice]): The column index.
+            row_loc (Union[int, list, slice]): The row index.
+            col_loc (Union[int, list, slice]): The column index.
 
         Returns:
             Tuple, the iloc row and column indexing ids.
         """
-        row_ids = self._get_ids_from_index(axis=0, index=row_index)
-        col_ids = self._get_ids_from_index(axis=1, index=col_index)
+        row_ids = self._get_ids_from_index(axis=0, loc=row_loc)
+        col_ids = self._get_ids_from_index(axis=1, loc=col_loc)
 
         return row_ids, col_ids
 
-    def _get_ids_from_index(self, axis, index):
+    def _get_ids_from_index(self, axis, loc):
         """
         Get the indexing ids from the iloc index.
 
         Args:
             axis (int): The index axis.
-            index (Union[int, list, slice]): The index value.
+            loc (int, List, slice, array): The index value.
 
         Returns:
-            Np.array, the iloc index ids.
+            np.ndarray, the iloc index ids.
         """
-        axis_index = self._get_qc_axis(axis)
-        axis_len = len(axis_index)
-
-        if self._is_boolean_array(index):
-            # If the index is boolean array, Get all the ids with True labels
-            ids = [x for x, val in enumerate(index) if val]
-        elif isinstance(index, slice):
+        axis_len = len(self._get_qc_axis(axis))
+        if is_integer(loc):
+            loc = [loc]
+        if self._is_boolean_array(loc):
+            ids = np.flatnonzero(loc)
+        elif self._is_integer_slice(loc):
             # If the index is a slice, get all the index ids for the slice
-            ids = list(range(axis_len))[index]
-        elif index is None:
-            return index
+            ids = np.arange(axis_len)[loc]
+        elif self._is_integer_array(loc):
+            # If the index is scalar or array of integers, convert to ndarray
+            ids = np.array(loc)
         else:
-            # If the index is scalar or array of integers, return the integer list
-            if is_scalar(index):
-                index = np.array([index], dtype=axis_index.dtype)
-            ids = list(index)
-
+            raise TypeError("Cannot index by location index with a non-integer key")
         return ids
