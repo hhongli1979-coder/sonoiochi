@@ -75,11 +75,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
 
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      constexpr int last = 14;
-      constexpr int ZERO = 0;
-      constexpr int middle = 3;
-      node_so_ = std::string(kLibCpuKernelSoName, ZERO, last) + "_" + node_name_ +
-                 std::string(kLibCpuKernelSoName, last, middle);
+      node_so_ = kLibCpuKernelSoName;
       node_name_ = kCpuRunApi;
     } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
       node_so_ = kLibAicpuKernelSoName;
@@ -185,11 +181,7 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
   stream_id_ = stream_id;
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
-      constexpr int last = 14;
-      constexpr int ZERO = 0;
-      constexpr int middle = 3;
-      node_so_ = std::string(kLibCpuKernelSoName, ZERO, last) + "_" + node_name_ +
-                 std::string(kLibCpuKernelSoName, last, middle);
+      node_so_ = kLibCpuKernelSoName;
       node_name_ = kCpuRunApi;
     } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
       node_so_ = kLibAicpuKernelSoName;
