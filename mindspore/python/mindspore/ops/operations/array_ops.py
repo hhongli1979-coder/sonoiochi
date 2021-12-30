@@ -5181,7 +5181,7 @@ class SpaceToBatch(PrimitiveWithInfer):
         return out_shape
 
 
-class BatchToSpace(PrimitiveWithInfer):
+class BatchToSpace(Primitive):
     r"""
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
@@ -5248,26 +5248,6 @@ class BatchToSpace(PrimitiveWithInfer):
             validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
         self.crops = crops
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('input_x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape):
-        validator.check('rank of input_x', len(x_shape), '', 4)
-        out_shape = copy.deepcopy(x_shape)
-        for i in range(2):
-            x_block_prod = out_shape[i + 2] * self.block_size
-            crops_sum = self.crops[i][0] + self.crops[i][1]
-            validator.check("x block shape prod", x_block_prod, 'crops sum', crops_sum, Rel.GT, self.name)
-            out_shape[i + 2] = x_block_prod - crops_sum
-        block_size_prod = self.block_size * self.block_size
-        if out_shape[0] % block_size_prod != 0:
-            raise ValueError(f"For '{self.name}', the shape of output with index 0 must be divided exactly "
-                             f"by block_size_prod, but got the shape of output: {out_shape} and "
-                             f"block_size_prod: {block_size_prod}.")
-        out_shape[0] = out_shape[0] // block_size_prod
-        return out_shape
 
 
 class SpaceToBatchND(PrimitiveWithInfer):

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,18 +21,53 @@
 
 namespace mindspore {
 namespace ops {
-void BatchToSpace::Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &crops) {
+namespace {
+abstract::ShapePtr BatchToSpaceInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto block_size = GetValue<int64_t>(primitive->GetAttr(kBlockSize));
+  auto crops = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kCrops));
+  const int64_t x_rank = 4;
+  (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
+  auto out_shape = x_shape;
+  for (size_t i = 0; i < 2; ++i) {
+    auto x_block_prod = out_shape[i + 2] * block_size;
+    auto crops_sum = crops[i][0] + crops[i][1];
+    CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, "crops sum", crops_sum, prim_name);
+    out_shape[i + 2] = x_block_prod - crops_sum;
+  }
+  auto block_size_prod = block_size * block_size;
+  if ((out_shape[0] % block_size_prod) !=0 ) {
+    MS_EXCEPTION(ValueError) << "For "<< prim_name <<", the shape of output with index 0 must be divided exactly "
+                             << "by block_size_prod, but got the shape of output: " << out_shape
+                             << " and block_size_prod: " << block_size_prod << ".";
+
+  }
+  out_shape[0] /= block_size_prod;
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr BatchToSpaceInferType(const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
+  return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(),
+                                                    common_valid_types, prim_name);
+}
+}  // namespace
+
+void BatchToSpace::Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &crops) {
   this->set_block_size(block_size);
   this->set_crops(crops);
 }
 
-void BatchToSpace::set_block_size(const std::vector<int64_t> &block_size) {
+void BatchToSpace::set_block_size(const int64_t &block_size) {
   (void)this->AddAttr(kBlockSize, MakeValue(block_size));
 }
 
-std::vector<int64_t> BatchToSpace::get_block_size() const {
+int64_t BatchToSpace::get_block_size() const {
   auto value_ptr = this->GetAttr(kBlockSize);
-  return GetValue<std::vector<int64_t>>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
 void BatchToSpace::set_crops(const std::vector<std::vector<int64_t>> &crops) {
@@ -48,39 +83,15 @@ AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const Pri
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim_name);
+  const int64_t kInputNum = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kInputNum, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), common_valid_types,
-                                                   prim_name);
-
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto block_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockSize));
-  auto crops = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kCrops));
-  auto out_shape = x_shape;
-  const int64_t attr_size = 4;
-  const int64_t x_rank = 4;
-  (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("block_size size", SizeToLong(block_size.size()), kEqual, attr_size,
-                                           prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("crops size", SizeToLong(crops.size()), kEqual, attr_size, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("crops[0] size", SizeToLong(crops[0].size()), kEqual, attr_size, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("crops[1] size", SizeToLong(crops[1].size()), kEqual, attr_size, prim_name);
-  for (size_t i = 0; i < 2; ++i) {
-    auto x_block_prod = out_shape[i + 2] * block_size[i];
-    auto crops_sum = crops[i][0] + crops[i][1];
-    CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, "crops sum", attr_size, prim_name);
-    out_shape[i + 2] = x_block_prod - crops_sum;
-  }
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[0] % (block_size[0]*block_size[1])",
-                                           out_shape[0] % (block_size[0] * block_size[1]), kEqual, 0, prim_name);
-  out_shape[0] /= block_size[0] * block_size[1];
-
-  auto ret = input_args[0]->Broaden();
-  ret->set_shape(std::make_shared<abstract::Shape>(out_shape));
-  return ret;
+  auto infer_type = BatchToSpaceInferType(primitive, input_args);
+  auto infer_shape = BatchToSpaceInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_C(kNameBatchToSpace, BatchToSpace);
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchToSpace, prim::kPrimBatchToSpace, BatchToSpaceInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
