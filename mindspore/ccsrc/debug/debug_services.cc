@@ -699,7 +699,8 @@ void DebugServices::ProcessConvertToHostFormat(const std::vector<std::string> &f
       MS_LOG(ERROR) << "stat error, ret is: " << ret;
       (void)closedir(d_handle);
       return;
-    } else if (S_ISREG(st.st_mode)) {
+    }
+    if (S_ISREG(st.st_mode)) {
       std::string candidate = dir->d_name;
       for (const std::string &file_to_find : files_after_convert_in_dir) {
         std::string file_n = file_to_find;
@@ -799,7 +800,8 @@ void DebugServices::ProcessConvertList(const std::string &prefix_dump_file_name,
       MS_LOG(ERROR) << "stat error, ret is: " << ret;
       (void)closedir(d);
       return;
-    } else if (!(S_ISREG(st.st_mode))) {
+    }
+    if (!(S_ISREG(st.st_mode))) {
       continue;
     }
     std::string file_name = dir->d_name;
@@ -1027,7 +1029,8 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d);
         return;
-      } else if (S_ISREG(st.st_mode)) {
+      }
+      if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         std::string stripped_file_name = GetStrippedFilename(file_name);
         if (stripped_file_name.empty()) {
@@ -1185,7 +1188,8 @@ void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::stri
         MS_LOG(ERROR) << "stat error, ret is: " << ret;
         (void)closedir(d);
         return;
-      } else if (S_ISREG(st.st_mode)) {
+      }
+      if (S_ISREG(st.st_mode)) {
         std::string file_name = dir->d_name;
         for (auto &node : proto_to_dump) {
           std::string dump_name = std::get<1>(node);
@@ -1383,7 +1387,12 @@ bool DebugServices::CheckOpOverflow(std::string node_name_to_find, unsigned int 
         struct stat st;
         std::string name = abspath + std::string("/") + std::string(dir->d_name);
         int ret = stat(name.c_str(), &st);
-        if (ret == 0 && S_ISREG(st.st_mode)) {
+        if (ret != 0) {
+          MS_LOG(ERROR) << "stat error, ret is: " << ret;
+          (void)closedir(d);
+          return false;
+        }
+        if (S_ISREG(st.st_mode)) {
           // form fully qualified  filename
           std::string file_path = overflow_bin_path;
           std::string file_name = dir->d_name;
