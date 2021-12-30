@@ -139,11 +139,7 @@ class ReshapeM : public Node {
 
 class AddM : public Node {
  public:
-  AddM() {
-    expr()->SetSize(2);
-    set_primitive(schema::PrimitiveType_AddFusion);
-    set_name(UniqueName("Add"));
-  }
+  AddM();
 };
 
 

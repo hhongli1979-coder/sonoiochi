@@ -65,6 +65,7 @@ InvertedResidual::InvertedResidual(int inp, int oup, int stride, float expand_ra
   residual_->Add(conv_relu);
   residual_->Add(NN::Conv2D(cfg));
   residual_->Add(NN::BatchNorm2D(oup));
+  residual_->Add(NN::ReLU6());
   REG(residual_);
 }
 

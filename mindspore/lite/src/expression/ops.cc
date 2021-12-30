@@ -25,9 +25,21 @@
 #include "nnacl/reduce_parameter.h"
 #include "nnacl/batchnorm_parameter.h"
 #include "nnacl/fp32/activation_fp32.h"
-
+#include "nnacl/arithmetic.h"
 namespace mindspore {
 namespace lite {
+
+AddM::AddM() {
+  auto op_param = malloc(sizeof(ArithmeticParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate ActivationParameter";
+    return;
+  }
+  SetOpParam(op_param);
+  expr()->SetSize(2);
+  set_primitive(schema::PrimitiveType_AddFusion);
+  set_name(UniqueName("Add"));
+}
 
 ActM::ActM(schema::ActivationType type) {
   auto op_param = malloc(sizeof(ActivationParameter));
