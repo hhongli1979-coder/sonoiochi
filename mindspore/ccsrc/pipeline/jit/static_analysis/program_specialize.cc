@@ -29,6 +29,7 @@
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace abstract {
@@ -326,7 +327,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       AbstractBasePtr ival = GetEvaluatedValue(iconf);
       // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
       // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
-      AnfNodePtr replace_node = BuildPossibleValueNode(iconf->node(), ival, attrs);
+      AnfNodePtr replace_node = BuildPossibleValueNode(iconf->node(), ival, attrs, c_old);
       if (replace_node == nullptr) {
         replace_node = BuildReplacedNode(iconf);
         replace_node->set_abstract(ival);
@@ -834,7 +835,7 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
 }
 
 AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
-                                                        const AttrValueMapPtr &attrs) {
+                                                        const AttrValueMapPtr &attrs, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(ival);
 
@@ -865,6 +866,8 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     MS_EXCEPTION_IF_NULL(value);
     if (!value->isa<FuncGraph>() || value->cast<FuncGraphPtr>()->parent() == nullptr ||
         (IsValueNode<FuncGraph>(origin_node) && IsVisible(func_graph_, value->cast<FuncGraphPtr>()->parent()))) {
+      return BuildValueNode(value, ival);
+    } else if (IsPrimitiveCNode(node, prim::kPrimJ) && origin_node->isa<Parameter>()) {
       return BuildValueNode(value, ival);
     } else {
       return nullptr;
