@@ -3,7 +3,7 @@ mindspore.ops.Elu
 
 .. py:class:: mindspore.ops.Elu(alpha=1.0)
 
-    指数线性单元激活函数（Exponential Linear Unit activation function）。
+    指数线性单元激活函数（Exponential Linear Uint activation function）。
 
     对输入的每个元素计算ELU。该激活函数定义如下：
 
@@ -23,7 +23,7 @@ mindspore.ops.Elu
 
     **输入：**
 
-    **x** (Tensor) - 用于计算Elu的任意维度的Tensor，数据类型为float16或float32。
+    **input_x** (Tensor) - 用于计算Elu的任意维度的Tensor，数据类型为float16或float32。
 
     **输出：**
 
