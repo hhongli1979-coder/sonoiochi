@@ -20,7 +20,7 @@ from enum import Enum
 class StructType(Enum):
     """Define cpp struct type, value is python struct type."""
     CHAR = 'c'
-    UCHAR = 'B'
+    UINT8 = 'B'
     UINT16 = 'H'
     UINT32 = 'I'
     UINT64 = 'Q'
@@ -49,7 +49,7 @@ class StructType(Enum):
         """Given a Cpp type list or a StructType value, and return a python struct format size."""
         size_map = dict(
             CHAR=1,
-            UCHAR=1,
+            UINT8=1,
             UINT16=2,
             UINT32=4,
             UINT64=8

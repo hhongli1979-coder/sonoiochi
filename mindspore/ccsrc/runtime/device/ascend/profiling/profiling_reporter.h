@@ -24,7 +24,7 @@
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "runtime/device/ascend/profiling/prof_common.h"
+#include "toolchain/prof_common.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "toolchain/prof_reporter.h"
 
@@ -34,6 +34,24 @@ namespace ascend {
 using std::pair;
 using std::string;
 using std::vector;
+
+// Note: In mindspore, the stream id and task id collected in the 'ProfilerTask::Distribute()' function are
+// different those in other places. Therefore, the step point in the ts_track file cannot be used. So we need to
+// use this struct to collect step points. However, the tag of the GE struct is uint8, which does not meet the
+// the requirements(2/3/4/10000/10001...).
+#define MSPROF_MS_STEP_DATA_RESERVE_BYTES 26
+struct MsprofMsProfStepData {
+  uint16_t magicNumber = MSPROF_DATA_HEAD_MAGIC_NUM;
+  uint16_t dataTag = MSPROF_GE_DATA_TAG_STEP;
+  uint32_t modelId;
+  uint32_t streamId;
+  uint32_t taskId;
+  uint64_t timeStamp;
+  uint64_t curIterNum;
+  uint32_t threadId;
+  uint16_t tag;  // Different with GE
+  uint8_t reserve[MSPROF_MS_STEP_DATA_RESERVE_BYTES];
+};
 
 class StepPointDesc {
  public:
