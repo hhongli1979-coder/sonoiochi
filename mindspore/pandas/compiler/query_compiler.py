@@ -92,6 +92,8 @@ class QueryCompiler:
 
     @classmethod
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
+        if not isinstance(min_count, int):
+            raise TypeError(f"min_count should be an integer")
         if min_count > 0:
             map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         else:

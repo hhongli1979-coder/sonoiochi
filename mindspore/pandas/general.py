@@ -59,21 +59,36 @@ def concat(
     elif not isinstance(objs, list):
         raise TypeError("input argument is not a list")
     else:
-        if axis is None:
+        for obj in objs:
+            if not isinstance(obj, (DataFrame)):
+                msg = (
+                    f"cannot concatenate object of type '{type(obj)}'; "
+                    "only Series and DataFrame objs are valid"
+                )
+                raise TypeError(msg)
+        if not isinstance(axis, int):
+            raise TypeError(f"axis has to be an integer, got {type(axis)}")
+        elif axis is None:
             axis = 0
         axis = pandas.DataFrame._get_axis_number(axis)
         if join is None:
             join = 'outer'
 
-        if ignore_index is None:
+        if not isinstance(ignore_index, bool):
+            raise TypeError(f"ignore_index has to be a boolean value, got {type(ignore_index)}")
+        elif ignore_index is None:
             ignore_index = False
 
         if verify_integrity is None:
             verify_integrity = False
 
-        if sort is None:
+        if not isinstance(sort, bool):
+            raise TypeError(f"sort has to be a boolean value, got {type(sort)}")
+        elif sort is None:
             sort = False
 
+        if not isinstance(copy, bool):
+            raise TypeError(f"copy has to be a boolean value, got {type(copy)}")
         if copy is None:
             copy = True
 
