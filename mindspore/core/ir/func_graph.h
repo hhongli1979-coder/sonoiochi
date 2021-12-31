@@ -28,6 +28,8 @@
 #include <functional>
 #include <utility>
 #include <unordered_map>
+#include "pybind11/stl.h"
+#include "pybind11/pybind11.h"
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -42,6 +44,8 @@
 #include "api/ir/func_graph.h"
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
+
+namespace py = pybind11;
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -368,6 +372,8 @@ class FuncGraph : public deprecated::api::FuncGraph, public FuncGraphBase, publi
   const mindspore::HashSet<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
   void set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes);
   void ClearUsedForwardNodes() { used_forward_nodes_.clear(); }
+  py::dict func_local_dict() { return func_local_dict_; }
+  void set_func_local_dict(const py::dict &func_local_dict) { func_local_dict_ = func_local_dict; }
 
  private:
   // Only used for func_graph manager to control resource free.
@@ -458,6 +464,7 @@ class FuncGraph : public deprecated::api::FuncGraph, public FuncGraphBase, publi
   // forward nodes used in grad graph will be added to output for holding output values.
   bool modify_output_ = false;
   mindspore::HashSet<AnfNodePtr> used_forward_nodes_;
+  py::dict func_local_dict_ = {};
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {
