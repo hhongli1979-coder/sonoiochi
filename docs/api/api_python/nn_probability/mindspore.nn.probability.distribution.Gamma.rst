@@ -1,7 +1,7 @@
 mindspore.nn.probability.distribution.Gamma
 ================================================
 
-.. py:class:: mindspore.nn.probability.distribution.Gamma(concentration=None, rate=None, seed=None, dtype=mindspore.float32, name='Gamma')
+.. py:class:: mindspore.nn.probability.distribution.Gamma(concentration=None, rate=None, seed=None, dtype=mstype.float32, name='Gamma')
 
     伽马分布（Gamma distribution）。
 
@@ -10,7 +10,7 @@ mindspore.nn.probability.distribution.Gamma
     - **concentration** (list, numpy.ndarray, Tensor) - 浓度，也被称为伽马分布的alpha。默认值：None。
     - **rate** (list, numpy.ndarray, Tensor) - 逆尺度参数，也被称为伽马分布的beta。默认值：None。
     - **seed** (int) - 采样时使用的种子。如果为None，则使用全局种子。默认值：None。
-    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mindspore.float32。
+    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mstype.float32。
     - **name** (str) - 分布的名称。默认值：'Gamma'。
 
     **支持平台：**
@@ -43,7 +43,7 @@ mindspore.nn.probability.distribution.Gamma
     >>> # 参数：
     >>> #     value (Tensor)：要评估的值。
     >>> #     concentration (Tensor)：分布的浓度。默认值：self._concentration。
-    >>> #     rate (Tensor)：分布的逆尺度。默认值：self._rate。
+    >>> #     rate (Tensor)：分布的逆尺度参数。默认值：self._rate。
     >>> # `prob`示例。
     >>> # 通过将'prob'替换为函数的名称，可以对其他概率函数进行类似的调用
     >>> ans = g1.prob(value)
@@ -60,7 +60,7 @@ mindspore.nn.probability.distribution.Gamma
     >>> # 函数`mean`、`sd`、`mode`、`var`和`entropy`具有相同的参数。
     >>> # 参数：
     >>> #     concentration (Tensor)：分布的浓度。默认值：self._concentration。
-    >>> #     rate (Tensor)：分布的逆尺度。默认值：self._rate。
+    >>> #     rate (Tensor)：分布的逆尺度参数。默认值：self._rate。
     >>># `mean`、`sd`、`mode`、`var`和`entropy`的示例相似。
     >>> ans = g1.mean()
     >>> print(ans.shape)
@@ -76,9 +76,9 @@ mindspore.nn.probability.distribution.Gamma
     >>> # 参数：
     >>> #     dist (str)：分布的类型。仅支持"Gamma"。
     >>> #     concentration_b (Tensor)：分布b的浓度。
-    >>> #     rate_b (Tensor)：分布b的逆尺度。
+    >>> #     rate_b (Tensor)：分布b的逆尺度参数。
     >>> #     concentration_a (Tensor)：分布a的浓度。默认值：self._concentration。
-    >>> #     rate_a (Tensor)：分布a的逆尺度。默认值：self._rate。
+    >>> #     rate_a (Tensor)：分布a的逆尺度参数。默认值：self._rate。
     >>> # `kl_loss`示例。`cross_entropy`也类似。
     >>> ans = g1.kl_loss('Gamma', concentration_b, rate_b)
     >>> print(ans.shape)
@@ -94,7 +94,7 @@ mindspore.nn.probability.distribution.Gamma
     >>> # 参数：
     >>> #     shape (tuple)：样本的shape。默认值：()
     >>> #     concentration (Tensor)：分布的浓度。默认值：self._concentration。
-    >>> #     rate (Tensor)：分布的逆尺度。默认值：self._rate。
+    >>> #     rate (Tensor)：分布的逆尺度参数。默认值：self._rate。
     >>> ans = g1.sample()
     >>> print(ans.shape)
     (1,)
@@ -111,7 +111,7 @@ mindspore.nn.probability.distribution.Gamma
     .. py:method:: concentration
         :property:
 
-        返回分布的浓度（也称为伽马分布的alpha）。
+        返回分布的浓度（也称为伽马分布的alpha），而且是转为dtype后的值。
         
     .. py:method:: rate
         :property:
