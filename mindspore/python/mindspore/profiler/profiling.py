@@ -287,6 +287,9 @@ class Profiler:
         """
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
+        if not self._has_started:
+            logger.error("The profiler is not started, no need to parse the profiler data.")
+            return
         if Profiler._has_analysed:
             msg = "Do not analyze twice in the profiler."
             raise RuntimeError(msg)
