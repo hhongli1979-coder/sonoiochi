@@ -43,6 +43,7 @@ constexpr uint32_t kDeviceNumOfServer = 8;
 constexpr uint32_t kDeviceNumThreshold = 1024;
 const char kDefaultGroup[] = "__default_group";
 constexpr auto kAttrStreamID = "stream_id";
+constexpr auto kAttrMicro = "micro";
 
 constexpr uint32_t kHcomSecondaryStreamNum = 3;
 constexpr uint32_t kMaxCommonNodeNumPerStream = 350;
@@ -271,6 +272,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     InsertStreamActive(graph_ptr);
     InsertEventForHcomParallel(graph_ptr);
     InsertEventForIndependentParallel(graph_ptr);
+    InsertEventForMicroBatchIndependent(graph_ptr);
     GetIndependentMaxTarget(graph_ptr);
     InsertCtrlForIndependentParallel(graph_ptr);
     AdjustAtomicAddrCleanOrder(graph_ptr);
@@ -2597,6 +2599,129 @@ void AscendStreamAssign::AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr
   }
   graph_ptr->set_execution_order(update_orders);
 }
+
+// void AddMicroBatchAttr(const NotNull<KernelGraphPtr> &graph_ptr) {
+//  MS_LOG(INFO) << "Start.";
+//  auto exec_order = graph_ptr->execution_order();
+//  // add micro attr for DropoutDoMask
+//  for (size_t i = 0; i < exec_order.size(); i++) {
+//    auto cur_node = exec_order[i];
+//    if (AnfAlgo::GetCNodeName(cur_node) != kDropoutDoMaskOpName) {
+//      continue;
+//    }
+//
+//    // find the first node that has attr of "micro" after DropoutDoMask in execution order.
+//    for (size_t j = i + 1; j < exec_order.size(); j++) {
+//      auto first_micro_node = exec_order[j];
+//      if (!first_micro_node->HasPrimalAttr(kAttrMicro)) {
+//        continue;
+//      }
+//
+//      auto micro_batch_value_ptr = first_micro_node->GetPrimalAttr(kAttrMicro);
+//      auto micro_batch = GetValue<size_t>(micro_batch_value_ptr);
+//      cur_node->AddPrimalAttr(kAttrMicro, MakeValue(micro_batch));
+//      MS_LOG(INFO) << "Add micro attr to DropoutDoMask: " << cur_node->fullname_with_scope()
+//                   << ", micro value: " << micro_batch << ", from node: " << first_micro_node->fullname_with_scope();
+//
+//      // add micro attr for DropoutGenMask
+//      for (auto input : cur_node->inputs()) {
+//        if (!utils::isa<CNodePtr>(input)) {
+//          continue;
+//        }
+//        auto cnode_input = input->cast<CNodePtr>();
+//        MS_EXCEPTION_IF_NULL(cnode_input);
+//        if (AnfAlgo::GetCNodeName(cnode_input) == kDropoutGenMaskOpName) {
+//          cnode_input->AddPrimalAttr(kAttrMicro, MakeValue(micro_batch));
+//          MS_LOG(INFO) << "Add micro attr to DropoutGenMask: " << cnode_input->fullname_with_scope()
+//                       << ", micro value: " << micro_batch << ", from node: " << cur_node->fullname_with_scope();
+//          break;
+//        }
+//      }
+//      break;
+//    }
+//  }
+//  MS_LOG(INFO) << "End.";
+//}
+
+CNodePtr FindGenMasK(const NotNull<KernelGraphPtr> &graph_ptr, size_t target_micro_batch) {
+  auto exec_order = graph_ptr->execution_order();
+  for (auto cnode : exec_order) {
+    if (AnfAlgo::GetCNodeName(cnode) != kDropoutGenMaskOpName || !cnode->HasPrimalAttr(kAttrMicro)) {
+      continue;
+    }
+    auto cur_micro_batch_value_ptr = cnode->GetPrimalAttr(kAttrMicro);
+    auto cur_micro_batch = GetValue<size_t>(cur_micro_batch_value_ptr);
+    if (cur_micro_batch == target_micro_batch) {
+      return cnode;
+    }
+  }
+  return nullptr;
+}
+void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr) {
+  std::map<CNodePtr, CNodePtr> node_send_map;
+  std::map<CNodePtr, CNodePtr> node_recv_map;
+  std::map<size_t, CNodePtr> micro_last_cnode_map;
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+
+  auto exec_order = graph_ptr->execution_order();
+  for (auto cnode : exec_order) {
+    if (AnfAlgo::GetCNodeName(cnode) != kDropoutDoMaskOpName) {
+      continue;
+    }
+    if (!cnode->HasPrimalAttr(kAttrMicro)) {
+      MS_LOG(WARNING) << "Node doesn't have the attr [micro], node: " << cnode->fullname_with_scope();
+      continue;
+    }
+    auto micro_ptr = cnode->GetPrimalAttr(kAttrMicro);
+    auto micro_value = GetValue<size_t>(micro_ptr);
+    micro_last_cnode_map[micro_value] = cnode;
+  }
+
+  for (auto micro_cnode_item : micro_last_cnode_map) {
+    auto cnode = micro_cnode_item.second;
+    auto micro_batch = micro_cnode_item.first;
+    MS_LOG(INFO) << "micro: " << micro_batch << ", last DropoutGenMask: " << cnode->fullname_with_scope();
+    auto next_gen_mask = FindGenMasK(graph_ptr, micro_batch + 1);
+    if (next_gen_mask == nullptr) {
+      MS_LOG(INFO) << "Node doesn't have the next DropoutGenMask, node: " << cnode->fullname_with_scope()
+                   << ", micro value: " << micro_batch;
+      continue;
+    }
+    MS_LOG(INFO) << "Insert send after node: " << cnode->fullname_with_scope()
+                 << ", insert recv before node: " << next_gen_mask->fullname_with_scope();
+    uint32_t cur_event_id = resource_manager.ApplyNewEvent();
+    CNodePtr send_cnode = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId((cnode)));
+    CNodePtr recv_cnode = CreateRecvApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(next_gen_mask));
+    node_send_map[cnode] = send_cnode;
+    node_recv_map[next_gen_mask] = recv_cnode;
+  }
+
+  MS_LOG(INFO) << "Print execution order before inserting event between DropoutDoMask and DropoutGenMask.";
+  graph_ptr->PrintGraphExecuteOrder();
+  std::vector<CNodePtr> new_exec_order;
+  for (auto cnode : exec_order) {
+    auto cnode_name = AnfAlgo::GetCNodeName(cnode);
+    if (cnode_name == kDropoutDoMaskOpName) {
+      if (node_send_map.find(cnode) != node_send_map.end()) {
+        new_exec_order.push_back(cnode);
+        new_exec_order.push_back(node_send_map[cnode]);
+        continue;
+      }
+    }
+    if (cnode_name == kDropoutGenMaskOpName) {
+      if (node_recv_map.find(cnode) != node_recv_map.end()) {
+        new_exec_order.push_back(node_recv_map[cnode]);
+        new_exec_order.push_back(cnode);
+        continue;
+      }
+    }
+    new_exec_order.push_back(cnode);
+  }
+  graph_ptr->set_execution_order(new_exec_order);
+  MS_LOG(INFO) << "Print execution order after inserting event between DropoutDoMask and DropoutGenMask.";
+  graph_ptr->PrintGraphExecuteOrder();
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

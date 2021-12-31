@@ -45,6 +45,34 @@ constexpr int64_t kV3ShapeLimitSize = 1 << 30;
 constexpr size_t kDropoutGradInputTensorNum = 2;
 constexpr size_t kFloat16Len = 2;  // size of float16
 constexpr size_t kInt64Len = 8;    // size of int64
+constexpr auto kAttrMicro = "micro";
+
+void AddMicroPrimalAttr(const AnfNodePtr &dropout_node, const AnfNodePtr &dropout_do_mask,
+                        const AnfNodePtr &dropout_gen_mask) {
+  MS_EXCEPTION_IF_NULL(dropout_do_mask);
+  MS_EXCEPTION_IF_NULL(dropout_gen_mask);
+  MS_EXCEPTION_IF_NULL(dropout_node);
+  if (!(utils::isa<CNodePtr>(dropout_node) && utils::isa<CNodePtr>(dropout_do_mask) &&
+        utils::isa<CNodePtr>(dropout_gen_mask))) {
+    MS_LOG(EXCEPTION) << "the input node must cnode.";
+  }
+  auto dropout_cnode = dropout_node->cast<CNodePtr>();
+  auto dropout_do_mask_cnode = dropout_do_mask->cast<CNodePtr>();
+  auto dropout_gen_mask_cnode = dropout_gen_mask->cast<CNodePtr>();
+
+  if (!dropout_cnode->HasPrimalAttr(kAttrMicro)) {
+    MS_LOG(INFO) << "dropout node doesn't have attr [micro], node: " << dropout_cnode->fullname_with_scope();
+    return;
+  }
+  auto micro = dropout_cnode->GetPrimalAttr(kAttrMicro);
+  auto micro_value = GetValue<size_t>(micro);
+  dropout_do_mask_cnode->AddPrimalAttr(kAttrMicro, MakeValue(micro_value));
+  dropout_gen_mask_cnode->AddPrimalAttr(kAttrMicro, MakeValue(micro_value));
+  MS_LOG(INFO) << "set attr micro " << micro_value
+               << "  for DropoutDoMask: " << dropout_do_mask_cnode->fullname_with_scope() << " and DropoutGenMask "
+               << dropout_gen_mask_cnode->fullname_with_scope()
+               << ", from Dropout node: " << dropout_cnode->fullname_with_scope();
+}
 
 TypeId GetInputXDataType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -343,6 +371,8 @@ const AnfNodePtr DropoutUnifyMindIR0::Process(const FuncGraphPtr &func_graph, co
   auto dropout_do_mask = CreateDropoutDoMaskCNode(
     func_graph, dropout_cnode, {dropout_input, dropout_gen_mask, keep_prob_value}, do_mask_abstract, use_v3);
 
+  AddMicroPrimalAttr(dropout_cnode, dropout_do_mask, dropout_gen_mask);
+
   // make tuple to replace dropout
   std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), dropout_do_mask, dropout_gen_mask};
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
@@ -380,6 +410,8 @@ const AnfNodePtr DropoutUnifyMindIR1::Process(const FuncGraphPtr &func_graph, co
   auto do_mask_abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(inputx_type_id), input_shape);
   auto dropout_do_mask = CreateDropoutDoMaskCNode(
     func_graph, dropout_cnode, {dropout_input, dropout_gen_mask, keep_prob_value}, do_mask_abstract, use_v3);
+
+  AddMicroPrimalAttr(dropout_node, dropout_do_mask, dropout_gen_mask);
 
   std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), dropout_do_mask, dropout_gen_mask};
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
