@@ -44,7 +44,7 @@ bool CheckAndGetMatMulIndex(const CNodePtr &cnode, size_t *index) {
   return true;
 }
 bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, int index) {
-  auto add_primc = GetValueNode<std::shared_ptr<ops::AddFusion>>(add_cnode->input(0));
+  auto add_primc = GetValueNode<PrimitiveCPtr>(add_cnode->input(0));
   MS_CHECK_TRUE_RET(add_primc != nullptr, false);
   if (IsQuantParameterNode(add_primc)) {
     MS_LOG(INFO) << add_cnode->fullname_with_scope() << " is quant node";
@@ -164,25 +164,22 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
     if (matmul_cnode->size() == kInputSizeThree) {
       manager->AddEdge(matmul_cnode, bias_node);
     } else if (matmul_cnode->size() == kInputSizeFour) {
-      auto matmul_bias_node = matmul_cnode->input(kInputSizeThree);
-      if (!IsParamNode(matmul_bias_node)) {
-        MS_LOG(INFO) << matmul_bias_node->fullname_with_scope() << "'s bias is not parameter";
-        return false;
-      }
-
       if (CalNewCnodeBias(bias_node, matmul_cnode) != RET_OK) {
         MS_LOG(INFO) << cnode->fullname_with_scope() << " failed to fusion with "
                      << matmul_cnode->fullname_with_scope();
         return false;
       }
     }
-    auto add_primc = GetValueNode<std::shared_ptr<ops::AddFusion>>(cnode->input(0));
-    MS_CHECK_TRUE_RET(add_primc != nullptr, false);
-    auto matmul_primc = GetValueNode<std::shared_ptr<ops::MatMulFusion>>(matmul_cnode->input(0));
-    MS_CHECK_TRUE_RET(matmul_primc != nullptr, false);
-    if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
-        add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
-      matmul_primc->set_activation_type(add_primc->get_activation_type());
+
+    if (CheckPrimitiveType(node, prim::kPrimAddFusion)) {
+      auto add_primc = GetValueNode<std::shared_ptr<ops::AddFusion>>(cnode->input(0));
+      MS_CHECK_TRUE_RET(add_primc != nullptr, false);
+      if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
+          add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
+        auto matmul_primc = GetValueNode<std::shared_ptr<ops::MatMulFusion>>(matmul_cnode->input(0));
+        MS_CHECK_TRUE_RET(matmul_primc != nullptr, false);
+        matmul_primc->set_activation_type(add_primc->get_activation_type());
+      }
     }
     matmul_cnode->set_fullname_with_scope(node->fullname_with_scope());
     (void)manager->Replace(node, matmul_cnode);
