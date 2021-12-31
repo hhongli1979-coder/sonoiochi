@@ -193,7 +193,7 @@ mindspore.dataset.GraphData
 
         numpy.ndarray，含一个或多个边ID的数组。
 
-        **示例：**
+        **样例：**
 
         >>> edges = graph_dataset.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])
 
@@ -280,7 +280,7 @@ mindspore.dataset.GraphData
 
         numpy.ndarray，包含特征的数组。
 
-        **示例：**
+        **样例：**
 
         >>> nodes = graph_dataset.get_all_nodes(node_type=1)
         >>> features = graph_dataset.get_node_feature(node_list=nodes, feature_types=[2, 3])
@@ -290,7 +290,7 @@ mindspore.dataset.GraphData
         - **TypeError** - 参数 `node_list` 的类型不为列表或numpy.ndarray。
         - **TypeError** - 参数 `feature_types` 的类型不为列表或numpy.ndarray。
 
-    .. py:method:: get_sampled_neighbors(node_list, neighbor_nums, neighbor_types, strategy=<SamplingStrategy.RANDOM: 0>)
+    .. py:method:: get_sampled_neighbors(node_list, neighbor_nums, neighbor_types, strategy=SamplingStrategy.RANDOM)
 
         获取已采样邻居信息。此API支持多跳邻居采样。即将上一次采样结果作为下一跳采样的输入，最多允许6跳。采样结果平铺成列表，格式为[input node, 1-hop sampling result, 2-hop samling result ...]
 
@@ -301,14 +301,14 @@ mindspore.dataset.GraphData
         - **neighbor_types** (Union[list, numpy.ndarray]) - 每跳采样的邻居类型。
         - **strategy** (SamplingStrategy, 可选) - 采样策略（默认为mindspore.dataset.engine.SamplingStrategy.RANDOM）。取值范围：[SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT]。
 
-        - **SamplingStrategy.RANDOM**：随机抽样，带放回采样。
-        - **SamplingStrategy.EDGE_WEIGHT**：以边缘权重为概率进行采样。
+          - **SamplingStrategy.RANDOM** - 随机抽样，带放回采样。
+          - **SamplingStrategy.EDGE_WEIGHT** - 以边缘权重为概率进行采样。
 
         **返回：**
 
         numpy.ndarray，包含邻居的数组。
 
-        *样例：**
+        **样例：**
 
         >>> nodes = graph_dataset.get_all_nodes(node_type=1)
         >>> neighbors = graph_dataset.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],

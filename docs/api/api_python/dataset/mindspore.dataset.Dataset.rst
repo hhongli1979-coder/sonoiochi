@@ -4,7 +4,7 @@
 
         **参数：**
 
-        `apply_func` (function)：传入 `Dataset` 对象作为参数，并将返回处理后的 `Dataset` 对象。
+        **apply_func** (function)：传入 `Dataset` 对象作为参数，并将返回处理后的 `Dataset` 对象。
 
         **返回：**
 
@@ -27,7 +27,7 @@
         - **TypeError：** `apply_func` 不是一个函数。
         - **TypeError：** `apply_func` 未返回Dataset对象。
 
-    .. py:method:: batch(batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None, input_columns=None, output_columns=None, column_order=None, pad_info=None, python_multiprocessing=False)
+    .. py:method:: batch(batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None, input_columns=None, output_columns=None, column_order=None, pad_info=None, python_multiprocessing=False, max_rowsize=16)
 
         将dataset中连续 `batch_size` 行数据合并为一个批处理数据。
 
@@ -41,11 +41,13 @@
         - **batch_size** (int or function) - 每个批处理数据包含的条数。参数需要是int或可调用对象，该对象接收1个参数，即BatchInfo。
         - **drop_remainder** (bool, optional) - 是否删除最后一个数据条数小于批处理大小的batch（默认值为False）。如果为True，并且最后一个批次中数据行数少于 `batch_size`，则这些数据将被丢弃，不会传递给后续的操作。
         - **num_parallel_workers** (int, optional) - 用于进行batch操作的的线程数（threads），默认值为None。
-        - **per_batch_map** (callable, optional) - 是一个以(list[Tensor], list[Tensor], ..., BatchInfo)作为输入参数的可调用对象。每个list[Tensor]代表给定列上的一批Tensor。入参中list[Tensor]的个数应与 `input_columns` 中传入列名的数量相匹配。该可调用对象的最后一个参数始终是BatchInfo对象。`per_batch_map` 应返回(list[Tensor], list[Tensor], ...)。其出中list[Tensor]的个数应与输入相同。如果输出列数与输入列数不一致，则需要指定 `output_columns`。        - **input_columns** (Union[str, list[str]], optional)：由输入列名组成的列表。如果 `per_batch_map` 不为None，列表中列名的个数应与 `per_batch_map` 中包含的列数匹配（默认为None）。
+        - **per_batch_map** (callable, optional) - 是一个以(list[Tensor], list[Tensor], ..., BatchInfo)作为输入参数的可调用对象。每个list[Tensor]代表给定列上的一批Tensor。入参中list[Tensor]的个数应与 `input_columns` 中传入列名的数量相匹配。该可调用对象的最后一个参数始终是BatchInfo对象。`per_batch_map` 应返回(list[Tensor], list[Tensor], ...)。其出中list[Tensor]的个数应与输入相同。如果输出列数与输入列数不一致，则需要指定 `output_columns`。        
+        - **input_columns** (Union[str, list[str]], optional)：由输入列名组成的列表。如果 `per_batch_map` 不为None，列表中列名的个数应与 `per_batch_map` 中包含的列数匹配（默认为None）。
         - **output_columns** (Union[str, list[str]], optional) - 当前操作所有输出列的列名列表。如果len(input_columns) != len(output_columns)，则此参数必须指定。此列表中列名的数量必须与给定操作的输出列数相匹配（默认为None，输出列将与输入列具有相同的名称）。
         - **column_order** (Union[str, list[str]], optional) - 指定整个数据集对象中包含的所有列名的顺序。如果len(input_column) != len(output_column)，则此参数必须指定。 注意：这里的列名不仅仅是在 `input_columns` 和 `output_columns` 中指定的列。
         - **pad_info** (dict, optional) - 用于对给定列进行填充。例如 `pad_info={"col1":([224,224],0)}` ，则将列名为"col1"的列填充到大小为[224,224]的张量，并用0填充缺失的值（默认为None)。
         - **python_multiprocessing** (bool, optional) - 针对 `per_batch_map` 函数，使用Python多进执行的方式进行调用。如果函数计算量大，开启这个选项可能会很有帮助（默认值为False）。
+        - **max_rowsize** (int, optional)
 
         **返回：**
 
@@ -180,7 +182,8 @@
 
         对传入的多个数据集对象进行拼接操作。重载“+”运算符来进行数据集对象拼接操作。
 
-        .. note::用于拼接的多个数据集对象，其列名、每列数据的维度（rank)和类型必须相同。
+        .. note::
+            用于拼接的多个数据集对象，其列名、每列数据的维度（rank)和类型必须相同。
 
         **参数：**
 
@@ -358,8 +361,8 @@
 
         **样例：**
 
-        >> # dataset是数据集类的实例化对象
-        >> batch_size = dataset.get_batch_size()
+        >>> # dataset是数据集类的实例化对象
+        >>> batch_size = dataset.get_batch_size()
 
     .. py:method:: get_class_indexing()
 
@@ -371,8 +374,8 @@
 
         **样例：**
 
-        >> # dataset是数据集类的实例化对象
-        >> class_indexing = dataset.get_class_indexing()
+        >>> # dataset是数据集类的实例化对象
+        >>> class_indexing = dataset.get_class_indexing()
 
 
     .. py:method:: get_col_names()
@@ -385,8 +388,8 @@
 
         **样例：**
 
-        >> # dataset是数据集类的实例化对象
-        >> col_names = dataset.get_col_names()
+        >>> # dataset是数据集类的实例化对象
+        >>> col_names = dataset.get_col_names()
 
     .. py:method:: get_dataset_size()
 
@@ -396,6 +399,11 @@
 
         int，batch的数目。
 
+        **样例：**
+
+        >>> # dataset is an instance object of Dataset
+        >>> dataset_size = dataset.get_dataset_size()
+
     .. py:method:: get_repeat_count()
 
         获取 `RepeatDataset` 中的repeat次数（默认为1）。
@@ -403,6 +411,11 @@
         **返回：**
 
         int，repeat次数。
+
+        **样例：**
+
+        >>> # dataset is an instance object of Dataset
+        >>> repeat_count = dataset.get_repeat_count()
 
     .. py:method:: input_indexs
         :property:
@@ -421,7 +434,7 @@
         >>> print(dataset.input_indexs)
         10
 
-    .. py:method:: map(operations, input_columns=None, output_columns=None, column_order=None, num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None)
+    .. py:method:: map(operations, input_columns=None, output_columns=None, column_order=None, num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16, offload=None)
 
         将operations列表中的每个operation作用于数据集。
 
@@ -550,6 +563,11 @@
 
         int，class数目。
 
+        **样例：**
+
+        >>> # dataset is an instance object of Dataset
+        >>> num_classes = dataset.num_classes()
+
     .. py:method:: output_shapes()
 
         获取输出数据的shape。
@@ -558,6 +576,11 @@
 
         list，每列shape的列表。
 
+        **样例：**
+
+        >>> # dataset is an instance object of Dataset
+        >>> output_shapes = dataset.output_shapes()
+
     .. py:method:: output_types()
 
         获取输出数据类型。
@@ -565,6 +588,11 @@
         **返回：**
 
         list，每列类型的列表。
+
+        **样例：**
+
+        >>> # dataset is an instance object of Dataset
+        >>> output_types = dataset.output_types()
 
     .. py:method:: project(columns)
 
@@ -721,6 +749,17 @@
         **参数：**
 
         - **columns** (dict) - 包含数据集中每列shape信息的字典。shape[i]为 `None` 表示shape[i]的数据长度是动态的。
+
+        **样例：**
+
+        >>> import numpy as np
+        >>> 
+        >>> def generator1():
+        ...     for i in range(1, 100):
+        ...         yield np.ones((16, i, 83)), np.array(i)
+        >>> 
+        >>> dataset = ds.GeneratorDataset(generator1, ["data1", "data2"])
+        >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": []})
 
     .. py:method:: shuffle(buffer_size)
 
