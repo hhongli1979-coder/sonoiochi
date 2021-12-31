@@ -17,9 +17,11 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <algorithm>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "transform/graph_ir/util.h"
 #include "runtime/device/memory_manager.h"
+#include "runtime/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore::hccl {
 namespace {
@@ -80,7 +82,8 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
     MS_LOG(EXCEPTION) << "Invalid addr num " << mem_sizes.size() << " and " << real_sizes.size()
                       << " must be equal to rank ids size " << rank_ids.size();
   }
-
+  auto group = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  rank_ids = ConvertWorldRankToGroupRank(rank_ids, group);
   if (!IsInTheOrder(rank_ids)) {
     std::vector<size_t> mem_offset(mem_sizes.size(), 0);
     for (size_t i = 1; i < mem_sizes.size(); ++i) {
@@ -115,5 +118,22 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
       (*counts)[i] = 0;
     }
   }
+}
+
+std::vector<int64_t> AllToAllvCalcParam::ConvertWorldRankToGroupRank(const std::vector<int64_t> &world_ranks,
+                                                                     const std::string &group) {
+  std::vector<int64_t> ret = {};
+  std::transform(world_ranks.begin(), world_ranks.end(), std::back_inserter(ret),
+                 [&group](int64_t world_rank) -> int64_t {
+                   uint32_t group_rank = 0;
+                   ::HcclResult hccl_ret = hccl::HcclAdapter::GetInstance().HcclGetGroupRankFromWorldRank(
+                     IntToUint(LongToInt(world_rank)), group, &group_rank);
+                   if (hccl_ret != ::HcclResult::HCCL_SUCCESS) {
+                     MS_LOG(EXCEPTION) << "Get hccl group rank for world group " << world_rank
+                                       << " failed, group = " << group << ", ret = " << hccl_ret;
+                   }
+                   return static_cast<int64_t>(group_rank);
+                 });
+  return ret;
 }
 }  // namespace mindspore::hccl
