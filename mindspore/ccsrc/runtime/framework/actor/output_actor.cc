@@ -129,7 +129,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       {device_tensor->device_name(), device_tensor->device_id()});
     MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceAddressType()
                  << " to:" << device_context->GetDeviceAddressType();
+    MS_LOG(WARNING) << "hello boy ******************************** update device context from:"
+                    << old_device_context->GetDeviceAddressType() << " to:" << device_context->GetDeviceAddressType();
   }
+  MS_LOG(WARNING) << "hello boy ******************************** device context:"
+                  << device_context->GetDeviceAddressType();
 
   // Create the device address and put it into host tensor.
   if (output_node_to_tensor_device_address_.count({output_node, output_index}) > 0) {
@@ -149,6 +153,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
   // need be set new device ptr, to avoid that the device ptr context of host tensor be rewritten in the next
   // step or next loop. But the graph output nodes corresponding to device tensor store need to be skipped, because
   // they are fixed addresses and persistent.
+  MS_LOG(WARNING) << "hello boy ********************************* output actor update device address";
   for (size_t i = 0; i < output_nodes_.size(); ++i) {
     auto &output_node = output_nodes_[i].first;
     auto &tensor = outputs_[i];
@@ -166,7 +171,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     if (!device_tensor->is_ptr_persisted() && (output_node->isa<ValueNode>() || output_node->isa<Parameter>())) {
       continue;
     }
-
+    MS_LOG(WARNING) << "hello boy ********************************* output node:" << output_node->DebugString()
+                    << " index:" << i;
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);

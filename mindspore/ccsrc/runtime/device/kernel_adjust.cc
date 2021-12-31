@@ -930,6 +930,7 @@ std::shared_ptr<Parameter> KernelAdjust::CreateParameter(const std::shared_ptr<s
   MS_EXCEPTION_IF_NULL(param);
   param->set_name(parameter_name);
   param->set_abstract(parameter_abstract_ptr);
+  MS_LOG(WARNING) << "hello boy ************************* add new parameter";
   ParameterPtr graph_parameter = kernel_graph_ptr->NewParameter(param);
   return graph_parameter;
 }

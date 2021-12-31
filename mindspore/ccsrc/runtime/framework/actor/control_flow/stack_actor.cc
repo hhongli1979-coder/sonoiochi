@@ -60,6 +60,13 @@ void StackActor::Init() {
   // Fetch call input partial num.
   input_stack_data_num_ -= (device_tensor_store_keys_.size() + local_device_tensors_.size());
   // Check if the input num is valid.
+  MS_LOG(WARNING) << "hello boy *********************************** input parameter data num:" << input_stack_data_num_
+                  << " input parameter partial num:" << input_stack_partials_num_
+                  << " input data num:" << input_datas_num_ << " input partial num:" << input_partials_num_
+                  << " device tensor store size:" << device_tensor_store_keys_.size()
+                  << " local device tensor size:" << local_device_tensors_.size()
+                  << " need total size:" << formal_parameters_.size() << " for actor:" << GetAID();
+
   if (input_stack_data_num_ + input_stack_partials_num_ + input_datas_num_ + input_partials_num_ +
         device_tensor_store_keys_.size() + local_device_tensors_.size() !=
       formal_parameters_.size()) {
@@ -74,7 +81,14 @@ void StackActor::Init() {
 void StackActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(input_data);
+  MS_LOG(WARNING) << "hello boy ************************************** start run stack actor collect op data index:"
+                  << input_data->index_
+                  << " for formal parameter:" << formal_parameters_[input_data->index_].first->DebugString()
+                  << " index:" << formal_parameters_[input_data->index_].second << " for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(input_data->data_);
+  MS_LOG(WARNING) << "hello boy ******************************************** stack actor collect real parameter:"
+                  << GetAID() << "  input_stack_data_num_:" << input_stack_data_num_
+                  << " position:" << input_data->index_ << " device address:" << input_data->data_;
   // The parameters from the inside of the subgraph need to be put into the stack.
   if (IntToSize(input_data->index_) < input_stack_data_num_ + device_tensor_store_keys_.size() +
                                         input_stack_partials_num_ + local_device_tensors_.size()) {
@@ -92,6 +106,7 @@ void StackActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<Dev
 }
 
 void StackActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ************************************* start run stack actor op control:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   if (stack_control_aids_.find(*input_control) != stack_control_aids_.end()) {
@@ -107,11 +122,21 @@ void StackActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> 
 
   if (CheckRunningCondition(context)) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 void StackActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(WARNING) << "hello boy ************************************** start run stack actor collect op partial index:"
+                  << position << " for formal parameter:" << formal_parameters_[position].first->DebugString()
+                  << " index:" << formal_parameters_[position].second << " for actor:" << GetAID();
+  MS_LOG(WARNING) << "hello boy ******************************************** stack actor collect op partial:"
+                  << GetAID() << "  input_:" << input_stack_partials_num_ << " position:" << position;
+  MS_LOG(WARNING) << "hello boy ******************************************** stack actor collect op partial:"
+                  << GetAID() << " device tensor size:" << partial->device_tensors_.size()
+                  << " partial size:" << partial->partials_.size() << " graph:" << partial->func_graph_->ToString();
   auto self_partial = std::make_shared<OpPartial>();
   *self_partial = *partial;
   // The parameters from the inside of the subgraph need to be put into the stack.
@@ -120,6 +145,9 @@ void StackActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpCo
     input_stack_partials_[context->sequential_num_][position].push(self_partial);
   } else {
     input_op_partials_[context->sequential_num_].emplace_back(position, self_partial);
+    MS_EXCEPTION_IF_NULL(self_partial->func_graph_);
+    MS_LOG(WARNING) << "hello boy *************************************** receive op partial funcgraph:"
+                    << self_partial->func_graph_->ToString() << " index:" << position << " for actor:" << GetAID();
   }
 
   auto is_run = CheckRunningCondition(context);
@@ -127,12 +155,18 @@ void StackActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpCo
                 << ") receive the input op partial and check running condition:" << is_run;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
+  MS_LOG(WARNING) << "hello boy ******************************************** stack actor check run condition:"
+                  << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   if (!ControlActor::CheckRunningCondition(context)) {
+    MS_LOG(WARNING) << "hello boy ***************************************** false in control actor class"
+                    << " for actor:" << GetAID();
     return false;
   }
 
@@ -140,11 +174,17 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
   bool is_branch_id_available = (iter == input_branch_ids_.end() || iter->second.empty());
 
   if (input_stack_data_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ************************** need input stack data num:" << input_stack_data_num_
+                    << " for actor:" << GetAID();
     const auto &data_iter = input_stack_data_.find(context->sequential_num_);
     if (data_iter == input_stack_data_.end()) {
+      MS_LOG(WARNING) << "hello boy ************************** check false, need input stack data num:"
+                      << input_stack_data_num_ << "current empty for actor:" << GetAID();
       return false;
     }
     if (data_iter->second.size() != input_stack_data_num_) {
+      MS_LOG(WARNING) << "hello boy ************************** check false, need input stack data num:"
+                      << input_stack_data_num_ << "current:" << data_iter->second.size() << " for actor:" << GetAID();
       return false;
     }
 
@@ -157,14 +197,23 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
                     [branch_id_size](const auto &one_stack) { return one_stack.second.size() != branch_id_size; })) {
       return false;
     }
+    MS_LOG(WARNING) << "hello boy *****************************************"
+                    << " for actor:" << GetAID();
   }
 
   if (input_stack_partials_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ************************** need input stack partial num:" << input_stack_partials_num_
+                    << " for actor:" << GetAID();
     const auto &partial_iter = input_stack_partials_.find(context->sequential_num_);
     if (partial_iter == input_stack_partials_.end()) {
+      MS_LOG(WARNING) << "hello boy ************************** check false, need input stack data num:"
+                      << input_stack_partials_num_ << "current empty for actor:" << GetAID();
       return false;
     }
     if (partial_iter->second.size() != input_stack_partials_num_) {
+      MS_LOG(WARNING) << "hello boy ************************** check false, need input stack data num:"
+                      << input_stack_data_num_ << "current:" << partial_iter->second.size()
+                      << " for actor:" << GetAID();
       return false;
     }
 
@@ -180,11 +229,15 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
   }
 
   if (input_stack_controls_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ************************* input stack control num:" << input_stack_controls_num_;
     const auto &control_iter = input_stack_controls_.find(context->sequential_num_);
     if (control_iter == input_stack_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy *************************";
       return false;
     }
     if (control_iter->second.size() != input_stack_controls_num_) {
+      MS_LOG(WARNING) << "hello boy ************************* need:" << input_stack_controls_num_
+                      << " current:" << control_iter->second.size();
       return false;
     }
 
@@ -195,15 +248,21 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
     size_t branch_id_size = iter->second.size();
     if (std::any_of(control_iter->second.begin(), control_iter->second.end(),
                     [branch_id_size](const auto &one_stack) { return one_stack.second != branch_id_size; })) {
+      MS_LOG(WARNING) << "hello boy *****************************************";
       return false;
     }
   }
+  MS_LOG(WARNING) << "hello boy *****************************************"
+                  << " for actor" << GetAID();
   return true;
 }
 
 void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ****************************** fetch input for stack actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   if (input_stack_data_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ***************************************** input stack data num:"
+                    << input_stack_data_num_;
     const auto &data_iter = input_stack_data_.find(context->sequential_num_);
     if (data_iter == input_stack_data_.end()) {
       std::string error_info = "Invalid input for actor:" + GetAID().Name();
@@ -221,6 +280,8 @@ void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
   }
 
   if (input_stack_partials_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ***************************************** input stack control num:"
+                    << input_stack_partials_num_;
     const auto &partial_iter = input_stack_partials_.find(context->sequential_num_);
     if (partial_iter == input_stack_partials_.end()) {
       std::string error_info = "Invalid input for actor:" + GetAID().Name();
@@ -234,6 +295,10 @@ void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       input_partials_[one_stack.first] = one_stack.second.top();
+      MS_LOG(WARNING) << "hello boy ********************************* device tensor num:"
+                      << one_stack.second.top()->device_tensors_.size()
+                      << " partial num:" << one_stack.second.top()->partials_.size() << " for actor:" << GetAID()
+                      << " index:" << one_stack.first;
     }
   }
   ControlActor::FetchInput(context);
@@ -318,6 +383,8 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     for (auto &stack_data_pair : input_stack_data_[sequential_num]) {
       if (!stack_data_pair.second.empty()) {
         memory_free_list.emplace_back(stack_data_pair.second.top());
+        MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:"
+                        << stack_data_pair.second.top() << " for actor:" << GetAID();
       }
     }
   }
@@ -328,6 +395,11 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
         const auto &partial_device_tensors = GetAllDeviceTensors(stack_partial_pair.second.top());
         (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
                         std::back_inserter(memory_free_list));
+
+        for (const auto &partial_device_tensor : partial_device_tensors) {
+          MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:"
+                          << partial_device_tensor << " for actor:" << GetAID();
+        }
       }
     }
   }

@@ -139,28 +139,45 @@ void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &k
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Start eliminate illegal data type for kernel graph id:" << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
+  MS_LOG(WARNING) << "hello boy **************************** create";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   if (save_graphs) {
     std::string file_name =
       "hwopt_common_eliminate_illegal_data_type_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    MS_LOG(WARNING) << "hello boy **************************** create";
     DumpIR(file_name, kernel_graph);
+    MS_LOG(WARNING) << "hello boy **************************** create";
   }
+  MS_LOG(WARNING) << "hello boy **************************** create";
 #endif
+  MS_LOG(WARNING) << "hello boy **************************** create";
   auto opt = std::make_shared<GraphOptimizer>();
+  MS_LOG(WARNING) << "hello boy **************************** create";
   auto pm = std::make_shared<PassManager>("common_eliminate_illegal_data_type_pm");
+  MS_LOG(WARNING) << "hello boy **************************** create";
   pm->AddPass(std::make_shared<EliminateFuncDataType>());
+  MS_LOG(WARNING) << "hello boy **************************** create";
   opt->AddPassManager(pm);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   (void)opt->Optimize(kernel_graph);
+  MS_LOG(WARNING) << "hello boy **************************** create";
   kernel_graph->SetExecOrderByDefault();
+  MS_LOG(WARNING) << "hello boy **************************** create";
 #ifdef ENABLE_DUMP_IR
+  MS_LOG(WARNING) << "hello boy **************************** create";
   if (save_graphs) {
     std::string file_name =
       "hwopt_common_eliminate_illegal_data_type_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    MS_LOG(WARNING) << "hello boy **************************** create";
     DumpIR(file_name, kernel_graph);
+    MS_LOG(WARNING) << "hello boy **************************** create";
   }
+  MS_LOG(WARNING) << "hello boy **************************** create";
 #endif
+  MS_LOG(WARNING) << "hello boy **************************** create";
 }
 }  // namespace opt
 }  // namespace mindspore

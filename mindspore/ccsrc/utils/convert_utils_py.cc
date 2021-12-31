@@ -610,6 +610,7 @@ py::object MakeCSRTensor(const VectorRef &value_list) {
   if (value_list.size() != kCSRTensorInputSize) {
     MS_LOG(EXCEPTION) << "CSRTensor must have 4 inputs.";
   }
+  MS_LOG(WARNING) << "hello boy ********************************* make csr tensor";
   using TensorPtr = tensor::TensorPtr;
   using CSRTensor = tensor::CSRTensor;
   TensorPtr indptr = utils::cast<TensorPtr>(value_list[0]);
@@ -620,6 +621,7 @@ py::object MakeCSRTensor(const VectorRef &value_list) {
   ShapeVector shape{};
   // CSRTensor shape is a tuple on GPU and CPU
   if (shape_tuple) {
+    MS_LOG(WARNING) << "hello boy ********************************* make csr tensor for gpu";
     for (const auto &v : shape_tuple->value()) {
       MS_EXCEPTION_IF_NULL(v);
       ScalarPtr scalar = v->cast<ScalarPtr>();
@@ -628,6 +630,7 @@ py::object MakeCSRTensor(const VectorRef &value_list) {
     }
     // CSRTensor shape is a VectorRef(TensorPtr, TensorPtr) on Ascend
   } else {
+    MS_LOG(WARNING) << "hello boy ********************************* make csr tensor for d ";
     auto shape_ref = utils::cast<VectorRef>(value_list[3]);
     MS_EXCEPTION_IF_NULL(shape_ref);
     for (const auto &v : shape_ref) {

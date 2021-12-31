@@ -50,6 +50,7 @@ void SwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   // Call the base class interface to get input data and input partial.
   ControlActor::FetchInput(context);
   size_t index = GetIndex(context);
+  MS_LOG(WARNING) << "hello boy *************************************** index:" << index << " for actor:" << GetAID();
   if (!output_partial_arrows_.empty()) {
     MS_EXCEPTION_IF_NULL(input_partials_[index + kSwitchCondPos]);
     auto func_graph = input_partials_[index + kSwitchCondPos]->func_graph_;

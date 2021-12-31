@@ -592,18 +592,27 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 }
 
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
+  MS_LOG(WARNING) << "hello boy ************************ new parameter for front parameter:";
   auto abstract = parameter == nullptr ? std::make_shared<abstract::AbstractNone>() : parameter->abstract();
   auto new_parameter = NewParameter(abstract);
   // if don't use default parameter = nullptr,it remarks create a new parameter from a old parameter
   if (parameter != nullptr) {
+    MS_LOG(WARNING) << "hello boy ************************set default value for new parameter:";
     new_parameter->set_name(parameter->name());
     if (AnfAlgo::IsParameterWeight(parameter)) {
+      MS_LOG(WARNING) << "hello boy ************************set default value for new parameter:";
       new_parameter->set_default_param(parameter->default_param());
+    } else {
+      MS_LOG(WARNING) << "hello boy ************************set default value for new parameter:";
     }
+  } else {
+    MS_LOG(WARNING) << "hello boy ************************set default value for new parameter:";
   }
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
+  MS_LOG(WARNING) << "hello boy ****************************** kernel graph:" << ToString()
+                  << " add parameter:" << new_parameter->DebugString();
   return new_parameter;
 }
 
@@ -613,6 +622,8 @@ ParameterPtr KernelGraph::NewParameter(const abstract::AbstractBasePtr &abstract
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
+  MS_LOG(WARNING) << "hello boy ****************************** kernel graph:" << ToString()
+                  << " add parameter:" << new_parameter->DebugString();
   return new_parameter;
 }
 
@@ -687,6 +698,7 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
 AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
   MS_EXCEPTION_IF_NULL(abstract);
   if (!abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(WARNING) << "hello boy ************************* add new parameter";
     return NewParameter(abstract);
   }
   auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
@@ -694,6 +706,7 @@ AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
   std::vector<AnfNodePtr> make_tuple_inputs = {
     mindspore::NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
   for (size_t index = 0; index < tuple_abstract->size(); ++index) {
+    MS_LOG(WARNING) << "hello boy ****************************** trans tuple to make tuple by abstract";
     make_tuple_inputs.push_back(TransParameterTuple((*tuple_abstract)[index]));
   }
   auto make_tuple = NewCNode(std::move(make_tuple_inputs));
@@ -738,6 +751,7 @@ AnfNodePtr KernelGraph::TransTupleToMakeTuple(const AnfNodePtr &node) {
     return node;
   }
   if (node->isa<Parameter>()) {
+    MS_LOG(WARNING) << "hello boy ****************************** trans tuple to make tuple:" << node->DebugString();
     return TransParameterTuple(node->abstract());
   } else if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
@@ -943,10 +957,22 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
   if (old_parameter == new_parameter) {
     return;
   }
+  for (const auto &input : *inputs_) {
+    MS_LOG(WARNING) << "hello boy **************************************** graph:" << ToString()
+                    << " input:" << input->DebugString();
+  }
+
+  for (const auto &input_node : input_nodes_) {
+    MS_LOG(WARNING) << "hello boy **************************************** graph:" << ToString()
+                    << " input:" << input_node->DebugString();
+  }
+
+
   for (size_t i = 0; i < inputs_->size(); i++) {
     if ((*inputs_)[i] == old_parameter) {
-      MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                   << ",new graph input:" << new_parameter->DebugString();
+      MS_LOG(WARNING) << "hello boy ***************** Replace input of graph:" << graph_id_
+                      << ", old graph input: " << old_parameter->DebugString()
+                      << ",new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
       FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;
@@ -1224,6 +1250,11 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   for (auto &front_output : front_outputs) {
     auto temp_front_outputs = AnfAlgo::GetAllOutputWithIndex(front_output);
     front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
+    for (const auto &temp_front_output : temp_front_outputs) {
+      MS_LOG(WARNING) << "hello boy ****************************************** before front node:"
+                      << front_output->DebugString() << " after front node:" << temp_front_output.first->DebugString()
+                      << " index:" << temp_front_output.second;
+    }
   }
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
@@ -1237,7 +1268,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
     auto front_output_node = front_output_nodes[i];
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
     front_node_to_graph_output_map_[front_output_node] = backend_output_node;
-    MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
+    MS_LOG(WARNING) << "Backend output: " << backend_output_node.first->fullname_with_scope()
                  << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
                  << " with index: " << front_output_node.second;

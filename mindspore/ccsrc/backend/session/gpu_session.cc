@@ -373,9 +373,16 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
       MS_EXCEPTION_IF_NULL(device_address);
       bool need_sync = CheckIfNeedSync(tensor, device_address, pk_node);
       if (need_sync) {
+        MS_LOG(WARNING) << "hello boy ********************************** prepare sync for device address:"
+                        << device_address << " for tensor:" << tensor << " node:" << input_node->DebugString();
         if (AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
             ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+          MS_LOG(WARNING) << "hello boy ******************************** is a weight" << pk_node->DebugString();
+          MS_LOG(WARNING) << "hello boy ********************************** set address:" << device_address
+                          << " for tensor:" << tensor << " node:" << pk_node->DebugString();
           tensor->set_device_address(device_address);
+        } else {
+          MS_LOG(WARNING) << "hello boy ******************************** is not a weight" << pk_node->DebugString();
         }
         auto size = UpdateGraphInputAbstract(input_node, tensor);
         if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0), size, tensor->data_type(),
@@ -588,11 +595,13 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
       const auto &iter = tensor_to_node.find(tensor);
       if (iter != tensor_to_node.end()) {
         const auto &node = iter->second.first;
+        MS_LOG(WARNING) << "hello boy ******************************* update output node:" << node->DebugString();
         const auto &output_index = iter->second.second;
         MS_EXCEPTION_IF_NULL(node);
         // When the parameter does not have a user in the graph and is used as an output, the device address is null,
         // and there is no need to set the device address for tensor.
         if (!AnfAlgo::OutputAddrExist(node, output_index, true)) {
+          MS_LOG(WARNING) << "hello boy ******************************* update output node end"; 
           continue;
         }
         auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
@@ -604,10 +613,13 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
           if ((*new_to_old_device_address).find(address) != (*new_to_old_device_address).end()) {
             address = (*new_to_old_device_address)[address];
           } else {
+            MS_LOG(WARNING) << "hello boy ******************************* update output node end"; 
             continue;
           }
         }
         tensor->set_device_address(address);
+        MS_LOG(WARNING) << "hello boy ******************************* update output node:" << node->DebugString()
+                        << " end to tensor: " << tensor;
 
         // When the device address of graph cnode output is set in tensor, the graph output need be set new device
         // address, to avoid that the device address context of tensor be rewritten in the next step or next loop.
@@ -648,6 +660,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
       if (tensor->NeedSyncDeviceToHostImmediately()) {
         tensor->data_sync(false);
         tensor->set_device_address(nullptr);
+        MS_LOG(WARNING) << "hello boy ******************************* clear device tensor:" << tensor; 
         tensor->set_sync_status(kNeedSyncHostToDevice);
       }
     }

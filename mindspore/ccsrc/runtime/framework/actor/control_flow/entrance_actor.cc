@@ -22,6 +22,7 @@ namespace runtime {
 constexpr size_t kEntranceInputStartPos = 1;
 
 void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ************************************* start run entrance actor op control:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   if (is_loop_body_execution_) {
@@ -36,11 +37,14 @@ void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
                 << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 void EntranceActor::RunOpRealParameterWithBranchID(const OpRealParameterWithBranchID &real_parameter_with_branch_id,
                                                    OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ************************************* start run entrance actor op ral parameters:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
@@ -51,6 +55,8 @@ void EntranceActor::RunOpRealParameterWithBranchID(const OpRealParameterWithBran
                 << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
@@ -68,7 +74,7 @@ void EntranceActor::ClearDataOnStepEnd(AID *const input_control, OpContext<Devic
 void EntranceActor::Run(OpContext<DeviceTensor> *const context) {
   // The begin execution of step is false and the others execution of step is true.
   is_loop_body_execution_ = true;
-
+  MS_LOG(WARNING) << "hello boy ************************************** entrance actor:" << GetAID() << " run";
   FetchInput(context);
 
   // Note that IncreaseDynamicRefCount must be in front of SendMemoryFreeReq. SendMemoryFreeReq will decreasing the
@@ -97,6 +103,7 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
       return;
     }
 
+    MS_LOG(WARNING) << "hello boy ******************************** fetch input from op data for actor:" << GetAID();
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
       if (IntToSize(input_data->index_) >= input_device_tensors_.size()) {
@@ -105,17 +112,31 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
                                  " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
+      MS_LOG(WARNING) << "hello boy ******************************** fetch input num:" << input_data->index_
+                      << " from op data for actor:" << GetAID();
       MS_EXCEPTION_IF_NULL(input_data->data_);
       input_device_tensors_[input_data->index_] = input_data->data_;
     }
   } else {
+    MS_LOG(WARNING) << "hello boy ******************************** fetch input from data&branch id for actor:"
+                    << GetAID();
     // 2.Data comes from the gather actor, it is in the form of data with branch id.
+    if (real_parameters_with_branch_id_[sequential_num].empty()) {
+      MS_LOG(ERROR) << "Invalid run for actor:" << GetAID();
+    }
     output_branch_id_ = real_parameters_with_branch_id_[sequential_num].front().branch_id_;
     const auto &device_tensors = real_parameters_with_branch_id_[sequential_num].front().device_tensors_;
     const auto &partials = real_parameters_with_branch_id_[sequential_num].front().partials_;
 
     // Collect the device tensors.
     if (device_tensors.size() + partials.size() != formal_parameters_.size()) {
+      for (const auto &formal_parameter : formal_parameters_) {
+        MS_LOG(WARNING) << "hello boy ******************************* formal node:"
+                        << formal_parameter.first->DebugString() << " index:" << formal_parameter.second;
+      }
+      MS_LOG(ERROR) << "Invalid input num, need:" << formal_parameters_.size()
+                    << " device tensor num:" << device_tensors.size() << " partial num:" << partials.size()
+                    << " for actor:" << GetAID();
       std::string error_info = "Invalid input num, need:" + std::to_string(formal_parameters_.size()) +
                                " device tensor num:" + std::to_string(device_tensors.size()) +
                                " partial num:" + std::to_string(partials.size()) + " for actor:" + GetAID().Name();
@@ -155,27 +176,35 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);
       output_data->data_ = data;
+      MS_LOG(WARNING) << "hello boy ***************************** fill data to actor:" << output_data->op_id_
+                      << " index:" << output_data->index_;
     }
   }
 }
 
 bool EntranceActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
+  MS_LOG(WARNING) << "hello boy ********************************check actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
 
   // Check the running condition in the begin execution of step.
   // The input controls and input data exist the begin execution of root graph, and there will only be one of the two.
   if (!is_loop_body_execution_) {
+    MS_LOG(WARNING) << "hello boy ***************************** input control num:" << input_controls_num_;
     if (input_controls_num_ != 0) {
+      MS_LOG(WARNING) << "hello boy ***************************** input control num:" << input_controls_num_;
       const auto &control_iter = input_op_controls_.find(context->sequential_num_);
       if ((control_iter != input_op_controls_.end()) && (control_iter->second.size() == input_controls_num_)) {
+        MS_LOG(WARNING) << "hello boy ***************************** input control num:" << input_controls_num_;
         return true;
       }
     }
 
     // Data comes from the data source actor.
     if (input_datas_num_ != 0) {
+      MS_LOG(WARNING) << "hello boy ***************************** input data num:" << input_datas_num_;
       const auto &data_iter = input_op_datas_.find(context->sequential_num_);
       if (data_iter != input_op_datas_.end() && data_iter->second.size() == input_datas_num_) {
+        MS_LOG(WARNING) << "hello boy ***************************** input data num:" << input_datas_num_;
         return true;
       }
     }
@@ -186,6 +215,7 @@ bool EntranceActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
     const auto &control_iter = loop_body_input_op_controls_.find(context->sequential_num_);
     if ((control_iter == loop_body_input_op_controls_.end()) ||
         (control_iter->second.size() != loop_body_input_controls_nums_)) {
+      MS_LOG(WARNING) << "hello boy ***************************** input data num:" << input_datas_num_;
       return false;
     }
   }
@@ -193,8 +223,10 @@ bool EntranceActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
   // Data comes from the gather actor.
   const auto &iter = real_parameters_with_branch_id_.find(context->sequential_num_);
   if (iter == real_parameters_with_branch_id_.end() || iter->second.empty()) {
+    MS_LOG(WARNING) << "hello boy ********************************check actor:" << GetAID();
     return false;
   }
+  MS_LOG(WARNING) << "hello boy ********************************check actor:" << GetAID();
   return true;
 }
 
@@ -237,6 +269,8 @@ void EntranceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       MS_EXCEPTION_IF_NULL(input_data);
       MS_EXCEPTION_IF_NULL(input_data->data_);
       memory_free_list.emplace_back(input_data->data_);
+      MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:" << input_data->data_
+                      << " for actor:" << GetAID();
     }
   }
 
@@ -248,6 +282,10 @@ void EntranceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     auto &real_parameters_with_branch_id = iter->second.front();
     const auto &partial_device_tensors = GetAllDeviceTensors(real_parameters_with_branch_id);
     (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(), std::back_inserter(memory_free_list));
+    for (const auto &partial_device_tensor : partial_device_tensors) {
+      MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:"
+                      << partial_device_tensor << " for actor:" << GetAID();
+    }
   }
 
   if (memory_free_list.size() > 0) {

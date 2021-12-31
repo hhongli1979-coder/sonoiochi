@@ -69,6 +69,7 @@ void DataSourceActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, 
   }
   const auto &output_device_tensors = buffers_.front();
 
+  MS_LOG(WARNING) << "hello boy ********************************";
   auto position = FetchNodePosition(output_node);
   // Host data souruce actor uses the node position, device data source actor uses the output index.
   auto output_position = (position != 0) ? position : data_arrow->from_output_index_;

@@ -753,6 +753,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
 #endif
   CNodePtr last_kernel = GetLastKernel(graph);
   for (const auto &kernel : kernels) {
+    MS_LOG(WARNING) << "hello boy ****************************** launch kernel:" << kernel->DebugString();
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     if (AnfAlgo::IsInplaceNode(kernel, "skip")) {
@@ -793,10 +794,47 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, mem_info);
 #endif
     if (!mock) {
+      if (kernel->DebugString().find("BufferAppend") != std::string::npos) {
+        MS_LOG(WARNING) << "hello boy **************************** print BufferApend output";
+        SyncStream();
+        MS_LOG(WARNING) << "hello boy *************************** weight addr:" << kernel_inputs[0]->addr;
+        for (size_t i = 0; i < kernel_inputs.size(); ++i) {
+          auto type = AnfAlgo::GetOutputInferDataType(kernel, i);
+          auto format = kOpFormat_DEFAULT;
+          auto device_address =
+            std::make_unique<GPUDeviceAddress>(kernel_inputs[i]->addr, kernel_inputs[i]->size, format, type);
+          char *host_addr = new char[kernel_inputs[i]->size];
+          device_address->SyncDeviceToHost(kernel_inputs[i]->size, host_addr);
+          for (size_t j = 0; j < kernel_inputs[i]->size / sizeof(float); ++j) {
+            MS_LOG(WARNING) << "hello boy ************************** print pre value for kernel "
+                            << kernel->DebugString() << " index " << i << " size " << kernel_inputs[i]->size << ":"
+                            << ((float *)host_addr)[j];
+          }
+          delete[] host_addr;
+        }
+      }
       LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
       if (gpu_kernel != nullptr && dynamic_kernel != nullptr && dynamic_kernel->is_dynamic_shape()) {
         gpu_kernel->PostExecute();
+      }
+      if (kernel->DebugString().find("BufferAppend")!=std::string::npos) {
+        MS_LOG(WARNING) << "hello boy **************************** print BufferApend output";
+        SyncStream();
+        for (size_t i = 0; i < kernel_inputs.size(); ++i) {
+          auto type = AnfAlgo::GetOutputInferDataType(kernel, i);
+          auto format = kOpFormat_DEFAULT;
+          auto device_address =
+            std::make_unique<GPUDeviceAddress>(kernel_inputs[i]->addr, kernel_inputs[i]->size, format, type);
+          char *host_addr = new char[kernel_inputs[i]->size];
+          device_address->SyncDeviceToHost(kernel_inputs[i]->size, host_addr);
+          for (size_t j = 0; j < kernel_inputs[i]->size / sizeof(float); ++j) {
+            MS_LOG(WARNING) << "hello boy ************************** print post value for kernel "
+                            << kernel->DebugString() << " index " << i << " size " << kernel_inputs[i]->size << ":"
+                            << ((float *)host_addr)[j];
+          }
+          delete[] host_addr;
+        }
       }
 #ifdef ENABLE_DEBUGGER
       MS_EXCEPTION_IF_NULL(debugger_);
