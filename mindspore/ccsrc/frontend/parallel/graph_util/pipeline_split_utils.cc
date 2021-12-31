@@ -131,7 +131,8 @@ CNodePtr FindNodeWithMircoSize(const AnfNodePtr &node_user, const FuncGraphManag
 }
 
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
-                            const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map) {
+                            const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map,
+                            const int64_t &pipeline_offset) {
   auto cnode = node_user.first->cast<CNodePtr>();
   if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
     return;
@@ -165,7 +166,8 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     }
   }
   args1 = MakeValue(param_ptr->user_data<TensorLayout>()->opt_shard_group());
-  args2 = MakeValue(param_ptr->param_info()->comm_fusion() + step * PIPELINE_FUSTION_OFFSET);
+  // If grad_accumulation_shard is false; the default value of step is 0, so pipeline_offset can be any value.
+  args2 = MakeValue(param_ptr->param_info()->comm_fusion() + step * pipeline_offset);
   OperatorAttrs attrs = {};
   auto py_instance = CreateOpInstance(attrs, VIRTUAL_ASSIGN_ADD, VIRTUAL_ASSIGN_ADD);
   auto value_node = NewValueNode(py_instance);
@@ -196,6 +198,46 @@ void InsertVirtualAccuGrad(const AnfNodePtr &recv, const FuncGraphManagerPtr &ma
   (void)manager->Replace(recv, virtual_node);
 }
 
+// Find the maximum and the minimum of the fusion id set by the user
+void FindMinMaxFusionId(const FuncGraphPtr &root, int64_t *pipeline_offset) {
+  int64_t max_value = -1;
+  int64_t min_value = -1;
+  auto parameters = root->parameters();
+  for (auto &parameter : parameters) {
+    auto parameter_ptr = parameter->cast<ParameterPtr>();
+    auto accu_parameter = FindGradAccuParameter(parameters, parameter_ptr->name());
+    if (!accu_parameter) {
+      continue;
+    }
+    auto param_ptr = accu_parameter->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    auto param_info = param_ptr->param_info();
+    if (!param_info) {
+      continue;
+    }
+    int64_t fusion_type = param_info->comm_fusion();
+    if (min_value != -1) {
+      min_value = std::min(min_value, fusion_type);
+
+    } else {
+      min_value = fusion_type;
+    }
+    min_value = (min_value != -1) ? std::min(min_value, fusion_type) : fusion_type;
+    max_value = (max_value != -1) ? std::max(max_value, fusion_type) : fusion_type;
+  }
+  if (min_value < 0 || max_value < 0) {
+    MS_LOG(EXCEPTION) << "Find the fusion id from the parameter is -1, "
+                         "which means there is no fusion set by the user. Please"
+                         "set the fusion for each parameter by layer.set_comm_fusion(0), where layer is your network.";
+  }
+  *pipeline_offset = max_value - min_value + 1;
+  MS_LOG(INFO) << "Find the maximum fusion value " << max_value << " and minimum value " << min_value
+               << " , the pipeline "
+                  "offset between "
+                  "micro steps is "
+               << *pipeline_offset;
+}
+
 AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, const std::string &name) {
   for (auto &parameter : parameters) {
     auto param_ptr = parameter->cast<ParameterPtr>();
@@ -211,7 +253,8 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
   return nullptr;
 }
 
-void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
+                        const int64_t &pipeline_offset) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
   for (auto &node : all_nodes) {
@@ -239,10 +282,10 @@ void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
           IsPrimitiveCNode(temp_node, prim::kPrimMicroStepAllGather)) {
         auto node_set = node_users_map[temp_node];
         for (auto &node_user : node_set) {
-          InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map);
+          InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map, pipeline_offset);
         }
       } else {
-        InsertVirtualAssignAdd(temp_user, root->manager(), accu_parameter, node_users_map);
+        InsertVirtualAssignAdd(temp_user, root->manager(), accu_parameter, node_users_map, pipeline_offset);
       }
     }
     InsertVirtualAccuGrad(node, root->manager(), accu_parameter);
@@ -280,7 +323,7 @@ std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr,
   return to_be_visited_set;
 }
 
-void AddVirtualAssignAdd(const FuncGraphPtr &root) {
+void AddVirtualAssignAdd(const FuncGraphPtr &root, const int64_t &pipeline_offset) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
   for (auto &parameter : parameters) {
@@ -298,7 +341,7 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
       }
       auto node_set = FindNextNode(temp_node, root, node_users_map);
       for (auto &node_user : node_set) {
-        InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map);
+        InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map, pipeline_offset);
       }
     }
   }

@@ -3154,9 +3154,14 @@ static void HandleDataParallel() {
 
 static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
+  int64_t pipeline_offset = PIPELINE_FUSTION_OFFSET;
   if (pipeline_stages > 1) {
-    AddVirtualAssignAdd(root);
-    HandleReceiveParam(root, all_nodes);
+    if (grad_accumulation_shard) {
+      FindMinMaxFusionId(root, &pipeline_offset);
+    }
+    AddVirtualAssignAdd(root, pipeline_offset);
+    HandleReceiveParam(root, all_nodes, pipeline_offset);
   }
 }
 
