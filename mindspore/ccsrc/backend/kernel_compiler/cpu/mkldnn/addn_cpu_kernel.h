@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
 class AddNCPUKernel : public MKLCPUKernel {
  public:
   AddNCPUKernel() = default;
@@ -33,23 +34,45 @@ class AddNCPUKernel : public MKLCPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  template <typename T>
-  void LaunchNnacl(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
   void CheckParam(const CNodePtr &kernel_node);
   size_t input_num_{0};
   std::vector<size_t> output_shape_;
   TypeId dtype_{kNumberTypeFloat32};
 };
 
-MS_REG_CPU_KERNEL(AddN,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  AddNCPUKernel);
-MS_REG_CPU_KERNEL(AddN,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                  AddNCPUKernel);
-MS_REG_CPU_KERNEL(AddN,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-                  AddNCPUKernel);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+                    AddNCPUKernel, int8_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+                    AddNCPUKernel, int16_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+                    AddNCPUKernel, int32_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+                    AddNCPUKernel, int64_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+                    AddNCPUKernel, uint8_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+                    AddNCPUKernel, uint16_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+                    AddNCPUKernel, uint32_t);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+                    AddNCPUKernel, uint64_t);
+MS_REG_CPU_KERNEL_T(
+  AddN, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  AddNCPUKernel, float16);
+MS_REG_CPU_KERNEL_T(
+  AddN, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  AddNCPUKernel, float);
+MS_REG_CPU_KERNEL_T(
+  AddN, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  AddNCPUKernel, double);
 }  // namespace kernel
 }  // namespace mindspore
 

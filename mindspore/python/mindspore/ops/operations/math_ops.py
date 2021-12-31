@@ -1571,6 +1571,7 @@ class AddN(Primitive):
     def __init__(self):
         """Initialize AddN."""
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def check_elim(self, inputs):
         if len(inputs) != 1:
