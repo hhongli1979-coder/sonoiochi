@@ -509,9 +509,9 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
     }
   } else if (value_proto.has_denotation()) {
     if (value_proto.denotation() == "UMonadType") {
-      node->set_abstract(kUMonad->ToAbstract());
+      node->set_abstract(GetUMonad()->ToAbstract());
     } else if (value_proto.denotation() == "IOMonadType") {
-      node->set_abstract(kIOMonad->ToAbstract());
+      node->set_abstract(GetIOMonad()->ToAbstract());
     }
     MS_LOG(DEBUG) << "Not tensor. parameter type: " << value_proto.denotation();
   }
@@ -829,14 +829,14 @@ bool MSANFModelParser::ObtainValueNodeInMonadForm(const std::string &value_node_
                                                   const mind_ir::AttributeProto &attr_proto) {
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
   if (ref_attr_name.find("UMonad") != std::string::npos) {
-    auto monad_abs = kUMonad->ToAbstract();
-    auto new_value_node = NewValueNode(kUMonad);
+    auto monad_abs = GetUMonad()->ToAbstract();
+    auto new_value_node = NewValueNode(GetUMonad());
     MS_EXCEPTION_IF_NULL(new_value_node);
     new_value_node->set_abstract(monad_abs);
     anfnode_build_map_[value_node_name] = new_value_node;
   } else if (ref_attr_name.find("IOMonad") != std::string::npos) {
-    auto monad_abs = kIOMonad->ToAbstract();
-    auto new_value_node = NewValueNode(kIOMonad);
+    auto monad_abs = GetIOMonad()->ToAbstract();
+    auto new_value_node = NewValueNode(GetIOMonad());
     MS_EXCEPTION_IF_NULL(new_value_node);
     new_value_node->set_abstract(monad_abs);
     anfnode_build_map_[value_node_name] = new_value_node;
@@ -1029,7 +1029,7 @@ bool MSANFModelParser::SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_p
   if (primitive != nullptr) {
     auto node_type = primitive->name();
     if (node_type == "UpdateState") {
-      node_ptr->set_abstract(kUMonad->ToAbstract());
+      node_ptr->set_abstract(GetUMonad()->ToAbstract());
     } else if (node_type == "Depend") {
       node_ptr->set_abstract(kBool->ToAbstract());
     } else {

@@ -28,10 +28,7 @@ using ValuePtr = std::shared_ptr<Value>;
 
 class PrimalAttrManager {
  public:
-  static PrimalAttrManager &GetInstance() noexcept {
-    static PrimalAttrManager instance;
-    return instance;
-  }
+  static PrimalAttrManager &GetInstance() noexcept;
   PrimalAttrManager(const PrimalAttrManager &) = delete;
   PrimalAttrManager &operator=(const PrimalAttrManager &) = delete;
   ~PrimalAttrManager() = default;

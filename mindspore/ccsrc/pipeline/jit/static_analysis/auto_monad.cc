@@ -688,10 +688,10 @@ class SideEffectFinder {
   void SetupEffectBranches(const EffectInfo &info, const std::vector<FuncGraphPtr> &branches) {
     // Setup monad parameters for all branches according the effect info.
     if (info.memory || info.load) {
-      AddMonadParameters(branches, "u", kUMonad->ToAbstract());
+      AddMonadParameters(branches, "u", GetUMonad()->ToAbstract());
     }
     if (info.io) {
-      AddMonadParameters(branches, "io", kIOMonad->ToAbstract());
+      AddMonadParameters(branches, "io", GetIOMonad()->ToAbstract());
     }
     // Set merged effect info to both branches.
     for (auto &branch : branches) {
@@ -1077,11 +1077,11 @@ class SideEffectFinder {
   void AddMonadForCaller(const CNodePtr &caller, const EffectInfo &info) {
     if (info.memory || info.load) {
       // Add u monad argument to caller if need.
-      AddMonadArgument(caller, kUMonad);
+      AddMonadArgument(caller, GetUMonad());
     }
     if (info.io) {
       // Add io monad argument to caller if need.
-      AddMonadArgument(caller, kIOMonad);
+      AddMonadArgument(caller, GetIOMonad());
     }
   }
 
@@ -1099,7 +1099,7 @@ class SideEffectFinder {
     // Add monad argument if not yet.
     auto monad_input = NewValueNode(monad);
     monad_input->set_abstract(monad_abs);
-    if ((monad == kUMonad) && cnode->size() > 1 && HasAbstractIOMonad(cnode->inputs().back())) {
+    if ((monad == GetUMonad()) && cnode->size() > 1 && HasAbstractIOMonad(cnode->inputs().back())) {
       // Insert u monad before io monad.
       size_t last_index = cnode->size() - 1;
       cnode->add_input(cnode->input(last_index));
@@ -1280,16 +1280,16 @@ class AutoMonadConverter {
       (void)GetUniverse();
       bool load_with_primitive = (info.load && IsPrimitiveCNode(cnode));
       if (!cnode->IsEffectHandled() && !load_with_primitive) {
-        auto u_node = NewValueNode(kUMonad);
-        u_node->set_abstract(kUMonad->ToAbstract());
+        auto u_node = NewValueNode(GetUMonad());
+        u_node->set_abstract(GetUMonad()->ToAbstract());
         cnode->add_input(u_node);
       }
     }
     if (info.io) {
       (void)GetIoState();
       if (!cnode->IsEffectHandled()) {
-        auto io = NewValueNode(kIOMonad);
-        io->set_abstract(kIOMonad->ToAbstract());
+        auto io = NewValueNode(GetIOMonad());
+        io->set_abstract(GetIOMonad()->ToAbstract());
         cnode->add_input(io);
       }
     }
@@ -1491,10 +1491,10 @@ class AutoMonadConverter {
   AnfNodePtr &GetUniverse() {
     if (u_ == nullptr) {
       if (top_) {
-        u_ = NewValueNode(kUMonad);
-        u_->set_abstract(kUMonad->ToAbstract());
+        u_ = NewValueNode(GetUMonad());
+        u_->set_abstract(GetUMonad()->ToAbstract());
       } else {
-        u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
+        u_ = AddMonadParameter(func_graph_, "u", GetUMonad()->ToAbstract());
       }
     }
     return u_;
@@ -1503,10 +1503,10 @@ class AutoMonadConverter {
   AnfNodePtr &GetIoState() {
     if (io_ == nullptr) {
       if (top_) {
-        io_ = NewValueNode(kIOMonad);
-        io_->set_abstract(kIOMonad->ToAbstract());
+        io_ = NewValueNode(GetIOMonad());
+        io_->set_abstract(GetIOMonad()->ToAbstract());
       } else {
-        io_ = AddMonadParameter(func_graph_, "io", kIOMonad->ToAbstract());
+        io_ = AddMonadParameter(func_graph_, "io", GetIOMonad()->ToAbstract());
       }
     }
     return io_;

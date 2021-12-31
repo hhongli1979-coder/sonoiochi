@@ -35,7 +35,7 @@ AnfNodePtr CloneCNode(const AnfNodePtr &anf_node) {
   node->set_abstract(cnode->abstract());
   node->set_forward(cnode->forward().first, cnode->forward().second);
   node->set_inputs_value(cnode->inputs_value());
-  ScopePtr scope = (anf_node->scope() != kDefaultScope) ? anf_node->scope() : kDefaultScope;
+  ScopePtr scope = (anf_node->scope() != GetDefaultScope()) ? anf_node->scope() : GetDefaultScope();
   node->set_scope(scope);
   node->set_kernel_info(cnode->kernel_info_ptr());
   node->set_primal_attrs(cnode->primal_attrs());

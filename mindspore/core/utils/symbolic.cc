@@ -35,5 +35,8 @@ bool EnvInstance::operator==(const Value &other) const {
   }
   return false;
 }
-std::shared_ptr<EnvInstance> newenv = std::make_shared<EnvInstance>();
+std::shared_ptr<EnvInstance> GetNewEnv() {
+  static std::shared_ptr<EnvInstance> env = std::make_shared<EnvInstance>();
+  return env;
+}
 }  // namespace mindspore

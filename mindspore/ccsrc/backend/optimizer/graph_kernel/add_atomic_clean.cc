@@ -429,11 +429,11 @@ void AtomicCleanInsertter::ProcessOriginCNode(
 CNodePtr AtomicCleanInsertter::InsertUpdateState(const KernelGraphPtr &main_graph,
                                                  const CNodePtr &composite_node) const {
   // Insert update_state_node, need mount a monad node.
-  auto u = NewValueNode(kUMonad);
-  u->set_abstract(kUMonad->ToAbstract());
+  auto u = NewValueNode(GetUMonad());
+  u->set_abstract(GetUMonad()->ToAbstract());
   AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), u, composite_node};
   auto update_state_cnode = main_graph->NewCNode(update_state_inputs);
-  update_state_cnode->set_abstract(kUMonad->ToAbstract());
+  update_state_cnode->set_abstract(GetUMonad()->ToAbstract());
   main_graph->AddNode(update_state_cnode);
   return update_state_cnode;
 }

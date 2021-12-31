@@ -85,7 +85,7 @@ bool HasUMonadType(const TypePtrList &types) {
   // If UMonad is the only type, ignore it.
   if (types_size > 1) {
     auto last_type = types[types_size - 1];
-    if (IsIdentidityOrSubclass(last_type, kUMonadType)) {
+    if (IsIdentidityOrSubclass(last_type, GetUMonadType())) {
       MS_LOG(DEBUG) << "Have Extra UMonad type";
       return true;
     }

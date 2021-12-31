@@ -196,7 +196,8 @@ class MS_CORE_API MetaFuncGraphAbstractClosure final : public AbstractFuncAtom {
   /// \param[in] tracking_id A Node identifies different uses of the meta_func_graph.
   /// \param[in] scope The scope to which the tracking_id belong to.
   explicit MetaFuncGraphAbstractClosure(const MetaFuncGraphPtr &meta_func_graph,
-                                        const AnfNodePtr &tracking_id = nullptr, const ScopePtr &scope = kDefaultScope)
+                                        const AnfNodePtr &tracking_id = nullptr,
+                                        const ScopePtr &scope = GetDefaultScope())
       : meta_func_graph_(meta_func_graph), tracking_id_(AnfNodeWeakPtr(tracking_id)), scope_(scope) {}
 
   /// \brief Destructor of MetaFuncGraphAbstractClosure.
@@ -208,7 +209,7 @@ class MS_CORE_API MetaFuncGraphAbstractClosure final : public AbstractFuncAtom {
   /// \return The MetaFuncGraph that this MetaFuncGraphAbstractClosure corresponding to.
   MetaFuncGraphPtr meta_func_graph() { return meta_func_graph_; }
 
-  AnalysisContextPtr context() const override { return kDummyAnalysisContext; }
+  AnalysisContextPtr context() const override { return GetDummyAnalysisContext(); }
 
   /// \brief Get the Scope that this MetaFuncGraphAbstractClosure corresponding to.
   ///

@@ -690,7 +690,7 @@ CNodePtr KernelAdjust::CreateNPUGetFloatStatus(const std::shared_ptr<session::Ke
   std::vector<AnfNodePtr> npu_get_inputs = {NewValueNode(npu_get_primitive), npu_alloc_cnode};
   auto npu_get_cnode = kernel_graph_ptr->NewCNode(npu_get_inputs);
   MS_EXCEPTION_IF_NULL(npu_get_cnode);
-  npu_alloc_cnode->set_scope(kDefaultScope);
+  npu_alloc_cnode->set_scope(GetDefaultScope());
   npu_get_cnode->set_abstract(npu_alloc_cnode->abstract());
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
@@ -713,7 +713,7 @@ CNodePtr KernelAdjust::CreateNPUClearStatus(const std::shared_ptr<session::Kerne
   std::vector<AnfNodePtr> npu_clear_inputs = {NewValueNode(npu_clear_primitive), npu_alloc_cnode};
   auto npu_clear_cnode = kernel_graph_ptr->NewCNode(npu_clear_inputs);
   MS_EXCEPTION_IF_NULL(npu_clear_cnode);
-  npu_alloc_cnode->set_scope(kDefaultScope);
+  npu_alloc_cnode->set_scope(GetDefaultScope());
   npu_clear_cnode->set_abstract(npu_alloc_cnode->abstract());
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
@@ -736,7 +736,7 @@ CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::Kerne
   std::vector<AnfNodePtr> npu_alloc_inputs = {NewValueNode(npu_alloc_primitive)};
   auto npu_alloc_cnode = kernel_graph_ptr->NewCNode(npu_alloc_inputs);
   MS_EXCEPTION_IF_NULL(npu_alloc_cnode);
-  npu_alloc_cnode->set_scope(kDefaultScope);
+  npu_alloc_cnode->set_scope(GetDefaultScope());
   std::vector<size_t> npu_output_shape = {kNPUShape};
   AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {npu_output_shape}, npu_alloc_cnode.get());
 
@@ -759,7 +759,7 @@ CNodePtr KernelAdjust::CreateAssignAdd(const std::shared_ptr<session::KernelGrap
   std::vector<AnfNodePtr> assign_add_inputs = {NewValueNode(assign_add_primitive), specify_para, npu_alloc_cnode};
   auto assign_add_cnode = kernel_graph_ptr->NewCNode(assign_add_inputs);
   MS_EXCEPTION_IF_NULL(assign_add_cnode);
-  assign_add_cnode->set_scope(kDefaultScope);
+  assign_add_cnode->set_scope(GetDefaultScope());
   assign_add_cnode->set_abstract(specify_para->abstract());
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
@@ -808,7 +808,7 @@ CNodePtr KernelAdjust::CreateAssign(const std::shared_ptr<session::KernelGraph> 
   std::vector<AnfNodePtr> assign_inputs = {NewValueNode(assign_primitive), specify_para, reset_value_node};
   auto assign_cnode = kernel_graph_ptr->NewCNode(assign_inputs);
   MS_EXCEPTION_IF_NULL(assign_cnode);
-  assign_cnode->set_scope(kDefaultScope);
+  assign_cnode->set_scope(GetDefaultScope());
   assign_cnode->set_abstract(specify_para->abstract());
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(

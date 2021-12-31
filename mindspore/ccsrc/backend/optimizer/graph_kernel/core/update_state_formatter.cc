@@ -216,8 +216,8 @@ bool ExtendOutputForUpdateState::ProcessIndex(const FuncGraphPtr &func_graph, co
     // replace the getitem with a value node that is unrelated to the original node.
     // and this value node will be removed at the later pass.
     MS_LOG(INFO) << "The " << getitems_[index]->fullname_with_scope() << " only has UpdateState user.";
-    new_node = NewValueNode(kUMonad)->cast<AnfNodePtr>();
-    new_node->set_abstract(kUMonad->ToAbstract());
+    new_node = NewValueNode(GetUMonad())->cast<AnfNodePtr>();
+    new_node->set_abstract(GetUMonad()->ToAbstract());
   } else {
     // Create MakeTuple, even though the group size is 1, the following pass will spread the MakeTuple,
     // so it's unnecessary to set abstract for it.

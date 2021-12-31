@@ -17,6 +17,12 @@
 #include "ir/dtype/monad_type.h"
 
 namespace mindspore {
-const TypePtr kUMonadType = std::make_shared<UMonadType>();
-const TypePtr kIOMonadType = std::make_shared<IOMonadType>();
+const TypePtr GetUMonadType() {
+  static const TypePtr kUMonadType = std::make_shared<UMonadType>();
+  return kUMonadType;
+}
+const TypePtr GetIOMonadType() {
+  static const TypePtr kIOMonadType = std::make_shared<IOMonadType>();
+  return kIOMonadType;
+}
 }  // namespace mindspore
