@@ -426,6 +426,7 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   if (inserted) {
     AnfNodePtrList cnode_inputs{BuildPrimitiveValueNode(prim::kPrimPartial), BuildFuncGraphValueNode(func_graph)};
     iter->second = func_graph_user->NewCNode(std::move(cnode_inputs));
+    iter->second->set_abstract(func_graph->abstract());
   }
   auto cnode = dyn_cast<CNode>(iter->second);
   if (cnode == nullptr) {

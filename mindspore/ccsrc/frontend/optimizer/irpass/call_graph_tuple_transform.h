@@ -35,44 +35,43 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+using GraphTupleParamTransformPtr = std::shared_ptr<GraphTupleParamTransform>;
 // {G, Xs}-->transform graph call tuple inputs to flat inputs.
 class GraphCallTupleTransform : public AnfVisitor {
  public:
-  explicit GraphCallTupleTransform(GraphTupleParamTransform &transformer) : graph_transform_(transformer) {}
+  explicit GraphCallTupleTransform(const GraphTupleParamTransformPtr &transformer) : graph_transform_(transformer) {}
   ~GraphCallTupleTransform() override = default;
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
     auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     auto &inputs = cnode->inputs();
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
     if (fg == nullptr) {
       return nullptr;
     }
-    if (!CNodeHasTupleInput(cnode)) {
+    if (cache_nodes_.find(node) != cache_nodes_.end()) {
       return nullptr;
     }
-    FuncGraphPtr transformed_fg = graph_transform_(fg, optimizer->manager());
-    auto new_node = TransformCallGraph(transformed_fg, cnode);
+
+    AnfNodePtr new_node = nullptr;
+    if (CNodeHasTupleInput(cnode)) {
+      FuncGraphPtr transformed_fg = (*graph_transform_)(fg, optimizer->manager());
+      new_node = TransformCallGraph(transformed_fg, cnode);
+    }
+    cache_nodes_.insert(new_node != nullptr ? new_node : node);
     return new_node;
   }
 
  private:
-  GraphTupleParamTransform &graph_transform_;
+  GraphTupleParamTransformPtr graph_transform_;
+  mindspore::HashSet<AnfNodePtr> cache_nodes_;
 };
 
 // {{switch, cond, true_branch, false_branch}, Xs} -->transform switch graph call tuple inputs to flat inputs.
 class SwitchCallTupleTransform : public AnfVisitor {
  public:
-  explicit SwitchCallTupleTransform(GraphTupleParamTransform &transformer) : graph_transform_(transformer) {}
+  explicit SwitchCallTupleTransform(const GraphTupleParamTransformPtr &transformer) : graph_transform_(transformer) {}
   ~SwitchCallTupleTransform() override = default;
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
-      return nullptr;
-    }
     auto switch_call_cnode = node->cast<CNodePtr>();
     auto call_inputs = switch_call_cnode->inputs();
     if (call_inputs.size() < 1) {
@@ -81,56 +80,67 @@ class SwitchCallTupleTransform : public AnfVisitor {
     if (!IsPrimitiveCNode(call_inputs[0], prim::kPrimSwitch)) {
       return nullptr;
     }
-    auto swich_cnode = call_inputs[0]->cast<CNodePtr>();
-    auto switch_inputs = swich_cnode->inputs();
-    if (switch_inputs.size() != 4) {
+    auto switch_cnode = call_inputs[0]->cast<CNodePtr>();
+    auto switch_inputs = switch_cnode->inputs();
+    constexpr size_t switch_input_num = 4;
+    if (switch_inputs.size() != switch_input_num) {
+      return nullptr;
+    }
+    if (cache_nodes_.find(node) != cache_nodes_.end() || cache_nodes_.find(switch_cnode) != cache_nodes_.end()) {
       return nullptr;
     }
 
-    AnfNodePtr transformed = nullptr;
-    bool true_br_changed = TransformBranchNode(switch_inputs[2], optimizer->manager(), &transformed);
-    if (true_br_changed) {
-      switch_inputs[2] = transformed;
-    }
-    bool false_br_changed = TransformBranchNode(switch_inputs[3], optimizer->manager(), &transformed);
-    if (false_br_changed) {
-      switch_inputs[3] = transformed;
-    }
+    AnfNodePtr new_node = nullptr;
+    AnfNodePtr new_switch_node = nullptr;
+    bool true_br_changed = TransformBranchNode(&switch_inputs[2], optimizer->manager());
+    bool false_br_changed = TransformBranchNode(&switch_inputs[3], optimizer->manager());
     if (true_br_changed || false_br_changed) {
-      call_inputs[0] = swich_cnode->func_graph()->NewCNode(switch_inputs);
+      call_inputs[0] = switch_cnode->func_graph()->NewCNode(switch_inputs);
+      call_inputs[0]->set_abstract(switch_cnode->abstract());
+      new_switch_node = call_inputs[0];
     }
     if (CNodeHasTupleInput(switch_call_cnode)) {
-      return TransformSwitchCall(call_inputs[0], switch_call_cnode);
+      new_node = TransformSwitchCall(call_inputs[0], switch_call_cnode);
     }
-    if (true_br_changed || false_br_changed) {
-      return switch_call_cnode->func_graph()->NewCNode(call_inputs);
+    if (new_node == nullptr && (true_br_changed || false_br_changed)) {
+      new_node = switch_call_cnode->func_graph()->NewCNode(call_inputs);
+      new_node->set_abstract(switch_call_cnode->abstract());
     }
-    return nullptr;
+    cache_nodes_.insert(new_node != nullptr ? new_node : node);
+    cache_nodes_.insert(new_switch_node != nullptr ? new_switch_node : switch_cnode);
+    return new_node;
   }
 
-  bool TransformBranchNode(AnfNodePtr node, FuncGraphManagerPtr mng, AnfNodePtr *trans_node) {
+  bool TransformBranchNode(AnfNodePtr *trans_node, FuncGraphManagerPtr mng) {
+    auto node = *trans_node;
     if (IsValueNode<FuncGraph>(node)) {
-      FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
+      auto fg = GetValueNode<FuncGraphPtr>(node);
       if (FuncGraphHasTupleInput(fg)) {
-        FuncGraphPtr transformed_fg = graph_transform_(fg, mng);
+        FuncGraphPtr transformed_fg = (*graph_transform_)(fg, mng);
         *trans_node = NewValueNode(transformed_fg);
         return true;
       }
       return false;
     }
     if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      if (cache_nodes_.find(node) != cache_nodes_.end()) {
+        return false;
+      }
+
+      AnfNodePtr new_node = nullptr;
       auto partial_inputs = node->cast<CNodePtr>()->inputs();
       if (IsValueNode<FuncGraph>(partial_inputs[1])) {
-        FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(partial_inputs[1]);
+        auto fg = GetValueNode<FuncGraphPtr>(partial_inputs[1]);
         if (FuncGraphHasTupleInput(fg)) {
-          fg = graph_transform_(fg, mng);
+          fg = (*graph_transform_)(fg, mng);
         }
         if (CNodeHasTupleInput(node->cast<CNodePtr>())) {
-          *trans_node = TransformPartial(fg, node->cast<CNodePtr>());
-          return true;
+          new_node = TransformPartial(fg, node->cast<CNodePtr>());
+          *trans_node = new_node;
         }
       }
-      return false;
+      cache_nodes_.insert(new_node != nullptr ? new_node : node);
+      return new_node != nullptr;
     }
 
     MS_LOG(WARNING) << "Got unexpected switch branch node " << node->DebugString();
@@ -138,19 +148,18 @@ class SwitchCallTupleTransform : public AnfVisitor {
   }
 
  private:
-  GraphTupleParamTransform &graph_transform_;
+  GraphTupleParamTransformPtr graph_transform_;
+  mindspore::HashSet<AnfNodePtr> cache_nodes_;
 };
 
 // {{switch_layer, index, {make_tuple, br1, br2,...,}}, Xs} ->
 // transform switch layer graph call tuple inputs to flat inputs.
 class SwitchLayerCallTupleTransform : public AnfVisitor {
  public:
-  explicit SwitchLayerCallTupleTransform(GraphTupleParamTransform &transformer) : graph_transform_(transformer) {}
+  explicit SwitchLayerCallTupleTransform(const GraphTupleParamTransformPtr &transformer)
+      : graph_transform_(transformer) {}
   ~SwitchLayerCallTupleTransform() override = default;
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
-      return nullptr;
-    }
     auto switch_layer_call_cnode = node->cast<CNodePtr>();
     auto call_inputs = switch_layer_call_cnode->inputs();
     if (call_inputs.size() < 1) {
@@ -159,28 +168,39 @@ class SwitchLayerCallTupleTransform : public AnfVisitor {
     if (!IsPrimitiveCNode(call_inputs[0], prim::kPrimSwitchLayer)) {
       return nullptr;
     }
-    auto swich_layer_cnode = call_inputs[0]->cast<CNodePtr>();
-    auto switch_layer_inputs = swich_layer_cnode->inputs();
-    if (switch_layer_inputs.size() != 3) {
+
+    auto switch_layer_cnode = call_inputs[0]->cast<CNodePtr>();
+    auto switch_layer_inputs = switch_layer_cnode->inputs();
+    constexpr size_t switch_layer_input_num = 3;
+    if (switch_layer_inputs.size() != switch_layer_input_num) {
+      return nullptr;
+    }
+    if (cache_nodes_.find(node) != cache_nodes_.end() || cache_nodes_.find(switch_layer_cnode) != cache_nodes_.end()) {
       return nullptr;
     }
 
-    AnfNodePtr transformed = nullptr;
-    bool layer_changed = TransformLayerNode(switch_layer_inputs[2], optimizer->manager(), &transformed);
+    AnfNodePtr new_node = nullptr;
+    AnfNodePtr new_switch_node = nullptr;
+    bool layer_changed = TransformLayerNode(&switch_layer_inputs[2], optimizer->manager());
     if (layer_changed) {
-      switch_layer_inputs[2] = transformed;
       call_inputs[0] = switch_layer_call_cnode->func_graph()->NewCNode(switch_layer_inputs);
+      call_inputs[0]->set_abstract(switch_layer_call_cnode->abstract());
+      new_switch_node = call_inputs[0];
     }
     if (CNodeHasTupleInput(switch_layer_call_cnode)) {
-      return TransformSwitchCall(call_inputs[0], switch_layer_call_cnode);
+      new_node = TransformSwitchCall(call_inputs[0], switch_layer_call_cnode);
     }
-    if (layer_changed) {
-      return switch_layer_call_cnode->func_graph()->NewCNode(call_inputs);
+    if (new_node == nullptr && layer_changed) {
+      new_node = switch_layer_call_cnode->func_graph()->NewCNode(call_inputs);
+      new_node->set_abstract(switch_layer_call_cnode->abstract());
     }
-    return nullptr;
+    cache_nodes_.insert(new_node != nullptr ? new_node : node);
+    cache_nodes_.insert(new_switch_node != nullptr ? new_switch_node : switch_layer_cnode);
+    return new_node;
   }
 
-  bool TransformLayerNode(AnfNodePtr node, FuncGraphManagerPtr mng, AnfNodePtr *trans_node) {
+  bool TransformLayerNode(AnfNodePtr *trans_node, FuncGraphManagerPtr mng) {
+    auto node = *trans_node;
     if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
       MS_LOG(WARNING) << "SwitchLayer input is not MakeTuple";
       return false;
@@ -194,25 +214,29 @@ class SwitchLayerCallTupleTransform : public AnfVisitor {
       }
       FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(tuple_inputs[i]);
       if (FuncGraphHasTupleInput(fg)) {
-        FuncGraphPtr transformed_fg = graph_transform_(fg, mng);
+        FuncGraphPtr transformed_fg = (*graph_transform_)(fg, mng);
         tuple_inputs[i] = NewValueNode(transformed_fg);
         changed = true;
       }
     }
     if (changed) {
-      *trans_node = node->func_graph()->NewCNode(tuple_inputs);
+      auto new_node = node->func_graph()->NewCNode(tuple_inputs);
+      new_node->set_abstract(node->abstract());
+      cache_nodes_.insert(new_node);
+      *trans_node = new_node;
     }
     return changed;
   }
 
  private:
-  GraphTupleParamTransform &graph_transform_;
+  GraphTupleParamTransformPtr graph_transform_;
+  mindspore::HashSet<AnfNodePtr> cache_nodes_;
 };
 
 class CallGraphTupleTransform : public OptimizerCaller {
  public:
   CallGraphTupleTransform()
-      : graph_transformer_(),
+      : graph_transformer_(std::make_shared<GraphTupleParamTransform>()),
         graph_call_transform_(std::make_shared<GraphCallTupleTransform>(graph_transformer_)),
         switch_call_transform_(std::make_shared<SwitchCallTupleTransform>(graph_transformer_)),
         switch_layer_call_transform_(std::make_shared<SwitchLayerCallTupleTransform>(graph_transformer_)) {
@@ -223,7 +247,11 @@ class CallGraphTupleTransform : public OptimizerCaller {
   ~CallGraphTupleTransform() = default;
 
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    AnfNodePtr new_node;
+    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    AnfNodePtr new_node = nullptr;
     for (auto &transform : transformers_) {
       new_node = (*transform)(optimizer, node);
       if (new_node != nullptr) {
@@ -234,7 +262,7 @@ class CallGraphTupleTransform : public OptimizerCaller {
   }
 
  private:
-  GraphTupleParamTransform graph_transformer_;
+  GraphTupleParamTransformPtr graph_transformer_;
   OptimizerCallerPtr graph_call_transform_;
   OptimizerCallerPtr switch_call_transform_;
   OptimizerCallerPtr switch_layer_call_transform_;
