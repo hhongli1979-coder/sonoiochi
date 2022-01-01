@@ -37,6 +37,7 @@ class MS_CORE_API AvgPoolGrad : public PoolGrad {
 
 AbstractBasePtr AvgPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
+using kPrimAvgPoolGradPtr = std::shared_ptr<AvgPoolGrad>;
 }  // namespace ops
 }  // namespace mindspore
 
