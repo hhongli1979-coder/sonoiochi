@@ -40,7 +40,7 @@ class AvgPoolV1 : public PrimitiveC {
 };
 
 AbstractBasePtr AvgPoolV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args);
+                               const std::vector<AbstractBasePtr> &input_args);
 using PrimAvgPoolV1Ptr = std::shared_ptr<AvgPoolV1>;
 }  // namespace ops
 }  // namespace mindspore

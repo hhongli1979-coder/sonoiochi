@@ -1983,7 +1983,7 @@ class AvgPoolV1(Primitive):
         ValueError: If length of shape of `x` is not equal to 4.
 
     Supported Platforms:
-
+        ``Ascend``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -2032,6 +2032,8 @@ class AvgPoolV1(Primitive):
         self.strides_adapted = self.strides if self.format == "NCHW" else (
             self.strides[0], self.strides[2], self.strides[3], self.strides[1])
         self.add_prim_attr("strides", self.strides_adapted)
+
+        self.add_prim_attr("cust_aicpu", "AvgPool")
 
 
 class Conv2DBackpropInput(Primitive):

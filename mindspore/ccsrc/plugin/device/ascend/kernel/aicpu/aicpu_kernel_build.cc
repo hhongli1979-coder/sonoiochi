@@ -291,6 +291,12 @@ void SetNodedefProto(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDe
   if (op_name == kInitDataSetQueue) {
     op_name = kInitData;
   }
+  if (op_name == "AvgPoolV1") {
+    op_name = "AvgPool";
+  }
+  if (op_name == "AvgPoolGradV1") {
+    op_name = "AvgPoolGrad";
+  }
   // set op name
   proto->set_op(op_name);
   // set inputs tensor

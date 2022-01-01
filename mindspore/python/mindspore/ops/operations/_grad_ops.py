@@ -865,6 +865,8 @@ class AvgPoolGradV1(Primitive):
         self.add_prim_attr("kernel_size", self.kernel_size_adapted)
         self.add_prim_attr("strides", self.strides_adapted)
 
+        self.add_prim_attr("cust_aicpu", "AvgPoolGrad")
+
 
 class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
     """Gradients of the adaptive avg pool 2D operation."""

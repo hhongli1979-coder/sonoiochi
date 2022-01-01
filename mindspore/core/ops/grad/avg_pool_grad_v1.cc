@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace ops {
 abstract::ShapePtr AvgPoolGradV1InferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+                                           const std::vector<AbstractBasePtr> &input_args) {
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
 
@@ -68,7 +68,7 @@ TypePtr AvgPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<Abstr
 }
 
 AbstractBasePtr AvgPoolGradV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
+                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t num_inputs = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, num_inputs, primitive->name());
