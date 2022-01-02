@@ -179,6 +179,12 @@ void printConvAttr(const Conv2DFusion *c) {
   PRINT_ATTR(c, out_channel);
 }
 
+void printMatMulAttr(const MatMul *m) {
+  PRINT_ATTR(m,transpose_a);
+  PRINT_ATTR(m,transpose_b);
+}
+
+
 void printNode(const CNode *node) {
   std::cout << "full name: " << node->name()->str() << "\n";
   std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
@@ -192,10 +198,14 @@ void printNode(const CNode *node) {
     std::cout << " " << node->outputIndex()->Get(i);
     std::cout << "\n";
   }
-  if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
-    printConvAttr(node->primitive()->value_as_Conv2DFusion());
-  // else if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
-  // printDWConv(node->primitive()->value_as_Conv2DFusion());
+  switch (node->primitive()->value_type()){
+     case PrimitiveType_Conv2DFusion:
+      printConvAttr(node->primitive()->value_as_Conv2DFusion());
+      break;
+     case PrimitiveType_MatMul:
+     printMatMulAttr(node->primitive()->value_as_MatMul());
+     break;
+  }
   if (node->quantType() > 0) {
     std::cout << "quantType: " << QuantizationType(node->quantType()).c_str() << "\n";
   }

@@ -46,6 +46,20 @@ int ExportSession::Init(const std::string model_name, std::string version) {
   return RET_OK;
 }
 
+bool  ExportSession::IsToDependOnly(EXPR *expr) { 
+  auto itr = outmap_.find(expr); 
+  if (itr != outmap_.end()) {
+   for (auto expr : itr->second) {
+   auto node = expr->node();
+   if (node->primitive() != schema::PrimitiveType_Depend) 
+   return false;
+   }
+   return true;
+  }
+  return false;
+}
+
+
 std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::TensorT &src_tensor) {
   int32_t data_type = src_tensor.dataType;
   auto src_category = Category::CONST_TENSOR;
@@ -95,11 +109,8 @@ std::unique_ptr<mindspore::schema::CNodeT> Export::CreateNode(Node *node, std::v
     return cnode;
   }
 
-bool Export::IsToDepend(ExportSession *session, EXPR *expr) {
- auto out = session->DestNode(expr);
-   if (out->primitive() ==  schema::PrimitiveType_Depend)
-   return true;
-   return false;
+bool Export::IsToDependOnly(ExportSession *session, EXPR *expr) {
+   return session->IsToDependOnly(expr);
  }
 
 
@@ -121,7 +132,7 @@ void Export::MakeEntry(ExportSession *session, Node *node) {
   auto data = (type == NodeType_ValueNode)? node->data()->data():empty;
   int idx = 0;
   for (size_t i = 0; i < outputs; i++) {    
-    if (IsToDepend(session,node->expr(i))) continue;
+    if (IsToDependOnly(session,node->expr(i))) continue;
     output_idx.push_back(last_id + idx);
     session->UpdateOutput(node->expr(i), last_id + idx);
     idx++;

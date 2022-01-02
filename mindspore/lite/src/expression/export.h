@@ -36,7 +36,7 @@ class ExportSession {
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
   int GetOutput(EXPR *expr) { return output_tensors_[expr]; }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
-  Node *DestNode(EXPR *expr) {return outmap_[expr].front()->node();}
+  bool  IsToDependOnly(EXPR *expr);
  private:
   schema::MetaGraphT *meta_graph_;
   std::unordered_map<EXPR *, int> output_tensors_;  // output tensors per EXPR
@@ -65,7 +65,7 @@ class Export {
   std::unique_ptr<mindspore::lite::Tensor> ConvertTensor(const schema::TensorT &src_tensor);
 
  private:
-  bool IsToDepend(ExportSession *session, EXPR *expr); 
+  bool IsToDependOnly(ExportSession *session, EXPR *expr); 
   static std::map<schema::PrimitiveType, Export *> ExportReg_;
 };
 

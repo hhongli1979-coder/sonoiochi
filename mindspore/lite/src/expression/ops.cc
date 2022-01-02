@@ -74,7 +74,7 @@ BatchNorm2dM::BatchNorm2dM(int outp) {
 
 
 
-ConvM::ConvM(const ConvConfig &cfg) {
+ConvM::ConvM(const ConvConfig &cfg) :Node() {
   auto op_param = malloc(sizeof(ConvParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
@@ -137,7 +137,7 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   return res;
 }
 
-DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
+DenseM::DenseM(int in, int out, bool has_bias) : Node() {
   auto op_param = malloc(sizeof(MatMulParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate MatMulParameter";
@@ -146,8 +146,10 @@ DenseM::DenseM(int in, int out, bool has_bias) : in_(in), out_(out) {
   set_name(UniqueName("Dense"));
   SetOpParam(op_param);
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
-  param->row_ = in;
-  param->col_ = out;
+  param->row_ = out;
+  param->col_ = in;
+  param->a_transpose_ = false;
+  param->b_transpose_ = true;
   Init();
   auto weights_data = input(1)->node()->data();
   Param::Mode mode = Param::UNIFORM;
@@ -181,7 +183,15 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   return res;
 }
 
-ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> &axis) {
+InputM::InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() {
+    expr()->SetSize(0);
+    expr()->SetDims(dims);
+    expr()->set_data_type(data_type);
+    expr()->set_format(fmt);
+    set_primitive(schema::PrimitiveType_NONE);
+  }
+
+ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> &axis) :Node() {
   expr()->SetSize(2);
   ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   param->mode_ = mode;

@@ -33,12 +33,7 @@ class BatchNorm2dM : public Node {
 
 class InputM : public Node {
  public:
-  InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() {
-    expr()->SetDims(dims);
-    expr()->set_data_type(data_type);
-    expr()->set_format(fmt);
-    set_primitive(schema::PrimitiveType_NONE);
-  }
+  InputM(const std::vector<int> dims, TypeId data_type, int fmt);
   Param *data() override {return &data_;}
  private:
   Param data_;
@@ -95,8 +90,6 @@ class DenseM : public Node {
     CreateWeights();
   }
   void CreateWeights();
-  int in_;
-  int out_;
 };
 
 class SoftmaxCrossEntropyM : public Node {
