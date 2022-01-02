@@ -2503,6 +2503,7 @@ class Concat(PrimitiveWithInfer):
         x_type = input_x['dtype']
         _, all_shp, _ = get_concat_offset(x_shp, x_type, axis, self.name)
         self.add_prim_attr('inputNums', len(x_shp))
+        self.add_prim_attr('N', len(x_shp))
         ret_shp = x_shp[0].copy()
         value = None
         if input_x['value'] is not None:
