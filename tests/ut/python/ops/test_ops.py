@@ -2744,6 +2744,12 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
     }),
+    ('LogSpace', {
+        'block': P.LogSpace(steps=10, base=2, dtype=mstype.float32),
+        'desc_inputs': [Tensor(1, mstype.float32),
+                        Tensor(10, mstype.float32)],
+        'skip': ['backward'],
+    }),
 ]
 
 test_case_image_ops = [
