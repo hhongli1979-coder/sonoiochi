@@ -19,34 +19,34 @@ static const std::string g_empty = "";
 bool g_verbose = false;
 
 template <typename T>
-void PrintTensorVal(const Tensor *tensor, int size, int length=0) {
+void PrintTensorVal(const Tensor *tensor, int size, int length = 0) {
   const T *data = reinterpret_cast<const T *>(tensor->data()->data());
   for (int i = 0; i < size; i++) std::cout << data[i] << " ";
   std::cout << "\n";
   T sum = 0;
   if (length > 0) {
-  for (int i = 0; i< length; i++) {
-    sum += data[i];
-  }
-  std::cout << "checksum:" << sum << "\n";
+    for (int i = 0; i < length; i++) {
+      sum += data[i];
+    }
+    std::cout << "checksum:" << sum << "\n";
   }
 }
 
-  std::string fmt_str(int fmt) {
-    switch (fmt) {
-      case Format_NCHW:
-        return "nchw";
-      case Format_NHWC:
-        return "nhwc";
-      case Format_CKHW:
-        return "ckhw";
-      case Format_KHWC:
-        return "khwc";
-      case Format_KCHW:
-        return "kchw";
-      default:
-        return std::to_string(fmt);
-    }
+std::string fmt_str(int fmt) {
+  switch (fmt) {
+    case Format_NCHW:
+      return "nchw";
+    case Format_NHWC:
+      return "nhwc";
+    case Format_CKHW:
+      return "ckhw";
+    case Format_KHWC:
+      return "khwc";
+    case Format_KCHW:
+      return "kchw";
+    default:
+      return std::to_string(fmt);
+  }
 }
 
 const std::string &QuantizationType(int type) {
@@ -180,31 +180,34 @@ void printConvAttr(const Conv2DFusion *c) {
 }
 
 void printMatMulAttr(const MatMul *m) {
-  PRINT_ATTR(m,transpose_a);
-  PRINT_ATTR(m,transpose_b);
+  PRINT_ATTR(m, transpose_a);
+  PRINT_ATTR(m, transpose_b);
 }
-
 
 void printNode(const CNode *node) {
   std::cout << "full name: " << node->name()->str() << "\n";
   std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
-  std::cout << "inputs:\n";
-  for (int i = 0; i < node->inputIndex()->size(); i++) {
-    std::cout << " " << node->inputIndex()->Get(i);
-    std::cout << "\n";
+  if (node->inputIndex()) {
+    std::cout << "inputs:\n";
+    for (int i = 0; i < node->inputIndex()->size(); i++) {
+      std::cout << " " << node->inputIndex()->Get(i);
+      std::cout << "\n";
+    }
   }
-  std::cout << "outputs:\n";
-  for (int i = 0; i < node->outputIndex()->size(); i++) {
-    std::cout << " " << node->outputIndex()->Get(i);
-    std::cout << "\n";
+  if (node->outputIndex()) {
+    std::cout << "outputs:\n";
+    for (int i = 0; i < node->outputIndex()->size(); i++) {
+      std::cout << " " << node->outputIndex()->Get(i);
+      std::cout << "\n";
+    }
   }
-  switch (node->primitive()->value_type()){
-     case PrimitiveType_Conv2DFusion:
+  switch (node->primitive()->value_type()) {
+    case PrimitiveType_Conv2DFusion:
       printConvAttr(node->primitive()->value_as_Conv2DFusion());
       break;
-     case PrimitiveType_MatMul:
-     printMatMulAttr(node->primitive()->value_as_MatMul());
-     break;
+    case PrimitiveType_MatMul:
+      printMatMulAttr(node->primitive()->value_as_MatMul());
+      break;
   }
   if (node->quantType() > 0) {
     std::cout << "quantType: " << QuantizationType(node->quantType()).c_str() << "\n";
