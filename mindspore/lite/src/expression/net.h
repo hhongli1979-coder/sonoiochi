@@ -35,6 +35,7 @@ class Net : public Node {
   
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
+    input_ = inputs;
     auto x = construct(inputs);
     output_ = x;
     return x;

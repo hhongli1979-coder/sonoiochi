@@ -71,13 +71,14 @@ std::vector<Node *> Net::Sort() {
 mindspore::schema::MetaGraphT *Net::MakeMs() {
   auto nodes = Sort();
   session_ = new ExportSession(outmap_);
-  session_->Init("name", "1.1.0");  // TODO take name from network
+  session_->Init(name(), "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
     auto exporter = Export::Get(node->primitive());
     if (exporter != nullptr) exporter->MakeEntry(session_, node);
     else MS_LOG(ERROR) << "No exporter found to " << schema::EnumNamePrimitiveType(node->primitive());
   }
+  session_->InOut(input_,output_);
   auto res = session_->meta_graph();
   delete session_;
   session_ = nullptr;

@@ -33,13 +33,6 @@ int ExportSession::Init(const std::string model_name, std::string version) {
     MS_LOG(ERROR) << "cannot allocate meta_graph";
     return RET_ERROR;
   }
-  auto sub_graph = std::make_unique<mindspore::schema::SubGraphT>();
-  if (sub_graph == nullptr) {
-    MS_LOG(ERROR) << "cannot allocate SubGraphT";
-    return RET_ERROR;
-  }
-  sub_graph->name = model_name + "_subgraph";
-  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
   meta_graph_->fmkType = kFmkVal;
   meta_graph_->name = model_name;
   meta_graph_->version = version;
@@ -57,6 +50,33 @@ bool ExportSession::IsToDependOnly(EXPR *expr) {
   }
   return false;
 }
+
+int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
+  for (auto &in: inputs) {
+    auto id = GetOutput(in);
+    meta_graph_->inputIndex.push_back(id);
+  }
+  for (auto &out:outputs) {
+    auto id = GetOutput(out);
+    meta_graph_->outputIndex.push_back(id);
+  }
+  auto sub_graph = std::make_unique<mindspore::schema::SubGraphT>();
+  if (sub_graph == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate SubGraphT";
+    return RET_ERROR;
+  }
+  auto model_name = meta_graph_->name;
+  sub_graph->name = model_name + "_subgraph";
+  sub_graph->inputIndices = meta_graph_->inputIndex;
+  sub_graph->outputIndices = meta_graph_->outputIndex;
+  for (size_t i=0; i< meta_graph_->nodes.size(); i++)
+    sub_graph->nodeIndices.push_back(i);
+  for (size_t  i=0; i< meta_graph_->allTensors.size(); i++ )
+    sub_graph->tensorIndices.push_back(i);
+  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
+  return RET_OK;
+}
+
 
 std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::TensorT &src_tensor) {
   int32_t data_type = src_tensor.dataType;
@@ -125,9 +145,6 @@ void Export::MakeEntry(ExportSession *session, Node *node) {
   int type = (node->primitive() == schema::PrimitiveType_NONE) ? NodeType_ValueNode : NodeType_CNode;
   auto data = (type == NodeType_ValueNode) ? node->data()->data() : empty;
   int idx = 0;
-  if (node->primitive() == schema::PrimitiveType_MatMul) {
-    std::cout << "mat mul" << std::endl;
-  }
   for (size_t i = 0; i < outputs; i++) {
     if (IsToDependOnly(session, node->expr(i))) continue;
     output_idx.push_back(last_id + idx);

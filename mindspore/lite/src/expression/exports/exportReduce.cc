@@ -29,6 +29,7 @@ auto prim = new schema::ReduceFusionT;
 prim->keep_dims= reduce_param->keep_dims_;
 prim->mode = static_cast<schema::ReduceMode>(reduce_param->mode_);
 prim->coeff = reduce_param->coeff;
+prim->reduce_to_end = reduce_param->reduce_to_end_;
 reduce_node->primitive->value.value = prim;
 return reduce_node;
 }
