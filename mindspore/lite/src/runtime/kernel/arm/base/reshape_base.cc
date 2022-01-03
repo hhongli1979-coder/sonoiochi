@@ -47,9 +47,7 @@ int ReshapeBaseCPUKernel::Run() {
     CHECK_NULL_RETURN(out_tensor->data());
     CHECK_NULL_RETURN(in_tensor->data());
     MS_CHECK_FALSE(in_tensor->Size() == 0, RET_ERROR);
-    auto input_data = reinterpret_cast<uint8_t *>(in_tensor->data());
-    auto output_data = reinterpret_cast<uint8_t *>(out_tensor->data());
-    if (input_data != output_data) std::copy(output_data, output_data + out_tensor->Size(), input_data);
+    if (in_tensor->data() != out_tensor->data()) std::memcpy(out_tensor->data(), in_tensor->data(), in_tensor->Size());
     return RET_OK;
   }
 
