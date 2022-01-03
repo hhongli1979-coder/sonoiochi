@@ -156,7 +156,7 @@ int NetTrain::ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_input
         std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
                   << " ,file_name: " << file_name.c_str() << std::endl;
         MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
-                  << " ,file_name: " << file_name.c_str();
+                      << " ,file_name: " << file_name.c_str();
         delete bin_buf;
         return RET_ERROR;
       }
