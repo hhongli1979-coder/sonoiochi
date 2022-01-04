@@ -57,6 +57,7 @@
 #include "tools/optimizer/graph/reduce_same_act_pass.h"
 #include "tools/optimizer/graph/split_one_pass.h"
 #include "tools/optimizer/graph/unify_format_pass.h"
+#include "tools/optimizer/graph/find_shape_subgraph_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -196,9 +197,10 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::F
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);
   graph_pm->AddPass(std::make_shared<opt::AddTensorArray>());
+  graph_pm->AddPass(std::make_shared<opt::FindShapeSubGraphPass>());
   optimizer->AddPassManager(graph_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
-    MS_LOG(ERROR) << "run  graph pass failed.";
+    MS_LOG(ERROR) << "run graph pass failed.";
     return RET_ERROR;
   }
   return RET_OK;
