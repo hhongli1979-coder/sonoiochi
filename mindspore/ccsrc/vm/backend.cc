@@ -230,18 +230,6 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 
-void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  for (auto &item_with_index : output_nodes) {
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    // if is graph return nothing ,the function should return a null anylist
-    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
-      continue;
-    }
-    outputs->emplace_back(CreateOutputTensor(item_with_index.first, item_with_index.second));
-  }
-}
-
 void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : graph->execution_order()) {
@@ -1444,6 +1432,20 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
   // Workspace need to be initialized in Actor::Init().
   // So `Schedule` need to execute after `CreateKernelWorkspaceDeviceAddress`.
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+}
+
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  for (auto &item_with_index : output_nodes) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    // if is graph return nothing ,the function should return a null anylist
+    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+      continue;
+    }
+    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    output_tensor->set_lazy_callback([this]() { LazyExecuteTaskCallback(); });
+    outputs->emplace_back(output_tensor);
+  }
 }
 }  // namespace compile
 }  // namespace mindspore

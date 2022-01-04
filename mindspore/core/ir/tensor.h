@@ -526,6 +526,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set whether this Tensor is updated by the device.
   void SetIsUpdateByDevice() { updated_by_device_ = true; }
 
+  void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
+
+  void execute_lazy_task() const;
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};
@@ -544,6 +548,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
+  std::function<void(void)> lazy_callback_{nullptr};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
