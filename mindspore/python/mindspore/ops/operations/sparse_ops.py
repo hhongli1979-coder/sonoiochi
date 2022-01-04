@@ -89,7 +89,7 @@ class SparseToDense(PrimitiveWithInfer):
         return out
 
 
-class SparseTensorDenseMatmul(PrimitiveWithInfer):
+class SparseTensorDenseMatmul(Primitive):
     """
     Multiplies sparse matrix `A` by dense matrix `B`.
     The rank of sparse matrix and dense matrix must be equal to `2`.
@@ -149,6 +149,7 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
         self.add_prim_attr('adjoint_dt', self.adjoint_dt)
         validator.check_value_type("adjoint_st", adjoint_st, [bool], self.name)
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
+        self.set_const_input_indexes([2])
 
     def __infer__(self, indices, values, sparse_shape, dense):
         validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)

@@ -1,0 +1,130 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <set>
+#include <vector>
+#include <memory>
+#include "ops/sparse_tensor_dense_mat_mul.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+using namespace std;
+namespace  mindspore{
+  namespace ops{
+  bool checkType(string name, TypePtr dtype, set<TypePtr> vtypes, const PrimitivePtr &primitive){
+    map<string, TypePtr> types;
+    (void)types.emplace(name, dtype);
+    try{
+      (void)CheckAndConvertUtils::CheckTensorTypeSame(types, vtypes, primitive->name());
+    }catch(...){
+      return false;
+    }
+    return true;
+  }
+  abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+    auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+    auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+    auto shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
+    auto x2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape];
+    if(indices_shape.size() != 2){
+      MS_LOG(EXCEPTION) << "indices_shape must have only 2 dimensions.";
+    }
+    if(indices_shape[1] != 2){
+      MS_LOG(EXCEPTION) << "indices_shape must be n x 2.";
+    }
+    if(values_shape.size() != 1){
+      MS_LOG(EXCEPTION) << "values_shape must have only 1 dimension.";
+    }
+    if(shape_shape.size() != 1){
+      MS_LOG(EXCEPTION) << "shape_value of sparse_tensor must have only 1 dimension.";
+    }
+    if(shape_shape[0] != 2){
+      MS_LOG(EXCEPTION) << "shape of sparse tensor must be m x n.";
+    }
+    if(x2_shape.size() != 2){
+      MS_LOG(EXCEPTION) << "x2 must be a dense MATRIX.";
+    }
+    auto adjoint_a = primitive->GetAttr("adjoint_st");
+    auto adjoint_b = primitive->GetAttr("adjoint_dt");
+    bool adjoint_av = GetValue<bool>(adjoint_a);
+    bool adjoint_bv = GetValue<bool>(adjoint_b);
+    auto x1_shape_value_ = input_args[2]->BuildValue();
+    MS_EXCEPTION_IF_NULL(x1_shape_value_);
+    if(x1_shape_value_->isa<AnyValue>() || x1_shape_value_->isa<None>()){
+      MS_LOG(EXCEPTION) << "input[2] only support const tensor.";
+    }
+    auto x1_shape_tensor = x1_shape_value_->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(x1_shape_tensor);
+    // x1_shape只有一种数据类型int64
+    int64_t *x1_shape_data = (int64_t *) x1_shape_tensor->data_c();
+    // x1_shape 形状为[2] 这里可以直接用x1_shape_data[0], x1_shape_data[1]
+    int64_t x1_row = x1_shape_data[0], x1_col = x1_shape_data[1];
+    int64_t x2_row = x2_shape[0], x2_col = x2_shape[1];
+    if(adjoint_av) swap(x1_row, x1_col);
+    if(adjoint_bv) swap(x2_row, x2_col);
+    if(x1_col != x2_row){
+      MS_LOG(EXCEPTION) << "SparseTensor.col's not equal to DenseMat.row.";
+    }
+    int64_t y_row = x1_row, y_col = x2_col;
+    vector<int64_t> y_shape{y_row, y_col};
+    return std::make_shared<abstract::Shape>(y_shape);
+  }
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+    if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr arg) { return arg == nullptr; })) {
+      MS_LOG(EXCEPTION) << "nullptr";
+    }
+    std::map<std::string, TypePtr> types;
+    std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64, kComplex64, kComplex128};
+    TypePtr indices_type = input_args[0]->BuildType();
+    TypePtr values_type = input_args[1]->BuildType();
+    TypePtr shape_type = input_args[2]->BuildType();
+    TypePtr x2_type = input_args[3]->BuildType();
+    (void)types.emplace("x1_indices", indices_type);
+    (void)types.emplace("x1_values", values_type);
+    (void)types.emplace("x1_shape", shape_type);
+    (void)types.emplace("x2", x2_type);
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
+    if(!checkType("indices_type", indices_type, {kInt64, kInt32}, primitive)){
+      MS_LOG(EXCEPTION) << "indices type must be int32 or int64.";
+    }
+    if(!checkType("shape_type", shape_type, {kInt64}, primitive)){
+      MS_LOG(EXCEPTION) << "shape type must be int64.";
+    }
+    auto x2_tensor_type = x2_type->cast<TensorTypePtr>();
+    auto x2_element = x2_tensor_type->element();
+    MS_EXCEPTION_IF_NULL(x2_element);
+    if(checkType("values_type", values_type, {x2_element}, primitive)){
+      return x2_element;
+    }
+    MS_LOG(EXCEPTION) << "values type is different from x2 type.";
+  }
+  AbstractBasePtr SparseTensorDenseMatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto prim_name = primitive->name();
+    const int64_t input_num = 4;
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+    for (const auto &item : input_args) {
+      MS_EXCEPTION_IF_NULL(item);
+    }
+    // infer shape
+    auto shape_ = InferShape(primitive, input_args);
+    // infer type
+    auto type_ = InferType(primitive, input_args);
+    return std::make_shared<abstract::AbstractTensor>(type_, shape_);
+  }
+REGISTER_PRIMITIVE_EVAL_IMPL(SparseTensorDenseMatMul, prim::kPrimSparseTensorDenseMatmul, SparseTensorDenseMatMulInfer, nullptr, true);
+}
+}
