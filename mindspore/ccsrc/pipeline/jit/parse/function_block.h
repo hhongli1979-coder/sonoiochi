@@ -77,8 +77,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   AnfNodePtr GetResolveNode(const py::tuple &namespace_info);
   AnfNodePtr HandleNamespaceInfo(const py::tuple &namespace_info);
   AnfNodePtr HandleBuiltinNamespaceInfo(const py::tuple &namespace_info);
-  AnfNodePtr MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
-                           const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node);
+  AnfNodePtr MakeInterpret(const FunctionBlockPtr &block, const std::string &script_text,
+                           const AnfNodePtr &global_dict_node, const AnfNodePtr &local_dict_node,
+                           const AnfNodePtr &orig_node);
   const mindspore::HashMap<ParameterPtr, AnfNodePtr> &removable_phis() const { return removable_phis_; }
   void FindIsolatedNodes();
   void AddIsolatedNode(const AnfNodePtr &target);
@@ -125,6 +126,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     MS_LOG(DEBUG) << "Update '" << name << "', " << (*values_pos_iter)->DebugString() << " -> " << node->DebugString();
     *values_pos_iter = node;
   }
+  std::map<std::string, bool> &name_is_old() { return name_is_old_; }
 
  private:
   // Block graph
@@ -170,6 +172,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   py::dict global_py_params_;
   std::vector<AnfNodePtr> local_py_params_keys_;
   std::vector<AnfNodePtr> local_py_params_values_;
+  std::map<std::string, bool> name_is_old_;
 
   // Isolated nodes.
   OrderedSet<AnfNodePtr> isolated_nodes_;

@@ -99,6 +99,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     iter->second = std::make_pair(node, false);
     if (use_fallback) {
       UpdateLocalPyParam(var_name, node);
+      name_is_old_[var_name] = true;
     }
   } else {
     if (use_fallback) {
@@ -317,10 +318,12 @@ AnfNodePtr FunctionBlock::MakeResolve(const NameSpacePtr &name_space, const Symb
   return node;
 }
 
-AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
-                                        const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node) {
+AnfNodePtr FunctionBlock::MakeInterpret(const FunctionBlockPtr &block, const std::string &script_text,
+                                        const AnfNodePtr &global_dict_node, const AnfNodePtr &local_dict_node,
+                                        const AnfNodePtr &orig_node) {
   MS_LOG(DEBUG) << "MakeInterpret for " << script_text;
   ScriptPtr script = std::make_shared<Script>(script_text);
+  script->set_fn_block(block);
   auto script_node = NewValueNode(script);
   auto node = func_graph_->NewCNodeInOrder(
     {NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
