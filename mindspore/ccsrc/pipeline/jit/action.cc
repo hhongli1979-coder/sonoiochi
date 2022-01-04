@@ -176,6 +176,9 @@ void ExecuteActionForMindRT(const ResourcePtr &res) {
       VectorRef outputs;
       mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
       MS_LOG(DEBUG) << "out size " << outputs.size();
+      if (outputs.empty()) {
+        return VectorRef{};
+      }
       return outputs[0];
     });
   res->SetResult(kOutput, run);
