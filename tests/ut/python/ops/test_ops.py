@@ -114,6 +114,32 @@ class NetForTupleInput(nn.Cell):
         return self.op((x1, x2))
 
 
+class ScaleAndTranslateNet(nn.Cell):
+    def __init__(self, kernel_type="lanczos3", antialias=True):
+        super(ScaleAndTranslateNet, self).__init__()
+        self.scale_and_translate = P.ScaleAndTranslate(kernel_type, antialias)
+        self.size = Tensor(np.array([8, 9]), mstype.int32)
+        self.scale = Tensor(np.array([1, 2]), mstype.float32)
+        self.translation = Tensor(np.array([5, 8]), mstype.float32)
+
+
+    def construct(self, images):
+        out = self.scale_and_translate(images, self.size, self.scale, self.translation)
+        return out
+
+
+class ScaleAndTranslateGradNet(nn.Cell):
+    def __init__(self, kernel_type="lanczos3", antialias=True):
+        super(ScaleAndTranslateGradNet, self).__init__()
+        self.scale_and_translate_grad = G.ScaleAndTranslateGrad(kernel_type, antialias)
+        self.scale = Tensor(np.array([1, 9]), mstype.float32)
+        self.translation = Tensor(np.array([8, 9]), mstype.float32)
+
+    def construct(self, grads, original_image):
+        out = self.scale_and_translate_grad(grads, original_image, self.scale, self.translation)
+        return out
+
+
 class StridedSlicessdNet(nn.Cell):
     def __init__(self):
         super(StridedSlicessdNet, self).__init__()
@@ -2759,6 +2785,15 @@ test_case_image_ops = [
                         Tensor(4, mstype.int32),
                         Tensor(0.1, mstype.float32),
                         Tensor(0, mstype.float32)],
+        'skip': ['backward']}),
+    ('ScaleAndTranslate', {
+        'block': ScaleAndTranslateNet(),
+        'desc_inputs': [Tensor(np.random.rand(2, 2, 2,4), mstype.float32)],
+        'skip': ['backward']}),
+    ('ScaleAndTranslateGrad', {
+        'block': ScaleAndTranslateGradNet(),
+        'desc_inputs': [Tensor(np.random.rand(1, 2, 3, 4), mstype.float32),
+                        Tensor(np.random.rand(5, 6, 7, 8), mstype.float32)],
         'skip': ['backward']}),
 ]
 
