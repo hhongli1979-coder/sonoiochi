@@ -62,6 +62,8 @@ ORIGIN_METHOD(HcomCreateGroup, HcclResult, const char *, uint32_t, uint32_t *);
 ORIGIN_METHOD(HcomDestroyGroup, HcclResult, const char *);
 ORIGIN_METHOD(HcomGetRankId, HcclResult, const char *, uint32_t *);
 ORIGIN_METHOD(HcomGetRankSize, HcclResult, const char *, uint32_t *);
+ORIGIN_METHOD(HcomGetGroupRankFromWorldRank, HcclResult, uint32_t, const char *, uint32_t *);
+
 ORIGIN_METHOD(HcomExecInitialize, HcclResult);
 ORIGIN_METHOD(HcomExecFinalize, HcclResult);
 ORIGIN_METHOD(HcomExecEnqueueOperation, HcclResult, ::HcomOperation, HExecCallBack);

@@ -100,6 +100,7 @@ void HcclAdapter::InitPlugin() {
   hccl_destroy_group_ = DlsymFuncObj(HcomDestroyGroup, plugin_handle_);
   hccl_get_rank_id_ = DlsymFuncObj(HcomGetRankId, plugin_handle_);
   hccl_get_rank_size_ = DlsymFuncObj(HcomGetRankSize, plugin_handle_);
+  hccl_get_group_rank_from_world_rank_ = DlsymFuncObj(HcomGetGroupRankFromWorldRank, plugin_handle_);
   hccl_exec_initialize_ = DlsymFuncObj(HcomExecInitialize, plugin_handle_);
   hccl_exec_finalize_ = DlsymFuncObj(HcomExecFinalize, plugin_handle_);
   hccl_exec_enqueue_op_ = DlsymFuncObj(HcomExecEnqueueOperation, plugin_handle_);
@@ -126,6 +127,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_destroy_group_ = nullptr;
   hccl_get_rank_id_ = nullptr;
   hccl_get_rank_size_ = nullptr;
+  hccl_get_group_rank_from_world_rank_ = nullptr;
   hccl_exec_initialize_ = nullptr;
   hccl_exec_finalize_ = nullptr;
   hccl_exec_enqueue_op_ = nullptr;
@@ -459,6 +461,12 @@ HcclResult HcclAdapter::HcclGetRankId(const std::string &group, uint32_t *rank_i
 HcclResult HcclAdapter::HcclGetRankSize(const std::string &group, uint32_t *rank_size) const {
   CHECK_SYMBOL_NULL(hccl_get_rank_size_);
   return hccl_get_rank_size_(group.c_str(), rank_size);
+}
+
+HcclResult HcclAdapter::HcclGetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group,
+                                                      uint32_t *group_rank) const {
+  CHECK_SYMBOL_NULL(hccl_get_group_rank_from_world_rank_);
+  return hccl_get_group_rank_from_world_rank_(world_rank, group.c_str(), group_rank);
 }
 
 bool HcclAdapter::InitHcclExec() {

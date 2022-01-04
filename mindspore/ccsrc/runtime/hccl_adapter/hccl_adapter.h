@@ -53,6 +53,7 @@ class HcclAdapter {
   HcclResult HcclDestroyGroup(const std::string &group) const;
   HcclResult HcclGetRankId(const std::string &group, uint32_t *rank_id) const;
   HcclResult HcclGetRankSize(const std::string &group, uint32_t *rank_size) const;
+  HcclResult HcclGetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group, uint32_t *group_rank) const;
 
   HcclResult HcclGetRankId(uint32_t *rank_id) const;
   HcclResult HcclGetRankSize(uint32_t *rank_size) const;
@@ -125,6 +126,7 @@ class HcclAdapter {
   HcomDestroyGroupFunObj hccl_destroy_group_ = nullptr;
   HcomGetRankIdFunObj hccl_get_rank_id_ = nullptr;
   HcomGetRankSizeFunObj hccl_get_rank_size_ = nullptr;
+  HcomGetGroupRankFromWorldRankFunObj hccl_get_group_rank_from_world_rank_ = nullptr;
 
   HcomExecInitializeFunObj hccl_exec_initialize_ = nullptr;
   HcomExecFinalizeFunObj hccl_exec_finalize_ = nullptr;
