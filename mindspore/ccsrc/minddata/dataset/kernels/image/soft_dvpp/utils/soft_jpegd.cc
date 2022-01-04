@@ -15,16 +15,17 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_jpegd.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
-#include <turbojpeg.h>
-#include <securec.h>
 
+#include <turbojpeg.h>
 #include <cstring>
 #include <cstdint>
 #include <string>
 #include <thread>
+
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
+#include "include/securec.h"
 
 const uint32_t yuv400UvValue = 0x80;
 const int32_t num2 = 2;

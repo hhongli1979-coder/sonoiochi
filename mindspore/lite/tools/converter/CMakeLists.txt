@@ -221,7 +221,7 @@ target_link_libraries(converter_lite PRIVATE
         fusion_mid
         quantizer_mid
         proto_mid
-        ${SECUREC_LIBRARY}
+        mindspore::securec
         mindspore::json
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
         mslite_converter_plugin

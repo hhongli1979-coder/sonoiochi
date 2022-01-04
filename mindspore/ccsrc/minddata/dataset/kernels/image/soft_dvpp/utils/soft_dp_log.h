@@ -64,10 +64,10 @@
 
 #elif defined(USE_GLOG)
 
-#include <securec.h>
 #include <cstdio>
 #include <vector>
 #include <string>
+#include "include/securec.h"
 #include "glog/logging.h"
 
 template <typename... Args>

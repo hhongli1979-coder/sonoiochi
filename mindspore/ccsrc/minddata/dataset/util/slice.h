@@ -19,7 +19,7 @@
 #include <unistd.h>
 #include <cstddef>
 #include <utility>
-#include "./securec.h"
+#include "include/securec.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/status.h"
 

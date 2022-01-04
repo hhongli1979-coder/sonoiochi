@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "./securec.h"
+#include "include/securec.h"
 #ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
 #else

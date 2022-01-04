@@ -23,7 +23,7 @@
 #include "tools/converter/quantizer/quant_cast.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/tensor_util.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore::opt {

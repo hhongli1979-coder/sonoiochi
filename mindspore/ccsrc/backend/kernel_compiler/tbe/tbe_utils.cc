@@ -36,10 +36,10 @@
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/tbe_json_creator.h"
 #include "mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
-#include "securec/include/securec.h"
 #include "utils/json_operation_utils.h"
 #include "mindspore/ccsrc/debug/common.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "include/securec.h"
 
 namespace mindspore {
 namespace kernel {

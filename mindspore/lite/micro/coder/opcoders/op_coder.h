@@ -26,7 +26,7 @@
 #include "include/errorcode.h"
 #include "src/lite_kernel.h"
 #include "src/common/version_manager.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "coder/opcoders/op_coder_register.h"
 #include "coder/log.h"
 

@@ -303,14 +303,14 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
-        securec
+        mindspore::securec
         mindspore::jpeg_turbo
         mindspore::turbojpeg
         mindspore::json
         Threads::Threads
         )
     target_link_libraries(minddata-lite_static
-        securec
+        mindspore::securec
         mindspore::jpeg_turbo
         mindspore::turbojpeg
         mindspore::json
@@ -442,7 +442,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
-            securec
+            mindspore::securec
             mindspore::jpeg_turbo
             mindspore::turbojpeg
             mindspore::json
@@ -583,7 +583,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
         )
 
     target_link_libraries(minddata-lite
-        securec
+        mindspore::securec
         jpeg-turbo
         jpeg
         mindspore::json

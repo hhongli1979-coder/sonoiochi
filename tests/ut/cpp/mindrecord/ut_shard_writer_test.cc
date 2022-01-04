@@ -27,7 +27,7 @@
 #include "minddata/mindrecord/include/shard_reader.h"
 #include "minddata/mindrecord/include/shard_writer.h"
 #include "minddata/mindrecord/include/shard_index_generator.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "ut_common.h"
 
 using mindspore::LogStream;

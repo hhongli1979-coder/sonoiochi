@@ -424,13 +424,13 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
             config_parser_mid mslite_converter_plugin
             -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-            mindspore::protobuf ${SECUREC_LIBRARY})
+            mindspore::protobuf mindspore::securec)
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
             config_parser_mid mslite_converter_plugin
             -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-            mindspore::protobuf ${SECUREC_LIBRARY})
+            mindspore::protobuf mindspore::securec)
     if(MSLITE_ENABLE_ACL)
         target_link_libraries(mindspore-lite lite_acl_mid
                 mindspore_shared_lib)

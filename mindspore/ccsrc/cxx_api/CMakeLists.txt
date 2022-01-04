@@ -89,14 +89,14 @@ if(NOT BUILD_LITE)
 endif()
 
 if(ENABLE_D OR ENABLE_GPU)
-    target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
+    target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} mindspore::securec
         -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core proto_input mindspore_gvar
         mindspore::protobuf)
 else()
     if(BUILD_LITE)
-        target_link_libraries(mindspore_shared_lib PRIVATE ${SECUREC_LIBRARY})
+        target_link_libraries(mindspore_shared_lib PRIVATE mindspore::securec)
     else()
-        target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
+        target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} mindspore::securec
                 mindspore mindspore_core proto_input mindspore_gvar mindspore::protobuf)
     endif()
 endif()

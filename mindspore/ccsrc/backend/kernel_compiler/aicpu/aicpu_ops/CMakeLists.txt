@@ -43,7 +43,7 @@ if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "aarch64" AND EXISTS ${CMAKE_C_COMPILE
         -ldl
         -shared
         PUBLIC
-        ${SECUREC_LIBRARY}
+        mindspore::securec
         -Wl,--whole-archive
         -Wl,--no-whole-archive
         -Wl,-Bsymbolic

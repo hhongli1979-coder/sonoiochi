@@ -15,9 +15,10 @@
  */
 #ifndef PYBIND_API_API_IR_RANDOM_NORMAL_PHILOX_GENERATOR_H_
 #define PYBIND_API_API_IR_RANDOM_NORMAL_PHILOX_GENERATOR_H_
-#include <securec.h>
+
 #include <math.h>
 #include <array>
+#include "include/securec.h"
 
 namespace mindspore {
 static constexpr int gResultNum = 4;

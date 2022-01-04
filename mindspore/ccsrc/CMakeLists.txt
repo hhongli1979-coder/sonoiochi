@@ -261,7 +261,7 @@ if(ENABLE_DEBUGGER)
     endif()
 endif()
 
-target_link_libraries(mindspore securec mindspore::flatbuffers)
+target_link_libraries(mindspore mindspore::securec mindspore::flatbuffers)
 
 if(NOT WIN32)
   target_link_libraries(mindspore dl)

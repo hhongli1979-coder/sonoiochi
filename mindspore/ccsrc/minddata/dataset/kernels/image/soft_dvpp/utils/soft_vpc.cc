@@ -15,7 +15,7 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_vpc.h"
-#include <securec.h>
+#include "include/securec.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"

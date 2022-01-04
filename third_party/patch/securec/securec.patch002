@@ -1,0 +1,55 @@
+diff -Npur -x .git libboundscheck_origin/CMakeLists.txt libboundscheck_mod/CMakeLists.txt
+--- libboundscheck_origin/CMakeLists.txt	1970-01-01 08:00:00.000000000 +0800
++++ libboundscheck_mod/CMakeLists.txt	2021-08-16 23:00:13.092484500 +0800
+@@ -0,0 +1,40 @@
++cmake_minimum_required(VERSION 3.14.0)
++project(securec)
++if(NOT MSVC)
++    SET(CMAKE_BUILD_TYPE "Debug")
++    if(CMAKE_SYSTEM_NAME MATCHES "Windows")
++        message("###############################entering windows build branch")
++        SET(CMAKE_C_FLAGS_DEBUG "$ENV{CFLAGS} -fPIC -O0 -Wall -Wno-deprecated-declarations -g2 -ggdb -fno-inline-functions -fno-omit-frame-pointer -fstack-protector-all")
++        add_compile_definitions(SECUREC_ONLY_DECLARE_MEMSET)
++else ()
++        SET(CMAKE_C_FLAGS_DEBUG "$ENV{CFLAGS} -Wno-nullability-completeness -fPIC -O0 -Wall -Wno-deprecated-declarations -g2 -ggdb -fno-inline-functions -fno-omit-frame-pointer -fstack-protector-all -D_LIBCPP_INLINE_VISIBILITY='' -D'_LIBCPP_EXTERN_TEMPLATE(...)='")
++    endif()
++    SET(CMAKE_C_FLAGS_RELEASE "$ENV{CFLAGS} -fPIC -O3 -Wall -Wno-deprecated-declarations -fstack-protector-all")
++    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
++
++    #add flags
++    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -I/usr/local/include -Werror")
++endif()
++
++include_directories(./include)
++add_subdirectory(src)
++
++include(CMakePackageConfigHelpers)
++include(GNUInstallDirs)
++
++
++set(csec_INSTALL_LIB_DIR "lib")
++set(csec_INSTALL_INCLUDE_DIR "include")
++install(
++        TARGETS securec
++        DESTINATION ${csec_INSTALL_LIB_DIR}
++        COMPONENT securec
++)
++file(GLOB_RECURSE csec_HEADERS
++        ${CMAKE_SOURCE_DIR}/include/*
++)
++install(
++        FILES ${csec_HEADERS}
++        DESTINATION ${csec_INSTALL_INCLUDE_DIR}
++        COMPONENT securec
++)
++
+diff -Npur -x .git libboundscheck_origin/src/CMakeLists.txt libboundscheck_mod/src/CMakeLists.txt
+--- libboundscheck_origin/src/CMakeLists.txt	1970-01-01 08:00:00.000000000 +0800
++++ libboundscheck_mod/src/CMakeLists.txt	2021-08-13 11:31:06.877453200 +0800
+@@ -0,0 +1,6 @@
++if(CMAKE_SYSTEM_NAME MATCHES "Windows")
++    list(APPEND SECUREC_SRCS "memset_s.c")
++else()
++    aux_source_directory(. SECUREC_SRCS)
++endif()
++add_library(securec STATIC ${SECUREC_SRCS})

@@ -23,7 +23,7 @@
 #include "coder/session.h"
 #include "coder/context.h"
 #include "utils/dir_utils.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
 #include "coder/config.h"

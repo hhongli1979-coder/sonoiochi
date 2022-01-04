@@ -25,7 +25,7 @@
 #include "coder/opcoders/op_coder_register.h"
 #include "coder/utils/type_cast.h"
 #include "schema/inner/model_generated.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "src/common/prim_util.h"
 #include "src/lite_model.h"
 

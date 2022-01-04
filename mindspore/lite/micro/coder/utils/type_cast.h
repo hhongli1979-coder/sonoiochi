@@ -23,7 +23,7 @@
 #include <typeinfo>
 #include <typeindex>
 #include "include/errorcode.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "src/tensor.h"
 #include "nnacl/int8/quantize.h"
 #include "coder/config.h"

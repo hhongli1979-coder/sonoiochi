@@ -21,7 +21,7 @@
 #include <string>
 
 #include "pybind11/pybind11.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "utils/system/base.h"
 #include "utils/system/file_system.h"
 #include "utils/system/crc32c.h"

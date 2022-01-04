@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 #include <algorithm>
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "include/errorcode.h"
 
 namespace mindspore {

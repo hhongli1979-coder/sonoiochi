@@ -35,7 +35,7 @@
 #include "minddata/dataset/util/status.h"
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
-#include "securec.h"
+#include "include/securec.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;

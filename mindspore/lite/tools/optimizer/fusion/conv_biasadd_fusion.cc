@@ -19,7 +19,7 @@
 #include <vector>
 #include "tools/anf_exporter/fetch_content.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore::opt {

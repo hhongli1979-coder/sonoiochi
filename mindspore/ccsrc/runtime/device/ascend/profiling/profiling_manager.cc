@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <vector>
 #include "common/util/error_manager/error_manager.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "./prof_mgr_core.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
