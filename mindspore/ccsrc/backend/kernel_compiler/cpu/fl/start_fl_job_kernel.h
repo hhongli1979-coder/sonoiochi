@@ -34,7 +34,7 @@ class StartFLJobKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client StartFLJobKernel";
     if (!BuildStartFLJobReq(fbb_)) {
-      MS_LOG(EXCEPTION) << "Building request for StartFLJob failed.";
+      MS_LOG(WARNING) << "Building request for StartFLJob failed.";
       return false;
     }
 
@@ -42,25 +42,30 @@ class StartFLJobKernel : public CPUKernel {
     if (!fl::worker::FLWorker::GetInstance().SendToServer(target_server_rank_, fbb_->GetBufferPointer(),
                                                           fbb_->GetSize(), ps::core::TcpUserCommand::kStartFLJob,
                                                           &start_fl_job_rsp_msg)) {
-      MS_LOG(EXCEPTION) << "Sending request for StartFLJob to server " << target_server_rank_ << " failed.";
+      MS_LOG(WARNING) << "Sending request for StartFLJob to server " << target_server_rank_ << " failed.";
       return false;
     }
     flatbuffers::Verifier verifier(start_fl_job_rsp_msg->data(), start_fl_job_rsp_msg->size());
     if (!verifier.VerifyBuffer<schema::ResponseFLJob>()) {
-      MS_LOG(EXCEPTION) << "The schema of ResponseFLJob is invalid.";
+      MS_LOG(WARNING) << "The schema of ResponseFLJob is invalid.";
       return false;
     }
 
     const schema::ResponseFLJob *start_fl_job_rsp =
       flatbuffers::GetRoot<schema::ResponseFLJob>(start_fl_job_rsp_msg->data());
-    MS_EXCEPTION_IF_NULL(start_fl_job_rsp);
+    if (start_fl_job_rsp == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[start_fl_job_rsp] is null.";
+      return false;
+    }
     auto response_code = start_fl_job_rsp->retcode();
     switch (response_code) {
       case schema::ResponseCode_SUCCEED:
       case schema::ResponseCode_OutOfTime:
         break;
-      default:
-        MS_LOG(EXCEPTION) << "Launching start fl job for worker failed. Reason: " << start_fl_job_rsp->reason();
+      default: {
+        MS_LOG(WARNING) << "Launching start fl job for worker failed. Reason: " << start_fl_job_rsp->reason();
+        return false;
+      }
     }
 
     uint64_t iteration = IntToSize(start_fl_job_rsp->iteration());
@@ -99,7 +104,10 @@ class StartFLJobKernel : public CPUKernel {
 
  private:
   bool BuildStartFLJobReq(const std::shared_ptr<fl::FBBuilder> &fbb) {
-    MS_EXCEPTION_IF_NULL(fbb);
+    if (fbb == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[fbb] is null.";
+      return false;
+    }
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     auto fbs_fl_id = fbb->CreateString(fl_id_);
     schema::RequestFLJobBuilder req_fl_job_builder(*(fbb.get()));
