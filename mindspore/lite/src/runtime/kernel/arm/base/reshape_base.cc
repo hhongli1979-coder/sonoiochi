@@ -15,7 +15,6 @@
  */
 
 #include <cstring>
-#include <algorithm>
 #include "src/runtime/kernel/arm/base/reshape_base.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
