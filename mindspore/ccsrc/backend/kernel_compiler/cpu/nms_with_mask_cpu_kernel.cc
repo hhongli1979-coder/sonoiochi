@@ -143,20 +143,31 @@ bool NMSWithMaskCPUKernel<T>::IouDecision(const T *output, int box_A_start, int 
   constexpr int Y1_OFFSET = 1;
   constexpr int X2_OFFSET = 2;
   constexpr int Y2_OFFSET = 3;
-  T x_1 = std::max(output[box_A_start + X1_OFFSET], output[box_B_start + X1_OFFSET]);
-  T y_1 = std::max(output[box_A_start + Y1_OFFSET], output[box_B_start + Y1_OFFSET]);
-  T x_2 = std::min(output[box_A_start + X2_OFFSET], output[box_B_start + X2_OFFSET]);
-  T y_2 = std::min(output[box_A_start + Y2_OFFSET], output[box_B_start + Y2_OFFSET]);
-  T width = std::max(x_2 - x_1, T(0));  // in case of no overlap
-  T height = std::max(y_2 - y_1, T(0));
 
-  T area1 = (output[box_A_start + X2_OFFSET] - output[box_A_start + X1_OFFSET]) *
-            (output[box_A_start + Y2_OFFSET] - output[box_A_start + Y1_OFFSET]);
-  T area2 = (output[box_B_start + X2_OFFSET] - output[box_B_start + X1_OFFSET]) *
-            (output[box_B_start + Y2_OFFSET] - output[box_B_start + Y1_OFFSET]);
+  auto box_A_x1 = static_cast<double>(output[box_A_start + X1_OFFSET]);
+  auto box_A_y1 = static_cast<double>(output[box_A_start + Y1_OFFSET]);
+  auto box_A_x2 = static_cast<double>(output[box_A_start + X2_OFFSET]);
+  auto box_A_y2 = static_cast<double>(output[box_A_start + Y2_OFFSET]);
 
-  T combined_area = area1 + area2;
-  return !(((width * height) / (combined_area - (width * height))) > static_cast<T>(IOU_value));
+  auto box_B_x1 = static_cast<double>(output[box_B_start + X1_OFFSET]);
+  auto box_B_y1 = static_cast<double>(output[box_B_start + Y1_OFFSET]);
+  auto box_B_x2 = static_cast<double>(output[box_B_start + X2_OFFSET]);
+  auto box_B_y2 = static_cast<double>(output[box_B_start + Y2_OFFSET]);
+
+  // in case of no overlap
+  auto x_1 = std::max(box_A_x1, box_B_x1);
+  auto y_1 = std::max(box_A_y1, box_B_y1);
+  auto x_2 = std::min(box_A_x2, box_B_x2);
+  auto y_2 = std::min(box_A_y2, box_B_y2);
+
+  auto width = std::max(x_2 - x_1, 0.0);
+  auto height = std::max(y_2 - y_1, 0.0);
+
+  auto area1 = (box_A_x2 - box_A_x1) * (box_A_y2 - box_A_y1);
+  auto area2 = (box_B_x2 - box_B_x1) * (box_B_y2 - box_B_y1);
+  auto combined_area = area1 + area2;
+
+  return !(((width * height) / (combined_area - (width * height))) > static_cast<double>(IOU_value));
 }
 
 // Run parallel NMS pass
