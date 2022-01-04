@@ -48,7 +48,7 @@ Status CVTensor::CreateFromMat(const cv::Mat &mat, CVTensorPtr *out) {
   cv::Mat mat_local = mat;
   // if the input Mat's memory is not continuous, copy it to one block of memory
   if (!mat.isContinuous()) mat_local = mat.clone();
-  TensorShape shape(mat.size, mat_local.type());
+  TensorShape shape({mat.rows, mat.cols, mat.channels()});
   DataType type = DataType::FromCVType(mat_local.type());
   RETURN_IF_NOT_OK(CreateFromMemory(shape, type, mat_local.data, &out_tensor));
   *out = AsCVTensor(out_tensor);
@@ -58,14 +58,13 @@ Status CVTensor::CreateFromMat(const cv::Mat &mat, CVTensorPtr *out) {
 std::pair<std::array<int, 2>, int> CVTensor::IsValidImage(const TensorShape &shape, const DataType &type) {
   std::array<int, 2> size = {1, 1};
   if (shape.Rank() <= 2 || (shape.Rank() == 3 && shape[2] <= CV_CN_MAX)) {
-    uint8_t ch = 1;
+    uint16_t ch = 1;
     if (shape.Rank() == 3) {
-      ch = static_cast<uint8_t>(shape[2]);
+      ch = static_cast<uint16_t>(shape[2]);
     }
     if (shape.Rank() > 0) size[0] = static_cast<int>(shape[0]);
     if (shape.Rank() > 1) size[1] = static_cast<int>(shape[1]);
     if (type.AsCVType() == kCVInvalidType) return std::make_pair(size, -1);
-
     int cv_type = CV_MAKETYPE(type.AsCVType(), ch);
     return std::make_pair(size, cv_type);
   }
