@@ -185,3 +185,48 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+class SparseReorder(PrimitiveWithInfer):
+    """
+    Reorders a SparseTensor into the canonical, row-major ordering 
+
+    Inputs:
+        - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support  int64, each element value should be a non-negative int number. The shape is :math:`(n, d)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n)`.
+        - **sparse_shape** (Tensor) - A 1-D Tensor, represents the shape corresponding to the position in the `indices`.
+          The shape should be :math:`(d)`.
+    Outputs:
+        - **y_indices** (Tensor) - Has the same type as "indices".
+        - **y_values** (Tensor) -  Has the same type as "values" .
+
+    Raises:
+        TypeError: If the dtype of `indices` or `shape` are not int64.
+        ValueError: If `sparse_shape`, shape of `indices` and shape of `values` don't meet the parameter description.
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.common.dtype as ms
+        >>> from mindspore.ops import operations as op
+        >>> indices = Tensor([[2, 1], [0, 1]], dtype=ms.int64)
+        >>> values = Tensor([1, 2], dtype=ms.int16)
+        >>> sparse_shape = Tensor([3,3], dtype=ms.int64)
+        >>> sparse_reorder = op.SparseReorder()
+        >>> y_indices,y_values = sparse_reorder(indices, values, sparse_shape)
+        >>> print(y_indices)
+        [[0 1]
+         [2 1]]
+        >>> print(y_values)
+        [2 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseReorder."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape'], outputs=['y_indices','y_values'])

@@ -209,6 +209,7 @@ inline const PrimitivePtr kPrimGatherD = std::make_shared<Primitive>("GatherD");
 inline const PrimitivePtr kPrimGather = std::make_shared<Primitive>("Gather");
 inline const PrimitivePtr kPrimGatherNd = std::make_shared<Primitive>("GatherNd");
 inline const PrimitivePtr kPrimSparseGatherV2 = std::make_shared<Primitive>("SparseGatherV2");
+inline const PrimitivePtr kPrimSparseReorder = std::make_shared<Primitive>("SparseReorder");
 inline const PrimitivePtr kPrimSparseToDense = std::make_shared<Primitive>("SparseToDense");
 inline const PrimitivePtr kPrimShape = std::make_shared<Primitive>("Shape");
 inline const PrimitivePtr kPrimStridedSlice = std::make_shared<Primitive>(kStridedSlice);
