@@ -180,7 +180,7 @@ bool CheckArgValid(const py::handle &arg) {
   }
 
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
-         py::isinstance<Number>(arg) ||
+         py::isinstance<py::str>(arg) || py::isinstance<Number>(arg) ||
          ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
 }
 
