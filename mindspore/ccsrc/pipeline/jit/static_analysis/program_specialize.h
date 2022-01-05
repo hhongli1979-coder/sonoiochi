@@ -63,6 +63,10 @@ class ProgramSpecializer {
   std::shared_ptr<AnalysisEngine> engine() { return engine_; }
 
   const AnalysisContextPtr &top_context() { return top_context_; }
+  void PutSpecializedAbstract(const CNodePtr &cnode, const AnfNodePtr &func, const AbstractFunctionPtr &old_abs_func,
+                              const AbstractFunctionPtr &new_abs_func);
+  AbstractBasePtr GetSpecializedAbstract(const AbstractFunctionPtr &old_abs_func);
+  void SpecializeCNodeInput0FuncGraph();
 
   std::vector<AbstractSequencePtr> &sequence_abstract_list() { return sequence_abstract_list_; }
 
@@ -79,6 +83,11 @@ class ProgramSpecializer {
   std::vector<AbstractSequencePtr> sequence_abstract_list_;
   // The list to hold the weak node ptr before purify abstract.
   std::vector<AnfNodePtr> sequence_nodes_replaced_list_;
+  // Map for unspecialized abstract function to specialized abstract;
+  std::unordered_map<AbstractFunctionPtr, AbstractBasePtr, AbstractFunctionHasher, AbstractFunctionEqual>
+    specialized_abs_map_;
+
+  AbstractBasePtr SpecializeAbstractFuncRecursively(const AbstractFunctionPtr &old_abs_func);
 };
 
 class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecializer> {
@@ -135,9 +144,9 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   // replicated node.
   AnfNodePtr BuildReplacedNode(const AnfNodeConfigPtr &conf);
   // Build a specialized node from given argvals;
-  AnfNodePtr BuildSpecializedNode(const AnfNodePtr &node, const AbstractBasePtr &abs,
+  AnfNodePtr BuildSpecializedNode(const CNodePtr &cnode, const AnfNodePtr &node, const AbstractBasePtr &abs,
                                   const AbstractBasePtrList &argvals);
-  AnfNodePtr BuildSpecializedNodeInner(const AnfNodePtr &node, const AbstractBasePtr &abs,
+  AnfNodePtr BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &node, const AbstractBasePtr &abs,
                                        const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
                                        SpecializeStatusCode *errcode);
 
