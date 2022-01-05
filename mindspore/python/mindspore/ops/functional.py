@@ -42,92 +42,342 @@ isconstant.set_const_prim(True)
 
 issubclass_ = P.IsSubClass()
 isinstance_ = P.IsInstance()
-eye = P.Eye()
-fill = P.Fill()
-tile = P.Tile()
-select = P.Select()
-size = P.Size()
-ones_like = P.OnesLike()
-shape = P.Shape()
-dyn_shape = P.DynamicShape()
-rank = P.Rank()
+
+eye_ = P.Eye()
+def eye(n, m, t):
+    """Refer to :class:`mindspore.ops.Eye`."""
+    return eye_(n, m, t)
+
+fill_ = P.Fill()
+def fill(input_type, input_shape, value):
+    """Refer to :class:`mindspore.ops.Fill`."""
+    return fill_(input_type, input_shape, value)
+
+tile_ = P.Tile()
+def tile(input_x, multiples):
+    """Refer to :class:`mindspore.ops.Tile`."""
+    return tile_(input_x, multiples)
+
+select_ = P.Select()
+def select(input_cond, input_x, input_y):
+    """Refer to :class:`mindspore.ops.Select`."""
+    return select_(input_cond, input_x, input_y)
+
+size_ = P.Size()
+def size(input_x):
+    """Refer to :class:`mindspore.ops.Size`."""
+    return size_(input_x)
+
+ones_like_ = P.OnesLike()
+def ones_like(input_x):
+    """Refer to :class:`mindspore.ops.OnesLike`."""
+    return ones_like_(input_x)
+
+shape_ = P.Shape()
+def shape(input_x):
+    """Refer to :class:`mindspore.ops.Shape`."""
+    return shape_(input_x)
+
+dyn_shape_ = P.DynamicShape()
+def dyn_shape(input_x):
+    """Refer to :class:`mindspore.ops.DynamicShape`."""
+    return dyn_shape_(input_x)
+
+rank_ = P.Rank()
+def rank(input_x):
+    """Refer to :class:`mindspore.ops.Rank`."""
+    return rank_(input_x)
+
 reshape = P.Reshape()
 
 merge = P.Merge()
 geswitch = P.GeSwitch()
-addn = P.AddN()
-absolute = P.Abs()
+addn_ = P.AddN()
+def addn(x):
+    """Refer to :class:`mindspore.ops.AddN`."""
+    return addn_(x)
+
+absolute_ = P.Abs()
+def absolute(x):
+    """Refer to :class:`mindspore.ops.Abs`."""
+    return absolute_(x)
+
 tensor_add = P.Add()
-add = tensor_add
+add_ = tensor_add
+def add(x, y):
+    """Refer to :class:`mindspore.ops.Add`."""
+    return add_(x, y)
+
 neg_tensor = P.Neg()
+neg_ = neg_tensor
+def neg(x):
+    """Refer to :class:`mindspore.ops.Neg`."""
+    return neg_(x)
+
 tensor_lt = P.Less()
-less = tensor_lt
+less_ = tensor_lt
+def less(x, y):
+    """Refer to :class:`mindspore.ops.Less`."""
+    return less_(x, y)
+
 tensor_le = P.LessEqual()
-le = tensor_le
+le_ = tensor_le
+def le(x, y):
+    """Refer to :class:`mindspore.ops.LessEqual`."""
+    return le_(x, y)
+
 tensor_gt = P.Greater()
-gt = tensor_gt
+gt_ = tensor_gt
+def gt(x, y):
+    """Refer to :class:`mindspore.ops.Greater`."""
+    return gt_(x, y)
+
 tensor_ge = P.GreaterEqual()
-ge = tensor_ge
+ge_ = tensor_ge
+def ge(x, y):
+    """Refer to :class:`mindspore.ops.GreaterEqual`."""
+    return ge_(x, y)
+
 tensor_sub = P.Sub()
-sub = tensor_sub
+sub_ = tensor_sub
+def sub(x, y):
+    """Refer to :class:`mindspore.ops.Sub`."""
+    return sub_(x, y)
+
 tensor_mul = P.Mul()
-mul = tensor_mul
+mul_ = tensor_mul
+def mul(x, y):
+    """Refer to :class:`mindspore.ops.Mul`."""
+    return mul_(x, y)
+
 tensor_div = P.RealDiv()
-div = tensor_div
+div_ = tensor_div
+def div(x, y):
+    """Refer to :class:`mindspore.ops.RealDiv`."""
+    return div_(x, y)
+
 tensor_floordiv = P.FloorDiv()
-floordiv = tensor_floordiv
+floordiv_ = tensor_floordiv
+def floordiv(x, y):
+    """Refer to :class:`mindspore.ops.FloorDiv`."""
+    return floordiv_(x, y)
+
 tensor_pow = P.Pow()
-pows = tensor_pow
+pows_ = tensor_pow
+def pows(x, y):
+    """Refer to :class:`mindspore.ops.Pow`."""
+    return pows_(x, y)
+
 tensor_mod = P.FloorMod()
-floormod = tensor_mod
+floormod_ = tensor_mod
+def floormod(x, y):
+    """Refer to :class:`mindspore.ops.FloorMod`."""
+    return floormod_(x, y)
+
 tensor_exp = P.Exp()
-exp = tensor_exp
+exp_ = tensor_exp
+def exp(x):
+    """Refer to :class:`mindspore.ops.Exp`."""
+    return exp_(x)
+
 tensor_expm1 = P.Expm1()
-tensor_slice = P.Slice()
+expm1_ = tensor_expm1
+def expm1(x):
+    """Refer to :class:`mindspore.ops.Expm1`."""
+    return expm1_(x)
+
+tensor_slice_ = P.Slice()
+def tensor_slice(input_x, input_begin, input_size):
+    """Refer to :class:`mindspore.ops.Slice`."""
+    return tensor_slice(input_x, input_begin, input_size)
+
 strided_slice = P.StridedSlice()
-same_type_shape = P.SameTypeShape()
+same_type_shape_ = P.SameTypeShape()
+def same_type_shape(x, y):
+    """Refer to :class:`mindspore.ops.SameTypeShape`."""
+    return same_type_shape_(x, y)
+
 check_bprop = P.CheckBprop()
-equal = P.Equal()
-not_equal = P.NotEqual()
-isfinite = P.IsFinite()
-isnan = P.IsNan()
-assign_sub = P.AssignSub()
-assign_add = P.AssignAdd()
-assign = P.Assign()
-square = P.Square()
-sqrt = P.Sqrt()
-log = P.Log()
+equal_ = P.Equal()
+def equal(x, y):
+    """Refer to :class:`mindspore.ops.Equal`."""
+    return equal_(x, y)
+
+not_equal_ = P.NotEqual()
+def not_equal(x, y):
+    """Refer to :class:`mindspore.ops.NotEqual`."""
+    return not_equal_(x, y)
+
+isfinite_ = P.IsFinite()
+def isfinite(x):
+    """Refer to :class:`mindspore.ops.IsFinite`."""
+    return isfinite_(x)
+
+isnan_ = P.IsNan()
+def isnan(x):
+    """Refer to :class:`mindspore.ops.IsNan`."""
+    return isnan_(x)
+
+assign_sub_ = P.AssignSub()
+def assign_sub(variable, value):
+    """Refer to :class:`mindspore.ops.AssignSub`."""
+    return assign_sub_(variable, value)
+
+assign_add_ = P.AssignAdd()
+def assign_add(variable, value):
+    """Refer to :class:`mindspore.ops.AssignAdd`."""
+    return assign_add_(variable, value)
+
+assign_ = P.Assign()
+def assign(variable, value):
+    """Refer to :class:`mindspore.ops.Assign`."""
+    return assign_(variable, value)
+
+square_ = P.Square()
+def square(x):
+    """Refer to :class:`mindspore.ops.Square`."""
+    return square_(x)
+
+sqrt_ = P.Sqrt()
+def sqrt(x):
+    """Refer to :class:`mindspore.ops.Sqrt`."""
+    return sqrt_(x)
+
+log_ = P.Log()
+def log(x):
+    """Refer to :class:`mindspore.ops.Log`."""
+    return log_(x)
+
 reduce_sum = P.ReduceSum()
 reduce_max = P.ReduceMax()
 reduce_min = P.ReduceMin()
 reduce_mean = P.ReduceMean()
 reduce_prod = P.ReduceProd()
-tensor_slice = P.Slice()
-maximum = P.Maximum()
-minimum = P.Minimum()
-floor = P.Floor()
-logical_not = P.LogicalNot()
-logical_or = P.LogicalOr()
-logical_and = P.LogicalAnd()
-sin = P.Sin()
-cos = P.Cos()
-tan = P.Tan()
-asin = P.Asin()
-acos = P.ACos()
-atan = P.Atan()
-sinh = P.Sinh()
-cosh = P.Cosh()
-tanh = P.Tanh()
-asinh = P.Asinh()
-acosh = P.Acosh()
-atanh = P.Atanh()
-atan2 = P.Atan2()
-bitwise_and = P.BitwiseAnd()
-bitwise_or = P.BitwiseOr()
-bitwise_xor = P.BitwiseXor()
-invert = P.Invert()
-erf = P.Erf()
-erfc = P.Erfc()
+maximum_ = P.Maximum()
+def maximum(x, y):
+    """Refer to :class:`mindspore.ops.Maximum`."""
+    return maximum_(x, y)
+
+minimum_ = P.Minimum()
+def minimum(x, y):
+    """Refer to :class:`mindspore.ops.Minimum`."""
+    return minimum_(x, y)
+
+floor_ = P.Floor()
+def floor(x):
+    """Refer to :class:`mindspore.ops.Floor`."""
+    return floor_(x)
+
+logical_not_ = P.LogicalNot()
+def logical_not(x):
+    """Refer to :class:`mindspore.ops.LogicalNot`."""
+    return logical_not_(x)
+
+logical_or_ = P.LogicalOr()
+def logical_or(x):
+    """Refer to :class:`mindspore.ops.LogicalOr`."""
+    return logical_or_(x)
+
+logical_and_ = P.LogicalAnd()
+def logical_and(x):
+    """Refer to :class:`mindspore.ops.LogicalAnd`."""
+    return logical_and_(x)
+
+sin_ = P.Sin()
+def sin(x):
+    """Refer to :class:`mindspore.ops.Sin`."""
+    return sin_(x)
+
+cos_ = P.Cos()
+def cos(x):
+    """Refer to :class:`mindspore.ops.Cos`."""
+    return cos_(x)
+
+tan_ = P.Tan()
+def tan(x):
+    """Refer to :class:`mindspore.ops.Tan`."""
+    return tan_(x)
+
+asin_ = P.Asin()
+def asin(x):
+    """Refer to :class:`mindspore.ops.Asin`."""
+    return asin(x)
+
+acos_ = P.ACos()
+def acos(x):
+    """Refer to :class:`mindspore.ops.ACos`."""
+    return acos(x)
+
+atan_ = P.Atan()
+def atan(x):
+    """Refer to :class:`mindspore.ops.Atan`."""
+    return atan_(x)
+
+sinh_ = P.Sinh()
+def sinh(x):
+    """Refer to :class:`mindspore.ops.Sinh`."""
+    return sinh_(x)
+
+cosh_ = P.Cosh()
+def cosh(x):
+    """Refer to :class:`mindspore.ops.Cosh`."""
+    return cosh_(x)
+
+tanh_ = P.Tanh()
+def tanh(x):
+    """Refer to :class:`mindspore.ops.Tanh`."""
+    return tanh_(x)
+
+asinh_ = P.Asinh()
+def asinh(x):
+    """Refer to :class:`mindspore.ops.Asinh`."""
+    return asinh_(x)
+
+acosh_ = P.Acosh()
+def acosh(x):
+    """Refer to :class:`mindspore.ops.Acosh`."""
+    return acosh_(x)
+
+atanh_ = P.Atanh()
+def atanh(x):
+    """Refer to :class:`mindspore.ops.Atanh`."""
+    return atanh_(x)
+
+atan2_ = P.Atan2()
+def atan2(x, y):
+    """Refer to :class:`mindspore.ops.Atan2`."""
+    return atan2_(x, y)
+
+bitwise_and_ = P.BitwiseAnd()
+def bitwise_and(x, y):
+    """Refer to :class:`mindspore.ops.BitwiseAnd`."""
+    return bitwise_and_(x, y)
+
+bitwise_or_ = P.BitwiseOr()
+def bitwise_or(x, y):
+    """Refer to :class:`mindspore.ops.BitwiseOr`."""
+    return bitwise_or_(x, y)
+
+bitwise_xor_ = P.BitwiseXor()
+def bitwise_xor(x, y):
+    """Refer to :class:`mindspore.ops.BitwiseXor`."""
+    return bitwise_xor_(x, y)
+
+invert_ = P.Invert()
+def invert(x):
+    """Refer to :class:`mindspore.ops.Invert`."""
+    return invert_(x)
+
+erf_ = P.Erf()
+def erf(x):
+    """Refer to :class:`mindspore.ops.Erf`."""
+    return erf_(x)
+
+erfc_ = P.Erfc()
+def erfc(x):
+    """Refer to :class:`mindspore.ops.Erfc`."""
+    return erfc_(x)
+
 sort = P.Sort()
 tensor_range = P.Range()
 
