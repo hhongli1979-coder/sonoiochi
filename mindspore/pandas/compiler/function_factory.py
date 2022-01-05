@@ -21,8 +21,8 @@ class FunctionFactory:
         return cls.ff_.GroupbyMap(method_name, **kwargs)
 
     @classmethod
-    def groupby_reduce_sum(cls, **kwargs):
-        return cls.ff_.GroupbyReduceSum(**kwargs)
+    def groupby_reduce(cls, method_name, by_names, **kwargs):
+        return cls.ff_.GroupbyReduce(method_name, by_names, **kwargs)
 
     @classmethod
     def fill_na(cls, **kwargs):

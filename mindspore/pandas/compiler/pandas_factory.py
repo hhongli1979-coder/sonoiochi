@@ -84,14 +84,15 @@ class GroupbyMap:
         return pandas.DataFrame(result)
 
 
-class GroupbyReduceSum:
-    def __init__(self, **kwargs):
+class GroupbyReduce:
+    def __init__(self, method_name, by_names, **kwargs):
+        self.method_name = method_name
+        self.by_names = by_names
         self.kwargs = kwargs
-        self.by_names = kwargs['by_names']
 
     def __call__(self, df):
         output_index_names = df.index.names
-        output_df = df.groupby(df.index).sum()
+        output_df = getattr(df.groupby(df.index), self.method_name)(**self.kwargs)
         if len(output_index_names) == 1:
             return pandas.DataFrame(output_df)
         else:

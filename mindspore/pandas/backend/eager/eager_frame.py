@@ -167,7 +167,7 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.mask(self.partitions, rows_index, columns_index)
         return EagerFrame(output_partitions)
 
-    def groupby_reduce(self, axis, keys, map_func, reduce_func, new_index=None, new_columns=None):
+    def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
         output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
         return EagerFrame(output_partitions)
