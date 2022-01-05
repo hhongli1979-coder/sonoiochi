@@ -865,12 +865,13 @@ bool TaskEmitAction(const ResourcePtr &res) {
   }
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
+    auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
+    if (closure_env == nullptr) {
+      // Disable mindRT in the control flow scenario.
+      ResetMindRTEnable(res);
+    }
   }
-  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
-  if (closure_env == nullptr) {
-    // Disable mindRT in the control flow scenario.
-    ResetMindRTEnable(res);
-  }
+
   if (common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) {
     SetRunMode(res);
   } else {  // TODO(lzlang): delete
