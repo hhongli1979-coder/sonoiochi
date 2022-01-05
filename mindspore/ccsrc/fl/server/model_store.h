@@ -23,6 +23,7 @@
 #include "fl/server/common.h"
 #include "fl/server/memory_register.h"
 #include "fl/server/executor.h"
+#include "fl/compression/compress_executor.h"
 
 namespace mindspore {
 namespace fl {
@@ -61,8 +62,16 @@ class ModelStore {
   // Returns the model size, which could be calculated at the initializing phase.
   size_t model_size() const;
 
+  // Get compress model of the given iteration.
+  std::map<std::string, AddressPtr> GetCompressModelByIterNum(size_t iteration, schema::CompressType compressType);
+
+  const std::map<size_t, std::map<schema::CompressType, std::shared_ptr<MemoryRegister>>>
+    &iteration_to_compress_model();
+
+  void StoreCompressModelByIterNum(size_t iteration, const std::map<std::string, AddressPtr> &new_model);
+
  private:
-  ModelStore() : max_model_count_(0), model_size_(0), iteration_to_model_({}) {}
+  ModelStore() : max_model_count_(0), model_size_(0), iteration_to_model_({}), iteration_to_compress_model_({}) {}
   ~ModelStore() = default;
   ModelStore(const ModelStore &) = delete;
   ModelStore &operator=(const ModelStore &) = delete;
@@ -70,6 +79,9 @@ class ModelStore {
   // To store multiple models, new memory must assigned. The max memory size assigned for models is max_model_count_ *
   // model_size_.
   std::shared_ptr<MemoryRegister> AssignNewModelMemory();
+
+  std::shared_ptr<MemoryRegister> AssignNewCompressModelMemory(schema::CompressType compressType,
+                                                               const std::map<std::string, AddressPtr> &model);
 
   // Calculate the model size. This method should be called after iteration_to_model_ is initialized.
   size_t ComputeModelSize();
@@ -83,6 +95,9 @@ class ModelStore {
   // The number of all models stored is max_model_count_.
   std::mutex model_mtx_;
   std::map<size_t, std::shared_ptr<MemoryRegister>> iteration_to_model_;
+
+  // iteration -> (compress type -> compress model)
+  std::map<size_t, std::map<schema::CompressType, std::shared_ptr<MemoryRegister>>> iteration_to_compress_model_;
 };
 }  // namespace server
 }  // namespace fl

@@ -133,6 +133,8 @@ constexpr auto kFtrlLinear = "linear";
 constexpr auto kDataSize = "data_size";
 constexpr auto kNewDataSize = "new_data_size";
 constexpr auto kStat = "stat";
+constexpr auto kMinVal = "min_val";
+constexpr auto kMaxVal = "max_val";
 
 // OptimParamNameToIndex represents every inputs/workspace/outputs parameter's offset when an optimizer kernel is
 // launched.

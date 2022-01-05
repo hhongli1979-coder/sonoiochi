@@ -47,6 +47,16 @@ table FeatureMap{
   weight_fullname:string;
   data:[float];
 }
+
+enum CompressType:byte {NO_COMPRESS = 0, QUANT_MIN_MAX_8 = 1}
+
+table CompressFeatureMap {
+  weight_name:string;
+  compress_data:[int8];
+  min_val:float;
+  max_val:float;
+}
+
 table RequestFLJob{
   fl_name:string;
   fl_id:string;
@@ -58,6 +68,7 @@ table RequestFLJob{
   equip_cert:string;
   equip_ca_cert:string;
   root_cert:string;
+  compress_type:CompressType = NO_COMPRESS;
 }
 table ResponseFLJob {
   retcode:int;
@@ -68,6 +79,8 @@ table ResponseFLJob {
   fl_plan_config:FLPlan;
   feature_map:[FeatureMap];
   timestamp:string;
+  compress_type:CompressType = NO_COMPRESS;
+  compress_feature_map:[CompressFeatureMap];
 }
 
 table FLPlan {
@@ -129,6 +142,7 @@ table RequestGetModel{
   fl_name:string;
   iteration:int;
   timestamp:string;
+  compress_type:CompressType = NO_COMPRESS;
 }
 table ResponseGetModel{
   retcode:int;
@@ -136,6 +150,8 @@ table ResponseGetModel{
   iteration:int;
   feature_map:[FeatureMap];
   timestamp:string;
+  compress_type:CompressType = NO_COMPRESS;
+  compress_feature_map:[CompressFeatureMap];
 }
 
 table RequestAsyncGetModel{

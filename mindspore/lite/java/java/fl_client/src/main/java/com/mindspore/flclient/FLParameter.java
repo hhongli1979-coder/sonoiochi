@@ -18,7 +18,9 @@ package com.mindspore.flclient;
 
 import static com.mindspore.flclient.LocalFLParameter.ALBERT;
 
+import com.mindspore.flclient.compress.CompressMode;
 import com.mindspore.flclient.model.RunType;
+import mindspore.schema.CompressType;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -83,6 +85,8 @@ public class FLParameter {
     private Map<RunType, List<String>> dataMap = new HashMap<>();
     private ServerMod serverMod;
     private int batchSize;
+
+    private byte downloadCompressType = CompressType.NO_COMPRESS;
 
     private FLParameter() {
         clientID = UUID.randomUUID().toString();
@@ -574,5 +578,17 @@ public class FLParameter {
             throw new IllegalArgumentException();
         }
         this.batchSize = batchSize;
+    }
+
+    public byte getDownloadCompressType() {
+        return downloadCompressType;
+    }
+
+    public void setDownloadCompressType(byte downloadCompressType) {
+        if (!CompressMode.COMPRESS_TYPE_MAP.containsKey(downloadCompressType)) {
+            LOGGER.severe(Common.addTag("[flParameter] the parameter of downloadCompressType is not permitted"));
+            throw new IllegalArgumentException();
+        }
+        this.downloadCompressType = downloadCompressType;
     }
 }

@@ -18,6 +18,7 @@ package com.mindspore.flclient;
 
 import com.google.flatbuffers.FlatBufferBuilder;
 
+import com.mindspore.flclient.compress.CompressExecutor;
 import com.mindspore.flclient.model.AlInferBert;
 import com.mindspore.flclient.model.AlTrainBert;
 import com.mindspore.flclient.model.Client;
@@ -34,6 +35,7 @@ import mindspore.schema.ResponseGetModel;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.logging.Logger;
 
 import static com.mindspore.flclient.LocalFLParameter.ALBERT;
@@ -94,7 +96,8 @@ public class GetModel {
             throw new IllegalArgumentException();
         }
         RequestGetModelBuilder builder = new RequestGetModelBuilder();
-        return builder.iteration(iteration).flName(name).time().build();
+        return builder.iteration(iteration).flName(name).time()
+                .downloadCompressTypeOffset(flParameter.getDownloadCompressType()).build();
     }
 
     private FLClientStatus deprecatedParseResponseAlbert(ResponseGetModel responseDataBuf) {
@@ -226,11 +229,34 @@ public class GetModel {
         return status;
     }
 
+    private List<FeatureMap> parseFeatureMapList(ResponseGetModel responseDataBuf) {
+        List<FeatureMap> featureMaps;
+        byte compressType = responseDataBuf.compressType();
+        if (responseDataBuf.compressType() == mindspore.schema.CompressType.NO_COMPRESS) {
+            featureMaps = new ArrayList<>();
+            for (int i = 0; i < responseDataBuf.featureMapLength(); i++) {
+                featureMaps.add(responseDataBuf.featureMap(i));
+            }
+        } else {
+            List<mindspore.schema.CompressFeatureMap> compressFeatureMapList = new ArrayList<>();
+            for (int i = 0; i < responseDataBuf.compressFeatureMapLength(); i++) {
+                compressFeatureMapList.add(responseDataBuf.compressFeatureMap(i));
+            }
+            featureMaps = CompressExecutor.getInstance().deCompressWeight(compressType, compressFeatureMapList);
+        }
+        for (int i = 0; i < featureMaps.size(); i++) {
+            System.out.println("featureMaps.get(i).weightname()--" + featureMaps.get(i).weightFullname());
+            System.out.println("featureMaps.get(i).dataLength()--" + featureMaps.get(i).dataLength());
+        }
+        return featureMaps;
+    }
+
     private FLClientStatus parseResponseFeatures(ResponseGetModel responseDataBuf) {
         FLClientStatus status;
         Client client = ClientManager.getClient(flParameter.getFlName());
-        int fmCount = responseDataBuf.featureMapLength();
-        if (fmCount <= 0) {
+        List<FeatureMap> featureMapList = parseFeatureMapList(responseDataBuf);
+
+        if (featureMapList.size() <= 0) {
             LOGGER.severe(Common.addTag("[getModel] the feature size get from server is zero"));
             retCode = ResponseCode.SystemError;
             return FLClientStatus.FAILED;
@@ -239,8 +265,8 @@ public class GetModel {
             LOGGER.info(Common.addTag("[getModel] parseResponseFeatures by " + localFLParameter.getServerMod()));
             ArrayList<FeatureMap> trainFeatureMaps = new ArrayList<FeatureMap>();
             ArrayList<FeatureMap> inferFeatureMaps = new ArrayList<FeatureMap>();
-            for (int i = 0; i < fmCount; i++) {
-                FeatureMap feature = responseDataBuf.featureMap(i);
+            for (int i = 0; i < featureMapList.size(); i++) {
+                FeatureMap feature = featureMapList.get(i);
                 if (feature == null) {
                     LOGGER.severe(Common.addTag("[getModel] the feature returned from server is null"));
                     retCode = ResponseCode.SystemError;
@@ -289,8 +315,8 @@ public class GetModel {
         } else if (localFLParameter.getServerMod().equals(ServerMod.FEDERATED_LEARNING.toString())) {
             LOGGER.info(Common.addTag("[getModel] parseResponseFeatures by " + localFLParameter.getServerMod()));
             ArrayList<FeatureMap> featureMaps = new ArrayList<FeatureMap>();
-            for (int i = 0; i < fmCount; i++) {
-                FeatureMap feature = responseDataBuf.featureMap(i);
+            for (int i = 0; i < featureMapList.size(); i++) {
+                FeatureMap feature = featureMapList.get(i);
                 if (feature == null) {
                     LOGGER.severe(Common.addTag("[getModel] the feature returned from server is null"));
                     retCode = ResponseCode.SystemError;
@@ -365,6 +391,7 @@ public class GetModel {
         private int nameOffset = 0;
         private int iteration = 0;
         private int timeStampOffset = 0;
+        private byte downloadCompressTypeOffset = 0;
 
         public RequestGetModelBuilder() {
             builder = new FlatBufferBuilder();
@@ -392,11 +419,17 @@ public class GetModel {
             return this;
         }
 
+        private RequestGetModelBuilder downloadCompressTypeOffset(byte downloadCompressTypeOffset) {
+            this.downloadCompressTypeOffset = downloadCompressTypeOffset;
+            return this;
+        }
+
         private byte[] build() {
             RequestGetModel.startRequestGetModel(builder);
             RequestGetModel.addFlName(builder, nameOffset);
             RequestGetModel.addIteration(builder, iteration);
             RequestGetModel.addTimestamp(builder, timeStampOffset);
+            RequestGetModel.addCompressType(builder, downloadCompressTypeOffset);
             int root = RequestGetModel.endRequestGetModel(builder);
             builder.finish(root);
             return builder.sizedByteArray();
