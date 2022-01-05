@@ -74,7 +74,9 @@ class DebugServices {
     CHANGE_TOO_LARGE,
     CHANGE_TOO_SMALL,
     NOT_CHANGED,
-    RANGE
+    RANGE,
+    NOT_CHANGED_N,
+    VAL_FREQ
   };
 
   struct condition_t {
@@ -181,12 +183,20 @@ class DebugServices {
     }
     bool allclose_enabled() const { return condition.type == NOT_CHANGED; }
 
+    bool nochange_enabled() const { return condition.type == NOT_CHANGED_N; }
+
+    bool val_freq_enabled() const { return condition.type == VAL_FREQ; }
+
     bool range_enabled() const {
       return condition.type == RANGE && (!parameter_list[0].disabled || !parameter_list[1].disabled);
     }
 
     bool change_condition() const {
       return condition.type == CHANGE_TOO_LARGE || condition.type == CHANGE_TOO_SMALL || condition.type == NOT_CHANGED;
+    }
+
+    bool multiple_step_condition() const {
+      return nochange_enabled() || val_freq_enabled(); 
     }
   };
 
@@ -275,7 +285,7 @@ class DebugServices {
                                  partitioned_id *chunk_device_id, partitioned_id *chunk_root_graph_id,
                                  std::vector<uint64_t> *chunk_tensor_byte_size, partitioned_names *chunk_time_stamp,
                                  std::vector<unsigned int> *device_id, std::vector<unsigned int> *root_graph_id,
-                                 bool error_on_no_value = false);
+                                 const unsigned int cur_iter, bool error_on_no_value = false);
 
   void AddOpOverflowOpNames(const std::string overflow_bin_path, std::vector<std::string> *op_names);
 
@@ -284,8 +294,9 @@ class DebugServices {
                         std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_code,
                         const std::vector<std::string> &op_overflows, const std::vector<std::string> &async_file_pool,
                         std::vector<std::shared_ptr<TensorData>> *tensor_list, bool init_dbg_suspend,
-                        const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr,
-                        std::vector<unsigned int> *root_graph_id = nullptr, bool error_on_no_value = false);
+                        const bool step_end, const bool recheck, const unsigned int cur_iter, 
+                        std::vector<unsigned int> *device_id = nullptr, std::vector<unsigned int> *root_graph_id = nullptr, 
+                        bool error_on_no_value = false);
 
   void SortWatchpointsInfo(std::vector<std::future<void>> *tensor_future_vec, std::vector<int> *exec_order,
                            std::vector<std::string> *time_stamps, uint64_t *tensor_list_byte_size,
@@ -303,9 +314,10 @@ class DebugServices {
   void SetTensorToNotInUse(const std::shared_ptr<TensorData> &tensor, const void *previous_tensor_ptr);
 #endif
 
-  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
+  void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, bool &check_prev_tensors,
                              const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
-                             std::string *qualified_tensor_name, std::vector<watchpoint_t> *watchpoints_to_check);
+                             std::string *qualified_tensor_name, std::vector<watchpoint_t> *watchpoints_to_check,
+                             const unsigned int cur_iter);
 
   void SetCheckWatchpointsResult(const int chunk_id, partitioned_names *chunk_names, partitioned_names *chunk_slots,
                                  partitioned_numbers *chunk_conditions, partitioned_id *chunk_watchpoint_id,
@@ -440,6 +452,14 @@ class DebugServices {
   uint32_t GetPrevIteration(const std::shared_ptr<TensorData> &tensor);
 
   void ResetLoadedTensors();
+
+  std::map<unsigned int, double>* GetPrevNTensorMeans(const std::string &tensor_name);
+
+  std::map<std::string, std::map<unsigned int, double>> GetPrevNTensorMeans();
+
+  bool PrevTensorMeansAnalyzed(const std::string &tensor_name);
+
+  void ResetPrevNTensorMeans();
 #ifdef ONLINE_DBG_MODE
   std::vector<std::shared_ptr<TensorData>> GetNodeTensor(const CNodePtr &kernel);
 #endif
@@ -480,10 +500,19 @@ class DebugServices {
 
   void SetMemLimit(uint64_t max_mem_size);
 
+  void UpdateTensorMean(const std::string &tensor_name, const int32_t step, const double mean);
+
+  int32_t GetMinStepTensorMean(std::map<unsigned int, double>, int32_t);
+
+  void UpdateMinMaxStepsTensorMean(const std::string &tensor_name, int32_t wp_id, const unsigned int cur_iter, bool &check_cur_mean);
+
+  std::pair<unsigned int, unsigned int> GetMinMaxStepsTensorMean(const std::string &tensor_name, int32_t wp_id);
+
  private:
   std::mutex lock_;
   std::mutex wp_lock_;
   std::mutex overflow_wp_lock_;
+  std::mutex tensor_mean_lock_;
 
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache_;
@@ -495,6 +524,12 @@ class DebugServices {
   // store history of graphs that have been run (rank_id, graph_id)
   std::map<std::tuple<uint32_t, uint32_t>, std::vector<uint32_t>> graphs_run_history_;
   bool is_sync_mode_{false};
+
+  typedef std::pair<unsigned int, unsigned int> index_pair;
+  // store wp start and end step for map of means, first value denotes when wp was created
+  std::unordered_map<unsigned int, std::unordered_map<std::string, index_pair>> wp_tensor_idx;
+  // store the means of a tensor for each step performed
+  std::map<std::string, std::map<unsigned int, double>> n_tensor_mean_map;
 
   std::shared_ptr<TensorLoader> tensor_loader_;
 };

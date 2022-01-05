@@ -61,12 +61,16 @@ DebugServices::DebugServices(const DebugServices &other) {
   is_sync_mode_ = other.is_sync_mode_;
   tensor_loader_ = other.tensor_loader_;
   watchpoint_table_ = other.watchpoint_table_;
+  n_tensor_mean_map = other.n_tensor_mean_map;
+  wp_tensor_idx = other.wp_tensor_idx;
 }
 
 DebugServices &DebugServices::operator=(const DebugServices &other) {
   if (this != &other) {
     tensor_loader_ = other.tensor_loader_;
     watchpoint_table_ = other.watchpoint_table_;
+    n_tensor_mean_map = other.n_tensor_mean_map;
+    wp_tensor_idx = other.wp_tensor_idx;
   }
   return *this;
 }
@@ -77,7 +81,6 @@ void DebugServices::AddWatchpoint(
   const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list,
   const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_graph_list) {
   std::lock_guard<std::mutex> lg(lock_);
-
   watchpoint_t watchpoint_item;
   watchpoint_item.id = id;
   watchpoint_item.condition.type = static_cast<CONDITION_TYPE>(watch_condition);
@@ -96,10 +99,28 @@ void DebugServices::AddWatchpoint(
 void DebugServices::RemoveWatchpoint(unsigned int id) {
   std::lock_guard<std::mutex> lg(lock_);
   (void)watchpoint_table_.erase(id);
+  // removing wp from mean tensor map
+  auto tensor_to_check = wp_tensor_idx[id];
+  wp_tensor_idx.erase(id);
+  // checking if map of means should be erased
+  for (const auto tensor : tensor_to_check) {
+    std::string tensor_name = tensor.first;
+    bool erase = true;
+    for (auto wp_map : wp_tensor_idx) {
+      unsigned int id = wp_map.first;
+      if (wp_tensor_idx[id].find(tensor_name) != wp_tensor_idx[id].end()){
+        erase = false;
+        break;
+      }
+    }
+    if (erase){
+        n_tensor_mean_map.erase(tensor_name);
+    }
+  }
 }
 
 std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
-                                              const void *const previous_tensor_ptr, uint32_t num_elements,
+                                              const void *const previous_tensor_ptr, uint32_t num_elements, 
                                               uint32_t prev_num_elements, int tensor_dtype) {
   MS_EXCEPTION_IF_NULL(tensor);
   switch (tensor_dtype) {
@@ -222,10 +243,33 @@ const void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tens
 }
 #endif
 
-void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
+std::map<unsigned int, double>* DebugServices::GetPrevNTensorMeans(const std::string &tensor_name) {
+  std::lock_guard<std::mutex> lock(tensor_mean_lock_);
+  return &n_tensor_mean_map[tensor_name];
+}
+
+std::map<std::string, std::map<unsigned int, double>> DebugServices::GetPrevNTensorMeans() {
+  std::lock_guard<std::mutex> lock(tensor_mean_lock_);
+  return n_tensor_mean_map;
+}
+
+bool DebugServices::PrevTensorMeansAnalyzed(const std::string &tensor_name) {
+  std::lock_guard<std::mutex> lock(tensor_mean_lock_);
+  return n_tensor_mean_map.find(tensor_name) != n_tensor_mean_map.end();
+}
+
+void DebugServices::ResetPrevNTensorMeans() {
+  std::lock_guard<std::mutex> lock(tensor_mean_lock_);
+  if (!n_tensor_mean_map.empty()) {
+    n_tensor_mean_map.clear(); 
+    wp_tensor_idx.clear();
+  }
+}
+
+void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, bool &check_cur_mean,
                                           const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
                                           std::string *const qualified_tensor_name,
-                                          std::vector<watchpoint_t> *const watchpoints_to_check) {
+                                          std::vector<watchpoint_t> *const watchpoints_to_check, const unsigned int cur_iter) {
   if (tensor == nullptr) {
     MS_LOG(DEBUG) << "tensor is nullptr.";
     return;
@@ -234,6 +278,8 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
   const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
   const auto tensor_device_id = tensor->GetDeviceId();
   const auto tensor_root_graph_id = tensor->GetRootGraphId();
+  bool found_prev_tensors = PrevTensorMeansAnalyzed(tensor_name);
+  bool empty_prev_tensors = true; 
   for (auto w_table_item : watchpoint_table_) {
     auto wp = std::get<1>(w_table_item);
     // check ONLY init conditions on initial suspended state.
@@ -248,6 +294,10 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
     // check change conditions only on step end.
     if (wp.change_condition() && !step_end) {
       continue;
+    }
+    // check whether the previous tensors should be deleted
+    if (wp.multiple_step_condition()){
+      if (found_prev_tensors) empty_prev_tensors = false;
     }
     // if recheck, ignore the cache results and reanalyze everything.
     // if not a recheck, check only unanalyzed tensors
@@ -268,7 +318,16 @@ void DebugServices::AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, 
         *previous_iter_tensor_needed = true;
       }
 #endif
+      if (wp.multiple_step_condition()){
+        UpdateMinMaxStepsTensorMean(tensor_name, wp.id, cur_iter, check_cur_mean);
+      }
     }
+  }
+  // clearing map of tensor means if no wp requires it
+  if (found_prev_tensors && empty_prev_tensors){
+    tensor_mean_lock_.lock();
+    n_tensor_mean_map.erase(tensor_name);
+    tensor_mean_lock_.unlock();
   }
 }
 
@@ -391,6 +450,7 @@ void DebugServices::CheckHistoryErrorCode(int *error_code, bool history_not_foun
     *error_code = ITensorSummary::HISTORY_NOT_FOUND;  // error code for history not found
   }
 }
+
 void DebugServices::CheckWatchpointsForTensor(
   partitioned_names *const chunk_names, partitioned_names *const chunk_slots,
   partitioned_numbers *const chunk_conditions, partitioned_id *const chunk_watchpoint_id,
@@ -400,7 +460,8 @@ void DebugServices::CheckWatchpointsForTensor(
   int end, int chunk_id, const bool init_dbg_suspend, const bool step_end, const bool recheck,
   partitioned_id *const chunk_device_id, partitioned_id *const chunk_root_graph_id,
   std::vector<uint64_t> *const chunk_tensor_byte_size, partitioned_names *const chunk_time_stamp,
-  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
+  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id, const unsigned int cur_iter, 
+  bool error_on_no_value) {
   int list_size = tensor_list->size();
   if (end > list_size) {
     end = list_size;
@@ -413,8 +474,9 @@ void DebugServices::CheckWatchpointsForTensor(
     std::vector<watchpoint_t> watchpoints_to_check;
     std::string qualified_tensor_name;
     bool previous_iter_tensor_needed = false;
-    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, tensor, &previous_iter_tensor_needed,
-                          &qualified_tensor_name, &watchpoints_to_check);
+    bool check_cur_mean = false;
+    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, check_cur_mean, tensor, &previous_iter_tensor_needed,
+                          &qualified_tensor_name, &watchpoints_to_check, cur_iter);
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) {
       continue;
@@ -465,7 +527,10 @@ void DebugServices::CheckWatchpointsForTensor(
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, prev_num_elements, tensor_dtype);
       if (base_summary_ptr != nullptr) {
-        base_summary_ptr->SummarizeTensor(watchpoints_to_check);
+        base_summary_ptr->SummarizeTensor(watchpoints_to_check, check_cur_mean);
+        if (check_cur_mean) {
+          UpdateTensorMean(tensor_name, cur_iter, base_summary_ptr->avg_value());
+        }
       }
     }
     for (auto &wp : watchpoints_to_check) {
@@ -476,7 +541,14 @@ void DebugServices::CheckWatchpointsForTensor(
         is_hit =
           CheckOpOverflow(tensor_name_no_slot, tensor->GetDeviceId(), tensor->GetRootGraphId(), tensor->GetIteration());
       } else if (base_summary_ptr != nullptr) {
-        auto item = base_summary_ptr->IsWatchpointHit(wp);
+        std::tuple<bool, int32_t, std::vector<DebugServices::parameter_t>> item;
+        if (!wp.multiple_step_condition()) {
+          item = base_summary_ptr->IsWatchpointHit(wp);
+        } else {
+          auto index = GetMinMaxStepsTensorMean(tensor_name, wp.id);
+          auto tensor_mean_map = GetPrevNTensorMeans(tensor_name);
+          item = base_summary_ptr->IsMultipleStepWatchpointHit(wp, tensor_mean_map, index.first, index.second);
+        }
         is_hit = std::get<ITensorSummary::eHitPos>(item);
         error_code = std::get<ITensorSummary::eErrorCodePos>(item);
 #ifdef OFFLINE_DBG_MODE
@@ -506,11 +578,13 @@ void DebugServices::CheckWatchpoints(
   std::vector<unsigned int> *const watchpoint_id, std::vector<std::vector<parameter_t>> *const parameters,
   std::vector<int32_t> *const error_codes, const std::vector<std::string> &op_overflows,
   const std::vector<std::string> &async_file_pool, std::vector<std::shared_ptr<TensorData>> *const tensor_list,
-  const bool init_dbg_suspend, const bool step_end, const bool recheck, std::vector<unsigned int> *const device_id,
-  std::vector<unsigned int> *const root_graph_id, bool error_on_no_value) {
+  const bool init_dbg_suspend, const bool step_end, const bool recheck, const unsigned int cur_iter,
+  std::vector<unsigned int> *const device_id, std::vector<unsigned int> *const root_graph_id, 
+  bool error_on_no_value) {
   std::lock_guard<std::mutex> lg(lock_);
   auto t1 = std::chrono::high_resolution_clock::now();
-  if (watchpoint_table_.empty()) {
+  if (watchpoint_table_.empty()){
+    ResetPrevNTensorMeans();
     return;
   }
   // vector to store execution order of tensors hit
@@ -556,7 +630,7 @@ void DebugServices::CheckWatchpoints(
       std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, &chunk_names, &chunk_slots,
       &chunk_conditions, &chunk_watchpoint_id, &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
       &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end, recheck, &chunk_device_id,
-      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id, error_on_no_value));
+      &chunk_root_graph_id, &chunk_tensor_byte_size, &chunk_time_stamp, device_id, root_graph_id, cur_iter, error_on_no_value));
     begin = end;
   }
 
@@ -1955,6 +2029,50 @@ bool DebugServices::GetSyncMode() { return is_sync_mode_; }
 
 void DebugServices::SetMemLimit(uint64_t max_mem_size) { tensor_loader_->SetMemTotal(max_mem_size); }
 
+void DebugServices::UpdateTensorMean(const std::string &tensor_name, const int32_t step, const double mean) {
+  tensor_mean_lock_.lock();
+  n_tensor_mean_map[tensor_name][step] = mean;
+  tensor_mean_lock_.unlock();
+}
+
+int32_t DebugServices::GetMinStepTensorMean(std::map<unsigned int, double> tensor_map, int32_t cur_step) {
+  int32_t step = cur_step - 1;
+  while (step >= 0) {
+    if (tensor_map.find(step) == tensor_map.end())  return step + 1;
+    step -= 1;
+  }
+  return step;
+}
+
+void DebugServices::UpdateMinMaxStepsTensorMean(const std::string &tensor_name, int32_t wp_id, const unsigned int cur_iter, bool &check_cur_mean) {
+  tensor_mean_lock_.lock();
+  if (n_tensor_mean_map.find(tensor_name) == n_tensor_mean_map.end() || 
+      n_tensor_mean_map[tensor_name].find(cur_iter) == n_tensor_mean_map[tensor_name].end()) {
+      check_cur_mean = true;
+  }
+  // adding wp start and end index for map of means
+  if (wp_tensor_idx[wp_id].find(tensor_name) == wp_tensor_idx[wp_id].end()) {
+    wp_tensor_idx[wp_id][tensor_name] = std::make_pair(cur_iter, cur_iter);
+  } else {
+    auto tensor_map = n_tensor_mean_map[tensor_name];
+    auto index = wp_tensor_idx[wp_id][tensor_name];
+    if (cur_iter < tensor_map.begin()->first || cur_iter > tensor_map.rbegin()->first + 1) {
+      wp_tensor_idx[wp_id][tensor_name] = std::make_pair(cur_iter, cur_iter);
+    } else {
+      auto min_step = index.first;
+      if (min_step != tensor_map.begin()->first) {
+        min_step = GetMinStepTensorMean(tensor_map, cur_iter);
+      }
+      wp_tensor_idx[wp_id][tensor_name] = std::make_pair(min_step, cur_iter);
+    }
+  }
+  tensor_mean_lock_.unlock();
+}
+
+std::pair<unsigned int, unsigned int> DebugServices::GetMinMaxStepsTensorMean(const std::string &tensor_name, int32_t wp_id) {
+  std::lock_guard<std::mutex> lock(tensor_mean_lock_);
+  return wp_tensor_idx[wp_id][tensor_name];
+}
 #ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
 #endif

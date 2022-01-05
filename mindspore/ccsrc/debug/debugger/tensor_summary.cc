@@ -90,6 +90,40 @@ double VarianceAndMeanCalculator::GetVariance() const {
 
 double VarianceAndMeanCalculator::GetStandardDeviation() { return sqrt(GetVariance()); }
 
+NoChangeCalculator::NoChangeCalculator(): num_iterations(0) {}
+
+bool NoChangeCalculator::IsNotChanging(std::map<unsigned int, double>* mean_map, const int32_t start_step, const int32_t end_step) { 
+  if (end_step + 1 - start_step < (int32_t) num_iterations){
+    return false;
+  }
+  int32_t begin = end_step - num_iterations + 1;
+  double mean = 0, max = mean_map->operator[](begin), value;
+  for (int32_t i = begin; i <= end_step; ++i) {
+    value = mean_map->operator[](i);
+    mean += value;
+    max = std::max(max, value);
+  } 
+  mean = mean/num_iterations;
+  return std::abs(mean - max) < std::numeric_limits<double>::epsilon();
+}
+
+ValFreqCalculator::ValFreqCalculator(): value(0), frequency(0) {}
+
+bool ValFreqCalculator::IsValFrequent(std::map<unsigned int, double>* mean_map, const int32_t start_step, const int32_t end_step) {
+  size_t val_count = 0;
+  if (inequality_type == "gt"){
+    val_count = std::count_if(mean_map->find(start_step), std::next(mean_map->find(end_step)), greater_than_value(value));
+  } else if (inequality_type == "lt"){
+    val_count = std::count_if(mean_map->find(start_step), std::next(mean_map->find(end_step)), less_than_value(value));
+  } else{
+    val_count = std::count_if(mean_map->find(start_step), std::next(mean_map->find(end_step)), equal_to_value(value));
+  }
+  size_t actual_size = end_step + 1 - start_step;
+  set_actual_frequency((val_count/actual_size)*100);
+  size_t freq_count = (size_t) (actual_size*frequency)/100;
+  return val_count > freq_count;
+}
+
 template <typename T>
 TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *const previous_tensor_ptr,
                                 uint32_t num_elements, uint32_t prev_num_elements)
@@ -112,8 +146,9 @@ TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *cons
       mean_sd_cal_enabled_(false) {}
 
 template <typename T>
-void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &wps) {
+void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &wps, const bool check_cur_mean) {
   InitCalculators(wps);
+  double sum = 0;
   for (size_t i = 0; i < num_elements_; ++i) {
     auto current_value = static_cast<double>(current_tensor_ptr_[i]);
     double previous_value = std::numeric_limits<double>::quiet_NaN();
@@ -153,6 +188,12 @@ void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoi
         mean.second->ProcessElement(std::abs(current_value));
       }
     }
+    if (check_cur_mean) {
+      sum += current_value;
+    }
+  }
+  if (check_cur_mean) {
+      avg_ = sum/num_elements_;
   }
 }
 
@@ -295,6 +336,33 @@ std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>:
 }
 
 template <typename T>
+std::tuple<bool, int, std::vector<DebugServices::parameter_t>> TensorSummary<T>::IsMultipleStepWatchpointHit(
+  DebugServices::watchpoint_t wp, std::map<unsigned int, double>* tensor_mean_map, const int32_t start_step, 
+  const int32_t end_step) {
+  auto parameter_list = wp.parameter_list;
+  bool hit = false;
+  const uint8_t bit_size = 32;
+  std::bitset<bit_size> error_code;
+  CONDITION_TYPE type = wp.condition.type;
+  // bit 0 denotes presence of nan
+  (void)error_code.set(0, nan_count_ > 0);
+  // bit 1 denotes presence of inf
+  (void)error_code.set(1, inf_count_ > 0);
+
+  if (type == CONDITION_TYPE::NOT_CHANGED_N && error_code.none() && IsMultipleStepConditionValid(tensor_mean_map, start_step, end_step)) {
+    hit = no_change[wp.id]->IsNotChanging(tensor_mean_map, start_step, end_step);
+  } else if (type == CONDITION_TYPE::VAL_FREQ && error_code.none() && IsMultipleStepConditionValid(tensor_mean_map, start_step, end_step)) {
+    hit = val_freq[wp.id]->IsValFrequent(tensor_mean_map, start_step, end_step);
+    parameter_list[0].actual_value = val_freq[wp.id]->get_actual_frequency();
+  } else if ((type == CONDITION_TYPE::NOT_CHANGED_N || type == CONDITION_TYPE::VAL_FREQ) &&
+             !IsMultipleStepConditionValid(tensor_mean_map, start_step, end_step)) {
+    // bit 6 denotes that the necessary tensor means are not present
+    error_code.set(6, true);
+  }
+  return std::make_tuple(hit, static_cast<int32_t>(error_code.to_ulong()), parameter_list);
+}
+
+template <typename T>
 double_t TensorSummary<T>::StatLookup(const std::string &parameter_name, const DebugServices::watchpoint_t &wp) {
   if (parameter_name == "param") return StatLookup(wp);
   std::string param_type;
@@ -395,8 +463,39 @@ void TensorSummary<T>::InitCalculators(const std::vector<DebugServices::watchpoi
       (void)means_.emplace("abs_prev_mean", std::make_unique<MeanCalculator>());
     } else if (wp.abs_mean_enabled()) {
       (void)means_.emplace("abs_current_mean", std::make_unique<MeanCalculator>());
+    } else if (wp.nochange_enabled()) {
+      no_change[wp_id] = std::make_unique<NoChangeCalculator>();
+      if (!wp.parameter_list[0].disabled) {
+        no_change[wp_id]->set_num_iterations(wp.parameter_list[0].value);
+      }
+    } else if (wp.val_freq_enabled()) {
+      val_freq[wp_id] = std::make_unique<ValFreqCalculator>();
+      if (!wp.parameter_list[0].disabled) {
+        val_freq[wp_id]->set_frequency(wp.parameter_list[0].value);
+      }
+      std::string inequality_type = "eq";
+      double value = wp.parameter_list[1].value;
+      if (!wp.parameter_list[2].disabled) {
+        inequality_type = "lt";
+        value = wp.parameter_list[2].value;
+      } else if (!wp.parameter_list[3].disabled) {
+        inequality_type = "gt";
+        value = wp.parameter_list[3].value;
+      }
+      val_freq[wp_id]->set_inequality_type(inequality_type);
+      val_freq[wp_id]->set_value(value);
     }
+
   }
+}
+
+template <typename T>
+bool TensorSummary<T>::IsMultipleStepConditionValid(std::map<unsigned int, double>* tensor_mean_map, const int32_t start_step, const int32_t end_step) {
+  if (start_step == end_step) {
+    if (start_step == (int32_t) tensor_mean_map->begin()->first) return true;
+    else return false;
+  }
+  return true;
 }
 template class TensorSummary<uint8_t>;
 template class TensorSummary<int8_t>;

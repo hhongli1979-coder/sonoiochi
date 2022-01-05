@@ -1196,7 +1196,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   std::vector<std::string> file_list;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                    file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
+                                    file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck, num_step_);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;

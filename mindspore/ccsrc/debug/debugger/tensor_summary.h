@@ -85,6 +85,63 @@ class VarianceAndMeanCalculator {
   double m2;
 };
 
+class NoChangeCalculator {
+ public:
+  NoChangeCalculator();
+  ~NoChangeCalculator() = default;
+  bool IsNotChanging(std::map<unsigned int, double>*, const int32_t, const int32_t);
+  void set_num_iterations(int32_t value) { num_iterations = value; }
+
+ private:
+  int32_t num_iterations;
+};
+
+class ValFreqCalculator {
+ public:
+  ValFreqCalculator();
+  ~ValFreqCalculator() = default;
+  bool IsValFrequent(std::map<unsigned int, double>*, const int32_t, const int32_t);
+  void set_value(int32_t param_value) { value = param_value; }
+  void set_frequency(int32_t value) { frequency = value; }
+  void set_inequality_type(std::string value) { inequality_type = value; }
+  void set_actual_frequency(double value) { actual_frequency = value; }
+  double get_actual_frequency() { return actual_frequency; }
+
+private:
+  double value, frequency, actual_frequency;
+  std::string inequality_type;
+};
+
+struct greater_than_value
+{
+   explicit greater_than_value(double _threshold) : threshold(_threshold){}
+   bool operator()(const std::pair<const unsigned int, double>& v) const
+   {
+      return v.second > threshold;
+   }
+   double threshold;
+};
+
+struct less_than_value
+{
+   explicit less_than_value(double _threshold) : threshold(_threshold){}
+   bool operator()(const std::pair<const unsigned int, double>& v) const
+   {
+      return v.second < threshold;
+   }
+   double threshold;
+};
+
+struct equal_to_value
+{
+   explicit equal_to_value(double _threshold) : threshold(_threshold){}
+   bool operator()(const std::pair<const unsigned int, double>& v) const
+   {
+      return v.second == threshold;
+   }
+   double threshold;
+};
+
 class ITensorSummary {
  public:
   enum WatchpointPos { eHitPos = 0, eErrorCodePos = 1, eParamListPos = 2 };
@@ -94,12 +151,15 @@ class ITensorSummary {
     NULL_PREV_TENSOR = 4,
     OUT_OF_MEMORY = 8,
     HISTORY_NOT_FOUND = 16,
-    NO_VALUE = 32
+    NO_VALUE = 32,
+    CANNOT_CHECK = 64
   };
   virtual ~ITensorSummary() = default;
-  virtual void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &) = 0;
+  virtual void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &, const bool) = 0;
   virtual std::tuple<bool, int32_t, std::vector<DebugServices::parameter_t>> IsWatchpointHit(
     DebugServices::watchpoint_t) = 0;
+  virtual std::tuple<bool, int32_t, std::vector<DebugServices::parameter_t>> IsMultipleStepWatchpointHit(
+    DebugServices::watchpoint_t, std::map<unsigned int, double>*, const int32_t, const int32_t) = 0;
   virtual void TensorStatistics(DbgDataType) = 0;
   virtual const bool is_bool() const = 0;
   virtual const double max_value() const = 0;
@@ -120,9 +180,12 @@ class TensorSummary : public ITensorSummary {
   TensorSummary() = default;
   ~TensorSummary() override = default;
   TensorSummary(const void *, const void *, uint32_t, uint32_t);
-  void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &) override;
+  void SummarizeTensor(const std::vector<DebugServices::watchpoint_t> &, const bool) override;
   // returns hit, error_code, parameter_list
   std::tuple<bool, int, std::vector<DebugServices::parameter_t>> IsWatchpointHit(DebugServices::watchpoint_t) override;
+  std::tuple<bool, int, std::vector<DebugServices::parameter_t>> IsMultipleStepWatchpointHit(DebugServices::watchpoint_t, 
+                                                                                             std::map<unsigned int, double>*,
+                                                                                             const int32_t, const int32_t) override;
   void TensorStatistics(DbgDataType) override;
   const bool is_bool() const override { return is_bool_; }
   const double max_value() const override { return max_; }
@@ -158,11 +221,14 @@ class TensorSummary : public ITensorSummary {
   mindspore::HashMap<std::string, std::unique_ptr<MeanCalculator>> means_;
   mindspore::HashMap<uint32_t, std::unique_ptr<AllCloseCalculator>> all_close_;
   mindspore::HashMap<uint32_t, std::unique_ptr<RangeCountCalculator>> range_counts_;
+  std::unordered_map<uint32_t, std::unique_ptr<NoChangeCalculator>> no_change;
+  std::unordered_map<uint32_t, std::unique_ptr<ValFreqCalculator>> val_freq;
   double_t StatLookup(const DebugServices::watchpoint_t &);
   double_t StatLookup(const std::string &, const DebugServices::watchpoint_t &);
   double_t GetZeroValPercent();
   void TensorStatisticsSingleThread();
   void InitCalculators(const std::vector<DebugServices::watchpoint_t> &);
+  bool IsMultipleStepConditionValid(std::map<unsigned int, double>*, const int32_t, const int32_t);
 };
 #ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
