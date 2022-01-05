@@ -250,7 +250,7 @@ int MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByBatch(int task_id) const {
     const float *a = a_pack_ptr_ + index * params_->row_ * params_->deep_;
     const float *b = b_pack_ptr_ + index * params_->deep_ * params_->col_;
     float *c = output_data_ + index * params_->row_ * params_->col_;
-    GemmIsNotPack(a, b, c, &bias, params_->row_);
+    gemmIsNotPackFun(a, b, c, &bias, params_->row_, params_->deep_);
   }
   return RET_OK;
 }
@@ -367,7 +367,7 @@ int MatmulFp32BaseCPUKernel::Prepare() {
       return ret;
     }
   }
-  if (params_->b_const_) {
+  if (params_->b_const_ && params_->col_ != 1) {
     auto b_tensor = in_tensors_[1];
     CHECK_NULL_RETURN(b_tensor);
     if (InitBufferB() != RET_OK) {
@@ -394,10 +394,6 @@ int MatmulFp32BaseCPUKernel::ReSize() {
     set_workspace_size((matrix_a_pack_size_ + matrix_b_pack_size_) * static_cast<int>(sizeof(float)));
   }
   GetThreadCuttingPolicy();
-  if (params_->col_ == 1 && params_->deep_ == 1) {
-    is_pack_ = false;
-    parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByBatch;
-  }
   auto ret = InitTmpOutBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InitTmpOutBuffer error!";
@@ -438,7 +434,7 @@ int MatmulFp32BaseCPUKernel::InitTmpOutBuffer() {
 }
 
 void MatmulFp32BaseCPUKernel::GetThreadCuttingPolicy() {
-  if (params_->batch >= op_parameter_->thread_num_) {
+  if (params_->batch >= op_parameter_->thread_num_ || params_->col_ == 1) {
     thread_count_ = op_parameter_->thread_num_;
     batch_stride_ = UP_DIV(params_->batch, thread_count_);
     batch_split_ = true;
@@ -453,6 +449,15 @@ void MatmulFp32BaseCPUKernel::GetThreadCuttingPolicy() {
     batch_split_ = false;
     parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunByOC;
   }
+  if (params_->col_ == 1) {
+    is_pack_ = false;
+    parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByBatch;
+    if (params_->deep_ == 1) {
+      gemmIsNotPackFun = GemmIsNotPack;
+    } else {
+      gemmIsNotPackFun = GemmIsNotPackOptimize;
+    }
+  }
 }
 
 int MatmulFp32BaseCPUKernel::Run() {
@@ -461,36 +466,32 @@ int MatmulFp32BaseCPUKernel::Run() {
   if (!is_pack_ || !out_need_aligned_ || oc_res_ == 0) {
     output_data_ = out_data;
   }
-  if (!params_->b_const_) {
-    auto b_ptr = reinterpret_cast<float *>(in_tensors_[1]->data());
-    CHECK_NULL_RETURN(b_ptr);
-    if (!is_pack_) {
-      b_pack_ptr_ = b_ptr;
-    } else {
-      if (InitBufferB() != RET_OK) {
-        return RET_ERROR;
-      }
-      auto ret = InitMatrixB(b_ptr);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "InitMatrixB failed!";
-        return ret;
-      }
+  auto b_ptr = reinterpret_cast<float *>(in_tensors_[1]->data());
+  CHECK_NULL_RETURN(b_ptr);
+  if (!is_pack_) {
+    b_pack_ptr_ = b_ptr;
+  } else if (!params_->b_const_) {
+    if (InitBufferB() != RET_OK) {
+      return RET_ERROR;
+    }
+    auto ret = InitMatrixB(b_ptr);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InitMatrixB failed!";
+      return ret;
     }
   }
-  if (!params_->a_const_) {
-    auto a_ptr = reinterpret_cast<float *>(in_tensors_[0]->data());
-    CHECK_NULL_RETURN(a_ptr);
-    if (!is_pack_) {
-      a_pack_ptr_ = a_ptr;
-    } else {
-      if (InitBufferA() != RET_OK) {
-        return RET_ERROR;
-      }
-      auto ret = InitMatrixA(a_ptr);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "InitMatrixA failed!";
-        return ret;
-      }
+  auto a_ptr = reinterpret_cast<float *>(in_tensors_[0]->data());
+  CHECK_NULL_RETURN(a_ptr);
+  if (!is_pack_) {
+    a_pack_ptr_ = a_ptr;
+  } else if (!params_->a_const_) {
+    if (InitBufferA() != RET_OK) {
+      return RET_ERROR;
+    }
+    auto ret = InitMatrixA(a_ptr);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InitMatrixA failed!";
+      return ret;
     }
   }
 
@@ -524,5 +525,5 @@ int MatmulFp32BaseCPUKernel::Run() {
     FreeResizeBufB();
   }
   return RET_OK;
-}
+}  // namespace mindspore::kernel
 }  // namespace mindspore::kernel
