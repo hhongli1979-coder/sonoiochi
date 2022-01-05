@@ -1083,13 +1083,12 @@ class MultiHeadAttention(Cell):
         Outputs:
             weighted_values: Tensor, the weighted sum scores
         """
-        # Normalize query and key before MatMul, default off
+        # Normalize before query and key MatMul to avoid the overflow
+        query = self.real_div(
+            query,
+            P.Cast()(self.scale_factor, P.DType()(query)))
         # Attention score [bs, num_heads, seq_length, seq_length]
         score = self.batch_matmul(query, key)
-        # Normalize after query and key MatMul
-        score = self.real_div(
-            score,
-            P.Cast()(self.scale_factor, P.DType()(score)))
 
         ori_dtype = P.DType()(score)
         score = P.Cast()(score, self.softmax_dtype)
