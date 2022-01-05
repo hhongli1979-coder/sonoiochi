@@ -30,6 +30,10 @@
 
 int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float momentum,
                            float learning_rate, float decay, float epsilon, size_t start, size_t end) {
+  NNACL_CHECK_NULL_RETURN_ERR(variable);
+  NNACL_CHECK_NULL_RETURN_ERR(mean_square);
+  NNACL_CHECK_NULL_RETURN_ERR(moment);
+  NNACL_CHECK_NULL_RETURN_ERR(gradients);
   size_t c1 = start;
 #ifdef ENABLE_AVX
   size_t c8 = ((end - start) / C8NUM) * C8NUM;
@@ -79,6 +83,11 @@ int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, f
 
 int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float *mean_gradients,
                          float momentum, float learning_rate, float decay, float epsilon, size_t start, size_t end) {
+  NNACL_CHECK_NULL_RETURN_ERR(variable);
+  NNACL_CHECK_NULL_RETURN_ERR(mean_square);
+  NNACL_CHECK_NULL_RETURN_ERR(moment);
+  NNACL_CHECK_NULL_RETURN_ERR(gradients);
+  NNACL_CHECK_NULL_RETURN_ERR(mean_gradients);
   size_t c1 = start;
 #ifdef ENABLE_AVX
   size_t c8 = ((end - start) / C8NUM) * C8NUM;

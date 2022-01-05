@@ -16,6 +16,9 @@
 #include "nnacl/fp32/sub_fp32.h"
 
 int ElementOptSub(const float *in0, const float *in1, float *out, int size, const ArithmeticParameter *param) {
+  NNACL_CHECK_NULL_RETURN_ERR(in0);
+  NNACL_CHECK_NULL_RETURN_ERR(in1);
+  NNACL_CHECK_NULL_RETURN_ERR(out);
 #ifdef ENABLE_AVX
   MS_FLOAT32X8 vin0_opt_8 = MS_MOV256_F32(in0[0]);
   MS_FLOAT32X8 vin1_opt_8 = MS_MOV256_F32(in1[0]);

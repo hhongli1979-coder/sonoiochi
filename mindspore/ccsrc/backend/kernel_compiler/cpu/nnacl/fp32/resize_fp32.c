@@ -161,6 +161,11 @@ int PrepareCropAndResizeBilinear(const int *input_shape, const float *boxes, con
 
 int InterpRow(const float *src_line, float *linear_output, int new_width, const float *x_left_weights,
               const int *x_lefts, const int *x_rights, int in_c) {
+  NNACL_CHECK_NULL_RETURN_ERR(src_line);
+  NNACL_CHECK_NULL_RETURN_ERR(linear_output);
+  NNACL_CHECK_NULL_RETURN_ERR(x_left_weights);
+  NNACL_CHECK_NULL_RETURN_ERR(x_lefts);
+  NNACL_CHECK_NULL_RETURN_ERR(x_rights);
   int w;
   for (w = 0; w < new_width; w++) {
     int c = 0;
@@ -197,6 +202,9 @@ int InterpRow(const float *src_line, float *linear_output, int new_width, const 
 
 int InterpCol(const float *bottom_line, const float *top_line, float *output, int new_width, float y_bottom_weight,
               int in_c) {
+  NNACL_CHECK_NULL_RETURN_ERR(bottom_line);
+  NNACL_CHECK_NULL_RETURN_ERR(top_line);
+  NNACL_CHECK_NULL_RETURN_ERR(output);
   int w;
   for (w = 0; w < new_width; w++) {
     int c = 0;
