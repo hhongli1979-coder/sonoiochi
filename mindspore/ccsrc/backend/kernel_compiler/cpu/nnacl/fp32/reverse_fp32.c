@@ -20,6 +20,9 @@
 #include "nnacl/nnacl_utils.h"
 
 int Reverse(const float *input, float *output, size_t elem_size, int *index) {
+  NNACL_CHECK_NULL_RETURN_ERR(input);
+  NNACL_CHECK_NULL_RETURN_ERR(output);
+  NNACL_CHECK_NULL_RETURN_ERR(index);
   for (size_t i = 0; i < elem_size; i++) {
     NNACL_ASSERT(index[i] >= 0);
     output[index[i]] = input[i];
