@@ -77,7 +77,9 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
   bool IsRepack() { return is_repack_; }
   std::unordered_map<uintptr_t, void *> addr_map;
   void *packed_weight_ = nullptr;
+  bool weight_is_packed_ = false;
   void *bias_data_ = nullptr;
+  bool bias_is_packed_ = false;
   const InnerContext *ctx_ = nullptr;
   ConvParameter *conv_param_ = nullptr;
   ConvQuantArg *conv_quant_arg_ = nullptr;

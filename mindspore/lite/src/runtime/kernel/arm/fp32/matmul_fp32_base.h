@@ -76,6 +76,8 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   MatMulParameter *params_ = nullptr;
   float *a_pack_ptr_ = nullptr;
   float *b_pack_ptr_ = nullptr;
+  bool a_is_packed_ = false;
+  bool b_is_packed_ = false;
   int a_batch_ = 1;
   int b_batch_ = 1;
   std::vector<int> a_offset_;

@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_fp32.h"
+#include "src/pack_weight_manager.h"
 #include "include/errorcode.h"
 #include "nnacl/common_func.h"
 #include "schema/model_generated.h"
@@ -210,23 +211,27 @@ int ConvolutionCPUKernel::MallocWeightBiasData() {
   size_t pack_weight_size = oc_block_num * in_channel * kernel_plane;
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-    packed_weight_ = malloc(pack_weight_size * sizeof(float));
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
+      in_tensors_[1], static_cast<size_t>(pack_weight_size) * sizeof(float));
+    packed_weight_ = packed.second;
+    weight_is_packed_ = packed.first;
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "malloc packed weight failed.";
       return RET_ERROR;
     }
-    memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   }
 
   if (bias_data_ == nullptr) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, oc_block_num * sizeof(float));
-    bias_data_ = malloc(oc_block_num * sizeof(float));
+    auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
+      in_tensors_[2], static_cast<size_t>(oc_block_num) * sizeof(float));
+    bias_data_ = packed.second;
+    bias_is_packed_ = packed.first;
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias failed.";
       return RET_ERROR;
     }
   }
-  memset(bias_data_, 0, oc_block_num * sizeof(float));
   return RET_OK;
 }
 }  // namespace mindspore::kernel
