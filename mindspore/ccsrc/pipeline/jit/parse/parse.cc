@@ -747,7 +747,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   auto call_cnode = GenerateAnfNodeForCall(block, call_function_node, packed_arguments, group_arguments, need_unpack);
   UpdateInterpretForUserNode(call_cnode, call_function_node);
   MS_EXCEPTION_IF_NULL(call_cnode);
-  if (call_cnode->interpret_special_type() && need_fallback) {
+  if ((call_cnode->interpret_special_type() && need_fallback) || call_cnode->interpret_external_method()) {
     call_cnode = HandleInterpret(block, call_cnode, node);
   }
   return call_cnode;
@@ -886,19 +886,25 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
 
   // Process the node attr
-  auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
+  auto attr_obj = python_adapter::GetPyObjAttr(node, "attr");
+  auto attr_str = attr_obj.cast<std::string>();
   MS_LOG(DEBUG) << "Attr = " << attr_str;
   AnfNodePtr attr_node = nullptr;
   {
-    TraceGuard guard(GetLocation(python_adapter::GetPyObjAttr(node, "attr")));
+    TraceGuard guard(GetLocation(attr_obj));
     attr_node = NewValueNode(attr_str);
   }
   MS_EXCEPTION_IF_NULL(block->func_graph());
   // Create the apply node
   auto attr_cnode = block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
+
   // The fallback feature is enabled in default.
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
+    auto is_external_method = ast_->CallParseModFunction(PYTHON_PARSE_IS_EXTERNAL_METHOD, attr_obj);
+    if (py::cast<bool>(is_external_method)) {
+      attr_cnode->set_interpret_external_method(true);
+    }
     // Check whether it is constant, constant does not need interpret.
     auto value_str = py::cast<std::string>(ast()->GetAstNodeText(value_body));
     py::bool_ is_const_value =
@@ -2024,6 +2030,9 @@ void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNo
   if (node->interpret_special_type()) {
     user_node->set_interpret_special_type(true);
   }
+  if (node->interpret_external_method()) {
+    user_node->set_interpret_external_method(true);
+  }
 }
 
 void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) {
@@ -2109,7 +2118,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
                << "`,\nvalue_node: " << value_node->DebugString(recursive_level)
                << ",\nglobal_dict_node: " << global_dict_node->ToString()
                << ",\nlocal_dict_node: " << local_dict_node->DebugString(recursive_level);
-  AnfNodePtr interpreted_node = block->MakeInterpret(script_text, global_dict_node, local_dict_node, value_node);
+  AnfNodePtr interpreted_node = block->MakeInterpret(block, script_text, global_dict_node, local_dict_node, value_node);
 
   // Print a hint for user.
   auto line_info = trace::GetDebugInfo(value_node->debug_info());

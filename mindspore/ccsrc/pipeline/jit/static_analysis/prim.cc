@@ -46,6 +46,7 @@
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "pipeline/jit/parse/parse.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1447,13 +1448,21 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     if (script_obj == nullptr) {
       MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
     }
-
     // Make global and local parameters.
     py::tuple params = MakeParameters(args_spec_list);
+
+    // Update local info by the function block local info.
+    UpdateLocalInfoByFunctionBlock(&script_obj, params);
+    MS_LOG(DEBUG) << "After update local info by the function block local info: " << py::str(params[1]);
 
     // Call python script string.
     MS_LOG(DEBUG) << "Call script: " << script_obj->script() << ", params: " << py::str(params);
     auto obj = parse::data_converter::CallPythonScript(py::str(script_obj->script()), params);
+
+    // Update function block local info.
+    UpdateFunctionBlockLocalInfo(&script_obj, params, obj);
+    MS_LOG(DEBUG) << "After update function block local info after eval: " << py::str(params[1]);
+
     if (py::isinstance<py::none>(obj)) {
       AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
       auto infer_result = std::make_shared<EvalResult>(res, nullptr);
@@ -1472,6 +1481,86 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
+  }
+
+  void UpdateLocalInfoByFunctionBlock(std::shared_ptr<parse::Script> *script_obj, py::tuple params) {
+    auto block = (*script_obj)->fn_block();
+    auto [keys, values] = block->local_py_params();
+    py::dict func_local_info = params[1];
+    for (size_t index = 0; index < values.size(); ++index) {
+      auto &value = values[index];
+      auto value_node = value->cast<ValueNodePtr>();
+      if (value_node == nullptr) {
+        continue;
+      }
+      if (IsValueNode<StringImm>(keys[index])) {
+        std::string block_key = GetValue<std::string>(GetValueNode(keys[index]));
+        for (auto item : func_local_info) {
+          if (item.first == py::str(block_key) &&
+              (item.second != py::str("") || block->last_interpret_return_is_none())) {
+            ValuePtr element_value = value_node->value();
+            MS_EXCEPTION_IF_NULL(element_value);
+            auto py_data = ValueToPyData(element_value);
+            MS_LOG(DEBUG) << "Update the obj '" << block_key << "' local info '" << py::str(item.second)
+                          << "' with function block local info '" << py::str(py_data) << "'.";
+            item.second = py_data;
+          }
+        }
+      }
+    }
+  }
+
+  void UpdateFunctionBlockLocalInfo(std::shared_ptr<parse::Script> *script_obj, const py::tuple params,
+                                    const py::object obj) {
+    auto block = (*script_obj)->fn_block();
+    auto [keys, values] = block->local_py_params();
+    for (size_t index = 0; index < keys.size(); ++index) {
+      auto &key = keys[index];
+      if (!IsValueNode<StringImm>(key)) {
+        continue;
+      }
+      std::string block_key = GetValue<std::string>(GetValueNode(key));
+      py::dict after_eval_local_info = py::cast<py::dict>(params[1]);
+      for (auto item : after_eval_local_info) {
+        if (!py::isinstance<py::str>(item.first)) {
+          MS_LOG(EXCEPTION) << "The key of dict is only support string.";
+        }
+        std::string local_key = py::str(item.first);
+        if (block_key == local_key) {
+          MS_LOG(DEBUG) << "Exist same name:" << block_key;
+          ValuePtr out = nullptr;
+          bool success = parse::ConvertData(py::cast<py::object>(item.second), &out);
+          if (!success) {
+            MS_LOG(ERROR) << "Convert data after eval failed.";
+          }
+          auto new_node = NewValueNode(out);
+          MS_LOG(DEBUG) << "Update the obj '" << block_key << " node '" << values[index]->DebugString()
+                        << " with new_node: " << new_node->DebugString();
+          values[index] = new_node;
+          block->UpdateLocalPyParam(block_key, new_node);
+        }
+      }
+    }
+    if (!py::isinstance<py::none>(obj)) {
+      ValuePtr assign_out = nullptr;
+      bool convert = parse::ConvertData(obj, &assign_out);
+      if (!convert) {
+        MS_LOG(ERROR) << "Convert data after eval failed.";
+      }
+      auto assign_out_node = NewValueNode(assign_out);
+      auto assign_names = block->assign_name_script();
+      // x = x + y, the script_obj is (x + y), the assign name is x.
+      // We should update x with the result of eval(x + y).
+      if (assign_names.find(*script_obj) != assign_names.end()) {
+        auto name = assign_names[*script_obj];
+        block->UpdateLocalPyParam(name, assign_out_node);
+      }
+      block->set_last_interpret_return_is_none(false);
+    } else {
+      // x.remove(2) has no return value.
+      // The modified variable x must be exist in the local key, so do not update x again with assign_names.
+      block->set_last_interpret_return_is_none(true);
+    }
   }
 
   py::tuple MakeParameters(const AbstractBasePtrList &args_spec_list) const {

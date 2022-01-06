@@ -41,6 +41,7 @@ class Symbol;
 class Script;
 class FunctionBlock;
 using FunctionBlockPtr = std::shared_ptr<FunctionBlock>;
+using ScriptPtr = std::shared_ptr<Script>;
 
 // A function block is a straight-line code sequence with no branches, every block has one one exit point
 // which is return. When parsing function, loop or branch , we use function block to track the structure of
@@ -77,8 +78,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   AnfNodePtr GetResolveNode(const py::tuple &namespace_info);
   AnfNodePtr HandleNamespaceInfo(const py::tuple &namespace_info);
   AnfNodePtr HandleBuiltinNamespaceInfo(const py::tuple &namespace_info);
-  AnfNodePtr MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
-                           const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node);
+  AnfNodePtr MakeInterpret(const FunctionBlockPtr &block, const std::string &script_text,
+                           const AnfNodePtr &global_dict_node, const AnfNodePtr &local_dict_node,
+                           const AnfNodePtr &orig_node);
   const mindspore::HashMap<ParameterPtr, AnfNodePtr> &removable_phis() const { return removable_phis_; }
   void FindIsolatedNodes();
   void AddIsolatedNode(const AnfNodePtr &target);
@@ -125,6 +127,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     MS_LOG(DEBUG) << "Update '" << name << "', " << (*values_pos_iter)->DebugString() << " -> " << node->DebugString();
     *values_pos_iter = node;
   }
+  const std::map<ScriptPtr, std::string> &assign_name_script() { return assign_name_script_; }
+  bool last_interpret_return_is_none() { return last_interpret_return_is_none_; }
+  void set_last_interpret_return_is_none(bool is_none) { last_interpret_return_is_none_ = is_none; }
 
  private:
   // Block graph
@@ -170,6 +175,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   py::dict global_py_params_;
   std::vector<AnfNodePtr> local_py_params_keys_;
   std::vector<AnfNodePtr> local_py_params_values_;
+  std::map<ScriptPtr, std::string> assign_name_script_;
+  bool last_interpret_return_is_none_;
 
   // Isolated nodes.
   OrderedSet<AnfNodePtr> isolated_nodes_;
