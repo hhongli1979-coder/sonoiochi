@@ -1,4 +1,4 @@
-from collections import OrderedDict
+from collections import defaultdict, OrderedDict
 import numpy as np
 import pandas
 import math
@@ -235,15 +235,94 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
         )
     return output_partitions
 
+
 def reset_coord(partitions):
     num_rows, num_cols = partitions.shape
     for r in range(num_rows):
         for c in range(num_cols):
             partitions[r][c].coord = (r,c)
 
+
 def squeeze(partitions, axis=None):
     output_partitions = np.array([
         [part.squeeze(axis) for part in row_partitions]
         for row_partitions in partitions
     ])
+    return output_partitions
+
+
+def get_dict_of_internal_index(part_sizes, indices):
+    """Get internal index of input indices.
+
+    Args:
+        part_sizes (np.ndarray): size of each partition on either axis 0 or 1.
+        indices (np.ndarray): array of integers to be transformed to internal indices.
+
+    Returns:
+        result_dict (dict): dictionary where the key is partition id and the value is
+        np.ndarray of internal indices in that partition.
+    """
+    result_dict = defaultdict(list)
+    if not len(indices):
+        result_dict[0] = []
+        return result_dict
+    part_num = len(part_sizes)
+    part_sizes = np.append(0, part_sizes)
+    part_sizes_cumsum = part_sizes.cumsum()
+    part_sizes_cumsum = np.append(part_sizes_cumsum[:-1], np.iinfo(part_sizes_cumsum.dtype).max)
+    part_global_start = part_sizes_cumsum[:-1]
+    part_global_end = part_sizes_cumsum[1:]
+    partition_ids = np.digitize(indices, part_global_end)
+    count_arr = np.bincount(partition_ids, minlength=part_num)
+    part_counts = np.repeat(np.arange(part_num), count_arr)
+    part_bounds = np.repeat(part_global_start, count_arr)
+    internal_ids = np.subtract(indices, part_bounds)
+    partition_ids_with_indices = list(zip(part_counts, internal_ids))
+    for k, v in partition_ids_with_indices:
+        result_dict[k].append(v)
+    return result_dict
+
+
+def indexing_mask(partitions, rows_index, columns_index):
+    partition_column_widths = get_column_widths(partitions)
+    partition_row_lengths = get_row_lengths(partitions)
+
+    if rows_index is not None:
+        rows_partition_index_dict = get_dict_of_internal_index(partition_row_lengths, rows_index)
+    if columns_index is not None:
+        columns_partition_index_dict = get_dict_of_internal_index(partition_column_widths, columns_index)
+
+    if rows_index is None and columns_index is not None:
+        output_partitions = np.array(
+            [
+                [
+                    partitions[row_idx][col_idx].mask(None, col_internal_indices)
+                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
+                ]
+                for row_idx in range(partitions.shape[0])
+            ]
+        )
+    elif columns_index is None and rows_index is not None:
+        output_partitions = np.array(
+            [
+                [
+                    partitions[row_idx][col_idx].mask(row_internal_indices, None)
+                    for col_idx in range(partitions.shape[1])
+                ]
+                for row_idx, row_internal_indices in rows_partition_index_dict.items()
+            ]
+        )
+    else:
+        output_partitions = np.array(
+            [
+                [
+                    partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
+                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
+                ]
+                for row_idx, row_internal_indices in rows_partition_index_dict.items()
+            ]
+         )
+    ## Since whole partitions could be dropped above, need to make sure coord index is correct now
+    reset_coord(output_partitions)
+
     return output_partitions

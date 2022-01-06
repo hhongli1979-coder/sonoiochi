@@ -290,3 +290,33 @@ class EagerFrame(BaseFrame):
     def squeeze(self, axis=None):
         output_partitions = self.ops.squeeze(self.partitions, axis=axis)
         return EagerFrame(output_partitions)
+
+    def view(self, rows_index, columns_index):
+        row_ascending = True
+        col_ascending = True
+        if len(rows_index) >= 1 and not np.all(rows_index[1:] > rows_index[:-1]):
+            rows_index_argsort = rows_index.argsort()
+            rows_index_sorted = rows_index[rows_index_argsort]
+            rows_index_argsort_argsort = rows_index_argsort.argsort()
+            row_ascending = False
+        else:
+            rows_index_sorted = rows_index
+        if len(columns_index) >= 1 and not np.all(columns_index[1:] > columns_index[:-1]):
+            columns_index_argsort = columns_index.argsort()
+            columns_index_sorted = columns_index[columns_index_argsort]
+            columns_index_argsort_argsort = columns_index_argsort.argsort()
+            col_ascending = False
+        else:
+            columns_index_sorted = columns_index
+        view_parts = self.ops.indexing_mask(self.partitions, rows_index_sorted, columns_index_sorted)
+
+        if not row_ascending:
+            view_parts = self.ops.reduce(view_parts,
+                                         reduce_func=lambda df: df.iloc[rows_index_argsort_argsort],
+                                         axis=0)
+        if not col_ascending:
+            view_parts = self.ops.reduce(view_parts,
+                                         reduce_func=lambda df: df.iloc[:, columns_index_argsort_argsort],
+                                         axis=1)
+
+        return EagerFrame(view_parts)
