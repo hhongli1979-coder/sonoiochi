@@ -76,6 +76,7 @@ class KernelGraph : public FuncGraph {
     node_input_num_ = graph.node_input_num_;
     node_input_edges_ = graph.node_input_edges_;
     ref_out_in_map_ = graph.ref_out_in_map_;
+    ref_in_out_map_ = graph.ref_in_out_map_;
     node_output_edges_ = graph.node_output_edges_;
     summary_nodes_ = graph.summary_nodes_;
     updated_parameters_ = graph.updated_parameters_;
@@ -174,11 +175,16 @@ class KernelGraph : public FuncGraph {
   AnfWithOutIndex GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const;
   // add ref correspond pairs
   void AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair);
-  // get map
-  std::map<AnfWithOutIndex, AnfWithOutIndex> GetRefMap() const { return ref_out_in_map_; }
-  // update ref map
+  // Get ref output to input map
+  const std::map<AnfWithOutIndex, AnfWithOutIndex> &GetRefOutInMap() const { return ref_out_in_map_; }
+  // Get ref input to output map
+  const std::map<AnfWithOutIndex, AnfWithOutIndex> &GetRefInOutMap() const { return ref_in_out_map_; }
+  // update ref output to input map
   void set_ref_out_in_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_out_in_map) {
     ref_out_in_map_ = ref_out_in_map;
+  }
+  void set_ref_in_out_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_in_out_map) {
+    ref_in_out_map_ = ref_in_out_map;
   }
   // check whether graph is executable
   bool executable() const { return executable_; }
@@ -457,6 +463,8 @@ class KernelGraph : public FuncGraph {
   mindspore::HashMap<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_input_edges_;
   // record map between ref final output anf with index and ref origin input with index
   std::map<AnfWithOutIndex, AnfWithOutIndex> ref_out_in_map_;
+  // Record the mapping of Ref operator input to output.
+  std::map<AnfWithOutIndex, AnfWithOutIndex> ref_in_out_map_;
   mindspore::HashMap<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_output_edges_;
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // parameters that will be updated when graph is executed

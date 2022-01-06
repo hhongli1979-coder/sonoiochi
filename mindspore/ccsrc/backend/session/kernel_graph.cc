@@ -915,6 +915,10 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
                       << ", index is " << final_pair.second;
   }
   (void)ref_out_in_map_.emplace(final_pair, origin_pair);
+  auto ret = ref_in_out_map_.try_emplace(origin_pair, final_pair);
+  if (!ret.second) {
+    MS_LOG(DEBUG) << "update ref pairs";
+  }
 }
 
 bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {

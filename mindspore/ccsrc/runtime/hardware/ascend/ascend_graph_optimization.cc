@@ -267,7 +267,7 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(child_graph_ptr);
     UpdateRefOutputMap(NOT_NULL(child_graph_ptr));
     // copy ref map to final graph
-    auto child_ref_map = child_graph_ptr->GetRefMap();
+    auto child_ref_map = child_graph_ptr->GetRefOutInMap();
     for (auto &item : child_ref_map) {
       if (graph->IsInRefOutputMap(item.first)) {
         MS_LOG(WARNING) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second

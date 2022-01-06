@@ -1506,7 +1506,7 @@ void AscendSession::MergeGraphExecOrder() {
       final_graph->AddValueNodeToGraph(value_node);
     }
     // copy ref map to final graph
-    auto child_ref_map = child_graph->GetRefMap();
+    auto child_ref_map = child_graph->GetRefOutInMap();
     for (auto &item : child_ref_map) {
       if (final_graph->IsInRefOutputMap(item.first)) {
         MS_LOG(EXCEPTION) << "The ref pair is already in final graph!";
@@ -1709,7 +1709,7 @@ void AscendSession::UpdateRefOutputMap(NotNull<KernelGraphPtr> graph,
     MS_EXCEPTION_IF_NULL(child_graph_ptr);
     UpdateRefOutputMap(NOT_NULL(child_graph_ptr), memo);
     // copy ref map to final graph
-    auto child_ref_map = child_graph_ptr->GetRefMap();
+    auto child_ref_map = child_graph_ptr->GetRefOutInMap();
     for (auto &item : child_ref_map) {
       if (graph->IsInRefOutputMap(item.first)) {
         MS_LOG(WARNING) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second

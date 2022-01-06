@@ -1741,7 +1741,7 @@ class ExecuteOrderGenerator {
   // Count parameter write times by check all assign nodes.
   std::map<AnfNodePtr, std::pair<int, size_t>> CountParameterAssigns(
     const std::map<CNodePtr, const size_t> &search_list, const std::vector<CNodePtr> &exec_order) {
-    auto ref_map = graph_->GetRefMap();
+    auto ref_map = graph_->GetRefOutInMap();
     std::multimap<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> ref_multimap;
     std::set<AnfNodePtr> root_inputs(graph_->inputs().begin(), graph_->inputs().end());
     (void)std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),

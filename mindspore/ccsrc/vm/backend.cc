@@ -269,12 +269,35 @@ void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
   }
 }
 
-void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
+void UpdateInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : graph->input_nodes()) {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-      AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
+    if (node->isa<Parameter>()) {
+      if (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
+        AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
+      } else {
+        auto weight_address = AnfAlgo::GetMutableOutputAddr(node, 0, false);
+        if (weight_address == nullptr) {
+          continue;
+        }
+        MS_EXCEPTION_IF_NULL(device_context);
+        auto new_device_address = device_context->CreateDeviceAddress(
+          nullptr, weight_address->GetSize(), weight_address->format(), weight_address->type_id());
+        MS_EXCEPTION_IF_NULL(new_device_address);
+        new_device_address->set_host_shape(weight_address->host_shape());
+        new_device_address->set_original_ref_count(weight_address->original_ref_count());
+        new_device_address->ResetRefCount();
+        AnfAlgo::SetOutputAddr(new_device_address, 0, node.get());
+
+        // Update ref pair device address.
+        const auto &ref_in_out_map = graph->GetRefInOutMap();
+        auto iter = ref_in_out_map.find({node, 0});
+        if (iter != ref_in_out_map.end()) {
+          auto out_pair = iter->second;
+          AnfAlgo::SetOutputAddr(new_device_address, out_pair.second, out_pair.first.get());
+        }
+      }
     }
   }
 }
@@ -1311,7 +1334,7 @@ void MindRTBackend::LazyExecuteTaskCallback() {
                        context->graph_compiler_info(), context->device_context());
       ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
 
-      UpdateInputDeviceAddress(context->graph());
+      UpdateInputDeviceAddress(context->graph(), context->device_context());
 
       op_lazy_builder.PopOpRunTask();
     }
@@ -1372,7 +1395,7 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
     UpdateOutput(output_nodes, outputs);
     ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
-    UpdateInputDeviceAddress(graph);
+    UpdateInputDeviceAddress(graph, device_context);
     if (op_run_info->is_dynamic_shape) {
       UpdateOutputAbstract(graph, op_run_info);
     }

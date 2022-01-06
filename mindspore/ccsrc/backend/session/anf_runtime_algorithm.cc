@@ -2591,8 +2591,9 @@ bool AnfRuntimeAlgorithm::IsCallNode(const AnfNodePtr &node) {
 
 void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &origin_ref_map = graph->GetRefMap();
-  std::map<AnfWithOutIndex, AnfWithOutIndex> new_ref_map;
+  const auto &origin_ref_map = graph->GetRefOutInMap();
+  std::map<AnfWithOutIndex, AnfWithOutIndex> new_ref_out_in_map;
+  std::map<AnfWithOutIndex, AnfWithOutIndex> new_ref_in_out_map;
   for (const auto &node : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(node);
     auto output_num = AnfAlgo::GetOutputTensorNum(node);
@@ -2604,14 +2605,19 @@ void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
       session::AnfWithOutIndex out_pair(node, i);
       auto iter = origin_ref_map.find(out_pair);
       if (iter != origin_ref_map.end()) {
-        auto ret = new_ref_map.try_emplace(iter->first, iter->second);
+        auto ret = new_ref_out_in_map.try_emplace(iter->first, iter->second);
         if (!ret.second) {
-          MS_LOG(WARNING) << "Duplicate ref_map key, node:" << node->fullname_with_scope() << " index:" << i;
+          MS_LOG(WARNING) << "Duplicate ref_out_in_map key, node:" << node->fullname_with_scope() << " index:" << i;
+        }
+        ret = new_ref_in_out_map.try_emplace(iter->second, iter->first);
+        if (!ret.second) {
+          MS_LOG(WARNING) << "Duplicate ref_in_out_map key, node:" << node->fullname_with_scope() << " index:" << i;
         }
       }
     }
   }
-  graph->set_ref_out_in_map(new_ref_map);
+  graph->set_ref_out_in_map(new_ref_out_in_map);
+  graph->set_ref_in_out_map(new_ref_in_out_map);
 }
 
 int64_t AnfRuntimeAlgorithm::GetAttrGroups(const AnfNodePtr &node, size_t index) {
