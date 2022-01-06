@@ -594,6 +594,19 @@ class DataFrame(object):
         if len(keys) > 1:
             raise TypeError(f"MultiIndex not supported")
 
+        missing = []
+        for col in keys:
+            try:
+                found = col in self.columns
+            except TypeError as err:
+                raise TypeError(
+                    f"Received column of type {type(col)}"
+                ) from err
+            else:
+                if not found:
+                    missing.append(col)
+        if missing:
+            raise KeyError(f"None of {missing} are in the columns")
         output_dataframe = qc.set_index_from_columns(
             self, keys, drop=drop, append=append
         )
