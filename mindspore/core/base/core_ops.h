@@ -91,6 +91,7 @@ constexpr auto kReLUGrad = "ReluGrad";
 constexpr auto kReLUGradV2 = "ReluGradV2";
 constexpr auto kRint = "Rint";
 constexpr auto kGeLUGrad = "GeLUGrad";
+constexpr auto kFillV2 = "FillV2";
 constexpr auto kFastGeLU = "FastGeLU";
 constexpr auto kFastGeLUGrad = "FastGeLUGrad";
 constexpr auto kStridedSlice = "StridedSlice";
@@ -298,6 +299,7 @@ inline const PrimitivePtr kPrimRealInner = std::make_shared<Primitive>(kRealInne
 inline const PrimitivePtr kPrimReal = std::make_shared<Primitive>(kReal);
 inline const PrimitivePtr kPrimImag = std::make_shared<Primitive>(kImag);
 inline const PrimitivePtr kPrimConj = std::make_shared<Primitive>(kConj);
+inline const PrimitivePtr kPrimFillV2 = std::make_shared<Primitive>(kFillV2);
 inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shared<Primitive>("ExtractVolumePatches");
 
 // NN

@@ -120,7 +120,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
-from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
+from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul, NonZero)
 from .custom_ops import (Custom)
 
 __all__ = [
@@ -163,6 +163,7 @@ __all__ = [
     'Conv3D',
     'Conv2DTranspose',
     'Conv3DTranspose',
+    'FillV2',
     'Flatten',
     'MaxPoolWithArgmax',
     'BNTrainingReduce',
