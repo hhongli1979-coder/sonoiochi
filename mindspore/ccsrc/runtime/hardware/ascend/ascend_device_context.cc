@@ -200,16 +200,6 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
   UnfoldRecursiveExecOrder(kernel_graph);
 }
-
-static std::string GetSocVersion() {
-  constexpr int kSocVersionLen = 50;
-  char soc_version[kSocVersionLen] = {0};
-  auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Get SocVersion failed.";
-  }
-  return soc_version;
-}
 }  // namespace
 #ifndef ENABLE_SECURITY
 void DumpInit(uint32_t device_id) {
@@ -249,12 +239,6 @@ void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
 
 void AscendDeviceContext::Initialize() {
   MS_LOG(INFO) << "Status record: Enter Initialize...";
-  auto soc_version = GetSocVersion();
-  std::transform(soc_version.begin(), soc_version.end(), soc_version.begin(), ::tolower);
-  if (soc_version.find(kAscend910) == std::string::npos) {
-    MS_LOG(INFO) << "The device version is " << soc_version << ", do not need to be initialized by device context.";
-    return;
-  }
   if (initialized_) {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     runtime_instance_->SetContext();
@@ -314,32 +298,33 @@ void AscendDeviceContext::Destroy() {
 std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   const FuncGraphPtr &func_graph, const std::vector<GraphSegmentPtr> &default_partition_segments) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  bool is_multi_graphs_sink = false;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string backend = context_ptr->backend_policy();
-  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (func_graph->ContainMultiTarget() || !task_sink) {
-    context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-    context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
-  } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    auto manager = func_graph->manager();
-    MS_EXCEPTION_IF_NULL(manager);
-    auto graphs = manager->func_graphs();
-    bool exist_while =
-      std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
-      MS_LOG(INFO) << "Run graph mode with multigraph sink.";
-      is_multi_graphs_sink = true;
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
-    } else {
-      MS_LOG(INFO) << "Run graph mode with vm.";
+  // TODO(lzlang): delete
+  if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel)) {
+    std::string backend = context_ptr->backend_policy();
+    auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+    if (func_graph->ContainMultiTarget() || !task_sink) {
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
+    } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+      std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      auto manager = func_graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      auto graphs = manager->func_graphs();
+      bool exist_while =
+        std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+      if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+        MS_LOG(INFO) << "Run graph mode with multigraph sink.";
+        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
+      } else {
+        MS_LOG(INFO) << "Run graph mode with vm.";
+        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+        context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
+      }
     }
   }
-  if (is_multi_graphs_sink) {
+  if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
     return std::vector<GraphSegmentPtr>();
   }
   return default_partition_segments;

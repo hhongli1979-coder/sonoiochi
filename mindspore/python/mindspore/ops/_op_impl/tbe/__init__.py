@@ -58,6 +58,7 @@ from .apply_adagrad_d_a import _apply_adagrad_d_a_tbe
 from .apply_add_sign import _apply_add_sign_tbe
 from .apply_add_sign_ds import _apply_add_sign_ds_tbe
 from .apply_power_sign import _apply_power_sign_tbe
+from .apply_power_sign_ds import _apply_power_sign_ds_tbe
 from .apply_gradient_descent import _apply_gradient_descent_tbe
 from .apply_gradient_descent_ds import _apply_gradient_descent_ds_tbe
 from .apply_proximal_gradient_descent import _apply_proximal_gradient_descent_tbe
@@ -336,6 +337,7 @@ from .ones_like_ds import _ones_like_ds_tbe
 from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
 from .depth_to_space import _depth_to_space_tbe
+from .depth_to_space_ds import _depth_to_space_ds_tbe
 from .space_to_depth import _space_to_depth_tbe
 from .extract_image_patches import _extract_image_patches_tbe
 from .sort import _sort_tbe
@@ -404,6 +406,7 @@ from .bitwise_and_ds import _bitwise_and_ds_tbe
 from .bitwise_or import _bitwise_or_tbe
 from .bitwise_or_ds import _bitwise_or_ds_tbe
 from .bitwise_xor import _bitwise_xor_tbe
+from .bitwise_xor_ds import _bitwise_xor_ds_tbe
 from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe

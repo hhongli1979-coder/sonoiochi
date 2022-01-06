@@ -22,6 +22,7 @@ from .ops import LU
 from .ops import LUSolver
 from .ops import EighNet
 from ..ops import operations as P
+from .utils_const import _raise_value_error
 
 __all__ = ['block_diag', 'inv', 'eigh', 'lu_factor', 'lu']
 
@@ -30,7 +31,7 @@ def block_diag(*arrs):
     """
     Create a block diagonal matrix from provided arrays.
 
-    Given the list of Tensors `A`, `B` and `C`, the output will have these
+    Given the list of Tensors `A`, `B`, and `C`, the output will have these
     Tensors arranged on the diagonal:
 
     .. code-block::
@@ -80,12 +81,11 @@ def block_diag(*arrs):
         return mnp.zeros((1, 0))
     bad_shapes = [i for i, a in enumerate(arrs) if a.ndim > 2]
     if bad_shapes:
-        raise ValueError("Arguments to mindspore.scipy.linalg.block_diag must have at "
-                         "most 2 dimensions, got {} at argument {}."
-                         .format(arrs[bad_shapes[0]], bad_shapes[0]))
-    arrs = [mnp.atleast_2d(a) for a in arrs]
-    accum = arrs[0]
+        _raise_value_error("Arguments to mindspore.scipy.linalg.block_diag must have at most 2 dimensions.")
+
+    accum = mnp.atleast_2d(arrs[0])
     for arr in arrs[1:]:
+        arr = mnp.atleast_2d(arr)
         _, c = arr.shape
         arr = ops.Pad(((0, 0), (accum.shape[-1], 0)))(arr)
         accum = ops.Pad(((0, 0), (0, c)))(accum)
@@ -167,7 +167,7 @@ def inv(a, overwrite_a=False, check_finite=True):
             if the inputs do contain infinities or NaNs. Default: True.
 
     Returns:
-        Tensor, Inverse of the matrix `a`.
+        Tensor, inverse of the matrix `a`.
 
     Raises:
         LinAlgError: If :math:`a` is singular.
@@ -218,9 +218,9 @@ def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
             (crashes, non-termination) if the inputs do contain infinities or NaNs.
 
     Returns:
-         - Tensor, Matrix whose upper or lower triangle contains the Cholesky factor of `a`.
+         - Tensor, matrix whose upper or lower triangle contains the Cholesky factor of `a`.
         Other parts of the matrix contain random data.
-         - bool, Flag indicating whether the factor is in the lower or upper triangle
+         - bool, flag indicating whether the factor is in the lower or upper triangle
 
     Raises:
         LinAlgError: Raised if decomposition fails.
@@ -235,10 +235,11 @@ def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
         >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
         >>> c, low = cho_factor(A)
         >>> c
-        [[ 2.9999998   0.99999994  0.3333333   1.6666665 ]
-         [ 0.          2.4494896   1.9051585  -0.27216542]
-         [ 0.          0.          2.2933078   0.8559527 ]
-         [ 0.          0.          0.          1.5541859 ]]
+        Tensor(shape=[4, 4], dtype=Float32, value=
+        [[ 3.00000000e+00,  1.00000000e+00,  3.33333343e-01,  1.66666663e+00],
+         [ 3.00000000e+00,  2.44948983e+00,  1.90515852e+00, -2.72165507e-01],
+         [ 1.00000000e+00,  5.00000000e+00,  2.29330778e+00,  8.55952621e-01],
+         [ 5.00000000e+00,  1.00000000e+00,  2.00000000e+00,  1.55418575e+00]])
     """
     cholesky_net = Cholesky(lower=lower, clean=False)
     c = cholesky_net(a)
@@ -262,7 +263,7 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
             (crashes, non-termination) if the inputs do contain infinities or NaNs.
 
     Returns:
-        Tensor, Upper- or lower-triangular Cholesky factor of `a`.
+        Tensor, upper- or lower-triangular Cholesky factor of `a`.
 
     Raises:
         LinAlgError: if decomposition fails.
@@ -277,8 +278,9 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
         >>> a = Tensor(onp.array([[1, -2],[2, 5]]).astype(onp.float32))
         >>> L = cholesky(a, lower=True)
         >>> L
-        [[1., 0.],
-         [2., 1.]]
+        Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.00000000e+00,  0.00000000e+00],
+         [ 2.00000000e+00,  1.00000000e+00]])
     """
     cholesky_net = Cholesky(lower=lower, clean=True)
     c = cholesky_net(a)
@@ -297,7 +299,7 @@ def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
             (crashes, non-termination) if the inputs do contain infinities or NaNs.
 
     Returns:
-        Tensor, The solution to the system A x = b
+        Tensor, the solution to the system A x = b
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -311,7 +313,7 @@ def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
         >>> c, low = cho_factor(A)
         >>> x = cho_solve((c, low), b)
         >>> x
-        [-0.01749271,  0.11953353,  0.01166181,  0.1574344 ]
+        Tensor(shape=[4], dtype=Float32, value= [-1.74926575e-02,  1.19533479e-01,  1.16618462e-02,  1.57434344e-01])
     """
     (c, lower) = c_and_lower
     cholesky_solver_net = CholeskySolver(lower=lower)
@@ -365,10 +367,10 @@ def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
             and eigenvectors are returned. Default: None.
 
     Returns:
-        - Tensor with shape :math:`(N,)`, The :math:`N (1<=N<=M)` selected eigenvalues, in ascending order,
+        - Tensor with shape :math:`(N,)`, the :math:`N (1<=N<=M)` selected eigenvalues, in ascending order,
           each repeated according to its multiplicity.
 
-        - Tensor with shape :math:`(M, N)`, (if :math:`eigvals_only == False`)
+        - Tensor with shape :math:`(M, N)`, (if ``eigvals_only == False``)
 
     Raises:
         LinAlgError: If eigenvalue computation does not converge, an error occurred, or b matrix is not
@@ -419,6 +421,7 @@ def lu_solve_core(in_lu, permutation, b, trans):
     for sh in res_shape:
         prod_result *= sh
     x = mnp.reshape(b, (m, prod_result))
+    trans_str = None
     if trans == 0:
         trans_str = "N"
         x = x[permutation, :]
@@ -427,7 +430,7 @@ def lu_solve_core(in_lu, permutation, b, trans):
     elif trans == 2:
         trans_str = "C"
     else:
-        raise ValueError("trans error, it's value must be 0, 1, 2")
+        _raise_value_error("trans error, it's value must be 0, 1, 2")
     ms_lu_solve = LUSolver(trans_str)
     output = ms_lu_solve(in_lu, x)
     return mnp.reshape(output, b.shape)
@@ -436,18 +439,21 @@ def lu_solve_core(in_lu, permutation, b, trans):
 def check_lu_shape(in_lu, b):
     """ check lu input shape"""
     if len(in_lu.shape) < 2 or in_lu.shape[-1] != in_lu.shape[-2]:
-        raise ValueError("last two dimensions of LU decomposition must be equal.")
+        _raise_value_error("last two dimensions of LU decomposition must be equal.")
 
     if b.shape is None:
-        raise ValueError(" LU decomposition input b's rank must >=1.")
+        _raise_value_error(" LU decomposition input b's rank must >=1.")
+
     rhs_vector = in_lu.ndim == b.ndim + 1
     if rhs_vector:
         if b.shape[-1] != in_lu.shape[-1]:
-            raise ValueError("LU decomposition: lu matrix and b must have same number of dimensions")
+            _raise_value_error("LU decomposition: lu matrix and b must have same number of dimensions")
         mnp.expand_dims(b, axis=1)
     else:
         if b.shape[-2] != in_lu.shape[-1]:
-            raise ValueError("LU decomposition: lu matrix and b must have same number of dimensions")
+            _raise_value_error("LU decomposition: lu matrix and b must have same number of dimensions")
+
+    return True
 
 
 def lu_factor(a, overwrite_a=False, check_finite=True):
@@ -459,11 +465,12 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
     .. math::
         A = P L U
 
-    where P is a permutation matrix, L lower triangular with unit diagonal elements, and U upper triangular.
+    where :math:`P` is a permutation matrix, :math:`L` lower triangular with unit diagonal elements,
+    and :math:`U` upper triangular.
 
     Args:
         a (Tensor): square matrix of :math:`(M, M)` to decompose.
-        overwrite_a (bool, optional): Whether to overwrite data in `A` (may increase performance). Default: False.
+        overwrite_a (bool, optional): Whether to overwrite data in :math:`A` (may increase performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems
             (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
@@ -472,8 +479,8 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
         - Tensor, a square matrix of :math:`(N, N)` containing `U` in its upper triangle, and `L` in its lower triangle.
           The unit diagonal elements of `L` are not stored.
 
-        - Tensor, :math:`(N,)` Pivot indices representing the permutation matrix `P`:
-          row i of matrix was interchanged with row piv[i].
+        - Tensor, :math:`(N,)` pivot indices representing the permutation matrix `P`:
+          the i-th element value j in the indices indicates that row i of matrix was interchanged with row j.
 
     Raises:
         ValueError: If :math:`a` is not square.
@@ -496,9 +503,8 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
         >>> piv
         Tensor(shape=[4], dtype=Int32, value= [2, 0, 3, 1])
     """
-    del overwrite_a, check_finite
     if len(a.shape) < 2 or (a.shape[-1] != a.shape[-2]):
-        raise ValueError("input of lu matrix must be square.")
+        _raise_value_error("input of lu matrix must be square.")
     msp_lu = LU()
     m_lu, pivots, _ = msp_lu(a)
     return m_lu, pivots
@@ -513,13 +519,13 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
     .. math::
         A = P L U
 
-    where P is a permutation matrix, L lower triangular with unit
-    diagonal elements, and U upper triangular.
+    where :math:`P` is a permutation matrix, :math:`L` lower triangular with unit
+    diagonal elements, and :math:`U` upper triangular.
 
     Args:
         a (Tensor): a :math:`(M, N)` matrix to decompose.
         permute_l (bool, optional): Perform the multiplication :math:`P L` (Default: do not permute). Default: False.
-        overwrite_a (bool, optional): Whether to overwrite data in a (may improve performance). Default: False.
+        overwrite_a (bool, optional): Whether to overwrite data in :math:`A` (may improve performance). Default: False.
         check_finite (bool, optional):  Whether to check that the input matrix contains
             only finite numbers. Disabling may give a performance gain, but may result
             in problems (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
@@ -527,14 +533,14 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
     Returns:
         **If permute_l == False**
 
-        - Tensor, :math:`(M, M)` Permutation matrix.
-        - Tensor, :math:`(M, K)` Lower triangular or trapezoidal matrix with unit diagonal. :math:`K = min(M, N)`.
-        - Tensor, :math:`(K, N)` Upper triangular or trapezoidal matrix.
+        - Tensor, :math:`(M, M)` permutation matrix.
+        - Tensor, :math:`(M, K)` lower triangular or trapezoidal matrix with unit diagonal. :math:`K = min(M, N)`.
+        - Tensor, :math:`(K, N)` upper triangular or trapezoidal matrix.
 
         **If permute_l == True**
 
-        - Tensor, :math:`(M, K)` Permuted L matrix. :math:`K = min(M, N)`.
-        - Tensor, :math:`(K, N)` Upper triangular or trapezoidal matrix.
+        - Tensor, :math:`(M, K)` permuted L matrix. :math:`K = min(M, N)`.
+        - Tensor, :math:`(K, N)` upper triangular or trapezoidal matrix.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -564,7 +570,6 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
          [ 0.00000000e+00,  0.00000000e+00, -1.03999996e+00,  3.07999992e+00],
          [ 0.00000000e+00, -0.00000000e+00, -0.00000000e+00,  7.46153831e+00]])
     """
-    del overwrite_a, check_finite
     msp_lu = LU()
     m_lu, _, p = msp_lu(a)
     m = a.shape[-2]
@@ -599,7 +604,7 @@ def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
             if the inputs do contain infinities or NaNs.
 
     Returns:
-        Tesnor, Solution to the system
+        Tesnor, solution to the system
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -614,14 +619,12 @@ def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
         >>> lu_solve((lu, piv), b)
         [ 0.05154639, -0.08247423,  0.08247423,  0.09278351]
     """
-
-    del overwrite_b, check_finite
     m_lu, pivots = lu_and_piv
     # 1. check shape
     check_lu_shape(m_lu, b)
     # here permutation array has been calculated, just use it.
     # 2. calculate permutation
-    permutation = pivots
+    permutation = lu_pivots_to_permutation(pivots, len(pivots))
     # 3. rhs_vector
     rhs_vector = m_lu.ndim == b.ndim + 1
     x = lu_solve_core(m_lu, permutation, b, trans)

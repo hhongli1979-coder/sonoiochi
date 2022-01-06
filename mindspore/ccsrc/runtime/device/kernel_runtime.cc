@@ -666,7 +666,9 @@ void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph &graph) 
   std::vector<session::KernelWithIndex> non_communication_op;
   // Assign Communicate Op Memory firstly.
   for (const auto &node : nodes) {
-    auto kernel_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
+    // Assign output address to nop node that the attribute of "skip_nop_op_addr" is false;
+    auto is_skip = !opt::IsNopNode(node) || AnfAlgo::IsNeedSkipNopOpAddr(node);
+    auto kernel_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, is_skip);
     MS_EXCEPTION_IF_NULL(kernel_with_index.first);
     if (!kernel_with_index.first->isa<CNode>() || !AnfUtils::IsRealKernel(kernel_with_index.first)) {
       continue;
@@ -1446,7 +1448,7 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
   if (input_tensors.size() != input_nodes.size()) {
     MS_LOG_EXCEPTION << "Invalid input tensor size:" << input_tensors.size() << " vs node size:" << input_nodes.size();
   }
-  mem_scheduler->ClearMemNeedInit();
+  mem_scheduler->ClearMemInitFunc();
   for (size_t i = 0; i < input_tensors.size(); ++i) {
     auto input_node = input_nodes[i];
     if (!input_node->isa<Parameter>() || !AnfAlgo::OutputAddrExist(input_node, 0)) {
@@ -1468,11 +1470,17 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
       device_address->set_ptr(nullptr);
     }
     if (need_sync) {
+      const auto &shape = trans::GetRuntimePaddingShape(input_node, 0);
       if (device_address->GetPtr() != nullptr) {
-        device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(input_node, 0), tensor->data().nbytes(),
-                                         tensor->data_type(), tensor->data_c(), tensor->device_info().host_format_);
+        device_address->SyncHostToDevice(shape, tensor->data().nbytes(), tensor->data_type(), tensor->data_c(),
+                                         tensor->device_info().host_format_);
       } else {
-        mem_scheduler->AddMemNeedInit(device_address.get());
+        mem_scheduler->AddMemInitFunc(device_address.get(), [device_address, tensor, shape](void *device_ptr) -> void {
+          device_address->set_ptr(device_ptr);
+          device_address->SyncHostToDevice(shape, tensor->data().nbytes(), tensor->data_type(), tensor->data_c(),
+                                           tensor->device_info().host_format_);
+          device_address->set_ptr(nullptr);
+        });
       }
     }
     MemPriority priority = kMemPriorityLow;
@@ -1665,6 +1673,9 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   }
   auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
   MS_EXCEPTION_IF_NULL(mem_scheduler);
+  if (mem_scheduler->optimized()) {
+    return;
+  }
   mem_scheduler->SetMemHandler(mem_manager_);
   mem_scheduler->SetTotalStep(graph.execution_order().size());
 
@@ -1680,9 +1691,17 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
 
 bool KernelRuntime::LaunchKernels(const session::KernelGraph &graph) {
   UseMemSchedulerIfNeeded(graph);
-  if (!LaunchKernelMod(graph)) {
-    MS_LOG(ERROR) << "LaunchKernelMod failed!";
-    return false;
+  while (!LaunchKernelMod(graph)) {
+    if (!UseMemScheduler()) {
+      MS_LOG(ERROR) << "LaunchKernelMod failed!";
+      return false;
+    }
+    auto mem_scheduler = mem_scheduler_manager_.GetMemScheduler(graph.graph_id());
+    MS_EXCEPTION_IF_NULL(mem_scheduler);
+    if (!mem_scheduler->Optimize()) {
+      MS_LOG(ERROR) << "LaunchKernelMod failed!";
+      return false;
+    }
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

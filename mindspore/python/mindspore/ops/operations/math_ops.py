@@ -748,8 +748,8 @@ class ReduceSum(_Reduce):
 
 class ReduceAll(_Reduce):
     """
-    Reduces a dimension of a tensor by the "logicalAND" of all elements in the dimension, by Default. And also can
-    reduces a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by the "logicalAND" of all elements in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -807,8 +807,8 @@ class ReduceAll(_Reduce):
 
 class ReduceAny(_Reduce):
     """
-    Reduces a dimension of a tensor by the "logical OR" of all elements in the dimension, by Default. And also can
-    reduces a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by the "logical OR" of all elements in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -866,8 +866,8 @@ class ReduceAny(_Reduce):
 
 class ReduceMax(_Reduce):
     """
-    Reduces a dimension of a tensor by the maximum value in this dimension, by Default. And also can
-    reduces a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by the maximum value in this dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -953,8 +953,8 @@ class ReduceMax(_Reduce):
 
 class ReduceMin(_Reduce):
     """
-    Reduces a dimension of a tensor by the minimum value in the dimension, by Default. And also can
-    reduces a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by the minimum value in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -1031,8 +1031,8 @@ class ReduceMin(_Reduce):
 
 class ReduceProd(_Reduce):
     """
-    Reduces a dimension of a tensor by multiplying all elements in the dimension, by Default. And also can
-    reduces a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    Reduces a dimension of a tensor by multiplying all elements in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
@@ -1692,20 +1692,20 @@ class Neg(PrimitiveWithInfer):
 
 class InplaceAdd(PrimitiveWithInfer):
     """
-    Adds v into specified rows of x. Computes y = x; y[i,] += v.
+    Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of x, and determines which rows of x
-            to add with v. It is an integer or a tuple, whose value is in [0, the first dimension size of x).
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        - **input_v** (Tensor) - The second input is a tensor that has the same dimension sizes as x except
+        - **input_v** (Tensor) - The second input is a tensor that has the same dimension sizes as `x` except
           the first dimension, which must be the same as indices' size. It has the same data type with `x`.
 
     Outputs:
-        Tensor, has the same shape and dtype as x.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `indices` is neither int nor tuple.
@@ -1761,20 +1761,20 @@ class InplaceAdd(PrimitiveWithInfer):
 
 class InplaceSub(PrimitiveWithInfer):
     """
-    Subtracts v into specified rows of x. Computes y = x; y[i, :] -= v.
+    Subtracts `v` into specified rows of `x`. Computes `y` = `x`; y[i,] -= `v.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of x, and determines which rows of x
-            to subtract with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to subtract with `v`. It is an int or tuple, whose value is in [0, the first dimension size of `x`).
 
     Inputs:
         - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        - **input_v** (Tensor) - The second input is a tensor who has the same dimension sizes as x except
+        - **input_v** (Tensor) - The second input is a tensor who has the same dimension sizes as `x` except
           the first dimension, which must be the same as indices' size. It has the same data type with `x`.
 
     Outputs:
-        Tensor, has the same shape and dtype as x.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `indices` is neither int nor tuple.
@@ -2297,7 +2297,7 @@ class Expm1(Primitive):
 class HistogramFixedWidth(PrimitiveWithInfer):
     """
     Returns a rank 1 histogram counting the number of entries in values that fall into every bin. The bins are equal
-    width and determined by the arguments range and nbins.
+    width and determined by the inputs `range` and the arguments `nbins`.
 
     Args:
         dtype (str): An optional attribute. The dtype must be "int32". Default: "int32".
@@ -2305,8 +2305,8 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - Numeric Tensor. Must be one of the following types: int32, float32, float16.
-        - **range** (Tensor) - Must have the same data type as `x`, and the shape is [2].
-          x <= range[0] will be mapped to hist[0], x >= range[1] will be mapped to hist[-1].
+        - **range** (Tensor) - Must have the same data type as `x`, and the shape is (2,).
+          x <= range[0] will be mapped to histogram[0], x >= range[1] will be mapped to histogram[-1].
 
     Outputs:
         Tensor, the type is int32.
@@ -3070,7 +3070,7 @@ class FloorMod(_MathBinaryOp):
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    dtypes of them cannot be both bool , and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3095,7 +3095,7 @@ class FloorMod(_MathBinaryOp):
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
+        and the data type is the one with higher precision of the two inputs.
 
     Raises:
         TypeError: If neither `x` nor `y` is a Tensor.
@@ -3475,11 +3475,11 @@ class ApproximateEqual(_LogicBinaryOp):
         & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
         \end{cases}
 
-    where :math:`\text{tolerance}` indicates Acceptable maximum tolerance.
+    where `tolerance` indicates Acceptable maximum tolerance.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    If they have different data types, the lower precision data type will be converted to
+    the relatively highest precision data type.
 
     Args:
         tolerance (float): The maximum deviation that two elements can be considered equal. Default: 1e-05.
@@ -3487,15 +3487,15 @@ class ApproximateEqual(_LogicBinaryOp):
     Inputs:
         - **x** (Tensor) - A tensor. Must be one of the following types: float32, float16.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        - **y** (Tensor) - A tensor of the same type and shape as 'x'.
+        - **y** (Tensor) - A tensor of the same type and shape as `x`.
 
     Outputs:
-        Tensor, the shape is the same as the shape of 'x', and the data type is bool.
+        Tensor, the shape is the same as the shape of `x`, and the data type is bool.
 
     Raises:
         TypeError: If `tolerance` is not a float.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
+        RuntimeError: If the data type of `x`, `y` conversion of Parameter is given
+                      but data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend``
@@ -3529,7 +3529,7 @@ class EqualCount(PrimitiveWithInfer):
           must be the same as `x`, and vice versa.
 
     Outputs:
-        Tensor, with the type same as input tensor and size as (1,).
+        Tensor, with the type same as input tensor and shape as (1,).
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
@@ -3964,8 +3964,8 @@ class IsNan(Primitive):
     .. math::
 
         out_i = \begin{cases}
-          & \text{ if } x_{i} = \text{Nan},\ \ True \\
-          & \text{ if } x_{i} \ne  \text{Nan},\ \ False
+          & \ True,\ \text{ if } x_{i} = \text{Nan} \\
+          & \ False,\ \text{ if } x_{i} \ne  \text{Nan}
         \end{cases}
 
     where :math:`Nan` means not a number.
@@ -4749,15 +4749,13 @@ class Atan2(_MathBinaryOp):
     such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    If they have different data types, the lower precision data type will be converted to
+    the relatively highest precision data type.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          The data type will give priority to the high-precision data type
-        - **y** (Tensor) - The input tensor.
-          It has the same shape with `x`. The data type will give priority to the high-precision data type.
+        - **y** (Tensor) - The input tensor. It has the same shape with `x`.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is same as `x`.
@@ -5094,11 +5092,11 @@ class BesselI1e(Primitive):
 
 class Inv(Primitive):
     r"""
-    Computes Inv(Reciprocal) of input tensor element-wise.
+    Computes Reciprocal of input tensor element-wise.
 
     .. math::
 
-        out_i = out_i = \frac{1}{x_{i} }
+        out_i = \frac{1}{x_{i} }
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
@@ -5137,7 +5135,8 @@ class Invert(Primitive):
         out_i = -x_{i}
 
     Inputs:
-        - **x** (Tensor[int16], Tensor[uint16]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+          The data type should be one of the following types: int16, uint16.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -5164,7 +5163,7 @@ class Invert(Primitive):
 
 class Eps(PrimitiveWithInfer):
     """
-    Creates a tensor filled with `x` dtype minimum value.
+    Creates a tensor filled with minimum value in `x` dtype.
 
     Inputs:
         - **x** (Tensor) - Input tensor. The data type must be float16, float32 or float64.
@@ -5322,8 +5321,8 @@ class MatrixInverse(PrimitiveWithInfer):
 
 class IndexAdd(Primitive):
     """
-    Adds tensor y to specified axis and indices of tensor x. The axis should be in the range from 0 to len(x.dim) - 1,
-    and indices should be in the range from 0 to the size of x at the axis dimension.
+    Adds tensor `y` to specified axis and indices of tensor `x`. The axis should be in [0,  len(x.dim) - 1],
+    and indices should be in [0, the size of `x`] at the axis dimension.
 
     Args:
         axis (int): The dimension along which to index.
@@ -5331,7 +5330,7 @@ class IndexAdd(Primitive):
         check_index_bound (bool): If true, check index boundary. If false, don't check index boundary. Default: True.
 
     Inputs:
-        - **x** (Parameter) - The input tensor to add to.
+        - **x** (Parameter) - The input Parameter to add to.
         - **indices** (Tensor) - Add the  value of `x` and `y` along the dimension of the `axis` according to the
           specified index value, with data type int32.
           The `indices` must be 1D with the same size as the size of `y` in the `axis` dimension. The values
@@ -5340,10 +5339,10 @@ class IndexAdd(Primitive):
           The shape must be the same as `x` except the `axis` th dimension.
 
     Outputs:
-        Tensor, has the same shape and dtype as x.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `x` is not a Parameter.
         TypeError: If neither `indices` nor `y` is a Tensor.
         ValueError: If axis is out of `x` rank's range.
         ValueError: If `x` rank is not the same as `y` rank.
@@ -5358,7 +5357,8 @@ class IndexAdd(Primitive):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
         ...         self.index_add = ops.IndexAdd(axis=1)
-        ...         self.x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32))
+        ...         self.x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32),
+        ...                 name="name_x")
         ...         self.indices = Tensor(np.array([0, 2]), mindspore.int32)
         ...
         ...     def construct(self, y):
@@ -5394,20 +5394,20 @@ class Erfinv(Primitive):
                                 erfinv(erf(x)) = x
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor to compute to, with data type float32, float16.
+        - **input_x** (Tensor) - The input tensor to compute to, with data type float32 or float16.
 
     Outputs:
         Tensor, has the same shape and dtype as `input_x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is not one of: float32, float16.
+        TypeError: If dtype of `input_x` is neither float32 nor float16.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
-        >>> erfinv = P.Erfinv()
+        >>> erfinv = ops.Erfinv()
         >>> output = erfinv(x)
         >>> print(output)
         [ 0.          0.47695306 -1.1630805 ]
