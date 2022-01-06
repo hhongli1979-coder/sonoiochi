@@ -75,7 +75,7 @@ Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::T
       node = OpNode;
     } break;
     case mindspore::schema::PrimitiveType_Reshape: {
-      auto OpNode = new ReshapeM();
+      auto OpNode = new ReshapeM(param);
       OpNode->SetOpParam(param);
       node = OpNode;
     } break;

@@ -253,6 +253,7 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
     ${EXPRESSION_EXPORT}

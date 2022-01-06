@@ -47,7 +47,12 @@ class Node {
   }
   virtual std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) {
     std::vector<EXPR *> vec = inputs;
-    auto x = construct(inputs);
+    auto x = construct(vec);
+    return x;
+  }
+  virtual std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &inputs) {
+    std::vector<EXPR *> vec = inputs;
+    auto x = construct(vec);
     return x;
   }
   void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive;
@@ -80,7 +85,8 @@ class Node {
   size_t InputsNum() {return expr()[0].params().size();}
   size_t OutputsNum() {return expr_.size();}
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
-  Node *CreateWeights(int index, std::vector<int> dims, std::string name);
+  EXPR *output(int idx) { return expr(idx); }
+  Node *CreateWeights(int index, std::vector<int> dims, TypeId data_type, int format, std::string name);
   Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name, const void *data);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }

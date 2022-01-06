@@ -17,6 +17,7 @@
 
 #include "src/expression/ops.h"
 #include <numeric>
+#include "src/expression/ops_utils.h"
 #include "src/expression/param.h"
 #include "src/expression/cfg.h"
 #include "src/expression/sequential.h"
@@ -26,8 +27,41 @@
 #include "nnacl/batchnorm_parameter.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/arithmetic.h"
+#include "nnacl/reshape_parameter.h"
 namespace mindspore {
 namespace lite {
+
+ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
+  auto op_param = malloc(sizeof(ReshapeParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
+    return;
+  }
+  expr()->SetSize(2);
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_Reshape);
+
+  ReshapeParameter *reshape_param = reinterpret_cast<ReshapeParameter *>(opParam_.get());
+  reshape_param->shape_dim_ = shape.size();
+  for (int i =0; i < reshape_param->shape_dim_; i++) {
+    reshape_param->shape_[i] = shape.at(i);
+  }
+  Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
+  set_name(UniqueName("Reshape"));
+}
+
+ReshapeM::ReshapeM(OpParameter *param) {
+  SetOpParam(param);
+  set_primitive(schema::PrimitiveType_Reshape);
+  ReshapeParameter *reshape_param = reinterpret_cast<ReshapeParameter *>(param);
+  std::vector<int> shape;
+  for (int i = 0; i < reshape_param->shape_dim_; i++) {
+    shape.push_back(reshape_param->shape_[i]);
+  }
+  expr()->SetSize(2);
+  Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
+  set_name(UniqueName("Reshape"));
+}
 
 AddM::AddM() {
   auto op_param = malloc(sizeof(ArithmeticParameter));
@@ -39,6 +73,31 @@ AddM::AddM() {
   expr()->SetSize(2);
   set_primitive(schema::PrimitiveType_AddFusion);
   set_name(UniqueName("Add"));
+}
+
+std::vector<EXPR *> AddM::Grad(EXPR *yt) {
+  // auto input_num = InputsNum();
+  // MS_ASSERT(input_num != 2);
+
+  auto shpae_of_x = input(0)->dims();
+  auto shpae_of_y = input(1)->dims();
+  auto reduce_dx = yt;
+  auto reduce_dy = yt;
+  auto rx = (BroadcastGradientArgs(shpae_of_x, shpae_of_y))();
+  if (rx[0].size()) {
+    auto reduce_sum = NN::ReduceSum(false, rx[0]);
+    reduce_dx = (*reduce_sum)({reduce_dx}).front();
+    auto reshape = NN::Reshape(shpae_of_x);
+    reduce_dx = (*reshape)({reduce_dx}).front();
+  }
+  if (rx[1].size()) {
+    auto reduce_sum = NN::ReduceSum(false, rx[1]);
+    reduce_dy = (*reduce_sum)({reduce_dy}).front();
+    auto reshape = NN::Reshape(shpae_of_y);
+    reduce_dy = (*reshape)({reduce_dy}).front();
+  }
+  std::vector<EXPR *> out = {reduce_dx, reduce_dy};
+  return out;
 }
 
 ActM::ActM(schema::ActivationType type) {
@@ -106,7 +165,7 @@ void ConvM::CreateWeight() {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_,
                            conv_param->kernel_w_, conv_param->input_channel_};
-  auto node = Node::CreateWeights(1, dims, "weights");
+  auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
   AddLearn(node);
 }
 
@@ -158,7 +217,7 @@ DenseM::DenseM(int in, int out, bool has_bias) : Node() {
 void DenseM::CreateWeights() {
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   std::vector<int> dims = {param->row_, param->col_};
-  auto node = Node::CreateWeights(1, dims, "weights");
+  auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
   AddLearn(node);
 }
 
@@ -285,6 +344,17 @@ Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
   return node;
 }
 
+Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {
+  auto node = new ReduceM(schema::ReduceMode_ReduceSum, keep_dims, axis);
+  node->set_name(Node::UniqueName("ReduceSum"));
+  return node;
+}
+
+Node *Reshape(const std::vector<int> &shape) {
+  auto node = new ReshapeM(shape);
+  node->set_name(Node::UniqueName("Reshape"));
+  return node;
+}
 
 };  // namespace NN
 

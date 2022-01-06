@@ -20,6 +20,7 @@
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
+#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -101,6 +102,12 @@ class SoftmaxCrossEntropyM : public Node {
   // EXPR *Grad(int index, EXPR *expr) override;
 };
 
+class ReshapeM : public Node {
+ public:
+  explicit ReshapeM(const std::vector<int> &shape);
+  explicit ReshapeM(OpParameter *param);
+};
+
 class MaxPoolM : public Node {
  public:
   MaxPoolM() {
@@ -122,17 +129,10 @@ class BiasAddM : public Node {
   }
 };
 
-class ReshapeM : public Node {
- public:
-  ReshapeM() {
-    set_primitive(schema::PrimitiveType_Reshape);
-  }
-  Param shape;
-};
-
 class AddM : public Node {
  public:
   AddM();
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
 
@@ -170,7 +170,9 @@ Node *BatchNorm2D(int outp);
 Node *Sigmoid();
 Node *DropOut();
 Node *ReLU6();
+Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
+Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
 
 };  // namespace NN
 
