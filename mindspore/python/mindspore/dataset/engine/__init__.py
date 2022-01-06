@@ -36,6 +36,7 @@ from .iterators import *
 from .samplers import *
 from .serializer_deserializer import compare, deserialize, serialize, show
 
+
 __all__ = ["Caltech101Dataset",        # Vision
            "Caltech256Dataset",        # Vision
            "CelebADataset",            # Vision
@@ -66,6 +67,7 @@ __all__ = ["Caltech101Dataset",        # Vision
            "SemeionDataset",           # Vision
            "STL10Dataset",             # Vision
            "SVHNDataset",              # Vision
+           "UCF101Dataset",            # Vision
            "USPSDataset",              # Vision
            "VOCDataset",               # Vision
            "WIDERFaceDataset",         # Vision

@@ -71,6 +71,7 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class TedliumDataset;
   friend class TextFileDataset;
   friend class TFRecordDataset;
+  friend class UCF101Dataset;
   friend class USPSDataset;
   friend class VOCDataset;
   friend class WIDERFaceDataset;
