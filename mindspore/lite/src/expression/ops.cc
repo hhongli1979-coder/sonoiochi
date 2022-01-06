@@ -121,6 +121,7 @@ BatchNorm2dM::BatchNorm2dM(int outp) {
     MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
     return;
   }
+  expr()->SetSize(3);
   set_name(UniqueName("BatchNorm2D"));
   auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
   bn_param->channel_=outp;
@@ -128,6 +129,11 @@ BatchNorm2dM::BatchNorm2dM(int outp) {
   bn_param->epsilon_ = 1e-5f;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNorm);
+  std::vector<int> dims = {outp};
+  auto mean = Node::CreateWeights(1, dims, "mean");
+  mean->data()->Fill(Param::Mode::ZEROS);
+  auto dev =  Node::CreateWeights(2, dims, "dev");
+  dev->data()->Fill(Param::Mode::ONES);
 }
 
 
@@ -257,6 +263,7 @@ ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> 
   param->keep_dims_ = keep_dims;
   param->reduce_to_end_ = false; // TODO what is it?
   SetOpParam(param);
+  set_name(UniqueName("Reduce"));
   set_primitive(schema::PrimitiveType_ReduceFusion);
   Node::CreateConstTensor(1, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());
 }

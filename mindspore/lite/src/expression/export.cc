@@ -33,30 +33,48 @@ int ExportSession::Init(const std::string model_name, std::string version) {
     MS_LOG(ERROR) << "cannot allocate meta_graph";
     return RET_ERROR;
   }
-  auto sub_graph = std::make_unique<mindspore::schema::SubGraphT>();
-  if (sub_graph == nullptr) {
-    MS_LOG(ERROR) << "cannot allocate SubGraphT";
-    return RET_ERROR;
-  }
-  sub_graph->name = model_name + "_subgraph";
-  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
   meta_graph_->fmkType = kFmkVal;
   meta_graph_->name = model_name;
   meta_graph_->version = version;
   return RET_OK;
 }
 
-bool  ExportSession::IsToDependOnly(EXPR *expr) { 
-  auto itr = outmap_.find(expr); 
-  if (itr != outmap_.end()) {
-   for (auto expr : itr->second) {
-   auto node = expr->node();
-   if (node->primitive() != schema::PrimitiveType_Depend) 
-   return false;
-   }
-   return true;
+bool ExportSession::IsToDependOnly(EXPR *expr) {
+  auto itr = outmap_.find(expr);
+  if (itr != outmap_.end() && !itr->second.empty()) {
+    for (auto expr : itr->second) {
+      auto node = expr->node();
+      if (node->primitive() != schema::PrimitiveType_Depend) return false;
+    }
+    return true;
   }
   return false;
+}
+
+int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
+  for (auto &in: inputs) {
+    auto id = GetOutput(in);
+    meta_graph_->inputIndex.push_back(id);
+  }
+  for (auto &out:outputs) {
+    auto id = GetOutput(out);
+    meta_graph_->outputIndex.push_back(id);
+  }
+  auto sub_graph = std::make_unique<mindspore::schema::SubGraphT>();
+  if (sub_graph == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate SubGraphT";
+    return RET_ERROR;
+  }
+  auto model_name = meta_graph_->name;
+  sub_graph->name = model_name + "_subgraph";
+  sub_graph->inputIndices = meta_graph_->inputIndex;
+  sub_graph->outputIndices = meta_graph_->outputIndex;
+  for (size_t i=0; i< meta_graph_->nodes.size(); i++)
+    sub_graph->nodeIndices.push_back(i);
+  for (size_t  i=0; i< meta_graph_->allTensors.size(); i++ )
+    sub_graph->tensorIndices.push_back(i);
+  meta_graph_->subGraph.emplace_back(std::move(sub_graph));
+  return RET_OK;
 }
 
 
@@ -73,7 +91,7 @@ std::unique_ptr<mindspore::lite::Tensor> Export::ConvertTensor(const schema::Ten
 }
 
 std::unique_ptr<mindspore::schema::TensorT> Export::CreateTensor(std::string name, int type, int data_type,
-                                                                 const std::vector<int32_t> dims,int format,
+                                                                 const std::vector<int32_t> dims, int format,
                                                                  const std::vector<uint8_t> &data) {
   auto tensorT = std::make_unique<mindspore::schema::TensorT>();
   tensorT->nodeType = type;
@@ -98,26 +116,22 @@ Export *Export::Get(schema::PrimitiveType type) {
 }
 
 std::unique_ptr<mindspore::schema::CNodeT> Export::CreateNode(Node *node, std::vector<uint32_t> inputIndex,
-                                                                std::vector<uint32_t> outputIndex) {
-    
-    auto cnode =  std::make_unique<schema::CNodeT>();
-    cnode->primitive = std::make_unique<schema::PrimitiveT>();
-    cnode->primitive->value.type = node->primitive();
-    cnode->name = node->name();
-    cnode->inputIndex = inputIndex;
-    cnode->outputIndex = outputIndex;
-    return cnode;
-  }
+                                                              std::vector<uint32_t> outputIndex) {
+  auto cnode = std::make_unique<schema::CNodeT>();
+  cnode->primitive = std::make_unique<schema::PrimitiveT>();
+  cnode->primitive->value.type = node->primitive();
+  cnode->name = node->name();
+  cnode->inputIndex = inputIndex;
+  cnode->outputIndex = outputIndex;
+  return cnode;
+}
 
-bool Export::IsToDependOnly(ExportSession *session, EXPR *expr) {
-   return session->IsToDependOnly(expr);
- }
-
+bool Export::IsToDependOnly(ExportSession *session, EXPR *expr) { return session->IsToDependOnly(expr); }
 
 void Export::MakeEntry(ExportSession *session, Node *node) {
   std::vector<uint32_t> input_idx;
   std::vector<uint32_t> output_idx;
-  std::vector<uint8_t> empty; 
+  std::vector<uint8_t> empty;
   // create node input
   size_t inputs = node->InputsNum();
   for (size_t i = 0; i < inputs; i++) {
@@ -128,30 +142,30 @@ void Export::MakeEntry(ExportSession *session, Node *node) {
   }
   size_t outputs = node->OutputsNum();
   size_t last_id = session->meta_graph()->allTensors.size();
-  int type = (node->primitive() == schema::PrimitiveType_NONE)?NodeType_ValueNode:NodeType_CNode;
-  auto data = (type == NodeType_ValueNode)? node->data()->data():empty;
+  int type = (node->primitive() == schema::PrimitiveType_NONE) ? NodeType_ValueNode : NodeType_CNode;
+  auto data = (type == NodeType_ValueNode) ? node->data()->data() : empty;
   int idx = 0;
-  for (size_t i = 0; i < outputs; i++) {    
-    if (IsToDependOnly(session,node->expr(i))) continue;
+  for (size_t i = 0; i < outputs; i++) {
+    if (IsToDependOnly(session, node->expr(i))) continue;
     output_idx.push_back(last_id + idx);
     session->UpdateOutput(node->expr(i), last_id + idx);
     idx++;
     auto odims = node->dims(i);
     auto data_type = node->expr(i)->data_type();
     auto format = node->expr(i)->format();
-    auto otensor = CreateTensor(node->name() +"-"+ std::to_string(i + 1), type,
-                                  data_type, odims,format, data);
+    auto otensor = CreateTensor(node->name() + "-" + std::to_string(i + 1), type, data_type, odims, format, data);
     session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
   if (node->primitive() != schema::PrimitiveType_NONE) {
+    if (output_idx.size() == 0) {
+      std::cout << " no output for node " << node->name() << " (" << node->OutputsNum() << ")" << std::endl;
+    }
     auto cnode = CreateNode(node, input_idx, output_idx);
     session->meta_graph()->nodes.emplace_back(std::move(cnode));
   }
-  }
+}
 
 static ExportRegister<Export> reg(schema::PrimitiveType_NONE);
-
-
 
 }  // namespace lite
 }  // namespace mindspore
