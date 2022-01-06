@@ -104,8 +104,18 @@ if(MSLITE_ENABLE_CONVERTER)
     endif()
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
+    file(GLOB_RECURSE TEST_CONVERTER_REGISTRY_UT_SRC
+            ${TEST_DIR}/ut/tools/converter/registry/node_parser_registry_so.cc
+            ${TEST_DIR}/ut/tools/converter/registry/pass_registry_so.cc
+            ${TEST_DIR}/ut/tools/converter/registry/parser/model_parser_test.cc
+            ${TEST_DIR}/ut/tools/converter/registry/parser/node_parser_test.cc
+            )
+    add_library(converter_register_mid OBJECT ${TEST_CONVERTER_REGISTRY_UT_SRC})
+    add_dependencies(converter_register_mid fbs_src fbs_inner_src)
     file(GLOB_RECURSE TEST_CONVERTER_UT_SRC
-            ${TEST_DIR}/ut/tools/converter/registry/*.cc
+            ${TEST_DIR}/ut/tools/converter/registry/pass_registry_test.cc
+            ${TEST_DIR}/ut/tools/converter/registry/node_parser_registry_test.cc
+            ${TEST_DIR}/ut/tools/converter/registry/model_parser_registry_test.cc
             ${TEST_DIR}/ut/tools/converter/parser/tflite/*.cc
             ${TEST_DIR}/st/converter_test.cc
             ${TEST_DIR}/st/delegate_test.cc
@@ -168,14 +178,19 @@ if(MSLITE_ENABLE_MINDRT)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)
-    target_link_libraries(lite-test tflite_parser_mid caffe_parser_mid
-                                    onnx_parser_mid tf_parser_mid)
+    target_link_libraries(lite-test
+            mslite_converter_plugin_mid
+            converter_register_mid
+            tflite_parser_mid
+            caffe_parser_mid
+            onnx_parser_mid
+            tf_parser_mid)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
     target_link_libraries(lite-test
             anf_exporter_mid
-            mslite_converter_plugin
+
             graph_pass_mid
             fusion_mid
             quantizer_mid
