@@ -63,6 +63,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       return RET_ERROR;
     }
     transpose_layer_in->setName((op_name_ + "_transpose2NCHW").c_str());
+    tensor_name_map_[transpose_layer_in->getOutput(0)->getName()] = op_name_;
     conv_input = transpose_layer_in->getOutput(0);
   }
 
@@ -105,6 +106,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   conv_layer->setName((op_name_ + "_conv").c_str());
+  tensor_name_map_[conv_layer->getOutput(0)->getName()] = op_name_;
 
   // add params
   SetAttributes(conv_op, conv_layer);
@@ -125,6 +127,8 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
   bool same_format = SameDims(activation_layer->getOutput(0)->getDimensions(), out_tensors_[0].Shape()) &&
                      SameDims(tensorrt_in_tensors_[0].trt_tensor_->getDimensions(), in_tensors_[0].Shape());
+  // add tensor name mapping
+  tensor_name_map_[activation_layer->getOutput(0)->getName()] = op_name_;
   this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, same_format});
   return RET_OK;
 }
