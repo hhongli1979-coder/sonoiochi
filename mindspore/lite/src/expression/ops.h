@@ -25,10 +25,15 @@
 namespace mindspore {
 namespace lite {
 class BatchNorm2dM : public Node {
-  public:
-  BatchNorm2dM(int outp);
+ public:
+  BatchNorm2dM(int outp, float momentum, float epsilon);
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
+class BatchNorm2dGradM : public Node {
+ public:
+  explicit BatchNorm2dGradM(BatchNorm2dM &bn_node);
+};
 
 
 
@@ -168,7 +173,7 @@ Node *Depend();
 
 // TODO
 Node *Softmax();
-Node *BatchNorm2D(int outp);
+Node *BatchNorm2D(int outp, float momentum = 0.9, float epsilon = 1e-5f);
 Node *Sigmoid();
 Node *DropOut();
 Node *ReLU6();

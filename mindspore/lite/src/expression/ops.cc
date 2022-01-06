@@ -25,6 +25,7 @@
 #include "nnacl/matmul_parameter.h"
 #include "nnacl/reduce_parameter.h"
 #include "nnacl/batchnorm_parameter.h"
+#include "nnacl/fp32_grad/batch_norm.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/reshape_parameter.h"
@@ -140,28 +141,80 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   return res;
 }
 
-BatchNorm2dM::BatchNorm2dM(int outp) {
+BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   auto op_param = malloc(sizeof(BatchNormParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
     return;
   }
-  expr()->SetSize(3);
+  expr()->SetSize(5);
   set_name(UniqueName("BatchNorm2D"));
   auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
-  bn_param->channel_=outp;
-  bn_param->momentum_=0.9;
-  bn_param->epsilon_ = 1e-5f;
+  bn_param->channel_ = outp;
+  bn_param->momentum_ = momentum;
+  bn_param->epsilon_ = epsilon;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNorm);
   std::vector<int> dims = {outp};
-  auto mean = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "mean");
+  auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
+  scale->data()->Fill(Param::Mode::ONES);
+  AddLearn(scale);
+  auto offset =  Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
+  offset->data()->Fill(Param::Mode::ZEROS);
+  AddLearn(offset);
+  auto mean = Node::CreateWeights(3, dims, kNumberTypeFloat32, KHWC, "mean");
   mean->data()->Fill(Param::Mode::ZEROS);
-  auto dev =  Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "dev");
-  dev->data()->Fill(Param::Mode::ONES);
+  auto var =  Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
+  var->data()->Fill(Param::Mode::ONES);
+  EXPR e(this);
+  // gamma
+  expr_.emplace_back(e);
+  // offset
+  expr_.emplace_back(e);
+  // current mean
+  expr_.emplace_back(e);
+  // current variance
+  expr_.emplace_back(e);
 }
 
+BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) {
+  auto op_param = malloc(sizeof(BNGradParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate BNGradParameter";
+    return;
+  }
+  expr()->SetSize(6);
+  set_name(bn_node.name() + "/bnGrad");
+  auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
+  auto bn_param = reinterpret_cast<BatchNormParameter *>(bn_node.OpParam());
+  bn_grad_param->epsilon_ = bn_param->epsilon_;
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_BatchNormGrad);
+  EXPR e(this);
+  // Dgamma
+  expr_.emplace_back(e);
+  // Doffset
+  expr_.emplace_back(e);
+}
 
+std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
+  // auto op_param = malloc(sizeof(BNGradParameter));
+  // if (op_param == nullptr) {
+  //   MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
+  //   return;
+  // }
+  // auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
+  // auto bn_param = reinterpret_cast<BatchNormParameter *>(opParam_.get());
+  // bn_grad_param->epsilon_ = bn_param->epsilon_;
+
+  // auto bn_grad_node = new Node();
+  // bn_grad_node->SetOpParam(op_param);
+  // bn_grad_node->set_primitive(schema::PrimitiveType_BatchNormGrad);
+  // bn_grad_node->set_name(name() + "/bnGrad");
+  auto bn_grad_node = new BatchNorm2dGradM(*this);
+  auto bn_grad = (*bn_grad_node)({yt, input(0), output(1), output(3), output(4), output(2)});
+  return bn_grad;
+}
 
 
 ConvM::ConvM(const ConvConfig &cfg) :Node() {
@@ -350,8 +403,8 @@ Node *Softmax() {
   node->set_primitive(schema::PrimitiveType_Softmax);
   return node;
 }
-Node *BatchNorm2D(int outp) {
-  auto node = new BatchNorm2dM(outp);
+Node *BatchNorm2D(int outp, float momentum, float epsilon) {
+  auto node = new BatchNorm2dM(outp, momentum, epsilon);
   return node;
 }
 
