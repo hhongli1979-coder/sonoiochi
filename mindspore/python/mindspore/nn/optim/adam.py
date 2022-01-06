@@ -32,28 +32,33 @@ _scaler_one = Tensor(1, mstype.int32)
 _scaler_ten = Tensor(10, mstype.float32)
 
 
-@_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Number", "Tensor", "Tensor", "Tensor",
+@_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Bool", "Tensor", "Tensor", "Tensor",
                     "Tensor", "Bool", "Bool")
-def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, decay_flag, optim_filter):
+@_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Function", "Bool", "Tensor", "Tensor", "Tensor",
+                    "Tensor", "Bool", "Bool")
+def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, dynamic_decay, param, m, v, gradient, decay_flag,
+                   optim_filter):
     """
-    Update parameters.
+        Update parameters.
 
-    Args:
-        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
-        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
-        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
-        lr (Tensor): Learning rate.
-        weight_decay (numbers.Number): Weight decay. Should be equal to or greater than 0.
-        param (Tensor): Parameters.
-        m (Tensor): m value of parameters.
-        v (Tensor): v value of parameters.
-        gradient (Tensor): Gradient of parameters.
-        decay_flag (bool): Applies weight decay or not.
-        optim_filter (bool): Applies parameter update or not.
+        Args:
+            beta1 (Tensor): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
+            beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
+            eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+            lr (Tensor): Learning rate.
+            weight_decay (Union[numbers.Number, Function]): Weight decay. If it is a number, it should be equal to or
+                greater than 0. It is a Function only when dynamic weight decay is applied. In this case, global step is
+                passed to the function in order to get the value of weight decay for the current step.
+            param (Tensor): Parameters.
+            m (Tensor): m value of parameters.
+            v (Tensor): v value of parameters.
+            gradient (Tensor): Gradient of parameters.
+            decay_flag (bool): Applies weight decay or not.
+            optim_filter (bool): Applies parameter update or not.
 
-    Returns:
-        Tensor, the new value of v after updating.
-    """
+        Returns:
+            Tensor, the new value of v after updating.
+        """
     op_cast = P.Cast()
     if optim_filter:
         op_mul = P.Mul()
@@ -75,6 +80,7 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, d
 
         update = next_m / (eps + op_sqrt(next_v))
         if decay_flag:
+            weight_decay = weight_decay(global_step) if dynamic_decay else weight_decay
             update = op_mul(weight_decay, param_fp32) + update
 
         update_with_lr = op_mul(lr, update)
@@ -354,6 +360,7 @@ class Adam(Optimizer):
         gradients = self.scale_grad(gradients)
         gradients = self._grad_sparse_indices_deduplicate(gradients)
         lr = self.get_lr()
+        self.update_global_step()
 
         beta1_power = self.beta1_power * self.beta1
         self.beta1_power = beta1_power
@@ -507,20 +514,23 @@ class AdamWeightDecay(Optimizer):
 
     def construct(self, gradients):
         lr = self.get_lr()
+        self.update_global_step()
         if self.is_group:
             if self.is_group_lr:
-                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps),
-                                              lr, self.weight_decay, self.parameters, self.moments1,
-                                              self.moments2, gradients, self.decay_flags, self.optim_filter)
+                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, self.global_step),
+                                              lr, self.weight_decay, self.dynamic_decay_flags, self.parameters,
+                                              self.moments1, self.moments2, gradients, self.decay_flags,
+                                              self.optim_filter)
             else:
-                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr),
-                                              self.weight_decay, self.parameters, self.moments1, self.moments2,
-                                              gradients, self.decay_flags, self.optim_filter)
+                optim_result = self.hyper_map(
+                    F.partial(_adam_opt, self.beta1, self.beta2, self.eps, self.global_step, lr), self.weight_decay,
+                    self.dynamic_decay_flags, self.parameters, self.moments1, self.moments2, gradients,
+                    self.decay_flags, self.optim_filter)
         else:
-            optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr,
-                                                    self.weight_decay),
-                                          self.parameters, self.moments1, self.moments2,
-                                          gradients, self.decay_flags, self.optim_filter)
+            optim_result = self.hyper_map(
+                F.partial(_adam_opt, self.beta1, self.beta2, self.eps, self.global_step, lr, self.weight_decay,
+                          self.dynamic_decay_flags), self.parameters, self.moments1, self.moments2, gradients,
+                self.decay_flags, self.optim_filter)
         if self.use_parallel:
             self.broadcast_params(optim_result)
         return optim_result
@@ -675,6 +685,7 @@ class AdamOffload(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
+        self.update_global_step()
 
         beta1_power = self.beta1_power * self.beta1
         self.beta1_power = beta1_power

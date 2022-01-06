@@ -167,13 +167,14 @@ class ASGD(Optimizer):
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lrs = self.get_lr()
+        self.update_global_step()
         success = True
 
         for index, (grad, param, mu, eta, ax) in enumerate(zip(gradients, self.parameters, self.mu, self.eta, self.ax)):
             lr = lrs[index] if self.is_group_lr else lrs
             lr = self.squeeze(lr)
 
-            if self.step == 1.:
+            if self.global_step == 1:
                 self.assign(eta, lr)
 
             param_fp32 = self.cast(param, mstype.float32)
@@ -188,8 +189,8 @@ class ASGD(Optimizer):
             else:
                 self.assign(ax, param)
 
-            self.assign(eta, lr / (self.pow((1. + (self.lambd * lr * self.step)), self.alpha)))
-            self.assign(mu, 1. / self.squeeze(self.maximum(1., self.step - self.t0)))
-
-        success = F.depend(success, self.assignadd(self.step, 1.))
+            self.assign(eta, lr / (self.pow((1. + (self.lambd * lr * self.cast(self.global_step+1, mstype.float32))),
+                                            self.alpha)))
+            self.assign(mu, 1. / self.squeeze(self.maximum(1., self.cast(self.global_step+1,
+                                                                         mstype.float32) - self.t0)))
         return success

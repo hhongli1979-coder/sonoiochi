@@ -190,6 +190,7 @@ class SGD(Optimizer):
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
+        self.update_global_step()
         if self.is_group_lr:
             success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum),
                                              lr, gradients, params, accum, stat)

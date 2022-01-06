@@ -16,11 +16,9 @@
 import numpy as np
 from mindspore import context
 from mindspore.common import dtype as mstype
-from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
-from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -34,9 +32,12 @@ num_one = Tensor(np.ones([1]), mstype.float32)
 _lamb_opt = C.MultitypeFuncGraph("lamb_opt")
 
 
-@_lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Tensor", "Tensor", "Tensor",
+@_lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Function", "Bool", "Tensor", "Tensor", "Tensor",
                     "Tensor", "Bool", "Bool")
-def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v, gradient, decay_flag, optim_filter):
+@_lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Bool", "Tensor", "Tensor", "Tensor",
+                    "Tensor", "Bool", "Bool")
+def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, dynamic_decay, param, m, v, gradient, decay_flag,
+                   optim_filter):
     """
     Update parameters.
 
@@ -45,7 +46,9 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
         beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
         eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
         lr (Tensor): Learning rate.
-        weight_decay (numbers.Number): Weight decay. Should be equal to or greater than 0.
+        weight_decay (Union[numbers.Number, Function]): Weight decay. If it is a number, it should be equal to or
+            greater than 0. It is a Function only when dynamic weight decay is applied. In this case, global step is
+            passed to the function in order to get the value of weight decay for the current step.
         global_step (Tensor): Global step.
         param (Tensor): Parameters.
         m (Tensor): m value of parameters.
@@ -100,6 +103,7 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
         update = next_mm / (op_sqrt(next_vv) + eps)
 
         if decay_flag:
+            weight_decay = weight_decay(global_step) if dynamic_decay else weight_decay
             update = update + op_mul(weight_decay, param_fp32)
 
         update_with_lr = op_mul(op_mul(trust_ratio, lr), update)
@@ -113,13 +117,16 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
         return op_cast(next_param, F.dtype(param))
     return gradient
 
+
 _lamb_opt_ascend = C.MultitypeFuncGraph("lamb_opt_ascend")
 
 
-@_lamb_opt_ascend.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Tensor", "Tensor", "Tensor",
-                           "Tensor", "Bool", "Bool")
-def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v, gradient, decay_flag,
-                          optim_filter):
+@_lamb_opt_ascend.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Bool", "Tensor", "Tensor",
+                           "Tensor", "Tensor", "Bool", "Bool")
+@_lamb_opt_ascend.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Function", "Bool", "Tensor", "Tensor",
+                           "Tensor", "Tensor", "Bool", "Bool")
+def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, dynamic_decay, param, m, v, gradient,
+                          decay_flag, optim_filter):
     """
     Update parameters function when device target is ascend.
 
@@ -128,7 +135,9 @@ def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, para
         beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
         eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
         lr (Tensor): Learning rate.
-        weight_decay (numbers.Number): Weight decay. Should be equal to or greater than 0.
+        weight_decay (Union[numbers.Number, Function]): Weight decay. If it is a number, it should be equal to or
+            greater than 0. It is a Function only when dynamic weight decay is applied. In this case, global step is
+            passed to the function in order to get the value of weight decay for the current step.
         global_step (Tensor): Global step.
         param (Tensor): Parameters.
         m (Tensor): m value of parameters.
@@ -150,6 +159,7 @@ def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, para
         gradient_fp32 = op_cast(gradient, mstype.float32)
         new_global_step = op_cast(global_step + num_one, mstype.float32)
         weight_decay_flag = op_cast(decay_flag, mstype.float32)
+        weight_decay = weight_decay(global_step) if dynamic_decay else weight_decay
 
         update, _, _ = op_lamb_apply_optimizer_assign(gradient_fp32, v, m, param_fp32,
                                                       beta1, 1.0 - beta1, beta2, 1.0 - beta2, eps,
@@ -309,10 +319,6 @@ class Lamb(Optimizer):
         self.params = self.parameters
         self.moments1 = self.params.clone(prefix="lamb_m", init='zeros')
         self.moments2 = self.params.clone(prefix="lamb_v", init='zeros')
-
-        if not self.dynamic_lr:
-            self.global_step = Parameter(initializer(0, [1]), name='global_step')
-            self.assignadd = P.AssignAdd()
         self.device_ascend = context.get_context("device_target") == "Ascend"
 
     def construct(self, gradients):
@@ -321,25 +327,24 @@ class Lamb(Optimizer):
         gradients = self.gradients_centralization(gradients)
         if self.is_group:
             if self.is_group_lr:
-                optim_result = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                        self.global_step),
-                                              lr, self.weight_decay, self.params, self.moments1, self.moments2,
-                                              gradients, self.decay_flags, self.optim_filter)
+                optim_result = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step),
+                                              lr, self.weight_decay, self.dynamic_decay_flags, self.params,
+                                              self.moments1, self.moments2, gradients, self.decay_flags,
+                                              self.optim_filter)
             else:
-                optim_result = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                        self.global_step, lr),
-                                              self.weight_decay, self.params, self.moments1, self.moments2,
-                                              gradients, self.decay_flags, self.optim_filter)
+                optim_result = self.hyper_map(
+                    F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step, lr), self.weight_decay,
+                    self.dynamic_decay_flags, self.params, self.moments1, self.moments2, gradients, self.decay_flags,
+                    self.optim_filter)
         else:
-            optim_result = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,
-                                                    self.global_step, lr, self.weight_decay),
-                                          self.params, self.moments1, self.moments2, gradients,
-                                          self.decay_flags, self.optim_filter)
+            optim_result = self.hyper_map(
+                F.partial(lamb_opt, self.beta1, self.beta2, self.eps, self.global_step, lr, self.weight_decay,
+                          self.dynamic_decay_flags), self.params, self.moments1, self.moments2, gradients,
+                self.decay_flags, self.optim_filter)
 
         if self.use_parallel:
             optim_result = F.depend(optim_result, self.broadcast_params(optim_result))
 
-        if not self.dynamic_lr:
-            optim_result = F.depend(optim_result, self.assignadd(self.global_step, 1))
+        optim_result = F.depend(optim_result, self.update_global_step())
 
         return optim_result
