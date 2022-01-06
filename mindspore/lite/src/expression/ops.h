@@ -73,7 +73,9 @@ class ActM : public Node {
   ActM(): ActM(schema::ActivationType_NO_ACTIVATION) {}
   ActM(schema::ActivationType type);
   schema::ActivationType type_;
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
+
 class DenseM : public Node {
  public:
   DenseM() = delete;

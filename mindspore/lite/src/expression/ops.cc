@@ -115,6 +115,31 @@ ActM::ActM(schema::ActivationType type) {
   act_param->max_val_ = 0.f;
 }
 
+std::vector<EXPR *> ActM::Grad(EXPR *yt) {
+  auto actGrad = new Node();
+  actGrad->CloneOpParam<ActivationParameter>(opParam_);
+  actGrad->set_primitive(schema::PrimitiveType_ActivationGrad);
+  actGrad->set_name(name() + "/actGrad");
+  auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
+  EXPR *ag = nullptr;
+  actGrad->expr()->SetSize(2);
+  if ((param->type_ == schema::ActivationType_SIGMOID) ||
+      (param->type_ == schema::ActivationType_TANH)) {
+    ag = (*actGrad)({output(0), yt}).front();
+  } else if ((param->type_ == schema::ActivationType_HSWISH) ||
+             (param->type_ == schema::ActivationType_HSIGMOID) ||
+             (param->type_ == schema::ActivationType_RELU6)) {
+    ag = (*actGrad)({yt, input(0)}).front();
+  } else if (param->type_ == schema::ActivationType_GELU) {
+    actGrad->expr()->SetSize(3);
+    ag = (*actGrad)({yt, input(0), output(0)}).front();
+  } else {
+    ag = (*actGrad)({yt, output(0)}).front();
+  }
+  std::vector<EXPR *> res = {ag};
+  return res;
+}
+
 BatchNorm2dM::BatchNorm2dM(int outp) {
   auto op_param = malloc(sizeof(BatchNormParameter));
   if (op_param == nullptr) {
@@ -130,9 +155,9 @@ BatchNorm2dM::BatchNorm2dM(int outp) {
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNorm);
   std::vector<int> dims = {outp};
-  auto mean = Node::CreateWeights(1, dims, "mean");
+  auto mean = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "mean");
   mean->data()->Fill(Param::Mode::ZEROS);
-  auto dev =  Node::CreateWeights(2, dims, "dev");
+  auto dev =  Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "dev");
   dev->data()->Fill(Param::Mode::ONES);
 }
 
