@@ -169,6 +169,21 @@ char *ReadFile(const char *file, size_t *size) {
     return nullptr;
   }
 #endif
+
+#ifdef _WIN32
+  struct _stat s;
+  if (_stat(real_path.c_str(), &s) != 0 || !(s.st_mode & _S_IFREG)) {
+    MS_LOG(ERROR) << "path is not a file";
+    return nullptr;
+  }
+#else
+  struct stat s;
+  if (stat(real_path.c_str(), &s) != 0 || !(s.st_mode & S_IFREG)) {
+    MS_LOG(ERROR) << "path is not a file";
+    return nullptr;
+  }
+#endif
+
   auto ifs = OpenFile(real_path, std::ifstream::in | std::ifstream::binary);
   if (ifs == nullptr) {
     MS_LOG(ERROR) << "Open file failed.";

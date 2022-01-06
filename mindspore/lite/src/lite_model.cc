@@ -339,6 +339,14 @@ bool LiteModel::ModelVerify() const {
     return false;
   }
 
+  if (std::all_of(this->output_indices_.begin(), this->output_indices_.end(), [&](uint32_t index) {
+        auto it = std::find(this->input_indices_.begin(), this->input_indices_.end(), index);
+        return it != this->input_indices_.end() ? true : false;
+      })) {
+    MS_LOG(ERROR) << "All of output are as well as input node";
+    return false;
+  }
+
   auto all_tensors_size = this->all_tensors_.size();
   for (auto input_index : this->input_indices_) {
     if (input_index >= all_tensors_size) {
