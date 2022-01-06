@@ -31,66 +31,65 @@ using mindspore::lite::RET_OK;
 namespace mindspore {
 namespace nnie {
 namespace {
-constexpr auto ENV_TIME_STEP = "TIME_STEP";
-constexpr auto ENV_MAX_ROI_NUM = "MAX_ROI_NUM";
-constexpr auto ENV_CORE_IDS = "CORE_IDS";
+constexpr auto kTimeStep = "TimeStep";
+constexpr auto kMazRoiNum = "MaxROINum";
+constexpr auto kCoreIds = "CoreIds";
 constexpr auto DELIM = ",";
 constexpr int MAX_CORE_ID = 7;
 }  // namespace
-void Flags::Init() {
-  auto *time_step = std::getenv(ENV_TIME_STEP);
-  if (time_step != nullptr) {
-    auto iter = std::find_if(time_step, time_step + strlen(time_step), [](char val) { return val < '0' || val > '9'; });
-    if (iter != time_step) {
-      *iter = '\0';
-      this->time_step_ = atoi(time_step);
+bool IsValidUnsignedNum(const std::string &num_str) {
+  return !num_str.empty() && std::all_of(num_str.begin(), num_str.end(), ::isdigit);
+}
+void Flags::Init(const kernel::Kernel &kernel) {
+  auto nnie_arg = kernel.GetConfig("nnie");
+  if (nnie_arg.find(kTimeStep) != dpico_arg.end()) {
+    if (IsValidUnsignedNum(dpico_arg.at(kTimeStep)) == true) {
+      this->time_step_ = stoi(dpico_arg.at(kTimeStep));
     } else {
       LOGE("TIME_STEP ENV is invalid, now set to default value %d", this->time_step_);
     }
   } else {
     LOGW("TIME_STEP ENV is not set, now set to default value %d", this->time_step_);
   }
-  auto *max_roi_num = std::getenv(ENV_MAX_ROI_NUM);
-  if (max_roi_num != nullptr) {
-    auto iter =
-      std::find_if(max_roi_num, max_roi_num + strlen(max_roi_num), [](char val) { return val < '0' || val > '9'; });
-    if (iter != max_roi_num) {
-      *iter = '\0';
-      this->max_roi_num_ = atoi(max_roi_num);
+
+  if (nnie_arg.find(kMazRoiNum) != dpico_arg.end()) {
+    if (IsValidUnsignedNum(dpico_arg.at(kMazRoiNum)) == true) {
+      this->max_roi_num_ = stoi(dpico_arg.at(kMazRoiNum));
     } else {
-      LOGW("MAX_ROI_NUM ENV is invalid, now set to default value %d", this->max_roi_num_);
+      LOGE("MAX_ROI_NUM ENV is invalid, now set to default value %d", this->max_roi_num_);
     }
   } else {
     LOGW("MAX_ROI_NUM ENV is not set, now set to default value %d", this->max_roi_num_);
   }
-  auto ids = std::getenv(ENV_CORE_IDS);
-  if (ids != nullptr) {
-    auto iter = std::find_if(ids, ids + strlen(ids), [](char val) { return (val < '0' || val > '9') && val != ','; });
-    std::vector<int> core_ids;
-    if (iter != ids) {
-      *iter = '\0';
-      char *saveptr;
-      char *p = strtok_r(ids, DELIM, &saveptr);
-      while (p != nullptr) {
-        int id = atoi(p);
-        p = strtok_r(NULL, DELIM, &saveptr);
-        if (id > MAX_CORE_ID || id < 0) {
-          LOGE("id is out of range");
-          continue;
+
+  if (nnie_arg.find(kCoreIds) != dpico_arg.end()) {
+    auto ids = dpico_arg.at(kCoreIds);
+      auto iter = std::find_if(ids, ids + strlen(ids), [](char val) { return (val < '0' || val > '9') && val != ','; });
+      std::vector<int> core_ids;
+      if (iter != ids) {
+        *iter = '\0';
+        char *saveptr;
+        char *p = strtok_r(ids, DELIM, &saveptr);
+        while (p != nullptr) {
+          int id = atoi(p);
+          p = strtok_r(NULL, DELIM, &saveptr);
+          if (id > MAX_CORE_ID || id < 0) {
+            LOGE("id is out of range");
+            continue;
+          }
+          if (std::find(core_ids.begin(), core_ids.end(), id) != core_ids.end()) {
+            continue;
+          }
+          core_ids.push_back(id);
         }
-        if (std::find(core_ids.begin(), core_ids.end(), id) != core_ids.end()) {
-          continue;
-        }
-        core_ids.push_back(id);
       }
-    }
-    if (!core_ids.empty()) {
-      this->core_ids_ = core_ids;
-    } else {
-      std::string message =
-        "CORE_IDS ENV is invalid, now set to default value {" + std::to_string(this->core_ids_.front()) + "}";
-      LOGW(message.c_str());
-    }
+      if (!core_ids.empty()) {
+        this->core_ids_ = core_ids;
+      } else {
+        std::string message =
+          "CORE_IDS ENV is invalid, now set to default value {" + std::to_string(this->core_ids_.front()) + "}";
+        LOGE(message.c_str());
+      }
   } else {
     std::string message =
       "CORE_IDS ENV is not set, now set to default value {" + std::to_string(this->core_ids_.front()) + "}";

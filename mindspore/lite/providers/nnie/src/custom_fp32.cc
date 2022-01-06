@@ -37,7 +37,7 @@ bool CustomCPUKernel::roi_used_ = false;
 int CustomCPUKernel::Prepare() {
   if (!load_model_) {
     Flags flags;
-    flags.Init();
+    flags.Init(*this);
     if (nnie::NNIEManager::GetInstance()->CfgInit(flags.max_roi_num_, flags.time_step_, flags.core_ids_) != RET_OK) {
       LOGE("Nnie init cfg fail");
       return RET_ERROR;
