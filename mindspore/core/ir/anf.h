@@ -121,6 +121,7 @@ class MS_CORE_API AnfNode : public Base {
         interpret_(false),
         interpret_internal_type_(false),
         interpret_special_type_(false),
+        interpret_external_method_(false),
         interpreted_node_(nullptr) {}
 
   /// \brief Constructor.
@@ -381,6 +382,18 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] Interpreted node.
   void set_interpreted_node(const AnfNodePtr &node) { interpreted_node_ = node; }
 
+  /// \brief Check if there is an interpret node related to the unsupported external method.
+  ///
+  /// \return True if there is an interpret node related to the unsupported external method, otherwise false.
+  bool interpret_external_method() { return interpret_external_method_; }
+
+  /// \brief Whether there is an interpret node with unsupported external method.
+  ///
+  /// \param[in] interpret_external_method Boolean.
+  void set_interpret_external_method(const bool &interpret_external_method) {
+    interpret_external_method_ = interpret_external_method;
+  }
+
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -397,6 +410,7 @@ class MS_CORE_API AnfNode : public Base {
   bool interpret_;
   bool interpret_internal_type_;
   bool interpret_special_type_;
+  bool interpret_external_method_;
   AnfNodePtr interpreted_node_;
 };
 

@@ -44,6 +44,7 @@
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "pipeline/jit/parse/parse.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1365,13 +1366,20 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     if (script_obj == nullptr) {
       MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
     }
-
     // Make global and local parameters.
     py::tuple params = MakeParameters(args_spec_list);
+
+    // Update local info by the function block local info.
+    py::dict func_local_info = UpdateLocalInfoByFunctionBlock(script_obj, params);
+    params[1] = func_local_info;
 
     // Call python script string.
     MS_LOG(DEBUG) << "Call script: " << script_obj->script() << ", params: " << py::str(params);
     auto obj = parse::data_converter::CallPythonScript(py::str(script_obj->script()), params);
+
+    // Update function block local info.
+    UpdateFunctionBlockLocalInfo(script_obj, params);
+
     if (py::isinstance<py::none>(obj)) {
       AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
       auto infer_result = std::make_shared<EvalResult>(res, nullptr);
@@ -1390,6 +1398,62 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
+  }
+
+  py::dict UpdateLocalInfoByFunctionBlock(std::shared_ptr<parse::Script> script_obj, py::tuple params) {
+    auto block = script_obj->fn_block();
+    auto [keys, values] = block->local_py_params();
+    py::dict func_local_info = params[1];
+    for (size_t index = 0; index < values.size(); ++index) {
+      auto &value = values[index];
+      auto value_node = value->cast<ValueNodePtr>();
+      if (value_node == nullptr) {
+        continue;
+      }
+      ValuePtr element_value = value_node->value();
+      MS_EXCEPTION_IF_NULL(element_value);
+      auto py_data = ValueToPyData(element_value);
+      if (IsValueNode<StringImm>(keys[index])) {
+        std::string block_key = GetValue<std::string>(GetValueNode(keys[index]));
+        auto name_is_old = block->name_is_old();
+        // For reassignment scenarios, use the local info of the current node, rather than function block local info.
+        if (!name_is_old[block_key]) {
+          func_local_info[py::str(block_key)] = py_data;
+        }
+      }
+    }
+    return func_local_info;
+  }
+
+  void UpdateFunctionBlockLocalInfo(std::shared_ptr<parse::Script> script_obj, py::tuple params) {
+    auto block = script_obj->fn_block();
+    auto [keys, values] = block->local_py_params();
+    for (size_t index = 0; index < keys.size(); ++index) {
+      auto &key = keys[index];
+      if (IsValueNode<StringImm>(key)) {
+        std::string block_key = GetValue<std::string>(GetValueNode(key));
+        py::dict after_eval_local_info = py::cast<py::dict>(params[1]);
+        for (auto item : after_eval_local_info) {
+          if (!py::isinstance<py::str>(item.first)) {
+            MS_LOG(ERROR) << "The key of dict is only support string.";
+          }
+          std::string local_key = py::str(item.first);
+          if (block_key == local_key) {
+            MS_LOG(DEBUG) << "Exist same name:" << block_key;
+            ValuePtr out = nullptr;
+            bool success = parse::ConvertData(py::cast<py::object>(item.second), &out);
+            if (!success) {
+              MS_LOG(ERROR) << "Convert data after eval failed.";
+            }
+            auto new_node = NewValueNode(out);
+            MS_LOG(DEBUG) << "Update node:" << values[index]->DebugString()
+                          << " with new_node: " << new_node->DebugString();
+            values[index] = new_node;
+            block->UpdateLocalPyParam(block_key, new_node);
+          }
+        }
+      }
+    }
   }
 
   py::tuple MakeParameters(const AbstractBasePtrList &args_spec_list) const {
