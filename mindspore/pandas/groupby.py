@@ -106,7 +106,7 @@ class DataFrameGroupBy(object):
                 **kwargs,
             )
         else:
-            error("The input key columns are not included in the DataFrameGroupBy results.")
+            raise NotImplementedError("The input key columns are not included in the DataFrameGroupBy results.")
 
     def func_wrapper(self, groupby_method_name, **kwargs):
         if self._drop == True:
@@ -120,24 +120,11 @@ class DataFrameGroupBy(object):
             output_dataframe = qc.groupby_reduce(groupby_method_name, self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
 
-    def count(self, **kwargs):
-        return self.func_wrapper('count', **kwargs)
-
-    def sum(self, **kwargs):
-        return self.func_wrapper('sum', **kwargs)
-
-    def size(self, **kwargs):
-        result = self.func_wrapper('size', **kwargs)
-        # #TODO: ADD front-end squeeze and rename API to handle DataFrame output
-        # if not isinstance(output_dataframe, Series):
-        #     result = result.squeeze(axis=1)
-        return result
-
     def all(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'all', **kwargs)
+        return self.func_wrapper('all', **kwargs)
 
     def any(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'any', **kwargs)
+        return self.func_wrapper('any', **kwargs)
 
     def backfill(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'backfill', **kwargs)
@@ -156,6 +143,9 @@ class DataFrameGroupBy(object):
 
     def cov(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'cov', **kwargs)
+
+    def count(self, **kwargs):
+        return self.func_wrapper('count', **kwargs)
 
     def cumcount(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'cumcount', **kwargs)
@@ -209,13 +199,13 @@ class DataFrameGroupBy(object):
         return qc.groupby_default_to_pandas(self, 'mad', **kwargs)
 
     def max(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'max', **kwargs)
+        return self.func_wrapper('max', **kwargs)
 
     def mean(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'mean', **kwargs)
 
     def min(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'min', **kwargs)
+        return self.func_wrapper('min', **kwargs)
 
     def median(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'median', **kwargs)
@@ -242,7 +232,7 @@ class DataFrameGroupBy(object):
         return qc.groupby_default_to_pandas(self, 'plot', **kwargs)
 
     def prod(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'prod', **kwargs)
+        return self.func_wrapper('prod', **kwargs)
 
     def quantile(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'quantile', **kwargs)
@@ -262,11 +252,18 @@ class DataFrameGroupBy(object):
     def shift(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'shift', **kwargs)
 
-    # def size(self, **kwargs):
-    #     return qc.groupby_default_to_pandas(self, 'size', **kwargs)
+    def size(self, **kwargs):
+        result = self.func_wrapper('size', **kwargs)
+        # #TODO: ADD front-end squeeze and rename API to handle DataFrame output
+        # if not isinstance(output_dataframe, Series):
+        #     result = result.squeeze(axis=1)
+        return result
 
     def skew(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'skew', **kwargs)
+
+    def sum(self, **kwargs):
+        return self.func_wrapper('sum', **kwargs)
 
     def std(self, **kwargs):
         return qc.groupby_default_to_pandas(self, 'std', **kwargs)

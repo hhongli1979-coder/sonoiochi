@@ -50,9 +50,9 @@ class QueryCompiler:
         """
         map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
         if masked_dataframe is not None:
-            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func)
+            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func, **kwargs)
         else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func)
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func, **kwargs)
         # Get the partitions in the first-column chunk
         if groupby_method_name == 'size':
             frame = frame.mask(rows_index=None, columns_index=[0])
@@ -411,9 +411,14 @@ class QueryCompiler:
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
-        "count": (ff.groupby_map('count'), ff.groupby_reduce_sum(by_names=by_names)),
-        "sum": (ff.groupby_map('sum'), ff.groupby_reduce_sum(by_names=by_names)),
-        "size": (ff.groupby_map('size'), ff.groupby_reduce_sum(by_names=by_names)),
+        "all": (ff.groupby_map('all'), ff.groupby_reduce('all', by_names)),
+        "any": (ff.groupby_map('any'), ff.groupby_reduce('any', by_names)),
+        "count": (ff.groupby_map('count'), ff.groupby_reduce('sum', by_names)),
+        "max": (ff.groupby_map('max'), ff.groupby_reduce('max', by_names)),
+        "min": (ff.groupby_map('min'), ff.groupby_reduce('min', by_names)),
+        "prod": (ff.groupby_map('prod'), ff.groupby_reduce('prod', by_names)),
+        "size": (ff.groupby_map('size'), ff.groupby_reduce('sum', by_names)),
+        "sum": (ff.groupby_map('sum'), ff.groupby_reduce('sum', by_names)),
     }
     output= groupby_reduce_functions[groupby_method_name]
     return output
