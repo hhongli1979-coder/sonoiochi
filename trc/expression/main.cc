@@ -70,5 +70,6 @@ int main(int argc, char *argv[]) {
   auto graph = mnv2->MakeMs();
   auto res = mnv2->Save(*graph,"mnv2.ms");
   if (res != RET_OK) std::cout << "cannot save file" << std::endl;
+  delete mnv2;
 }
 #endif

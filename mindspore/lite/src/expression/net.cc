@@ -154,6 +154,8 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 
 std::unique_ptr<Net> Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
+  REG(loss_fn);
+  REG(optimizer);
   auto x = (*net)(inputs);
   net->BuildGrad(optimizer);
   return std::unique_ptr<Net>(net);

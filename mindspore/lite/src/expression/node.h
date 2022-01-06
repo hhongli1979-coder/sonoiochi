@@ -33,7 +33,7 @@ namespace lite {
 
 class Node {
  public:
-  Node(const std::string name) : opParam_(nullptr, free), name_(name) { expr_.emplace_back(this); }
+  Node(const std::string name) : opParam_(nullptr), name_(name) { expr_.emplace_back(this); }
   virtual ~Node();
   Node() : Node("") {}
   Node(Node *node) : Node(*node) {}
@@ -63,7 +63,7 @@ class Node {
   virtual void Add(Node *node){};
   virtual Node *Clone() { return nullptr; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
-  void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam)); }
+  void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam),free); }
   static std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
   static std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
   template <typename T>
