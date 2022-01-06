@@ -3047,6 +3047,11 @@ test_case_other_ops = [
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16))]}),
+    ('FillV2', {
+        'block': inner.FillV2(),
+        'desc_inputs': [Tensor([2, 3], mstype.int32),
+                        Tensor(1, mstype.float32)],
+        'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),
 ]
 
 test_case_quant_ops = [

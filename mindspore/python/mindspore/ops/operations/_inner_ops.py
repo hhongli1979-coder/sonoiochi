@@ -28,6 +28,45 @@ from ...common import dtype as mstype
 from ...communication.management import GlobalComm
 
 
+class FillV2(Primitive):
+    """
+    Creates a tensor filled with a scalar value.
+
+    Creates a tensor with shape described by the first argument and fills it with values in the second argument.
+
+    Inputs:
+        - **shape** (tensor) - The specified shape of output tensor. Only constant value is allowed.
+        - **value** (tensor) - Value to fill the returned tensor. Only constant value is allowed.
+
+    Outputs:
+        A tensor, has the same type and shape as input value.
+
+    Raises:
+        TypeError: If `shape` is not a one-dimensional tensor.
+        TypeError: If the data type of `shape` is not int32 or int64.
+        TypeError: If `value` is not a zero-dimensional tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> fillV2 = ops.FillV2()
+        >>> output = fill(Tensor([2, 3], mindspore.int32), Tensor(1, mindspore.float32))
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]]
+        >>> output = fill(Tensor([3, 3], mindspore.int64), Tensor(0, mindspore.int32))
+        >>> print(output)
+        [[0 0 0]
+         [0 0 0]
+         [0 0 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Fill"""
+
+
 class ExtractImagePatches(PrimitiveWithInfer):
     """
     Extracts patches from images.
