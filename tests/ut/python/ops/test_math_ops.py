@@ -382,6 +382,13 @@ class ErfcNet(nn.Cell):
     def construct(self, x):
         return self.erfc(x)
 
+class MatrixTriangularSolveNet(nn.Cell):
+    def __init__(self, lower=True, adjoint=False):
+        super(MatrixTriangularSolveNet, self).__init__()
+        self.matrix_triangular_solve = P.MatrixTriangularSolve(lower, adjoint)
+
+    def construct(self, matrix, rhs):
+        return self.erfc(matrix, rhs)
 
 test_case_math_ops = [
     ('MatMulGrad', {
@@ -438,6 +445,13 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
     }),
+    ('MatrixTriangularSolve', {
+        'block': MatrixTriangularSolveNet(True, False),
+        'desc_inputs': [Tensor(np.ones([3, 3]).astype(np.float32)),
+                        Tensor(np.ones([3, 1]).astype(np.float32))],
+        'desc_inputs': [Tensor(np.ones([3, 3]).astype(np.float32)),
+                        Tensor(np.ones([3, 1]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]

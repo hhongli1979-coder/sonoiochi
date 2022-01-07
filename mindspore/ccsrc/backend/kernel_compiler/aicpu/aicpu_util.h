@@ -26,8 +26,8 @@
 #include "backend/kernel_compiler/kernel.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
-constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
+constexpr auto kLibAicpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
+constexpr auto kLibCpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
@@ -71,8 +71,10 @@ constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
+constexpr auto kMatrixTriangularSolve = "MatrixTriangularSolve";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                          kMatrixTriangularSolve};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,       kPadAndShift,
                                             kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext, kInitData, kRandomChoiceWithMask};

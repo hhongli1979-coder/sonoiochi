@@ -75,6 +75,7 @@ constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
 constexpr auto kConj = "Conj";
 constexpr auto kGer = "Ger";
+constexpr auto kMatrixTriangularSolve = "MatrixTriangularSolve";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -149,6 +150,7 @@ inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitive>("scalar_s
 inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
 inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 inline const PrimitivePtr kPrimTrunc = std::make_shared<Primitive>(kTrunc);
+inline const PrimitivePtr kPrimMatrixTriangularSolve = std::make_shared<Primitive>(kMatrixTriangularSolve);
 
 // Comparisons
 inline const PrimitivePtr kPrimScalarEq = std::make_shared<Primitive>("scalar_eq");
