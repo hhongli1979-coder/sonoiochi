@@ -59,8 +59,8 @@ class BiasCorrectionStrategy {
 
  private:
   int CreateQuantModel(const FuncGraphPtr &quant_func_graph);
-  int DoBiasCorrection(const FuncGraphPtr &quant_func_graph);
-  int DoCNodeBiasCorrection(const FuncGraphPtr &quant_func_graph, const CNodePtr &cnode);
+  int DoBiasCorrection(const FuncGraphPtr &quant_func_graph, bool int32_bias);
+  int DoCNodeBiasCorrection(const FuncGraphPtr &quant_func_graph, const CNodePtr &cnode, bool int32_bias);
   int Int8Inference(const KernelCallBack &before_call_back, const KernelCallBack &after_call_back);
   int Fp32Inference(const KernelCallBack &before_call_back, const KernelCallBack &after_call_back);
   bool OpInputDataHandle(OperationType type, const string &op_name, std::vector<float> *data);
@@ -80,6 +80,15 @@ class BiasCorrectionStrategy {
                             const std::vector<lite::LiteQuantParam> &feature_map_quant_params, size_t quant_size,
                             std::vector<int8_t> *quant_datas);
 
+  int CreateFp32BiasTensor(const FuncGraphPtr &quant_func_graph, const CNodePtr &cnode, const ParameterPtr &parameter,
+                           const std::vector<float> &bias_diff);
+
+  int AddBiasToInt32Tensor(const CNodePtr &cnode, const tensor::TensorPtr &bias_tensor,
+                           const std::vector<schema::QuantParamT> &bias_quant_params,
+                           const std::vector<float> &bias_diff);
+
+  int AddBiasToFp32Tensor(const CNodePtr &cnode, const tensor::TensorPtr &bias_tensor,
+                          const std::vector<float> &bias_diff);
   template <typename T>
   int CalculatePerChannelMeans(const T *tensor_data, size_t elem_count, std::vector<int> shapes,
                                std::vector<float> *per_channel_mean) {
