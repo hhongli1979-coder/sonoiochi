@@ -63,7 +63,7 @@ class DataFrameGroupBy(object):
 
     @property
     def ngroups(self):
-        return len(self._index_grouped.keys())
+        return len(self._index_grouped)
 
     @property
     def groups(self):
