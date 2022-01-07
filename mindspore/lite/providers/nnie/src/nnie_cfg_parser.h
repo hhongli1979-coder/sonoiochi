@@ -32,7 +32,7 @@ class Flags {
  public:
   Flags() = default;
   ~Flags() = default;
-  void Init();
+  void Flags::Init(const kernel::Kernel &kernel);
 
  public:
   int time_step_{1};
