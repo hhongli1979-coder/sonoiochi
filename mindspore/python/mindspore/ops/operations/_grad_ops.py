@@ -814,7 +814,7 @@ class AvgPoolGrad(_PoolGrad):
 
 
 class AvgPoolGradV1(Primitive):
-    """Gradients of the avgpoolv1 operation."""
+    """Gradients of the AvgPoolV1 operation."""
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
@@ -856,7 +856,7 @@ class AvgPoolGradV1(Primitive):
             self.strides[0], self.strides[2], self.strides[3], self.strides[1])
 
         # If length of some attrs is already 4 we regard it as legal input, either by using this op directly,
-        # or passed from an instance of forward op avgpool.
+        # or passed from an instance of forward op AvgPoolV1.
         if len(self.kernel_size) == 4:
             self.kernel_size_adapted = self.kernel_size
         if len(self.strides) == 4:
