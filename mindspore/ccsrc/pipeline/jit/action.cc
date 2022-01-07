@@ -132,6 +132,30 @@ bool EnableMindRTForAscendSubGraph(const FuncGraphManagerPtr manager, FuncGraphP
   return false;
 }
 
+bool DisableMindRTForAscend(const FuncGraphManagerPtr manager, FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target != kAscendDevice) {
+    return true;
+  }
+  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  std::string backend = context_ptr->backend_policy();
+  auto graphs = manager->func_graphs();
+  bool exist_ctrl = ExistControlNode(func_graph);
+  // Heterogeneous scenario + DynamicShape/ControlFlow run in the MsBackend, disable mindrt.
+  if (func_graph->ContainMultiTarget() && task_sink &&
+      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    if (IsDynamicShapeGraph(func_graph) || exist_ctrl) {
+      MS_LOG(INFO) << "FuncGraph: " << func_graph->ToString() << " run in the MsBackend.";
+      return true;
+    }
+  }
+  return false;
+}
+
 // Disable mindRT in the control flow scenario.
 void ResetMindRTEnable(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -154,12 +178,16 @@ void ResetMindRTEnable(const ResourcePtr &res) {
     if (common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
       MS_LOG(INFO) << "Enable Ascend MindRT";
       if (common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) {
-        return;
-      }
-      // No control flow && control flow without while need multigraph-sink, so enable mindrt.
-      // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
-      if (EnableMindRTForAscendSubGraph(manager, func_graph)) {
-        return;
+        // Some scenario still run in MsBackend, disable MindRT.
+        if (!DisableMindRTForAscend(manager, func_graph)) {
+          return;
+        }
+      } else {  // TODO(lzlang): delete
+        // No control flow && control flow without while need multigraph-sink, so enable mindrt.
+        // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
+        if (EnableMindRTForAscendSubGraph(manager, func_graph)) {
+          return;
+        }
       }
     }
 
