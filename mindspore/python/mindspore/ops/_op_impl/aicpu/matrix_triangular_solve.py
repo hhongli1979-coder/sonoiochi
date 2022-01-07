@@ -23,10 +23,10 @@ matrix_triangular_solve_op_info = AiCPURegOp("MatrixTriangularSolve") \
     .input(0, "matrix", "required") \
     .input(1, "rhs", "required") \
     .output(0, "y", "required") \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F64_Default, DataType.F64_Default) \
-    .dtype_format(DataType.C64_Default, DataType.C64_Default) \
-    .dtype_format(DataType.C128_Default, DataType.C128_Default) \
+    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
+    .dtype_format(DataType.C64_Default, DataType.C64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C128_Default, DataType.C128_Default, DataType.C128_Default) \
     .get_op_info()
 
 @op_info_register(matrix_triangular_solve_op_info)
