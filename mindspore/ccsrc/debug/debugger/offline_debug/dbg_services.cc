@@ -58,6 +58,7 @@ int32_t DbgServices::Initialize(const std::string net_name, const std::string du
   MS_LOG(INFO) << "cpp DbgServices initialize maximum memory size for debugger internal cache " << max_mem_usage
                << "MB.";
   if (debug_services_ == nullptr) {
+    MS_LOG(INFO) << "debug_services_ is null";
     MS_LOG(EXCEPTION) << "Debugger services initialize failed as occur null pointer error,"
                       << "may be due to memory allocation failure, check as: top";
   }
@@ -193,8 +194,8 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
     pybind11::gil_scoped_release release;
     tensor_list = debug_services_->ReadNeededDumpedTensors(iteration, &file_paths, error_on_no_value);
     debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                      file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
-                                      error_on_no_value);
+                                      file_paths, &tensor_list, init_dbg_suspend, true, true, iteration, &rank_id, 
+                                      &root_graph_id, error_on_no_value);
   }
   std::vector<watchpoint_hit_t> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
@@ -224,6 +225,7 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
 
     hits.push_back(hit);
   }
+
   return hits;
 }
 

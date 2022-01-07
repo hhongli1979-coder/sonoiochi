@@ -1,0 +1,86 @@
+-----------------------------------------------------------
+watchpoint_hit for test_1 attributes:
+name =  Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/Parameter[6]_6/fc3.bias
+slot =  0
+condition =  23
+watchpoint_id =  3
+parameter  0  name =  trigger_percentage_ge
+parameter  0  disabled =  False
+parameter  0  value =  40.0
+parameter  0  hit =  False
+parameter  0  actual_value =  100.0
+parameter  1  name =  mean_val_eq
+parameter  1  disabled =  True
+parameter  1  value =  0.0
+parameter  1  hit =  False
+parameter  1  actual_value =  0.0
+parameter  2  name =  mean_val_lt
+parameter  2  disabled =  False
+parameter  2  value =  3.0
+parameter  2  hit =  False
+parameter  2  actual_value =  0.0
+parameter  3  name =  mean_val_gt
+parameter  3  disabled =  True
+parameter  3  value =  0.0
+parameter  3  hit =  False
+parameter  3  actual_value =  0.0
+error code =  0
+rank_id =  0
+root_graph_id =  0
+-----------------------------------------------------------
+watchpoint_hit for test_2 attributes:
+name =  Default/network-WithLossCell/_loss_fn-SoftmaxCrossEntropyWithLogits/SparseSoftmaxCrossEntropyWithLogits-op93
+slot =  0
+condition =  23
+watchpoint_id =  1
+parameter  0  name =  trigger_percentage_ge
+parameter  0  disabled =  False
+parameter  0  value =  50.0
+parameter  0  hit =  False
+parameter  0  actual_value =  100.0
+parameter  1  name =  mean_val_eq
+parameter  1  disabled =  True
+parameter  1  value =  0.0
+parameter  1  hit =  False
+parameter  1  actual_value =  0.0
+parameter  2  name =  mean_val_lt
+parameter  2  disabled =  True
+parameter  2  value =  0.0
+parameter  2  hit =  False
+parameter  2  actual_value =  0.0
+parameter  3  name =  mean_val_gt
+parameter  3  disabled =  False
+parameter  3  value =  1.0
+parameter  3  hit =  False
+parameter  3  actual_value =  0.0
+error code =  0
+rank_id =  0
+root_graph_id =  0
+-----------------------------------------------------------
+watchpoint_hit for test_3 attributes:
+name =  Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/Parameter[6]_6/fc3.bias
+slot =  0
+condition =  22
+watchpoint_id =  4
+parameter  0  name =  num_iterations
+parameter  0  disabled =  False
+parameter  0  value =  3.0
+parameter  0  hit =  False
+parameter  0  actual_value =  0.0
+error code =  0
+rank_id =  0
+root_graph_id =  0
+-----------------------------------------------------------
+watchpoint_hit for test_4 attributes:
+name =  Default/network-WithLossCell/_loss_fn-SoftmaxCrossEntropyWithLogits/SparseSoftmaxCrossEntropyWithLogits-op93
+slot =  0
+condition =  22
+watchpoint_id =  2
+parameter  0  name =  num_iterations
+parameter  0  disabled =  False
+parameter  0  value =  2.0
+parameter  0  hit =  False
+parameter  0  actual_value =  0.0
+error code =  0
+rank_id =  0
+root_graph_id =  0

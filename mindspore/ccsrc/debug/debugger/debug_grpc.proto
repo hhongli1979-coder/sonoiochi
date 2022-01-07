@@ -121,6 +121,8 @@ message WatchCondition {
     tensor_change_too_small = 19;
     tensor_not_changed = 20;
     tensor_range = 21;
+    not_changed_n = 22;
+    val_freq = 23;
   }
   Condition condition = 1;
   float value = 2;

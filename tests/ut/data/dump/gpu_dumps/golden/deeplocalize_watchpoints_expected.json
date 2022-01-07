@@ -1,0 +1,144 @@
+[
+    {
+        "watchpoint_hit1": {
+            "name": "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/Parameter[6]_6/fc3.bias",
+            "slot": 0,
+            "condition": 23,
+            "watchpoint_id": 2,
+            "paremeter": [
+                {
+                    "parameter0": {
+                        "name": "trigger_percentage_ge",
+                        "disabled": false,
+                        "value": 40.0,
+                        "hit": false,
+                        "actual_value": 100.0
+                    }
+                },
+                {
+                    "parameter1": {
+                        "name": "mean_val_eq",
+                        "disabled": true,
+                        "value": 0.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                },
+                {
+                    "parameter2": {
+                        "name": "mean_val_lt",
+                        "disabled": false,
+                        "value": 3.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                },
+                {
+                    "parameter3": {
+                        "name": "mean_val_gt",
+                        "disabled": true,
+                        "value": 0.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                }
+            ],
+            "error_code": 0,
+            "rank_id": 0,
+            "root_graph_id": 0
+        }
+    },
+    {
+        "watchpoint_hit2": {
+            "name": "Default/network-WithLossCell/_loss_fn-SoftmaxCrossEntropyWithLogits/SparseSoftmaxCrossEntropyWithLogits-op93",
+            "slot": 0,
+            "condition": 23,
+            "watchpoint_id": 1,
+            "paremeter": [
+                {
+                    "parameter0": {
+                        "name": "trigger_percentage_ge",
+                        "disabled": false,
+                        "value": 50.0,
+                        "hit": false,
+                        "actual_value": 100.0
+                    }
+                },
+                {
+                    "parameter1": {
+                        "name": "mean_val_eq",
+                        "disabled": true,
+                        "value": 0.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                },
+                {
+                    "parameter2": {
+                        "name": "mean_val_lt",
+                        "disabled": true,
+                        "value": 0.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                },
+                {
+                    "parameter3": {
+                        "name": "mean_val_gt",
+                        "disabled": false,
+                        "value": 1.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                }
+            ],
+            "error_code": 0,
+            "rank_id": 0,
+            "root_graph_id": 0
+        }
+    },
+    {
+        "watchpoint_hit3": {
+            "name": "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/Parameter[6]_6/fc3.bias",
+            "slot": 0,
+            "condition": 22,
+            "watchpoint_id": 4,
+            "paremeter": [
+                {
+                    "parameter0": {
+                        "name": "num_iterations",
+                        "disabled": false,
+                        "value": 3.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                }
+            ],
+            "error_code": 0,
+            "rank_id": 0,
+            "root_graph_id": 0
+        }
+    },
+    {
+        "watchpoint_hit4": {
+            "name": "Default/network-WithLossCell/_loss_fn-SoftmaxCrossEntropyWithLogits/SparseSoftmaxCrossEntropyWithLogits-op93",
+            "slot": 0,
+            "condition": 22,
+            "watchpoint_id": 3,
+            "paremeter": [
+                {
+                    "parameter0": {
+                        "name": "num_iterations",
+                        "disabled": false,
+                        "value": 2.0,
+                        "hit": false,
+                        "actual_value": 0.0
+                    }
+                }
+            ],
+            "error_code": 0,
+            "rank_id": 0,
+            "root_graph_id": 0
+        }
+    }
+]
