@@ -223,7 +223,7 @@ int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &aft
   MS_ASSERT(this->Context()->allocator.get() != nullptr);
 #ifdef SUPPORT_GPU
   // In heterogeneous scenarios of CPU and GPU, call MutableData to MapBuffer(synchronize data).
-  if (this->Context()->IsGpuEnabled()) {
+  if (this->Context()->IsDeviceTypeEnabled(lite::DT_GPU)) {
     for (auto tensor : this->in_tensors()) {
       tensor->MutableData();
     }

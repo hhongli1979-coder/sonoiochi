@@ -38,23 +38,15 @@ struct InnerContext : public Context {
 
   bool IsGpuFloat16Enabled() const;
 
-  bool IsCpuEnabled() const;
+  bool IsDeviceTypeEnabled(DeviceType type) const;
 
   int GetCpuBindMode() const;
-
-  bool IsGpuEnabled() const;
-
-  bool IsNpuEnabled() const;
 
   bool IsProviderEnabled() const;
 
   std::set<std::string> GetProviders() const;
 
-  CpuDeviceInfo GetCpuInfo() const;
-
-  GpuDeviceInfo GetGpuInfo() const;
-
-  NpuDeviceInfo GetNpuInfo() const;
+  DeviceInfo GetDeviceInfo(DeviceType type) const;
 
   int IsValid() const;
 
@@ -68,12 +60,6 @@ struct InnerContext : public Context {
   bool IsAllDeviceTypeValid() const;
 
   bool IsCpuBindModeInvalid() const;
-
-  bool IsUserSetCpu() const;
-
-  bool IsUserSetGpu() const;
-
-  bool IsUserSetNpu() const;
 
   void SetContextDevice(const Context *context);
 

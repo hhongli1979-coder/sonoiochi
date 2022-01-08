@@ -329,3 +329,8 @@ if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()
+
+if(MSLITE_HNN_DELEGATE_PATH)
+    set_target_properties(mindspore-lite PROPERTIES OUTPUT_NAME "mindspore-lite.huawei")
+    set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite.huawei")
+endif()

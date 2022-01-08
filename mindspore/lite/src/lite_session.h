@@ -126,6 +126,8 @@ class LiteSession : public session::LiteSession {
 
   int InitMSContext(const Context *context);
 
+  int CreateHnnDelegate(const char *model_buf, size_t buf_size);
+
  protected:
   InnerContext *context_ = nullptr;
   mindspore::Context *ms_context_ = nullptr;
@@ -158,6 +160,9 @@ class LiteSession : public session::LiteSession {
 #endif
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
+#ifdef ENABLE_HNN_DELEGATE
+  void *hnn_handle_ = nullptr;
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

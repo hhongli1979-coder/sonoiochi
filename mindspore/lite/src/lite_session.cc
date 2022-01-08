@@ -43,6 +43,15 @@
 #if GPU_TENSORRT
 #include "src/delegate/tensorrt/tensorrt_delegate.h"
 #endif
+#ifdef ENABLE_HNN_DELEGATE
+#include <dlfcn.h>
+namespace mindspore {
+namespace schema {
+struct MetaGraphT;
+}
+}  // namespace mindspore
+#include "include/HeterneuralRuntime3p0/HNNDelegate.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -684,8 +693,8 @@ int LiteSession::Init(InnerContext *context) {
     delegate_ = context_->delegate;
   }
 #if SUPPORT_NPU
-  if (delegate_ == nullptr && context_->IsNpuEnabled()) {
-    delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
+  if (delegate_ == nullptr && context_->IsDeviceTypeEnabled(DT_NPU)) {
+    delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_);
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New delegate_ failed";
       return RET_ERROR;
@@ -693,7 +702,7 @@ int LiteSession::Init(InnerContext *context) {
   }
 #endif
 #if GPU_TENSORRT
-  if (delegate_ == nullptr && context_->IsGpuEnabled()) {
+  if (delegate_ == nullptr && context_->IsDeviceTypeEnabled(DT_GPU)) {
     delegate_ = std::make_shared<TensorRTDelegate>();
     if (delegate_ == nullptr) {
       MS_LOG(ERROR) << "New tensorrt delegate_ failed";
@@ -782,6 +791,9 @@ LiteSession::~LiteSession() {
   this->context_ = nullptr;
   delete (model_);
   is_running_.store(false);
+#ifdef ENABLE_HNN_DELEGATE
+  dlclose(hnn_handle_);
+#endif
 }
 
 mindspore::tensor::MSTensor *LiteSession::GetInputsByTensorName(const std::string &name) const {
@@ -915,7 +927,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 }
 
 int LiteSession::InitGPURuntime() {
-  if (context_->IsCpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     ActorThreadPool *thread_pool = this->context_->thread_pool();
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
@@ -925,13 +937,13 @@ int LiteSession::InitGPURuntime() {
     thread_pool->SetProcessAffinity(static_cast<BindMode>(static_cast<BindMode>(context_->GetCpuBindMode())));
   }
 #if GPU_OPENCL
-  if (this->context_->IsGpuEnabled()) {
+  if (this->context_->IsDeviceTypeEnabled(DT_GPU)) {
     opencl_runtime_wrapper_ = new (std::nothrow) opencl::OpenCLRuntimeWrapper();
     if (opencl_runtime_wrapper_ == nullptr) {
       MS_LOG(ERROR) << "create OpenCLRuntimeWrapper failed";
       return RET_ERROR;
     }
-    auto gpu_device_info = this->context_->GetGpuInfo();
+    auto gpu_device_info = this->context_->GetDeviceInfo(DT_GPU).gpu_device_info_;
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
     if (opencl_runtime->Init() != RET_OK) {
@@ -948,8 +960,8 @@ int LiteSession::InitGPURuntime() {
     }
   }
 #elif GPU_VULKAN
-  if (this->context_->IsGpuEnabled()) {
-    auto gpu_device_info = this->context_->GetGpuInfo();
+  if (this->context_->IsDeviceTypeEnabled(DT_GPU)) {
+    auto gpu_device_info = this->context_->GetDeviceInfo(DT_GPU).gpu_device_info_;
     vk_runtime_wrap_ = new (std::nothrow) gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime>;
     if (vk_runtime_wrap_ == nullptr) {
       MS_LOG(ERROR) << "create vk_runtime failed";
@@ -966,7 +978,7 @@ int LiteSession::InitGPURuntime() {
   }
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
-  if (context_->IsCpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     ActorThreadPool *thread_pool = this->context_->thread_pool();
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
@@ -1026,6 +1038,7 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, size_t bu
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
+  CreateHnnDelegate(model_buf, buf_size);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   if (ret != lite::RET_OK) {
@@ -1050,6 +1063,7 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path) 
     return RET_ERROR;
   }
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
+  CreateHnnDelegate(model_buf, model_size);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
@@ -1057,6 +1071,59 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path) 
     return RET_ERROR;
   }
   set_model(model);
+  return RET_OK;
+}
+
+int lite::LiteSession::CreateHnnDelegate(const char *model_buf, size_t buf_size) {
+#ifdef ENABLE_HNN_DELEGATE
+  if (delegate_ == nullptr && context_->IsDeviceTypeEnabled(DT_NPU) == false &&
+      context_->IsDeviceTypeEnabled(DT_DSP) == false) {
+    return RET_OK;
+  }
+  auto hnn_context = std::make_shared<mindspore::Context>();
+  if (hnn_context == nullptr) {
+    MS_LOG(ERROR) << "context is invalid";
+    return RET_ERROR;
+  }
+  auto cpu_device_info = std::make_shared<mindspore::CPUDeviceInfo>();
+  if (cpu_device_info == nullptr) {
+    MS_LOG(ERROR) << "deviceinfo is invalid";
+    return RET_ERROR;
+  }
+  hnn_context->MutableDeviceInfo().push_back(cpu_device_info);
+
+  heterneural::HNNModelConfig hnn_config;
+  hnn_config.rawModelBuffer.first = const_cast<char *>(model_buf);
+  hnn_config.rawModelBuffer.second = buf_size;
+  hnn_config.perMode = heterneural::PerfMode::MIDDLE;
+  hnn_config.modelPriority = heterneural::ModelPriority::PRIORITY_MIDDLE;
+  if (context_->IsDeviceTypeEnabled(DT_NPU)) {
+    hnn_config.devices.emplace_back("NPU");
+  }
+  if (context_->IsDeviceTypeEnabled(DT_DSP)) {
+    hnn_config.devices.emplace_back("DSP");
+  }
+  hnn_handle_ = dlopen("libheterneural_runtime.so", RTLD_LAZY | RTLD_NODELETE);
+  if (hnn_handle_ == nullptr) {
+    MS_LOG(ERROR) << "dlopen failed, msg: " << dlerror();
+    return RET_ERROR;
+  }
+  auto CreateHNNDelegateFunc = (void *(*)(heterneural::HNNModelConfig, void *))dlsym(hnn_handle_, "CreateHNNDelegate");
+  auto hnn_delegate = std::shared_ptr<heterneural::HNNDelegate>(
+    static_cast<heterneural::HNNDelegate *>(CreateHNNDelegateFunc(hnn_config, static_cast<void *>(hnn_context.get()))));
+  if (hnn_delegate == nullptr) {
+    MS_LOG(ERROR) << "hnn delegate is invalid";
+    return RET_ERROR;
+  }
+  hnn_delegate->ParseConfigurationBuffer();
+  if (hnn_delegate->InitExecutor() != RET_OK) {
+    MS_LOG(ERROR) << "hnn InitExecutor failed";
+    return RET_ERROR;
+  }
+  ms_context_->SetDelegate(hnn_delegate);
+  context_->delegate = hnn_delegate;
+  delegate_ = hnn_delegate;
+#endif
   return RET_OK;
 }
 }  // namespace mindspore

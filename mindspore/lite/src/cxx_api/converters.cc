@@ -57,6 +57,12 @@ Status ContextUtils::AddNpuDevice(int frequency, lite::InnerContext *inner_conte
   return kSuccess;
 }
 
+Status ContextUtils::AddDspDevice(lite::InnerContext *inner_context) {
+  lite::DeviceInfo device_info = {0};
+  inner_context->device_list_.push_back({lite::DT_DSP, device_info});
+  return kSuccess;
+}
+
 lite::InnerContext *ContextUtils::Convert(Context *context) {
   auto inner_context = std::make_unique<lite::InnerContext>();
   if ((context == nullptr) || (inner_context == nullptr)) {
@@ -129,6 +135,8 @@ lite::InnerContext *ContextUtils::Convert(const ContextC *context_c) {
                          device_info_c->allocator, inner_context.get());
     } else if (device_info_c->device_type == kMSDeviceTypeKirinNPU) {
       ret = AddNpuDevice(device_info_c->frequency, inner_context.get());
+    } else if (device_info_c->device_type == kMSDeviceTypeHexagonDSP) {
+      ret = AddDspDevice(inner_context.get());
     }
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Add device failed!";

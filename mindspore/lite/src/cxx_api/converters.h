@@ -41,6 +41,7 @@ class ContextUtils {
   static Status AddGpuDevice(bool enable_fp16, const std::string &provider, const std::string &provider_device,
                              const std::shared_ptr<Allocator> &allocator, lite::InnerContext *inner_context);
   static Status AddNpuDevice(int frequency, lite::InnerContext *inner_context);
+  static Status AddDspDevice(lite::InnerContext *inner_context);
   static bool IsAffinityModeValid(int affinity_mode) {
     return affinity_mode >= lite::NO_BIND && affinity_mode <= lite::MID_CPU;
   }
