@@ -738,7 +738,7 @@ bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
 bool EnvironConversionPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-  if (enable_closure) {
+  if (enable_closure || common::kEnableClosure) {
     opt::EnvironConversion(res);
   }
   return true;
