@@ -1071,7 +1071,7 @@ class IncorporateGetitemSet : public OptimizerCaller {
 
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
     static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-    if (enable_closure) {
+    if (enable_closure || common::kEnableClosure) {
       return nullptr;
     }
     AnfNodePtr new_node;
