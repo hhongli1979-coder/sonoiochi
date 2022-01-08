@@ -683,8 +683,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &node) {
                   << func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER);
     // If a node is a poly node, or an input parameter is a PartialAbstractClosure, expand it early
     MS_EXCEPTION_IF_NULL(func->func_graph());
-    if (status == kSpecializePoly ||
-        (func->isa<Parameter>() && func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER))) {
+    if (status == kSpecializePoly || (func->isa<Parameter>())) {
       auto wrapped_node = BuildSpecializedParameterNode(node);
       MS_LOG(DEBUG) << "Partial closure is handled, wrapped_node: " << wrapped_node->DebugString(recursive_level);
       new_inputs[0] = wrapped_node;
