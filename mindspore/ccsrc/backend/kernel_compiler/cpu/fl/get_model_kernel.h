@@ -37,7 +37,7 @@ class GetModelKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client GetModelKernel";
     if (!BuildGetModelReq(fbb_, inputs)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
       return false;
     }
 
@@ -48,17 +48,20 @@ class GetModelKernel : public CPUKernel {
       if (!fl::worker::FLWorker::GetInstance().SendToServer(target_server_rank_, fbb_->GetBufferPointer(),
                                                             fbb_->GetSize(), ps::core::TcpUserCommand::kGetModel,
                                                             &get_model_rsp_msg)) {
-        MS_LOG(EXCEPTION) << "Sending request for GetModel to server " << target_server_rank_ << " failed.";
+        MS_LOG(WARNING) << "Sending request for GetModel to server " << target_server_rank_ << " failed.";
         return false;
       }
       flatbuffers::Verifier verifier(get_model_rsp_msg->data(), get_model_rsp_msg->size());
       if (!verifier.VerifyBuffer<schema::ResponseGetModel>()) {
-        MS_LOG(EXCEPTION) << "The schema of ResponseGetModel is invalid.";
+        MS_LOG(WARNING) << "The schema of ResponseGetModel is invalid.";
         return false;
       }
 
       get_model_rsp = flatbuffers::GetRoot<schema::ResponseGetModel>(get_model_rsp_msg->data());
-      MS_EXCEPTION_IF_NULL(get_model_rsp);
+      if (get_model_rsp == nullptr) {
+        MS_LOG(WARNING) << ": The pointer[get_model_rsp] is null.";
+        return false;
+      }
       response_code = get_model_rsp->retcode();
       if (response_code == schema::ResponseCode_SUCCEED) {
         break;
@@ -66,14 +69,18 @@ class GetModelKernel : public CPUKernel {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         continue;
       } else {
-        MS_LOG(EXCEPTION) << "Launching get model for worker failed. Reason: " << get_model_rsp->reason();
+        MS_LOG(WARNING) << "Launching get model for worker failed. Reason: " << get_model_rsp->reason();
+        return false;
       }
     }
 
     auto feature_map = get_model_rsp->feature_map();
-    MS_EXCEPTION_IF_NULL(feature_map);
+    if (feature_map == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[feature_map] is null.";
+      return false;
+    }
     if (feature_map->size() == 0) {
-      MS_LOG(EXCEPTION) << "Feature map after GetModel is empty.";
+      MS_LOG(WARNING) << "Feature map after GetModel is empty.";
       return false;
     }
     for (size_t i = 0; i < feature_map->size(); i++) {
@@ -81,14 +88,14 @@ class GetModelKernel : public CPUKernel {
       float *weight_data = const_cast<float *>(feature_map->Get(i)->data()->data());
       size_t weight_size = feature_map->Get(i)->data()->size() * sizeof(float);
       if (weight_name_to_input_idx_.count(weight_full_name) == 0) {
-        MS_LOG(EXCEPTION) << "Weight " << weight_full_name << " doesn't exist in FL worker.";
+        MS_LOG(WARNING) << "Weight " << weight_full_name << " doesn't exist in FL worker.";
         return false;
       }
       MS_LOG(INFO) << "Cover weight " << weight_full_name << " by the model in server.";
       size_t index = weight_name_to_input_idx_[weight_full_name];
       int ret = memcpy_s(inputs[index]->addr, inputs[index]->size, weight_data, weight_size);
       if (ret != 0) {
-        MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
+        MS_LOG(WARNING) << "memcpy_s error, errorno(" << ret << ")";
         return false;
       }
     }
@@ -137,7 +144,10 @@ class GetModelKernel : public CPUKernel {
 
  private:
   bool BuildGetModelReq(const std::shared_ptr<fl::FBBuilder> &fbb, const std::vector<AddressPtr> &weights) {
-    MS_EXCEPTION_IF_NULL(fbb_);
+    if (fbb_ == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[fbb_] is null.";
+      return false;
+    }
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     schema::RequestGetModelBuilder req_get_model_builder(*(fbb.get()));
     req_get_model_builder.add_fl_name(fbs_fl_name);

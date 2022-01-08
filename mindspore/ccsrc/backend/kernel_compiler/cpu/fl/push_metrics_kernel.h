@@ -39,17 +39,23 @@ class PushMetricsKernel : public CPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     if (inputs.size() != 2) {
-      MS_LOG(EXCEPTION) << "Input number of PushMetricsKernel should be " << 2 << ", but got " << inputs.size();
+      MS_LOG(WARNING) << "Input number of PushMetricsKernel should be " << 2 << ", but got " << inputs.size();
       return false;
     }
 
-    MS_EXCEPTION_IF_NULL(inputs[0]->addr);
-    MS_EXCEPTION_IF_NULL(inputs[1]->addr);
+    if (inputs[0]->addr == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[inputs[0]->addr] is null.";
+      return false;
+    }
+    if (inputs[1]->addr == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[inputs[1]->addr] is null.";
+      return false;
+    }
     T loss = *(static_cast<float *>(inputs[0]->addr));
     T accuracy = *(static_cast<float *>(inputs[1]->addr));
 
     if (!BuildPushMetricsReq(fbb_, loss, accuracy)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
       return false;
     }
 
@@ -74,13 +80,16 @@ class PushMetricsKernel : public CPUKernel {
 
     flatbuffers::Verifier verifier(push_metrics_rsp_msg->data(), push_metrics_rsp_msg->size());
     if (!verifier.VerifyBuffer<schema::ResponsePushMetrics>()) {
-      MS_LOG(EXCEPTION) << "The schema of ResponsePushMetrics is invalid.";
+      MS_LOG(WARNING) << "The schema of ResponsePushMetrics is invalid.";
       return false;
     }
 
     const schema::ResponsePushMetrics *push_metrics_rsp =
       flatbuffers::GetRoot<schema::ResponsePushMetrics>(push_metrics_rsp_msg->data());
-    MS_EXCEPTION_IF_NULL(push_metrics_rsp);
+    if (push_metrics_rsp == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[push_metrics_rsp] is null.";
+      return false;
+    }
     auto response_code = push_metrics_rsp->retcode();
     switch (response_code) {
       case schema::ResponseCode_SUCCEED:
@@ -111,7 +120,10 @@ class PushMetricsKernel : public CPUKernel {
 
  private:
   bool BuildPushMetricsReq(const std::shared_ptr<fl::FBBuilder> &fbb, T loss, T accuracy) {
-    MS_EXCEPTION_IF_NULL(fbb);
+    if (fbb == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[fbb] is null.";
+      return false;
+    }
     schema::RequestPushMetricsBuilder req_push_metrics_builder(*(fbb.get()));
     req_push_metrics_builder.add_loss(loss);
     req_push_metrics_builder.add_accuracy(accuracy);

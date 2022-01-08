@@ -37,13 +37,13 @@ class UpdateModelKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client UpdateModelKernel";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernel should be " << weight_full_names_.size() << ", but got "
-                        << inputs.size();
+      MS_LOG(WARNING) << "Input number of UpdateModelKernel should be " << weight_full_names_.size() << ", but got "
+                      << inputs.size();
       return false;
     }
 
     if (!WeightingData(inputs)) {
-      MS_LOG(EXCEPTION) << "Weighting data with data_size failed.";
+      MS_LOG(WARNING) << "Weighting data with data_size failed.";
       return false;
     }
 
@@ -52,7 +52,7 @@ class UpdateModelKernel : public CPUKernel {
     }
 
     if (!BuildUpdateModelReq(fbb_, inputs)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
       return false;
     }
 
@@ -60,25 +60,30 @@ class UpdateModelKernel : public CPUKernel {
     if (!fl::worker::FLWorker::GetInstance().SendToServer(target_server_rank_, fbb_->GetBufferPointer(),
                                                           fbb_->GetSize(), ps::core::TcpUserCommand::kUpdateModel,
                                                           &update_model_rsp_msg)) {
-      MS_LOG(EXCEPTION) << "Sending request for UpdateModel to server " << target_server_rank_ << " failed.";
+      MS_LOG(WARNING) << "Sending request for UpdateModel to server " << target_server_rank_ << " failed.";
       return false;
     }
     flatbuffers::Verifier verifier(update_model_rsp_msg->data(), update_model_rsp_msg->size());
     if (!verifier.VerifyBuffer<schema::ResponseUpdateModel>()) {
-      MS_LOG(EXCEPTION) << "The schema of ResponseUpdateModel is invalid.";
+      MS_LOG(WARNING) << "The schema of ResponseUpdateModel is invalid.";
       return false;
     }
 
     const schema::ResponseFLJob *update_model_rsp =
       flatbuffers::GetRoot<schema::ResponseFLJob>(update_model_rsp_msg->data());
-    MS_EXCEPTION_IF_NULL(update_model_rsp);
+    if (update_model_rsp == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[update_model_rsp] is null.";
+      return false;
+    }
     auto response_code = update_model_rsp->retcode();
     switch (response_code) {
       case schema::ResponseCode_SUCCEED:
       case schema::ResponseCode_OutOfTime:
         break;
-      default:
-        MS_LOG(EXCEPTION) << "Launching start fl job for worker failed. Reason: " << update_model_rsp->reason();
+      default:{
+        MS_LOG(WARNING) << "Launching start fl job for worker failed. Reason: " << update_model_rsp->reason();
+        return false;
+      }
     }
     return true;
   }
@@ -140,7 +145,10 @@ class UpdateModelKernel : public CPUKernel {
 
  private:
   bool BuildUpdateModelReq(const std::shared_ptr<fl::FBBuilder> &fbb, const std::vector<AddressPtr> &weights) {
-    MS_EXCEPTION_IF_NULL(fbb_);
+    if (fbb_ == nullptr) {
+      MS_LOG(WARNING) << ": The pointer[fbb_] is null.";
+      return false;
+    }
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     auto fbs_fl_id = fbb->CreateString(fl_id_);
     std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
