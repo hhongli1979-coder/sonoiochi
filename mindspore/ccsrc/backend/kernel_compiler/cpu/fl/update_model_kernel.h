@@ -37,13 +37,13 @@ class UpdateModelKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client UpdateModelKernel";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernel should be " << weight_full_names_.size() << ", but got "
-                        << inputs.size();
+      MS_LOG(WARNING) << "Input number of UpdateModelKernel should be " << weight_full_names_.size() << ", but got "
+                      << inputs.size();
       return false;
     }
 
     if (!WeightingData(inputs)) {
-      MS_LOG(EXCEPTION) << "Weighting data with data_size failed.";
+      MS_LOG(WARNING) << "Weighting data with data_size failed.";
       return false;
     }
 
@@ -52,7 +52,7 @@ class UpdateModelKernel : public CPUKernel {
     }
 
     if (!BuildUpdateModelReq(fbb_, inputs)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
       return false;
     }
 
@@ -60,25 +60,26 @@ class UpdateModelKernel : public CPUKernel {
     if (!fl::worker::FLWorker::GetInstance().SendToServer(target_server_rank_, fbb_->GetBufferPointer(),
                                                           fbb_->GetSize(), ps::core::TcpUserCommand::kUpdateModel,
                                                           &update_model_rsp_msg)) {
-      MS_LOG(EXCEPTION) << "Sending request for UpdateModel to server " << target_server_rank_ << " failed.";
+      MS_LOG(WARNING) << "Sending request for UpdateModel to server " << target_server_rank_ << " failed.";
       return false;
     }
     flatbuffers::Verifier verifier(update_model_rsp_msg->data(), update_model_rsp_msg->size());
     if (!verifier.VerifyBuffer<schema::ResponseUpdateModel>()) {
-      MS_LOG(EXCEPTION) << "The schema of ResponseUpdateModel is invalid.";
+      MS_LOG(WARNING) << "The schema of ResponseUpdateModel is invalid.";
       return false;
     }
 
     const schema::ResponseFLJob *update_model_rsp =
       flatbuffers::GetRoot<schema::ResponseFLJob>(update_model_rsp_msg->data());
-    MS_EXCEPTION_IF_NULL(update_model_rsp);
+    MS_WARNING_IF_NULL_W_RET_VAL(update_model_rsp, false);
     auto response_code = update_model_rsp->retcode();
     switch (response_code) {
       case schema::ResponseCode_SUCCEED:
       case schema::ResponseCode_OutOfTime:
         break;
       default:
-        MS_LOG(EXCEPTION) << "Launching start fl job for worker failed. Reason: " << update_model_rsp->reason();
+        MS_LOG(WARNING) << "Launching start fl job for worker failed. Reason: " << update_model_rsp->reason();
+        return false;
     }
     return true;
   }
@@ -140,7 +141,7 @@ class UpdateModelKernel : public CPUKernel {
 
  private:
   bool BuildUpdateModelReq(const std::shared_ptr<fl::FBBuilder> &fbb, const std::vector<AddressPtr> &weights) {
-    MS_EXCEPTION_IF_NULL(fbb_);
+    MS_WARNING_IF_NULL_W_RET_VAL(fbb_, false);
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     auto fbs_fl_id = fbb->CreateString(fl_id_);
     std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
@@ -214,7 +215,8 @@ class UpdateModelKernel : public CPUKernel {
       // get local worker's private key
       armour::PrivateKey *local_private_key = fl::worker::FLWorker::GetInstance().secret_pk();
       if (local_private_key == nullptr) {
-        MS_LOG(EXCEPTION) << "Local secret private key is nullptr, get encryption noise failed!";
+        MS_LOG(WARNING) << "Local secret private key is nullptr, get encryption noise failed!";
+        return total_noise;
       }
 
       // choose pw_iv and pw_salt for encryption, we choose that of smaller fl_id worker's
@@ -237,14 +239,16 @@ class UpdateModelKernel : public CPUKernel {
         local_private_key, pubKey, SECRET_MAX_LEN, encrypt_pw_salt.data(), SizeToInt(encrypt_pw_salt.size()), secret1);
       delete pubKey;
       if (ret < 0) {
-        MS_LOG(EXCEPTION) << "Get secret seed failed!";
+        MS_LOG(WARNING) << "Get secret seed failed!";
+        return total_noise;
       }
 
       // generate pairwise encryption noise
       std::vector<float> noise_i;
       if (armour::Masking::GetMasking(&noise_i, noise_len, (const uint8_t *)secret1, SECRET_MAX_LEN,
                                       encrypt_pw_iv.data(), encrypt_pw_iv.size()) < 0) {
-        MS_LOG(EXCEPTION) << "Get masking noise failed.";
+        MS_LOG(WARNING) << "Get masking noise failed.";
+        return total_noise;
       }
       int noise_sign = (fl_id_ < remote_fl_id) ? -1 : 1;
       for (size_t k = 0; k < noise_len; k++) {
