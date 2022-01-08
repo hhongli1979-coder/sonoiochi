@@ -83,7 +83,7 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optim
 
   FuncGraphPtr grad_fg = func_graph;
   static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-  if (enable_closure) {
+  if (enable_closure || common::kEnableClosure) {
     if (func_graph->func_graphs_used().size() != 0 && optimzer->is_first_order_j()) {
       lift_fv_before_grad = true;
       grad_fg = LiftFv(resources, func_graph);

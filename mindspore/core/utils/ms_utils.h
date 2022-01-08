@@ -38,6 +38,7 @@
 
 namespace mindspore {
 namespace common {
+constexpr bool kEnableClosure = true;
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 const char *SafeCStr(const std::string &&str);
 

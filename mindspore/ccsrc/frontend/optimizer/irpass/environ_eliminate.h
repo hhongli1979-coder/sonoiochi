@@ -324,7 +324,7 @@ class IncorporateEnvironGet : public AnfVisitor {
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-    if (enable_closure) {
+    if (enable_closure || common::kEnableClosure) {
       return nullptr;
     }
     is_match_ = false;
@@ -381,7 +381,7 @@ class IncorporateEnvironGetSwitch : public AnfVisitor {
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-    if (enable_closure) {
+    if (enable_closure || common::kEnableClosure) {
       return nullptr;
     }
     is_match_ = false;
@@ -446,7 +446,7 @@ class IncorporateEnvironGetSwitchLayer : public AnfVisitor {
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-    if (enable_closure) {
+    if (enable_closure || common::kEnableClosure) {
       return nullptr;
     }
     is_match_ = false;

@@ -33,7 +33,7 @@ class EliminateDeadNodePass {
 
     static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
     MS_LOG(INFO) << "Closure enable:" << enable_closure;
-    if (!enable_closure) {
+    if (!(enable_closure || common::kEnableClosure)) {
       return false;
     }
 
