@@ -22,8 +22,9 @@
 #include <memory>
 #include <map>
 #include <functional>
-//#include "ir/dtype/type_id.h"
 #include "include/ms_tensor.h"
+#include "include/api/format.h"
+
 namespace mindspore {
 namespace lite {
 
@@ -62,8 +63,8 @@ class EXPR {
   Node *node_;
   void Clear();
   std::vector<int> dims_;
-  int format_;
-  TypeId data_type_;
+  int format_ = NHWC;
+  TypeId data_type_ = kNumberTypeFloat32;
 };
 }  // namespace lite
 }  // namespace mindspore

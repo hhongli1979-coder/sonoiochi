@@ -20,14 +20,20 @@
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
+#include <vector>
 
 namespace mindspore {
 namespace lite {
 class BatchNorm2dM : public Node {
-  public:
-  BatchNorm2dM(int outp);
+ public:
+  BatchNorm2dM(int outp, float momentum, float epsilon);
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
+class BatchNorm2dGradM : public Node {
+ public:
+  explicit BatchNorm2dGradM(BatchNorm2dM &bn_node);
+};
 
 
 
@@ -61,6 +67,16 @@ class ConvM : public Node {
   void CreateWeight();
 };
 
+class ConvInputGradM : public Node {
+ public:
+  explicit ConvInputGradM(ConvM &conv_node);
+};
+
+class ConvFilterGradM : public Node {
+ public:
+  explicit ConvFilterGradM(ConvM &conv_node);
+};
+
 class ReduceM: public Node {
   public:
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
@@ -72,7 +88,9 @@ class ActM : public Node {
   ActM(): ActM(schema::ActivationType_NO_ACTIVATION) {}
   ActM(schema::ActivationType type);
   schema::ActivationType type_;
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
+
 class DenseM : public Node {
  public:
   DenseM() = delete;
@@ -101,6 +119,12 @@ class SoftmaxCrossEntropyM : public Node {
   // EXPR *Grad(int index, EXPR *expr) override;
 };
 
+class ReshapeM : public Node {
+ public:
+  explicit ReshapeM(const std::vector<int> &shape);
+  explicit ReshapeM(OpParameter *param);
+};
+
 class MaxPoolM : public Node {
  public:
   MaxPoolM() {
@@ -122,17 +146,10 @@ class BiasAddM : public Node {
   }
 };
 
-class ReshapeM : public Node {
- public:
-  ReshapeM() {
-    set_primitive(schema::PrimitiveType_Reshape);
-  }
-  Param shape;
-};
-
 class AddM : public Node {
  public:
   AddM();
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
 
@@ -166,11 +183,13 @@ Node *Depend();
 
 // TODO
 Node *Softmax();
-Node *BatchNorm2D(int outp);
+Node *BatchNorm2D(int outp, float momentum = 0.9, float epsilon = 1e-5f);
 Node *Sigmoid();
 Node *DropOut();
 Node *ReLU6();
+Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
+Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
 
 };  // namespace NN
 

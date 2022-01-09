@@ -120,7 +120,7 @@ int Node::InferShape() {
   return ret;
 }
 
-Node *Node::CreateWeights(int index, std::vector<int> dims, std::string name) {
+Node *Node::CreateWeights(int index, std::vector<int> dims, TypeId data_type, int format, std::string name) {
   auto weights = NN::Input(dims);
   weights->set_name(this->name() + "/" + name);
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
