@@ -308,23 +308,44 @@ void DenseM::CreateWeights() {
 }
 
 std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
-  auto inGrad = new Node();
-  inGrad->CloneOpParam<MatMulParameter>(opParam_);
-  inGrad->set_primitive(schema::PrimitiveType_MatMul);
-  auto param = reinterpret_cast<MatMulParameter *>(inGrad->OpParam());
-  param->a_transpose_ = true;
-  auto ing = (*inGrad)({input(1), yt});
-  inGrad->set_name(name() + "/inputGrad");
+  auto src_param = reinterpret_cast<MatMulParameter *>(opParam_.get());
+  bool ta = src_param->a_transpose_;
+  bool tb = src_param->b_transpose_;
+
+  // dx grad op
+  auto dxGrad = new Node();
+  dxGrad->CloneOpParam<MatMulParameter>(opParam_);
+  dxGrad->set_primitive(schema::PrimitiveType_MatMul);
+  auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
+  dxGradParam->a_transpose_ = (ta && tb);
+  dxGradParam->b_transpose_ = (ta || !tb);
+  dxGrad->set_name(name() + "/dxGrad");
+  EXPR *dx = nullptr;
+  if (ta) {
+    dx = (*dxGrad)({input(1), yt}).front();
+  } else {
+    dx = (*dxGrad)({yt, input(1)}).front();
+  }
+
+  // Control execution flow
   auto depend = NN::Depend();
-  auto de = (*depend)({inGrad->expr()});
-  auto filterGrad = new Node();
-  filterGrad->CloneOpParam<MatMulParameter>(opParam_);
-  filterGrad->set_primitive(schema::PrimitiveType_MatMul);
-  param = reinterpret_cast<MatMulParameter *>(filterGrad->OpParam());
-  param->b_transpose_ = true;
-  filterGrad->set_name(name() + "/filterGrad");
-  auto fg = (*filterGrad)({yt, input(0), de[0]});
-  std::vector<EXPR *> res = {ing[0], fg[0]};
+  auto de = (*depend)({dxGrad->expr()}).front();
+
+  // dw grad op
+  auto dwGrad = new Node();
+  dwGrad->CloneOpParam<MatMulParameter>(opParam_);
+  dwGrad->set_primitive(schema::PrimitiveType_MatMul);
+  auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
+  dwGradParam->a_transpose_ = (!ta || tb);
+  dwGradParam->b_transpose_ = ta && tb;
+  dwGrad->set_name(name() + "/dwGrad");
+  EXPR *dw = nullptr;
+  if (tb) {
+    dw = (*dxGrad)({yt, input(0), de}).front();
+  } else {
+    dw = (*dxGrad)({input(0), yt, de}).front();
+  }
+  std::vector<EXPR *> res = {dx, dw};
   return res;
 }
 
