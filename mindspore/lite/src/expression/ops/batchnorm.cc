@@ -1,0 +1,95 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/expression/ops/batchnorm.h"
+#include "nnacl/batchnorm_parameter.h"
+#include "nnacl/fp32_grad/batch_norm.h"
+
+namespace mindspore {
+namespace lite {
+
+BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
+  auto op_param = malloc(sizeof(BatchNormParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
+    return;
+  }
+  expr()->SetSize(5);
+  set_name(UniqueName("BatchNorm2D"));
+  auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
+  bn_param->channel_ = outp;
+  bn_param->momentum_ = momentum;
+  bn_param->epsilon_ = epsilon;
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_BatchNorm);
+  std::vector<int> dims = {outp};
+  auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
+  scale->data()->Fill(Param::Mode::ONES);
+  AddLearn(scale);
+  auto offset =  Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
+  offset->data()->Fill(Param::Mode::ZEROS);
+  AddLearn(offset);
+  auto mean = Node::CreateWeights(3, dims, kNumberTypeFloat32, KHWC, "mean");
+  mean->data()->Fill(Param::Mode::ZEROS);
+  auto var =  Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
+  var->data()->Fill(Param::Mode::ONES);
+  EXPR e(this);
+  // gamma
+  expr_.emplace_back(e);
+  // offset
+  expr_.emplace_back(e);
+  // current mean
+  expr_.emplace_back(e);
+  // current variance
+  expr_.emplace_back(e);
+}
+
+BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
+  auto op_param = malloc(sizeof(BNGradParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate BNGradParameter";
+    return;
+  }
+  expr()->SetSize(6);
+  set_name(bn_node.name() + "/bnGrad");
+  auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
+  auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node.OpParam());
+  bn_grad_param->epsilon_ = bn_param->epsilon_;
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_BatchNormGrad);
+  EXPR e(this);
+  // Dgamma
+  expr_.emplace_back(e);
+  // Doffset
+  expr_.emplace_back(e);
+}
+
+std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
+  auto bn_grad_node = new BatchNorm2dGradM(*this);
+  auto bn_grad = (*bn_grad_node)({yt, input(0), output(1), output(3), output(4), output(2)});
+  return bn_grad;
+}
+
+
+namespace NN {
+ Node *BatchNorm2D(int outp, float momentum, float epsilon) {
+  auto node = new BatchNorm2dM(outp, momentum, epsilon);
+  return node;
+}
+}
+
+}
+}

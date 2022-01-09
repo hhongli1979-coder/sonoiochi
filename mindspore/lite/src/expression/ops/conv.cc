@@ -1,0 +1,110 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/expression/ops/conv.h"
+#include "src/expression/ops/depend.h"
+#include "nnacl/conv_parameter.h"
+
+
+namespace mindspore {
+namespace lite {
+ConvM::ConvM(const ConvConfig &cfg) :Node() {
+  auto op_param = malloc(sizeof(ConvParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate ConvParameter";
+    return;
+  }
+  SetOpParam(op_param);
+  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
+  conv_param->input_channel_ = cfg.in_channel_;
+  conv_param->output_channel_ = cfg.out_channel_;
+  conv_param->kernel_h_ = cfg.kernel_size_[0];
+  conv_param->kernel_w_ = cfg.kernel_size_[1];
+  conv_param->stride_h_ = cfg.stride_[0];
+  conv_param->stride_w_ = cfg.stride_[1];
+  conv_param->pad_mode_ = cfg.pad_mode_;
+  conv_param->pad_u_ = cfg.padding_[0];
+  conv_param->pad_d_ = cfg.padding_[1];
+  conv_param->pad_l_ = cfg.padding_[2];
+  conv_param->pad_r_ = cfg.padding_[3];
+  conv_param->dilation_h_ = cfg.dilation_[0];
+  conv_param->dilation_w_ = cfg.dilation_[1];
+  conv_param->group_ = cfg.group_;
+  Init();
+  Param::Mode mode = Param::String2Enum(cfg.weight_init_);
+  auto weight_data = input(1)->node()->data();
+  weight_data->Fill(mode);
+}
+
+void ConvM::CreateWeight() {
+  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
+  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_,
+                           conv_param->kernel_w_, conv_param->input_channel_};
+  auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
+  AddLearn(node);
+}
+
+void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {
+  auto tensor = value_tensors.at(0);
+  auto data = value_tensors.at(0)->data();
+  auto weights = input(1)->node();
+
+  weights->set_name(tensor->name()->str());
+  auto weight_data = weights->data();
+  weight_data->Copy(data->data(), data->size());
+}
+
+std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
+  // Generate Input Grad
+  auto inGrad = new ConvInputGradM(*this);
+  auto ig = (*inGrad)({yt, input(1), inGrad->input(2)});
+  // Execution Control Flow !
+  auto depend = NN::Depend();
+  auto de = (*depend)({inGrad->expr()});
+  // Generate Filter Grad
+  auto filterGrad = new ConvFilterGradM(*this);
+  auto fg = (*filterGrad)({yt, input(0), filterGrad->input(2), de[0]});
+  std::vector<EXPR *> res = {ig[0], fg[0]};
+  return res;
+}
+
+ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
+  set_name(conv_node.name() + "/conv2DBackpropInput");
+  expr()->SetSize(3);
+  auto x = conv_node.input(0);
+  CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
+}
+
+ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
+  set_name(conv_node.name() + "/conv2DBackpropFilter");
+  expr()->SetSize(4);
+  auto w = conv_node.input(1);
+  CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
+}
+
+namespace NN {
+Node *Conv2D(const ConvConfig &cfg) {
+  auto c = new ConvM(cfg);
+  return c;
+}
+}
+
+}
+}

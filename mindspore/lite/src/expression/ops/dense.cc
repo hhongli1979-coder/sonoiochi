@@ -1,0 +1,99 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/expression/ops/dense.h"
+#include "src/expression/ops/depend.h"
+#include "src/expression/ops.h"
+#include "nnacl/matmul_parameter.h"
+
+namespace mindspore {
+namespace lite {
+DenseM::DenseM(int in, int out, bool has_bias) : Node() {
+  auto op_param = malloc(sizeof(MatMulParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate MatMulParameter";
+    return;
+  }
+  set_name(UniqueName("Dense"));
+  SetOpParam(op_param);
+  auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
+  param->row_ = out;
+  param->col_ = in;
+  param->a_transpose_ = false;
+  param->b_transpose_ = true;
+  Init();
+  auto weights_data = input(1)->node()->data();
+  Param::Mode mode = Param::UNIFORM;
+  weights_data->Fill(mode);
+}
+void DenseM::CreateWeights() {
+  auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
+  std::vector<int> dims = {param->row_, param->col_};
+  auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
+  AddLearn(node);
+}
+
+std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
+  auto src_param = reinterpret_cast<MatMulParameter *>(opParam_.get());
+  bool ta = src_param->a_transpose_;
+  bool tb = src_param->b_transpose_;
+
+  // dx grad op
+  auto dxGrad = new Node();
+  dxGrad->CloneOpParam<MatMulParameter>(opParam_);
+  dxGrad->set_primitive(schema::PrimitiveType_MatMul);
+  auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
+  dxGradParam->a_transpose_ = (ta && tb);
+  dxGradParam->b_transpose_ = (ta || !tb);
+  dxGrad->set_name(name() + "/dxGrad");
+  EXPR *dx = nullptr;
+  if (ta) {
+    dx = (*dxGrad)({input(1), yt}).front();
+  } else {
+    dx = (*dxGrad)({yt, input(1)}).front();
+  }
+
+  // Control execution flow
+  auto depend = NN::Depend();
+  auto de = (*depend)({dxGrad->expr()}).front();
+
+  // dw grad op
+  auto dwGrad = new Node();
+  dwGrad->CloneOpParam<MatMulParameter>(opParam_);
+  dwGrad->set_primitive(schema::PrimitiveType_MatMul);
+  auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
+  dwGradParam->a_transpose_ = (!ta || tb);
+  dwGradParam->b_transpose_ = ta && tb;
+  dwGrad->set_name(name() + "/dwGrad");
+  EXPR *dw = nullptr;
+  if (tb) {
+    dw = (*dxGrad)({yt, input(0), de}).front();
+  } else {
+    dw = (*dxGrad)({input(0), yt, de}).front();
+  }
+  std::vector<EXPR *> res = {dx, dw};
+  return res;
+}
+
+
+namespace NN {
+ Node *Dense(int in, int out, bool has_bias) {
+  auto l = new DenseM(in, out, has_bias);
+  return l;
+}
+}
+}
+}

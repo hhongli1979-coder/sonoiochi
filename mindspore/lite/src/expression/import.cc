@@ -16,8 +16,17 @@
 
 #include "src/expression/import.h"
 #include "ops/populate/populate_register.h"
-#include "src/expression/cfg.h"
 #include "src/expression/ops.h"
+#include "src/expression/ops/activation.h"
+#include "src/expression/ops/batchnorm.h"
+#include "src/expression/ops/biasadd.h"
+#include "src/expression/ops/conv.h"
+#include "src/expression/ops/dense.h"
+#include "src/expression/ops/maxpool.h"
+#include "src/expression/ops/reshape.h"
+#include "src/expression/ops/transpose.h"
+
+
 
 namespace mindspore {
 namespace lite {

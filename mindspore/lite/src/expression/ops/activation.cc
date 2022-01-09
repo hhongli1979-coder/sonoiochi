@@ -1,0 +1,80 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/expression/ops/activation.h"
+#include "nnacl/fp32/activation_fp32.h"
+
+namespace mindspore {
+namespace lite {
+
+ActM::ActM(schema::ActivationType type) {
+  auto op_param = malloc(sizeof(ActivationParameter));
+   if (op_param == nullptr) {
+    MS_LOG(ERROR) << " cannot allocate ActivationParameter";
+    return;
+  }
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_Activation);
+  ActivationParameter *act_param = reinterpret_cast<ActivationParameter *>(opParam_.get());
+  act_param->type_ = type;
+  act_param->alpha_ = 0.f;
+  act_param->min_val_ = 0.f;
+  act_param->max_val_ = 0.f;
+}
+
+std::vector<EXPR *> ActM::Grad(EXPR *yt) {
+  auto actGrad = new Node();
+  actGrad->CloneOpParam<ActivationParameter>(opParam_);
+  actGrad->set_primitive(schema::PrimitiveType_ActivationGrad);
+  actGrad->set_name(name() + "/actGrad");
+  auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
+  EXPR *ag = nullptr;
+  actGrad->expr()->SetSize(2);
+  if ((param->type_ == schema::ActivationType_SIGMOID) ||
+      (param->type_ == schema::ActivationType_TANH)) {
+    ag = (*actGrad)({output(0), yt}).front();
+  } else if ((param->type_ == schema::ActivationType_HSWISH) ||
+             (param->type_ == schema::ActivationType_HSIGMOID) ||
+             (param->type_ == schema::ActivationType_RELU6)) {
+    ag = (*actGrad)({yt, input(0)}).front();
+  } else if (param->type_ == schema::ActivationType_GELU) {
+    actGrad->expr()->SetSize(3);
+    ag = (*actGrad)({yt, input(0), output(0)}).front();
+  } else {
+    ag = (*actGrad)({yt, output(0)}).front();
+  }
+  std::vector<EXPR *> res = {ag};
+  return res;
+}
+namespace NN {
+  Node *ReLU6() {
+  auto r = new ActM(schema::ActivationType_RELU6);
+  r->set_name(Node::UniqueName("ReLU6"));
+  return r;
+}
+ Node *Sigmoid() {
+  auto s = new ActM(schema::ActivationType_SIGMOID);
+  s->set_name(Node::UniqueName("Sigmoid"));
+  return s;
+}
+Node *Relu() {
+  auto r = new ActM(schema::ActivationType_RELU);
+  r->set_name(r->UniqueName("Relu"));
+  return r;
+}
+}
+}
+}

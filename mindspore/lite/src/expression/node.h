@@ -99,8 +99,8 @@ class Node {
   void AddLearn(Node *node) { learnable_.insert(node); }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
   virtual std::set<Node *> FindLearnable() { return learnable_; }
-  std::vector<int> dims() { return expr()->dims(); }
-  std::vector<int> dims(int i) { return expr(i)->dims(); }
+  std::vector<int> &dims() { return expr()->dims(); }
+  std::vector<int> &dims(int i) { return expr(i)->dims(); }
  protected:
   std::shared_ptr<OpParameter> opParam_;
   std::vector<EXPR> expr_;
