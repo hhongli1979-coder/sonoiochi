@@ -27,6 +27,8 @@ class AddM : public Node {
  public:
   AddM();
   std::vector<EXPR *> Grad(EXPR *expr) override;
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex);
 };
 
 }

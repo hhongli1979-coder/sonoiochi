@@ -18,10 +18,9 @@
 #include "src/expression/ops/depend.h"
 #include "nnacl/conv_parameter.h"
 
-
 namespace mindspore {
 namespace lite {
-ConvM::ConvM(const ConvConfig &cfg) :Node() {
+ConvM::ConvM(const ConvConfig &cfg) : Node() {
   auto op_param = malloc(sizeof(ConvParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
@@ -51,8 +50,8 @@ ConvM::ConvM(const ConvConfig &cfg) :Node() {
 
 void ConvM::CreateWeight() {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
-  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_,
-                           conv_param->kernel_w_, conv_param->input_channel_};
+  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
+                           conv_param->input_channel_};
   auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
   AddLearn(node);
 }
@@ -99,12 +98,29 @@ ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) : Node() {
   CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
 }
 
+std::unique_ptr<schema::CNodeT> ConvM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                   std::vector<uint32_t> outputIndex) {
+  auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
+  auto convNode = Node::CreateCNode(inputIndex, outputIndex);
+  auto prim = new schema::Conv2DFusionT;
+  prim->pad_mode = schema::PadMode_SAME;
+  prim->format = schema::Format_NHWC;
+  prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
+  prim->kernel_size = {conv_param->kernel_h_, conv_param->kernel_w_};
+  prim->dilation = {conv_param->dilation_h_, conv_param->dilation_w_};
+  prim->out_channel = conv_param->output_channel_;
+  prim->in_channel = conv_param->input_channel_;
+  prim->group = conv_param->group_;
+  convNode->primitive->value.value = prim;
+  return convNode;
+}
+
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {
   auto c = new ConvM(cfg);
   return c;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

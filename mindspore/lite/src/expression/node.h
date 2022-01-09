@@ -25,6 +25,7 @@
 #include "inner/model_generated.h"
 #include "src/expression/param.h"
 #include "src/expression/expr.h"
+#include "src/expression/export.h"
 #include "src/tensor.h"
 #include "nnacl/op_base.h"
 
@@ -101,11 +102,18 @@ class Node {
   virtual std::set<Node *> FindLearnable() { return learnable_; }
   std::vector<int> &dims() { return expr()->dims(); }
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
+  // export
+ void MakeEntry(ExportSession *session);
  protected:
   std::shared_ptr<OpParameter> opParam_;
   std::vector<EXPR> expr_;
   int InferShape();
-
+ 
+ virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                                              std::vector<uint32_t> outputIndex);
+std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
+                                                                 const std::vector<int32_t> dims, int format,
+                                                                 const std::vector<uint8_t> &data);
  private:
   int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors);
   void FreeAllTensors(std::vector<Tensor*> *tensors);

@@ -30,6 +30,8 @@ class ActM : public Node {
   ActM(schema::ActivationType type);
   schema::ActivationType type_;
   std::vector<EXPR *> Grad(EXPR *expr) override;
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                             std::vector<uint32_t> outputIndex) override;
 };
 
 }

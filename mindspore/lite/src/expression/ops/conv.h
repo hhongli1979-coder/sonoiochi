@@ -36,6 +36,7 @@ class ConvM : public Node {
   void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
 
  private:
   void Init() {
@@ -57,6 +58,7 @@ class ConvFilterGradM : public Node {
   explicit ConvFilterGradM(ConvM &conv_node);
 };
 
-}
-}
-#endif 
+}  // namespace lite
+}  // namespace mindspore
+
+#endif // MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_

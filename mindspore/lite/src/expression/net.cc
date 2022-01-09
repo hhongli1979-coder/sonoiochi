@@ -74,9 +74,7 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   session_->Init(name(), "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
-    auto exporter = Export::Get(node->primitive());
-    if (exporter != nullptr) exporter->MakeEntry(session_, node);
-    else MS_LOG(ERROR) << "No exporter found to " << schema::EnumNamePrimitiveType(node->primitive());
+    node->MakeEntry(session_); 
   }
   session_->InOut(input_,output_);
   auto res = session_->meta_graph();

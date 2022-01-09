@@ -34,6 +34,9 @@ class DenseM : public Node {
   DenseM(int in, int out, bool has_bias);
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                              std::vector<uint32_t> outputIndex) override;
+
  private:
   void Init() {
     expr()->SetSize(2);
@@ -43,6 +46,6 @@ class DenseM : public Node {
   void CreateWeights();
 };
 
-}
-}
-#endif 
+}  // namespace lite
+}  // namespace mindspore
+#endif

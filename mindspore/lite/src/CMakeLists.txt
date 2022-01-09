@@ -240,10 +240,6 @@ set(TRAIN_SRC
         )
 
 
-file(GLOB EXPRESSION_EXPORT 
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/exports/*.cc
-)
-
 file(GLOB EXPRESSION_OPS 
   ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
   )
@@ -259,7 +255,6 @@ set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
-    ${EXPRESSION_EXPORT}
     ${EXPRESSION_OPS}
   )
 

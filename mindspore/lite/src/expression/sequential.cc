@@ -25,7 +25,7 @@ void Sequential::Add(Node *node) {
 std::vector<EXPR *> Sequential::construct(const std::vector<EXPR *> &inputs) {
   auto x = inputs;
   for (auto &node : ops_) {
-    x = (*node)(x);
+    x = (*node)({x.front()});
   }
   return x;
 }

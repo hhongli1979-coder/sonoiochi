@@ -59,6 +59,22 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   std::vector<EXPR *> res = {ag};
   return res;
 }
+std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                                 std::vector<uint32_t> outputIndex) {
+
+  auto act_param = reinterpret_cast<const  ActivationParameter *>(OpParam());
+  auto cnode = Node::CreateCNode(inputIndex,outputIndex);
+  auto prim = new schema::ActivationT;
+  prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
+  prim->alpha = act_param->alpha_;
+  prim->min_val = act_param->min_val_;
+  prim->max_val = act_param->max_val_;
+  cnode->primitive->value.value = prim;
+  return cnode;
+}
+
+
+
 namespace NN {
   Node *ReLU6() {
   auto r = new ActM(schema::ActivationType_RELU6);

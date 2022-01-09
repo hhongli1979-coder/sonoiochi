@@ -59,6 +59,17 @@ std::vector<EXPR *> AddM::Grad(EXPR *yt) {
   return out;
 }
 
+std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex) {
+
+  auto add_node = Node::CreateCNode(inputIndex,outputIndex);
+  auto prim = new schema::AddFusionT;
+  prim->activation_type = schema::ActivationType_NO_ACTIVATION;
+  add_node->primitive->value.value = prim;
+  return add_node;
+}
+
+
 namespace NN {
  Node *Add() {
   auto a = new AddM();

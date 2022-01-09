@@ -87,6 +87,17 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   std::vector<EXPR *> res = {dx, dw};
   return res;
 }
+std::unique_ptr<schema::CNodeT> DenseM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                        std::vector<uint32_t> outputIndex) {
+
+  auto dense_param = reinterpret_cast<const MatMulParameter *>(OpParam());
+  auto denseNode = Node::CreateCNode(inputIndex,outputIndex);
+  auto prim = new schema::MatMulT;
+  prim->transpose_a = dense_param->a_transpose_;
+  prim->transpose_b = dense_param->b_transpose_;
+  denseNode->primitive->value.value = prim;
+  return denseNode;
+}
 
 
 namespace NN {

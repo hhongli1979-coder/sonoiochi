@@ -39,12 +39,12 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
   scale->data()->Fill(Param::Mode::ONES);
   AddLearn(scale);
-  auto offset =  Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
+  auto offset = Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
   offset->data()->Fill(Param::Mode::ZEROS);
   AddLearn(offset);
   auto mean = Node::CreateWeights(3, dims, kNumberTypeFloat32, KHWC, "mean");
   mean->data()->Fill(Param::Mode::ZEROS);
-  auto var =  Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
+  auto var = Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
   var->data()->Fill(Param::Mode::ONES);
   EXPR e(this);
   // gamma
@@ -83,13 +83,22 @@ std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
   return bn_grad;
 }
 
+std::unique_ptr<schema::CNodeT> BatchNorm2dM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                          std::vector<uint32_t> outputIndex) {
+  auto bn_param = reinterpret_cast<const BatchNormParameter *>(OpParam());
+  auto bn_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto prim = new schema::BatchNormT;
+  prim->epsilon = bn_param->epsilon_;
+  bn_node->primitive->value.value = prim;
+  return bn_node;
+}
 
 namespace NN {
- Node *BatchNorm2D(int outp, float momentum, float epsilon) {
+Node *BatchNorm2D(int outp, float momentum, float epsilon) {
   auto node = new BatchNorm2dM(outp, momentum, epsilon);
   return node;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore
