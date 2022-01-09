@@ -45,6 +45,8 @@ def repartition(partitions, output_shape):
 
     if input_shape == (1,1):
         df = partitions[0,0].get()
+        if len(df) == 0:
+            return partitions
         part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
         part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
         output_partitions = np.array(
