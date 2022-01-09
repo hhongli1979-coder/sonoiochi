@@ -103,7 +103,7 @@ void DynamicKernel::InferShape() {
         tuple_elements->set_value(out_tensor);
       }
     }
-    AnfAlgo::AddArgList(&args_spec_list, cnode_input, real_input, i);
+    (void)AnfAlgo::AddArgList(&args_spec_list, cnode_input, real_input, i);
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   cnode->set_abstract(eval_result);

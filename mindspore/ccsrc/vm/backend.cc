@@ -327,6 +327,12 @@ std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
 bool OpInBlackList(const OpRunInfo &op_run_info) {
   return kOpCacheBlackList.find(op_run_info.op_name) != kOpCacheBlackList.end();
 }
+
+int GetExecutionMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+}
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
@@ -1303,7 +1309,7 @@ void MindRTBackend::LazyExecuteTaskCallback() {
       ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
       RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
                        context->graph_compiler_info(), context->device_context());
-      ClearGraphDeviceAddress(context->graph(), context->device_context(), false);
+      ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
 
       UpdateInputDeviceAddress(context->graph());
 
@@ -1352,9 +1358,10 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
   // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
   // 3. Not in nn.Cell construct.
   // 4. Operator to process dataset.
+  // 5. Graph mode.
   bool lazy_build_disabled = graph_compiler_info->need_erase_ ||
                              (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build ||
-                             OpInBlackList(*op_run_info);
+                             OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode;
   if (lazy_build_disabled) {
     if (!op_lazy_builder.QueueEmpty()) {
       op_lazy_builder.ExecuteRemainingTasks();
@@ -1364,7 +1371,7 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     }
     RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
     UpdateOutput(output_nodes, outputs);
-    ClearGraphDeviceAddress(graph, device_context, false);
+    ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
     UpdateInputDeviceAddress(graph);
     if (op_run_info->is_dynamic_shape) {
       UpdateOutputAbstract(graph, op_run_info);

@@ -59,6 +59,57 @@ bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   return (prim->name() == name);
 }
 
+TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
+  auto user_cnode = param_info.first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(user_cnode);
+  auto user_input_index = param_info.second;
+  OperatorInfoPtr op_info = user_cnode->user_data<OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(op_info);
+
+  TensorInfo tensor_info;
+  if (IsPrimitiveCNode(user_cnode, prim::kPrimSend)) {
+    auto param_index = IntToSize(GetValue<int>(user_cnode->GetPrimalAttr(PARAM_INDEX)));
+    tensor_info = op_info->inputs_tensor_info()[param_index];
+  } else {
+    size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
+    if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
+      MS_LOG(EXCEPTION) << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
+                        << ", but the index is " << (user_input_index - 1);
+    }
+    tensor_info = op_info->inputs_tensor_info()[LongToSize(user_input_index - 1)];
+  }
+  return tensor_info;
+}
+
+AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
+  auto node_users = manager->node_users()[node];
+
+  bool is_first_tensor_info = true;
+  TensorInfo first_tensor_info;
+  AnfNodePtr first_node;
+  for (auto &node_user : node_users) {
+    auto user_node = node_user.first->cast<CNodePtr>();
+    if (!user_node->has_user_data<OperatorInfo>()) {
+      continue;
+    }
+    auto op_info = user_node->user_data<OperatorInfo>();
+    auto tensor_info = GetInputsTensorInfo(node_user);
+    if (is_first_tensor_info) {
+      is_first_tensor_info = false;
+      first_tensor_info = tensor_info;
+      first_node = node_user.first;
+      continue;
+    }
+    if (first_tensor_info == tensor_info) {
+      continue;
+    } else {
+      MS_LOG(EXCEPTION) << "The node: " << node->DebugString()
+                        << " has multiple users, but the TensorInfo are different";
+    }
+  }
+  return first_node;
+}
+
 bool IsInNodeList(const CNodePtr &cnode, const std::set<string> &check_list) {
   return std::any_of(check_list.begin(), check_list.end(), [cnode](string in) { return IsSomePrimitive(cnode, in); });
 }
@@ -422,6 +473,62 @@ AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, cons
   auto new_node = node->func_graph()->NewCNode({NewValueNode(prim), pre_node, type_node});
   new_node->set_abstract(node->abstract());
   return new_node;
-}  // namespace parallel
+}
+
+AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode->size() <= index) {
+    MS_LOG(EXCEPTION) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
+  }
+  auto input0 = cnode->input(index);
+  if (!input0->isa<CNode>()) {
+    return input0;
+  }
+  auto prim = GetCNodePrimitive(input0);
+  MS_EXCEPTION_IF_NULL(prim);
+  while (prim->name() == LOAD || prim->name() == DEPEND || prim->name() == UPDATESTATE) {
+    if (prim->name() == LOAD || prim->name() == DEPEND) {
+      input0 = input0->cast<CNodePtr>()->input(1);
+    } else if (prim->name() == UPDATESTATE) {
+      input0 = input0->cast<CNodePtr>()->input(2);
+    }
+    if (!input0->isa<CNode>()) {
+      return input0;
+    }
+    prim = GetCNodePrimitive(input0);
+    MS_EXCEPTION_IF_NULL(prim);
+  }
+  return input0;
+}
+
+void LabelGenMaskMicro(const FuncGraphPtr &root) {
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimDropoutDoMask)) {
+      auto gen_mask_node = RealInputNode(node->cast<CNodePtr>(), 2);
+      if (gen_mask_node->isa<CNode>()) {
+        gen_mask_node->cast<CNodePtr>()->set_primal_attrs(node->cast<CNodePtr>()->primal_attrs());
+      }
+    }
+  }
+}
+
+void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimCast)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto cast_input = RealInputNode(cnode, 1);
+    if (cast_input->isa<Parameter>()) {
+      MS_LOG(INFO) << "Cast for parameter no needs recompute to avoid redundant trans_data operator";
+      PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0)->cast<ValueNodePtr>());
+      prim->AddAttr("recompute", MakeValue(false));
+    }
+  }
+}
+
 }  // namespace parallel
 }  // namespace mindspore

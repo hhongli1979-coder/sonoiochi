@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,10 +27,6 @@
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/common_backend_optimization.h"
-#ifdef ENABLE_DUMP_IR
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -137,6 +133,8 @@ class DeviceContext {
     return true;
   }
 
+  virtual bool LaunchCustomFunc(const AnfNodePtr &kernel) const { return true; }
+
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
@@ -168,8 +166,7 @@ class DeviceContext {
       }
       MS_EXCEPTION_IF_NULL(kernel_info);
       auto runtime_cache = kernel_info->runtime_cache();
-      MS_EXCEPTION_IF_NULL(runtime_cache);
-      runtime_cache->set_valid();
+      runtime_cache.runtime_cache().set_valid();
     }
   }
 

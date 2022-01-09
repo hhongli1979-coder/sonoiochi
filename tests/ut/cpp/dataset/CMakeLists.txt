@@ -28,6 +28,7 @@ SET(DE_UT_SRCS
         c_api_dataset_dbpedia_test.cc
         c_api_dataset_div2k_test.cc
         c_api_dataset_emnist_test.cc
+        c_api_dataset_en_wik9_test.cc
         c_api_dataset_fake_image_test.cc
         c_api_dataset_fashion_mnist_test.cc
         c_api_dataset_flickr_test.cc
@@ -56,6 +57,7 @@ SET(DE_UT_SRCS
         c_api_dataset_udpos_test.cc
         c_api_dataset_usps_test.cc
         c_api_dataset_voc_test.cc
+        c_api_dataset_wider_face_test.cc
         c_api_dataset_yahoo_answers_test.cc
         c_api_dataset_yelp_review_test.cc
         c_api_dataset_yes_no_test.cc

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -66,6 +66,7 @@
 #include "debug/rdr/running_data_recorder.h"
 #include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/graph_recorder.h"
+#include "runtime/hardware/device_context_manager.h"
 #endif
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -1966,7 +1967,7 @@ void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
       auto cnode = n->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       if (cnode->inputs().size() <= kSummaryGetItem) {
-        MS_LOG(EXCEPTION) << "The node Summary should have 2 inputs at least, but got " << cnode->inputs().size() - 1
+        MS_LOG(EXCEPTION) << "The node Summary should have 2 inputs at least, but got " << (cnode->inputs().size() - 1)
                           << "." << trace::DumpSourceLines(cnode);
       }
       auto node = cnode->input(kSummaryGetItem);
@@ -2618,7 +2619,7 @@ void PreProcessOnSplitIndex(const KernelGraphPtr &graph, vector<uint32_t> *split
 
 void SessionBasic::InitAllBucket(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Init Bucket start, graph_id:" << graph->graph_id();
+  MS_LOG(INFO) << "Status record: start init all bucket. graph id: " << graph->graph_id();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -2660,7 +2661,7 @@ void SessionBasic::InitAllBucket(const KernelGraphPtr &graph, const device::Devi
   if (!free_bucket_ret.second) {
     MS_LOG(EXCEPTION) << "Duplicate free_bucket_id_map_ graph key:" << graph->graph_id();
   }
-  MS_LOG(INFO) << "Init Bucket finish";
+  MS_LOG(INFO) << "Status record: end init all bucket. graph id: " << graph->graph_id();
 }
 
 void SessionBasic::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {
@@ -2737,21 +2738,34 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) {
     std::string name = "graph_build." + std::to_string(graph->graph_id());
     DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
     (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph, dump_params, ".ir;.pb");
+
+    auto &kernels = graph->execution_order();
+    std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
+    (void)mindspore::RDR::RecordGraphExecOrder(SUBMODULE_ID, exec_order_name, kernels);
     if (save_graphs) {
       std::string file_name = "graph_build_" + std::to_string(graph->graph_id()) + ".ir";
       DumpIR(file_name, graph, true, kWholeStack);
       DumpIRProto(graph, "vm_build_" + std::to_string(graph->graph_id()));
       DumpIR("trace_code_graph", graph, true, kWholeStack);
     }
-    if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (device_target != kAscendDevice) {
       // Here dump data only with Ascend.
       continue;
     }
+    // If the new runtime is used, get rank_id from context via GetRankID(), else get rank_id from rank_id_.
+    uint32_t rank_id = rank_id_;
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+      uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      const auto &device_context =
+        device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+      rank_id = device_context->GetRankID();
+    }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
-      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
+      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
       std::string target_dir = root_dir + "/graphs";
-      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id_, true);
+      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
       DumpConstantInfo(graph, cst_file_dir);
