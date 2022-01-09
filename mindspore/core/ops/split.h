@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ constexpr auto kNameSplit = "Split";
 class MS_CORE_API Split : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Split() : PrimitiveC(kNameSplit) {}
+  Split() : PrimitiveC(kNameSplit) { InitIOName({"value"}, {"output"}); }
   /// \brief Destructor.
   ~Split() = default;
   MS_DECLARE_PARENT(Split, PrimitiveC);
@@ -58,7 +58,7 @@ class MS_CORE_API Split : public PrimitiveC {
 };
 AbstractBasePtr SplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
-using PrimSplit = std::shared_ptr<Split>;
+using PrimSplitPtr = std::shared_ptr<Split>;
 }  // namespace ops
 }  // namespace mindspore
 
