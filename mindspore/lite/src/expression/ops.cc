@@ -177,7 +177,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   expr_.emplace_back(e);
 }
 
-BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) {
+BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
   auto op_param = malloc(sizeof(BNGradParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate BNGradParameter";
@@ -186,7 +186,7 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) {
   expr()->SetSize(6);
   set_name(bn_node.name() + "/bnGrad");
   auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
-  auto bn_param = reinterpret_cast<BatchNormParameter *>(bn_node.OpParam());
+  auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node.OpParam());
   bn_grad_param->epsilon_ = bn_param->epsilon_;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNormGrad);
@@ -198,19 +198,6 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) {
 }
 
 std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
-  // auto op_param = malloc(sizeof(BNGradParameter));
-  // if (op_param == nullptr) {
-  //   MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
-  //   return;
-  // }
-  // auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
-  // auto bn_param = reinterpret_cast<BatchNormParameter *>(opParam_.get());
-  // bn_grad_param->epsilon_ = bn_param->epsilon_;
-
-  // auto bn_grad_node = new Node();
-  // bn_grad_node->SetOpParam(op_param);
-  // bn_grad_node->set_primitive(schema::PrimitiveType_BatchNormGrad);
-  // bn_grad_node->set_name(name() + "/bnGrad");
   auto bn_grad_node = new BatchNorm2dGradM(*this);
   auto bn_grad = (*bn_grad_node)({yt, input(0), output(1), output(3), output(4), output(2)});
   return bn_grad;
@@ -264,20 +251,35 @@ void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors)
 }
 
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
-  auto inGrad = new Node();
-  inGrad->SetOpParam(opParam_);
-  inGrad->set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
-  inGrad->set_name(name() + "/inputGrad");
-  auto ig = (*inGrad)({yt, input(1)});
-  auto filterGrad = new Node();
-  filterGrad->SetOpParam(opParam_);
+  // Generate Input Grad
+  auto inGrad = new ConvInputGradM(*this);
+  auto ig = (*inGrad)({yt, input(1), inGrad->input(2)});
+  // Execution Control Flow !
   auto depend = NN::Depend();
   auto de = (*depend)({inGrad->expr()});
-  filterGrad->set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
-  filterGrad->set_name(name() + "/filterGrad");
-  auto fg = (*filterGrad)({yt, input(0), de[0]});
+  // Generate Filter Grad
+  auto filterGrad = new ConvFilterGradM(*this);
+  auto fg = (*filterGrad)({yt, input(0), filterGrad->input(2), de[0]});
   std::vector<EXPR *> res = {ig[0], fg[0]};
   return res;
+}
+
+ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
+  set_name(conv_node.name() + "/conv2DBackpropInput");
+  expr()->SetSize(3);
+  auto x = conv_node.input(0);
+  CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
+}
+
+ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
+  set_name(conv_node.name() + "/conv2DBackpropFilter");
+  expr()->SetSize(4);
+  auto w = conv_node.input(1);
+  CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
 }
 
 DenseM::DenseM(int in, int out, bool has_bias) : Node() {

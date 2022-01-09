@@ -67,6 +67,16 @@ class ConvM : public Node {
   void CreateWeight();
 };
 
+class ConvInputGradM : public Node {
+ public:
+  explicit ConvInputGradM(ConvM &conv_node);
+};
+
+class ConvFilterGradM : public Node {
+ public:
+  explicit ConvFilterGradM(ConvM &conv_node);
+};
+
 class ReduceM: public Node {
   public:
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);

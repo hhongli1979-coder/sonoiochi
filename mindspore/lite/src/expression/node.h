@@ -77,6 +77,12 @@ class Node {
     auto obj = new T(*t);  // copy content
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
   }
+  template <typename T>
+  void CloneOpParam(OpParameter *opParam) {
+    auto t = reinterpret_cast<T *>(opParam);
+    auto obj = new T(*t);  // copy content
+    opParam_.reset(reinterpret_cast<OpParameter *>(obj));
+  }
   virtual Param *weight() { return nullptr; }
   virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
   EXPR *expr(int i) {return &expr_[i];}
