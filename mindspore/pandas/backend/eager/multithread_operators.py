@@ -1,17 +1,18 @@
 import concurrent.futures
-from sys import path
-import io
+from ctypes import c_bool
+from math import ceil
+import mmap
+from multiprocessing import Process, Array
 import numpy as np
 import pandas
+import io
+from sys import path
+
+from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
 from .partition_operators import to_pandas, to_numpy, mask, indexing_mask
-
-from multiprocessing import Process, Array
-from ctypes import c_bool
-
-from math import ceil
 
 
 def map(partitions, map_func):
@@ -167,6 +168,23 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
         kwargs["header"] = False
         kwargs["mode"] = 'a'
     mode = kwargs.get("mode", 'w')
+    encoding = kwargs.get("encoding", "utf-8")
+    errors = kwargs.get("errors", "strict")
+
+    if is_binary_mode(path_or_buf, mode) and "b" not in mode:
+        mode += "b"
+    if isinstance(path_or_buf, str):
+        try:
+            # Check whether the filename is to be opened in binary mode.
+            # Binary mode does not support 'encoding' and 'newline'.
+            if encoding and "b" not in mode:
+                # Encoding
+                handle = open(path_or_buf, mode, encoding=encoding, errors=errors, newline="")
+            else:
+                handle = open(path_or_buf, mode)
+        except IOError:
+            print(f'Error: {path_or_buf} does not appear to exist.')
+
     # create row_part
     row_parts_to_concat = [x.data for x in row_parts if x is not None]
     if len(row_parts_to_concat) == 0:
@@ -224,18 +242,23 @@ def to_csv(parts, path_or_buf, **kwargs):
             csv_str = "".join([x for x in csv_strs])
             return csv_str
     else:
-        # since path_or_buf is not None, we have to write to file
-        a = Array(c_bool, len(parts)) # for synchronizing multiple processes writing to the same file. Proc 'i' only writes when Proc 'i-1' has finished writing (indicated by a[i-1] = True). 'a'[0..len(a)-1] will be False by default.
-        processes = [None for _ in range(len(parts))]
         if isinstance(path_or_buf, io.TextIOWrapper):
             path_or_buf = path_or_buf.name
-        for i in range(len(parts)):
-            processes[i] = Process(target=to_csv_row, args=(a, i, parts[i], path_or_buf), kwargs=kwargs)
-            processes[i].start()
-        # wait for all procs to finish.
-        for i in range(len(processes)):
-            processes[i].join()
-        return None
+
+        if isinstance(path_or_buf, (str, bytes, mmap.mmap)):
+            # since path_or_buf is not None, we have to write to file
+            a = Array(c_bool, len(parts)) # for synchronizing multiple processes writing to the same file. Proc 'i' only writes when Proc 'i-1' has finished writing (indicated by a[i-1] = True). 'a'[0..len(a)-1] will be False by default.
+            processes = [None for _ in range(len(parts))]
+            for i in range(len(parts)):
+                processes[i] = Process(target=to_csv_row, args=(a, i, parts[i], path_or_buf), kwargs=kwargs)
+                processes[i].start()
+            # wait for all procs to finish.
+            for i in range(len(processes)):
+                processes[i].join()
+            return None
+
+        if not is_file_like(path_or_buf):
+            raise ValueError(f"Invalid file path or buffer object type: {type(path_or_buf)}")
 
 
 def fold(partitions, fold_func, axis=0):
