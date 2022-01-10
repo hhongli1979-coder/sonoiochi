@@ -249,7 +249,6 @@ def get_bprop_matrix_inverse(self):
 
     return bprop
 
-
 @bprop_getters.register(P.Neg)
 def get_bprop_neg(self):
     """Grad definition for `Neg` operation."""

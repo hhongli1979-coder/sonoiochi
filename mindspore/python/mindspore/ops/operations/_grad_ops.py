@@ -245,6 +245,21 @@ class ConcatOffset(PrimitiveWithInfer):
                'value': tuple(offset_values)}
         return out
 
+class EinsumGrad(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, equation):
+        self.add_prim_attr('equation', equation)
+    def infer_shape(self, x_shapes, dout_shape):
+        out_shape = ()
+        for idx in range(len(x_shapes)):
+            out_shape += (x_shapes[idx],)
+        return out_shape
+
+    def infer_dtype(self, x_types, dout_shape):
+        out_type = ()
+        for idx in range(len(x_types)):
+            out_type += (x_types[idx],)
+        return out_type
 
 class Conv3DBackpropFilter(PrimitiveWithInfer):
     """
