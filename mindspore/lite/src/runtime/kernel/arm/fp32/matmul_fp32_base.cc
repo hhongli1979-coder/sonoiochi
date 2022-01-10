@@ -291,6 +291,35 @@ int MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByBatch(int task_id) const {
   return RET_OK;
 }
 
+#ifdef ENABLE_ARM64
+int MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByRow(int task_id) const {
+  int step_row = MSMAX(params_->row_ / ms_context_->thread_num_, 1);
+  int start_row = task_id * step_row;
+  if (start_row >= params_->row_) {
+    return lite::RET_OK;
+  }
+  int end_row = MSMIN(start_row + step_row, params_->row_);
+  int remain_row = params_->row_ - end_row;
+  if (remain_row < step_row && task_id == ms_context_->thread_num_ - 1) {
+    step_row += remain_row;
+  }
+  float bias = 0;
+  if (bias_ptr_ != nullptr) {
+    bias = bias_ptr_[0];
+  }
+  const float *input = a_pack_ptr_ + start_row * params_->deep_;
+  float *output = output_data_ + start_row;
+  GemmIsNotPackByRow(input, b_pack_ptr_, output, &bias, step_row, params_->deep_);
+  //  for (int index = start_batch; index < end_batch; ++index) {
+  //    const float *a = a_pack_ptr_ + index * params_->row_ * params_->deep_;
+  //    const float *b = b_pack_ptr_ + index * params_->deep_ * params_->col_;
+  //    float *c = output_data_ + index * params_->row_ * params_->col_;
+  //    gemmIsNotPackFun(a, b, c, &bias, params_->row_, params_->deep_);
+  //  }
+  return RET_OK;
+}
+#endif
+
 int MatmulFp32BaseCPUKernel::ParallelRunByOC(int task_id) const {
   int current_start_oc = task_id * oc_stride_ * col_tile_;
   int current_rest_oc = col_step_ - current_start_oc;
@@ -516,6 +545,11 @@ void MatmulFp32BaseCPUKernel::GetThreadCuttingPolicy() {
     } else {
       gemmIsNotPackFun = GemmIsNotPackOptimize;
     }
+#ifdef ENABLE_ARM64
+    if (in_tensors_[0]->shape().size() == 2) {
+      parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByRow;
+    }
+#endif
   }
 }
 
