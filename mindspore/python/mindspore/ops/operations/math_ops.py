@@ -2899,6 +2899,12 @@ class FloorDiv(Primitive):
         """Initialize FloorDiv."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
+class Einsum(Primitive):
+    @prim_attr_register
+    def __init__(self, equation):
+      self.add_prim_attr('equation', equation)
+      self.init_prim_io_names(inputs=['inputs'], outputs=['output'])
+
 class TruncateDiv(_MathBinaryOp):
     """
     Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
