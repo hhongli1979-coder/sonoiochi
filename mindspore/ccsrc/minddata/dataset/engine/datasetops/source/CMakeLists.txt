@@ -2,6 +2,11 @@ add_subdirectory(sampler)
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
+if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows"))
+    set(FFMPEG_DEPEND_FILES
+            libri_speech_op.cc)
+endif()
+
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     ag_news_op.cc
     album_op.cc
@@ -49,6 +54,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     yahoo_answers_op.cc
     yelp_review_op.cc
     yes_no_op.cc
+    ${FFMPEG_DEPEND_FILES}
     )
 
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES

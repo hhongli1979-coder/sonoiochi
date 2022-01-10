@@ -3053,6 +3053,103 @@ inline std::shared_ptr<KMnistDataset> MS_API KMnist(const std::string &dataset_d
   return std::make_shared<KMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
+/// \class LibriSpeech Dataset
+/// \brief A source dataset for reading and parsing LibriSpeech dataset.
+class MS_API LibriSpeechDataset : public Dataset {
+ public:
+  /// \brief Constructor of LibriSpeechDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+  ///     "train-clean-100", "train-clean-360", "train-other-500" and "all".
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  LibriSpeechDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                     const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of LibriSpeechDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+  ///     "train-clean-100", "train-clean-360", "train-other-500" and "all".
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  LibriSpeechDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const Sampler *sampler,
+                     const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of LibriSpeechDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+  ///     "train-clean-100", "train-clean-360", "train-other-500" and "all".
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  LibriSpeechDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
+                     const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of LibriSpeechDataset.
+  ~LibriSpeechDataset() = default;
+};
+
+/// \brief Function to create a LibriSpeechDataset.
+/// \note The generated dataset has six columns ["waveform", "sample_rate", "utterance", "speaker_id", "chapter_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+///     "train-clean-100", "train-clean-360", "train-other-500" and "all" (default = "all").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the LibriSpeechDataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and LibriSpeech object */
+///      std::string file_path = "/path/to/libri_speech_file";
+///      std::shared_ptr<Dataset> ds = LibriSpeech(file_path);
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      /* Note: In LibriSpeech dataset, each data dictionary has six columns ["waveform", "sample_rate",
+///         "utterance", "speaker_id", "chapter_id", "utterance_id"].*/
+///      auto waveform = row["waveform"];
+/// \endcode
+inline std::shared_ptr<LibriSpeechDataset> MS_API
+LibriSpeech(const std::string &dataset_dir, const std::string &usage = "all",
+            const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LibriSpeechDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a LibriSpeechDataset.
+/// \note The generated dataset has six columns ["waveform", "sample_rate", "utterance", "speaker_id", "chapter_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+///     "train-clean-100", "train-clean-360", "train-other-500" and "all".
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the LibriSpeechDataset.
+inline std::shared_ptr<LibriSpeechDataset> MS_API LibriSpeech(const std::string &dataset_dir, const std::string &usage,
+                                                              const Sampler *sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LibriSpeechDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a LibriSpeechDataset.
+/// \note The generated dataset has six columns ["waveform", "samplerate", "utterance", "speaker_id", "chapter_id",
+///     "utterance_id"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage Part of this dataset, can be "dev-clean", "dev-other", "test-clean", "test-other",
+///     "train-clean-100", "train-clean-360", "train-other-500" and "all".
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the LibriSpeechDataset.
+inline std::shared_ptr<LibriSpeechDataset> MS_API LibriSpeech(const std::string &dataset_dir, const std::string &usage,
+                                                              const std::reference_wrapper<Sampler> sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<LibriSpeechDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+}
+
 /// \class LJSpeechDataset
 /// \brief A source dataset for reading and parsing LJSpeech dataset.
 class MS_API LJSpeechDataset : public Dataset {
