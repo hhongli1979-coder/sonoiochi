@@ -19,7 +19,7 @@ class BaseFrame(ABC):
         pass
 
     @abstractmethod
-    def repartition(self, output_shape):
+    def repartition(self, output_shape, mblock_size):
         pass
 
     @abstractmethod
