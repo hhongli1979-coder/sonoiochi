@@ -105,6 +105,7 @@ constexpr auto kTranspose = "Transpose";
 constexpr auto kSplitV = "SplitV";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kDynamicReshape = "DynamicReshape";
+constexpr auto kBincount = "Bincount";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -299,6 +300,7 @@ inline const PrimitivePtr kPrimReal = std::make_shared<Primitive>(kReal);
 inline const PrimitivePtr kPrimImag = std::make_shared<Primitive>(kImag);
 inline const PrimitivePtr kPrimConj = std::make_shared<Primitive>(kConj);
 inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shared<Primitive>("ExtractVolumePatches");
+inline const PrimitivePtr kPrimBincount = std::make_shared<Primitive>(kBincount);
 
 // NN
 inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
