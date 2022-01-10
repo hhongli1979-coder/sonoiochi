@@ -63,7 +63,8 @@ class SqueezeGpuKernel : public GpuKernel {
     }
     int64_t dims = SizeToLong(input_shape.size());
     if (dims == 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input cannot be 0, but got " << dims;
+      InitSizeLists();
+      return true;
     }
     for (const auto i : axis) {
       if (i < -dims || i >= dims) {
