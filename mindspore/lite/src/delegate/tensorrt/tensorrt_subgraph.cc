@@ -728,7 +728,7 @@ int TensorRTSubGraph::Execute() {
     runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], true);
   }
 
-  if (!this->trt_context_->executeV2(tensor_bindings_)) {
+  if (!this->trt_context_->enqueueV2(tensor_bindings_, stream_, nullptr)) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
