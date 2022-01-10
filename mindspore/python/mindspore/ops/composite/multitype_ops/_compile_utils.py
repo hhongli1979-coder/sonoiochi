@@ -287,6 +287,11 @@ def _expand_data_dims(data, tuple_index):
 
 def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a slice."""
+    stop = slice_get_item(slice_index, "stop")
+    if stop > data.shape[0]:
+        raise IndexError(f"Slice index is out of range, the max slice index is {data.shape[0]}, "
+                         f"but got {stop}.")
+
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
     data_shape = F.shape(data)
@@ -404,6 +409,14 @@ def tensor_index_by_tuple(data, tuple_index):
     """Tensor getitem by tuple of various types with None"""
     if not tuple_index:
         return data
+
+    dim = data.ndim
+    for i in range(dim):
+        if isinstance(tuple_index[i], slice):
+            stop = slice_get_item(tuple_index[i], "stop")
+            if stop > data.shape[i]:
+                raise IndexError(f"Slice index is out of range at index {i}, the max slice index is {data.shape[i]}, "
+                                 f"but got {stop}.")
 
     op_name = const_utils.TENSOR_GETITEM
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
