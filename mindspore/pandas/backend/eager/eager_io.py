@@ -1,3 +1,5 @@
+import concurrent.futures
+import math
 import numpy as np
 import pandas
 import os
@@ -9,8 +11,7 @@ import pathlib
 import mindspore.pandas as mpd
 from .eager_frame import EagerFrame
 
-if mpd.config.concurrency == "multiprocess":
-    from .scheduler import Scheduler
+if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
     from .ds_partition import DSPartition as Partition
 else:
     from .partition import Partition
@@ -97,13 +98,60 @@ def read_csv_chunk(filepath):
     return output_frame
 
 
-def from_numpy(input_array, index, columns):
-    pandas_df = pandas.DataFrame(input_array, index=index, columns=columns)
-    partition = Partition.put(pandas_df, (0,0))
-    output_frame = EagerFrame(np.array([[partition]])) #single partition
+def _partition_numpy(input_array, index, columns, output_shape):
+    
+    def slice_task(input_array, index, columns, i, j, part_row_size, part_col_size, p, q):
+        input_rows, input_cols = input_array.shape
+        i_end = min(i + part_row_size, input_rows)
+        j_end = min(j + part_col_size, input_cols)
+        if index is None:
+            index_slice = None
+        else:
+            index_slice = index[i : i_end].copy()
+        if columns is None:
+            column_slice = None
+        else:
+            column_slice = columns[j : j_end].copy()
+        input_slice = input_array[i : i_end, j : j_end].copy()
+        return Partition.put(
+                    pandas.DataFrame(input_slice, index=index_slice, columns=column_slice),
+                    (p, q),
+                    i_end - i,
+                    j_end - j)
 
-    #TODO: add code to figureout repartition shape
-    output_frame = output_frame.repartition(mpd.config.partition_shape)
+    input_rows, input_cols = input_array.shape
+    part_row_size = max(1, math.ceil(input_rows / output_shape[0]))
+    part_col_size = max(1, math.ceil(input_cols / output_shape[1]))
+    n_rows = input_rows // part_row_size if input_rows % part_row_size == 0 else input_rows // part_row_size + 1
+    n_cols = input_cols // part_col_size if input_cols % part_col_size == 0 \
+        else input_cols // part_col_size + 1
+    output_partitions = np.ndarray((n_rows, n_cols), dtype=object)
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {}
+        for i, p in zip(range(0, input_rows, part_row_size), range(output_shape[0])):
+            for j, q in zip(range(0, input_cols, part_col_size), range(output_shape[1])):
+                future_parts[executor.submit(slice_task, input_array, index, columns, i, j, part_row_size, part_col_size, p, q)] = (p,q)
+
+        for future in concurrent.futures.as_completed(future_parts):
+            input_coord = future_parts[future]
+            output_part = future.result()
+            output_partitions[output_part.coord] = output_part
+
+    return output_partitions
+
+
+def from_numpy(input_array, index, columns):
+    #TODO: remove the conditional after fixing all plasma and ray bugs
+    if mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
+        partitions = _partition_numpy(input_array, index, columns, mpd.config.partition_shape)
+        output_frame = EagerFrame(partitions)
+    else:
+        pandas_df = pandas.DataFrame(input_array, index=index, columns=columns)
+        partition = Partition.put(pandas_df, (0,0))
+        output_frame = EagerFrame(np.array([[partition]])) #single partition
+
+        #TODO: add code to figureout repartition shape
+        output_frame = output_frame.repartition(mpd.config.partition_shape)
     return output_frame
 
 

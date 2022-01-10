@@ -85,7 +85,7 @@ class Scheduler():
 
     @classmethod
     def put(cls, value):
-        obj_id = str(random.randint(0, sys.maxsize))
+        obj_id = 'O' + str(random.randint(0, sys.maxsize))
         cls.master_client.put(obj_id, value)
         return obj_id
 
