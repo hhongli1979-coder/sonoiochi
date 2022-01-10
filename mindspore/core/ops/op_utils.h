@@ -156,6 +156,7 @@ constexpr auto kPadItem = "pad_item";
 constexpr auto kPadList = "pad_list";
 constexpr auto kPadMode = "pad_mode";
 constexpr auto kPads = "pads";
+constexpr auto kEquation = "equation";
 constexpr auto kPadSize = "pad_size";
 constexpr auto kPooledH = "pooled_h";
 constexpr auto kPooledW = "pooled_w";

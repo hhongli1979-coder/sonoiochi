@@ -249,7 +249,6 @@ def get_bprop_matrix_inverse(self):
 
     return bprop
 
-
 @bprop_getters.register(P.Neg)
 def get_bprop_neg(self):
     """Grad definition for `Neg` operation."""
@@ -961,6 +960,15 @@ def get_bprop_less_equal(self):
 
     return bprop
 
+@bprop_getters.register(P.Einsum)
+def get_bprop_einsum(self):
+    """Grad definition for `Mul` operation."""
+    grad_func = G.EinsumGrad(self.equation)
+
+    def bprop(x, out, dout):
+      dx = grad_func(x, dout)
+      return dx
+    return bprop
 
 @bprop_getters.register(P.LogicalNot)
 def get_bprop_logical_not(self):
