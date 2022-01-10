@@ -3,39 +3,39 @@ mindspore.DatasetHelper
 
 .. py:class:: mindspore.DatasetHelper(dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1)
 
-    DatasetHelperÊÇÒ»¸ö´¦ÀíMindDataÊý¾Ý¼¯µÄÀà£¬Ìá¹©Êý¾Ý¼¯ÐÅÏ¢¡£
+    DatasetHelperæ˜¯ä¸€ä¸ªå¤„ç†Datasetæ•°æ®é›†çš„ç±»ï¼Œæä¾›æ•°æ®é›†ä¿¡æ¯ã€‚
 
-    ¸ù¾Ý²»Í¬µÄÉÏÏÂÎÄ£¬¸Ä±äÊý¾Ý¼¯µÄµü´ú£¬ÔÚ²»Í¬µÄÉÏÏÂÎÄÖÐÊ¹ÓÃÏàÍ¬µÄµü´ú¡£
+    æ ¹æ®ä¸åŒçš„ä¸Šä¸‹æ–‡åœºæ™¯ï¼ˆä¾‹å¦‚åœ¨Ascendæˆ–GPUä¸Šè¿è¡Œï¼Œåœ¨å›¾æ¨¡å¼æˆ–pynativeæ¨¡å¼ä¸‹è¿è¡Œç­‰åœºæ™¯ï¼‰ï¼Œæ”¹å˜æ•°æ®é›†çš„è¿­ä»£ï¼Œä»Žè€Œåœ¨ä¸åŒçš„ä¸Šä¸‹æ–‡åœºæ™¯ä¸­ä½¿ç”¨ç›¸åŒçš„è¿­ä»£ã€‚
 
     .. note::
-        DatasetHelperµÄµü´ú½«Ìá¹©Ò»¸öepochµÄÊý¾Ý¡£
+        DatasetHelperçš„è¿­ä»£å°†æä¾›ä¸€ä¸ªepochçš„æ•°æ®ã€‚
 
-    **²ÎÊý£º**
+    **å‚æ•°ï¼š**
 
-    - **dataset** (Dataset) - ÑµÁ·Êý¾Ý¼¯µü´úÆ÷¡£Êý¾Ý¼¯¿ÉÒÔÓÉÊý¾Ý¼¯Éú³ÉÆ÷APIÔÚ :class:`mindspore.dataset` ÖÐÉú³É£¬ÀýÈç :class:`mindspore.dataset.ImageFolderDataset` ¡£
-    - **dataset_sink_mode** (bool) - Èç¹ûÖµÎªTrue£¬Ê¹ÓÃ :class:`mindspore.ops.GetNext` ÔÚÉè±¸£¨Device£©ÉÏÍ¨¹ýÊý¾ÝÍ¨µÀÖÐ»ñÈ¡Êý¾Ý£¬·ñÔòÔÚÖ÷»úÖ±½Ó±éÀúÊý¾Ý¼¯»ñÈ¡Êý¾Ý¡£Ä¬ÈÏÖµ£ºTrue¡£
-    - **sink_size** (int) - ¿ØÖÆÃ¿¸öÏÂ³ÁÖÐµÄÊý¾ÝÁ¿¡£Èç¹û `sink_size` Îª-1£¬ÔòÏÂ³ÁÃ¿¸öepochµÄÍêÕûÊý¾Ý¼¯¡£Èç¹û `sink_size` ´óÓÚ0£¬ÔòÏÂ³ÁÃ¿¸öepochµÄ `sink_size` Êý¾Ý¡£Ä¬ÈÏÖµ£º-1¡£
-    - **epoch_num** (int) - ¿ØÖÆ´ý·¢ËÍµÄepochÊý¾ÝÁ¿¡£Ä¬ÈÏÖµ£º1¡£
+    - **dataset** (Dataset) - æ•°æ®é›†è¿­ä»£å™¨ã€‚æ•°æ®é›†å¯ä»¥ç”±æ•°æ®é›†ç”Ÿæˆå™¨APIåœ¨ :class:`mindspore.dataset` ä¸­ç”Ÿæˆï¼Œä¾‹å¦‚ :class:`mindspore.dataset.ImageFolderDataset` ã€‚
+    - **dataset_sink_mode** (bool) - å¦‚æžœå€¼ä¸ºTrueï¼Œä½¿ç”¨ :class:`mindspore.ops.GetNext` åœ¨è®¾å¤‡ï¼ˆDeviceï¼‰ä¸Šé€šè¿‡æ•°æ®é€šé“ä¸­èŽ·å–æ•°æ®ï¼Œå¦åˆ™åœ¨ä¸»æœºï¼ˆHostï¼‰ç›´æŽ¥éåŽ†æ•°æ®é›†èŽ·å–æ•°æ®ã€‚é»˜è®¤å€¼ï¼šTrueã€‚
+    - **sink_size** (int) - æŽ§åˆ¶æ¯ä¸ªä¸‹æ²‰ä¸­çš„æ•°æ®é‡ã€‚å¦‚æžœ `sink_size` ä¸º-1ï¼Œåˆ™ä¸‹æ²‰æ¯ä¸ªepochçš„å®Œæ•´æ•°æ®é›†ã€‚å¦‚æžœ `sink_size` å¤§äºŽ0ï¼Œåˆ™ä¸‹æ²‰æ¯ä¸ªepochçš„ `sink_size` æ•°æ®ã€‚é»˜è®¤å€¼ï¼š-1ã€‚
+    - **epoch_num** (int) - æŽ§åˆ¶å¾…å‘é€çš„epochæ•°æ®é‡ã€‚é»˜è®¤å€¼ï¼š1ã€‚
 
-    **ÑùÀý£º**
+    **æ ·ä¾‹ï¼š**
 
     >>> from mindspore import DatasetHelper
     >>>
     >>> train_dataset = create_custom_dataset()
     >>> set_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
-    >>> # DatasetHelper¶ÔÏóÊÇ¿Éµü´úµÄ
+    >>> # DatasetHelperå¯¹è±¡æ˜¯å¯è¿­ä»£çš„
     >>> for next_element in set_helper:
     ...     next_element
     
     .. py:method:: continue_send()
         
-        ÔÚepoch¿ªÊ¼Ê±¼ÌÐøÏòÉè±¸·¢ËÍÊý¾Ý¡£
+        åœ¨epochå¼€å§‹æ—¶ç»§ç»­å‘è®¾å¤‡ï¼ˆDeviceï¼‰å‘é€æ•°æ®ã€‚
 
     .. py:method:: dynamic_min_max_shapes()
         
-        ·µ»Ø¶¯Ì¬Êý¾ÝµÄÐÎ×´(shape)·¶Î§£¨×îÐ¡ÐÎ×´(shape)£¬×î´óÐÎ×´(shape)£©¡£
+        è¿”å›žåŠ¨æ€æ•°æ®çš„å½¢çŠ¶(shape)èŒƒå›´ï¼ˆæœ€å°å½¢çŠ¶(shape)ï¼Œæœ€å¤§å½¢çŠ¶(shape)ï¼‰ã€‚
 
-        **ÑùÀý£º**
+        **æ ·ä¾‹ï¼š**
 
         >>>from mindspore import DatasetHelper
         >>>
@@ -49,9 +49,9 @@ mindspore.DatasetHelper
 
     .. py:method:: get_data_info()
         
-        ÏÂ³ÁÄ£Ê½ÏÂ£¬»ñÈ¡µ±Ç°Åú´ÎÊý¾ÝµÄÀàÐÍºÍÐÎ×´(shape)¡£Í¨³£ÔÚÊý¾ÝÐÎ×´(shape)¶¯Ì¬±ä»¯µÄ³¡¾°Ê¹ÓÃ¡£
+        ä¸‹æ²‰æ¨¡å¼ä¸‹ï¼ŒèŽ·å–å½“å‰æ‰¹æ¬¡æ•°æ®çš„ç±»åž‹å’Œå½¢çŠ¶(shape)ã€‚é€šå¸¸åœ¨æ•°æ®å½¢çŠ¶(shape)åŠ¨æ€å˜åŒ–çš„åœºæ™¯ä½¿ç”¨ã€‚
     
-        **ÑùÀý£º**
+        **æ ·ä¾‹ï¼š**
 
         >>> from mindspore import DatasetHelper
         >>>
@@ -62,13 +62,13 @@ mindspore.DatasetHelper
 
     .. py:method:: release()
         
-        ÊÍ·ÅÊý¾ÝÏÂ³Á×ÊÔ´¡£
+        é‡Šæ”¾æ•°æ®ä¸‹æ²‰èµ„æºã€‚
 
     .. py:method:: sink_size()
         
-        »ñÈ¡Ã¿´Îµü´úµÄ `sink_size` ¡£
+        èŽ·å–æ¯æ¬¡è¿­ä»£çš„ `sink_size` ã€‚
 
-        **ÑùÀý£º**
+        **æ ·ä¾‹ï¼š**
 
         >>>from mindspore import DatasetHelper
         >>>
@@ -80,13 +80,13 @@ mindspore.DatasetHelper
 
     .. py:method:: stop_send()
         
-        Í£Ö¹·¢ËÍÊý¾ÝÏÂ³ÁÊý¾Ý¡£
+        åœæ­¢å‘é€ç”¨äºŽæ•°æ®ä¸‹æ²‰çš„æ•°æ®ã€‚
 
     .. py:method:: types_shapes()
         
-        ´Óµ±Ç°ÅäÖÃÖÐµÄÊý¾Ý¼¯»ñÈ¡ÀàÐÍºÍÐÎ×´(shape)¡£
+        èŽ·å–å½“å‰æ•°æ®é›†çš„æ•°æ®ç±»åž‹ä¸Žå½¢çŠ¶ã€‚
 
-        **ÑùÀý£º**
+        **æ ·ä¾‹ï¼š**
 
         >>>from mindspore import DatasetHelper
         >>>
