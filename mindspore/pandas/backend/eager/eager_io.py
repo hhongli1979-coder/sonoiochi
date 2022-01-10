@@ -19,7 +19,9 @@ def read_csv(filepath, **kwargs):
 
     header = kwargs.get('header', "infer")
 
-    if kwargs.get('sep', lib.no_default) == lib.no_default and \
+    if isinstance(filepath, str) and \
+        os.path.exists(filepath) and \
+        kwargs.get('sep', lib.no_default) == lib.no_default and \
         kwargs.get('delimiter', None) == None and \
         (header == 'infer' or header == None) and \
         kwargs.get('names', lib.no_default) == lib.no_default and \
@@ -51,6 +53,7 @@ def read_csv(filepath, **kwargs):
         kwargs.get('iterator', False) == False and \
         kwargs.get('chunksize', None) == None and \
         kwargs.get('compression', "infer") == "infer" and \
+        pandas.io.common.infer_compression(filepath, "infer") == None and \
         kwargs.get('thousands', None) == None and \
         kwargs.get('decimal', ".") == "." and \
         kwargs.get('lineterminator', None) == None and \
@@ -129,29 +132,44 @@ def run_fast_get_split_points_cpp(file_path):
     split_str = cde.PandasUtil.read_csv_offset(file_path, num_threads) 
     return split_str
 
+def find_next_newline(offset,f):
+    f.seek(offset)
+    partial_line = f.readline()
+    offset = offset + len(partial_line)
+    partial_line = f.readline()
+    offset = offset + len(partial_line)
+    return offset
+
 def fast_make_splits(file_path):
     '''
     Make split_points. We create a split between 2 consecutive split_points. 
     So if split_points is [-1, 5, 15], we create 2 splits -> [0, 5] and [6, 15]
     '''
-    splits_str = run_fast_get_split_points_cpp(file_path)
-    if len(splits_str) > 0:
-        if int(splits_str[0]) < 5000: # 5000 is the number of bytes where we can afford to combine 2 chunks. We do this to avoid chunks with only header and no dataframe.
-            splits_str.pop(0)
-    split_points = [0 - 1]
+    file_size = os.path.getsize(file_path)
+    num_chunks = mpd.config.partition_shape[0]
+    chunk_size = max(1,int(file_size / num_chunks))
+    offset = chunk_size 
+    split_points = [0]
+    with open(file_path, 'rb') as f:
+        for i in range(num_chunks):
 
-    for i in splits_str:
-        split_points.append(int(i))
+            offset = find_next_newline(offset, f)
+            ## Check if the newline was at end of file
+            if offset < file_size:
+                split_points.append(offset)
+                offset += chunk_size
+            if offset >= file_size:
+                split_points.append(file_size)
+                break
 
-    split_points.append(os.path.getsize(file_path))
     return split_points
 
 def fast_read_chunk_thread(f, dfs, num_thread, split_points, header):
     '''
     Go to proper location in the file using seek() and read exact chunk. And then call pandas.read_csv() on the chunk.
     '''
-    f.seek(split_points[num_thread]+1, 0)
-    chunk = f.read(split_points[num_thread+1] - split_points[num_thread] - 1)
+    f.seek(split_points[num_thread], 0)
+    chunk = f.read(split_points[num_thread+1] - split_points[num_thread])
     chunk_b = BytesIO(chunk)
     f.close()
 
@@ -191,10 +209,27 @@ def fast_read_csv(file_path, header):
 
     dfs = fast_read_file_threads(file_path, split_points, header)
 
-    for i in range(1, len(dfs)):
-        if dfs[i] is not None:
-            dfs[i].columns = dfs[0].columns
+    type_mismatch = False
 
-    eager_df = pandas.concat(dfs, ignore_index=True)
+    for i in range(1, len(dfs)):
+        num_cols = len(dfs[0].columns)
+        if dfs[i] is not None:
+            df_num_cols = len(dfs[i].columns)
+            ## deal with case where some df chunk has some missing columns in input
+            if df_num_cols == num_cols:
+                dfs[i].columns = dfs[0].columns
+            else:
+                dfs[i].columns = dfs[0].columns[0:df_num_cols]
+                dfs[i].reindex(dfs[0].columns, axis="columns")
+            if not dfs[i].dtypes.equals(dfs[0].dtypes):
+                type_mismatch = True
+                difference = dfs[i].dtypes.compare(dfs[0].dtypes)
+
+    if type_mismatch == True:
+        print("WARNING: Different chunks of file ", file_path, " have different column types, defaulting to pandas read_csv")
+        #print(difference)
+        eager_df = pandas.read_csv(file_path, header=header)
+    else:
+        eager_df = pandas.concat(dfs, ignore_index=True)
 
     return eager_df

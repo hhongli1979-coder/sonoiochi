@@ -70,6 +70,11 @@ def repartition(partitions, output_shape):
         df = partitions[0,0].get()
     else:
         df = to_pandas(partitions)
+
+    ##if dataframe is empty, no need to repartition it
+    if len(df) == 0:
+        return partitions
+
     part_row_size = max(1, ceil(len(df) / output_shape[0]))
     part_col_size = max(1, ceil(len(df.columns) / output_shape[1]))
     n_rows = len(df) // part_row_size if len(df) % part_row_size == 0 else len(df) // part_row_size + 1
