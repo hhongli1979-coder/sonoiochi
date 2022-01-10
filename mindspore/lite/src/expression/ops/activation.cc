@@ -22,7 +22,7 @@ namespace lite {
 
 ActM::ActM(schema::ActivationType type) {
   auto op_param = malloc(sizeof(ActivationParameter));
-   if (op_param == nullptr) {
+  if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ActivationParameter";
     return;
   }
@@ -43,11 +43,9 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
   actGrad->expr()->SetSize(2);
-  if ((param->type_ == schema::ActivationType_SIGMOID) ||
-      (param->type_ == schema::ActivationType_TANH)) {
+  if ((param->type_ == schema::ActivationType_SIGMOID) || (param->type_ == schema::ActivationType_TANH)) {
     ag = (*actGrad)({output(0), yt}).front();
-  } else if ((param->type_ == schema::ActivationType_HSWISH) ||
-             (param->type_ == schema::ActivationType_HSIGMOID) ||
+  } else if ((param->type_ == schema::ActivationType_HSWISH) || (param->type_ == schema::ActivationType_HSIGMOID) ||
              (param->type_ == schema::ActivationType_RELU6)) {
     ag = (*actGrad)({yt, input(0)}).front();
   } else if (param->type_ == schema::ActivationType_GELU) {
@@ -60,10 +58,9 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   return res;
 }
 std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                                 std::vector<uint32_t> outputIndex) {
-
-  auto act_param = reinterpret_cast<const  ActivationParameter *>(OpParam());
-  auto cnode = Node::CreateCNode(inputIndex,outputIndex);
+                                                             std::vector<uint32_t> outputIndex) {
+  auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
+  auto cnode = Node::CreateCNode(inputIndex, outputIndex);
   auto prim = new schema::ActivationT;
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
@@ -73,15 +70,13 @@ std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_
   return cnode;
 }
 
-
-
 namespace NN {
-  Node *ReLU6() {
+Node *ReLU6() {
   auto r = new ActM(schema::ActivationType_RELU6);
   r->set_name(Node::UniqueName("ReLU6"));
   return r;
 }
- Node *Sigmoid() {
+Node *Sigmoid() {
   auto s = new ActM(schema::ActivationType_SIGMOID);
   s->set_name(Node::UniqueName("Sigmoid"));
   return s;
@@ -91,6 +86,6 @@ Node *Relu() {
   r->set_name(r->UniqueName("Relu"));
   return r;
 }
-}
-}
-}
+}  // namespace NN
+}  // namespace lite
+}  // namespace mindspore

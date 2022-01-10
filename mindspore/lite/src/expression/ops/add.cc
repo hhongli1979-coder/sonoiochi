@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/add.h"
+#include <memory>
 #include "src/expression/ops_utils.h"
 #include "src/expression/ops.h"
 #include "nnacl/arithmetic.h"
@@ -59,23 +60,20 @@ std::vector<EXPR *> AddM::Grad(EXPR *yt) {
   return out;
 }
 
-std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                        std::vector<uint32_t> outputIndex) {
-
-  auto add_node = Node::CreateCNode(inputIndex,outputIndex);
+std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
+  auto add_node = Node::CreateCNode(inputIndex, outputIndex);
   auto prim = new schema::AddFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   add_node->primitive->value.value = prim;
   return add_node;
 }
 
-
 namespace NN {
- Node *Add() {
+Node *Add() {
   auto a = new AddM();
   return a;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

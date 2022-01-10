@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/conv.h"
+#include <memory>
 #include "src/expression/ops/depend.h"
 #include "nnacl/conv_parameter.h"
 
@@ -27,7 +28,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
     return;
   }
   SetOpParam(op_param);
-  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
+  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(OpParam());
   conv_param->input_channel_ = cfg.in_channel_;
   conv_param->output_channel_ = cfg.out_channel_;
   conv_param->kernel_h_ = cfg.kernel_size_[0];
@@ -49,7 +50,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
 }
 
 void ConvM::CreateWeight() {
-  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(opParam_.get());
+  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(OpParam());
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
                            conv_param->input_channel_};
   auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");

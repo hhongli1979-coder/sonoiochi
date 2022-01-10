@@ -103,9 +103,9 @@ class Node {
   std::vector<int> &dims() { return expr()->dims(); }
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
   // export
- void MakeEntry(ExportSession *session);
- protected:
+  void MakeEntry(ExportSession *session);
   std::shared_ptr<OpParameter> opParam_;
+ protected:
   std::vector<EXPR> expr_;
   int InferShape();
  
