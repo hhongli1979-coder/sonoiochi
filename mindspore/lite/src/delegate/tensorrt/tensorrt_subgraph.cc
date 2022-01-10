@@ -760,6 +760,7 @@ int TensorRTSubGraph::Execute() {
       return sync_ret;
     }
     runtime_->GetAllocator()->MarkMemValid(trt_out_tensor_name_[i], false);
+    PrintOutputData(outputs_[i]);
   }
   // make mem invalid, prepare for next execute
   for (size_t i = 0; i < inputs_.size(); i++) {
@@ -840,5 +841,16 @@ int TensorRTSubGraph::HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MST
   ITensorHelper trt_tensor{cache_input, Format::NHWC, true};
   cur_op->AddInnerInTensors(trt_tensor);
   return RET_OK;
+}
+void TensorRTSubGraph::PrintOutputData(const mindspore::MSTensor &ms_tensor) {
+  if (GetRankID() == 0) {
+    return;
+  }
+  const float *float_ptr = static_cast<const float *>(ms_tensor.Data().get());
+  std::string data_string(ms_tensor.Name());
+  for (int i = 0; i < ms_tensor.ElementNum(); i++) {
+    data_string = data_string + ", " + std::to_string(*(float_ptr + i));
+  }
+  MS_LOG(INFO) << data_string;
 }
 }  // namespace mindspore::lite
