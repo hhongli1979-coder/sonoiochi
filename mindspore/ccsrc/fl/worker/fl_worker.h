@@ -29,6 +29,22 @@
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/tcp_communicator.h"
 
+#define MS_WARNING_IF_NULL_W_RET_VAL(ptr, val)                     \
+  do {                                                             \
+    if ((ptr) == nullptr) {                                        \
+      MS_LOG(WARNING) << ": The pointer[" << #ptr << "] is null."; \
+      return val;                                                  \
+    }                                                              \
+  } while (0)
+
+#define MS_WARNING_IF_NULL_WO_RET_VAL(ptr)                         \
+  do {                                                             \
+    if ((ptr) == nullptr) {                                        \
+      MS_LOG(WARNING) << ": The pointer[" << #ptr << "] is null."; \
+      return;                                                      \
+    }                                                              \
+  } while (0)
+
 struct EncryptPublicKeys {
   std::string flID;
   std::vector<uint8_t> publicKey;
