@@ -1313,6 +1313,7 @@ class MatrixDiagPart(Cell):
         >>> matrix_diag_part = nn.MatrixDiagPart()
         >>> output = matrix_diag_part(x)
         >>> print(output)
+        [-1 0 0 1]
         [-1.  0.  0.  1.]
     """
 
