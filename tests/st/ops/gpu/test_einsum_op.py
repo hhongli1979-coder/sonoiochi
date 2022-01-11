@@ -67,17 +67,17 @@ def EinsumTest(nptype, loss):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_batchtospace_graph_float32():
+def test_einsum_graph_float32():
     EinsumTest(np.float32, 1e-4, 1e-4)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_batchtospace_graph_float16():
+def test_einsum_graph_float16():
     EinsumTest(np.float16, 1e-3, 1e-3)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_batchtospace_graph_float64():
+def test_einsum_graph_float64():
     EinsumTest(np.float64, 1e-5, 1e-5)
