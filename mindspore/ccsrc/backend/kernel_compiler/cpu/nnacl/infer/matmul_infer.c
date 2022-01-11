@@ -20,7 +20,7 @@
 
 #define MIN_SHAPE_SIZE 2
 
-int CheckMatmulInputShape(int *a_shape, size_t a_shape_size, int *b_shape, size_t b_shape_size, int *bias_shape,
+int CheckMatmulInputShape(int *a_shape, size_t a_shape_size, int *b_shape, size_t b_shape_size, const int *bias_shape,
                           size_t bias_shape_size, const MatMulParameter *param) {
   if (a_shape_size < MIN_SHAPE_SIZE || b_shape_size < MIN_SHAPE_SIZE) {
     return NNACL_PARAM_INVALID;
@@ -69,6 +69,7 @@ int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 
   int diff = abs((int)input0->shape_size_ - (int)input1->shape_size_);
   TensorC *in = input0->shape_size_ > input1->shape_size_ ? input1 : input0;
+  MS_CHECK_TRUE_RET(diff <= MAX_SHAPE_SIZE, NNACL_ERR);
   for (int i = 0; i < diff; ++i) {
     ShapeInsert(in->shape_, &in->shape_size_, 0, 1);
   }
