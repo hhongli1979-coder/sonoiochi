@@ -55,7 +55,7 @@ class EinsumHelper {
     }
     return static_cast<int64_t>(cur_char - 'A' + BIG_C_BEGIN);
   }
-  size_t GetShapeSize(std::Vector<size_t> &shape) {
+  size_t GetShapeSize(std::vector<size_t> &shape) {
     size = sizeof(T);
     for (auto &dim : shape) {
       size *= dim;
@@ -170,12 +170,11 @@ class EinsumHelper {
       cudaMemcpyAsync(out_shape_ptr, &out_shape[0], out_shape.size() * sizeof(size_t), cudaMemcpyHostToDevice,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
       "Mul's cudaMemcpyAsync failed!");
-    CalMul<T>(need_broadcast, out_shape.size(), lft_shape_ptr, lft_num, rht_shape_ptr, rht_num, out_shape_ptr,
-              out_num, lft_input, rht_input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalMul<T>(need_broadcast, out_shape.size(), lft_shape_ptr, lft_num, rht_shape_ptr, rht_num, out_shape_ptr, out_num,
+              lft_input, rht_input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   void Bmm(T *input_a, T *input_b, T *output, std::vector<size_t> &a_shape, std::vector<size_t> &b_shape,
            std::vector<size_t> &out_shape, void *stream_ptr) {
-
     cublasHandle_t handle = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(handle, reinterpret_cast<cudaStream_t>(stream_ptr)),
                                 "cublasSetStream failed");
@@ -202,17 +201,17 @@ class EinsumHelper {
       float alpha = 1.0f;
       float beta = 0.0f;
       CHECK_CUBLAS_RET_WITH_ERROR(
-        cublasGemmStridedBatchedEx(handle, transpose_x2_, transpose_x1_, SizeToInt(n), SizeToInt(m), SizeToInt(k), &alpha,
-                                   input_b, cu_type, ldb, stride_b, input_a, cu_type, lda, stride_a,
-                                   &beta, output, cu_type, n, stride_c, b, comp_type, algo),
+        cublasGemmStridedBatchedEx(handle, transpose_x2_, transpose_x1_, SizeToInt(n), SizeToInt(m), SizeToInt(k),
+                                   &alpha, input_b, cu_type, ldb, stride_b, input_a, cu_type, lda, stride_a, &beta,
+                                   output, cu_type, n, stride_c, b, comp_type, algo),
         "cublasGemmStridedBatchedEx failed");
     } else {
       T alpha = static_cast<T>(1.0f);
       T beta = static_cast<T>(0.0f);
       CHECK_CUBLAS_RET_WITH_ERROR(
-        cublasGemmStridedBatchedEx(handle, transpose_x2_, transpose_x1_, SizeToInt(n), SizeToInt(m), SizeToInt(k), &alpha,
-                                   input_b, cu_type, ldb, stride_b, input_a, cu_type, lda, stride_a,
-                                   &beta, output, cu_type, n, stride_c, b, comp_type, algo),
+        cublasGemmStridedBatchedEx(handle, transpose_x2_, transpose_x1_, SizeToInt(n), SizeToInt(m), SizeToInt(k),
+                                   &alpha, input_b, cu_type, ldb, stride_b, input_a, cu_type, lda, stride_a, &beta,
+                                   output, cu_type, n, stride_c, b, comp_type, algo),
         "cublasGemmStridedBatchedEx failed");
     }
     handle = nullptr;
@@ -226,8 +225,8 @@ class EinsumHelper {
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, sizeof(T) * 1), "Dot's cudaMemset failed!");
     CalDot<T>(size, input_a, input_b, output, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
-  void DotGrad(T *output, T *mid_res, T *input_b, T *input_a, std::vector<size_t> &out_shape, std::vector<size_t> &a_shape,
-               std::vector<size_t> &b_shape, void *stream_ptr) {
+  void DotGrad(T *output, T *mid_res, T *input_b, T *input_a, std::vector<size_t> &out_shape,
+               std::vector<size_t> &a_shape, std::vector<size_t> &b_shape, void *stream_ptr) {
     size_t size = 1;
     for (size_t idx = 0; idx < a_shape.size(); ++idx) {
       size *= a_shape[idx];
@@ -381,7 +380,7 @@ class EinsumHelper {
         outputC.emplace_back(SizeToInt(dim));
       }
     }
-    T * workspace_addr = reinterpret_cast<T *>(workspace_ptr_[shape_ptr_idx_start_ - 1]);
+    T *workspace_addr = reinterpret_cast<T *>(workspace_ptr_[shape_ptr_idx_start_ - 1]);
     // add check for float64
     cudnnDataType_t comp_type = (data_type == CUDNN_DATA_DOUBLE) ? CUDNN_DATA_DOUBLE : CUDNN_DATA_FLOAT;
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
@@ -403,16 +402,16 @@ class EinsumHelper {
         copy_size *= 2;
       }
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-        cudnnReduceTensor(cudnn_handle, reduce_tensor_descriptor, nullptr, 0, workspace_addr, copy_size,
-                          &alphaf, inputA_descriptor, input_ptr, &betaf, outputC_descriptor, output_ptr),
+        cudnnReduceTensor(cudnn_handle, reduce_tensor_descriptor, nullptr, 0, workspace_addr, copy_size, &alphaf,
+                          inputA_descriptor, input_ptr, &betaf, outputC_descriptor, output_ptr),
         "cudnnReduceTensor failed.");
     }
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyReduceTensorDescriptor(reduce_tensor_descriptor),
-                               "cudnnDestroyReduceTensorDescriptor failed.");
+                                        "cudnnDestroyReduceTensorDescriptor failed.");
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(inputA_descriptor),
-                               "cudnnDestroyTensorDescriptor failed.");
+                                        "cudnnDestroyTensorDescriptor failed.");
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(outputC_descriptor),
-                               "cudnnDestroyTensorDescriptor failed.");
+                                        "cudnnDestroyTensorDescriptor failed.");
   }
   void ReduceSumCudaGrad(T *dout, T *d_input, std::vector<size_t> &dinp_shape, std::vector<size_t> &operate_info,
                          void *stream_ptr) {
@@ -447,10 +446,10 @@ class EinsumHelper {
             reinterpret_cast<cudaStream_t>(stream_ptr));
   }
 
-  void MulGrad(T *dout, T *mid_res, T *drht, T *dlft, std::vector<size_t> &dlft_shape,
-               std::vector<size_t> &drht_shape, std::vector<size_t> &dout_shape, void *stream_ptr) {
+  void MulGrad(T *dout, T *mid_res, T *drht, T *dlft, std::vector<size_t> &dlft_shape, std::vector<size_t> &drht_shape,
+               std::vector<size_t> &dout_shape, void *stream_ptr) {
     if (dlft_shape.size() != drht_shape.size() || dlft_shape.size() != dout_shape.size()) {
-      MS_LOG(ERROR) << "MulGrad Wrong, shape.size() is not same" ;
+      MS_LOG(ERROR) << "MulGrad Wrong, shape.size() is not same";
       return;
     }
     bool broadcast_flag = false;
@@ -539,7 +538,7 @@ class EinsumHelper {
     for (size_t idx = 0; idx < left_equation.length(); ++idx) {
       auto label = left_equation[idx];
       if (isalpha(label)) {
-        left_elements_[cur_element].emplace_back(static_cast<size_t>(char_to_index(label))); 
+        left_elements_[cur_element].emplace_back(static_cast<size_t>(char_to_index(label)));
         element_count_[char_to_index(label)] += 1;
       } else if (label == '.') {
         if (found_ell) {
@@ -869,7 +868,8 @@ class EinsumHelper {
     }
     return ret_flag;
   }
-  void StatSingleOp (std::vector<std::vector<OpStruct>> &single_op, std::vector<size_t> &dim_last_op) {
+  void StatSingleOp(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
+                    std::vector<size_t> &dim_last_op) {
     single_op = std::vector<std::vector<OpStruct>>(input_shapes.size());
     std::vector<size_t> op_info;
     for (size_t idx = 0; idx < input_shapes.size(); ++idx) {
@@ -940,12 +940,11 @@ class EinsumHelper {
         --dim;
       }
     }
-
   }
   void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
                       std::vector<OpStruct> &res_op) {
     std::vector<size_t> dim_last_op(perm_idx_);
-    StatSingleOp (single_op, dim_last_op);
+    StatSingleOp(input_shapes, single_op, dim_last_op);
     res_op = std::vector<OpStruct>();
     auto res_inp_shape = sig_inp_shape;
     for (size_t idx = 1; idx < input_shapes.size(); ++idx) {
@@ -981,6 +980,7 @@ class EinsumHelper {
       }
     }
   }
+
  private:
   size_t ell_idx_ = 0;
   size_t ell_dim_ = 0;
