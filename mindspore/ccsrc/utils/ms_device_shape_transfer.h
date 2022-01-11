@@ -264,6 +264,7 @@ class ShapeRangeTransfer {
  private:
   static RangePair NHWCRange(const RangePair &ori_range, const TypeId &);
   static RangePair HWCNRange(const RangePair &ori_range, const TypeId &);
+  static RangePair DefaultRange(const RangePair &ori_range, const TypeId &);
   static RangePair NC1HWC04Range(const RangePair &ori_range, const TypeId &);
   static RangePair FRAC_ZC04Range(const RangePair &ori_range, const TypeId &);
   static RangePair FRAC_ZN_LSTMRange(const RangePair &ori_range, const TypeId &);
@@ -273,6 +274,8 @@ class ShapeRangeTransfer {
   static RangePair NDC1HWC0Range(const RangePair &ori_range, const TypeId &type);
   static RangePair C1HWNCOC0Range(const RangePair &ori_range, const TypeId &type);
   static RangePair FRAC_Z_3DRange(const RangePair &ori_range, const TypeId &type);
+  static RangePair ND_RNN_BIASRange(const RangePair &ori_range, const TypeId &type);
+  static RangePair FRACTAL_ZN_RNNRange(const RangePair &ori_range, const TypeId &type);
 };
 
 /**

@@ -30,6 +30,7 @@ const int64_t kCube32 = 32;
 const int64_t kCube64 = 64;
 const int64_t kCubeSize_C04 = 4;
 const int64_t kNiSize = 16;
+const int64_t kNum16 = 16;
 constexpr int kDims2 = 2;
 constexpr int64_t k4 = 4;
 static const std::set<TypeId> C0_64 = {kNumberTypeInt4};
@@ -1748,7 +1749,6 @@ bool FormatTransfer::FRAC_Z_TO_NCHW_WITH_GROUPS(const FormatArgs &args, void *re
 
 // ########################  RANGE TRANS ########################
 RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type) {
-  const std::set<std::string> no_need_change = {kOpFormat_ND, kOpFormat_DEFAULT, kOpFormat_NCHW, kOpFormat_NCDHW};
   using RangeTransfer = std::function<RangePair(const RangePair &, const TypeId &)>;
   const std::map<std::string, RangeTransfer> format_range_map = {{kOpFormat_NHWC, NHWCRange},
                                                                  {kOpFormat_HWCN, HWCNRange},
@@ -1759,15 +1759,22 @@ RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std
                                                                  {kOpFormat_NC1HWC0_C04, NC1HWC04Range},
                                                                  {kOpFormat_FRACTAL_Z_3D, FRAC_Z_3DRange},
                                                                  {kOpFormat_FRACTAL_Z_C04, FRAC_ZC04Range}};
-  if (no_need_change.find(format) != no_need_change.end()) {
-    return ori_range;
-  }
-  // kOpFormat_FRACTAL_ZN_LSTM, kOpFormat_FRAC_NZ no need pad range
-  if (format == kOpFormat_FRACTAL_ZN_LSTM) {
-    return FRAC_ZN_LSTMRange(ori_range, type);
-  }
-  if (format == kOpFormat_FRAC_NZ) {
-    return FRAC_NZRange(ori_range, type);
+
+  const std::map<std::string, RangeTransfer> no_need_pad = {{kOpFormat_ND, DefaultRange},
+                                                            {kOpFormat_NCHW, DefaultRange},
+                                                            {kOpFormat_NCDHW, DefaultRange},
+                                                            {kOpFormat_DEFAULT, DefaultRange},
+                                                            {kOpFormat_FRAC_NZ, FRAC_NZRange},
+                                                            {kOpFormat_ND_RNN_BIAS, ND_RNN_BIASRange},
+                                                            {kOpFormat_FRACTAL_ZN_LSTM, FRAC_ZN_LSTMRange},
+                                                            {kOpFormat_FRACTAL_ZN_RNN, FRACTAL_ZN_RNNRange}};
+  // no need pad range:
+  // kOpFormat_FRACTAL_ZN_LSTM, kOpFormat_FRAC_NZ, kOpFormat_ND_RNN_BIAS, kOpFormat_FRACTAL_ZN_RNN
+  // using default range:
+  // kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NCDHW, kOpFormat_DEFAULT
+  auto iter = no_need_pad.find(format);
+  if (iter != no_need_pad.end()) {
+    return iter->second(ori_range, type);
   }
   auto temp_range = ori_range;
   if (ori_range.size() < kNchwDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
@@ -1778,13 +1785,15 @@ RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std
     MS_LOG(DEBUG) << "A special format:" << format << " with a range size less than 5, so padding the range firstly";
     temp_range = PaddingRangeTo5D(ori_range);
   }
-  auto iter = format_range_map.find(format);
+  iter = format_range_map.find(format);
   if (iter == format_range_map.end()) {
-    MS_LOG(WARNING) << "Can not find a supported format: " << format << ", using default range";
+    MS_LOG(INFO) << "No valid range trans func for: " << format << ", using default range";
     return ori_range;
   }
   return iter->second(temp_range, type);
 }
+
+RangePair ShapeRangeTransfer::DefaultRange(const RangePair &ori_range, const TypeId &) { return ori_range; }
 
 RangePair ShapeRangeTransfer::NHWCRange(const RangePair &ori_range, const TypeId &) {
   RangePair dst_range;
@@ -1850,12 +1859,48 @@ RangePair ShapeRangeTransfer::FRAC_ZRange(const RangePair &ori_range, const Type
   return dst_range;
 }
 
+RangePair ShapeRangeTransfer::ND_RNN_BIASRange(const RangePair &ori_range, const TypeId &type) {
+  auto ori_size = ori_range.size();
+  if (ori_size < kDim1) {
+    MS_LOG(INFO) << "Format ND_RNN_BIA can not support range size: " << ori_size << ", using default range";
+    return ori_range;
+  }
+  const int64_t one = 1;
+  RangePair dst_range = ori_range;
+  auto cube = GetCubeSizeByType(type);
+  const std::pair<int64_t, int64_t> n = ori_range[ori_size - kDim1];
+  dst_range[ori_size - kDim1] = {n.first * DivCeil(one, cube), n.second * DivCeil(one, cube)};
+  return dst_range;
+}
+
+RangePair ShapeRangeTransfer::FRACTAL_ZN_RNNRange(const RangePair &ori_range, const TypeId &type) {
+  auto ori_size = ori_range.size();
+  if (ori_size < kDims2) {
+    MS_LOG(INFO) << "Format FRACTAL_ZN_RNN can not support range size: " << ori_size << ", using default range";
+    return ori_range;
+  }
+  RangePair dst_range = ori_range;
+  auto cube = GetCubeSizeByType(type);
+  const int64_t one = 1;
+  const std::pair<int64_t, int64_t> k = ori_range[ori_size - kDim2];
+  const std::pair<int64_t, int64_t> n = ori_range[ori_size - kDim1];
+  const std::pair<int64_t, int64_t> n_range = {n.first, n.second};
+  const int64_t min_first = std::min(DivCeil(k.first, kNum16), DivCeil(one, kNum16) + DivCeil(one, kNum16));
+  const int64_t max_first = std::max(DivCeil(k.second, kNum16), DivCeil(one, kNum16) + DivCeil(one, kNum16));
+  dst_range[ori_size - kDim1] = {n_range.first * DivCeil(one, cube), n_range.second * DivCeil(one, cube)};
+  dst_range[ori_size - kDim2] = {min_first, max_first};
+  dst_range.push_back({kNum16, kNum16});
+  dst_range.push_back({cube, cube});
+  return dst_range;
+}
+
 RangePair ShapeRangeTransfer::FRAC_NZRange(const RangePair &ori_range, const TypeId &type) {
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   auto ori_size = ori_range.size();
   if (ori_size < kDims2) {
-    MS_LOG(EXCEPTION) << "Format FracNZ can not support range size: " << ori_size;
+    MS_LOG(INFO) << "Format FracNZ can not support range size: " << ori_size << ", using default range";
+    return ori_range;
   } else {
     (void)std::copy(ori_range.begin(), ori_range.end() - kDims2, std::back_inserter(dst_range));
   }
