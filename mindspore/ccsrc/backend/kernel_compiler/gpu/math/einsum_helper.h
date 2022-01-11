@@ -55,6 +55,13 @@ class EinsumHelper {
     }
     return static_cast<int64_t>(cur_char - 'A' + BIG_C_BEGIN);
   }
+  size_t GetShapeSize(std::Vector<size_t> &shape) {
+    size = sizeof(T);
+    for (auto &dim : shape) {
+      size *= dim;
+    }
+    return size;
+  }
   void Init(std::vector<void *> workspace_list, TypeId &cur_type) {
     for (auto ptr : workspace_list) {
       workspace_ptr_.emplace_back(ptr);
@@ -862,9 +869,7 @@ class EinsumHelper {
     }
     return ret_flag;
   }
-
-  void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
-                      std::vector<OpStruct> &res_op) {
+  void StatSingleOp (std::vector<std::vector<OpStruct>> &single_op, std::vector<size_t> &dim_last_op) {
     single_op = std::vector<std::vector<OpStruct>>(input_shapes.size());
     std::vector<size_t> op_info;
     for (size_t idx = 0; idx < input_shapes.size(); ++idx) {
@@ -907,21 +912,15 @@ class EinsumHelper {
     }
 
     // dim_last_op
-
-    std::vector<size_t> dim_last_op(perm_idx_);
-    bool has_zero_dim_flag = false;
     for (size_t dim = 0; dim < perm_idx_; ++dim) {
       auto shape_a = std::get<3>(single_op[0].back());
-      auto broadcast_size = shape_a[dim];
       for (size_t idx = 1; idx < input_shapes.size(); ++idx) {
         auto shape_b = std::get<3>(single_op[idx].back());
         auto dim_val = shape_b[dim];
         if (dim_val != 1) {
-          broadcast_size = dim_val;
           dim_last_op[dim] = idx;
         }
       }
-      has_zero_dim_flag |= (broadcast_size == 0);
     }
 
     //
@@ -941,10 +940,16 @@ class EinsumHelper {
         --dim;
       }
     }
+
+  }
+  void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
+                      std::vector<OpStruct> &res_op) {
+    std::vector<size_t> dim_last_op(perm_idx_);
+    StatSingleOp (single_op, dim_last_op);
     res_op = std::vector<OpStruct>();
     auto res_inp_shape = sig_inp_shape;
     for (size_t idx = 1; idx < input_shapes.size(); ++idx) {
-      dim = out_size_;
+      size_t dim = out_size_;
       auto sig_inp_shape = std::get<3>(single_op[idx].back());
       std::vector<size_t> sum_dims;
       for (size_t j = dim; j < perm_idx_; ++j, ++dim) {

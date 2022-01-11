@@ -103,50 +103,46 @@ class EinsumGradGpuKernel : public GpuKernel {
   // outputs: 0 dinput0; 1dinput1; ... k, dinputk
  protected:
   void InitSizeLists() override {
-    size_t work_size = 0;
-    size_t size = sizeof(T);
+    InitInpOutSizeLists();
+    InitWorkSizeLists();
+  }
+  void InitInpOutSizeLists() {
+    size_t size = 0;
     size_t shape_size = 0;
-    for (auto &shape : input_shapes_) {
-      size = sizeof(T);
-      for (auto &dim : shape) {
-        size *= dim;
-      }
-      work_size = work_size > size ? work_size : size;
-      shape_size = shape.size() > shape_size ? shape.size() : shape_size;
-      input_size_list_.emplace_back(size);
-      output_size_list_.emplace_back(size);
-    }
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
     size_t mul_wrok_size = 0;
     for (auto &op_vec : single_op_) {
+      auto &inp_shape = std::get<1>(op_vec[0]);
+      size = func_helper_.GetShapeSize(inp_shape);
+      work_size_ = work_size_ > size ? work_size_ : size;
+      shape_size = inp_shape.size() > shape_size ? shape.size() : shape_size;
+      input_size_list_.emplace_back(size);
+      output_size_list_.emplace_back(size);
+
       for (auto &cur_op : op_vec) {
         auto name = std::get<0>(cur_op);
         auto shape = std::get<1>(cur_op);
-        size = sizeof(T);
-        for (auto &dim : shape) {
-          size *= dim;
-        }
+        size = func_helper_.GetShapeSize(shape);
         if (name == "ReduceSum") {
           reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
         }
       }
     }
-
-    size = sizeof(T);
-    for (auto &val : out_shape_) {
-      size *= val;
-    }
+    size = func_helper_.GetShapeSize(out_shape_);
     input_size_list_.emplace_back(size);
-
+  }
+  void InitWorkSizeLists() {
+    size_t size = 0;
+    size_t shape_size = 0;
+    size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
+    size_t reduce_sum_wrok_size = 0;
+    size_t mul_wrok_size = 0;
     for (auto &op : res_op_) {
       auto name = std::get<0>(op);
       auto out_shape = std::get<3>(op);
-      size = sizeof(T);
-      for (auto &dim : out_shape) {
-        size *= dim;
-      }
+      size = func_helper_.GetShapeSize(out_shape);
       if (name == "Mul") {
         mul_wrok_size = mul_wrok_size > size ? mul_wrok_size : size;
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
@@ -160,12 +156,12 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
       if (single_op_func_.count(name) == 0) {
         shape_size = out_shape.size() > shape_size ? out_shape.size() : shape_size;
-        work_size = work_size > size ? work_size : size;
+        work_size_ = work_size_ > size ? work_size_ : size;
         workspace_size_list_.emplace_back(size);
       }
     }
-    workspace_size_list_.emplace_back(work_size);
-    workspace_size_list_.emplace_back(work_size);
+    workspace_size_list_.emplace_back(work_size_);
+    workspace_size_list_.emplace_back(work_size_);
     if (mul_wrok_size > 0) {
       workspace_size_list_.emplace_back(mul_wrok_size);
     }
@@ -178,91 +174,18 @@ class EinsumGradGpuKernel : public GpuKernel {
   }
   void LaunchForward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-    //正向
-    size_t work_idx = inputs.size() - 2;
-    T *work0 = GetDeviceAddress<T>(workspace, work_idx);
-    T *src_ptr = work0;
-    for (size_t idx_op = 0; idx_op < single_op_.size(); ++idx_op) {
-      T *inp_ptr = GetDeviceAddress<T>(inputs, idx_op);
-      T *out_ptr = GetDeviceAddress<T>(outputs, idx_op);
-      T *dst_ptr = out_ptr;
-      auto name = std::get<0>(single_op_[idx_op][0]);
-      auto inp_shape = std::get<1>(single_op_[idx_op][0]);
-      auto op_param = std::get<2>(single_op_[idx_op][0]);
-      func_helper_.SingleElementProcess(name, inp_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-      src_ptr = dst_ptr;
-      dst_ptr = work0;
-      for (size_t idx = 1; idx < single_op_[idx_op].size(); ++idx) {
-        name = std::get<0>(single_op_[idx_op][idx]);
-        inp_shape = std::get<1>(single_op_[idx_op][idx]);
-        op_param = std::get<2>(single_op_[idx_op][idx]);
-        func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-        T *temp = src_ptr;
-        src_ptr = dst_ptr;
-        dst_ptr = temp;
-      }
-      if (src_ptr != out_ptr) {
-        auto back_shape = std::get<3>(single_op_[idx_op].back());
-        size_t size = sizeof(T);
-        for (auto &v : back_shape) {
-          size *= v;
-        }
-        CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-          cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-          "Transpose's cudaMemcpyAsync failed!");
-      }
-    }
-    // 第一个
-    T *single_fir_ptr = GetDeviceAddress<T>(outputs, 0);
-    T *middle_res_ptr = GetDeviceAddress<T>(workspace, 0);
-    src_ptr = single_fir_ptr;
-    T *dst_ptr = middle_res_ptr;
-    size_t idx_op = 0;
-    size_t two_op_cnt = 0;
-    while (idx_op < res_op_.size()) {
-      auto name = std::get<0>(res_op_[idx_op]);
-      auto shape_a = std::get<1>(res_op_[idx_op]);
-      auto shape_b = std::get<2>(res_op_[idx_op]);
-      auto shape_c = std::get<3>(res_op_[idx_op]);
-      T *src_ptr_2 = GetDeviceAddress<T>(outputs, two_op_cnt + 1);
-      func_helper_.TwoElementProcess(name, src_ptr, src_ptr_2, dst_ptr, shape_a, shape_b, shape_c, stream_ptr);
-      ++idx_op;
-      ++two_op_cnt;
-      src_ptr = dst_ptr;
-      dst_ptr = work0;
-      if (idx_op < res_op_.size()) {
-        name = std::get<0>(res_op_[idx_op]);
-        while (idx_op < res_op_.size() && single_op_func_.count(name) != 0) {
-          auto shape_a = std::get<1>(res_op_[idx_op]);
-          auto shape_b = std::get<2>(res_op_[idx_op]);
-          func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, shape_a, shape_b, stream_ptr);
-          T *temp = src_ptr;
-          src_ptr = dst_ptr;
-          dst_ptr = temp;
-          ++idx_op;
-          if (idx_op < res_op_.size()) {
-            name = std::get<0>(res_op_[idx_op]);
-          }
-        }
-      }
-      if (src_ptr != middle_res_ptr) {
-        shape_c = std::get<3>(res_op_[idx_op - 1]);
-        size_t size = sizeof(T);
-        for (auto &v : shape_c) {
-          size *= v;
-        }
-        CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(middle_res_ptr, src_ptr, size, cudaMemcpyDeviceToDevice,
-                                                          reinterpret_cast<cudaStream_t>(stream_ptr)),
-                                          "Transpose's cudaMemcpyAsync failed!");
-      }
-      middle_res_ptr = GetDeviceAddress<T>(workspace, two_op_cnt);
-      dst_ptr = middle_res_ptr;
-    }
+    SingleOpForward(inputs, workspace, outputs, stream_ptr);
+    ResOpForward(inputs, workspace, outputs, stream_ptr);
   }
   // inputs: 0, data0; 1, data1;...k,datak; k+1, dout
   // workspace: 0, mid_res0; 1,mid_res1; ... k-1,mid_resk-1; k,work0; k + 1,work1; k+2, shape0;k+3; shape1,k+4; shape2,
   // outputs: 0 dinput0; 1dinput1; ... k, dinputk
   void LaunchBackward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+    ResOpBackward(inputs, workspace, outputs, stream_ptr);
+    SingleOpBackward(inputs, workspace, outputs, stream_ptr);
+  }
+  void ResOpBackward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
     size_t max_x_idx = inputs.size() - 2;
     T *dout = GetDeviceAddress<T>(inputs, max_x_idx + 1);
@@ -339,6 +262,11 @@ class EinsumGradGpuKernel : public GpuKernel {
       --idx_op;
       --two_op_cnt;
     }
+  }
+  void SingleOpBackward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+    size_t max_x_idx = inputs.size() - 2;
+    T *work0 = GetDeviceAddress<T>(workspace, max_x_idx);
     for (int idx_op = single_op_.size() - 1; idx_op >= 0; --idx_op) {
       T *out_ptr = GetDeviceAddress<T>(outputs, idx_op);
       T *src_ptr = out_ptr;
@@ -365,13 +293,98 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
     }
   }
-
+  void SingleOpForward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+    //正向
+    size_t work_idx = inputs.size() - 2;
+    T *work0 = GetDeviceAddress<T>(workspace, work_idx);
+    T *src_ptr = work0;
+    for (size_t idx_op = 0; idx_op < single_op_.size(); ++idx_op) {
+      T *inp_ptr = GetDeviceAddress<T>(inputs, idx_op);
+      T *out_ptr = GetDeviceAddress<T>(outputs, idx_op);
+      T *dst_ptr = out_ptr;
+      auto name = std::get<0>(single_op_[idx_op][0]);
+      auto inp_shape = std::get<1>(single_op_[idx_op][0]);
+      auto op_param = std::get<2>(single_op_[idx_op][0]);
+      func_helper_.SingleElementProcess(name, inp_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
+      src_ptr = dst_ptr;
+      dst_ptr = work0;
+      for (size_t idx = 1; idx < single_op_[idx_op].size(); ++idx) {
+        name = std::get<0>(single_op_[idx_op][idx]);
+        inp_shape = std::get<1>(single_op_[idx_op][idx]);
+        op_param = std::get<2>(single_op_[idx_op][idx]);
+        func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
+        T *temp = src_ptr;
+        src_ptr = dst_ptr;
+        dst_ptr = temp;
+      }
+      if (src_ptr != out_ptr) {
+        auto back_shape = std::get<3>(single_op_[idx_op].back());
+        size_t size = sizeof(T);
+        for (auto &v : back_shape) {
+          size *= v;
+        }
+        CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+          cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
+          "Transpose's cudaMemcpyAsync failed!");
+      }
+    }
+  }
+  void ResOpForward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+    T *single_fir_ptr = GetDeviceAddress<T>(outputs, 0);
+    T *middle_res_ptr = GetDeviceAddress<T>(workspace, 0);
+    T *src_ptr = single_fir_ptr;
+    T *dst_ptr = middle_res_ptr;
+    size_t idx_op = 0;
+    size_t two_op_cnt = 0;
+    while (idx_op < res_op_.size()) {
+      auto name = std::get<0>(res_op_[idx_op]);
+      auto shape_a = std::get<1>(res_op_[idx_op]);
+      auto shape_b = std::get<2>(res_op_[idx_op]);
+      auto shape_c = std::get<3>(res_op_[idx_op]);
+      T *src_ptr_2 = GetDeviceAddress<T>(outputs, two_op_cnt + 1);
+      func_helper_.TwoElementProcess(name, src_ptr, src_ptr_2, dst_ptr, shape_a, shape_b, shape_c, stream_ptr);
+      ++idx_op;
+      ++two_op_cnt;
+      src_ptr = dst_ptr;
+      dst_ptr = work0;
+      if (idx_op < res_op_.size()) {
+        name = std::get<0>(res_op_[idx_op]);
+        while (idx_op < res_op_.size() && single_op_func_.count(name) != 0) {
+          auto shape_a = std::get<1>(res_op_[idx_op]);
+          auto shape_b = std::get<2>(res_op_[idx_op]);
+          func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, shape_a, shape_b, stream_ptr);
+          T *temp = src_ptr;
+          src_ptr = dst_ptr;
+          dst_ptr = temp;
+          ++idx_op;
+          if (idx_op < res_op_.size()) {
+            name = std::get<0>(res_op_[idx_op]);
+          }
+        }
+      }
+      if (src_ptr != middle_res_ptr) {
+        shape_c = std::get<3>(res_op_[idx_op - 1]);
+        size_t size = sizeof(T);
+        for (auto &v : shape_c) {
+          size *= v;
+        }
+        CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(middle_res_ptr, src_ptr, size, cudaMemcpyDeviceToDevice,
+                                                          reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                          "Transpose's cudaMemcpyAsync failed!");
+      }
+      middle_res_ptr = GetDeviceAddress<T>(workspace, two_op_cnt);
+      dst_ptr = middle_res_ptr;
+    }
+  }
  private:
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   EinsumHelper<T> func_helper_;
   TypeId type_id_;
+  size_t work_size_;
   std::vector<std::vector<size_t>> input_shapes_;
   std::vector<size_t> out_shape_;
   std::vector<std::vector<OpStruct>> single_op_;

@@ -39,6 +39,25 @@ class EinsumGpuKernel : public GpuKernel {
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   // workspace[2] : res; workspace[1]:src workspace[2]: dst
+  void RunSingleOpProcess(const OpStruct &op_info, T *src_ptr, T *dst_ptr, void *stream_ptr) {
+    auto name = std::get<0>(op_info);
+    auto inp_shape = std::get<1>(op_info);
+    auto op_param = std::get<2>(op_info);
+    func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
+  }
+  void RunSingleOpVecProcess(T *input_ptr, std::vector<OpStruct> &op_info_vec, void *stream_ptr, T *&src_ptr,
+                             T *&dst_ptr) {
+    RunSingleOpProcess(op_info_vec[0], input_ptr, dst_ptr, stream_ptr);
+    T *temp = src_ptr;
+    src_ptr = dst_ptr;
+    dst_ptr = temp;
+    for (size_t idx = 1; idx < op_info_vec.size(); ++idx) {
+      RunSingleOpProcess(op_info_vec[idx], src_ptr, dst_ptr, stream_ptr);
+      temp = src_ptr;
+      src_ptr = dst_ptr;
+      dst_ptr = temp;
+    }
+  }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     T *src_ptr = GetDeviceAddress<T>(workspace, 0);
@@ -49,53 +68,20 @@ class EinsumGpuKernel : public GpuKernel {
       workspace_ptr_list[idx] = GetDeviceAddress<void>(workspace, idx);
     }
     func_helper_.Init(workspace_ptr_list, type_id_);
-    size_t size = 0;
+
     T *input_ptr = GetDeviceAddress<T>(inputs, 0);
-    auto name = std::get<0>(single_op_[0][0]);
-    auto inp_shape = std::get<1>(single_op_[0][0]);
-    auto op_param = std::get<2>(single_op_[0][0]);
-    func_helper_.SingleElementProcess(name, input_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-    T *temp = src_ptr;
-    src_ptr = dst_ptr;
-    dst_ptr = temp;
-    for (size_t idx = 1; idx < single_op_[0].size(); ++idx) {
-      name = std::get<0>(single_op_[0][idx]);
-      inp_shape = std::get<1>(single_op_[0][idx]);
-      op_param = std::get<2>(single_op_[0][idx]);
-      func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-      temp = src_ptr;
-      src_ptr = dst_ptr;
-      dst_ptr = temp;
-    }
+    RunSingleOpVecProcess(input_ptr, single_op_[0], stream_ptr, src_ptr, dst_ptr);
     auto back_shape = std::get<3>(single_op_[0].back());
-    size = sizeof(T);
-    for (auto &v : back_shape) {
-      size *= v;
-    }
+    size_t size = func_helper_.GetShapeSize(back_shape);
     CHECK_CUDA_RET_WITH_EXCEPT(
       kernel_node_,
       cudaMemcpyAsync(res_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpyAsync input_shape failed");
+
     size_t count = 0;
     for (size_t idx = 1; idx < single_op_.size(); ++idx) {
       input_ptr = GetDeviceAddress<T>(inputs, idx);
-      name = std::get<0>(single_op_[idx][0]);
-      inp_shape = std::get<1>(single_op_[idx][0]);
-      op_param = std::get<2>(single_op_[idx][0]);
-      func_helper_.SingleElementProcess(name, input_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-      temp = src_ptr;
-      src_ptr = dst_ptr;
-      dst_ptr = temp;
-      for (size_t idx_op = 1; idx_op < single_op_[idx].size(); ++idx_op) {
-        name = std::get<0>(single_op_[idx][idx_op]);
-        inp_shape = std::get<1>(single_op_[idx][idx_op]);
-        op_param = std::get<2>(single_op_[idx][idx_op]);
-        func_helper_.SingleElementProcess(name, src_ptr, dst_ptr, inp_shape, op_param, stream_ptr);
-        temp = src_ptr;
-        src_ptr = dst_ptr;
-        dst_ptr = temp;
-      }
-
+      RunSingleOpVecProcess(input_ptr, single_op_[idx], stream_ptr, src_ptr, dst_ptr);
       name = std::get<0>(res_op_[count]);
       auto shape_a = std::get<1>(res_op_[count]);
       auto shape_b = std::get<2>(res_op_[count]);
@@ -109,7 +95,6 @@ class EinsumGpuKernel : public GpuKernel {
       if (count >= res_op_.size()) {
         break;
       }
-
       name = std::get<0>(res_op_[count]);
       while (single_op_func_.count(name) != 0) {
         shape_a = std::get<1>(res_op_[count]);
@@ -125,7 +110,6 @@ class EinsumGpuKernel : public GpuKernel {
         name = std::get<0>(res_op_[count]);
       }
     }
-
     T *out_ptr = GetDeviceAddress<T>(outputs, 0);
     size = output_size_list_[0];
     CHECK_CUDA_RET_WITH_EXCEPT(
@@ -175,28 +159,19 @@ class EinsumGpuKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     size_t work_size = 0;
-    size_t size = sizeof(T);
     size_t shape_size = 0;
-    for (auto &shape : input_shapes_) {
-      size = sizeof(T);
-      for (auto &dim : shape) {
-        size *= dim;
-      }
-      work_size = work_size > size ? work_size : size;
-      shape_size = shape.size() > shape_size ? shape.size() : shape_size;
-      input_size_list_.emplace_back(size);
-    }
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
     for (auto &op_vec : single_op_) {
+      auto &inp_shape = std::get<1>(op_vec[0]);
+      size_t size = func_helper_.GetShapeSize(inp_shape);
+      work_size = work_size > size ? work_size : size;
+      shape_size = inp_shape.size() > shape_size ? shape.size() : shape_size;
       for (auto &cur_op : op_vec) {
         auto name = std::get<0>(cur_op);
         auto shape = std::get<1>(cur_op);
-        size = sizeof(T);
-        for (auto &dim : shape) {
-          size *= dim;
-        }
+        size = func_helper_.GetShapeSize(shape);
         if (name == "ReduceSum") {
           reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
         }
@@ -207,10 +182,7 @@ class EinsumGpuKernel : public GpuKernel {
     for (auto &op_info : res_op_) {
       auto name = std::get<0>(op_info);
       auto shape = std::get<3>(op_info);
-      size = sizeof(T);
-      for (auto &dim : shape) {
-        size *= dim;
-      }
+      size = func_helper_.GetShapeSize(shape);
       if (name == "ReduceSum") {
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       }
@@ -226,10 +198,7 @@ class EinsumGpuKernel : public GpuKernel {
     workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
     workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
     workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
-    size_t output_size = sizeof(T);
-    for (size_t idx = 0; idx < out_shape_.size(); ++idx) {
-      output_size *= out_shape_[idx];
-    }
+    size_t output_size = func_helper_.GetShapeSize(out_shape_);
     output_size_list_.push_back(output_size);
   }
 
@@ -248,4 +217,3 @@ class EinsumGpuKernel : public GpuKernel {
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_EINSUM_KERNEL_H_
-
