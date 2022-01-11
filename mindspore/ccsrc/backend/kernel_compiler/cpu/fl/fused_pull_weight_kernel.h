@@ -42,17 +42,19 @@ class FusedPullWeightKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(DEBUG) << "Launch FusedPullWeightKernel.";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number is " << inputs.size() << ", but FusedPullWeightKernel needs "
-                        << weight_full_names_.size() << " weights as inputs.";
+      MS_LOG(WARNING) << "Input number is " << inputs.size() << ", but FusedPullWeightKernel needs "
+                      << weight_full_names_.size() << " weights as inputs.";
+      return false;
     }
 
     std::shared_ptr<fl::FBBuilder> fbb = std::make_shared<fl::FBBuilder>();
-    MS_EXCEPTION_IF_NULL(fbb);
+    MS_WARNING_IF_NULL_W_RET_VAL(fbb, false);
 
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iteration should not be 0";
+      MS_LOG(WARNING) << "step number per iteration should not be 0";
+      return false;
     }
     MS_LOG(INFO) << "Try to pull weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;
@@ -65,7 +67,8 @@ class FusedPullWeightKernel : public CPUKernel {
     fl_iteration_++;
     MS_LOG(INFO) << "Launching pulling weight for federated learning iteration " << fl_iteration_;
     if (!BuildPullWeightReq(fbb)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPullWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPullWeight failed.";
+      return false;
     }
 
     std::shared_ptr<std::vector<unsigned char>> pull_weight_rsp_msg = nullptr;
@@ -83,10 +86,10 @@ class FusedPullWeightKernel : public CPUKernel {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
         continue;
       }
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp_msg);
+      MS_WARNING_IF_NULL_W_RET_VAL(pull_weight_rsp_msg, false);
 
       pull_weight_rsp = flatbuffers::GetRoot<schema::ResponsePullWeight>(pull_weight_rsp_msg->data());
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp);
+      MS_WARNING_IF_NULL_W_RET_VAL(pull_weight_rsp, false);
       retcode = pull_weight_rsp->retcode();
       if (retcode == schema::ResponseCode_SucNotReady) {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
@@ -96,7 +99,8 @@ class FusedPullWeightKernel : public CPUKernel {
         // Recreate fbb to avoid memory leak of FlatBuffers.
         fbb = std::make_shared<fl::FBBuilder>();
         if (!BuildPullWeightReq(fbb)) {
-          MS_LOG(EXCEPTION) << "Building request for FusedPullWeight failed.";
+          MS_LOG(WARNING) << "Building request for FusedPullWeight failed.";
+          return false;
         }
         continue;
       } else if (retcode != schema::ResponseCode_SUCCEED) {
@@ -108,15 +112,21 @@ class FusedPullWeightKernel : public CPUKernel {
     }
 
     auto feature_map = ParseFeatureMap(pull_weight_rsp);
+    if (feature_map.empty()) {
+      MS_LOG(WARNING) << "Feature map is empty.";
+      return false;
+    }
     for (size_t i = 0; i < weight_full_names_.size(); i++) {
       const std::string &weight_name = weight_full_names_[i];
       if (feature_map.count(weight_name) == 0) {
-        MS_LOG(EXCEPTION) << "The weights for " << weight_name << " is not pulled from server.";
+        MS_LOG(WARNING) << "The weights for " << weight_name << " is not pulled from server.";
+        return false;
       }
       int ret =
         memcpy_s(inputs[i]->addr, inputs[i]->size, feature_map[weight_name].addr, feature_map[weight_name].size);
       if (ret != 0) {
-        MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
+        MS_LOG(WARNING) << "memcpy_s error, errorno(" << ret << ")";
+        return false;
       }
     }
     MS_LOG(INFO) << "Pull weights for " << weight_full_names_ << " success. Iteration: " << fl_iteration_;
@@ -158,7 +168,7 @@ class FusedPullWeightKernel : public CPUKernel {
 
  private:
   bool BuildPullWeightReq(std::shared_ptr<fl::FBBuilder> fbb) {
-    MS_EXCEPTION_IF_NULL(fbb);
+    MS_WARNING_IF_NULL_W_RET_VAL(fbb, false);
     std::vector<flatbuffers::Offset<flatbuffers::String>> fbs_weight_names;
     for (const std::string &weight_name : weight_full_names_) {
       auto fbs_weight_name = fbb->CreateString(weight_name);
@@ -175,14 +185,15 @@ class FusedPullWeightKernel : public CPUKernel {
   }
 
   std::map<std::string, Address> ParseFeatureMap(const schema::ResponsePullWeight *pull_weight_rsp) {
-    MS_EXCEPTION_IF_NULL(pull_weight_rsp);
+    std::map<std::string, Address> feature_map;
+    MS_WARNING_IF_NULL_W_RET_VAL(pull_weight_rsp, feature_map);
     auto fbs_feature_map = pull_weight_rsp->feature_map();
     if (fbs_feature_map->size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "FusedPullWeightKernel should get " << weight_full_names_.size() << " weights, but got "
-                        << fbs_feature_map->size() << " weights.";
+      MS_LOG(WARNING) << "FusedPullWeightKernel should get " << weight_full_names_.size() << " weights, but got "
+                      << fbs_feature_map->size() << " weights.";
+      return feature_map;
     }
 
-    std::map<std::string, Address> feature_map;
     for (size_t i = 0; i < fbs_feature_map->size(); i++) {
       std::string weight_full_name = fbs_feature_map->Get(i)->weight_fullname()->str();
       float *weight_data = const_cast<float *>(fbs_feature_map->Get(i)->data()->data());
