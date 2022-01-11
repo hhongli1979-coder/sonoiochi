@@ -80,7 +80,6 @@ class EinsumGradGpuKernel : public GpuKernel {
       input_shapes_.push_back(in_shape);
     }
     std::string equation = GetAttr<std::string>(kernel_node, "equation");
-    input_shapes_ = GetAttr<std::vector<std::vector<size_t>>>(kernel_node, "input_shape_vec");
     bool flag = func_helper_.Preprocess(equation, input_shapes_, out_shape_, single_op_, res_op_);
     if (!flag) {
       return false;
