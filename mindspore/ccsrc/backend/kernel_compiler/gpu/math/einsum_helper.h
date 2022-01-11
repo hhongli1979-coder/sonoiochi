@@ -48,6 +48,11 @@ class EinsumHelper {
     ell_idx_ = 0;
     ell_dim_ = 0;
     perm_idx_ = 0;
+    out_size_ = 0;
+    shape_ptr_idx_start_ = 0;
+    workspace_ptr_.clear();
+    left_elements_.clear();
+    element_shape_map_.clear();
   }
   int64_t char_to_index(char cur_char) {
     if (cur_char <= 'z' && cur_char >= 'a') {
@@ -922,9 +927,6 @@ class EinsumHelper {
         }
       }
     }
-
-    //
-
   }
   void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
                       std::vector<OpStruct> &res_op) {
