@@ -88,7 +88,7 @@ class EinsumGpuKernel : public GpuKernel {
       auto shape_c = std::get<3>(res_op_[count]);
 
       func_helper_.TwoElementProcess(name, res_ptr, src_ptr, dst_ptr, shape_a, shape_b, shape_c, stream_ptr);
-      temp = res_ptr;
+      T *temp = res_ptr;
       res_ptr = dst_ptr;
       dst_ptr = temp;
       ++count;
@@ -167,7 +167,7 @@ class EinsumGpuKernel : public GpuKernel {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size_t size = func_helper_.GetShapeSize(inp_shape);
       work_size = work_size > size ? work_size : size;
-      shape_size = inp_shape.size() > shape_size ? shape.size() : shape_size;
+      shape_size = inp_shape.size() > shape_size ? inp_shape.size() : shape_size;
       for (auto &cur_op : op_vec) {
         auto name = std::get<0>(cur_op);
         auto shape = std::get<1>(cur_op);
@@ -182,7 +182,7 @@ class EinsumGpuKernel : public GpuKernel {
     for (auto &op_info : res_op_) {
       auto name = std::get<0>(op_info);
       auto shape = std::get<3>(op_info);
-      size = func_helper_.GetShapeSize(shape);
+      size_t size = func_helper_.GetShapeSize(shape);
       if (name == "ReduceSum") {
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       }
