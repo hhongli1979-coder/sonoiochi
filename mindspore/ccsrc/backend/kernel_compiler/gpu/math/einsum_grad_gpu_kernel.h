@@ -98,6 +98,7 @@ class EinsumGradGpuKernel : public GpuKernel {
     res_op_.clear();
     reduce_sum_wrok_size_ = 0;
     work_size_ = 0;
+    shape_size_ = 0;
   }
   // inputs: (0, data0; 1, data1;...k,datak); k+1, dout
   // workspace: 0, mid_res0; 1,mid_res1; ... k-1,mid_resk-1; k,work0; k + 1,work1; k+2, shape0;k+3; shape1,k+4; shape2,
