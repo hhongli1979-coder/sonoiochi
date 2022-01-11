@@ -175,7 +175,11 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
   }
   MS_EXCEPTION_IF_NULL(graph);
   auto param_node = node->cast<ParameterPtr>();
-  if (param_node != nullptr && param_node->IsUsedByRealKernelInGraph(graph->graph_id())) {
+  auto graph_id = graph->graph_id();
+  if (param_node != nullptr && param_node->IsUsedByRealKernelInGraph(graph_id)) {
+    // param_node is used by real kernel
+    MS_LOG(INFO) << "The param is used by real kernel in graph. node: " << param_node->fullname_with_scope()
+                 << "graph_id: " << graph_id;
     return nullptr;
   }
   for (size_t input_idx = 0; input_idx < graph->inputs().size(); input_idx++) {
@@ -186,6 +190,7 @@ BaseRef GetNodeOutputTensorFromInputs(const session::KernelWithIndex &node_outpu
       return input_tensors[input_idx];
     }
   }
+  MS_LOG(INFO) << "Status: end of GetNodeOutputTensorFromInputs";
   return nullptr;
 }
 
@@ -198,6 +203,7 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   MS_EXCEPTION_IF_NULL(graph);
   auto tensor_from_input = GetNodeOutputTensorFromInputs(node_output_pair, graph, input_tensors);
   if (tensor_from_input != nullptr) {
+    MS_LOG(INFO) << "Used input tensor as output tensor. node: " << node->fullname_with_scope();
     return tensor_from_input;
   }
   TypeId type_id = AnfAlgo::GetOutputDeviceDataType(node, output_index);
@@ -214,6 +220,7 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   tensor::TensorPtr tensor;
   bool is_internal_output = graph->IsInternalOutput(node, output_index);
   if (is_internal_output) {
+    MS_LOG(INFO) << "Node is a internal output. node: " << node->fullname_with_scope();
     tensor = graph->GetInternalOutputTensor(node, output_index);
     if (tensor == nullptr) {
       tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
@@ -225,7 +232,8 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   MS_EXCEPTION_IF_NULL(tensor);
   tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(node, output_index));
   if (is_internal_output) {
-    tensor->set_sync_status(kNoNeedSync);
+    // tensor->set_sync_status(kNoNeedSync);
+    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
   } else {
     // if in pynative mode,data only copied to host when user want to print data
     auto ms_context = MsContext::GetInstance();
@@ -249,11 +257,11 @@ BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &gra
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(tensor_to_node);
   MS_EXCEPTION_IF_NULL(node_to_tensor);
-  MS_LOG(DEBUG) << "Create tensor for output[" << anf->DebugString() << "]";
   auto item_with_index = AnfAlgo::VisitKernelWithReturnType(anf, 0);
   MS_EXCEPTION_IF_NULL(item_with_index.first);
   MS_LOG(DEBUG) << "Create tensor for output after visit:" << item_with_index.first->DebugString();
   // special handle for maketuple
+  // real input of current node who need create a output tensor
   if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
     auto cnode = item_with_index.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -1843,7 +1851,7 @@ void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vecto
   auto anf_outputs = kernel_graph->outputs();
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
-    MS_LOG(INFO) << "Create node output[" << item->DebugString() << "]";
+    MS_LOG(INFO) << ">>>>>Create output for :[" << item->DebugString() << "], in graph id: " << graph_id;
     outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, tensor_to_node, node_to_tensor));
   }
 }
@@ -1866,10 +1874,13 @@ void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
       const auto &tensor = utils::cast<tensor::TensorPtr>(item);
       MS_EXCEPTION_IF_NULL(tensor);
       const auto &iter = tensor_to_node.find(tensor);
+      bool tensor_not_in_output = true;
       if (iter != tensor_to_node.end()) {
+        tensor_not_in_output = false;
         const auto &node = iter->second.first;
         const auto &output_index = iter->second.second;
         if (!AnfAlgo::OutputAddrExist(node, output_index, true)) {
+          MS_LOG(INFO) << ">>>OutputAddrExist: NODE: " << node->fullname_with_scope();
           continue;
         }
         const auto &address = AnfAlgo::GetMutableOutputAddr(node, output_index);
@@ -1881,6 +1892,9 @@ void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
           (void)std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
           (void)tensor->set_shape(int_shape);
         }
+      }
+      if (tensor_not_in_output) {
+        MS_LOG(INFO) << ">>>get unknown tensor, can not find a output node: " << tensor->ToString();
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {
         tensor->data_sync(false);
