@@ -56,7 +56,7 @@ class EinsumHelper {
     return static_cast<int64_t>(cur_char - 'A' + BIG_C_BEGIN);
   }
   size_t GetShapeSize(std::vector<size_t> &shape) {
-    size = sizeof(T);
+    size_t size = sizeof(T);
     for (auto &dim : shape) {
       size *= dim;
     }
@@ -924,6 +924,12 @@ class EinsumHelper {
     }
 
     //
+
+  }
+  void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
+                      std::vector<OpStruct> &res_op) {
+    std::vector<size_t> dim_last_op(perm_idx_);
+    StatSingleOp(input_shapes, single_op, dim_last_op);
     size_t dim = out_size_;
     auto sig_inp_shape = std::get<3>(single_op[0].back());
     for (size_t idx = dim; idx < perm_idx_; ++idx, ++dim) {
@@ -940,11 +946,6 @@ class EinsumHelper {
         --dim;
       }
     }
-  }
-  void StatCalProcess(std::vector<std::vector<size_t>> &input_shapes, std::vector<std::vector<OpStruct>> &single_op,
-                      std::vector<OpStruct> &res_op) {
-    std::vector<size_t> dim_last_op(perm_idx_);
-    StatSingleOp(input_shapes, single_op, dim_last_op);
     res_op = std::vector<OpStruct>();
     auto res_inp_shape = sig_inp_shape;
     for (size_t idx = 1; idx < input_shapes.size(); ++idx) {
