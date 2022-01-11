@@ -137,6 +137,7 @@ void RunGraphTask::Run() {
     session_->LoadInputs(graph_id_, input_tensors_);
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
     std::map<DeviceAddressPtr, DeviceAddressPtr> new_to_old_device_address;
+    MS_LOG(INFO) << ">>> Start UpdateOutputTensors, graph id:" << graph_id_;
     session_->UpdateOutputTensors(&outputs_, tensor_to_node_, &new_to_old_device_address);
   } catch (const std::exception &e) {
     session_->ReportErrorMessage();
