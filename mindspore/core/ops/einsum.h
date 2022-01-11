@@ -30,7 +30,7 @@ constexpr auto kNameEinsum = "Einsum";
 
 /// \brief .
 /// Refer to Python API @ref mindspore.ops.Einsum for more details.
-class MS_CORE_API Einsum : public PrimitiveC {
+class Einsum : public PrimitiveC {
  public:
   /// \brief Constructor.
   Einsum() : PrimitiveC(kNameEinsum) { InitIOName({"inputs"}, {"output"}); }

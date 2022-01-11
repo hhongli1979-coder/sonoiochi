@@ -92,11 +92,12 @@ class EinsumGradGpuKernel : public GpuKernel {
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
-
     input_shapes_.clear();
     out_shape_.clear();
     single_op_.clear();
     res_op_.clear();
+    reduce_sum_wrok_size_ = 0;
+    work_size_ = 0;
   }
   // inputs: (0, data0; 1, data1;...k,datak); k+1, dout
   // workspace: 0, mid_res0; 1,mid_res1; ... k-1,mid_resk-1; k,work0; k + 1,work1; k+2, shape0;k+3; shape1,k+4; shape2,
@@ -110,8 +111,6 @@ class EinsumGradGpuKernel : public GpuKernel {
     size_t size = 0;
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
-    size_t reduce_sum_wrok_size = 0;
-    work_size_ = 0;
     for (auto &op_vec : single_op_) {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size = func_helper_.GetShapeSize(inp_shape);
@@ -125,7 +124,7 @@ class EinsumGradGpuKernel : public GpuKernel {
         auto shape = std::get<1>(cur_op);
         size = func_helper_.GetShapeSize(shape);
         if (name == "ReduceSum") {
-          reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
+          reduce_sum_wrok_size_ = reduce_sum_wrok_size_ > size * mul_val ? reduce_sum_wrok_size_ : size * mul_val;
         }
       }
     }
@@ -135,7 +134,6 @@ class EinsumGradGpuKernel : public GpuKernel {
   void InitWorkSizeLists() {
     size_t size = 0;
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
-    size_t reduce_sum_wrok_size = 0;
     size_t mul_wrok_size = 0;
     for (auto &op : res_op_) {
       auto name = std::get<0>(op);
@@ -143,11 +141,11 @@ class EinsumGradGpuKernel : public GpuKernel {
       size = func_helper_.GetShapeSize(out_shape);
       if (name == "Mul") {
         mul_wrok_size = mul_wrok_size > size ? mul_wrok_size : size;
-        reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
+        reduce_sum_wrok_size_ = reduce_sum_wrok_size_ > size * mul_val ? reduce_sum_wrok_size_ : size * mul_val;
       } else if (name == "ReduceSum") {
         auto inp_shape = std::get<1>(op);
         size = func_helper_.GetShapeSize(inp_shape);
-        reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
+        reduce_sum_wrok_size_ = reduce_sum_wrok_size_ > size * mul_val ? reduce_sum_wrok_size_ : size * mul_val;
       }
       if (single_op_func_.count(name) == 0) {
         shape_size_ = out_shape.size() > shape_size_ ? out_shape.size() : shape_size_;
@@ -160,8 +158,8 @@ class EinsumGradGpuKernel : public GpuKernel {
     if (mul_wrok_size > 0) {
       workspace_size_list_.emplace_back(mul_wrok_size);
     }
-    if (reduce_sum_wrok_size > 0) {
-      workspace_size_list_.emplace_back(reduce_sum_wrok_size);
+    if (reduce_sum_wrok_size_ > 0) {
+      workspace_size_list_.emplace_back(reduce_sum_wrok_size_);
     }
     workspace_size_list_.emplace_back(shape_size_ * sizeof(size_t));
     workspace_size_list_.emplace_back(shape_size_ * sizeof(size_t));
@@ -371,6 +369,7 @@ class EinsumGradGpuKernel : public GpuKernel {
   TypeId type_id_;
   size_t work_size_;
   size_t shape_size_;
+  size_t reduce_sum_wrok_size_;
   std::vector<std::vector<size_t>> input_shapes_;
   std::vector<size_t> out_shape_;
   std::vector<std::vector<OpStruct>> single_op_;

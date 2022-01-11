@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameEinsumGrad = "EinsumGrad";
-class MS_CORE_API EinsumGrad : public PrimitiveC {
+class EinsumGrad : public PrimitiveC {
  public:
   EinsumGrad() : PrimitiveC(kNameEinsumGrad) {}
   ~EinsumGrad() = default;
