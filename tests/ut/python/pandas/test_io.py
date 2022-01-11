@@ -67,6 +67,47 @@ def test_read_csv_edgecases():
     TESTUTIL.compare(read_csv_type, create_fn = create_module)
     TESTUTIL.compare(read_csv_symbol, create_fn = create_module)
 
+
+def test_to_csv_compression():
+    def create_module(module):
+        return module
+
+    def to_csv_no_compression(module):
+        df = module.read_csv('test_semi.csv')
+        df.to_csv('csv/to_csv.csv')
+        df = module.read_csv('csv/to_csv.csv')
+        return df
+
+    def to_csv_gzip(module):
+        df = module.read_csv('test_semi.csv')
+        df.to_csv('csv/to_csv.gz', compression='gzip')
+        df = module.read_csv('csv/to_csv.gz')
+        return df
+
+    def to_csv_bz2(module):
+        df = module.read_csv('test_semi.csv')
+        df.to_csv('csv/to_csv.bz2', compression='bz2')
+        df = module.read_csv('csv/to_csv.bz2')
+        return df
+
+    def to_csv_xz(module):
+        df = module.read_csv('test_semi.csv')
+        df.to_csv('csv/to_csv.xz', compression='xz')
+        df = module.read_csv('csv/to_csv.xz')
+        return df
+
+    def to_csv_zip(module):
+        df = module.read_csv('test_semi.csv')
+        df.to_csv('csv/to_csv.zip', compression='zip')
+        df = module.read_csv('csv/to_csv.zip')
+        return df
+
+    TESTUTIL.compare(to_csv_no_compression, create_fn=create_module)
+    TESTUTIL.compare(to_csv_gzip, create_fn=create_module)
+    TESTUTIL.compare(to_csv_bz2, create_fn=create_module)
+    TESTUTIL.compare(to_csv_xz, create_fn=create_module)
+    TESTUTIL.compare(to_csv_zip, create_fn=create_module)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -89,3 +130,4 @@ if __name__ == "__main__":
 
     test_read_csv_edgecases()
     test_read_csv_basic()
+    test_to_csv_compression()
