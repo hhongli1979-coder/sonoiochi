@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,20 +31,20 @@ constexpr auto kNameBatchToSpace = "BatchToSpace";
 class MS_CORE_API BatchToSpace : public PrimitiveC {
  public:
   /// \brief Constructor.
-  BatchToSpace() : PrimitiveC(kNameBatchToSpace) {}
+  BatchToSpace() : PrimitiveC(kNameBatchToSpace) {InitIOName({"x"}, {"y"});}
   /// \brief Destructor.
   ~BatchToSpace() = default;
   MS_DECLARE_PARENT(BatchToSpace, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BatchToSpace for the inputs.
-  void Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &crops);
+  void Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &crops);
   /// \brief Set block_size.
-  void set_block_size(const std::vector<int64_t> &block_size);
+  void set_block_size(const int64_t &block_size);
   /// \brief Set crops.
   void set_crops(const std::vector<std::vector<int64_t>> &crops);
   /// \brief Get block_size.
   ///
   /// \return block_size.
-  std::vector<int64_t> get_block_size() const;
+  int64_t get_block_size() const;
   /// \brief Get crops.
   ///
   /// \return crops.
@@ -53,6 +53,7 @@ class MS_CORE_API BatchToSpace : public PrimitiveC {
 
 AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
+using kPrimBatchToSpacePtr = std::shared_ptr<BatchToSpace>;
 }  // namespace ops
 }  // namespace mindspore
 
