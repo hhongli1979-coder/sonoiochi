@@ -218,3 +218,16 @@ def get_bprop_ger(self):
         return dx, dy
 
     return bprop
+
+
+@bprop_getters.register(P.MulNoNan)
+def get_bprop_mul_no_nan(self):
+    """Grad definition for `MulNoNan` operation."""
+    mul_func = P.Mul()
+
+    def bprop(x, y, out, dout):
+        dx = mul_func(y, dout)
+        dy = mul_func(x, dout)
+        return dx, dy
+
+    return bprop
