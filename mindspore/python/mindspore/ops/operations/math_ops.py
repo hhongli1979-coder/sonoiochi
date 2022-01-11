@@ -5543,6 +5543,56 @@ class Imag(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
+class SparseSegmentSum(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor.
+        - **indices** (Tensor) - 1-D Tensor of type int32. Has same rank as segment_ids.
+          The shape should be :math:`(N)`.
+        - **segment_ids** (Tensor) - segment_ids: 1-D Tensor of type int32. Values should be
+          sorted and can be repeated. The shape should be :math:`(N)`.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the number of segments.
+
+    Raises:
+        TypeError: If dtype of `x` is not in [int8, int16, int32, int64, uint8, uint16, float16, float32, float64].
+        TypeError: If dtype of `indices` is not int32.
+        TypeError: If dtype of `segment_ids` is not int32.
+        TypeError: If `x` or `indices` or `segment_ids` is not a tensor.
+        ValueError: If rank of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
+        ValueError: If the first dimension of `indices` is bigger than the first dimension of `x`.
+        ValueError: If `segment_ids` misses ids.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If `indices` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=ms.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 1, 1]) dtype=ms.int32)
+        >>> sparse_segment_sum = ops.SparseSegmentSum()
+        >>> out = sparse_sgement_sum(x, indices, segment_ids)
+        >>> print(out)
+        [[0. 1. 2.]
+         [4. 8. 10.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSum"""
+        self.init_prim_io_names(
+            inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class Trunc(Primitive):
     """
     Returns a new tensor with the truncated integer values of the elements of input.
