@@ -53,7 +53,7 @@ AbstractBasePtr EinsumGradInfer(const abstract::AnalysisEnginePtr &, const Primi
   (void)primitive->AddAttr("input_shape_vec", MakeValue<std::vector<std::vector<size_t>>>(input_shapes));
   return std::make_shared<abstract::AbstractTuple>(rets);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(EinsumGrad, prim::kPrimEinsumGrad, EinsumGradInfer, nullptr, true);
-//REGISTER_PRIMITIVE_C(kNameEinsumGrad, EinsumGrad);
+// REGISTER_PRIMITIVE_EVAL_IMPL(EinsumGrad, prim::kPrimEinsumGrad, EinsumGradInfer, nullptr, true);
+REGISTER_PRIMITIVE_C(kNameEinsumGrad, EinsumGrad);
 }  // namespace ops
 }  // namespace mindspore

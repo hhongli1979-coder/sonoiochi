@@ -200,64 +200,6 @@ void CalReduceSum(const size_t out_size, const T *input, T *output, const size_t
                                                                    reduce_dim, dim_val);
 }
 
-template void CalReduceSum<double>(const size_t out_size, const double *input, double *output, const size_t *out_shape,
-                                   const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                                   cudaStream_t cuda_stream);
-template void CalReduceSum<float>(const size_t out_size, const float *input, float *output, const size_t *out_shape,
-                                  const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                                  cudaStream_t cuda_stream);
-template void CalReduceSum<half>(const size_t out_size, const half *input, half *output, const size_t *out_shape,
-                                 const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                                 cudaStream_t cuda_stream);
-template <typename T>
-__global__ void ReduceSumGrad(const size_t dout_size, const T *dout, const size_t *dout_shape, T *d_input,
-                              const size_t shape_size, const size_t reduce_dim, const size_t dim_val) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < dout_size; pos += blockDim.x * gridDim.x) {
-    size_t cur_pos = pos;
-    size_t stride;
-    size_t out_pos_arr[EINSUM_MAX_DIMENSION];
-    stride = dout_size / dout_shape[0];
-    out_pos_arr[0] = cur_pos / stride;
-    for (int cur_dim = 1; cur_dim < shape_size; ++cur_dim) {
-      cur_pos -= out_pos_arr[cur_dim - 1] * stride;
-      stride /= dout_shape[cur_dim];
-      out_pos_arr[cur_dim] = cur_pos / stride;
-    }
-    T dout_val = dout[pos];
-    for (int idx = 0; idx < dim_val; ++idx) {
-      cur_pos = 0;
-      stride = 1;
-      for (int cur_dim = shape_size - 1; cur_dim > reduce_dim; --cur_dim) {
-        cur_pos += out_pos_arr[cur_dim] * stride;
-        stride *= dout_shape[cur_dim];
-      }
-      cur_pos += idx * stride;
-      stride *= dim_val;
-      for (int cur_dim = reduce_dim - 1; cur_dim >= 0; --cur_dim) {
-        cur_pos += out_pos_arr[cur_dim] * stride;
-        stride *= dout_shape[cur_dim];
-      }
-      d_input[cur_pos] = dout_val;
-    }
-  }
-}
-template <typename T>
-void CalReduceSumGrad(const size_t dout_size, const T *dout, const size_t *dout_shape, T *d_input,
-                      const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                      cudaStream_t cuda_stream) {
-  ReduceSumGrad<<<GET_BLOCKS(dout_size), GET_THREADS, 0, cuda_stream>>>(dout_size, dout, dout_shape, d_input, shape_size,
-                                                                       reduce_dim, dim_val);
-}
-template void CalReduceSumGrad<double>(const size_t dout_size, const double *dout, const size_t *dout_shape,
-                                       double *d_input, const size_t shape_size, const size_t reduce_dim,
-                                       const size_t dim_val, cudaStream_t cuda_stream);
-template void CalReduceSumGrad<float>(const size_t dout_size, const float *dout, const size_t *dout_shape, float *d_input,
-                                      const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                                      cudaStream_t cuda_stream);
-template void CalReduceSumGrad<half>(const size_t dout_size, const half *dout, const size_t *dout_shape, half *d_input,
-                                     const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                                     cudaStream_t cuda_stream);
-
 template <typename T>
 struct MulFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return (lhs * rhs); }

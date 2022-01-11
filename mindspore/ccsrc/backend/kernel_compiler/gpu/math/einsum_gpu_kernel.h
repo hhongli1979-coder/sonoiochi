@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,7 +50,6 @@ class EinsumGpuKernel : public GpuKernel {
     }
     func_helper_.Init(workspace_ptr_list, type_id_);
     size_t size = 0;
-    /////
     T *input_ptr = GetDeviceAddress<T>(inputs, 0);
     auto name = std::get<0>(single_op_[0][0]);
     auto inp_shape = std::get<1>(single_op_[0][0]);
@@ -77,7 +76,6 @@ class EinsumGpuKernel : public GpuKernel {
       kernel_node_,
       cudaMemcpyAsync(res_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpyAsync input_shape failed");
-    /////
     size_t count = 0;
     for (size_t idx = 1; idx < single_op_.size(); ++idx) {
       input_ptr = GetDeviceAddress<T>(inputs, idx);
@@ -149,7 +147,8 @@ class EinsumGpuKernel : public GpuKernel {
     for (size_t idx = 0; idx < input_num; ++idx) {
       TypeId cur_type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, idx);
       if (cur_type_id != type_id_) {
-        MS_LOG(EXCEPTION) << "input  types are not the same in " << node_name;
+        MS_LOG(ERROR) << "input  types are not the same in " << node_name;
+        return false;
       }
       std::vector<size_t> in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, idx);
       input_shapes_.push_back(in_shape);
@@ -167,7 +166,6 @@ class EinsumGpuKernel : public GpuKernel {
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
-
     input_shapes_.clear();
     out_shape_.clear();
     single_op_.clear();
@@ -240,14 +238,14 @@ class EinsumGpuKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   EinsumHelper<T> func_helper_;
-	TypeId type_id_;
+  TypeId type_id_;
   std::vector<std::vector<size_t>> input_shapes_;
   std::vector<size_t> out_shape_;
   std::vector<std::vector<OpStruct>> single_op_;
   std::vector<OpStruct> res_op_;
   std::set<std::string> single_op_func_ = {"ReduceSum", "Diagonal", "Transpose"};
-  std::set<std::string> two_op_func_ = {"Mul", "Dot", "Bmm"};
 };
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_EINSUM_KERNEL_H_
+

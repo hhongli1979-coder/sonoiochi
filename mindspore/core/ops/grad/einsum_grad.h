@@ -34,9 +34,6 @@ class MS_CORE_API EinsumGrad : public PrimitiveC {
   void set_equation(const std::string equation);
   std::string get_equation() const;
 };
-
-// AbstractBasePtr EinsumGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-//                                    const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

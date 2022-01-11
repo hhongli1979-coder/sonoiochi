@@ -34,6 +34,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t LABEL_NUM = 52;
 constexpr size_t ELL_VAL = 52;
+constexpr int BIG_C_BEGIN = 26;
 constexpr char ELLIPSIS = '.';
 // tuple<>:0:操作信息{diagonal, transpose, reduce_sum}, 1:input_shape, 2:operate_param, 3: out_shape
 using OpStruct = std::tuple<std::string, std::vector<size_t>, std::vector<size_t>, std::vector<size_t>>;
@@ -48,7 +49,12 @@ class EinsumHelper {
     ell_dim_ = 0;
     perm_idx_ = 0;
   }
-
+  int64_t char_to_index(char cur_char) {
+    if (cur_char <= 'z' && cur_char >= 'a') {
+      return static_cast<int64_t>(cur_char - 'a');
+    }
+    return static_cast<int64_t>(cur_char - 'A' + BIG_C_BEGIN);
+  }
   void Init(std::vector<void *> workspace_list, TypeId &cur_type) {
     for (auto ptr : workspace_list) {
       workspace_ptr_.emplace_back(ptr);
@@ -69,7 +75,6 @@ class EinsumHelper {
       return false;
     }
     StatCalProcess(input_shapes, single_op, res_op);
-    // OptProcess(single_op, res_op);
     return true;
   }
 
@@ -111,21 +116,9 @@ class EinsumHelper {
       Transpose(dout_ptr, dinp_ptr, dout_shape, doperate_info, stream_ptr);
     }
   }
-  // debug
-  void DeviceToHostCopy(T *d_ptr, std::vector<size_t> &shape) {
-    size_t size = sizeof(T);
-    for (size_t idx = 0; idx < shape.size(); ++idx) {
-      size *= shape[idx];
-    }
-    T *h_ptr = reinterpret_cast<T *>(malloc(size));
-    cudaMemcpy(h_ptr, d_ptr, size, cudaMemcpyDeviceToHost);
-  }
   void TwoElementProcessGrad(std::string &func_name, T *dout, T *mid_res, T *drht, T *dlft,
                              std::vector<size_t> &dlft_shape, std::vector<size_t> &drht_shape,
                              std::vector<size_t> &dout_shape, void *stream_ptr) {
-    DeviceToHostCopy(dout, dout_shape);
-    DeviceToHostCopy(mid_res, dlft_shape);
-    DeviceToHostCopy(drht, drht_shape);
     if (func_name == "Mul") {
       MulGrad(dout, mid_res, drht, dlft, dlft_shape, drht_shape, dout_shape, stream_ptr);
     } else if (func_name == "Dot") {
@@ -133,14 +126,11 @@ class EinsumHelper {
     } else {
       transpose_x1_ = CUBLAS_OP_N;
       transpose_x2_ = CUBLAS_OP_T;
-      // debug
       Bmm(dout, drht, dlft, dout_shape, drht_shape, dlft_shape, stream_ptr);
       transpose_x1_ = CUBLAS_OP_T;
       transpose_x2_ = CUBLAS_OP_N;
       Bmm(mid_res, dout, drht, dlft_shape, dout_shape, drht_shape, stream_ptr);
     }
-    DeviceToHostCopy(dlft, dlft_shape);
-    DeviceToHostCopy(drht, drht_shape);
   }
 
  protected:
@@ -178,9 +168,10 @@ class EinsumHelper {
   }
   void Bmm(T *input_a, T *input_b, T *output, std::vector<size_t> &a_shape, std::vector<size_t> &b_shape,
            std::vector<size_t> &out_shape, void *stream_ptr) {
-    VARIABLE_NOT_USED(stream_ptr);
 
     cublasHandle_t handle = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
+    CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(handle, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                "cublasSetStream failed");
     cublasGemmAlgo_t algo = CUBLAS_GEMM_DEFAULT;
     size_t b = out_shape[out_shape.size() - 3];
     size_t m = out_shape[out_shape.size() - 2];
@@ -260,8 +251,6 @@ class EinsumHelper {
   }
   void DiagonalGrad(T *dout_ptr, T *dinp_ptr, std::vector<size_t> &dinp_shape, std::vector<size_t> &operate_info,
                     void *stream_ptr) {
-    // operate_info[0]: dim1
-    // input: [1,2,3,4], output: [[1,0,0,0], [0,2,0,0], [0,0,3,0],[0,0,0,4]]
     size_t dinp_size = 1;
     size_t dout_size = 1;
     size_t dim1 = operate_info[0];
@@ -281,26 +270,6 @@ class EinsumHelper {
 
     CalDiagonalGrad<T>(dout_size, dout_ptr, d_shape_ptr, dinp_shape.size(), dim1, dim2, dinp_ptr,
                        reinterpret_cast<cudaStream_t>(stream_ptr));
-  }
-  void ReduceSum(T *input_ptr, T *output_ptr, std::vector<size_t> &inp_shape, std::vector<size_t> &operate_info,
-                 void *stream_ptr) {
-    // operate_info[0]:dim
-    size_t reduce_dim = operate_info[0];
-    size_t dim_val = inp_shape[operate_info[0]];
-
-    size_t *shape_ptr = reinterpret_cast<size_t *>(workspace_ptr_[shape_ptr_idx_start_]);
-    size_t out_size = 1;
-    std::vector<size_t> out_shape(inp_shape);
-    out_shape[operate_info[0]] = 1;
-    for (size_t idx = 0; idx < out_shape.size(); ++idx) {
-      out_size *= out_shape[idx];
-    }
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-      cudaMemcpyAsync(shape_ptr, &out_shape[0], out_shape.size() * sizeof(size_t), cudaMemcpyHostToDevice,
-                      reinterpret_cast<cudaStream_t>(stream_ptr)),
-      "ReduceSum's cudaMemcpyAsync failed!");
-    CalReduceSum<T>(out_size, input_ptr, output_ptr, shape_ptr, out_shape.size(), reduce_dim, dim_val,
-                    reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   void CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDescriptor_t descriptor,
                                   cudnnDataType_t data_type) {
@@ -537,28 +506,6 @@ class EinsumHelper {
       Mul(mid_res, dout, drht, dlft_shape, dout_shape, drht_shape, stream_ptr);
     }
   }
-
-  void ReduceSumGrad(T *dout, T *d_input, std::vector<size_t> &dinp_shape, std::vector<size_t> &operate_info,
-                     void *stream_ptr) {
-    // input: [1,2,3,4], output: [[1,2,3,4], [1,2,3,4], [1,2,3,4],[1,2,3,4]]
-    // operate_info[0]:dim
-    size_t reduce_dim = operate_info[0];
-    size_t dim_val = dinp_shape[operate_info[0]];
-
-    size_t *d_shape_ptr = reinterpret_cast<size_t *>(workspace_ptr_[shape_ptr_idx_start_]);
-    size_t dout_size = 1;
-    std::vector<size_t> dout_shape(dinp_shape);
-    dout_shape[operate_info[0]] = 1;
-    for (size_t idx = 0; idx < dout_shape.size(); ++idx) {
-      dout_size *= dout_shape[idx];
-    }
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-      cudaMemcpyAsync(d_shape_ptr, &dout_shape[0], dout_shape.size() * sizeof(size_t), cudaMemcpyHostToDevice,
-                      reinterpret_cast<cudaStream_t>(stream_ptr)),
-      "ReduceSum's cudaMemcpyAsync failed!");
-    CalReduceSumGrad<T>(dout_size, dout, d_shape_ptr, d_input, dout_shape.size(), reduce_dim, dim_val,
-                    reinterpret_cast<cudaStream_t>(stream_ptr));
-  }
   void Transpose(T *input_ptr, T *output_ptr, std::vector<size_t> &inp_shape, std::vector<size_t> &operate_info,
                  void *stream_ptr) {
     // operate_info: input_axis
@@ -568,7 +515,6 @@ class EinsumHelper {
     for (size_t idx = 0; idx < inp_shape.size(); ++idx) {
       size *= inp_shape[idx];
     }
-
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
       cudaMemcpyAsync(d_shape_ptr, &inp_shape[0], inp_shape.size() * sizeof(size_t), cudaMemcpyHostToDevice,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
@@ -586,8 +532,8 @@ class EinsumHelper {
     for (size_t idx = 0; idx < left_equation.length(); ++idx) {
       auto label = left_equation[idx];
       if (isalpha(label)) {
-        left_elements_[cur_element].emplace_back(static_cast<size_t>(label - 'a'));
-        element_count_[label - 'a'] += 1;
+        left_elements_[cur_element].emplace_back(static_cast<size_t>(char_to_index(label))); 
+        element_count_[char_to_index(label)] += 1;
       } else if (label == '.') {
         if (found_ell) {
           MS_LOG(ERROR) << "The \'.\' has been found again in " << cur_element
@@ -672,7 +618,7 @@ class EinsumHelper {
         label_idx = ELL_VAL;
         perm_idx_ += element_shape_map_[ELL_VAL].size();
       } else if (isalpha(right_equation[idx])) {
-        label_idx = right_equation[idx] - 'a';
+        label_idx = char_to_index(right_equation[idx]);
         label_perm_idx_[label_idx] = static_cast<int64_t>(perm_idx_);
         ++perm_idx_;
       } else {
@@ -1030,122 +976,6 @@ class EinsumHelper {
       }
     }
   }
-  void CombinTranspose(std::vector<OpStruct> &op_vec, size_t start_idx, size_t &end_idx) {
-    auto inp_shape = std::get<1>(op_vec[start_idx]);
-    auto out_shape = std::get<3>(op_vec[end_idx]);
-    size_t n = inp_shape.size();
-    std::vector<size_t> trans_axis(n);
-    for (size_t idx = 0; idx < n; ++idx) {
-      trans_axis[idx] = idx;
-    }
-    for (size_t idx = start_idx; idx < end_idx; ++idx) {
-      auto axis = std::get<2>(op_vec[start_idx]);
-      std::vector<size_t> pre_trans(trans_axis);
-      trans_axis[idx] = pre_trans[axis[idx]];
-    }
-    OpStruct insert_op = std::make_tuple("Transpose", inp_shape, trans_axis, out_shape);
-    op_vec.erase(op_vec.begin() + start_idx, op_vec.begin() + end_idx);
-    op_vec.insert(op_vec.begin() + start_idx, insert_op);
-    end_idx = start_idx + 1;
-  }
-  void CombinReduceSum(std::vector<OpStruct> &op_vec, size_t start_idx, size_t &end_idx) {
-    auto inp_shape = std::get<1>(op_vec[start_idx]);
-    std::vector<bool> reduce_flag(inp_shape.size(), false);
-    std::vector<size_t> reduce_axis;
-    size_t idx = start_idx;
-    for (; idx < end_idx; ++idx) {
-      auto axis = std::get<2>(op_vec[start_idx])[0];
-      auto &cur_inp_shape = std::get<1>(op_vec[idx]);
-      auto &cur_out_shape = std::get<3>(op_vec[idx]);
-      if (cur_inp_shape.size() == cur_out_shape.size()) {
-        break;
-      }
-      size_t j = 0;
-      while (axis >= 0) {
-        while (axis >= 0 && j < reduce_flag.size()) {
-          if (!reduce_flag[j]) {
-            --axis;
-          }
-          ++j;
-        }
-        reduce_flag[j - 1] = true;
-        reduce_axis.emplace_back(j - 1);
-      }
-    }
-    if (idx > 2) {
-      auto out_shape = std::get<3>(op_vec[idx - 1]);
-      std::sort(reduce_axis.begin(), reduce_axis.end());
-      OpStruct insert_op = std::make_tuple("ReduceSum", inp_shape, reduce_axis, out_shape);
-      op_vec.erase(op_vec.begin() + start_idx, op_vec.begin() + idx - 1);
-      op_vec.insert(op_vec.begin() + start_idx, insert_op);
-      start_idx += 1;
-    }
-    if (start_idx >= end_idx - 2) {
-      end_idx = start_idx + 1;
-      return;
-    }
-    inp_shape = std::get<1>(op_vec[start_idx]);
-    reduce_axis.clear();
-    for (size_t k = start_idx; k < end_idx; ++k) {
-      size_t axis = std::get<2>(op_vec[k])[0];
-      reduce_axis.emplace_back(axis);
-    }
-    auto out_shape = std::get<3>(op_vec[end_idx - 1]);
-    std::sort(reduce_axis.begin(), reduce_axis.end());
-    OpStruct insert_op = std::make_tuple("ReduceSum", inp_shape, reduce_axis, out_shape);
-    op_vec.erase(op_vec.begin() + start_idx, op_vec.begin() + end_idx - 1);
-    op_vec.insert(op_vec.begin() + start_idx, insert_op);
-    end_idx = start_idx + 1;
-  }
-  void OptProcess(std::vector<std::vector<OpStruct>> &single_op, std::vector<OpStruct> &res_op) {
-    // 1. 把 res_op_中开始输入single_op[0]的部分还回去
-    // if (res_op.size() > 0) {
-    //   auto name = std::get<0>(res_op[0]);
-    //   while (two_op_func_.count(name) == 0) {
-    //     single_op[0].emplace_back(res_op[0]);
-    //     res_op.erase(res_op.begin());
-    //     name = std::get<0>(res_op[0]);
-    //   }
-    // }
-    // 2. transpose 和 reduce_sum 合并
-    for (size_t idx_vec = 0; idx_vec < single_op.size(); ++idx_vec) {
-      for (size_t idx_op = 0; idx_op < single_op[idx_vec].size();) {
-        auto name = std::get<0>(single_op[idx_vec][idx_op]);
-        if (name == "Transpose" && idx_op < single_op[idx_vec].size() - 1) {
-          size_t start_idx = idx_op;
-          auto nxt_name = std::get<0>(single_op[idx_vec][++idx_op]);
-          while (nxt_name == "Transpose") {
-            ++idx_op;
-            if (idx_op < single_op[idx_vec].size()) {
-              nxt_name = std::get<0>(single_op[idx_vec][idx_op]);
-            } else {
-              break;
-            }
-          }
-          if (idx_op - start_idx >= 2) {
-            CombinTranspose(single_op[idx_vec], start_idx, idx_op);
-          }
-        } else if (name == "ReduceSum" && idx_op < single_op[idx_vec].size() - 1) {
-          size_t start_idx = idx_op;
-          auto nxt_name = std::get<0>(single_op[idx_vec][++idx_op]);
-          while (nxt_name == "ReduceSum") {
-            ++idx_op;
-            if (idx_op < single_op[idx_vec].size()) {
-              nxt_name = std::get<0>(single_op[idx_vec][idx_op]);
-            } else {
-              break;
-            }
-          }
-          if (idx_op - start_idx >= 2) {
-            CombinReduceSum(single_op[idx_vec], start_idx, idx_op);
-          }
-        } else {
-          ++idx_op;
-        }
-      }
-    }
-  }
-
  private:
   size_t ell_idx_ = 0;
   size_t ell_dim_ = 0;

@@ -27,8 +27,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameEinsum = "Einsum";
-// constexpr int ELL_VAL = 26;
-// constexpr int LABEL_NUM = 26;
+
 /// \brief .
 /// Refer to Python API @ref mindspore.ops.Einsum for more details.
 class MS_CORE_API Einsum : public PrimitiveC {

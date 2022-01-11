@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,7 +68,17 @@ class EinsumGradGpuKernel : public GpuKernel {
       MS_LOG(ERROR) << "Input number should be no less than 2!";
       return false;
     }
+    auto node_name = AnfAlgo::GetCNodeName(kernel_node);
     type_id_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+    for (size_t idx = 0; idx < input_num - 1; ++idx) {
+      TypeId cur_type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, idx);
+      if (cur_type_id != type_id_) {
+        MS_LOG(ERROR) << "input  types are not the same in " << node_name;
+        return false;
+      }
+      std::vector<size_t> in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, idx);
+      input_shapes_.push_back(in_shape);
+    }
     std::string equation = GetAttr<std::string>(kernel_node, "equation");
     input_shapes_ = GetAttr<std::vector<std::vector<size_t>>>(kernel_node, "input_shape_vec");
     bool flag = func_helper_.Preprocess(equation, input_shapes_, out_shape_, single_op_, res_op_);
@@ -149,7 +159,7 @@ class EinsumGradGpuKernel : public GpuKernel {
         }
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       }
-      if (two_op_func_.count(name) > 0) {
+      if (single_op_func_.count(name) == 0) {
         shape_size = out_shape.size() > shape_size ? out_shape.size() : shape_size;
         work_size = work_size > size ? work_size : size;
         workspace_size_list_.emplace_back(size);
@@ -201,7 +211,6 @@ class EinsumGradGpuKernel : public GpuKernel {
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
           cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
-        // func_helper_.DeviceToHostCopy(out_ptr, back_shape);
       }
     }
     // 第一个
@@ -308,9 +317,6 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
       T *dst_ptr_2 = GetDeviceAddress<T>(outputs, two_op_cnt + 1);
 
-      // func_helper_.DeviceToHostCopy(mid_res, shape_a);
-      // func_helper_.DeviceToHostCopy(dst_ptr_2, shape_b);
-      // func_helper_.DeviceToHostCopy(src_ptr, shape_c);
       func_helper_.TwoElementProcessGrad(name, src_ptr, mid_res, dst_ptr_2, dst_ptr, shape_a, shape_b, shape_c,
                                          stream_ptr);
       if (two_op_cnt == 0) {
@@ -322,11 +328,7 @@ class EinsumGradGpuKernel : public GpuKernel {
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
           cudaMemcpyAsync(mid_res, dst_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
-        // func_helper_.DeviceToHostCopy(mid_res, shape);
       }
-      // func_helper_.DeviceToHostCopy(mid_res, shape_a);
-      // func_helper_.DeviceToHostCopy(dst_ptr_2, shape_b);
-      // func_helper_.DeviceToHostCopy(src_ptr, shape_c);
       if (src_ptr == dout && dst_ptr == work0) {
         src_ptr = work0;
         dst_ptr = work1;
@@ -340,7 +342,6 @@ class EinsumGradGpuKernel : public GpuKernel {
     }
     for (int idx_op = single_op_.size() - 1; idx_op >= 0; --idx_op) {
       T *out_ptr = GetDeviceAddress<T>(outputs, idx_op);
-      func_helper_.DeviceToHostCopy(out_ptr, input_shapes_[idx_op]);
       T *src_ptr = out_ptr;
       T *dst_ptr = work0;
       for (int idx = single_op_[idx_op].size() - 1; idx >= 0; --idx) {
@@ -363,7 +364,6 @@ class EinsumGradGpuKernel : public GpuKernel {
           cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
       }
-      func_helper_.DeviceToHostCopy(out_ptr, input_shapes_[idx_op]);
     }
   }
 
@@ -372,13 +372,12 @@ class EinsumGradGpuKernel : public GpuKernel {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   EinsumHelper<T> func_helper_;
-	TypeId type_id_;
+  TypeId type_id_;
   std::vector<std::vector<size_t>> input_shapes_;
   std::vector<size_t> out_shape_;
   std::vector<std::vector<OpStruct>> single_op_;
   std::vector<OpStruct> res_op_;
   std::set<std::string> single_op_func_ = {"ReduceSum", "Diagonal", "Transpose"};
-  std::set<std::string> two_op_func_ = {"Mul", "Dot", "Bmm"};
 };
 }  // namespace kernel
 }  // namespace mindspore

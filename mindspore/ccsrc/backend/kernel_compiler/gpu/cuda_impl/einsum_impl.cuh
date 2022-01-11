@@ -52,13 +52,6 @@ void CalDot(const size_t size, T *input_a, const T *input_b, T *output, cudaStre
 template <typename T>
 void CalDotGrad(const size_t size, const T dout, T *mid_res, T *input_b, T *input_a, cudaStream_t cuda_stream);
 template <typename T>
-void CalReduceSum(const size_t out_size, const T *input, T *output, const size_t *out_shape, const size_t shape_size,
-                  const size_t reduce_dim, const size_t dim_val, cudaStream_t cuda_stream);
-template <typename T>
-void CalReduceSumGrad(const size_t dout_size, const T *dout, const size_t *dout_shape, T *d_input,
-                      const size_t shape_size, const size_t reduce_dim, const size_t dim_val,
-                      cudaStream_t cuda_stream);
-template <typename T>
 void CalMul(const bool broadcast_flag, const size_t shape_len, const size_t *lft_shape, const size_t lft_num,
             const size_t *rht_shape, const size_t rht_num, const size_t *out_shape, const size_t out_num, const T *x0,
             const T *x1, T *y, cudaStream_t stream);
