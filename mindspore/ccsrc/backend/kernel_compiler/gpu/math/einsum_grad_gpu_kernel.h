@@ -112,7 +112,6 @@ class EinsumGradGpuKernel : public GpuKernel {
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
-    size_t mul_wrok_size = 0;
     for (auto &op_vec : single_op_) {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size = func_helper_.GetShapeSize(inp_shape);
@@ -148,10 +147,7 @@ class EinsumGradGpuKernel : public GpuKernel {
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       } else if (name == "ReduceSum") {
         auto inp_shape = std::get<1>(op);
-        size = sizeof(T);
-        for (auto &dim : inp_shape) {
-          size *= dim;
-        }
+        size = func_helper_.GetShapeSize(inp_shape);
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       }
       if (single_op_func_.count(name) == 0) {
@@ -243,10 +239,7 @@ class EinsumGradGpuKernel : public GpuKernel {
                                          stream_ptr);
       if (two_op_cnt == 0) {
         auto shape = input_shapes_[0];
-        size_t size = sizeof(T);
-        for (auto &v : shape) {
-          size *= v;
-        }
+        size_t size = func_helper_.GetShapeSize(shape);
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
           cudaMemcpyAsync(mid_res, dst_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
@@ -283,10 +276,7 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
       if (src_ptr != out_ptr) {
         auto back_shape = std::get<1>(single_op_[idx_op][0]);
-        size_t size = sizeof(T);
-        for (auto &v : back_shape) {
-          size *= v;
-        }
+        size_t size = func_helper_.GetShapeSize(back_shape);
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
           cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
@@ -320,10 +310,7 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
       if (src_ptr != out_ptr) {
         auto back_shape = std::get<3>(single_op_[idx_op].back());
-        size_t size = sizeof(T);
-        for (auto &v : back_shape) {
-          size *= v;
-        }
+        size_t size = func_helper_.GetShapeSize(back_shape);
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
           cudaMemcpyAsync(out_ptr, src_ptr, size, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
           "Transpose's cudaMemcpyAsync failed!");
@@ -366,10 +353,7 @@ class EinsumGradGpuKernel : public GpuKernel {
       }
       if (src_ptr != middle_res_ptr) {
         shape_c = std::get<3>(res_op_[idx_op - 1]);
-        size_t size = sizeof(T);
-        for (auto &v : shape_c) {
-          size *= v;
-        }
+        size_t size = func_helper_.GetShapeSize(shape_c);
         CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(middle_res_ptr, src_ptr, size, cudaMemcpyDeviceToDevice,
                                                           reinterpret_cast<cudaStream_t>(stream_ptr)),
                                           "Transpose's cudaMemcpyAsync failed!");
