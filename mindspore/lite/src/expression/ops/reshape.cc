@@ -16,6 +16,7 @@
 
 #include "src/expression/ops/reshape.h"
 #include "nnacl/reshape_parameter.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
@@ -51,6 +52,7 @@ ReshapeM::ReshapeM(OpParameter *param) {
   set_name(UniqueName("Reshape"));
 }
 
+static ImportReg reg(schema::PrimitiveType_Reshape,ReturnNode<ReshapeM>);
 
 namespace NN {
 Node *Reshape(const std::vector<int> &shape) {

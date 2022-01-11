@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/expression/ops/biasadd.h"
+#include "src/expression/ops/maxpool.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
 
+static ImportReg reg(schema::PrimitiveType_MaxPoolFusion,ReturnNode<MaxPoolM>);
 
 namespace NN {
 

@@ -60,22 +60,22 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
 BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
   auto op_param = malloc(sizeof(BNGradParameter));
   if (op_param == nullptr) {
-     MS_LOG(ERROR) << " cannot allocate BNGradParameter";
-     return;
-    }
-   expr()->SetSize(6);
-   set_name(bn_node.name() + "/bnGrad");
-   auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
-   auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node.OpParam());
-   bn_grad_param->epsilon_ = bn_param->epsilon_;
-   SetOpParam(op_param);
-   set_primitive(schema::PrimitiveType_BatchNormGrad);
-   EXPR e(this);
+    MS_LOG(ERROR) << " cannot allocate BNGradParameter";
+    return;
+  }
+  expr()->SetSize(6);
+  set_name(bn_node.name() + "/bnGrad");
+  auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
+  auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node.OpParam());
+  bn_grad_param->epsilon_ = bn_param->epsilon_;
+  SetOpParam(op_param);
+  set_primitive(schema::PrimitiveType_BatchNormGrad);
+  EXPR e(this);
   // Dgamma
-   expr_.emplace_back(e);
-   // Doffset
-   expr_.emplace_back(e);
- }
+  expr_.emplace_back(e);
+  // Doffset
+  expr_.emplace_back(e);
+}
 
 std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
   auto bn_grad_node = new BatchNorm2dGradM(*this);
@@ -92,6 +92,9 @@ std::unique_ptr<schema::CNodeT> BatchNorm2dM::CreateCNode(std::vector<uint32_t> 
   bn_node->primitive->value.value = prim;
   return bn_node;
 }
+
+
+
 
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {

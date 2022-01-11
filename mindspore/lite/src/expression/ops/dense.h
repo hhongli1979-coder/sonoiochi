@@ -26,11 +26,7 @@ namespace mindspore {
 namespace lite {
 class DenseM : public Node {
  public:
-  DenseM() = delete;
-  DenseM(OpParameter *param) {
-    SetOpParam(param);
-    Init();
-  }
+  DenseM() = default;
   DenseM(int in, int out, bool has_bias);
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;

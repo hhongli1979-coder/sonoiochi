@@ -18,6 +18,7 @@
 #include "src/expression/ops/depend.h"
 #include "src/expression/ops.h"
 #include "nnacl/matmul_parameter.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
@@ -99,6 +100,9 @@ std::unique_ptr<schema::CNodeT> DenseM::CreateCNode(std::vector<uint32_t> inputI
   return denseNode;
 }
 
+
+
+static ImportReg reg(schema::PrimitiveType_MatMul,ReturnNode<DenseM>);
 
 namespace NN {
  Node *Dense(int in, int out, bool has_bias) {

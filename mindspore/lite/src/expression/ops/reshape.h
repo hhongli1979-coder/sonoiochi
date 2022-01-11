@@ -25,6 +25,7 @@ namespace mindspore {
 namespace lite {
 class ReshapeM : public Node {
  public:
+  ReshapeM()=default;
   explicit ReshapeM(const std::vector<int> &shape);
   explicit ReshapeM(OpParameter *param);
 };

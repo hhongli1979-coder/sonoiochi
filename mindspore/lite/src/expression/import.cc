@@ -31,6 +31,17 @@
 namespace mindspore {
 namespace lite {
 
+std::unordered_map<mindspore::schema::PrimitiveType,import_func> ImportReg::import_map_;
+
+import_func ImportReg::GetImportFunc(mindspore::schema::PrimitiveType type) {
+    auto f = import_map_.find(type);
+    if (f == import_map_.end()) {
+     
+      return nullptr;
+    }
+    return f->second;
+ }
+
 OpParameter *Import::GetAttr(const schema::Primitive *prim) {
   auto parameter_gen = PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
   if (parameter_gen == nullptr) {
@@ -45,53 +56,20 @@ OpParameter *Import::GetAttr(const schema::Primitive *prim) {
   return parameter;
 }
 
-Node *Import::CreateNode(const schema::CNode *cnode, std::vector<const schema::Tensor *> value_tensors) {
-  Node *node = nullptr;
+Node *Import::CreateNode(const schema::CNode *cnode) {
   auto param = GetAttr(cnode->primitive());
-  switch (cnode->primitive()->value_type()) {
-    case mindspore::schema::PrimitiveType_Conv2DFusion: {
-      auto conv_node = new ConvM(param);
-      conv_node->LoadTensors(value_tensors);
-      node = conv_node;
-    } break;
-    case mindspore::schema::PrimitiveType_Activation: {
-      auto opNode = new ActM();
-      opNode->SetOpParam(param);
-      node = opNode;
-    } break;
-    case mindspore::schema::PrimitiveType_MatMul: {
-      auto OpNode = new DenseM(param);
-      auto tensor = value_tensors.at(0);
-      auto data = tensor->data();
-      auto weights = OpNode->input(1)->node();
-      weights->set_name(tensor->name()->str());
-      weights->data()->Copy(data->data(), data->size());
-      node = OpNode;
-    } break;
-    case mindspore::schema::PrimitiveType_MaxPoolFusion: {
-      auto OpNode = new MaxPoolM();
-      OpNode->SetOpParam(param);
-      node = OpNode;
-    } break;
-    case mindspore::schema::PrimitiveType_Transpose: {
-      auto OpNode = new TransposeM();
-      OpNode->SetOpParam(param);
-      node = OpNode;
-    } break;
-    case mindspore::schema::PrimitiveType_BiasAdd: {
-      auto OpNode = new BiasAddM();
-      OpNode->SetOpParam(param);
-      node = OpNode;
-    } break;
-    case mindspore::schema::PrimitiveType_Reshape: {
-      auto OpNode = new ReshapeM(param);
-      OpNode->SetOpParam(param);
-      node = OpNode;
-    } break;
-    default:
-      MS_LOG(ERROR) << "primitive " << EnumNamePrimitiveType(cnode->primitive()->value_type()) << " not supported";
-      break;
+  auto type = cnode->primitive()->value_type();
+  auto fn = ImportReg::GetImportFunc(type);
+    if (fn == nullptr) {
+    MS_LOG(ERROR) << "Cannot find importer for " << schema::EnumNamePrimitiveType(type);
+    return  nullptr;
+    }
+  auto node = fn();
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node" << cnode->name()->str();
+    return node;
   }
+  node->SetOpParam(param);
   node->set_name(cnode->name()->str());
   return node;
 }
@@ -151,20 +129,21 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     for (size_t j = 0; j < Cnode->inputIndex()->size(); j++) {
       int tensor_id = Cnode->inputIndex()->Get(j);
       const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
-      if (tensor->nodeType() == NodeType::NodeType_ValueNode) {
-        value_tensors.push_back(tensor);
-      } else {
-        auto iter = outputs.find(tensor_id);
-        if (iter == outputs.end()) {
-          MS_LOG(ERROR) << "could not find source for tensor " << tensor_id;
-          return nullptr;
+      auto iter = outputs.find(tensor_id);
+      if (iter == outputs.end()) {
+        // create value node if not exist 
+        if (tensor->nodeType() != NodeType::NodeType_CNode) {
+          auto valnode = new InputM(tensor);
+          outputs[tensor_id] = valnode->expr();
         } else {
-          param_tensors.push_back(iter->second);
+          MS_LOG(ERROR) << "did not found input tensor " << tensor_id;
         }
+      } else {
+        param_tensors.push_back(iter->second);
       }
     }
     // create expression from node //
-    node = CreateNode(Cnode, value_tensors);
+    node = CreateNode(Cnode);
     if (node != nullptr) {
       net->PushOp(node);
       std::vector<EXPR *> e = (*node)(param_tensors);
@@ -172,6 +151,8 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
         int tensor_id = Cnode->outputIndex()->Get(j);
         outputs[tensor_id] = e.at(j);
       }
+    } else {
+      MS_LOG(ERROR) << "failed to create node " << Cnode->name();
     }
   }
   std::vector<EXPR *> out;

@@ -43,12 +43,12 @@ int main(int argc, char *argv[]) {
     if (netTrain != nullptr) netTrain->PrintDot();
     #endif
   } else {
-    auto netloss = new NetWithLoss(argv[1]);
+    auto netloss = new ImportWithLoss(argv[1]);
     auto x = (*netloss)({input, label});
     // netloss->PrintDot();
     auto optimizer = NN::Adam(0.2); 
     // netloss->BuildGrad(optimizer);
-    netloss->BuildGrad(optimizer,netloss->small_->FindLearnable());
+    // netloss->BuildGrad(optimizer,netloss->small_->FindLearnable());
     netloss->PrintDot(); 
     delete netloss;
   }

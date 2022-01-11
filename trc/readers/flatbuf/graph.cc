@@ -14,7 +14,7 @@ Graph::Graph(const MetaGraph *graph) : graph_(graph) {
       map_in_i_[t].push_back(i);
     }
     for (int j = 0; j < node->outputIndex()->size(); j++) {
-      auto t = node->inputIndex()->Get(j);
+      auto t = node->outputIndex()->Get(j);
       map_out_[j].push_back(node);
       map_out_i_[j].push_back(i);
     }

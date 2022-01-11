@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "src/expression/ops/activation.h"
 #include "nnacl/fp32/activation_fp32.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
@@ -70,6 +70,7 @@ std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_
   return cnode;
 }
 
+static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
 namespace NN {
 Node *ReLU6() {
   auto r = new ActM(schema::ActivationType_RELU6);

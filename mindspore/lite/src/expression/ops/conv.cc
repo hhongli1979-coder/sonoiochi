@@ -18,6 +18,7 @@
 #include <memory>
 #include "src/expression/ops/depend.h"
 #include "nnacl/conv_parameter.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
@@ -115,6 +116,8 @@ std::unique_ptr<schema::CNodeT> ConvM::CreateCNode(std::vector<uint32_t> inputIn
   convNode->primitive->value.value = prim;
   return convNode;
 }
+
+static ImportReg reg(schema::PrimitiveType_Conv2DFusion,ReturnNode<ConvM>);
 
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {

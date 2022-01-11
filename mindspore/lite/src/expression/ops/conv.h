@@ -27,11 +27,7 @@ namespace lite {
 
 class ConvM : public Node {
  public:
-  ConvM() = delete;
-  explicit ConvM(OpParameter *param) {
-    SetOpParam(param);
-    Init();
-  }
+  ConvM() = default;
   explicit ConvM(const ConvConfig &cfg);
   void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
   Param *weight() override { return input(1)->node()->data(); }

@@ -98,9 +98,9 @@ class Loop: public Net {
   Node *loop_;
 };
 
-class NetWithLoss: public Net {
+class ImportWithLoss: public Net {
   public:
-    NetWithLoss(std::string file_name): Net("NetWithLoss") {
+    explicit ImportWithLoss(std::string file_name): Net("NetWithLoss") {
       Import import;
       net_ = import.ImportMs(file_name);
       loop_ = new Loop();

@@ -33,14 +33,6 @@ namespace lite {
 
 
 
-
-
-
-
-
-
-
-
 InputM::InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() {
     expr()->SetSize(0);
     expr()->SetDims(dims);
@@ -48,6 +40,14 @@ InputM::InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() 
     expr()->set_format(fmt);
     set_primitive(schema::PrimitiveType_NONE);
   }
+
+InputM::InputM(const schema::Tensor *tensor) {
+  std::vector<int> dims(tensor->dims()->size());
+  std::transform(tensor->dims()->begin(), tensor->dims()->end(),dims.begin(),[](int32_t x) {return x;});
+  InputM(dims,static_cast<TypeId>(tensor->dataType()), tensor->format());
+  data_.Copy(tensor->data()->data(), tensor->data()->size());
+}
+
 
 
 
