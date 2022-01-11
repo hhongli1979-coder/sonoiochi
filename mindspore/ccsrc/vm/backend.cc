@@ -35,7 +35,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/framework/graph_compiler.h"
 #include "utils/scoped_long_running.h"
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
 #include "utils/callbacks_ge.h"
 #endif
 #ifdef ENABLE_DEBUGGER
@@ -467,7 +467,6 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
   auto subgraph_need_compile = CompileGraph(root_graph);
-
   // Compile sub graphs.
   if (subgraph_need_compile) {
     MS_EXCEPTION_IF_NULL(root_graph->manager());

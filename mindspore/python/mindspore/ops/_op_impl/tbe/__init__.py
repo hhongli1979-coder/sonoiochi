@@ -62,6 +62,7 @@ from .apply_power_sign_ds import _apply_power_sign_ds_tbe
 from .apply_gradient_descent import _apply_gradient_descent_tbe
 from .apply_gradient_descent_ds import _apply_gradient_descent_ds_tbe
 from .apply_proximal_gradient_descent import _apply_proximal_gradient_descent_tbe
+from .apply_proximal_gradient_descent_ds import _apply_proximal_gradient_descent_ds_tbe
 from .sparse_apply_ftrl_v2 import _sparse_apply_ftrl_v2_tbe
 from .sparse_apply_adagrad_v2 import _sparse_apply_adagrad_v2_tbe
 from .approximate_equal import _approximate_equal_tbe
@@ -461,6 +462,7 @@ from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
+from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
@@ -511,6 +513,7 @@ from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .mul_no_nan_ds import _mul_no_nan_ds_tbe
 from .selu import _selu_tbe
+from .selu_ds import _selu_ds_tbe
 from .centralization import _centralization_tbe
 from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe

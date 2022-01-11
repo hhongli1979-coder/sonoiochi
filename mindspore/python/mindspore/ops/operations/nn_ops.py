@@ -134,9 +134,7 @@ class CeLU(Primitive):
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_float(alpha, 0.0, Rel.NE, "alpha", self.name)
         self.alpha = alpha
-        self.alpha2 = alpha
         self.add_prim_attr('alpha', self.alpha)
-        self.add_prim_attr('alpha2', self.alpha2)
 
 
 class Flatten(Primitive):
@@ -565,7 +563,7 @@ class Mish(PrimitiveWithInfer):
         return x_dtype
 
 
-class SeLU(PrimitiveWithInfer):
+class SeLU(Primitive):
     r"""
     Computes SeLU (scaled exponential Linear Unit) of input tensors element-wise.
 
@@ -610,14 +608,6 @@ class SeLU(PrimitiveWithInfer):
     def __init__(self):
         """Initialize SeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class ReLU6(PrimitiveWithCheck):
@@ -2684,7 +2674,7 @@ class L2Loss(Primitive):
         """Initialize L2Loss"""
 
 
-class DataFormatDimMap(PrimitiveWithInfer):
+class DataFormatDimMap(Primitive):
     """
     Returns the dimension index in the destination data format given in the source data format.
 
@@ -2724,14 +2714,6 @@ class DataFormatDimMap(PrimitiveWithInfer):
         self.src_format = validator.check_string(src_format, valid_values, "src_format", self.name)
         self.dst_format = validator.check_string(dst_format, valid_values, "dst_format", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = [mstype.int32]
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class RNNTLoss(PrimitiveWithInfer):
@@ -6282,7 +6264,7 @@ class ApplyGradientDescent(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class ApplyProximalGradientDescent(PrimitiveWithInfer):
+class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
 
@@ -6354,30 +6336,6 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
         """Initialize ApplyGradientDescent."""
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, alpha_shape, l1_shape, l2_shape, delta_shape):
-        validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        alpha_shape_len = len(alpha_shape)
-        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
-        if alpha_shape_len == 1:
-            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
-        l1_shape_len = len(l1_shape)
-        validator.check_int(l1_shape_len, 1, Rel.LE, "l1's rank", self.name)
-        if l1_shape_len == 1:
-            validator.check_int(l1_shape[0], 1, Rel.EQ, "l1_shape[0]", self.name)
-        l2_shape_len = len(l2_shape)
-        validator.check_int(l2_shape_len, 1, Rel.LE, "l2's rank", self.name)
-        if l2_shape_len == 1:
-            validator.check_int(l2_shape[0], 1, Rel.EQ, "l2_shape[0]", self.name)
-        return var_shape
-
-    def infer_dtype(self, var_dtype, alpha_dtype, l1_dtype, l2_dtype, delta_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {'var': var_dtype, 'delta': delta_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"alpha": alpha_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l1": l1_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l2": l2_dtype}, valid_dtypes, self.name)
-        return var_dtype
 
 
 class LARSUpdate(PrimitiveWithInfer):
