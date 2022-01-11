@@ -111,6 +111,7 @@ class EinsumGradGpuKernel : public GpuKernel {
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
+    work_size_ = 0;
     for (auto &op_vec : single_op_) {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size = func_helper_.GetShapeSize(inp_shape);
