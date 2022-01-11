@@ -108,7 +108,6 @@ class EinsumGradGpuKernel : public GpuKernel {
   }
   void InitInpOutSizeLists() {
     size_t size = 0;
-    size_t shape_size = 0;
     // if (T == float16) { reduce_sum_work_size = size * 2; } else { reduce_sum_work_size = size; }
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
@@ -116,7 +115,7 @@ class EinsumGradGpuKernel : public GpuKernel {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size = func_helper_.GetShapeSize(inp_shape);
       work_size_ = work_size_ > size ? work_size_ : size;
-      shape_size = inp_shape.size() > shape_size ? inp_shape.size() : shape_size;
+      shape_size_ = inp_shape.size() > shape_size_ ? inp_shape.size() : shape_size_;
       input_size_list_.emplace_back(size);
       output_size_list_.emplace_back(size);
 
@@ -134,7 +133,6 @@ class EinsumGradGpuKernel : public GpuKernel {
   }
   void InitWorkSizeLists() {
     size_t size = 0;
-    size_t shape_size = 0;
     size_t mul_val = (type_id_ == kNumberTypeFloat16) ? 2 : 1;
     size_t reduce_sum_wrok_size = 0;
     size_t mul_wrok_size = 0;
@@ -151,7 +149,7 @@ class EinsumGradGpuKernel : public GpuKernel {
         reduce_sum_wrok_size = reduce_sum_wrok_size > size * mul_val ? reduce_sum_wrok_size : size * mul_val;
       }
       if (single_op_func_.count(name) == 0) {
-        shape_size = out_shape.size() > shape_size ? out_shape.size() : shape_size;
+        shape_size_ = out_shape.size() > shape_size_ ? out_shape.size() : shape_size_;
         work_size_ = work_size_ > size ? work_size_ : size;
         workspace_size_list_.emplace_back(size);
       }
@@ -164,9 +162,9 @@ class EinsumGradGpuKernel : public GpuKernel {
     if (reduce_sum_wrok_size > 0) {
       workspace_size_list_.emplace_back(reduce_sum_wrok_size);
     }
-    workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
-    workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
-    workspace_size_list_.emplace_back(shape_size * sizeof(size_t));
+    workspace_size_list_.emplace_back(shape_size_ * sizeof(size_t));
+    workspace_size_list_.emplace_back(shape_size_ * sizeof(size_t));
+    workspace_size_list_.emplace_back(shape_size_ * sizeof(size_t));
   }
   void LaunchForward(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
@@ -371,6 +369,7 @@ class EinsumGradGpuKernel : public GpuKernel {
   EinsumHelper<T> func_helper_;
   TypeId type_id_;
   size_t work_size_;
+  size_t shape_size_;
   std::vector<std::vector<size_t>> input_shapes_;
   std::vector<size_t> out_shape_;
   std::vector<std::vector<OpStruct>> single_op_;
