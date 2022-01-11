@@ -910,13 +910,6 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
     cpu_desc.data_type = kNumberTypeFloat16;
   }
   int ret;
-#ifndef WEIGHT_DECODE_CLIP
-  ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kernel_data_type);
-  if (ret != RET_OK) {
-    MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
-    return RET_NOT_SUPPORT;
-  }
-#endif
   std::map<Tensor *, Tensor *> restored_origin_tensors;
 
   if (is_train_session_) {
@@ -959,14 +952,6 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
     gpu_desc.data_type = prefer_data_type;
   }
   int ret;
-#ifndef WEIGHT_DECODE_CLIP
-  // weight dequant
-  ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kNumberTypeFloat32);
-  if (ret != RET_OK) {
-    MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
-    return RET_NOT_SUPPORT;
-  }
-#endif
   // we don't need to restore tensor for copy data
   ret = CopyConstTensorData(in_tensors, op_parameter->type_);
   if (ret != RET_OK) {
@@ -1038,16 +1023,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
                                                  TypeId prefer_data_type) {
   MS_ASSERT(node != nullptr);
   // why we need this
-  TypeId data_type;
-  if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
-    if (in_tensors.front()->data_type() == kNumberTypeBool) {
-      data_type = kNumberTypeBool;
-    } else {
-      data_type = kNumberTypeFloat32;
-    }
-  } else {
-    data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
-  }
+  TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::LiteKernel *kernel = nullptr;
   int status;
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
@@ -1062,11 +1038,17 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     MS_LOG(ERROR) << "Can not find OpParameter!type: " << GetPrimitiveTypeName(node->primitive_, schema_version_);
     return nullptr;
   }
-
+  int ret;
 #ifdef WEIGHT_DECODE_CLIP
   if ((op_parameter->quant_type_ == schema::QuantType_QUANT_WEIGHT) ||
       (node->quant_type_ == schema::QuantType_QUANT_WEIGHT)) {
     MS_LOG(ERROR) << unsupport_weight_decode_log;
+    return nullptr;
+  }
+#else
+  ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kNumberTypeFloat32);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Dequant input tensors failed: " << ret;
     return nullptr;
   }
 #endif
@@ -1089,7 +1071,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
                     << node->name_;
       if (status == RET_ERROR) {
         op_parameters_.erase(node->output_indices_.at(0));
-        auto ret = InferNodeShape(node);
+        ret = InferNodeShape(node);
         if (ret == RET_INFER_INVALID || ret == RET_OK) {
           op_parameter = op_parameters_[node->output_indices_.at(0)];
           op_parameter->thread_num_ = kernel_thread_count;
@@ -1112,7 +1094,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
                     << node->name_;
       if (status == RET_ERROR) {
         op_parameters_.erase(node->output_indices_.at(0));
-        auto ret = InferNodeShape(node);
+        ret = InferNodeShape(node);
         if (ret == RET_INFER_INVALID || ret == RET_OK) {
           op_parameter = op_parameters_[node->output_indices_.at(0)];
           op_parameter->thread_num_ = kernel_thread_count;
@@ -1133,7 +1115,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     return kernel;
   } else if (status == RET_ERROR) {
     op_parameters_.erase(node->output_indices_.at(0));
-    auto ret = InferNodeShape(node);
+    ret = InferNodeShape(node);
     if (!(ret == RET_INFER_INVALID || ret == RET_OK)) {
       MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
     }
@@ -1230,12 +1212,6 @@ int Scheduler::SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_
     std::vector<Tensor *> inputs;
     std::vector<Tensor *> outputs;
     FindNodeInoutTensors(*node, &inputs, &outputs);
-#ifndef WEIGHT_DECODE_CLIP
-    if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
-      *prefer_data_type = kNumberTypeFloat32;
-      return RET_OK;
-    }
-#endif
     TypeId data_type = GetFirstFp32Fp16OrInt8Type(inputs);
     if (data_type != kNumberTypeFloat32 && data_type != kNumberTypeFloat16) {
       *prefer_data_type = kNumberTypeFloat32;
