@@ -82,7 +82,7 @@ class EinsumGpuKernel : public GpuKernel {
     for (size_t idx = 1; idx < single_op_.size(); ++idx) {
       input_ptr = GetDeviceAddress<T>(inputs, idx);
       RunSingleOpVecProcess(input_ptr, single_op_[idx], stream_ptr, src_ptr, dst_ptr);
-      name = std::get<0>(res_op_[count]);
+      auto name = std::get<0>(res_op_[count]);
       auto shape_a = std::get<1>(res_op_[count]);
       auto shape_b = std::get<2>(res_op_[count]);
       auto shape_c = std::get<3>(res_op_[count]);

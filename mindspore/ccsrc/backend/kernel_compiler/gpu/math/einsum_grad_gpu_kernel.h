@@ -116,7 +116,7 @@ class EinsumGradGpuKernel : public GpuKernel {
       auto &inp_shape = std::get<1>(op_vec[0]);
       size = func_helper_.GetShapeSize(inp_shape);
       work_size_ = work_size_ > size ? work_size_ : size;
-      shape_size = inp_shape.size() > shape_size ? shape.size() : shape_size;
+      shape_size = inp_shape.size() > shape_size ? inp_shape.size() : shape_size;
       input_size_list_.emplace_back(size);
       output_size_list_.emplace_back(size);
 
@@ -325,6 +325,8 @@ class EinsumGradGpuKernel : public GpuKernel {
     T *dst_ptr = middle_res_ptr;
     size_t idx_op = 0;
     size_t two_op_cnt = 0;
+    size_t work_idx = inputs.size() - 2;
+    T *work0 = GetDeviceAddress<T>(workspace, work_idx);
     while (idx_op < res_op_.size()) {
       auto name = std::get<0>(res_op_[idx_op]);
       auto shape_a = std::get<1>(res_op_[idx_op]);
