@@ -20,6 +20,84 @@ from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
+class ExtractGlimpse(Primitive):
+    """
+    Extracts glimpse from the input image tensor and return a window.
+
+    Note:
+        If the window and input image tensor overlap,random noise is filled.
+
+    Args:
+        centered (bool): An optional `bool`. Defaults to `True`. Indicates if the offset coordinates
+            are centered relative to the image, in which case the (0, 0) offset is relative to the center of
+            the center of the input images. If false, the (0, 0) offset corresponds to the upper left corner
+            of the input images.
+        normalized (bool): An optional `bool`. Defaults to `True`. indicates if the offset
+            coordinates are normalized.
+        uniform_noise (bool): An optional `bool`. Defaults to `True`. indicates if the noise should be
+            generated using a uniform distribution or a Gaussian distribution.
+        noise (str): An optional string that defaults to `uniform`.
+
+    Inputs:
+        - **input** (Tensor) - A 4-D float tensor of shape [batch_size, height, width, channels].
+          Types allowed: float32.
+        - **size** (Tensor) - A 1-D tensor of 2 elements containing the size of the glimpses to extract.
+          The glimpse height must be specified first, following by the glimpse width. Types allowed: int32.
+        - **offsets** (Tensor) - A 2-D integer tensor of shape [batch_size, 2] containing the y, x locations
+          of the center of each window. Types allowed: float32.
+
+    Outputs:
+        A 4-D tensor of shape [batch_size, glimpse_height, glimpse_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If `centered` is not a bool.
+        TypeError: If `normalize` is not a bool.
+        TypeError: If `uniform_noise` is not a bool.
+        ValueError: If `noise` is not `uniform`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> class SS(nn.Cell):
+        ...         def __init__(self, size_, centered, normalized, uniform_noise, noise):
+        ...             super(SS, self).__init__()
+        ...             self.a = size_
+        ...             self.ss = P.ExtractGlimpse(centered = centered, normalized = normalized, uniform_noise = uniform_noise,         ...             noise = noise)
+        ...         def construct(self, x, offsets):
+        ...             return self.ss(x, self.a, offsets);
+        >>> x = Tensor(np.random.randn(1, 4, 2, 3).astype(np.float32))
+        >>> size_ = Tensor(np.array([2, 2]).astype("int32"))
+        >>> offsets = Tensor(np.array([[0, 0]]).astype("float32"))
+        >>> context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+        >>> ss = SS(size_, True, True, True, "uniform")
+        >>> output = ss(x, offsets)
+        >>> print(output)
+        [[[[ 0.95008844 -0.1513572  -0.10321885]
+           [ 0.41059852  0.14404356  1.4542735 ]]
+
+          [[ 0.7610377   0.12167501  0.44386324]
+           [ 0.33367434  1.4940791  -0.20515826]]]]
+    """
+    @prim_attr_register
+    def __init__(self, centered, normalized, uniform_noise, noise):
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['input', 'size', 'offsets'], outputs=['output'])
+        self.centered = centered
+        self.normalized = normalized
+        self.uniform_noise = uniform_noise
+        self.noise = noise
+        self.add_prim_attr('centered', self.centered)
+        self.add_prim_attr('normalized', self.normalized)
+        self.add_prim_attr('noise', self.noise)
+        self.add_prim_attr('uniform_noise', self.uniform_noise)
+        validator.check_value_type("centered", centered, [bool], self.name)
+        validator.check_value_type("normalized", normalized, [bool], self.name)
+        validator.check_value_type("noise", noise, [str], self.name)
+        validator.check_string(noise, ["uniform"], "noise", self.name)
+        validator.check_value_type("uniform_noise", uniform_noise, [bool], self.name)
+        self.set_const_input_indexes([1])
+
 
 class CropAndResize(PrimitiveWithInfer):
     """
@@ -147,7 +225,7 @@ class CropAndResize(PrimitiveWithInfer):
 
 
 class NonMaxSuppressionV3(Primitive):
-    r"""
+    """
         Greedily selects a subset of bounding boxes in descending order of score.
 
     .. warning::

@@ -27,11 +27,12 @@
 
 namespace mindspore {
 namespace prim {
+
 GVAR_DEF(ValuePtr, kValueOne, std::make_shared<Int64Imm>(1));
-#define COMMA ,
 GVAR_DEF(mindspore::HashMap<std::string COMMA ValuePtr>, kSideEffectPropagate,
          {{mindspore::GRAPH_FLAG_SIDE_EFFECT_PROPAGATE COMMA kValueOne}});
-#undef COMMA
+
+constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kGather = "Gather";
 constexpr auto kAddcdiv = "Addcdiv";
@@ -194,6 +195,8 @@ constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironAdd = "EnvironAdd";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+
+inline const PrimitivePtr kPrimExtractGlimpse = std::make_shared<Primitive>(kExtractGlimpse);
 
 //
 // Here list all primitives used in backend or some special primitives used by core.

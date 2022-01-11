@@ -2513,6 +2513,16 @@ test_case_nn_ops = [
         'desc_bprop': [Tensor(np.arange(-1, 1, 0.25).reshape((2, 2, 2, 1, 1)).astype(np.float32))]}),
 ]
 
+test_case_image_ops = [
+
+    ('Extract_Glimpse', {
+        'block': Extract_Glimpse(),
+        'desc_inputs': [Tensor(0.0, mstype.float32),
+                        Tensor(np.array([0, 1]).astype(np.int32)), Tensor(0.0, mstype.float32)],
+        'skip': ['backward']}),
+
+]
+
 test_case_array_ops = [
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
