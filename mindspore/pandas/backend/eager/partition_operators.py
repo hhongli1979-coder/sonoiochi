@@ -15,6 +15,7 @@ def map(partitions, map_func):
     )
     return output_partitions
 
+
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     if axis == 0:
@@ -35,32 +36,6 @@ def reduce(partitions, reduce_func, axis=0):
             output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     return output_parts
-
-def repartition(partitions, output_shape):
-    input_shape = partitions.shape
-
-    def slice_task(df, i, j, part_row_size, part_col_size, p, q):
-        df_data = df.iloc[i : i + part_row_size, j : j + part_col_size].copy()
-        return Partition.put(df_data, (p, q), len(df_data), len(df_data.columns))
-
-    if input_shape == (1,1):
-        df = partitions[0,0].get()
-        if len(df) == 0:
-            return partitions
-        part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
-        part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
-        output_partitions = np.array(
-            [
-                [slice_task(df, i, j, part_row_size, part_col_size, p, q)
-                    for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1]))
-                ]
-                for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0]))
-            ]
-        )
-        return output_partitions
-    else:
-        print('Repartition not supported')
-        return None
 
 
 def to_pandas(partitions):
@@ -328,3 +303,134 @@ def indexing_mask(partitions, rows_index, columns_index):
     reset_coord(output_partitions)
 
     return output_partitions
+
+
+def repartition(parts, output_shape, mblock_size):
+    """Perform repartition on partitions, experimental.
+
+    Args:
+        parts (np.ndarray): numpy array of Partition objects.
+        output_shape (tuple(int, int)): the expected output partition shape.
+        mblock_size (int): the minimum block size.
+
+    Returns:
+        result (np.ndarray): numpy array of Partition objects.
+    """
+    row_size, col_size = output_shape
+    if parts.shape == (1, 1):
+        df = parts[0, 0].get()
+        row_len, col_len = df.shape
+        row_quot = row_len // row_size
+        row_remain = row_len % row_size
+        row_block_size = row_quot if row_remain == 0 else row_quot + 1
+        part_row_size = max(row_block_size, mblock_size)
+        col_quot = col_len // col_size
+        col_remain = col_len % col_size
+        col_block_size = col_quot if col_remain == 0 else col_quot + 1
+        part_col_size = max(col_block_size, mblock_size)
+
+        row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+        col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+        row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+        col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+
+        output_parts = np.array(
+            [[Partition.put(df.iloc[rs, cs].copy(), (i, j)) for j, cs in zip(range(col_size), col_slices)]
+             for i, rs in zip(range(row_size), row_slices)]
+        )
+        return output_parts
+    else:
+        cur_rp, cur_cp = parts.shape
+        if cur_rp != row_size:
+            parts = axis_repartition(parts, output_shape[0], axis=0, mblock_size=mblock_size)
+        if cur_cp != col_size:
+            parts = axis_repartition(parts, output_shape[1], axis=1, mblock_size=mblock_size)
+        return parts
+
+
+def get_axis_repart_range(parts, size, axis, mblock_size=32):
+    """Perform repartition along the given axis.
+
+    Args:
+        parts (np.ndarray): numpy array of Partition objects.
+        size (int): the expected repartition size.
+        axis {0, 1}: axis to repartition on, 0 for row, 1 for column.
+        mblock_size (int): minimum block size.
+
+    Returns:
+        repart_range_dict (dict{int: dict{int: slice}): A dictionary of dictionary, where key is new partition.
+        indice, value is a dictionary of old partition indices and corresponding slice objects.
+        axis_size (int): size of the axis after repartition.
+    """
+    axis_lens = get_row_lengths(parts) if axis == 0 else get_column_widths(parts)
+    axis_lens.insert(0, 0)
+    axis_lens = np.array(axis_lens)
+    axis_len = axis_lens.sum()
+    old_split_points = axis_lens.cumsum()
+    quotient = axis_len // size
+    remainder = axis_len % size
+    block_size = quotient if remainder == 0 else quotient + 1
+    block_size = max(block_size, mblock_size)
+    new_split_points = np.append(np.arange(0, axis_len, block_size), axis_len)
+    repart_range_dict = {}
+    p_old = 0
+    for p_new in range(len(new_split_points) - 1):
+        slices = {}
+        new_start = new_split_points[p_new]
+        new_stop = new_split_points[p_new + 1]
+        while p_old < len(old_split_points) - 1:
+            old_start = old_split_points[p_old]
+            old_stop = old_split_points[p_old + 1]
+            if old_stop <= new_start:
+                p_old += 1
+                continue
+            elif old_start >= new_stop:
+                break
+
+            if old_start < new_start:
+                if old_stop <= new_stop:
+                    slices[p_old] = slice(new_start - old_start, None, None)
+                    p_old += 1
+                else:
+                    slices[p_old] = slice(new_start - old_start, new_stop - old_start, None)
+                    break
+            else:
+                if old_stop <= new_stop:
+                    slices[p_old] = slice(None)
+                    p_old += 1
+                else:
+                    slices[p_old] = slice(0, new_stop - old_start, None)
+                    break
+        repart_range_dict[p_new] = slices
+
+    axis_size = len(new_split_points) - 1
+    return repart_range_dict, axis_size
+
+
+def axis_repartition(parts, size, axis=0, mblock_size=32):
+    repart_range_dict, axis_size = get_axis_repart_range(parts, size, axis=axis, mblock_size=mblock_size)
+    if axis == 0:
+        new_shape_row = axis_size
+        new_shape_col = len(parts[0])
+    else:
+        new_shape_row = len(parts)
+        new_shape_col = axis_size
+    result = np.ndarray((new_shape_row, new_shape_col), dtype=object)
+    if axis == 0:
+        for j in range(len(result[0])):
+            for i, d in repart_range_dict.items():
+                segments = []
+                for m, s in d.items():
+                    segments.append(parts[m, j].data.iloc[s])
+                data = pandas.concat(segments, axis=0)
+                result[i, j] = Partition(data, (i, j), *data.shape)
+    else:
+        for i in range(len(result)):
+            for j, d in repart_range_dict.items():
+                segments = []
+                for n, s in d.items():
+                    segments.append(parts[i, n].data.iloc[:, s])
+                data = pandas.concat(segments, axis=1)
+                result[i, j] = Partition(data, (i, j), *data.shape)
+
+    return result

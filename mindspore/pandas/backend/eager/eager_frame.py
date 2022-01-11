@@ -120,8 +120,8 @@ class EagerFrame(BaseFrame):
             reduced_partitions = reduced_partitions.T
         return EagerFrame(reduced_partitions)
 
-    def repartition(self, output_shape):
-        output_partitions = self.ops.repartition(self.partitions, output_shape)
+    def repartition(self, output_shape, mblock_size=mpd.config.mblock_size):
+        output_partitions = self.ops.repartition(self.partitions, output_shape, mblock_size)
         return EagerFrame(output_partitions)
 
     def to_pandas(self):
