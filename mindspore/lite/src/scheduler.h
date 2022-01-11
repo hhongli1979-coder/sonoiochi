@@ -88,9 +88,10 @@ class Scheduler {
                          const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel);
 
   int InitKernels(std::vector<kernel::LiteKernel *> dst_kernels);
-  kernel::LiteKernel *SchedulePartialToKernel(const lite::Model::Node *src_node);
+  kernel::LiteKernel *SchedulePartialToKernel(const lite::Model::Node *src_node, std::vector<int> *partial_lists);
   // schedule a partial node to a subgraph_kernel
-  std::vector<kernel::LiteKernel *> ScheduleSubGraphToSubGraphKernels(const int &subgraph_index);
+  std::vector<kernel::LiteKernel *> ScheduleSubGraphToSubGraphKernels(const int &subgraph_index,
+                                                                      std::vector<int> *partial_lists);
   // schedule a node to a kernel
   kernel::LiteKernel *ScheduleNodeToKernel(const Model::Node *src_node, TypeId prefer_data_type = kTypeUnknown);
   // schedule a Model::Graph into a vector of subgraph_kernel
@@ -98,13 +99,13 @@ class Scheduler {
   // schedule a Model::SubGraph into a vector of kernel and subgraph_kernel
   int ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                 std::vector<lite::Tensor *> *in_tensors, std::vector<lite::Tensor *> *out_tensors,
-                                TypeId prefer_data_type = kTypeUnknown);
+                                std::vector<int> *partial_lists, TypeId prefer_data_type = kTypeUnknown);
   // vector<LiteKernel/SubGraphKernel> --> vector<SubGraphKernel>
   int ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel, std::vector<kernel::LiteKernel *> *dst_kernel,
                          std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
   // create subgraph_kernel from a vector of kernel
-  std::vector<kernel::LiteKernel *> ScheduleMainSubGraphToKernels();
-  kernel::LiteKernel *SchedulePartialToSubGraphKernel(const int &subgraph_index);
+  std::vector<kernel::LiteKernel *> ScheduleMainSubGraphToKernels(std::vector<int> *partial_lists);
+  kernel::LiteKernel *SchedulePartialToSubGraphKernel(const int &subgraph_index, std::vector<int> *partial_lists);
   kernel::SubGraphType PartialSubGraphType(const std::vector<kernel::LiteKernel *> &kernels);
 
   // other methods
