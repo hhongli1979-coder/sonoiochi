@@ -3221,7 +3221,7 @@ class DropoutDoMask(Primitive):
         pass
 
 
-class ResizeBilinear(PrimitiveWithInfer):
+class ResizeBilinear(Primitive):
     r"""
     Resizes an image to a certain size using the bilinear interpolation.
 
@@ -3268,6 +3268,7 @@ class ResizeBilinear(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, size, align_corners=False):
         """Initialize ResizeBilinear."""
+        self.init_prim_io_names(inputs=['origin_image'], outputs=['y'])
         validator.check_value_type("size", size, [tuple, list], self.name)
         validator.check_equal_int(len(size), 2, "size len", self.name)
         for item in size:
@@ -3276,20 +3277,6 @@ class ResizeBilinear(PrimitiveWithInfer):
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         for i, value in enumerate(size):
             validator.check_positive_int(value, f'{i}th value of size', self.name)
-
-    def infer_shape(self, input_shape):
-        validator.check("input shape rank", len(input_shape), "", 4, Rel.EQ, self.name)
-        input_shape = list(input_shape)
-        batch, channel, _, _ = input_shape
-        out_shape = [batch, channel]
-        for i in self.size:
-            out_shape.append(int(i))
-        return out_shape
-
-    def infer_dtype(self, input_dtype):
-        validator.check_tensor_dtype_valid('input_dtype', input_dtype, [mstype.float16, mstype.float32],
-                                           self.name)
-        return input_dtype
 
 
 class OneHot(Primitive):

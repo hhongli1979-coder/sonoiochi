@@ -357,7 +357,9 @@ from .ceil import _ceil_tbe
 from .ceil_ds import _ceil_ds_tbe
 from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
+from .resize_bilinear_ds import _resize_bilinear_ds_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
+from .resize_bilinear_grad_ds import _resize_bilinear_grad_ds_tbe
 from .flatten import _flatten_tbe
 from .flatten_ds import _flatten_ds_tbe
 from .roi_align import _roi_align_tbe

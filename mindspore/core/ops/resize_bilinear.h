@@ -32,7 +32,7 @@ constexpr auto kNameResizeBilinear = "ResizeBilinear";
 class MS_CORE_API ResizeBilinear : public PrimitiveC {
  public:
   /// \brief Constructor.
-  ResizeBilinear() : PrimitiveC(kNameResizeBilinear) {}
+  ResizeBilinear() : PrimitiveC(kNameResizeBilinear) { InitIOName({"origin_image"}, {"y"}); }
   /// \brief Destructor.
   ~ResizeBilinear() = default;
   MS_DECLARE_PARENT(ResizeBilinear, PrimitiveC);

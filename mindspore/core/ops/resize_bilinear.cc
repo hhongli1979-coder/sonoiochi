@@ -25,6 +25,53 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t kInputNum = 1;
+  const int64_t kShapeSize = 4;
+  const int64_t kShapeIndex0 = 0;
+  const int64_t kShapeIndex1 = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
+  auto input_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kInputIndex0);
+  MS_EXCEPTION_IF_NULL(input_shape_ptr);
+  ShapeVector input_shape = input_shape_ptr->shape();
+  (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kEqual, kShapeSize, prim_name);
+  if (input_shape_ptr->IsDynamic()) {
+    ShapeVector input_min_shape = input_shape_ptr->min_shape();
+    ShapeVector input_max_shape = input_shape_ptr->max_shape();
+    ShapeVector out_shape = {input_shape[kShapeIndex0], input_shape[kShapeIndex1]};
+    ShapeVector out_min_shape = {input_min_shape[kShapeIndex0], input_min_shape[kShapeIndex1]};
+    ShapeVector out_max_shape = {input_max_shape[kShapeIndex0], input_max_shape[kShapeIndex1]};
+    auto size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kSize));
+    (void)out_shape.insert(out_shape.end(), size.begin(), size.end());
+    (void)out_min_shape.insert(out_min_shape.end(), size.begin(), size.end());
+    (void)out_max_shape.insert(out_max_shape.end(), size.begin(), size.end());
+    return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
+  } else {
+    ShapeVector out_shape = {input_shape[kShapeIndex0], input_shape[kShapeIndex1]};
+    auto size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kSize));
+    (void)out_shape.insert(out_shape.end(), size.begin(), size.end());
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  const int64_t kInputNum = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  auto base_type = input_args[kInputIndex0]->BuildType();
+  MS_EXCEPTION_IF_NULL(base_type);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_type", base_type, valid_types, prim_name);
+  return base_type;
+}
+}  // namespace
+
 void ResizeBilinear::set_size(const std::vector<int64_t> &size) { (void)this->AddAttr(kSize, MakeValue(size)); }
 
 std::vector<int64_t> ResizeBilinear::get_size() const { return GetValue<std::vector<int64_t>>(GetAttr(kSize)); }
@@ -42,25 +89,13 @@ void ResizeBilinear::Init(const std::vector<int64_t> &size, const bool align_cor
   this->set_size(size);
   this->set_align_corners(align_corners);
 }
+
 AbstractBasePtr ResizeBilinearInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kEqual, 1, prim_name);
-
-  // Infer shape
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  const int64_t shape_size = 4;
-  (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kEqual, shape_size, prim_name);
-  std::vector<int64_t> out_shape = {input_shape[0], input_shape[1]};
-  auto size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kSize));
-  (void)out_shape.insert(out_shape.end(), size.begin(), size.end());
-
-  // Infer type
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_type", input_args[0]->BuildType(), valid_types, prim_name);
-  return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), out_shape);
+  auto type = InferType(primitive, input_args);
+  auto shape = InferShape(primitive, input_args);
+  return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_C(kNameResizeBilinear, ResizeBilinear);
+REGISTER_PRIMITIVE_EVAL_IMPL(ResizeBilinear, prim::kPrimResizeBilinear, ResizeBilinearInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
