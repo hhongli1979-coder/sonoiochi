@@ -46,7 +46,37 @@ abstract::ShapePtr RandomPoissonV2InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  
+  auto shape = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto rate = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  
+  auto input_type_rate = input_args[1]->BuildType();
+  MS_EXCEPTION_IF_NULL(input_type_rate);
+  if (!input_type_rate->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s"
+                            << " input must be tensor type but got " << input_type_rate->ToString();
+  }
 
+  const std::set<TypePtr> valid_types_rate = {kFloat16, kFloat32, kFloat64,kDouble16, kDouble32, kDouble64,kInt32, kInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("rate", input_type_rate, valid_types_rate, prim_name);
+  
+  auto input_type_shape = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(input_type_shape);
+  if (!input_type_shape->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s"
+                            << " input must be tensor type but got " << input_type_shape->ToString();
+  }
+  const std::set<TypePtr> valid_types = {kInt32, kInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input_type_shape, valid_types, prim_name);
+  return input_type_rate;
+  }
 }
 }  // namespace
 
