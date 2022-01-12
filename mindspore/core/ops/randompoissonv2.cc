@@ -29,33 +29,7 @@ namespace ops {
 namespace {
 abstract::ShapePtr RandomPoissonV2InferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
-                                           prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto num_samples_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  if (x_shape.size() != 2) {
-    MS_EXCEPTION(ValueError) << "The rank of input need to be equal to 2, but got " << x_shape.size();
-  }
-  if (num_samples_shape.size() != 0) {
-    MS_EXCEPTION(ValueError) << "The rank of num_samples need to be equal to 0, but got " << num_samples_shape.size();
-  }
-//  if (x_shape[1] != 2) {
-//    MS_EXCEPTION(ValueError) << "The last dimension of input must be 2, but got " << std::to_string(x_shape[1]);
-//  }
-  std::vector<int64_t> output_shape;
-  output_shape.push_back(x_shape[0]);
-  output_shape.push_back(num_samples_shape[0]);
-  return std::make_shared<abstract::Shape>(output_shape);
-}
-
-TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
+   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
@@ -69,6 +43,10 @@ TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   output_shape.push_back(x_shape[0]);
   output_shape.push_back(num_samples_shape[0]);
   return std::make_shared<abstract::Shape>(output_shape);
+}
+
+TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+
 }
 }  // namespace
 
