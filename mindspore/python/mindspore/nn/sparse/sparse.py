@@ -17,6 +17,57 @@ from mindspore.ops import operations as P
 from ..cell import Cell
 
 
+class SparseSlice(Cell):
+    """
+    Slices a SparseTensor based on the "start" and "size".
+
+    Inputs:
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 2D Tensor of type int64 which specifies the shape of sparsetensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the slice.
+        - **size** (Tensor) - A 1D Tensor of type int64, represents the size of the slice.
+
+    Returns:
+        A `SparseTensor` objects resulting from splicing.
+        - *y_indices: A Tensor of type int64.
+        - *y_values: A Tensor. Has the same type as "values".
+        - *y_shape: A Tensor of type int64.
+
+    Raises:
+        TypeError: If `sparse_tensor.indices` is not a Tensor.
+        TypeError: If 'sparse_tensor.values' is not a Tensor.
+        TypeError: If 'sparse_tensor.shape' is not a tuple.
+        TypeError: If the dtype of `indices`, `shape`, `start`, `size` are not int64.
+        ValueError: If `shape`, shape of `indices` and shape of `values` don't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2], [1, 3], [2, 2]])
+        >>> values = Tensor([1, 2, 3, 4], dtype=ms.int64)
+        >>> shape = [3, 4]
+        >>> start = [0, 1]
+        >>> size = [2, 3]
+        >>> out_ST = SparseTensor(indices=[[0, 1], [1, 2], [1, 3], [2, 2]], values=[1, 2, 3, 4], dense_shape=[3, 4])
+        >>> out = sparse_ops.sparse_slice(out_ST, [0, 1], [2, 3])
+        >>> print(out)
+        [[1 0 0]
+         [0 2 3]]
+    """
+    def __init__(self):
+        """Initialize SparseSlice."""
+        super(SparseSlice, self).__init__()
+        self.sparse_slice = P.SparseSlice()
+
+    def construct(self, indices, values, shape, start, size):
+        return self.sparse_slice(indices, values, shape, start, size)
+
+
 class SparseToDense(Cell):
     """
     Converts a sparse tensor into dense.

@@ -526,6 +526,8 @@ inline const PrimitivePtr kPrimCSRTensorGetIndices = std::make_shared<Primitive>
 inline const PrimitivePtr kPrimCSRTensorGetDenseShape = std::make_shared<Primitive>("CSRTensorGetDenseShape");
 
 // Sparse ops
+inline const PrimitivePtr kPrimSparseSlice = std::make_shared<Primitive>("SparseSlice");
+inline const PrimitivePtr kPrimSparseSliceGrad = std::make_shared<Primitive>("SparseSliceGrad");
 inline const PrimitivePtr kPrimSparseTensorDenseMatmul = std::make_shared<Primitive>("SparseTensorDenseMatmul");
 inline const PrimitivePtr kPrimCSRDenseMul = std::make_shared<Primitive>("CSRDenseMul");
 inline const PrimitivePtr kPrimCSRReduceSum = std::make_shared<Primitive>("CSRReduceSum");
