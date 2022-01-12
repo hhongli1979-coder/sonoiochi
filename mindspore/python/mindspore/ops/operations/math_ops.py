@@ -2911,6 +2911,7 @@ class Einsum(Primitive):
       left_equation.replace(' ', '')
       left_op = left_equation.split(",")
       for cur_op in left_op:
+        cur_op.replace('...', '')
         if cur_op.isalpha() == False:
           raise TypeError("the each op can only consist of [a-zA-z]!")
       right_equation = seg_equation[1]
