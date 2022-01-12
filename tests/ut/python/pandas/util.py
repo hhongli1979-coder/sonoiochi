@@ -102,12 +102,12 @@ class TestUtil:
         name = "create_df_range.csv"
         if self.use_csv and not create_cache:
             df = module.read_csv(name)
-        else: 
+        else:
             data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
             data = data * 3
             ##create duplicate row
             data[1] = data[3]
-            columns = [ chr(i) for i in range(65,65+self.columns)] 
+            columns = [ chr(i) for i in range(65,65+self.columns)]
             df = module.DataFrame(data, columns=columns)
             if create_cache:
                 df.to_csv(name)
@@ -117,14 +117,14 @@ class TestUtil:
         name = "create_df_range_float.csv"
         if self.use_csv and not create_cache:
             df = module.read_csv(name)
-        else: 
+        else:
             data = np.arange(self.rows*self.columns,0,-1, np.float64).reshape(self.rows, self.columns)
             data = data * 3
             ##create duplicate row and nan
             data[1] = data[3]
             data[4][1] = np.nan
             data[5][3] = np.nan
-            columns = [ chr(i) for i in range(65,65+self.columns)] 
+            columns = [ chr(i) for i in range(65,65+self.columns)]
             df = module.DataFrame(data, columns=columns)
             if create_cache:
                 df.to_csv(name)
@@ -145,7 +145,7 @@ class TestUtil:
         ##have keys in differen order in each table
         lkey = np.arange(0, self.rows, 1)
         rkey = np.arange(self.rows,0, -1)
-        ##create a couple of duplicate keys to check functionality 
+        ##create a couple of duplicate keys to check functionality
         lkey[1] = lkey[5]
         rkey[1] = rkey[4]
         pdf1 = pd.DataFrame({'lkey': lkey,
@@ -168,20 +168,32 @@ class TestUtil:
         name = "single_column_df.csv"
         if self.use_csv and not create_cache:
             df = module.read_csv(name)
-        else: 
+        else:
             data = np.arange(self.rows,0,-1)
             data = data * 3
             df = module.DataFrame(data)
             if create_cache:
                 df.to_csv(name)
         return df
-    
+
+    def create_single_row_df(self, module, create_cache=False):
+        name = "single_row_df.csv"
+        if self.use_csv and not create_cache:
+            df = module.read_csv(name)
+        else:
+            data = np.arange(self.rows, 0, -1)
+            data = np.array([data*3]).T
+            df = module.DataFrame(data)
+            if create_cache:
+                df.to_csv(name)
+        return df
+
     def create_df_gb_frame(self, module, create_cache=False):
         ##column 0 has all unique values, column 1 has num_gb_rows unique values
         name = "gb_frame.csv"
         if self.use_csv and not create_cache:
             df = module.read_csv(name)
-        else: 
+        else:
             data = np.arange(self.rows*self.columns,0,-1).reshape(self.rows, self.columns)
             data = data * 3
             num_gb_rows = 5
@@ -213,6 +225,13 @@ class TestUtil:
                                'D': [1, 1, 1, 3, 3]})
         return df
 
+    def create_series_range(self, module):
+        ser = module.Series(range(1000))
+        return ser
+
+    def create_series_unique(self, module):
+        ser = module.Series([1])
+        return ser
 
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
@@ -234,7 +253,11 @@ class TestUtil:
         #print("df_ms -----",df_ms)
         #print("df pandas ---- ",df)
         #print(df.compare(df_ms.to_pandas()))
-        assert df.equals(df_ms.to_pandas())
+        if hasattr(df, 'equals'):
+            assert df.equals(df_ms.to_pandas())
+        else:
+            ## compare scalar
+            assert df == df_ms
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
         import time

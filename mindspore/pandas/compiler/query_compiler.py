@@ -59,7 +59,7 @@ class QueryCompiler:
                 by_names = by
             drop = True
         else:
-            raise NotImplementedError("Current groupby doesn't support keys not in the columns.")
+            raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
 
         from ..groupby import DataFrameGroupBy
 
@@ -277,8 +277,8 @@ class QueryCompiler:
         return mpd.DataFrame(pandas_frame)
 
     @classmethod
-    def create_backend_frame(cls, data, index, columns):
-        frame = BaseIO.create_backend_frame(data, index, columns)
+    def create_backend_frame(cls, data, index, columns, is_series=False):
+        frame = BaseIO.create_backend_frame(data, index, columns, is_series)
         return frame
 
     @classmethod
@@ -473,6 +473,19 @@ class QueryCompiler:
             raise TypeError(f"MultiIndex not supported")
 
         return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def squeeze(cls, input_dataframe, axis=None):
+        squeezed_results = input_dataframe.backend_frame.squeeze(axis=axis)
+        input_dataframe_index = input_dataframe.backend_frame.index
+        input_dataframe_columns = input_dataframe.backend_frame.columns
+        if axis is None and (len(input_dataframe_index) == 1 or len(input_dataframe_columns) == 1):
+            return mpd.Series(squeezed_results).squeeze()
+        elif (axis == 1 and len(input_dataframe_columns) == 1) or (axis == 0 and len(input_dataframe_index) == 1):
+            return mpd.Series(squeezed_results)
+        else:
+            return input_dataframe
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

@@ -1,7 +1,7 @@
 from collections import defaultdict, OrderedDict
+from math import ceil
 import numpy as np
 import pandas
-import math
 
 from .partition import Partition
 
@@ -48,6 +48,7 @@ def to_pandas(partitions):
         output_df = pandas.concat(row_dfs)
     return output_df
 
+
 def axis_partition(partitions, axis):
     """Perform repartitioning along given axis.
 
@@ -77,16 +78,20 @@ def axis_partition(partitions, axis):
 
     return output_parts
 
+
 def to_numpy(partitions):
     return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
+
 
 def get_column_widths(partitions):
     col_widths = [part.num_cols for part in partitions[0]]
     return col_widths
 
+
 def get_row_lengths(partitions):
     row_lengths = [part.num_rows for part in partitions[:, 0]]
     return row_lengths
+
 
 def get_dict_of_partition_index(partitions, partition_sizes, indices):
     ###NOTE: reference of Modin source code
@@ -135,6 +140,7 @@ def get_dict_of_partition_index(partitions, partition_sizes, indices):
 
     return OrderedDict(partition_ids_with_indices)
 
+
 def mask(partitions, rows_index, columns_index):
     partition_column_widths = get_column_widths(partitions)
     partition_row_lengths = get_row_lengths(partitions)
@@ -179,6 +185,7 @@ def mask(partitions, rows_index, columns_index):
     reset_coord(output_partitions)
 
     return output_partitions
+
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
     """Perform repartitioning along given axis
@@ -319,25 +326,37 @@ def repartition(parts, output_shape, mblock_size):
     row_size, col_size = output_shape
     if parts.shape == (1, 1):
         df = parts[0, 0].get()
-        row_len, col_len = df.shape
+        is_series = type(df) is pandas.Series
+        if is_series:
+            row_len = df.shape[0]
+            col_len = None
+        else:
+            row_len, col_len = df.shape
         row_quot = row_len // row_size
         row_remain = row_len % row_size
         row_block_size = row_quot if row_remain == 0 else row_quot + 1
         part_row_size = max(row_block_size, mblock_size)
-        col_quot = col_len // col_size
-        col_remain = col_len % col_size
-        col_block_size = col_quot if col_remain == 0 else col_quot + 1
-        part_col_size = max(col_block_size, mblock_size)
-
         row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-        col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
         row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
-        col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
 
-        output_parts = np.array(
-            [[Partition.put(df.iloc[rs, cs].copy(), (i, j)) for j, cs in zip(range(col_size), col_slices)]
-             for i, rs in zip(range(row_size), row_slices)]
-        )
+        if not is_series:
+            col_quot = col_len // col_size
+            col_remain = col_len % col_size
+            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            part_col_size = max(col_block_size, mblock_size)
+            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+
+        if is_series:
+            output_parts = np.array(
+                [[Partition.put(df.iloc[rs].copy(), (i, 0), is_series=True)]
+                 for i, rs in zip(range(row_size), row_slices)]
+            )
+        else:
+            output_parts = np.array(
+                [[Partition.put(df.iloc[rs, cs].copy(), (i, j)) for j, cs in zip(range(col_size), col_slices)]
+                 for i, rs in zip(range(row_size), row_slices)]
+            )
         return output_parts
     else:
         cur_rp, cur_cp = parts.shape

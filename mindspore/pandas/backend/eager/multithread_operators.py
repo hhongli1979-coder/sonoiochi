@@ -262,30 +262,43 @@ def repartition(parts, output_shape, mblock_size):
     row_size, col_size = output_shape
     if parts.shape == (1, 1):
         df = parts[0, 0].get()
-        row_len, col_len = df.shape
+        is_series = type(df) is pandas.Series
+        if is_series:
+            row_len = df.shape[0]
+            col_len = None
+        else:
+            row_len, col_len = df.shape
         row_quot = row_len // row_size
         row_remain = row_len % row_size
         row_block_size = row_quot if row_remain == 0 else row_quot + 1
         part_row_size = max(row_block_size, mblock_size)
-        col_quot = col_len // col_size
-        col_remain = col_len % col_size
-        col_block_size = col_quot if col_remain == 0 else col_quot + 1
-        part_col_size = max(col_block_size, mblock_size)
-
         row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-        col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
         row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
-        col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
 
-        def slice_task(df, i, j, row_slice, col_slice):
-            return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
+        if not is_series:
+            col_quot = col_len // col_size
+            col_remain = col_len % col_size
+            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            part_col_size = max(col_block_size, mblock_size)
+            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+
+        def slice_task(df, i, j, row_slice, col_slice, is_series=False):
+            if is_series:
+                return Partition.put(df.iloc[row_slice].copy(), (i, j), is_series=True)
+            else:
+                return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
 
         output_parts = np.ndarray((row_size, col_size), dtype=object)
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future_parts = {}
-            for rs, i in zip(row_slices, range(row_size)):
-                for cs, j in zip(col_slices, range(col_size)):
-                    future_parts[executor.submit(slice_task, df, i, j, rs, cs)] = (i, j)
+            if is_series:
+                for rs, i in zip(row_slices, range(row_size)):
+                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, True)] = (i, 0)
+            else:
+                for rs, i in zip(row_slices, range(row_size)):
+                    for cs, j in zip(col_slices, range(col_size)):
+                        future_parts[executor.submit(slice_task, df, i, j, rs, cs)] = (i, j)
 
             for future in concurrent.futures.as_completed(future_parts):
                 coord = future_parts[future]
