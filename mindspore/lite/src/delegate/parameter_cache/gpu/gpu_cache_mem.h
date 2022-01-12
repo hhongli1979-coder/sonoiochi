@@ -40,7 +40,7 @@ class GPUCacheMem : public cache::CacheMemBase {
                   size_t embedding_size, size_t swap_in_size) override;
 
  private:
-  cudaStream_t stream_;
+  cudaStream_t stream_{nullptr};
 };
 }  // namespace gpu
 }  // namespace cache

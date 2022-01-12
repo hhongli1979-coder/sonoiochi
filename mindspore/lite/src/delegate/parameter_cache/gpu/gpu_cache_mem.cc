@@ -16,6 +16,7 @@
 
 #include "src/delegate/parameter_cache/gpu/gpu_cache_mem.h"
 #include <cuda_runtime.h>
+#include <string>
 #include "src/delegate/tensorrt/cuda_impl/hash.cuh"
 #include "runtime/device/gpu/cuda_driver.h"
 #include "src/common/log_adapter.h"
@@ -85,7 +86,7 @@ bool GPUCacheMem::CopyHostMemToDevice(void *dst, const void *src, size_t size) {
     return false;
   }
 
-  auto cuda_ret = cudaMemcpyAsync(dst, src, size, cudaMemcpyHostToDevice, stream_);
+  auto cuda_ret = cudaMemcpy(dst, src, size, cudaMemcpyHostToDevice);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "Cuda memcpy failed, cuda_ret " << cuda_ret << " " << cudaGetErrorString(cuda_ret);
     return false;
@@ -104,7 +105,7 @@ bool GPUCacheMem::CopyDeviceMemToHost(void *dst, const void *src, size_t size) {
     return false;
   }
 
-  auto cuda_ret = cudaMemcpyAsync(dst, src, size, cudaMemcpyDeviceToHost, stream_);
+  auto cuda_ret = cudaMemcpy(dst, src, size, cudaMemcpyDeviceToHost);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "Cuda memcpy failed, cuda_ret " << cuda_ret << " " << cudaGetErrorString(cuda_ret);
     return false;

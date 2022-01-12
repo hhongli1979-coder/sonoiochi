@@ -38,13 +38,18 @@ int DistributionCollective::ReduceScatterWrapper(const void *input_addr, void *o
                                                  cudaStream_t stream, const std::string &group) {
   int rank_id = GetRankID();
   MS_LOG(DEBUG) << "ReduceScatter on rank: " << rank_id;
+  auto cuda_ret = cudaStreamSynchronize(stream);
+  if (cuda_ret != cudaSuccess) {
+    MS_LOG(ERROR) << "cudaStreamSynchronize failed: " << static_cast<int>(cuda_ret);
+    return RET_ERROR;
+  }
   ncclResult_t ret = ReduceScatter(input_addr, output_addr, count, ConvertDataType(data_type),
                                    ConvertNCCLReduceMode(reduce_type), stream, group);
   if (ret != ncclSuccess) {
     MS_LOG(ERROR) << "ReduceScatter failed: " << static_cast<int>(ret);
     return RET_ERROR;
   }
-  auto cuda_ret = cudaStreamSynchronize(stream);
+  cuda_ret = cudaStreamSynchronize(stream);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "cudaStreamSynchronize failed: " << static_cast<int>(cuda_ret);
     return RET_ERROR;
@@ -56,13 +61,18 @@ int DistributionCollective::AllGatherWrapper(const void *input_addr, void *outpu
                                              nvinfer1::DataType data_type, cudaStream_t stream,
                                              const std::string &group_name) {
   int rank_id = GetRankID();
+  auto cuda_ret = cudaStreamSynchronize(stream);
+  if (cuda_ret != cudaSuccess) {
+    MS_LOG(ERROR) << "cudaStreamSynchronize failed: " << static_cast<int>(cuda_ret);
+    return RET_ERROR;
+  }
   MS_LOG(DEBUG) << "AllGather on rank: " << rank_id;
   ncclResult_t ret = AllGather(input_addr, output_addr, count, ConvertDataType(data_type), stream, group_name);
   if (ret != ncclSuccess) {
     MS_LOG(ERROR) << "AllGather failed: " << static_cast<int>(ret);
     return RET_ERROR;
   }
-  auto cuda_ret = cudaStreamSynchronize(stream);
+  cuda_ret = cudaStreamSynchronize(stream);
   if (cuda_ret != cudaSuccess) {
     MS_LOG(ERROR) << "cudaStreamSynchronize failed: " << static_cast<int>(cuda_ret);
     return RET_ERROR;
