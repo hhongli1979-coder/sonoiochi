@@ -206,6 +206,67 @@ class Gamma(PrimitiveWithInfer):
         return out
 
 
+class RandomPoissonV2(PrimitiveWithInfer):
+    r"""
+    Produces random non-negative integer values i, distributed according to discrete probability function:
+
+    .. math::
+        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},
+
+    Args:
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
+
+    Inputs:
+        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **rate** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
+          of occurrences of the event. It must be greater than 0. With float32 data type.
+
+    Outputs:
+        Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `rate`.
+        The dtype is int32.
+
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `rate` is not a Tensor whose dtype is not float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> shape = (4, 1)
+        >>> rate = Tensor(np.array([5.0, 10.0]), mstype.float32)
+        >>> poisson = ops.RandomPoissonV2(seed=5)
+        >>> output = RandomPoissonV2(shape, rate)
+        >>> result = output.shape
+        >>> print(result)
+        (4, 2)
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize Poisson"""
+        self.init_prim_io_names(inputs=['shape', 'rate'], outputs=['output'])
+        self.add_prim_attr("_random_effect", True)
+        Validator.check_non_negative_int(seed, "seed", self.name)
+        Validator.check_non_negative_int(seed2, "seed2", self.name)
+
+    def __infer__(self, shape, mean):
+        shape_v = shape["value"]
+        if shape_v is None:
+            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
+        Validator.check_value_type("shape", shape_v, [tuple], self.name)
+        for i, shape_i in enumerate(shape_v):
+            Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
+        Validator.check_tensor_dtype_valid("rate", rate["dtype"], [mstype.float32], self.name)
+        broadcast_shape = get_broadcast_shape(rate['shape'], shape_v, self.name, arg_name1="rate", arg_name2="shape")
+        out = {
+            'shape': broadcast_shape,
+            'dtype': mstype.int32,
+            'value': None}
+        return out
+
 class Poisson(PrimitiveWithInfer):
     r"""
     Produces random non-negative integer values i, distributed according to discrete probability function:
@@ -266,7 +327,6 @@ class Poisson(PrimitiveWithInfer):
             'dtype': mstype.int32,
             'value': None}
         return out
-
 
 class UniformInt(PrimitiveWithInfer):
     r"""
