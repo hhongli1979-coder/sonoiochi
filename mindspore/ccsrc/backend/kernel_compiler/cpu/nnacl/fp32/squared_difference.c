@@ -21,6 +21,9 @@
 #include "nnacl/fp32/mul_fp32.h"
 
 int ElementSquaredDifference(const float *in0, const float *in1, float *out, int size) {
+  NNACL_CHECK_NULL_RETURN_ERR(in0);
+  NNACL_CHECK_NULL_RETURN_ERR(in1);
+  NNACL_CHECK_NULL_RETURN_ERR(out);
   ElementSub(in0, in1, out, size);
   return ElementMul(out, out, out, size);
 }
