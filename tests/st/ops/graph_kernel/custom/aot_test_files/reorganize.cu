@@ -32,16 +32,14 @@ extern "C" int CustomReorganize(int nparam, void **params, int *ndims, int64_t *
   constexpr int TOTAL_PARAM_NUM = 3;
 
   // Users can add any check on their need. If check fails, user can return any value larger than 0 to safely exit.
-  // Return value larger than 0 will cause mindspore to stop computing and safely exit.
-  // Specially, return 1 will show log: "Number of parameters passed is inconsistent with what the user wants".
-  // return 2 will show log: "Type of parameters passed is inconsistent with what the user wants".
+  // Return value not equal to 0 will cause mindspore to stop computing and safely exit.
 
   // This is to check if the num of parameters the same as what the user wants.
   // There are two inputs and one output, so the nparam should be 3.
   if (nparam != TOTAL_PARAM_NUM) {
     return 1;
   }
- 
+
   // This is to check if the type of parameters the same as what the user wants.
   if (strcmp(dtypes[0], "float32") != 0) {
     return 2;

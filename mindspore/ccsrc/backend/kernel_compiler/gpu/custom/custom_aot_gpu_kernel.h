@@ -85,21 +85,12 @@ class CustomAOTGpuKernel : public GpuKernel {
       return false;
     }
 
-    switch (ret) {
-      case 0:
-        break;
-      case 1:
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of parameters passed to AOT kernel is " << nparam
-                      << ", inconsistent with what the user wants";
-        return false;
-      case 2:
-        MS_LOG(ERROR) << "For '" << kernel_name_
-                      << "', type of parameters passed to AOT kernel is inconsistent with what the user wants";
-        return false;
-      default:
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', error occurred when running AOT kernel, "
-                      << "error id is " << ret;
-        return false;
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "Return value from AOT kernel(" << file_path_ << ")'s function(" << func_name_ << ") is "
+                        << ret << ". "
+                        << "Any return value not equal to 0 will be treated as user defined error code and we will "
+                           "terminate execution. If you don't want the return value to raise exception, "
+                           "please set the return value to 0.";
     }
 
     return true;

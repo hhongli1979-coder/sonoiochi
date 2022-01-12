@@ -133,17 +133,12 @@ bool CustomAOTCpuKernel::Launch(const std::vector<AddressPtr> &inputs, const std
                       << "Error message is " << e.what();
   }
 
-  switch (ret) {
-    case 0:
-      break;
-    case 1:
-      MS_LOG(EXCEPTION) << "Number of parameters passed to AOT kernel is  " << nparam
-                        << ", inconsistent with what the user wants";
-    case 2:
-      MS_LOG(EXCEPTION) << "Type of parameters passed to AOT kernel is inconsistent with what the user wants";
-    default:
-      MS_LOG(EXCEPTION) << "Error occurred when running AOT kernel, "
-                        << "error id is " << ret;
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Return value from AOT kernel(" << file_path_ << ")'s function(" << func_name_ << ") is "
+                      << ret << ". "
+                      << "Any return value not equal to 0 will be treated as user defined error code and we will "
+                         "terminate execution. If you don't want the return value to raise exception, "
+                         "please set the return value to 0.";
   }
 
 #else
