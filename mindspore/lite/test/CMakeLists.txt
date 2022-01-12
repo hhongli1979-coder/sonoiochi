@@ -151,7 +151,7 @@ endif()
 if(PLATFORM_ARM)
     target_link_libraries(lite-test log)
 else()
-    target_link_libraries(lite-test ${SECUREC_LIBRARY} pthread)
+    target_link_libraries(lite-test mindspore::securec pthread)
 endif()
 
 if(MSLITE_ENABLE_NPU)

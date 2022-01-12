@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
-#include "./securec.h"
+#include "include/securec.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/system_pool.h"
 

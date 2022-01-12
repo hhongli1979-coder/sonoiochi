@@ -36,7 +36,7 @@
 #include "minddata/mindrecord/include/shard_header.h"
 #include "minddata/mindrecord/include/shard_schema.h"
 #include "minddata/mindrecord/include/shard_statistics.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "ut_common.h"
 
 using mindspore::LogStream;

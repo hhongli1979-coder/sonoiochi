@@ -17,12 +17,12 @@
 #include "distributed/rpc/tcp/socket_operation.h"
 
 #include <arpa/inet.h>
-#include <securec.h>
 #include <netinet/tcp.h>
 #include <unistd.h>
 #include <csignal>
 #include <system_error>
 
+#include "include/securec.h"
 #include "actor/log.h"
 #include "distributed/rpc/tcp/constants.h"
 

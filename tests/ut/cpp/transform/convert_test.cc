@@ -30,7 +30,7 @@
 #define private public
 #include "transform/graph_ir/types.h"
 #include "transform/graph_ir/convert.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "utils/utils.h"
 using std::cout;
 using std::endl;

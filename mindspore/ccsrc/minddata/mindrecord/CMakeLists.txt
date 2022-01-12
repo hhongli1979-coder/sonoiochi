@@ -34,7 +34,7 @@ set_target_properties(_c_mindrecord PROPERTIES
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     target_link_libraries(_c_mindrecord PRIVATE mindspore::sqlite mindspore mindspore_gvar mindspore::protobuf)
 else()
-    target_link_libraries(_c_mindrecord PRIVATE mindspore::sqlite ${PYTHON_LIB} ${SECUREC_LIBRARY}
+    target_link_libraries(_c_mindrecord PRIVATE mindspore::sqlite ${PYTHON_LIB} mindspore::securec
                                                 mindspore_gvar mindspore::protobuf)
     if(NOT MSLITE_ENABLE_CLOUD_MIND_DATA)
         target_link_libraries(_c_mindrecord PRIVATE mindspore)

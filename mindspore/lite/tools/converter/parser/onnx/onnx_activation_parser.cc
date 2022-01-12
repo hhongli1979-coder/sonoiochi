@@ -17,7 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_activation_parser.h"
 #include <memory>
 #include <vector>
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "ops/fusion/prelu_fusion.h"
 #include "ops/elu.h"
 #include "ops/fusion/activation.h"

@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "utils/log_adapter.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"

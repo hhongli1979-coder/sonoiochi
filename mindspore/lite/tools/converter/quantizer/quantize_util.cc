@@ -30,7 +30,7 @@
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
 #include "abstract/abstract_value.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/format_utils.h"
 

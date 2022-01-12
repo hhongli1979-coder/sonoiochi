@@ -21,7 +21,6 @@
 #include <netinet/tcp.h>
 #include <sys/eventfd.h>
 #include <sys/socket.h>
-#include <securec.h>
 #include <unistd.h>
 #include <utility>
 #include <atomic>
@@ -29,6 +28,7 @@
 #include <thread>
 #include <csignal>
 
+#include "include/securec.h"
 #include "actor/log.h"
 #include "distributed/rpc/tcp/constants.h"
 

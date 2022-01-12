@@ -8,6 +8,7 @@ set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 set(BUILD_LITE "on")
 
 include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
+include(${TOP_DIR}/cmake/external_libs/securec.cmake)
 include(${MICRO_DIR}/cmake/file_list.cmake)
 include(${MICRO_DIR}/cmake/package_wrapper.cmake)
 
@@ -21,4 +22,4 @@ include_directories(${3RD_DIR})
 add_executable(micro_test code_gen_test.cc ${FILE_SET})
 add_dependencies(micro_test fbs_src)
 add_dependencies(micro_test fbs_inner_src)
-target_link_libraries(micro_test dl mindspore::gtest ${SECUREC_LIBRARY} mindspore::glog)
+target_link_libraries(micro_test dl mindspore::gtest mindspore::securec mindspore::glog)

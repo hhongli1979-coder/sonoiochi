@@ -15,10 +15,10 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
-#include <securec.h>
 #include <fstream>
 #include <sstream>
 #include <utility>
+#include "include/securec.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 

@@ -32,7 +32,7 @@
 #include "minddata/mindrecord/include/shard_page.h"
 #include "minddata/mindrecord/include/shard_schema.h"
 #include "minddata/mindrecord/include/shard_statistics.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "ut_common.h"
 
 using json = nlohmann::json;

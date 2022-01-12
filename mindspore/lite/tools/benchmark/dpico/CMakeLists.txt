@@ -24,4 +24,4 @@ set(LINK_LOCAT_LIB ${SD3403_SDK_PATH}/lib/libsvp_acl.so
 
 add_library(dpico_acl_adapter SHARED
         ${COMMON_SRC3})
-target_link_libraries(dpico_acl_adapter ${LINK_LOCAT_LIB} securec)
+target_link_libraries(dpico_acl_adapter ${LINK_LOCAT_LIB} mindspore::securec)

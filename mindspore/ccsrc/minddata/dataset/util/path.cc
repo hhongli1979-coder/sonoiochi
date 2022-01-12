@@ -21,7 +21,7 @@
 #include <new>
 #include <sstream>
 
-#include "./securec.h"
+#include "include/securec.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/util/log_adapter.h"

@@ -80,7 +80,7 @@ if(ENABLE_CACHE)
         mindspore_gvar
         ${CUDNN_LIBRARY_PATH}
         ${PYTHON_LIBRARIES}
-        ${SECUREC_LIBRARY}
+        mindspore::securec
         pthread
         -ldl
         -Wl,--no-as-needed
@@ -94,7 +94,7 @@ if(ENABLE_CACHE)
         mindspore::protobuf
         mindspore_gvar
         ${PYTHON_LIBRARIES}
-        ${SECUREC_LIBRARY}
+        mindspore::securec
         pthread
         -ldl)
     if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
