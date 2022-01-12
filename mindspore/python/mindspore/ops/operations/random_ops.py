@@ -232,7 +232,7 @@ class RandomPoissonV2(PrimitiveWithInfer):
         TypeError: If `rate` is not a Tensor whose dtype is not float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend````CPU``
 
     Examples:
         >>> shape = (4, 1)
