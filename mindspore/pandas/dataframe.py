@@ -1,26 +1,55 @@
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
 import pandas
 import inspect
 from pandas._libs.lib import no_default, is_list_like
+
+import mindspore.pandas
 from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
-from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
+from . import config
+from .compiler.graph import LogicalOpMixin
 
 
-class DataFrame(object):
+class DataFrame(LogicalOpMixin):
     def __init__(self, backend_frame=None, index=None, columns=None):
-        if isinstance(backend_frame, BaseFrame):
-            self.backend_frame = backend_frame
+        if config.mode == 'lazy':
+            # In lazy mode, these attributes are not yet set
+            self.backend_frame = None
+            from .compiler.logical_plan import LogicalPlan as qc
+            self._qc = qc
         else:
-            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
+            from .compiler.query_compiler import QueryCompiler as qc
+            self._qc = qc
+            if isinstance(backend_frame, BaseFrame):
+                self.backend_frame = backend_frame
+            else:
+                self.backend_frame = self._qc.create_backend_frame(backend_frame, index=index, columns=columns)
 
     @property
     def index(self):
+        if config.mode == 'lazy':
+            self = mindspore.pandas.run(self)
         return self.backend_frame.index_from_partitions()
 
     @property
     def columns(self):
+        if config.mode == 'lazy':
+            self = mindspore.pandas.run(self)
         return self.backend_frame.columns_from_partitions()
 
     @property
@@ -45,7 +74,7 @@ class DataFrame(object):
         if numeric_only is None:
             numeric_only = True
 
-        output_dataframe = qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        output_dataframe = self._qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         return output_dataframe
 
     def fillna(self,
@@ -80,7 +109,7 @@ class DataFrame(object):
                 raise ValueError("limit must be an integer")
             elif limit <= 0:
                 raise ValueError("limit must be greater than 0")
-        output_dataframe = qc.fillna(
+        output_dataframe = self._qc.fillna(
             input_dataframe=self,
             squeeze_self=False,
             squeeze_value=False,
@@ -134,7 +163,7 @@ class DataFrame(object):
             outer_kwargs['args'] = args
             outer_kwargs.update(kwargs)
 
-            result = qc.apply(self, **outer_kwargs)
+            result = self._qc.apply(self, **outer_kwargs)
 
             return result
 
@@ -183,7 +212,7 @@ class DataFrame(object):
         return self.to_numpy()
 
     def __array_wrap__(self, result, context=None):
-        return qc.from_numpy(result)
+        return self._qc.from_numpy(result)
 
     def groupby(
             self,
@@ -197,8 +226,6 @@ class DataFrame(object):
             observed=False,
             dropna=True,
     ):
-        from .groupby import DataFrameGroupBy
-
         if squeeze is not no_default:
             warnings.warn(
                 (
@@ -214,6 +241,9 @@ class DataFrame(object):
             raise TypeError("You have to supply one of 'by' and 'level'")
 
         axis = self._get_axis_number(axis)
+        """
+        Move this block of code into qc.groupby
+
         if hashable(by):
             drop = by in self.columns
             if axis == 0 and by in self.columns:
@@ -234,9 +264,10 @@ class DataFrame(object):
             drop = True
         else:
             raise NotImplementedError("Current groupby doesn't support keys not in the columns.")
+        """
 
-        return DataFrameGroupBy(
-            obj=self,
+        return self._qc.groupby(
+            input_dataframe=self,
             by=by,
             axis=axis,
             level=level,
@@ -246,9 +277,6 @@ class DataFrame(object):
             squeeze=squeeze,
             observed=observed,
             dropna=dropna,
-            by_names=by_names,
-            by_dataframe=by_dataframe,
-            drop=drop,
         )
 
     def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):
@@ -265,23 +293,22 @@ class DataFrame(object):
         if numeric_only is None:
             numeric_only = True
 
-        output_dataframe = qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count,
-                                  **kwargs)
+        output_dataframe = self._qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count,
+                                        **kwargs)
         return output_dataframe
 
     def isna(self):
-        output_dataframe = qc.isna(input_dataframe=self)
+        output_dataframe = self._qc.isna(input_dataframe=self)
         return output_dataframe
 
     def isin(self, values):
         if isinstance(values, DataFrame):
             values = values.to_pandas()
-        output_dataframe = qc.isin(input_dataframe=self,
-                                   values=values)
+        output_dataframe = self._qc.isin(input_dataframe=self, values=values)
         return output_dataframe
 
     def dropna(self, axis=0, how='any', thresh=None, subset=None, inplace=False):
-        output_dataframe = qc.dropna(self, axis, how, thresh, subset, inplace)
+        output_dataframe = self._qc.dropna(self, axis, how, thresh, subset, inplace)
         return output_dataframe
 
     def drop(self,
@@ -293,9 +320,9 @@ class DataFrame(object):
              inplace=False,
              errors="raise"):
         if level is not None:
-            return qc.default_to_pandas(df=self, df_method=self.drop, labels=labels, axis=axis, index=index,
-                                        columns=columns,
-                                        level=level, inplace=inplace, errors=errors)
+            return self._qc.default_to_pandas(df=self, df_method=self.drop, labels=labels, axis=axis, index=index,
+                                              columns=columns,
+                                              level=level, inplace=inplace, errors=errors)
         if level is not None:
             raise TypeError("You have to supply one of by and level")
 
@@ -345,7 +372,7 @@ class DataFrame(object):
                 if not len(axes["columns"]):
                     axes["columns"] = None
 
-        masked_dataframe = qc.drop(self, index=axes["index"], columns=axes["columns"])
+        masked_dataframe = self._qc.drop(self, index=axes["index"], columns=axes["columns"])
         return masked_dataframe
 
     def duplicated(self, subset=None, keep="first"):
@@ -375,7 +402,7 @@ class DataFrame(object):
         else:
             duplicates = self.duplicated(keep=keep)
         indices = duplicates.values.nonzero()[0]
-        masked_dataframe = qc.drop(self, index=indices)
+        masked_dataframe = self._qc.drop(self, index=indices)
         return masked_dataframe
 
     # TODO: temp api, will be combined with other api, e.g. __getitem__
@@ -386,11 +413,11 @@ class DataFrame(object):
                     str([k for k in columns if k not in self.columns]).replace(",", "")
                 )
             )
-        output_dataframe = qc._getitem_column_array(self, columns=columns)
+        output_dataframe = self._qc._getitem_column_array(self, columns=columns)
 
     def cumsum(self, axis=None, skipna=True, *args, **kwargs):
         axis = self._get_axis_number(axis)
-        output_dataframe = qc.cumsum(self, axis=axis, skipna=skipna, **kwargs)
+        output_dataframe = self._qc.cumsum(self, axis=axis, skipna=skipna, **kwargs)
         return output_dataframe
 
     def merge(
@@ -414,7 +441,7 @@ class DataFrame(object):
             raise TypeError(f"Unknown type of merge {how}, should be in "
                             f"{{'left', 'inner', 'outer', 'right', 'cross'}}")
         if left_index or right_index or how in ['outer', 'cross']:
-            return qc.default_to_pandas(
+            return self._qc.default_to_pandas(
                 self,
                 self.merge,
                 right=right,
@@ -446,7 +473,7 @@ class DataFrame(object):
             if not is_list_like(right_on):
                 right_on = [right_on]
 
-        return qc.merge(
+        return self._qc.merge(
             left=self,
             right=right,
             how=how,
@@ -484,7 +511,7 @@ class DataFrame(object):
         else:
             value = [value] * len(self.index)
 
-        backend_frame = qc.insert(
+        backend_frame = self._qc.insert(
             df=self,
             loc=loc,
             column=column,
@@ -496,8 +523,8 @@ class DataFrame(object):
 
     def rank(self, axis=0, method="average", numeric_only=None, na_option="keep", ascending=True, pct=False):
         axis = self._get_axis_number(axis)
-        output_dataframe = qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option,
-                                   ascending=ascending, pct=pct)
+        output_dataframe = self._qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option,
+                                         ascending=ascending, pct=pct)
         return output_dataframe
 
     @property
@@ -551,10 +578,10 @@ class DataFrame(object):
             if not isinstance(index, pandas.Index):
                 index = pandas.Index(index)
             if not index.equals(self.index):
-                output_dataframe = qc.reindex(self, axis=0, labels=index,
-                                              method=method, level=level,
-                                              fill_value=fill_value, limit=limit,
-                                              tolerance=tolerance,)
+                output_dataframe = self._qc.reindex(self, axis=0, labels=index,
+                                                    method=method, level=level,
+                                                    fill_value=fill_value, limit=limit,
+                                                    tolerance=tolerance,)
         if output_dataframe is None:
             output_dataframe = self
         final_output_datafrane = None
@@ -562,11 +589,11 @@ class DataFrame(object):
             if not isinstance(columns, pandas.Index):
                 columns = pandas.Index(columns)
             if not columns.equals(self.columns):
-                final_output_datafrane = qc.reindex(output_dataframe,
-                                                    axis=1, labels=columns,
-                                                    method=method, level=level,
-                                                    fill_value=fill_value, limit=limit,
-                                                    tolerance=tolerance,)
+                final_output_datafrane = self._qc.reindex(output_dataframe,
+                                                          axis=1, labels=columns,
+                                                          method=method, level=level,
+                                                          fill_value=fill_value, limit=limit,
+                                                          tolerance=tolerance,)
         if final_output_datafrane is None:
             final_output_datafrane = output_dataframe
         return final_output_datafrane
@@ -577,13 +604,13 @@ class DataFrame(object):
         elif ((type(key) == np.ndarray) and (type(key[0])==np.bool_)):
             pass
         else:
-            output_frame = qc.default_to_pandas(df=self, df_method=pandas.DataFrame.__getitem__,key=key)
+            output_frame = self._qc.default_to_pandas(df=self, df_method=pandas.DataFrame.__getitem__,key=key)
             return output_frame
         output_dataframe = self.loc[key, :]
         return output_dataframe
 
     def sort_values(self, by, axis=0, ascending=True, inplace=False, kind='quicksort', na_position='last', ignore_index=False, key=None):
-        sorted_dataframe = qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
+        sorted_dataframe = self._qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
 
     def set_index(
@@ -613,7 +640,7 @@ class DataFrame(object):
                     missing.append(col)
         if missing:
             raise KeyError(f"None of {missing} are in the columns")
-        output_dataframe = qc.set_index_from_columns(
+        output_dataframe = self._qc.set_index_from_columns(
             self, keys, drop=drop, append=append
         )
 

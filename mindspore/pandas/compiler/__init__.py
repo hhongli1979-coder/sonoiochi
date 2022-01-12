@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,5 +15,7 @@
 
 
 from .query_compiler import (QueryCompiler)
+from .logical_plan import (LogicalPlan)
+from .graph import (DirectedGraph, LogicalOpMixin)
 
-__all__ = ["QueryCompiler"]
+__all__ = ["QueryCompiler", "LogicalPlan", "DirectedGraph", "LogicalOpMixin"]

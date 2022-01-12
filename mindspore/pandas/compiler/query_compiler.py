@@ -1,17 +1,85 @@
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
 import pandas
+from pandas._libs.lib import no_default
 
 import mindspore.pandas as mpd
+from mindspore.pandas.util import *
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
 from mindspore.pandas.backend.base_general import BaseGeneral
 
 
 class QueryCompiler:
+
     @classmethod
     def read_csv(cls, filepath, **kwargs):
         frame = BaseIO.read_csv(filepath, **kwargs)
         return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def groupby(
+        cls, input_dataframe,
+            by=None,
+            axis=0,
+            level=None,
+            as_index=True,
+            sort=True,
+            group_keys=True,
+            squeeze: bool = no_default,
+            observed=False,
+            dropna=True
+    ):
+        by_dataframe = None
+        by_names = None
+        if hashable(by):
+            drop = by in input_dataframe.columns
+            if axis == 0 and by in input_dataframe.columns:
+                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                by_names = by
+            else:
+                raise NotImplementedError("Current groupby doesn't support the single key not in the columns.")
+        elif isinstance(by, list):
+            # Implementing all by in the dataframe columns
+            if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):
+                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                by_names = by
+            drop = True
+        else:
+            raise NotImplementedError("Current groupby doesn't support keys not in the columns.")
+
+        from ..groupby import DataFrameGroupBy
+
+        result = DataFrameGroupBy(
+            obj=input_dataframe,
+            by=by,
+            axis=axis,
+            level=level,
+            as_index=as_index,
+            sort=sort,
+            group_keys=group_keys,
+            squeeze=squeeze,
+            observed=observed,
+            dropna=dropna,
+            by_names=by_names,
+            by_dataframe=by_dataframe,
+            drop=drop
+        )
+
+        return result
 
     @classmethod
     def mean(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -32,27 +100,32 @@ class QueryCompiler:
                 input_dataframe._index[~input_dataframe._index.isin(index)].unique()))
         else:
             index_numeric_indices = None
-            #index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
+            # index_numeric_indices = np.sort(input_dataframe._index.get_indexer_for(input_dataframe._index))
         if columns is not None:
             columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(
                 input_dataframe._columns[~input_dataframe._columns.isin(columns)].unique()))
         else:
             columns_numeric_indices = None
-            #columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
+            # columns_numeric_indices = np.sort(input_dataframe._columns.get_indexer_for(input_dataframe._columns))
         frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices,
                                                     columns_index=columns_numeric_indices)
         return frame
 
     @classmethod
-    def groupby_reduce(cls, groupby_method_name, input_dataframe, masked_dataframe, axis, by, by_names, **kwargs):
+    def groupby_reduce(cls, groupby_method_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):
         """
         input_dataframe: DataFrameGroupBy type
         """
         map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
-        if masked_dataframe is not None:
-            frame = masked_dataframe.groupby_reduce(axis, by, map_func, reduce_func, **kwargs)
+        if drop:
+            by_list = [by] if not isinstance(by, list) else by
+            if axis == 0:
+                masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
+            else:
+                masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
         else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by, map_func, reduce_func, **kwargs)
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
         # Get the partitions in the first-column chunk
         if groupby_method_name == 'size':
             frame = frame.mask(rows_index=None, columns_index=[0])
@@ -119,8 +192,8 @@ class QueryCompiler:
     @classmethod
     def dropna(cls, input_dataframe, axis, how, thresh, subset, inplace):
         func = ff.dropna(axis, how, thresh, subset, inplace)
-        ##change axis since reduce uses axis of 0 as column
-        frame = input_dataframe.backend_frame.reduce(func, axis=axis^1)
+        # Change axis since reduce uses axis of 0 as column
+        frame = input_dataframe.backend_frame.reduce(func, axis=axis ^ 1)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -386,7 +459,9 @@ class QueryCompiler:
 
     @classmethod
     def sort_values(cls, input_dataframe, by, axis, ascending, inplace, kind, na_position, ignore_index, key):
-        sorted_dataframe = cls.default_to_pandas(input_dataframe, df_method=pandas.DataFrame.sort_values, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
+        sorted_dataframe = cls.default_to_pandas(input_dataframe, df_method=pandas.DataFrame.sort_values, by=by,
+                                                 axis=axis, ascending=ascending, inplace=inplace, kind=kind,
+                                                 na_position=na_position, ignore_index=ignore_index, key=key)
         if inplace:
             return None
         return sorted_dataframe

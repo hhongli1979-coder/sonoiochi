@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,8 +23,10 @@ Note:
 """
 
 from .config import *
+from .command import (explain, explain_detail, run)
 from .dataframe import (DataFrame)
 from .general import (to_datetime, concat)
+from .groupby import (DataFrameGroupBy, SeriesGroupBy)
 from .io import (read_csv, from_numpy)
 from .series import (Series)
 
