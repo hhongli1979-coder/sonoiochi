@@ -261,6 +261,7 @@ __all__ = [
     'StandardNormal',
     'Multinomial',
     'Gamma',
+    'RandomPoissonV2'
     'Poisson',
     'UniformInt',
     'UniformReal',
