@@ -114,7 +114,7 @@ size_t ModelStore::model_size() const { return model_size_; }
 std::shared_ptr<MemoryRegister> ModelStore::AssignNewModelMemory() {
   std::map<std::string, AddressPtr> model = Executor::GetInstance().GetModel();
   if (model.empty()) {
-    MS_LOG(EXCEPTION) << "Model feature map is empty.";
+    MS_LOG(ERROR) << "Model feature map is empty.";
     return nullptr;
   }
 

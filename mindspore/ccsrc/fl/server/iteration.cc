@@ -38,7 +38,6 @@ Iteration::~Iteration() {
 void Iteration::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
   MS_EXCEPTION_IF_NULL(communicator);
   communicator_ = communicator;
-  MS_EXCEPTION_IF_NULL(communicator_);
   communicator_->RegisterMsgCallBack("syncIteration",
                                      std::bind(&Iteration::HandleSyncIterationRequest, this, std::placeholders::_1));
   communicator_->RegisterMsgCallBack(
@@ -355,7 +354,7 @@ void Iteration::WaitAllRoundsFinish() const {
 }
 
 void Iteration::set_recovery_handler(const std::shared_ptr<ServerRecovery> &server_recovery) {
-  MS_EXCEPTION_IF_NULL(server_recovery);
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_recovery);
   server_recovery_ = server_recovery;
 }
 
@@ -425,7 +424,7 @@ bool Iteration::NotifyLeaderMoveToNextIteration(bool is_last_iter_valid, const s
     MS_LOG(WARNING) << "Sending notify leader server to proceed next iteration request to leader server 0 failed.";
     std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationForPrepareForNextIter));
   }
-  MS_LOG(INFO) << "Notify leader server to control the cluster to proceed to next iteration success";
+  MS_LOG(DEBUG) << "Notify leader server to control the cluster to proceed to next iteration success";
   return true;
 }
 

@@ -212,7 +212,7 @@ bool Executor::unmasked() const {
 }
 
 std::string Executor::GetTrainableParamName(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, "");
   std::string cnode_name = AnfAlgo::GetCNodeName(cnode);
   if (kNameToIdxMap.count(cnode_name) == 0) {
     return "";
@@ -220,19 +220,19 @@ std::string Executor::GetTrainableParamName(const CNodePtr &cnode) {
   const OptimParamNameToIndex &index_info = kNameToIdxMap.at(cnode_name);
   size_t weight_idx = index_info.at("inputs").at(kWeight);
   AnfNodePtr weight_node = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(cnode, weight_idx), 0).first;
-  MS_EXCEPTION_IF_NULL(weight_node);
+  MS_ERROR_IF_NULL_W_RET_VAL(weight_node, "");
   if (!weight_node->isa<Parameter>()) {
-    MS_LOG(EXCEPTION) << weight_idx << " input of " << cnode_name << " is not a Parameter.";
+    MS_LOG(WARNING) << weight_idx << " input of " << cnode_name << " is not a Parameter.";
     return "";
   }
   return weight_node->fullname_with_scope();
 }
 
 bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_ERROR_IF_NULL_W_RET_VAL(func_graph, false);
   const auto &cnodes = func_graph->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
-    MS_EXCEPTION_IF_NULL(cnode);
+    MS_ERROR_IF_NULL_W_RET_VAL(cnode, false);
     const std::string &param_name = GetTrainableParamName(cnode);
     if (param_name.empty()) {
       continue;
@@ -243,12 +243,12 @@ bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
     }
 
     std::shared_ptr<ParameterAggregator> param_aggr = std::make_shared<ParameterAggregator>();
-    MS_EXCEPTION_IF_NULL(param_aggr);
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
     param_names_.push_back(param_name);
     param_aggrs_[param_name] = param_aggr;
     parameter_mutex_[param_name];
     if (!param_aggr->Init(cnode, aggregation_count_)) {
-      MS_LOG(EXCEPTION) << "Initializing parameter aggregator for param_name " << param_name << " failed.";
+      MS_LOG(ERROR) << "Initializing parameter aggregator for param_name " << param_name << " failed.";
       return false;
     }
     MS_LOG(DEBUG) << "Initializing parameter aggregator for param_name " << param_name << " success.";

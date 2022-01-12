@@ -32,7 +32,7 @@ void DistributedMetadataStore::Initialize(const std::shared_ptr<ps::core::Server
 }
 
 void DistributedMetadataStore::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
-  MS_EXCEPTION_IF_NULL(communicator);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
   communicator_ = communicator;
   communicator_->RegisterMsgCallBack(
     "updateMetadata", std::bind(&DistributedMetadataStore::HandleUpdateMetadataRequest, this, std::placeholders::_1));
@@ -50,7 +50,7 @@ void DistributedMetadataStore::RegisterMetadata(const std::string &name, const P
   uint32_t stored_rank = router_->Find(name);
   if (local_rank_ == stored_rank) {
     if (metadata_.count(name) != 0) {
-      MS_LOG(WARNING) << "The metadata for " << name << " is already registered.";
+      MS_LOG(ERROR) << "The metadata for " << name << " is already registered.";
       return;
     }
 
@@ -70,7 +70,7 @@ void DistributedMetadataStore::ResetMetadata(const std::string &name) {
   uint32_t stored_rank = router_->Find(name);
   if (local_rank_ == stored_rank) {
     if (metadata_.count(name) == 0) {
-      MS_LOG(ERROR) << "The metadata for " << name << " is not registered.";
+      MS_LOG(WARNING) << "The metadata for " << name << " is not registered.";
       return;
     }
 
@@ -100,6 +100,7 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
     metadata_with_name.set_name(name);
     *metadata_with_name.mutable_metadata() = meta;
     std::shared_ptr<std::vector<unsigned char>> update_meta_rsp_msg = nullptr;
+    MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
     if (!communicator_->SendPbRequest(metadata_with_name, stored_rank, ps::core::TcpUserCommand::kUpdateMetadata,
                                       &update_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending updating metadata message to server " << stored_rank << " failed.";
@@ -126,7 +127,7 @@ PBMetadata DistributedMetadataStore::GetMetadata(const std::string &name) {
     return {};
   }
   uint32_t stored_rank = router_->Find(name);
-  MS_LOG(INFO) << "Rank " << local_rank_ << " get metadata for " << name << " which is stored in rank " << stored_rank;
+  MS_LOG(DEBUG) << "Rank " << local_rank_ << " get metadata for " << name << " which is stored in rank " << stored_rank;
   if (local_rank_ == stored_rank) {
     std::unique_lock<std::mutex> lock(mutex_[name]);
     return metadata_[name];
@@ -136,6 +137,7 @@ PBMetadata DistributedMetadataStore::GetMetadata(const std::string &name) {
     PBMetadata get_metadata_rsp;
 
     std::shared_ptr<std::vector<unsigned char>> get_meta_rsp_msg = nullptr;
+    MS_ERROR_IF_NULL_W_RET_VAL(communicator_, get_metadata_rsp);
     if (!communicator_->SendPbRequest(get_metadata_req, stored_rank, ps::core::TcpUserCommand::kGetMetadata,
                                       &get_meta_rsp_msg)) {
       MS_LOG(ERROR) << "Sending getting metadata message to server " << stored_rank << " failed.";
@@ -168,11 +170,11 @@ bool DistributedMetadataStore::ReInitForScaling() {
 
 void DistributedMetadataStore::InitHashRing() {
   router_ = std::make_shared<ConsistentHashRing>(kDefaultVirtualNodeNum);
-  MS_EXCEPTION_IF_NULL(router_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(router_);
   for (uint32_t i = 0; i < server_num_; i++) {
     bool ret = router_->Insert(i);
     if (!ret) {
-      MS_LOG(EXCEPTION) << "Add node " << i << " to router of meta storage failed.";
+      MS_LOG(WARNING) << "Add node " << i << " to router of meta storage failed.";
       return;
     }
   }
@@ -184,7 +186,7 @@ void DistributedMetadataStore::HandleUpdateMetadataRequest(const std::shared_ptr
   PBMetadataWithName meta_with_name;
   (void)meta_with_name.ParseFromArray(message->data(), SizeToInt(message->len()));
   const std::string &name = meta_with_name.name();
-  MS_LOG(INFO) << "Update metadata for " << name;
+  MS_LOG(DEBUG) << "Update metadata for " << name;
 
   std::string update_meta_rsp_msg;
   if (!DoUpdateMetadata(name, meta_with_name.metadata())) {
@@ -205,11 +207,11 @@ void DistributedMetadataStore::HandleGetMetadataRequest(const std::shared_ptr<ps
   GetMetadataRequest get_metadata_req;
   (void)get_metadata_req.ParseFromArray(message->data(), SizeToInt(message->len()));
   const std::string &name = get_metadata_req.name();
-  MS_LOG(INFO) << "Getting metadata for " << name;
+  MS_LOG(DEBUG) << "Getting metadata for " << name;
 
   std::unique_lock<std::mutex> lock(mutex_[name]);
   if (metadata_.count(name) == 0) {
-    MS_LOG(ERROR) << "The metadata of " << name << " is not registered.";
+    MS_LOG(WARNING) << "The metadata of " << name << " is not registered.";
     return;
   }
   PBMetadata stored_meta = metadata_[name];
@@ -238,6 +240,7 @@ bool DistributedMetadataStore::DoUpdateMetadata(const std::string &name, const P
     fl_id_to_meta_map[device_meta_fl_id] = device_meta;
   } else if (meta.has_fl_id()) {
     auto client_list = metadata_[name].mutable_client_list();
+    MS_ERROR_IF_NULL_W_RET_VAL(client_list, false);
     auto &fl_id = meta.fl_id().fl_id();
     // Check whether the new item already exists.
     bool add_flag = true;
@@ -321,8 +324,8 @@ bool DistributedMetadataStore::UpdatePairClientKeys(const std::string &name, con
   for (auto iter = client_keys_map.begin(); iter != client_keys_map.end(); ++iter) {
     if (fl_id == iter->first) {
       add_flag = false;
-      MS_LOG(ERROR) << "Leader server updating value for " << name
-                    << " failed: The Protobuffer of this value already exists.";
+      MS_LOG(WARNING) << "Leader server updating value for " << name
+                      << " failed: The Protobuffer of this value already exists.";
       break;
     }
   }

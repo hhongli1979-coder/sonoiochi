@@ -21,7 +21,7 @@ namespace mindspore {
 namespace fl {
 namespace server {
 void MemoryRegister::RegisterAddressPtr(const std::string &name, const AddressPtr &address) {
-  MS_ERROR_IF_NULL_WO_RET_VAL(address);
+  MS_EXCEPTION_IF_NULL(address);
   (void)addresses_.try_emplace(name, address);
 }
 

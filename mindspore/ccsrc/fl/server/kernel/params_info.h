@@ -49,8 +49,8 @@ class ParamsInfo {
   ParamsInfo &AddOutputNameType(const std::string &name, TypeId type);
   size_t inputs_num() const;
   size_t outputs_num() const;
-  const std::pair<std::string, TypeId> &inputs_name_type(size_t index) const;
-  const std::pair<std::string, TypeId> &outputs_name_type(size_t index) const;
+  const std::pair<std::string, TypeId> inputs_name_type(size_t index) const;
+  const std::pair<std::string, TypeId> outputs_name_type(size_t index) const;
   const std::vector<std::string> &inputs_names() const;
   const std::vector<std::string> &workspace_names() const;
   const std::vector<std::string> &outputs_names() const;
