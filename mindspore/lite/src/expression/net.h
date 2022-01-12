@@ -53,7 +53,8 @@ class Net : public Node {
   int BuildGrad(Node *optimizer, std::set<Node *> learnable);
 
   
-  mindspore::schema::MetaGraphT *MakeMs();
+  std::unique_ptr<schema::MetaGraphT> MakeMs();
+  std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   int Save(const schema::MetaGraphT& graph, std::string filename);
   virtual ~Net();

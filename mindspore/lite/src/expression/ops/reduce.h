@@ -27,6 +27,7 @@ namespace lite {
 
 class ReduceM: public Node {
   public:
+  ReduceM()=default;
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
   Param *weight() override { return input(1)->node()->data(); }
   std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,

@@ -16,10 +16,12 @@
 
 #include "src/expression/ops/reduce.h"
 #include "src/expression/ops.h"
+#include "src/expression/import.h"
 #include "nnacl/reduce_parameter.h"
 
 namespace mindspore {
 namespace lite {
+
 ReduceM::ReduceM(schema::ReduceMode mode,bool keep_dims, const std::vector<int> &axis) :Node() {
   expr()->SetSize(2);
   ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
@@ -44,6 +46,9 @@ prim->reduce_to_end = reduce_param->reduce_to_end_;
 reduce_node->primitive->value.value = prim;
 return reduce_node;
 }
+static ImportReg reg(schema::PrimitiveType_ReduceFusion,ReturnNode<ReduceM>);
+
+
 namespace NN {
 Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {
   auto node = new ReduceM(schema::ReduceMode_ReduceSum, keep_dims, axis);

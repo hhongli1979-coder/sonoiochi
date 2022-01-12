@@ -18,6 +18,7 @@
 #include <memory>
 #include "src/expression/ops_utils.h"
 #include "src/expression/ops.h"
+#include "src/expression/import.h"
 #include "nnacl/arithmetic.h"
 
 namespace mindspore {
@@ -68,6 +69,7 @@ std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputInd
   return add_node;
 }
 
+static ImportReg reg(schema::PrimitiveType_AddFusion,ReturnNode<AddM>);
 namespace NN {
 Node *Add() {
   auto a = new AddM();

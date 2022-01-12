@@ -102,7 +102,7 @@ class ImportWithLoss: public Net {
   public:
     explicit ImportWithLoss(std::string file_name): Net("NetWithLoss") {
       Import import;
-      net_ = import.ImportMs(file_name);
+      net_ = import.ImportMs(file_name).release();
       loop_ = new Loop();
       small_ = new Small();
       loss_ = NN::SoftmaxCrossEntropy();

@@ -30,9 +30,10 @@ namespace lite {
 class InputM : public Node {
  public:
   InputM(const schema::Tensor *tensor);
-  InputM(const std::vector<int> dims, TypeId data_type, int fmt);
+  InputM(const std::vector<int> &dims, TypeId data_type, int fmt);
   Param *data() override {return &data_;}
  private:
+  void SetUp(const std::vector<int> &dims, TypeId data_type, int fmt);
   Param data_;
 };
 

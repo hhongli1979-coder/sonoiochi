@@ -318,7 +318,8 @@ int main(int argc, char **argv) {
   auto metaGraph = mindspore::schema::GetMetaGraph(data);
 
   std::cout << "network : \n ========= ";
-  std::cout << "\nname :" << metaGraph->name()->str();
+  if (metaGraph->name() != nullptr)
+    std::cout << "\nname :" << metaGraph->name()->str();
   std::cout << "\nformat: " << metaGraph->fmkType();
   std::cout << "\ninputs:";
   if (metaGraph->inputIndex() != nullptr) {

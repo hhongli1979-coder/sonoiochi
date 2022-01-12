@@ -71,16 +71,16 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   }
   node->SetOpParam(param);
   node->set_name(cnode->name()->str());
+  node->set_primitive(type);
   return node;
 }
 
-Net *Import::ImportMs(std::string file_name) {
+std::unique_ptr<Net> Import::ImportMs(std::string file_name) {
   std::ifstream infile;
   infile.open(file_name, std::ios::binary | std::ios::in);
   if (!infile.good()) {
     MS_LOG(ERROR) << "cannot read " << file_name << std::endl;
     return nullptr;
-    ;
   }
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
@@ -102,7 +102,7 @@ Net *Import::ImportMs(std::string file_name) {
   return ImportMs(metaGraph);
 }
 
-Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
+std::unique_ptr<Net> Import::ImportMs(const schema::MetaGraph *metaGraph) {
   if (metaGraph == nullptr) {
     MS_LOG(ERROR) << "null input";
     return nullptr;
@@ -124,7 +124,6 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   }
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
     auto Cnode = metaGraph->nodes()->Get(i);
-    std::vector<const schema::Tensor *> value_tensors;
     std::vector<EXPR *> param_tensors;
     for (size_t j = 0; j < Cnode->inputIndex()->size(); j++) {
       int tensor_id = Cnode->inputIndex()->Get(j);
@@ -135,6 +134,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
         if (tensor->nodeType() != NodeType::NodeType_CNode) {
           auto valnode = new InputM(tensor);
           outputs[tensor_id] = valnode->expr();
+          param_tensors.push_back(valnode->expr());
         } else {
           MS_LOG(ERROR) << "did not found input tensor " << tensor_id;
         }
@@ -166,7 +166,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       net->PushOutput(iter->second);
     }
   }
-  return net.release();
+  return net;
 }
 
 }  // namespace lite

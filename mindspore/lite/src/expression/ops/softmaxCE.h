@@ -30,8 +30,8 @@ class SoftmaxCrossEntropyM : public Node {
   SoftmaxCrossEntropyM() {
     auto param = malloc(sizeof(OpParameter)); //TODO what is the parameter?
     expr()->SetSize(2);
-    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
     SetOpParam(param);
+    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
   }
   // EXPR *Grad(int index, EXPR *expr) override;
 };

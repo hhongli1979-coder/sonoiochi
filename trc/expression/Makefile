@@ -30,13 +30,16 @@ LDFLAGS:= -L ${RUNTIME} \
 
 all:$(APP)
 
+test: test.o
+	$(CXX)  $^ $(LIBS) $(LDFLAGS) -o $@
+
 $(APP): $(OBJ) 
 	$(CXX)  $(OBJ) $(LIBS) $(LDFLAGS) -o $@
 
 $(OBJ):$(wildcard *.h) $(wildcard $(BASE_DIR)/mindspore/lite/src/expression/*.h)
 
 clean:
-	rm *.o $(APP)
+	rm *.o $(APP) test
 
 %.o:%.cc
 	$(CXX) $(CFLAGS) -c $< -o $@

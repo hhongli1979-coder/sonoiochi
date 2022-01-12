@@ -68,7 +68,7 @@ std::vector<Node *> Net::Sort() {
   return res;
 }
 
-mindspore::schema::MetaGraphT *Net::MakeMs() {
+std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   auto nodes = Sort();
   session_ = new ExportSession(outmap_);
   session_->Init(name(), "1.1.0");  // TODO take name from network
@@ -80,8 +80,15 @@ mindspore::schema::MetaGraphT *Net::MakeMs() {
   auto res = session_->meta_graph();
   delete session_;
   session_ = nullptr;
-  return res;
+  return std::unique_ptr<schema::MetaGraphT>(res);
 }
+
+std::unique_ptr<schema::MetaGraphT> Net::MakeMs(std::string file_name) {
+  auto graph = MakeMs();
+  Save(*graph,file_name);
+  return graph;
+}
+
 
 std::set<Node *> Net::FindLearnable() {
   std::set<Node *> res;
