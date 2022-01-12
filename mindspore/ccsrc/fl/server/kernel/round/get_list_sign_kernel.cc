@@ -58,7 +58,7 @@ sigVerifyResult GetListSignKernel::VerifySignature(const schema::RequestAllClien
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -74,7 +74,7 @@ sigVerifyResult GetListSignKernel::VerifySignature(const schema::RequestAllClien
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -122,7 +122,7 @@ bool GetListSignKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
       std::string reason = "verify signature failed.";
       BuildGetListSignKernelRsp(fbb, schema::ResponseCode_RequestError, reason,
                                 std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -131,20 +131,20 @@ bool GetListSignKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
       std::string reason = "verify signature timestamp failed.";
       BuildGetListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(CURRENT_TIME_MILLI.count()),
                                 iter_num, list_signs);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
 
   size_t iter_client = IntToSize(get_list_sign_req->iteration());
   if (iter_num != iter_client) {
-    MS_LOG(ERROR) << "get list sign iteration number is invalid: server now iteration is " << iter_num
-                  << ". client request iteration is " << iter_client;
+    MS_LOG(WARNING) << "get list sign iteration number is invalid: server now iteration is " << iter_num
+                    << ". client request iteration is " << iter_client;
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, "iter num is error.",
                               std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
@@ -174,7 +174,7 @@ bool GetListSignKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
 bool GetListSignKernel::GetListSign(const size_t cur_iterator, const std::string &next_req_time,
                                     const schema::RequestAllClientListSign *get_list_sign_req,
                                     const std::shared_ptr<fl::server::FBBuilder> &fbb) {
-  MS_LOG(INFO) << "CipherMgr::SendClientListSign START";
+  MS_LOG(DEBUG) << "CipherMgr::SendClientListSign START";
   std::map<std::string, std::vector<unsigned char>> client_list_signs_empty;
   std::map<std::string, std::vector<unsigned char>> client_list_signs_all;
   const fl::PBMetadata &clients_sign_pb_out =
@@ -182,8 +182,8 @@ bool GetListSignKernel::GetListSign(const size_t cur_iterator, const std::string
   const fl::ClientListSign &clients_sign_pb = clients_sign_pb_out.client_list_sign();
   size_t cur_clients_sign_num = IntToSize(clients_sign_pb.client_list_sign_size());
   if (cur_clients_sign_num < cipher_init_->push_list_sign_threshold) {
-    MS_LOG(INFO) << "The server is not ready. push_list_sign_needed: " << cipher_init_->push_list_sign_threshold;
-    MS_LOG(INFO) << "now push_sign_client_num: " << clients_sign_pb.client_list_sign_size();
+    MS_LOG(INFO) << "The server is not ready. push_list_sign_needed: " << cipher_init_->push_list_sign_threshold
+                 << ", now push_sign_client_num: " << clients_sign_pb.client_list_sign_size();
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_SucNotReady, "The server is not ready.", next_req_time,
                               cur_iterator, client_list_signs_empty);
     return false;
@@ -233,13 +233,13 @@ bool GetListSignKernel::GetListSign(const size_t cur_iterator, const std::string
   std::string reason = "send update model client list signature success. ";
   BuildGetListSignKernelRsp(fbb, schema::ResponseCode_SUCCEED, reason, next_req_time, cur_iterator,
                             client_list_signs_all);
-  MS_LOG(INFO) << "CipherMgr::Send Client ListSign Success";
+  MS_LOG(DEBUG) << "CipherMgr::Send Client ListSign Success";
   return true;
 }
 
 bool GetListSignKernel::Reset() {
-  MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  MS_LOG(INFO) << "Get List Signature kernel reset!";
+  MS_LOG(INFO) << "Get List Signature kernel reset! ITERATION NUMBER IS : "
+               << LocalMetaStore::GetInstance().curr_iter_num();
   DistributedCountService::GetInstance().ResetCounter(name_);
   StopTimer();
   return true;
@@ -249,6 +249,7 @@ void GetListSignKernel::BuildGetListSignKernelRsp(const std::shared_ptr<server::
                                                   const schema::ResponseCode retcode, const string &reason,
                                                   const string &next_req_time, const size_t iteration,
                                                   const std::map<std::string, std::vector<unsigned char>> &list_signs) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(fbb);
   auto rsp_reason = fbb->CreateString(reason);
   auto rsp_next_req_time = fbb->CreateString(next_req_time);
   if (list_signs.size() == 0) {

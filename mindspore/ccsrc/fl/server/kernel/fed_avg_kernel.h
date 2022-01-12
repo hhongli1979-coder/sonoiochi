@@ -53,11 +53,11 @@ class FedAvgKernel : public AggregationKernel {
   ~FedAvgKernel() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override {
-    MS_EXCEPTION_IF_NULL(kernel_node);
+    MS_ERROR_IF_NULL_WO_RET_VAL(kernel_node);
     std::string cnode_name = AnfAlgo::GetCNodeName(kernel_node);
     if (kNameToIdxMap.count(cnode_name) == 0 || kNameToIdxMap.at(cnode_name).count("inputs") == 0 ||
         kNameToIdxMap.at(cnode_name).at("inputs").count("weight") == 0) {
-      MS_LOG(EXCEPTION) << "Can't find index info of weight for kernel " << cnode_name;
+      MS_LOG(ERROR) << "Can't find index info of weight for kernel " << cnode_name;
       return;
     }
     cnode_weight_idx_ = kNameToIdxMap.at(cnode_name).at("inputs").at("weight");
@@ -73,7 +73,7 @@ class FedAvgKernel : public AggregationKernel {
 
     auto weight_node =
       AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(kernel_node, cnode_weight_idx_), 0).first;
-    MS_EXCEPTION_IF_NULL(weight_node);
+    MS_ERROR_IF_NULL_WO_RET_VAL(weight_node);
     name_ = cnode_name + "." + weight_node->fullname_with_scope();
     first_cnt_handler_ = [&](std::shared_ptr<ps::core::MessageHandler>) {
       std::unique_lock<std::mutex> lock(weight_mutex_);

@@ -26,9 +26,9 @@ namespace mindspore {
 namespace fl {
 namespace server {
 bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
-  MS_EXCEPTION_IF_NULL(cnode);
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, false);
   memory_register_ = std::make_shared<MemoryRegister>();
-  MS_EXCEPTION_IF_NULL(memory_register_);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register_, false);
 
   required_push_count_ = threshold_count;
   // The required_pull_count_ is the count for Pull, which should be the same as required_push_count_.
@@ -37,11 +37,11 @@ bool ParameterAggregator::Init(const CNodePtr &cnode, size_t threshold_count) {
 
   MS_LOG(DEBUG) << "Start initializing kernels for " << AnfAlgo::GetCNodeName(cnode);
   if (!InitAggregationKernels(cnode)) {
-    MS_LOG(EXCEPTION) << "Initializing aggregation kernels failed.";
+    MS_LOG(ERROR) << "Initializing aggregation kernels failed.";
     return false;
   }
   if (!InitOptimizerKernels(cnode)) {
-    MS_LOG(EXCEPTION) << "Initializing optimizer kernels failed.";
+    MS_LOG(ERROR) << "Initializing optimizer kernels failed.";
     return false;
   }
   return true;
@@ -76,6 +76,7 @@ bool ParameterAggregator::ReInitForUpdatingHyperParams(size_t aggr_threshold) {
 }
 
 bool ParameterAggregator::UpdateData(const std::map<std::string, Address> &new_data) {
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register_, false);
   std::map<std::string, AddressPtr> &name_to_addr = memory_register_->addresses();
   for (const auto &data : new_data) {
     const std::string &name = data.first;
@@ -159,7 +160,7 @@ bool ParameterAggregator::IsPullingDone() const { return pulling_done_; }
 bool ParameterAggregator::requires_aggr() const { return requires_aggr_; }
 
 bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, false);
   if (!JudgeRequiredAggr(cnode)) {
     MS_LOG(WARNING) << "Aggregation for weight of kernel " << AnfAlgo::GetCNodeName(cnode) << " is not required.";
   }
@@ -168,7 +169,7 @@ bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
   for (const std::string &name : aggr_kernel_names) {
     auto aggr_kernel = kernel::AggregationKernelFactory::GetInstance().Create(name, cnode);
     if (aggr_kernel == nullptr) {
-      MS_LOG(EXCEPTION) << "Fail to create aggregation kernel " << name << " for " << AnfAlgo::GetCNodeName(cnode);
+      MS_LOG(ERROR) << "Fail to create aggregation kernel " << name << " for " << AnfAlgo::GetCNodeName(cnode);
       return false;
     }
 
@@ -178,12 +179,12 @@ bool ParameterAggregator::InitAggregationKernels(const CNodePtr &cnode) {
 
     const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info = aggr_kernel->reuse_kernel_node_inputs_info();
     if (!AssignMemory(aggr_kernel, cnode, reuse_kernel_node_inputs_info, memory_register_)) {
-      MS_LOG(EXCEPTION) << "Assigning memory for kernel " << name << " failed.";
+      MS_LOG(ERROR) << "Assigning memory for kernel " << name << " failed.";
       return false;
     }
 
     if (!GenerateAggregationKernelParams(aggr_kernel, memory_register_)) {
-      MS_LOG(EXCEPTION) << "Generating aggregation kernel parameters for " << name << " failed.";
+      MS_LOG(WARNING) << "Generating aggregation kernel parameters for " << name << " failed.";
       return false;
     }
   }
@@ -203,22 +204,22 @@ template <typename K>
 bool ParameterAggregator::AssignMemory(const K server_kernel, const CNodePtr &cnode,
                                        const ReuseKernelNodeInfo &reuse_kernel_node_inputs_info,
                                        const std::shared_ptr<MemoryRegister> &memory_register) {
-  MS_EXCEPTION_IF_NULL(server_kernel);
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(memory_register);
+  MS_ERROR_IF_NULL_W_RET_VAL(server_kernel, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(memory_register, false);
 
   const std::vector<std::string> &input_names = server_kernel->input_names();
   const std::vector<size_t> &input_size_list = server_kernel->GetInputSizeList();
   if (input_names.size() != input_size_list.size()) {
-    MS_LOG(EXCEPTION) << "Server kernel " << typeid(server_kernel.get()).name()
-                      << " input number is not matched: input_names size is " << input_names.size()
-                      << ", input_size_list size is " << input_size_list.size();
+    MS_LOG(ERROR) << "Server kernel " << typeid(server_kernel.get()).name()
+                  << " input number is not matched: input_names size is " << input_names.size()
+                  << ", input_size_list size is " << input_size_list.size();
     return false;
   }
 
   if (reuse_kernel_node_inputs_info.size() > input_names.size()) {
-    MS_LOG(EXCEPTION) << "The reuse kernel node information number is invalid: got "
-                      << reuse_kernel_node_inputs_info.size() << ", but input_names size is " << input_names.size();
+    MS_LOG(ERROR) << "The reuse kernel node information number is invalid: got " << reuse_kernel_node_inputs_info.size()
+                  << ", but input_names size is " << input_names.size();
     return false;
   }
 
@@ -235,12 +236,12 @@ bool ParameterAggregator::AssignMemory(const K server_kernel, const CNodePtr &cn
       MS_LOG(INFO) << "Try to reuse memory of kernel node " << AnfAlgo::GetCNodeName(cnode) << " for parameter " << name
                    << ", kernel node index " << index;
       AddressPtr input_addr = GenerateParameterNodeAddrPtr(cnode, index);
-      MS_EXCEPTION_IF_NULL(input_addr);
+      MS_ERROR_IF_NULL_W_RET_VAL(input_addr, false);
       memory_register->RegisterAddressPtr(name, input_addr);
     } else {
       MS_LOG(INFO) << "Assign new memory for " << name;
       auto input_addr = std::make_unique<char[]>(input_size_list[i]);
-      MS_EXCEPTION_IF_NULL(input_addr);
+      MS_ERROR_IF_NULL_W_RET_VAL(input_addr, false);
       memory_register->RegisterArray(name, &input_addr, input_size_list[i]);
     }
   }
@@ -278,7 +279,7 @@ std::vector<std::string> ParameterAggregator::SelectAggregationAlgorithm(const C
   } else if (ps::PSContext::instance()->server_mode() == ps::kServerModePS) {
     (void)aggregation_algorithm.emplace_back("DenseGradAccum");
   } else {
-    MS_LOG(EXCEPTION) << "Server doesn't support mode " << ps::PSContext::instance()->server_mode();
+    MS_LOG(ERROR) << "Server doesn't support mode " << ps::PSContext::instance()->server_mode();
     return aggregation_algorithm;
   }
 
@@ -287,23 +288,23 @@ std::vector<std::string> ParameterAggregator::SelectAggregationAlgorithm(const C
 }
 
 bool ParameterAggregator::JudgeRequiredAggr(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, false);
   std::string cnode_name = AnfAlgo::GetCNodeName(cnode);
   if (kNameToIdxMap.count(cnode_name) == 0 || kNameToIdxMap.at(cnode_name).count("inputs") == 0 ||
       kNameToIdxMap.at(cnode_name).at("inputs").count("weight") == 0) {
-    MS_LOG(EXCEPTION) << "Can't find index info of weight for kernel " << cnode_name;
+    MS_LOG(ERROR) << "Can't find index info of weight for kernel " << cnode_name;
     return false;
   }
   size_t cnode_weight_idx = kNameToIdxMap.at(cnode_name).at("inputs").at("weight");
   auto weight_node = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(cnode, cnode_weight_idx), 0).first;
-  MS_EXCEPTION_IF_NULL(weight_node);
+  MS_ERROR_IF_NULL_W_RET_VAL(weight_node, false);
 
   if (!weight_node->isa<Parameter>()) {
-    MS_LOG(EXCEPTION) << weight_node->fullname_with_scope() << " is not a parameter.";
+    MS_LOG(ERROR) << weight_node->fullname_with_scope() << " is not a parameter.";
     return false;
   }
   auto param_info = weight_node->cast<ParameterPtr>()->param_info();
-  MS_EXCEPTION_IF_NULL(param_info);
+  MS_ERROR_IF_NULL_W_RET_VAL(param_info, false);
   requires_aggr_ = param_info->requires_aggr();
   return requires_aggr_;
 }

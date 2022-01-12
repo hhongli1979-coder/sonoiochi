@@ -27,9 +27,9 @@ namespace server {
 namespace kernel {
 void PullWeightKernel::InitKernel(size_t) {
   executor_ = &Executor::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(executor_);
   if (!executor_->initialized()) {
-    MS_LOG(EXCEPTION) << "Executor must be initialized in server pipeline.";
+    MS_LOG(ERROR) << "Executor must be initialized in server pipeline.";
     return;
   }
 }
@@ -102,7 +102,7 @@ void PullWeightKernel::PullWeight(const std::shared_ptr<FBBuilder> &fbb,
     std::string reason = "The aggregation for the weights is not done yet.";
     BuildPullWeightRsp(fbb, schema::ResponseCode_SucNotReady, reason, current_iter, feature_maps);
     if (retry_count_.load() % kPrintPullWeightForEveryRetryTime == 1) {
-      MS_LOG(WARNING) << reason << " Retry count is " << retry_count_.load();
+      MS_LOG(INFO) << reason << " Retry count is " << retry_count_.load();
     }
     return;
   }
@@ -114,7 +114,7 @@ void PullWeightKernel::PullWeight(const std::shared_ptr<FBBuilder> &fbb,
     MS_LOG(WARNING) << reason;
     return;
   }
-  MS_LOG(INFO) << "Pulling weight for iteration " << current_iter << " succeeds.";
+  MS_LOG(DEBUG) << "Pulling weight for iteration " << current_iter << " succeeds.";
 
   BuildPullWeightRsp(fbb, schema::ResponseCode_SUCCEED,
                      "Pulling weight by weight names for iteration " + std::to_string(pull_weight_iter) + " success.",

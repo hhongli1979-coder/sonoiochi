@@ -22,9 +22,9 @@ namespace server {
 namespace kernel {
 void PushWeightKernel::InitKernel(size_t) {
   executor_ = &Executor::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(executor_);
   if (!executor_->initialized()) {
-    MS_LOG(EXCEPTION) << "Executor must be initialized in server pipeline.";
+    MS_LOG(ERROR) << "Executor must be initialized in server pipeline.";
     return;
   }
   local_rank_ = DistributedCountService::GetInstance().local_rank();
@@ -32,7 +32,7 @@ void PushWeightKernel::InitKernel(size_t) {
 
 bool PushWeightKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                               const std::vector<AddressPtr> &outputs) {
-  MS_LOG(INFO) << "Launching PushWeightKernel kernel.";
+  MS_LOG(DEBUG) << "Launching PushWeightKernel kernel.";
   if (inputs.size() != 1 || outputs.size() != 1) {
     std::string reason = "inputs or outputs size is invalid.";
     MS_LOG(ERROR) << reason;

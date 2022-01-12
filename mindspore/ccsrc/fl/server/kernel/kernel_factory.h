@@ -61,6 +61,7 @@ class KernelFactory {
   K Create(const std::string &name, const CNodePtr &kernel_node) {
     if (name_to_creator_map_.count(name) == 0) {
       MS_LOG(ERROR) << "Creating kernel failed: " << name << " is not registered.";
+      return nullptr;
     }
     for (const auto &name_type_creator : name_to_creator_map_[name]) {
       const ParamsInfo &params_info = name_type_creator.first;
