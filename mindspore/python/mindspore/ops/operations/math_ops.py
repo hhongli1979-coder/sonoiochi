@@ -2899,6 +2899,26 @@ class FloorDiv(Primitive):
         """Initialize FloorDiv."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
+class Einsum(Primitive):
+    @prim_attr_register
+    def __init__(self, equation):
+      # if isinstance(equation, str) == False:
+      #   raise TypeError("the equation must be str!")
+      # seg_equation = equation.split(str="->")
+      # if (len(seg_equation) > 2):
+      #   raise TypeError("the equation can contain only one arrow !")
+      # left_equation = seg_equation[0]
+      # left_equation.replace(' ', '')
+      # left_op = left_equation.split(",")
+      # for cur_op in left_op:
+      #   if cur_op.isalpha() == False:
+      #     raise TypeError("the each op can only consist of [a-zA-z]!")
+      # right_equation = seg_equation[1]
+      # if right_equation.isalpha() == False:
+      #   raise TypeError("the each op can only consist of [a-zA-z]!")
+      self.add_prim_attr('equation', equation)
+      self.init_prim_io_names(inputs=['inputs'], outputs=['output'])
+
 class TruncateDiv(_MathBinaryOp):
     """
     Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
