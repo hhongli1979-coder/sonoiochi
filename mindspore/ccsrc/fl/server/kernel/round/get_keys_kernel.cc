@@ -70,7 +70,7 @@ sigVerifyResult GetKeysKernel::VerifySignature(const schema::GetExchangeKeys *ge
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -86,7 +86,7 @@ sigVerifyResult GetKeysKernel::VerifySignature(const schema::GetExchangeKeys *ge
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -109,8 +109,10 @@ bool GetKeysKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vec
     return false;
   }
   if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
-    MS_LOG(WARNING) << "Current amount for GetKeysKernel is enough.";
+    MS_LOG(INFO) << "Current amount for GetKeysKernel is enough.";
   }
+
+  MS_ERROR_IF_NULL_W_RET_VAL(cipher_key_, false);
   flatbuffers::Verifier verifier(reinterpret_cast<uint8_t *>(req_data), inputs[0]->size);
   if (!verifier.VerifyBuffer<schema::GetExchangeKeys>()) {
     std::string reason = "The schema of GetExchangeKeys is invalid.";
@@ -137,7 +139,7 @@ bool GetKeysKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vec
       std::string reason = "verify signature failed.";
       cipher_key_->BuildGetKeysRsp(fbb, schema::ResponseCode_RequestError, iter_num,
                                    std::to_string(CURRENT_TIME_MILLI.count()), false);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -146,20 +148,20 @@ bool GetKeysKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vec
       std::string reason = "verify signature timestamp failed.";
       cipher_key_->BuildGetKeysRsp(fbb, schema::ResponseCode_OutOfTime, iter_num,
                                    std::to_string(CURRENT_TIME_MILLI.count()), false);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
 
   size_t iter_client = IntToSize(get_exchange_keys_req->iteration());
   if (iter_num != iter_client) {
-    MS_LOG(ERROR) << "GetKeysKernel iteration invalid. server now iteration is " << iter_num
-                  << ". client request iteration is " << iter_client;
+    MS_LOG(WARNING) << "GetKeysKernel iteration invalid. server now iteration is " << iter_num
+                    << ". client request iteration is " << iter_client;
     cipher_key_->BuildGetKeysRsp(fbb, schema::ResponseCode_OutOfTime, iter_num,
                                  std::to_string(CURRENT_TIME_MILLI.count()), false);
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());

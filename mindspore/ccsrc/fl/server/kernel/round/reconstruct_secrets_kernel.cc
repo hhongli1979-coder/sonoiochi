@@ -70,7 +70,7 @@ sigVerifyResult ReconstructSecretsKernel::VerifySignature(const schema::SendReco
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -86,7 +86,7 @@ sigVerifyResult ReconstructSecretsKernel::VerifySignature(const schema::SendReco
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -145,7 +145,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
       std::string reason = "verify signature failed.";
       cipher_reconstruct_.BuildReconstructSecretsRsp(fbb, schema::ResponseCode_RequestError, reason,
                                                      SizeToInt(iter_num), std::to_string(CURRENT_TIME_MILLI.count()));
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -154,19 +154,19 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
       std::string reason = "verify signature timestamp failed.";
       cipher_reconstruct_.BuildReconstructSecretsRsp(fbb, schema::ResponseCode_OutOfTime, reason, SizeToInt(iter_num),
                                                      std::to_string(CURRENT_TIME_MILLI.count()));
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
 
   std::string fl_id = reconstruct_secret_req->fl_id()->str();
   if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
-    MS_LOG(ERROR) << "Current amount for ReconstructSecretsKernel is enough.";
+    MS_LOG(INFO) << "Current amount for ReconstructSecretsKernel is enough.";
     if (find(update_model_clients.begin(), update_model_clients.end(), fl_id) != update_model_clients.end()) {
       // client in get update model client list.
       cipher_reconstruct_.BuildReconstructSecretsRsp(fbb, schema::ResponseCode_SUCCEED,
@@ -191,7 +191,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
   }
   GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
 
-  MS_LOG(INFO) << "reconstruct_secrets_kernel success.";
+  MS_LOG(DEBUG) << "reconstruct_secrets_kernel success.";
   if (!response) {
     MS_LOG(INFO) << "reconstruct_secrets_kernel response not ready.";
   }
@@ -217,8 +217,8 @@ void ReconstructSecretsKernel::OnLastCountEvent(const std::shared_ptr<ps::core::
 }
 
 bool ReconstructSecretsKernel::Reset() {
-  MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  MS_LOG(INFO) << "reconstruct secrets kernel reset!";
+  MS_LOG(INFO) << "reconstruct secrets kernel reset! ITERATION NUMBER IS : "
+               << LocalMetaStore::GetInstance().curr_iter_num();
   DistributedCountService::GetInstance().ResetCounter(name_);
   DistributedCountService::GetInstance().ResetCounter(name_unmask_);
   StopTimer();

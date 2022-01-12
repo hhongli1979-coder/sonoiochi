@@ -40,7 +40,7 @@ bool GetSecretsKernel::CountForGetSecrets(const std::shared_ptr<FBBuilder> &fbb,
     std::string reason = "Counting for get secrets kernel request failed. Please retry later.";
     cipher_share_->BuildGetSecretsRsp(fbb, schema::ResponseCode_OutOfTime, iter_num,
                                       std::to_string(CURRENT_TIME_MILLI.count()), nullptr);
-    MS_LOG(ERROR) << reason;
+    MS_LOG(WARNING) << reason;
     return false;
   }
   return true;
@@ -71,7 +71,7 @@ sigVerifyResult GetSecretsKernel::VerifySignature(const schema::GetShareSecrets 
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -87,7 +87,7 @@ sigVerifyResult GetSecretsKernel::VerifySignature(const schema::GetShareSecrets 
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -133,7 +133,7 @@ bool GetSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     if (verify_result == sigVerifyResult::FAILED) {
       std::string reason = "verify signature failed.";
       cipher_share_->BuildGetSecretsRsp(fbb, schema::ResponseCode_RequestError, iter_num, next_timestamp, nullptr);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -141,26 +141,26 @@ bool GetSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     if (verify_result == sigVerifyResult::TIMEOUT) {
       std::string reason = "verify signature timestamp failed.";
       cipher_share_->BuildGetSecretsRsp(fbb, schema::ResponseCode_OutOfTime, iter_num, next_timestamp, nullptr);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
   size_t iter_client = IntToSize(get_secrets_req->iteration());
   if (iter_num != iter_client) {
-    MS_LOG(ERROR) << "GetSecretsKernel iteration invalid. server now iteration is " << iter_num
-                  << ". client request iteration is " << iter_client;
+    MS_LOG(WARNING) << "GetSecretsKernel iteration invalid. server now iteration is " << iter_num
+                    << ". client request iteration is " << iter_client;
     cipher_share_->BuildGetSecretsRsp(fbb, schema::ResponseCode_OutOfTime, iter_num, next_timestamp, nullptr);
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
 
   if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
-    MS_LOG(ERROR) << "Current amount for GetSecretsKernel is enough.";
+    MS_LOG(INFO) << "Current amount for GetSecretsKernel is enough.";
   }
 
   bool response = cipher_share_->GetSecrets(get_secrets_req, fbb, next_timestamp);
@@ -179,7 +179,6 @@ bool GetSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
 
 bool GetSecretsKernel::Reset() {
   MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  MS_LOG(INFO) << "GetSecretsKernel reset!";
   cipher_share_->ClearShareSecrets();
   DistributedCountService::GetInstance().ResetCounter(name_);
   StopTimer();

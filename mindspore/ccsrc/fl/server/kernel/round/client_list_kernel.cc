@@ -54,7 +54,7 @@ sigVerifyResult ClientListKernel::VerifySignature(const schema::GetClientList *g
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -70,7 +70,7 @@ sigVerifyResult ClientListKernel::VerifySignature(const schema::GetClientList *g
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -93,8 +93,8 @@ bool ClientListKernel::DealClient(const size_t iter_num, const schema::GetClient
     client_list.push_back(client_list_pb.fl_id(SizeToInt(i)));
   }
   if (client_list.size() < update_model_client_needed) {
-    MS_LOG(INFO) << "The server is not ready. update_model_client_needed: " << update_model_client_needed;
-    MS_LOG(INFO) << "now update_model_client_num: " << client_list_pb.fl_id_size();
+    MS_LOG(INFO) << "The server is not ready. update_model_client_needed: " << update_model_client_needed
+                 << ", now update_model_client_num: " << client_list_pb.fl_id_size();
     BuildClientListRsp(fbb, schema::ResponseCode_SucNotReady, "The server is not ready.", empty_client_list,
                        std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
     return false;
@@ -125,7 +125,7 @@ bool ClientListKernel::DealClient(const size_t iter_num, const schema::GetClient
     MS_LOG(ERROR) << reason;
     return false;
   }
-  MS_LOG(INFO) << "update_model_client_needed: " << update_model_client_needed;
+  MS_LOG(DEBUG) << "update_model_client_needed: " << update_model_client_needed;
   BuildClientListRsp(fbb, schema::ResponseCode_SUCCEED, "send clients_list succeed!", client_list,
                      std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
   return true;
@@ -174,7 +174,7 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
       std::string reason = "verify signature failed.";
       BuildClientListRsp(fbb, schema::ResponseCode_RequestError, reason, client_list,
                          std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -182,19 +182,19 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
       std::string reason = "verify signature timestamp failed.";
       BuildClientListRsp(fbb, schema::ResponseCode_OutOfTime, reason, client_list,
                          std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
 
   size_t iter_client = IntToSize(get_clients_req->iteration());
   if (iter_num != iter_client) {
-    MS_LOG(ERROR) << "client list iteration number is invalid: server now iteration is " << iter_num
-                  << ". client request iteration is " << iter_client;
+    MS_LOG(WARNING) << "client list iteration number is invalid: server now iteration is " << iter_num
+                    << ". client request iteration is " << iter_client;
     BuildClientListRsp(fbb, schema::ResponseCode_OutOfTime, "iter num is error.", client_list,
                        std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
@@ -202,7 +202,7 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
   }
 
   if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
-    MS_LOG(WARNING) << "Current amount for GetClientList is enough.";
+    MS_LOG(INFO) << "Current amount for GetClientList is enough.";
   }
 
   if (!DealClient(iter_num, get_clients_req, fbb)) {
@@ -213,8 +213,8 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
 }  // namespace fl
 
 bool ClientListKernel::Reset() {
-  MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  MS_LOG(INFO) << "Get Client list kernel reset!";
+  MS_LOG(INFO) << "Get Client list kernel reset! ITERATION NUMBER IS : "
+               << LocalMetaStore::GetInstance().curr_iter_num();
   DistributedCountService::GetInstance().ResetCounter(name_);
   DistributedMetadataStore::GetInstance().ResetMetadata(kCtxGetUpdateModelClientList);
   StopTimer();
@@ -225,15 +225,16 @@ void ClientListKernel::BuildClientListRsp(const std::shared_ptr<server::FBBuilde
                                           const schema::ResponseCode retcode, const string &reason,
                                           std::vector<std::string> clients, const string &next_req_time,
                                           const size_t iteration) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(fbb);
   auto rsp_reason = fbb->CreateString(reason);
   auto rsp_next_req_time = fbb->CreateString(next_req_time);
   std::vector<flatbuffers::Offset<flatbuffers::String>> clients_vector;
   for (auto client : clients) {
     auto client_fb = fbb->CreateString(client);
     clients_vector.push_back(client_fb);
-    MS_LOG(WARNING) << "update client list: ";
-    MS_LOG(WARNING) << client;
+    MS_LOG(DEBUG) << "update client list: " << client;
   }
+
   auto clients_fb = fbb->CreateVector(clients_vector);
   schema::ReturnClientListBuilder rsp_builder(*(fbb.get()));
   rsp_builder.add_retcode(SizeToInt(retcode));

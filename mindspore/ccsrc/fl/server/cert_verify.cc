@@ -90,7 +90,7 @@ bool CertVerify::verifyCertTime(const X509 *cert) const {
     MS_LOG(ERROR) << "cert end time is sooner than now time.";
     return false;
   }
-  MS_LOG(INFO) << "verify cert time success.";
+  MS_LOG(DEBUG) << "verify cert time success.";
   return true;
 }
 
@@ -128,7 +128,7 @@ bool CertVerify::verifyPublicKey(const X509 *keyAttestationCertObj, const X509 *
   EVP_PKEY_free(equipCAPubKey);
   EVP_PKEY_free(rootFirstPubKey);
   EVP_PKEY_free(rootSecondPubKey);
-  MS_LOG(INFO) << "verify Public Key success.";
+  MS_LOG(DEBUG) << "verify Public Key end.";
   return result;
 }
 
@@ -198,7 +198,7 @@ bool CertVerify::verifyCAChain(const std::string &keyAttestation, const std::str
   X509_free(keyAttestationCertObj);
   X509_free(equipCertObj);
   X509_free(equipCACertObj);
-  MS_LOG(INFO) << "verifyCAChain success.";
+  MS_LOG(DEBUG) << "verifyCAChain end.";
   return result;
 }
 
@@ -362,7 +362,7 @@ bool CertVerify::verifyCRL(const std::string &equipCert, const std::string &equi
   EVP_PKEY_free(evp_pkey);
   X509_free(equipCertObj);
   X509_CRL_free(equipCrl);
-  MS_LOG(INFO) << "verifyCRL success.";
+  MS_LOG(DEBUG) << "verifyCRL end.";
   return result;
 }
 
@@ -420,7 +420,7 @@ bool CertVerify::verifyRSAKey(const std::string &keyAttestation, const unsigned 
   X509_free(keyAttestationCertObj);
   CRYPTO_cleanup_all_ex_data();
 
-  MS_LOG(INFO) << "verifyRSAKey success.";
+  MS_LOG(DEBUG) << "verifyRSAKey end.";
   return result;
 }
 
@@ -465,7 +465,7 @@ bool CertVerify::verifyEquipCertAndFlID(const std::string &flID, const std::stri
   sha256Hash(equipCert, hash, SHA256_DIGEST_LENGTH);
   std::string equipCertSha256 = toHexString(hash, SHA256_DIGEST_LENGTH);
   if (flID == equipCertSha256) {
-    MS_LOG(INFO) << "verifyEquipCertAndFlID success.";
+    MS_LOG(DEBUG) << "verifyEquipCertAndFlID success.";
     return true;
   } else {
     MS_LOG(ERROR) << "verifyEquipCertAndFlID failed.";
@@ -482,13 +482,13 @@ bool CertVerify::verifyTimeStamp(const std::string &flID, const std::string &tim
     return false;
   }
   int64_t now = tv.tv_sec * base + tv.tv_usec / base;
-  MS_LOG(INFO) << "flID: " << flID.c_str() << ",now time: " << now << ",requestTime: " << requestTime;
+  MS_LOG(DEBUG) << "flID: " << flID.c_str() << ",now time: " << now << ",requestTime: " << requestTime;
 
   int64_t diff = now - requestTime;
   if (abs(diff) > replayAttackTimeDiff) {
     return false;
   }
-  MS_LOG(INFO) << "verifyTimeStamp success.";
+  MS_LOG(DEBUG) << "verifyTimeStamp success.";
   return true;
 }
 
@@ -559,7 +559,7 @@ bool CertVerify::verifyRSAKey(const std::string &keyAttestation, const uint8_t *
   X509_free(keyAttestationCertObj);
   CRYPTO_cleanup_all_ex_data();
 
-  MS_LOG(INFO) << "verifyRSAKey success.";
+  MS_LOG(DEBUG) << "verifyRSAKey end.";
   return result;
 }
 
