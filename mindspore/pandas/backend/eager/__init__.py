@@ -21,8 +21,18 @@ from .partition import *
 from .partition_operators import *
 
 import mindspore.pandas as mpd
-if mpd.config.concurrency == 'multiprocess':
-    from .scheduler import Scheduler
+if mpd.config.concurrency == 'ray':
+    from .ray.ray_scheduler import RayScheduler as Scheduler
+    import atexit
+    Scheduler.init()
+    atexit.register(Scheduler.shutdown)
+elif mpd.config.concurrency == 'plasma':
+    from .plasma.plasma_scheduler import PlasmaScheduler as Scheduler
+    import atexit
+    Scheduler.init()
+    atexit.register(Scheduler.shutdown)
+elif mpd.config.concurrency == 'multiprocess':
+    from .datasystem.scheduler import Scheduler
     import atexit
     Scheduler.init()
     atexit.register(Scheduler.shutdown)

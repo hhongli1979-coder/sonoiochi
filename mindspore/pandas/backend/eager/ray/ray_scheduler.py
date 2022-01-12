@@ -1,0 +1,40 @@
+import ray
+
+class RayScheduler():
+    @classmethod
+    def init(cls):
+        if not ray.is_initialized():
+            ray.init(num_cpus=32)
+
+
+    @classmethod
+    def put(cls, value):
+        obj_id = ray.put(value)
+        return obj_id
+
+
+    @classmethod
+    def get(cls, obj_ids):
+        if not isinstance(obj_ids, list):
+            obj_ids = [obj_ids]
+        result = ray.get(obj_ids)
+        return result
+
+
+    @classmethod
+    def wait(cls, obj_ids):
+        if not isinstance(obj_ids, list):
+            obj_ids = [obj_ids]
+        ready_id, pending_id = ray.wait(obj_ids)
+        return ready_id, pending_id
+
+
+    @classmethod
+    def remote(cls, apply_func, *args):
+        future_id = apply_func.remote(*args)
+        return future_id
+
+
+    @classmethod
+    def shutdown(cls):
+        ray.shutdown()

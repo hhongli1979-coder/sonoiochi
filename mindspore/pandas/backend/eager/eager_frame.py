@@ -5,12 +5,13 @@ from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 import mindspore.pandas.backend.eager.multithread_operators as mt_ops
 import mindspore.pandas.backend.eager.partition_operators as st_ops
+import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
 
-if mpd.config.concurrency == "multiprocess":
-    import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
+if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
     from .ds_partition import DSPartition as Partition
 else:
     from .partition import Partition
+
 
 class EagerFrame(BaseFrame):
     def __init__(self, partitions=None):
@@ -19,7 +20,7 @@ class EagerFrame(BaseFrame):
         ----------
         partitions: numpy 2D array
         """
-        if mpd.config.concurrency == "multiprocess":
+        if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
             self.ops = mp_ops
         elif mpd.config.concurrency == "multithread":
             self.ops = mt_ops

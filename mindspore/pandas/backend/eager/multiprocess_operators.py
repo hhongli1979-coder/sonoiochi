@@ -1,12 +1,22 @@
 import concurrent.futures
+import math
 import numpy as np
 import pandas
-from math import ceil
 
 from .ds_partition import DSPartition as Partition
-from .multithread_operators import to_csv, repartition
+from .multithread_operators import to_csv
 from .partition_operators import to_numpy, to_pandas, get_column_widths, get_row_lengths, get_dict_of_partition_index
-from .scheduler import Scheduler
+
+import mindspore.pandas as mpd
+if mpd.config.concurrency == "multiprocess":
+    from .datasystem.remote_functions import _remote_map_axis, _remote_concat_axis
+    from .datasystem.scheduler import Scheduler
+elif mpd.config.concurrency == "plasma":
+    from .plasma.plasma_remote_functions import _remote_map_axis, _remote_concat_axis
+    from .plasma.plasma_scheduler import PlasmaScheduler as Scheduler
+elif mpd.config.concurrency == "ray":
+    from .ray.ray_remote_functions import _remote_map_axis, _remote_concat_axis
+    from .ray.ray_scheduler import RayScheduler as Scheduler
 
 
 def map(partitions, map_func):
@@ -22,25 +32,6 @@ def map(partitions, map_func):
             output_partitions[output_part.coord] = output_part
 
     return output_partitions
-
-
-def _remote_map_axis(client, data_id_list, func_id, axis):
-    num_data = len(data_id_list)
-    status, values = client.get([*data_id_list, func_id], 1)
-
-    # sometimes has error when getting dataframe from object store.
-    # TODO: Need to return errored id back to pending list.
-    # The return value for error id is an empty string. 
-    # Loop through all values to remove bad values.
-    data_list = []
-    for v in values:
-        if isinstance(v, pandas.DataFrame):
-            data_list.append(v)
-
-    axis_df = pandas.concat(data_list, axis=axis)
-    func = values[-1]
-    output = func(axis_df)
-    return output
 
 
 # TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
@@ -78,7 +69,7 @@ def reduce(partitions, reduce_func, axis=0):
     return output_partitions
 
 
-def repartition(partitions, output_shape):
+def repartition(partitions, output_shape, min_block_size):
     input_shape = partitions.shape
 
     def slice_task(df, i, j, part_row_size, part_col_size, p, q):
@@ -92,8 +83,8 @@ def repartition(partitions, output_shape):
         df = partitions[0, 0].get()
     else:
         df = to_pandas(partitions)
-    part_row_size = max(1, ceil(len(df) / output_shape[0]))
-    part_col_size = max(1, ceil(len(df.columns) / output_shape[1]))
+    part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
+    part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
     n_rows = len(df) // part_row_size if len(df) % part_row_size == 0 else len(df) // part_row_size + 1
     n_cols = len(df.columns) // part_col_size if len(df.columns) % part_col_size == 0 \
         else len(df.columns) // part_col_size + 1
@@ -110,23 +101,6 @@ def repartition(partitions, output_shape):
             output_partitions[output_part.coord] = output_part
 
     return output_partitions
-
-
-def _remote_concat_axis(client, data_id_list, axis):
-    num_data = len(data_id_list)
-    status, values = client.get([*data_id_list], 1)
-
-    # sometimes has error when getting dataframe from object store.
-    # TODO: Need to return errored id back to pending list.
-    # The return value for error id is an empty string. 
-    # Loop through all values to remove bad values.
-    data_list = []
-    for v in values:
-        if isinstance(v, pandas.DataFrame):
-            data_list.append(v)
-
-    output = pandas.concat(data_list, axis=axis)
-    return output
 
 
 def axis_partition(partitions, axis):

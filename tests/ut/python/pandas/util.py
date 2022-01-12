@@ -30,13 +30,15 @@ class TestUtil:
         self.columns = 4
         self.unique = 5
         self.use_csv = False
+        self.perf_materialize = False
 
     ## This is main function the user should call to test their function
     def compare(self, function, create_fn=None, prep_fn=None):
         self.default_compare_fn(function, create_fn, prep_fn)
 
     ##high level options to set
-    def set_perf_mode(self):
+    def set_perf_mode(self, materialize=False):
+        self.perf_materialize = materialize
         self.default_compare_fn = self.run_all_compare_time
 
     def set_use_csv(self):
@@ -230,25 +232,27 @@ class TestUtil:
         import time
         if create_fn == None:
             create_fn = self.default_create_fn
-        module = ms_pd
         ray_engine = "python"
         #ray_engine = "ray"
         os.environ["MODIN_ENGINE"] = ray_engine
         import modin.pandas as modin_pd
-        if ray_engine == "ray":
-            import ray
-            ray.init()
         modules = [
-                      (pd, "original_pandas", "", ""), 
+                      (pd, "original_pandas", "", ""),
                       (ms_pd, "mindspore.pandas","multithread", (16,16) ),
                       (ms_pd, "mindspore.pandas","multithread", (4,4) ),
                       (ms_pd, "mindspore.pandas","multithread", (16,1) ),
                       (ms_pd, "mindspore.pandas","singlethread",(1,1) ),
+                      #(ms_pd, "mindspore.pandas", "ray", (8, 4)),
+                      #(ms_pd, "mindspore.pandas", "plasma", (8, 4)),
+                      #(ms_pd, "mindspore.pandas", "multiprocess", (8, 4)),
                       (modin_pd, "modin pandas", ray_engine, "")
                   ]
         print("TESTING FN: ", function.__name__)
         print("create function is", create_fn.__name__)
-        print("function_name, module, create_time, function_time, prep_time,total_time")
+        if self.perf_materialize:
+            print("function_name, module, create_time, function_time, prep_time, materialize_time, total_time")
+        else:
+            print("function_name, module, create_time, function_time, prep_time, total_time")
         have_orig_df = False
         for module, name, extra, part_size in modules:
             if name == "mindspore.pandas":
@@ -263,11 +267,21 @@ class TestUtil:
             t3 = time.time()
             df = function(df)
             t4 = time.time()
+            if self.perf_materialize:
+                a = df.to_numpy()
+                t5 = time.time()
             create_time = t2 - t1
             prep_time = t3 - t2
             function_time = t4 - t3
-            total_time = t4 - t1
-            print("##",function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",", prep_time, ",", total_time)
+            if self.perf_materialize:
+                materialize_time = t5 - t4
+                total_time = t5 - t1
+                print("##", function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",",
+                      prep_time, ",", materialize_time, ",", total_time)
+            else:
+                total_time = t4 - t1
+                print("##", function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",",
+                      prep_time, ",", total_time)
             if have_orig_df:
                 if name != "modin pandas":
                     #print("df_orig ----", df_orig)
