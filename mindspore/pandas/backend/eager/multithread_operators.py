@@ -6,6 +6,7 @@ from multiprocessing import Process, Array
 import numpy as np
 import pandas
 import io
+import stat
 from sys import path
 
 from mindspore.pandas.util import *
@@ -169,6 +170,7 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
         if i == 0:
             # this is first proc, so it has to write first
             with open(path_or_buf, mode) as f:
+                os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
                 f.write(csv_str)
         else:
             # for all procs with numbers > 0 (i.e., second proc onwards) have to wait until previous proc has already written to file
@@ -176,6 +178,7 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
                 pass
             # previous proc has written to file (bec a[i-1] is True), so now we can write
             with open(path_or_buf, mode) as f:
+                os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
                 f.write(csv_str)
         # proc is done writing, so indicate this to all procs after current proc.
         a[i] = True
