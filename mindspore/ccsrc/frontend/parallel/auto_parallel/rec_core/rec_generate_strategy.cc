@@ -576,7 +576,7 @@ Strategys PrepareStrategy(const std::shared_ptr<Graph> &graph, const std::vector
     return PrepareMatMul(graph, ops, iter_graph, iter_ops);
   } else if (type == LAYER_NORM) {
     return PrepareAxisRelatedStrategy(graph, ops, iter_graph, iter_ops);
-  } else if ((type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) || (type == DROPOUT) || (type == BATCH_MATMUL)) {
+  } else if (type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) {
     return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
   } else if (type == VIRTUAL_DATA_SET) {
     if (ParallelContext::GetInstance()->full_batch()) {
@@ -866,9 +866,7 @@ Dimensions PrepareIncompingArithmeticOpeartorInputStrategy(const std::vector<std
 Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                                 const size_t incoming_op_index) {
   Dimensions s;
-  if (ops[incoming_op_index]->type() == RESHAPE || ops[incoming_op_index]->type() == TRANSPOSE) {
-    return s;
-  }
+
   if (ops[incoming_op_index]->type() == GATHERV2) {
     auto pos = ops[incoming_op_index]->name().find("Info");
     if (pos == std::string::npos) {
@@ -1184,6 +1182,15 @@ Strategys CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
     }
   } else {  // Broadcasting can be ignored or No broadcasting needs to be applied.
     stra = CheckDivisible(ops, iter_ops, s);
+  }
+  // Strategy protection to avoid that partition number is larger than the shape of related dimension.
+  for (size_t i = 0; i < ops[iter_ops]->inputs_tensor_info().size(); i++) {
+    for (size_t j = 0; j < ops[iter_ops]->inputs_tensor_info()[i].shape().size(); j++) {
+      if (stra[i][j] > ops[iter_ops]->inputs_tensor_info()[i].shape()[j] ||
+          ops[iter_ops]->inputs_tensor_info()[i].shape()[j] % stra[i][j] != 0) {
+        stra[i][j] = 1;
+      }
+    }
   }
 
   return stra;

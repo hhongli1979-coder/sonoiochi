@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -84,6 +84,7 @@ Debugger::Debugger()
       initial_suspend_(true),
       enable_heartbeat_(false),
       not_dataset_graph_sum_(0),
+      ascend_kernel_by_kernel_(false),
       version_("") {
   CheckDebuggerEnabledParam();
   auto ms_context = MsContext::GetInstance();
@@ -314,8 +315,8 @@ void Debugger::UpdateGraphIterMap(uint32_t graph_id, int32_t iter_num) {
 }
 
 void Debugger::SetCurrentAndPrevRootGraph(uint32_t root_graph_id) {
-  // for GPU root graphs are set in PreExecuteGraphDebugger.
-  if (device_target_ != kAscendDevice) {
+  // for GPU and ascend MindRT root graphs are set in PreExecuteGraphDebugger.
+  if (device_target_ != kAscendDevice || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     return;
   }
   prev_root_graph_id_ = cur_root_graph_id_;
@@ -430,9 +431,9 @@ uint32_t Debugger::GetRankID() {
   return rank_id;
 }
 
-void Debugger::DumpGPU(const KernelGraphPtr &kernel_graph) const {
-  // only for GPU mindrt
-  if (device_target_ != kGPUDevice) {
+void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
+  // only for GPU and kernel by kernel ascend (mindRT).
+  if (!(ascend_kernel_by_kernel_ || device_target_ == kGPUDevice)) {
     return;
   }
   uint32_t rank_id = GetRankID();
@@ -461,9 +462,12 @@ void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
 }
 
 void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
-  // This function will be called for new GPU runtime using MindRTBackend
+  // This function is used for new GPU runtime using MindRTBackend, on Ascend platform, graphs are saved in other way.
+  if (device_target_ == kAscendDevice) {
+    return;
+  }
   auto &json_parser = DumpJsonParser::GetInstance();
-  if (json_parser.e2e_dump_enabled()) {
+  if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
     uint32_t rank_id = GetRankID();
     kernel_graph->set_root_graph_id(kernel_graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(kernel_graph->graph_id());
@@ -490,10 +494,10 @@ void Debugger::PostExecuteGraphDebugger() {
     }
   }
   // debug used for dump
-  if (debugger_ && debugger_->CheckDebuggerDumpEnabled() && device_target_ == kGPUDevice) {
+  if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     // Dump Parameters and consts
     for (auto graph : graph_ptr_step_vec_) {
-      debugger_->DumpGPU(graph);
+      debugger_->Dump(graph);
       if (!debugger_->debugger_enabled()) {
         debugger_->ClearCurrentData();
       }
@@ -502,7 +506,9 @@ void Debugger::PostExecuteGraphDebugger() {
   if (debugger_) {
     debugger_->PostExecute();
   }
-  E2eDump::UpdateIterGPUDump();
+  if (ascend_kernel_by_kernel_ || device_target_ == kGPUDevice) {
+    E2eDump::UpdateIterMindRTDump();
+  }
 }
 
 void Debugger::PostExecute() {
@@ -618,7 +624,7 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
       }
       if (debugger_enabled_) {
         LoadParametersAndConst();
-        // get graph proto and send to Mindinsight
+        // get graph proto and send to MindInsight
         auto graph_proto = graph_proto_list_.front();
         SendGraphAndSuspend(graph_proto);
         graph_proto_list_.clear();
@@ -697,7 +703,7 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
   if (!CheckSendMetadata()) {
     return;
   }
-  // send graph to Mindinsight server
+  // send graph to MindInsight server
   MS_EXCEPTION_IF_NULL(grpc_client_);
   EventReply reply = grpc_client_->SendGraph(graph_proto);
   if (reply.status() != reply.OK) {
@@ -871,11 +877,11 @@ void Debugger::CommandLoop() {
         ProcessKViewCMD(reply);
         break;
       case DebuggerCommand::kVersionMatchedCMD:
-        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from Mindinsight.";
+        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from MindInsight.";
         Exit();
         break;
       default:
-        MS_LOG(ERROR) << "Received unknown CMD from Mindinsight";
+        MS_LOG(ERROR) << "Received unknown CMD from MindInsight";
         Exit();
         break;
     }
@@ -1190,7 +1196,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   } else {
     tensor_list = debug_services_->GetNodeTensor(kernel);
   }
-  std::vector<std::string> file_list;
+  DebugServices::AsyncFilePool file_list;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
                                     file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
@@ -1399,7 +1405,7 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
     return;
   }
   // When MindRT is used, only ValueNodes and ParameterWeights can be loaded from device to host
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) && (device_target_ == kGPUDevice)) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     if (!anf_node->isa<ValueNode>() &&
         !(anf_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(anf_node->cast<ParameterPtr>()))) {
       return;
@@ -1511,6 +1517,41 @@ void Debugger::LoadGraphOutputs() {
       }
     }
     exec_order = exec_order + 1;
+  }
+}
+
+void Debugger::LoadNodeOutputs(const CNodePtr &node, uint32_t exec_order, uint32_t root_graph_id) {
+  if (device_target_ != kAscendDevice) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(node);
+  std::string kernel_name = GetKernelNodeName(node);
+  auto output_size = AnfAlgo::GetOutputTensorNum(node);
+  if (partial_memory_) {
+    if (!debug_services_->IsWatchPoint(kernel_name, node)) {
+      return;
+    }
+  }
+  for (size_t j = 0; j < output_size; ++j) {
+    if (!AnfAlgo::OutputAddrExist(node, j)) {
+      MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << kernel_name;
+      continue;
+    }
+    auto addr = AnfAlgo::GetOutputAddr(node, j);
+    MS_EXCEPTION_IF_NULL(addr);
+    auto type = AnfAlgo::GetOutputInferDataType(node, j);
+    if (!IsTypeDebuggerSupported(type)) {
+      return;
+    }
+    auto format = kOpFormat_DEFAULT;
+    string tensor_name = kernel_name + ':' + std::to_string(j);
+    ShapeVector int_shapes = trans::GetRuntimePaddingShape(node, j);
+    auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id);
+    if (!ret) {
+      MS_LOG(ERROR) << "LoadMemToHost:"
+                    << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+    }
   }
 }
 

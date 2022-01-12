@@ -178,12 +178,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the inferred abstract value of this AnfNode.
   ///
   /// \return The inferred abstract value.
-  const AbstractBasePtr &abstract() const { return abstract_; }
+  const AbstractBasePtr &abstract() const;
 
   /// \brief Set the abstract value of this AnfNode.
   ///
   /// \param[in] abs New abstract value.
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+  void set_abstract(const AbstractBasePtr &abs);
 
   /// \brief Obtain the intermediate abstract value of this AnfNode.
   ///
@@ -301,7 +301,7 @@ class MS_CORE_API AnfNode : public Base {
     user_data_.set<T>(T::key, value);
   }
 
-  /// \brief Set user data.
+  /// \brief Get user data.
   ///
   /// \param[in] key The key of user data.
   /// \return Pointer to user data.
@@ -1142,20 +1142,6 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
 
-struct MonadState {
-  AnfNodePtr u{nullptr};
-  AnfNodePtr io{nullptr};
-};
-
-// Get Memory/IO monad state from node.
-MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input = nullptr);
-
-// Check if two state is equivalent.
-bool IsStateEquivalent(const MonadState &state1, const MonadState &state2);
-
-// Check if monad state is strict equivalent for the connected two nodes.
-bool IsStateStrictEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
-
 // Check if monad state is equivalent for the connected two nodes, not strict but more faster.
 bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
 
@@ -1214,6 +1200,18 @@ struct GraphSegment {
   uint32_t graph_id_{0};
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
+
+constexpr auto kElementsUseFlagsKey = "elements_use_flags";
+inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
+}
+
+inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  node->set_user_data(kElementsUseFlagsKey, flags);
+}
+
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag);
+void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_ANF_H_

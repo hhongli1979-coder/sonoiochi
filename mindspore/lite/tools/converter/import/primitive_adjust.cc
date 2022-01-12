@@ -72,8 +72,10 @@
 #include "ops/sigmoid.h"
 #include "ops/stack.h"
 #include "ops/tanh.h"
+#include "ops/softplus.h"
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/grad/resize_grad.h"
+#include "ops/random_standard_normal.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "nnacl/op_base.h"
 using mindspore::ops::kNameAdd;
@@ -102,6 +104,7 @@ using mindspore::ops::kNamePartial;
 using mindspore::ops::kNamePartialFusion;
 using mindspore::ops::kNamePow;
 using mindspore::ops::kNamePReLU;
+using mindspore::ops::kNameRandomStandardNormal;
 using mindspore::ops::kNameReduceAll;
 using mindspore::ops::kNameReduceASum;
 using mindspore::ops::kNameReduceMax;
@@ -116,6 +119,7 @@ using mindspore::ops::kNameResizeBilinear;
 using mindspore::ops::kNameResizeNearestNeighbor;
 using mindspore::ops::kNameScale;
 using mindspore::ops::kNameSigmoid;
+using mindspore::ops::kNameSoftplus;
 using mindspore::ops::kNameSparseSoftmaxCrossEntropyWithLogits;
 using mindspore::ops::kNameSub;
 using mindspore::ops::kNameTanh;
@@ -147,6 +151,7 @@ constexpr auto kNameAvgPoolGradCpu = "AvgPoolGradCpu";
 constexpr auto kNameTanhGrad = "TanhGrad";
 constexpr auto kNameResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kNameResizeNearestNeighborGrad = "ResizeNearestNeighborGrad";
+constexpr auto kNameStandardNormal = "StandardNormal";
 constexpr int kNCHW_H = 2;
 constexpr int kNCHW_W = 3;
 
@@ -157,6 +162,7 @@ std::map<std::string, mindspore::ActivationType> activation_map = {{ops::kNameEl
                                                                    {ops::kNameReLU6, mindspore::RELU6},
                                                                    {ops::kNameSigmoid, mindspore::SIGMOID},
                                                                    {ops::kNameTanh, mindspore::TANH},
+                                                                   {ops::kNameSoftplus, mindspore::SOFTPLUS},
                                                                    {kNameHSigmoid, mindspore::HSIGMOID},
                                                                    {kNameHSigmoidGrad, mindspore::HSIGMOID},
                                                                    {kNameHSwish, mindspore::HSWISH},
@@ -659,6 +665,7 @@ REGIST_PRIMITIVE_ADJUST(kNameScale, MoveAttrMapCommon<ops::ScaleFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameSigmoid, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameSigmoidGrad, MoveAttrMapActivationGrad)
 REGIST_PRIMITIVE_ADJUST(kNameSlice, MoveAttrSlice)
+REGIST_PRIMITIVE_ADJUST(kNameStandardNormal, MoveAttrMapCommon<ops::RandomStandardNormal>)
 REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
@@ -667,5 +674,6 @@ REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropyWithLogits,
                         MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
 REGIST_PRIMITIVE_ADJUST(kNameResizeBilinearGrad, MoveAttrMapResizeGrad)
 REGIST_PRIMITIVE_ADJUST(kNameResizeNearestNeighborGrad, MoveAttrMapResizeGrad)
+REGIST_PRIMITIVE_ADJUST(kNameSoftplus, MoveAttrMapActivation)
 }  // namespace lite
 }  // namespace mindspore

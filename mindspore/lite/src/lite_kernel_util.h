@@ -35,13 +35,18 @@ class LiteKernelUtil {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   static bool IsSwitchTypeCall(LiteKernel *kernel);
   static bool IsNonTailCall(LiteKernel *node);
+  static bool IsTailCall(LiteKernel *node);
   static std::vector<LiteKernel *> GetCallInputPartials(LiteKernel *call_node);
   static LiteKernel *GetPartialOutputCall(LiteKernel *partial_node);
+  static bool IsNonTailCallSubGraph(kernel::LiteKernel *kernel);
+  static bool IsTailCallSubGraph(kernel::LiteKernel *kernel);
+  static std::vector<LiteKernel *> GetCallInputPartialsCorrespondingOutputSubgraph(LiteKernel *call_node);
 #endif
   static LiteKernel *GetInputsSpecificNode(const LiteKernel *kernel, const schema::PrimitiveType &primitive_type);
   static bool InputsContainsSpecificNode(const LiteKernel *kernel, const schema::PrimitiveType &primitive_type);
   // find in_kernels_ and out_kernels of kernel, sub_graph and nodes_ in sub_graph
   static void FindAllInoutKernels(const std::vector<LiteKernel *> &kernels);
+  static void FindAllInoutKernelsInSubgraphKernel(const std::vector<LiteKernel *> &kernels);
   static SubGraphKernel *CreateSubGraphKernel(const std::vector<LiteKernel *> &kernels,
                                               const std::vector<lite::Tensor *> *in_tensors,
                                               const std::vector<lite::Tensor *> *out_tensors, SubGraphType type,
@@ -50,6 +55,7 @@ class LiteKernelUtil {
                                           lite::Tensor *new_tensor);
   static int ReplaceSubGraphNodesOutTensor(kernel::LiteKernel *kernel, const lite::Tensor *old_tensor,
                                            lite::Tensor *new_tensor);
+  static bool IsOutputSubGraph(kernel::LiteKernel *subgraph_kernel);
 
  private:
   static std::set<lite::Tensor *> AllOutTensor(const std::vector<LiteKernel *> &kernels);

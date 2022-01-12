@@ -114,6 +114,10 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
       }
 
       if ((LongToUlong(strategy_value) & LongToUlong(strategy_value - 1)) != 0) {
+        if ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0) {
+          MS_LOG(WARNING) << "The device num is not the power of 2, thus do not check the strategy as power of 2";
+          return SUCCESS;
+        }
         if (is_auto_parallel_) {
           MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra)
                         << ", the value of strategy must be the power of 2, but get " << strategy_value;
@@ -1770,10 +1774,7 @@ void OperatorInfo::set_swc_index(int64_t swc, int64_t depth) {
   swc_index_ = swc;
 }
 
-CNodePtr OperatorInfo::cnode() {
-  MS_EXCEPTION_IF_NULL(cnode_);
-  return cnode_;
-}
+std::vector<CNodePtr> OperatorInfo::cnodes() { return cnodes_; }
 
 double OperatorInfo::GetForwardMemoryCostFromCNode() {
   return operator_cost()->GetForwardComputationCost(inputs_tensor_info_, outputs_tensor_info_, 0);

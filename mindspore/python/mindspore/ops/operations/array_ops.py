@@ -975,7 +975,7 @@ class Padding(PrimitiveWithInfer):
     Raises:
         TypeError: If `pad_dim_size` is not an int.
         ValueError: If `pad_dim_size` is less than 1.
-        ValueError: If last dim of `x` is not equal 1.
+        ValueError: If last dim of `x` is not equal to 1.
 
     Supported Platforms:
         ``Ascend``
@@ -1615,7 +1615,7 @@ class InvertPermutation(PrimitiveWithInfer):
         values can not be negative.
 
     Inputs:
-        - **input_x** (Union(tuple[int], list[int]) - The input is constructed by multiple
+        - **input_x** (Union(tuple[int], list[int])) - The input is constructed by multiple
           integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
           The values must include 0. There can be no duplicate values or negative values.
           Only constant value is allowed. The maximum value must be equal to length of input_x.
@@ -2072,7 +2072,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     .. image:: api_img/UnsortedSegmentSum.png
 
     Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - On Ascend, if the value of segment_id is less than 0 or greater than the length of the input data shape, an
+          execution error will occur.
 
     If the sum of the given segment_ids :math:`i` is empty, then :math:`\text{output}[i] = 0`. If the given segment_ids
     is negative, the value will be ignored. 'num_segments' must be equal to the number of different segment_ids.
@@ -3629,6 +3631,10 @@ class Eye(PrimitiveWithInfer):
 
     Creates a tensor with ones on the diagonal and zeros in the rest.
 
+    Note:
+        Combines ReverseV2 operator to get an anti-diagonal Tensor,
+        but ReverseV2 only supports Ascend and GPU platforms currently.
+
     Inputs:
         - **n** (int) - The number of rows of returned tensor. Constant value only.
         - **m** (int) - The number of columns of returned tensor. Constant value only.
@@ -3659,14 +3665,6 @@ class Eye(PrimitiveWithInfer):
         [[1. 0.]]
         >>> print(output.dtype)
         Float64
-        >>> # if wants a anti-diagonal
-        >>> anti_diagonal_input = eye(2, 2, mindspore.int32)
-        >>> # Note that ReverseV2 only supports "Ascend" and "GPU" at this time
-        >>> reverse = ops.ReverseV2([1])
-        >>> anti_diagonal_output = reverse(anti_diagonal_input)
-        >>> print(anti_diagonal_output)
-        [[0 1]
-         [1 0]]
     """
 
     @prim_attr_register
@@ -3709,9 +3707,9 @@ class ScatterNd(PrimitiveWithInfer):
         - **updates** (Tensor) - The source Tensor to be scattered.
           It has shape `indices_shape[:-1] + shape[indices_shape[-1]:]`.
         - **shape** (tuple[int]) - Define the shape of the output tensor, has the same data type as indices.
-          The shape of `shape` is :math:`(x_1, x_2, ..., x_R)`, and length of 'shape' is greater than or equal 2.
+          The shape of `shape` is :math:`(x_1, x_2, ..., x_R)`, and the length of 'shape' is greater than or equal to 2.
           In other words, the shape of `shape` is at least :math:`(x_1, x_2)`.
-          And the value of any element in `shape` must be greater than or equal 1.
+          And the value of any element in `shape` must be greater than or equal to 1.
           In other words, :math:`x_1` >= 1, :math:`x_2` >= 1.
 
     Outputs:
@@ -3807,7 +3805,7 @@ class ScatterNd(PrimitiveWithInfer):
                 'value': None}
 
 
-class ResizeNearestNeighbor(PrimitiveWithInfer):
+class ResizeNearestNeighbor(Primitive):
     r"""
     Resizes the input tensor by using the nearest neighbor algorithm.
 
@@ -3853,14 +3851,6 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
         for i, value in enumerate(size):
             validator.check_non_negative_int(value, f'{i}th value of size', self.name)
         self.init_prim_io_names(inputs=['image_in'], outputs=['image_out'])
-
-    def infer_shape(self, x_shape):
-        validator.check('the dimension of input_x', len(x_shape), '', 4, Rel.EQ, self.name)
-        return tuple(x_shape)[:-2] + tuple(super().get_attr_dict()['size'])
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
 
 class GatherNd(Primitive):
@@ -4087,11 +4077,11 @@ class ScatterUpdate(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] = \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: True.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: True.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4150,11 +4140,11 @@ class ScatterNdUpdate(Primitive):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: True.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: True.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4215,11 +4205,11 @@ class ScatterMax(_ScatterOp):
         = max(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: True.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: True.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4269,11 +4259,11 @@ class ScatterMin(_ScatterOp):
         = min(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4322,14 +4312,14 @@ class ScatterAdd(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{+}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Note:
         This is an in-place update operator. Therefore, the `input_x` will be updated after the operation is completed.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4435,11 +4425,11 @@ class ScatterSub(_ScatterOpDynamic):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{-}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4545,11 +4535,11 @@ class ScatterMul(_ScatterOp):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{*}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4648,11 +4638,11 @@ class ScatterDiv(_ScatterOp):
         \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{/}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4757,11 +4747,11 @@ class ScatterNdAdd(Primitive):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4848,11 +4838,11 @@ class ScatterNdSub(_ScatterNdOp):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to the
     relatively highest priority data type.
 
     Args:
-        use_locking (bool): Whether protect the assignment by a lock. Default: False.
+        use_locking (bool): Whether to protect the assignment by a lock. Default: False.
 
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
@@ -4917,7 +4907,7 @@ class ScatterNonAliasingAdd(Primitive):
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, lower priority data type will be converted to
+    If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Inputs:
@@ -5082,21 +5072,6 @@ class DepthToSpace(PrimitiveWithInfer):
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
-
-    def infer_shape(self, x_shape):
-        validator.check('x dimension', len(x_shape), '', 4, Rel.EQ)
-        out_shape = copy.deepcopy(x_shape)
-        for i in range(2):
-            out_shape[i + 2] *= self.block_size
-
-        validator.check_int(x_shape[1] % (self.block_size * self.block_size),
-                            0, Rel.EQ, 'x_shape[1] % (block_size*block_size)', self.name)
-        out_shape[1] //= self.block_size * self.block_size
-        return out_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x_dtype", x_dtype, mstype.tensor, self.name)
-        return x_dtype
 
 
 class SpaceToBatch(PrimitiveWithInfer):
@@ -5482,7 +5457,7 @@ class BroadcastTo(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
-          float16, float32, int32, int8, uint8.
+          float16, float32, int32, int8, uint8, bool.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
 
     Outputs:

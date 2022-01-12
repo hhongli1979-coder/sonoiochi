@@ -17,7 +17,7 @@
 """Data type for MindSpore."""
 
 import numpy as np
-from .._c_expression import typing, EnvInstance_
+from .._c_expression import typing
 from .._c_expression.typing import Type
 
 __dtype__ = [
@@ -161,7 +161,6 @@ _simple_types = {
     np.float16: float16,
     np.float32: float32,
     np.float64: float64,
-    EnvInstance_: env_type,
 }
 
 
@@ -184,7 +183,8 @@ def pytype_to_dtype(obj):
     if isinstance(obj, typing.Type):
         return obj
     if not isinstance(obj, type):
-        raise TypeError("The argument 'obj' must be a python type object, such as int, float, str, etc. But got type {}.".format(type(obj)))
+        raise TypeError("The argument 'obj' must be a python type object, such as int, float, str, etc."
+               "But got type {}.".format(type(obj)))
     elif obj in _simple_types:
         return _simple_types[obj]
     raise NotImplementedError(f"The python type {obj} cannot be converted to MindSpore type.")

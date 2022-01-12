@@ -35,10 +35,40 @@ void LiteEntranceOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *c
     inputs_data_[item->index_] = item->data_;
   }
 
+  InitInputData();
   input_actor_id_data_[inputs->op_id_].clear();
   AsyncOutput(context);
   SetOutputData(context);
   return;
+}
+
+void LiteEntranceOpActor::InitInputData() {
+  SetInputShape();
+
+  for (size_t i = 0; i < inputs_data_.size(); ++i) {
+    auto dst_tensor = kernel_->out_tensors()[i + 1];
+    auto src_tensor = inputs_data_[i];
+    if (src_tensor->allocator() == nullptr || src_tensor->IsGraphInput()) {
+      SetInputData(dst_tensor, src_tensor);
+    } else {
+      MoveInputData(dst_tensor, src_tensor);
+    }
+  }
+  return;
+}
+
+void LiteEntranceOpActor::SetInputShape() {
+  for (size_t i = 0; i < inputs_data_.size(); ++i) {
+    auto &output_tensor = kernel_->out_tensors()[i + 1];
+    if (output_tensor->shape() == inputs_data_[i]->shape()) {
+      continue;
+    }
+    if (output_tensor->data_type() == kObjectTypeTensorType) {
+      SetTensorListShape(output_tensor, inputs_data_[i]);
+    } else {
+      SetTensorShape(output_tensor, inputs_data_[i]);
+    }
+  }
 }
 
 void LiteEntranceOpActor::AsyncOutput(OpContext<Tensor> *context) {

@@ -199,7 +199,7 @@ class LogSoftmax(Cell):
 
 class ELU(Cell):
     r"""
-    Exponential Linear Uint activation function.
+    Exponential Linear Unit activation function.
 
     Applies the exponential linear unit function element-wise.
     The activation function is defined as:
@@ -544,6 +544,9 @@ class FastGelu(Cell):
         ``Ascend``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> fast_gelu = nn.FastGelu()
         >>> output = fast_gelu(x)
@@ -735,7 +738,7 @@ class HSwish(Cell):
         >>> hswish = nn.HSwish()
         >>> result = hswish(x)
         >>> print(result)
-        [-0.3333  -0.3333  0  1.666  0.6665]
+        [-0.3333 -0.3333  0.      1.667   0.6665]
     """
 
     def __init__(self):
@@ -844,7 +847,7 @@ class LogSigmoid(Cell):
 
 class SoftShrink(Cell):
     r"""
-    Applies the soft shrinkage function elementwise.
+    Applies the SoftShrink function element-wise.
 
     .. math::
         \text{SoftShrink}(x) =
@@ -855,7 +858,7 @@ class SoftShrink(Cell):
         \end{cases}
 
     Args:
-        lambd: the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
+        lambd: the :math:`\lambda` must be no less than zero for the SoftShrink formulation. Default: 0.5.
 
     Inputs:
         - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
@@ -920,7 +923,10 @@ class HShrink(Cell):
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Examples:
-        >>> input_x = Tensor(np.array([[ 0.5,  1,  2.0],[0.0533,0.0776,-2.1233]]),mstype.float32)
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> input_x = Tensor(np.array([[ 0.5,  1,  2.0],[0.0533,0.0776,-2.1233]]),mindspore.float32)
         >>> hshrink = nn.HShrink()
         >>> output = hshrink(input_x)
         >>> print(output)

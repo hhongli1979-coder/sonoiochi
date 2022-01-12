@@ -45,8 +45,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_Model_buildByGraph(JNIEnv 
     MS_LOGE("Make train config failed");
     return jlong(nullptr);
   }
-  cfg.reset(c_cfg_ptr);
-
+  if (c_cfg_ptr != nullptr) {
+    cfg.reset(c_cfg_ptr);
+  } else {
+    cfg.reset();
+  }
   auto model = new (std::nothrow) mindspore::Model();
   if (model == nullptr) {
     MS_LOGE("Model new failed");
@@ -225,6 +228,9 @@ jlong GetTensorByInOutName(JNIEnv *env, jlong model_ptr, jstring tensor_name, bo
   } else {
     tensor = lite_model_ptr->GetOutputByTensorName(env->GetStringUTFChars(tensor_name, JNI_FALSE));
   }
+  if (tensor.impl() == nullptr) {
+    return jlong(nullptr);
+  }
   auto tensor_ptr = std::make_unique<mindspore::MSTensor>(tensor);
   if (tensor_ptr == nullptr) {
     MS_LOGE("Make ms tensor failed");
@@ -367,11 +373,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_export(JNIEnv *en
   auto *lite_model_ptr = static_cast<mindspore::Model *>(model_pointer);
   auto model_path = env->GetStringUTFChars(model_name, JNI_FALSE);
   std::vector<std::string> output_tensor_names;
-  if (tensorNames != nullptr) {
+  if (tensorNames != NULL) {
     auto tensor_size = static_cast<int>(env->GetArrayLength(tensorNames));
     for (int i = 0; i < tensor_size; i++) {
       auto tensor_name = static_cast<jstring>(env->GetObjectArrayElement(tensorNames, i));
-      output_tensor_names[i] = env->GetStringUTFChars(tensor_name, JNI_FALSE);
+      output_tensor_names.emplace_back(env->GetStringUTFChars(tensor_name, JNI_FALSE));
       env->DeleteLocalRef(tensor_name);
     }
   }
