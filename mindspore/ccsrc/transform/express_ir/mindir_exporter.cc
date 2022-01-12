@@ -702,7 +702,7 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
       mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
       attr_proto->set_name(attr.first);
       auto attr_value = attr.second;
-      CheckAndConvertUtils::ConvertAttrValueInExport(type_name, attr.first, &attr_value);
+      //CheckAndConvertUtils::ConvertAttrValueInExport(type_name, attr.first, &attr_value);
       if (!SetValueToAttributeProto(attr_value, attr_proto)) {
         MS_LOG(ERROR) << "Set value to AttributeProto failed.";
         return false;

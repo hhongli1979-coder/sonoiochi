@@ -17,6 +17,7 @@
 #include "utils/primitive_utils.h"
 
 #include <memory>
+#include <pybind_api/ir/primitive_py.h>
 
 #include "pipeline/jit/parse/python_adapter.h"
 #include "utils/log_adapter.h"
@@ -25,6 +26,7 @@
 #include "pybind_api/ir/base_ref_py.h"
 
 namespace mindspore {
+const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 py::function GetBpropFunctionByObj(const py::object &obj) {
   static const std::string get_bprop_fn = "get_bprop_fn";
   static const std::string ad_module = "mindspore.ops._grad";
@@ -36,8 +38,19 @@ py::function GetBpropFunctionByObj(const py::object &obj) {
   return fn;
 }
 
-py::function GetBpropFunction(const std::string &name) {
-  auto fn = GetBpropFunctionByObj(py::str(name));
+py::function GetBpropFunction(const PrimitivePtr &primitive) {
+  auto name = primitive->name();
+  static py::object generate_prim = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "_generate_prim");
+  auto prim = generate_prim(py::str(name));
+  auto prim_adapter = prim.cast<PrimitivePyAdapterPtr>();
+  MS_EXCEPTION_IF_NULL(prim_adapter);
+  auto prim_py = prim_adapter->attached_primitive();
+  if (prim_py == nullptr) {
+    prim_py = std::make_shared<PrimitivePy>(prim, prim_adapter);
+    prim_adapter->set_attached_primitive(prim_py);
+  }
+  prim_py->SetAttrs(primitive->attrs());
+  auto fn = prim_py->GetBpropFunction();
   return fn;
 }
 

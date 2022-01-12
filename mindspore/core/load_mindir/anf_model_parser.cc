@@ -711,9 +711,9 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
       if ((value_pos = ref_attr_name.find("value0")) != std::string::npos) {
         ValuePtr res = ObtainCNodeAttrInSingleScalarForm(attr_proto);
         const std::string &op_type = prim->name();
-        if (!IsLite()) {
-          (void)CheckAndConvertUtils::ConvertAttrValueInLoad(op_type, attr_name, &res);
-        }
+//        if (!IsLite()) {
+//          (void)CheckAndConvertUtils::ConvertAttrValueInLoad(op_type, attr_name, &res);
+//        }
         if (op_type == "HistogramFixedWidth" && attr_name == "dtype" && res->isa<StringImm>()) {
           auto str_dtype = GetValue<std::string>(res);
           if (str_dtype == "int32") {

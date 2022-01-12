@@ -406,22 +406,25 @@ py::object PrimitivePy::RunInferValue(const py::tuple &args) {
 PrimitivePyAdapter::PrimitivePyAdapter(const py::str &name) : name_(name) {}
 
 void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
-  std::string attr_name = name;
+  std::string attr_name_ori = name;
+
   ValuePtr converted_ret = nullptr;
   if (py::isinstance<py::module>(obj)) {
     MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive failed,"
                       << " not support py::module to be attribute value; primitive name: " << this->name_
-                      << ", attribute name: " << attr_name << " attribute value: " << py::str(obj);
+                      << ", attribute name: " << attr_name_ori << " attribute value: " << py::str(obj);
   }
   bool converted = parse::ConvertData(obj, &converted_ret);
   if (!converted) {
     MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive failed,"
                       << " convert python obj to MindSpore obj failed; primitive name: " << this->name_
-                      << ", attribute name:" << attr_name << ", attribute value:" << py::str(obj)
+                      << ", attribute name:" << attr_name_ori << ", attribute value:" << py::str(obj)
                       << ", attribute type:" << py::cast<std::string>(obj.attr("__class__").attr("__name__"));
   }
-  if (kOpAttrNameReplaceMap.find(attr_name) != kOpAttrNameReplaceMap.end()) {
-    attr_name = kOpAttrNameReplaceMap[attr_name];
+  std::string attr_name = attr_name_ori;
+  auto ori_attr = converted_ret;
+    if (kOpAttrNameReplaceMap.find(attr_name_ori) != kOpAttrNameReplaceMap.end()) {
+    attr_name = kOpAttrNameReplaceMap[attr_name_ori];
   }
   (void)CheckAndConvertUtils::ConvertAttrValueToInt(this->name_, name, &converted_ret);
   if (attr_name == "primitive_target") {
@@ -446,9 +449,11 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
   }
 
   attrs_[attr_name] = converted_ret;
+  attrs_[attr_name_ori] = ori_attr;
   auto prim = attached_primitive_.lock();
   if (prim != nullptr) {
     (void)prim->AddAttr(attr_name, converted_ret);
+    attrs_[attr_name_ori] = ori_attr;
   }
 }
 

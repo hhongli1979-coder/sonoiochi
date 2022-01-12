@@ -648,5 +648,9 @@ tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
 tensor_operator_registry.register('csr_mul', csr_mul)
 tensor_operator_registry.register('narrow', narrow)
+
+def _generate_prim(name):
+    return Primitive(name)
+
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

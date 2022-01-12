@@ -379,11 +379,11 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim, const pipeline::ResourceB
 #endif
   py::function fn;
   if (prim->is_base()) {
-    fn = GetBpropFunction(prim->name());
+    fn = GetBpropFunction(prim);
   } else {
     fn = prim->cast<PrimitivePyPtr>()->GetBpropFunction();
     if (py::isinstance<py::none>(fn)) {
-      fn = GetBpropFunction(prim->name());
+      fn = GetBpropFunction(prim);
     }
   }
   if (!fn || py::isinstance<py::none>(fn)) {
