@@ -209,7 +209,7 @@ class DataFrameGroupBy(LogicalOpMixin):
         return self._qc.groupby_default_to_pandas(self, 'ffill', **kwargs)
 
     def fillna(self, **kwargs):
-        return qc.groupby_default_to_pandas(self, 'fillna', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'fillna', **kwargs)
 
     def filter(self, **kwargs):
         return self._qc.groupby_default_to_pandas(self, 'filter', **kwargs)

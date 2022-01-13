@@ -308,12 +308,17 @@ def test_drop_duplicates():
         df = df.drop_duplicates()
         return df
 
-    def test_drop_duplicates_one_column(df):
+    def test_drop_duplicates_one_column_A(df):
         df = df.drop_duplicates(subset=['A'])
         return df
 
+    def test_drop_duplicates_one_column_B(df):
+        df = df.drop_duplicates(subset=['B'])
+        return df
+
     TESTUTIL.compare(test_drop_duplicates_all, create_fn=TESTUTIL.create_df_duplicates)
-    TESTUTIL.compare(test_drop_duplicates_one_column, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_drop_duplicates_one_column_A, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_drop_duplicates_one_column_B, create_fn=TESTUTIL.create_df_duplicates)
 
 if __name__ == "__main__":
     import argparse

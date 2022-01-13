@@ -88,8 +88,6 @@ class EagerFrame(BaseFrame):
     def get_columns(self, columns):
         partition_ids = []
         all_columns_list = self.columns_from_partitions().tolist()
-        all_index_list = self.index_from_partitions().tolist()
-        index_ids = list(range(len(all_index_list)))
         columns_ids = []
         try:
             if hashable(columns):
@@ -100,7 +98,7 @@ class EagerFrame(BaseFrame):
                 columns_ids.sort()
         except TypeError:
             print('Not a supported column type')
-        output_eagerframe = self.mask(index_ids, columns_ids)
+        output_eagerframe = self.mask(None, columns_ids)
         return output_eagerframe
 
     def map(self, map_func):

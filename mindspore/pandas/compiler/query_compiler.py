@@ -217,7 +217,7 @@ class QueryCompiler:
         return mpd.DataFrame(frame)
 
     @classmethod
-    def get_columns(cls, input_dataframe, columns=None):
+    def _getitem_column_array(cls, input_dataframe, columns=None):
         frame = input_dataframe.backend_frame.get_columns(columns)
         return mpd.DataFrame(frame)
 

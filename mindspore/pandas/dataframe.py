@@ -415,7 +415,7 @@ class DataFrame(LogicalOpMixin):
         else:
             duplicates = self.duplicated(keep=keep)
         indices = duplicates.values.nonzero()[0]
-        masked_dataframe = self._qc.drop(self, index=indices)
+        masked_dataframe = self._qc.drop(self, index=self.index[indices])
         return masked_dataframe
 
     # TODO: temp api, will be combined with other api, e.g. __getitem__
@@ -427,6 +427,7 @@ class DataFrame(LogicalOpMixin):
                 )
             )
         output_dataframe = self._qc._getitem_column_array(self, columns=columns)
+        return output_dataframe
 
     def cumsum(self, axis=None, skipna=True, *args, **kwargs):
         axis = self._get_axis_number(axis)
