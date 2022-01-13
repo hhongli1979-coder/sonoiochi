@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace lite {
 
-ActM::ActM(schema::ActivationType type) {
+ActM::ActM(schema::ActivationType type) : Node() {
   auto op_param = malloc(sizeof(ActivationParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ActivationParameter";
@@ -36,10 +36,7 @@ ActM::ActM(schema::ActivationType type) {
 }
 
 std::vector<EXPR *> ActM::Grad(EXPR *yt) {
-  auto actGrad = new Node();
-  actGrad->CloneOpParam<ActivationParameter>(opParam_);
-  actGrad->set_primitive(schema::PrimitiveType_ActivationGrad);
-  actGrad->set_name(name() + "/actGrad");
+  auto actGrad = new ActGradM(*this);
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
   actGrad->expr()->SetSize(2);
@@ -57,6 +54,7 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   std::vector<EXPR *> res = {ag};
   return res;
 }
+
 std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                              std::vector<uint32_t> outputIndex) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
@@ -71,6 +69,31 @@ std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_
 }
 
 static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
+
+
+ActGradM::ActGradM(Node &node) {
+  CloneOpParam<ActivationParameter>(node.OpParam());
+  set_primitive(schema::PrimitiveType_ActivationGrad);
+  set_name(name() + "/actGrad");
+}
+
+std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {
+  return {};
+}
+
+
+std::unique_ptr<mindspore::schema::CNodeT> ActGradM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                             std::vector<uint32_t> outputIndex) {
+  auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
+  auto cnode = Node::CreateCNode(inputIndex, outputIndex);
+  auto prim = new schema::ActivationGradT;
+  prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
+  prim->alpha = act_param->alpha_;
+  cnode->primitive->value.value = prim;
+  return cnode;
+}
+
+static ImportReg regGrad(schema::PrimitiveType_ActivationGrad, ReturnNode<ActGradM>);
 namespace NN {
 Node *ReLU6() {
   auto r = new ActM(schema::ActivationType_RELU6);

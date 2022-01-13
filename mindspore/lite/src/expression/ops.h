@@ -57,6 +57,7 @@ Node *ReLU6();
 Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
 Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
+Node *Tile(const std::vector<int> &multiples);
 
 };  // namespace NN
 

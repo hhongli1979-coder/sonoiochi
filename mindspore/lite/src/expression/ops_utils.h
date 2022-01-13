@@ -43,6 +43,18 @@ class BroadcastGradientArgs {
   const std::vector<int> &dim1_;
 };
 
+class VectorDiv {
+ public:
+  VectorDiv() {}
+  std::vector<int> operator()(const std::vector<int> &x, const std::vector<int> &d);
+};
+
+class ShapeReduce {
+ public:
+  ShapeReduce() {}
+  std::vector<int> operator()(const std::vector<int> &x_shape, const std::vector<int> &axis);
+};
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_UTILS_H_

@@ -31,4 +31,4 @@ class ReshapeM : public Node {
 };
 }
 }
-#endif 
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_

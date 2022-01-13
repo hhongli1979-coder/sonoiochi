@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops_utils.h"
+#include <set>
 
 namespace mindspore {
 namespace lite {
@@ -142,5 +143,53 @@ std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
   auto output = SetOutputValue(grad_reduce_idx, input_dim);
   return output;
 }
+
+
+std::vector<int> VectorDiv::operator()(const std::vector<int> &x, const std::vector<int> &d) {
+  if (d.size() != x.size()) {
+    MS_LOG(ERROR) << "x and divider must have same size";
+    return {};
+  }
+  std::vector<int> res;
+  for (size_t i = 0; i < d.size(); i++) {
+    auto x_value = x.at(i);
+    auto d_value = d.at(i);
+    if (d_value == 0) {
+     MS_LOG(ERROR) << "Divisor is zero";
+     return {};
+    }
+    if ((x_value % d_value) != 0) {
+      MS_LOG(ERROR) << "x and d and not dividable";
+    }
+    auto r = x_value / d_value;
+    res.push_back(r);
+  }
+  return res;
+}
+
+std::vector<int> ShapeReduce::operator()(const std::vector<int> &x_shape, const std::vector<int> &axis) {
+  int x_rank = x_shape.size();
+  std::set<int> axis_set;
+
+  auto min = -x_rank;
+  auto max = x_rank - 1;
+  for (auto &elem : axis) {
+    if (elem > max || elem < min) {
+      MS_LOG(ERROR) << "illegal axis value";
+      return {};
+    }
+    axis_set.insert(elem);
+  }
+  std::vector<int> res;
+  for (int i = 0; i < x_rank; i++) {
+    if (axis_set.count(i) || axis_set.count(i - x_rank)) {
+      res.push_back(1);
+    } else {
+      res.push_back(x_shape.at(i));
+    }
+  }
+  return res;
+}
+
 }  // namespace lite
 }  // namespace mindspore
