@@ -341,6 +341,11 @@ int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &wei
     return RET_ERROR;
   }
   // set dtype
+  auto ret = UpdateDataType(node, new_data_type);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << node->fullname_with_scope() << " set new dtype failed.";
+    return ret;
+  }
   auto abstract_base = node->abstract();
   if (abstract_base == nullptr) {
     MS_LOG(ERROR) << "Abstract of node is nullptr, " << node->fullname_with_scope();

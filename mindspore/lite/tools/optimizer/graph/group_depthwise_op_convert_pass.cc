@@ -20,7 +20,6 @@
 #include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
-#include "tools/converter/quantizer/quant_cast.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/tensor_util.h"
 #include "securec/include/securec.h"

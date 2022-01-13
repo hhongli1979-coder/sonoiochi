@@ -31,10 +31,15 @@ WeightQuantizer::~WeightQuantizer() {
   }
 }
 
-int WeightQuantizer::DoWeightQuantize(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+int WeightQuantizer::DoWeightQuantize(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                      const std::set<PrimitivePtr> &support_primitive_types) {
   CHECK_NULL_RETURN(cnode);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
+  if (!CheckNodeInSet(cnode, support_primitive_types)) {
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " of type: " << primitive->name() << " dont need weight quant.";
+    return RET_OK;
+  }
   WeightQuantType weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
   auto manager = api::FuncGraphManager::Manage(func_graph, true);
   CHECK_NULL_RETURN(manager);
@@ -153,27 +158,21 @@ int WeightQuantizer::DoQuantize(const FuncGraphPtr &func_graph, double init_scal
   mixed_bit_init_scale_ = init_scale;
   MS_CHECK_TRUE_RET(func_graph != nullptr, RET_NULL_PTR);
   weight_quantized_tensors_.clear();
-
+  const std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                          prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                          prim::kPrimLstm,         prim::kPrimGather,
+                                                          prim::kPrimAdam,         prim::kPrimSGD,
+                                                          prim::kPrimApplyMomentum};
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
     if (primitive == nullptr) {
       MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
       continue;
     }
-    auto op_name = cnode->fullname_with_scope();
-    std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
-                                                      prim::kPrimMatMulFusion, prim::kPrimFullConnection,
-                                                      prim::kPrimLstm,         prim::kPrimGather,
-                                                      prim::kPrimAdam,         prim::kPrimSGD,
-                                                      prim::kPrimApplyMomentum};
-    if (CheckNodeInSet(cnode, support_primitive_types)) {
-      auto status = DoWeightQuantize(func_graph, cnode);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoWeightQuantize error";
-        return RET_ERROR;
-      }
-    } else {
-      MS_LOG(DEBUG) << op_name << " of type: " << primitive->name() << " no need quant";
+    auto status = DoWeightQuantize(func_graph, cnode, support_primitive_types);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " do weight quantize error";
+      return RET_ERROR;
     }
   }
   return MarkWeightQuantizationInNodes(func_graph);
