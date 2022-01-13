@@ -206,6 +206,14 @@ class TestUtil:
                                'sale': [55, 40, 84, 31]})
         return df
 
+    def create_df_duplicates(self, module):
+        df = module.DataFrame({'A': [2, 2, 2, 3, 3],
+                               'B': [2, 2, 3, 2, 2],
+                               'C': [2, 2, 1, 3, 3],
+                               'D': [1, 1, 1, 3, 3]})
+        return df
+
+
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
         if create_fn == None:

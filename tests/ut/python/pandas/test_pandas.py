@@ -302,6 +302,19 @@ def test_sort_values():
 
     TESTUTIL.compare(test_sort_values, create_fn=TESTUTIL.create_df_range)
 
+def test_drop_duplicates():
+
+    def test_drop_duplicates_all(df):
+        df = df.drop_duplicates()
+        return df
+
+    def test_drop_duplicates_one_column(df):
+        df = df.drop_duplicates(subset=['A'])
+        return df
+
+    TESTUTIL.compare(test_drop_duplicates_all, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_drop_duplicates_one_column, create_fn=TESTUTIL.create_df_duplicates)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -348,5 +361,6 @@ if __name__ == "__main__":
     test_reindex()
     test_select()
     test_set_index()
+    test_drop_duplicates()
     if args.performance != True:
         test_groupby_getitem()

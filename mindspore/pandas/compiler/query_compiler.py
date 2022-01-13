@@ -217,18 +217,8 @@ class QueryCompiler:
         return mpd.DataFrame(frame)
 
     @classmethod
-    def _getitem_column_array(cls, input_dataframe, columns=None):
-        index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(input_dataframe.index))
-        if columns is not None:
-            columns_numeric_indices = np.sort(input_dataframe.columns.get_indexer_for(
-                input_dataframe.columns[input_dataframe.columns.isin(columns)].unique()
-            ))
-        else:
-            columns_numeric_indices = np.sort(input_dataframe.columns.get_indexer_for(
-                input_dataframe.columns
-            ))
-        frame = input_dataframe.backend_frame.mask(rows_index=index_numeric_indices,
-                                                   columns_index=columns_numeric_indices)
+    def get_columns(cls, input_dataframe, columns=None):
+        frame = input_dataframe.backend_frame.get_columns(columns)
         return mpd.DataFrame(frame)
 
     @classmethod

@@ -36,6 +36,8 @@ def reduce(partitions, reduce_func, axis=0):
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
+        if isinstance(data, pandas.Series):
+            data = data.to_frame()
         data_r, data_c = data.shape
         data = reduce_func(data)
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)

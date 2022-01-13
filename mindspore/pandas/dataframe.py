@@ -53,6 +53,10 @@ class DataFrame(LogicalOpMixin):
         return self.backend_frame.columns_from_partitions()
 
     @property
+    def values(self):
+        return self.to_numpy()
+
+    @property
     def shape(self):
         return len(self.index), len(self.columns)
 
@@ -381,10 +385,10 @@ class DataFrame(LogicalOpMixin):
         if len(df.columns) > 1:
             hashed = df.apply(
                 lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
-            ).to_frame()
+            )
         else:
-            hashed = df.backend_frame.to_pandas()
-        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep)).squeeze(axis=1)
+            hashed = df
+        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep))
         # remove Series name which was assigned automatically by .apply
         duplicates.name = None
         return duplicates
