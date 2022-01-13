@@ -17,7 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_DEPEND_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_DEPEND_H_
 
-#include "src/expression/net.h"
+#include "src/expression/node.h"
+#include "src/expression/ops.h"
 #include "inner/model_generated.h"
 #include <vector>
 
@@ -26,12 +27,12 @@ namespace lite {
 
 class DependM: public Node {
   public:
-   DependM() : Node(UniqueName("depend")) {}
+   DependM();
 };
 
 namespace NN {
   Node *Depend();
-}
+};
 }
 }
 #endif 

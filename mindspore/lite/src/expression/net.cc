@@ -27,8 +27,8 @@ void Net::update_name(std::string name) {
   else
     set_name(name);
   for (auto &itr : ops_) {
-      itr->update_name(name);
-    }
+    itr->update_name(name);
+  }
 }
 
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
@@ -74,9 +74,9 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   session_->Init(name(), "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
     std::cout << node->name() << std::endl;
-    node->MakeEntry(session_); 
+    node->MakeEntry(session_);
   }
-  session_->InOut(input_,output_);
+  session_->InOut(input_, output_);
   auto res = session_->meta_graph();
   delete session_;
   session_ = nullptr;
@@ -85,10 +85,9 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
 
 std::unique_ptr<schema::MetaGraphT> Net::MakeMs(std::string file_name) {
   auto graph = MakeMs();
-  Save(*graph,file_name);
+  Save(*graph, file_name);
   return graph;
 }
-
 
 std::set<Node *> Net::FindLearnable() {
   std::set<Node *> res;
@@ -157,22 +156,27 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   return (*_add)(input);
 }
 
-std::unique_ptr<Net> Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
+Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
   REG(loss_fn);
   REG(optimizer);
   auto x = (*net)(inputs);
   net->BuildGrad(optimizer);
-  return std::unique_ptr<Net>(net);
+  return net;
 }
 
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);
 }
 
-
-
 Net::~Net() {
+  #if 0
+  for (auto e : input_) {
+    if (e->node()->primitive() == schema::PrimitiveType_NONE) {
+      delete e->node();
+    }
+  }
+  #endif
   for (auto &itr : ops_) delete itr;
   ops_.clear();
   // EXPR::Delete(output_);

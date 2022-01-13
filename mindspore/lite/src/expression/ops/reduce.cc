@@ -46,6 +46,7 @@ prim->reduce_to_end = reduce_param->reduce_to_end_;
 reduce_node->primitive->value.value = prim;
 return reduce_node;
 }
+
 static ImportReg reg(schema::PrimitiveType_ReduceFusion,ReturnNode<ReduceM>);
 
 

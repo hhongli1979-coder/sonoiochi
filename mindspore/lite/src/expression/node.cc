@@ -224,6 +224,12 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
   return tensorT;
 }
 
+void Node::DelWeights() {
+  for (size_t i=1; i< InputsNum(); i++) {
+    delete expr()->params(i)->node();
+  }
+}
+
 Node::~Node() {}
 
 }  // namespace lite

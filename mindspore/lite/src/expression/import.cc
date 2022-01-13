@@ -75,7 +75,7 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   return node;
 }
 
-std::unique_ptr<Net> Import::ImportMs(std::string file_name) {
+  Net *Import::ImportMs(std::string file_name) {
   std::ifstream infile;
   infile.open(file_name, std::ios::binary | std::ios::in);
   if (!infile.good()) {
@@ -102,7 +102,7 @@ std::unique_ptr<Net> Import::ImportMs(std::string file_name) {
   return ImportMs(metaGraph);
 }
 
-std::unique_ptr<Net> Import::ImportMs(const schema::MetaGraph *metaGraph) {
+Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   if (metaGraph == nullptr) {
     MS_LOG(ERROR) << "null input";
     return nullptr;
@@ -121,7 +121,6 @@ std::unique_ptr<Net> Import::ImportMs(const schema::MetaGraph *metaGraph) {
     EXPR *e = input->create("input" + std::to_string(i));
     outputs[tensor_id] = e;
     net->PushInput(e);
-    net->PushOp(input);
   }
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
     auto Cnode = metaGraph->nodes()->Get(i);
@@ -165,9 +164,9 @@ std::unique_ptr<Net> Import::ImportMs(const schema::MetaGraph *metaGraph) {
       return nullptr;
     } else {
       net->PushOutput(iter->second);
+      }
     }
-  }
-  return net;
+  return net.release();
 }
 
 }  // namespace lite

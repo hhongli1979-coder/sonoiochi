@@ -39,19 +39,6 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
   set_name(UniqueName("Reshape"));
 }
 
-ReshapeM::ReshapeM(OpParameter *param) {
-  SetOpParam(param);
-  set_primitive(schema::PrimitiveType_Reshape);
-  ReshapeParameter *reshape_param = reinterpret_cast<ReshapeParameter *>(param);
-  std::vector<int> shape;
-  for (int i = 0; i < reshape_param->shape_dim_; i++) {
-    shape.push_back(reshape_param->shape_[i]);
-  }
-  expr()->SetSize(2);
-  Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
-  set_name(UniqueName("Reshape"));
-}
-
 static ImportReg reg(schema::PrimitiveType_Reshape,ReturnNode<ReshapeM>);
 
 namespace NN {

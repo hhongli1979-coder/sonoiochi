@@ -36,7 +36,7 @@ test: test.o
 $(APP): $(OBJ) 
 	$(CXX)  $(OBJ) $(LIBS) $(LDFLAGS) -o $@
 
-$(OBJ):$(wildcard *.h) $(wildcard $(BASE_DIR)/mindspore/lite/src/expression/*.h)
+$(OBJ) test.o:$(wildcard *.h) $(wildcard $(BASE_DIR)/mindspore/lite/src/expression/*.h)
 
 clean:
 	rm *.o $(APP) test

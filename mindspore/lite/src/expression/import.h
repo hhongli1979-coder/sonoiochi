@@ -52,8 +52,8 @@ class Import {
   Node *CreateNode(const schema::CNode *cnode);
 
  public:
-  std::unique_ptr<Net> ImportMs(const schema::MetaGraph *meta_graph);
-  std::unique_ptr<Net> ImportMs(std::string file_name);
+  Net *ImportMs(const schema::MetaGraph *meta_graph);
+  Net *ImportMs(std::string file_name);
   ~Import() {
     delete[] buffer_;
     buffer_ = nullptr;
