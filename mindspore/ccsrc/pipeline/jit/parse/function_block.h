@@ -98,6 +98,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     }
   }
 
+  void set_local_py_params_keys(const std::vector<AnfNodePtr> &keys) { local_py_params_keys_ = keys; }
+  void set_local_py_params_values(const std::vector<AnfNodePtr> &values) { local_py_params_values_ = values; }
+
   std::tuple<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> local_py_params() {
     return {local_py_params_keys_, local_py_params_values_};
   }
@@ -124,6 +127,28 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     auto values_pos_iter = local_py_params_values_.begin() + distance;
     MS_LOG(DEBUG) << "Update '" << name << "', " << (*values_pos_iter)->DebugString() << " -> " << node->DebugString();
     *values_pos_iter = node;
+  }
+
+  void UpdateLocalPyParam(const std::vector<AnfNodePtr> &keys, const std::vector<AnfNodePtr> &values) {
+    if (keys.size() != values.size()) {
+      MS_LOG(EXCEPTION) << "keys size should be equal to values size.";
+    }
+    for (size_t index = 0; index < keys.size(); ++index) {
+      auto iter = std::find(local_py_params_keys_.cbegin(), local_py_params_keys_.cend(), keys[index]);
+      if (iter == local_py_params_keys_.cend()) {
+        local_py_params_keys_.emplace_back(keys[index]);
+        local_py_params_values_.emplace_back(values[index]);
+        MS_LOG(DEBUG) << "Add '" << keys[index]->DebugString() << "', " << values[index]->DebugString();
+      } else {
+        auto distance = std::distance(local_py_params_keys_.cbegin(), iter);
+        auto values_pos_iter = local_py_params_values_.begin() + distance;
+        MS_LOG(DEBUG) << "Update '" << keys[index]->DebugString() << "', " << values[index]->DebugString();
+        *values_pos_iter = values[index];
+      }
+    }
+    if (local_py_params_keys_.size() != local_py_params_values_.size()) {
+      MS_LOG(EXCEPTION) << "local_py_params_keys_ size should be equal to local_py_params_values_ size.";
+    }
   }
 
  private:

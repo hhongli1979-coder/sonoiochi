@@ -34,38 +34,6 @@ AbstractBasePtr InferImplReturn(const AnalysisEnginePtr &, const PrimitivePtr &,
   return abs_base;
 }
 
-AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &,
-                                const AbstractBasePtrList &args_spec_list) {
-  // Inputs: condition, true branch, false branch
-  if (args_spec_list.size() != 3) {
-    MS_LOG(EXCEPTION) << "Switch evaluator requires 3 parameters, while the input size is " << args_spec_list.size()
-                      << ".";
-  }
-
-  auto cond = args_spec_list[0];
-  auto tb = args_spec_list[1];
-  auto fb = args_spec_list[2];
-  MS_EXCEPTION_IF_NULL(cond);
-
-  ValuePtr v = cond->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(v);
-  // For tensor as condition, keeps both true and false branch.
-  if (v->isa<AnyValue>() || cond->isa<AbstractTensor>()) {
-    MS_EXCEPTION_IF_NULL(tb);
-    return tb->Join(fb);
-  }
-
-  if (v->isa<Scalar>()) {
-    if (v->cast<ScalarPtr>()->IsOne()) {
-      return tb;
-    } else {
-      return fb;
-    }
-  }
-
-  MS_LOG(EXCEPTION) << "Not support this condition value: " << cond->GetValueTrack()->ToString();
-}
-
 AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: {index, MakeTuple{branch1,branch2,branch3....}}
