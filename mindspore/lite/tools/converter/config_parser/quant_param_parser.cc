@@ -155,11 +155,14 @@ int QuantParamParser::ParseQuantType(const std::string &quant_type_str, schema::
   } else if (quant_type_str == "FULL_QUANT") {
     (*quant_type) = schema::QuantType_QUANT_ALL;
     return RET_OK;
+  } else if (quant_type_str == "DYNAMIC_QUANT") {
+    (*quant_type) = schema::QuantType_QUANT_DANAMIC;
+    return RET_OK;
   } else if (quant_type_str.empty()) {
     (*quant_type) = schema::QuantType_QUANT_NONE;
     return RET_OK;
   } else {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: quant_type must be WEIGHT_QUANT|FULL_QUANT.";
+    MS_LOG(ERROR) << "INPUT ILLEGAL: quant_type must be WEIGHT_QUANT|FULL_QUANT|DYNAMIC_QUANT.";
     return RET_INPUT_PARAM_INVALID;
   }
 }
