@@ -320,6 +320,38 @@ def test_drop_duplicates():
     TESTUTIL.compare(test_drop_duplicates_one_column_A, create_fn=TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_drop_duplicates_one_column_B, create_fn=TESTUTIL.create_df_duplicates)
 
+def test_squeeze():
+
+    def test_squeeze(df):
+        df = df.squeeze()
+        return df
+
+    def test_squeeze_rows(df):
+        df = df.squeeze('rows')
+        return df
+
+    def test_squeeze_columns(df):
+        df = df.squeeze('columns')
+        return df
+
+    TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_squeeze_columns, create_fn=TESTUTIL.create_df_small)
+
+    TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_single_column_df)
+    TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_single_column_df)
+    TESTUTIL.compare(test_squeeze_columns, create_fn=TESTUTIL.create_single_column_df)
+
+    TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_single_row_df)
+    TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_single_row_df)
+    TESTUTIL.compare(test_squeeze_columns, create_fn=TESTUTIL.create_single_row_df)
+
+    TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_series_range)
+
+    TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_series_unique)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -369,3 +401,4 @@ if __name__ == "__main__":
     test_drop_duplicates()
     if args.performance != True:
         test_groupby_getitem()
+    test_squeeze()

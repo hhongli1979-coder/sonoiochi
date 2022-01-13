@@ -16,6 +16,7 @@ if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma
 else:
     from .partition import Partition
 
+
 def read_csv(filepath, **kwargs):
 
     header = kwargs.get('header', "infer")
@@ -93,13 +94,13 @@ def read_csv_chunk(filepath):
     for i, pandas_df in enumerate(csv_iter):
         partition_list.append(Partition.put(pandas_df, (i,0)))
     print('>>> num chunk', len(partition_list))
-    output_frame = EagerFrame(np.array(partition_list).reshape((len(partition_list), 1))) 
+    output_frame = EagerFrame(np.array(partition_list).reshape((len(partition_list), 1)))
 
     return output_frame
 
 
 def _partition_numpy(input_array, index, columns, output_shape):
-    
+
     def slice_task(input_array, index, columns, i, j, part_row_size, part_col_size, p, q):
         input_rows, input_cols = input_array.shape
         i_end = min(i + part_row_size, input_rows)
@@ -155,21 +156,32 @@ def from_numpy(input_array, index, columns):
     return output_frame
 
 
-def from_pandas(pandas_df):
-    partition = Partition.put(pandas_df, (0, 0))
+def from_pandas(pandas_df, is_series=False):
+    partition = Partition.put(pandas_df, (0, 0), is_series=is_series)
     output_frame = EagerFrame(np.array([[partition]]))  # single partition
 
     # TODO: add code to figure out repartition shape
-    output_frame = output_frame.repartition(mpd.config.partition_shape)
+    if is_series:
+        output_frame = output_frame.repartition((mpd.config.partition_shape[0], 1))
+    else:
+        output_frame = output_frame.repartition(mpd.config.partition_shape)
     return output_frame
 
 
-def create_backend_frame(data, index, columns):
-    if isinstance(data, np.ndarray):
-        return from_numpy(data, index=index, columns=columns)
+def create_backend_frame(data, index, columns, is_series=False):
+    if is_series:
+        if columns is not None:
+            raise ValueError(f"No axis named {columns} for object type Series")
+        else:
+            pandas_series = pandas.Series(data, index=index)
+            return from_pandas(pandas_series, is_series=True)
     else:
-        pandas_df = pandas.DataFrame(data, index=index, columns=columns)
-        return from_pandas(pandas_df)
+        if isinstance(data, np.ndarray):
+            return from_numpy(data, index=index, columns=columns)
+        else:
+            pandas_df = pandas.DataFrame(data, index=index, columns=columns)
+            return from_pandas(pandas_df)
+
 
 def run_fast_get_split_points_cpp(file_path):
     '''
@@ -177,8 +189,9 @@ def run_fast_get_split_points_cpp(file_path):
     '''
     import mindspore._c_dataengine as cde
     num_threads = mpd.config.partition_shape[0]
-    split_str = cde.PandasUtil.read_csv_offset(file_path, num_threads) 
+    split_str = cde.PandasUtil.read_csv_offset(file_path, num_threads)
     return split_str
+
 
 def find_next_newline(offset,f):
     f.seek(offset)
@@ -188,15 +201,16 @@ def find_next_newline(offset,f):
     offset = offset + len(partial_line)
     return offset
 
+
 def fast_make_splits(file_path):
     '''
-    Make split_points. We create a split between 2 consecutive split_points. 
+    Make split_points. We create a split between 2 consecutive split_points.
     So if split_points is [-1, 5, 15], we create 2 splits -> [0, 5] and [6, 15]
     '''
     file_size = os.path.getsize(file_path)
     num_chunks = mpd.config.partition_shape[0]
     chunk_size = max(1,int(file_size / num_chunks))
-    offset = chunk_size 
+    offset = chunk_size
     split_points = [0]
     with open(file_path, 'rb') as f:
         for i in range(num_chunks):
@@ -211,6 +225,7 @@ def fast_make_splits(file_path):
                 break
 
     return split_points
+
 
 def fast_read_chunk_thread(f, dfs, num_thread, split_points, header):
     '''
@@ -227,6 +242,7 @@ def fast_read_chunk_thread(f, dfs, num_thread, split_points, header):
         dfs[num_thread] = pandas.read_csv(chunk_b, header=header)
     except Exception as e:
         print(f"in fast_read_csv, read_csv gave exception {e}")
+
 
 def fast_read_file_threads(file_name, split_points, header):
     '''
@@ -245,6 +261,7 @@ def fast_read_file_threads(file_name, split_points, header):
         threads[i].join()
 
     return dfs
+
 
 def fast_read_csv(file_path, header):
     '''

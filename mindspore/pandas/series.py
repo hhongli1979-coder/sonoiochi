@@ -12,13 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import copy
+import pandas
+from pandas._libs.lib import no_default
+
 from mindspore.pandas.backend.base_frame import BaseFrame
+from mindspore.pandas.backend.eager.eager_frame import EagerFrame
 from . import config
 from .compiler.graph import LogicalOpMixin
 
 
 class Series(LogicalOpMixin):
-    def __init__(self, backend_frame=None):
+    def __init__(self, backend_frame=None, index=None):
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set
             self.backend_frame = None
@@ -29,8 +34,10 @@ class Series(LogicalOpMixin):
             self._qc = qc
             if backend_frame is None:
                 self.backend_frame = BaseFrame.create()
-            else:
+            elif type(backend_frame) in [BaseFrame, EagerFrame]:
                 self.backend_frame = backend_frame
+            else:
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, is_series=True)
 
     def __repr__(self):
         #print partitions for debugging
@@ -48,3 +55,31 @@ class Series(LogicalOpMixin):
 
     def to_pandas(self):
         return self.backend_frame.to_pandas()
+
+    @property
+    def index(self):
+        return self.backend_frame.index
+
+    def _get_axis_number(self, axis):
+        return pandas.Series._get_axis_number(axis)
+
+    def groupby(
+            self,
+            by=None,
+            axis=0,
+            level=None,
+            as_index=True,
+            sort=True,
+            group_keys=True,
+            squeeze: bool = no_default,
+            observed=False,
+            dropna=True,
+    ):
+        raise NotImplementedError("Series groupby is not supported yet.")
+
+    def squeeze(self, axis=None):
+        axis = self._get_axis_number(axis) if axis is not None else None
+        if len(self.index) == 1:
+            return self.to_pandas().squeeze()
+        else:
+            return copy.copy(self)

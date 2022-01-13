@@ -268,7 +268,7 @@ class DataFrame(LogicalOpMixin):
                     by_dataframe = None
                     by_names = by
             else:
-                error("Current groupby doesn't support the single key not in the columns.")
+                raise NotImplementedError("Current DataFrame groupby doesn't support the single key not in the columns.")
         elif isinstance(by, list):
             ##implementing all by in the dataframe columns
             if axis == 0 and all((hashable(b) and b in self.columns) for b in by):
@@ -276,7 +276,7 @@ class DataFrame(LogicalOpMixin):
                 by_names = by
             drop = True
         else:
-            raise NotImplementedError("Current groupby doesn't support keys not in the columns.")
+            raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
         """
 
         return self._qc.groupby(
@@ -664,3 +664,8 @@ class DataFrame(LogicalOpMixin):
             raise ValueError(f"Index has duplicate keys: {duplicates}")
 
         return output_dataframe
+
+    def squeeze(self, axis=None):
+        axis = self._get_axis_number(axis) if axis is not None else None
+        output = self._qc.squeeze(self, axis=axis)
+        return output

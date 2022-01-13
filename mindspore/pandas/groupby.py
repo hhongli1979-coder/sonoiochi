@@ -63,7 +63,20 @@ class DataFrameGroupBy(LogicalOpMixin):
             self._by_names = by_names
             self._by_dataframe = by_dataframe
             self._drop = drop
-            # NOTE: Below args are not fully supported yet
+
+            if level is not None:
+                raise NotImplementedError(f"argument level {level} is not supported yet.")
+            if not as_index:
+                raise NotImplementedError(f"argument as_index {as_index} is not supported yet.")
+            if not sort:
+                raise NotImplementedError(f"argument sort {as_index} is not supported yet.")
+            if not group_keys:
+                raise NotImplementedError(f"argument group_keys {group_keys} is not supported yet.")
+            if observed:
+                raise NotImplementedError(f"argument observed {observed} is not supported yet.")
+            if not dropna:
+                raise NotImplementedError(f"argument dropna {dropna} is not supported yet.")
+
             self._kwargs = {
                 "level": level,
                 "as_index": as_index,
@@ -137,7 +150,7 @@ class DataFrameGroupBy(LogicalOpMixin):
                 **kwargs,
             )
         else:
-            raise NotImplementedError("The input key columns are not included in the DataFrameGroupBy results.")
+            raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(key)} type keys.")
 
     def func_wrapper(self, groupby_method_name, **kwargs):
         """

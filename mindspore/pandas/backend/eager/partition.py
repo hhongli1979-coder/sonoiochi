@@ -1,12 +1,14 @@
+import copy
 import pandas
 
 
 class Partition(object):
-    def __init__(self, data, coord=None, num_rows=None, num_cols=None):
+    def __init__(self, data, coord=None, num_rows=None, num_cols=None, is_series=False):
         self.data = data
         self.coord = coord
         self.num_rows = num_rows
         self.num_cols = num_cols
+        self.is_series = is_series
 
     def apply(self, apply_func):
         output_data = apply_func(self.data)
@@ -22,15 +24,15 @@ class Partition(object):
     def get(self):
         return self.data
 
-
     @classmethod
-    def put(cls, data, coord=None, num_rows=None, num_cols=None):
+    def put(cls, data, coord=None, num_rows=None, num_cols=None, is_series=False):
         if num_rows is None:
             num_rows = len(data)
-        if num_cols is None:
-            num_cols = len(data.columns)
-        return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols)
 
+        if num_cols is None:
+            num_cols = len(data.columns) if not is_series else 0
+
+        return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols, is_series=is_series)
 
     @property
     def index(self):
@@ -60,8 +62,8 @@ class Partition(object):
 
     def squeeze(self, axis=None):
         if axis == None or axis == 1 and self.num_cols == 1:
-            return Partition(self.data.squeeze(axis=1), self.coord, self.num_rows, 1)
+            return Partition(self.data.squeeze(axis=1), self.coord, self.num_rows, 1, True)
         elif axis == None or axis == 0 and self.num_rows == 1:
-            return Partition(self.data.squeeze(axis=0), self.coord, self.num_cols, 1)
+            return Partition(self.data.squeeze(axis=0), self.coord, self.num_cols, 1, True)
         else:
-            return self.copy()
+            return copy.copy(self)
