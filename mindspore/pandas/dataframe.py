@@ -205,6 +205,15 @@ class DataFrame(LogicalOpMixin):
         if storage_options is not None:
             raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement storage_options yet")
 
+        if compression == 'zip':
+            return self._qc.default_to_pandas(df=self, df_method="to_csv",
+                                        path_or_buf=path_or_buf, sep=sep,na_rep=na_rep, float_format=float_format,
+                                        columns=columns, header=header, index=index, index_label=index_label,
+                                        mode=mode, encoding=encoding, compression=compression, quoting=quoting,
+                                        quotechar=quotechar, line_terminator=line_terminator, chunksize=chunksize,
+                                        date_format=date_format, doublequote=doublequote, escapechar=escapechar,
+                                        decimal=decimal, errors=errors, storage_options=storage_options)
+
         return self.backend_frame.to_csv(path_or_buf=path_or_buf, sep=sep, na_rep=na_rep, float_format=float_format,
                                          columns=columns, header=header, index=index, index_label=index_label,
                                          mode=mode, encoding=encoding, compression=compression, quoting=quoting,

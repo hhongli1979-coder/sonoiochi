@@ -9,6 +9,11 @@ import io
 import stat
 from sys import path
 
+import os
+import gzip
+import bz2
+import lzma
+
 from mindspore.pandas.util import *
 
 from .partition import Partition
@@ -140,6 +145,14 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
     encoding = kwargs.get("encoding", "utf-8")
     errors = kwargs.get("errors", "strict")
 
+    compression = None
+    if kwargs["compression"] == 'gzip':
+      compression = gzip
+    elif kwargs["compression"] == 'bz2':
+      compression = bz2
+    elif kwargs["compression"] == 'xz':
+      compression = lzma
+
     if is_binary_mode(path_or_buf, mode) and "b" not in mode:
         mode += "b"
     if isinstance(path_or_buf, str):
@@ -171,20 +184,29 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
         # write to file; Array "a" is used to synchronize diff processes writing to the same file
         if i == 0:
             # this is first proc, so it has to write first
-            with open(path_or_buf, mode) as f:
-                os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
-                f.write(csv_str)
+            if compression:
+                with compression.open(path_or_buf, mode) as f:
+                    os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
+                    f.write(csv_str.encode(encoding='UTF-8'))
+            else:
+                with open(path_or_buf, mode) as f:
+                    os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
+                    f.write(csv_str)
         else:
             # for all procs with numbers > 0 (i.e., second proc onwards) have to wait until previous proc has already written to file
             while a[i-1] is False:
                 pass
             # previous proc has written to file (bec a[i-1] is True), so now we can write
-            with open(path_or_buf, mode) as f:
-                os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
-                f.write(csv_str)
+            if compression:
+                with compression.open(path_or_buf, mode) as f:
+                    os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
+                    f.write(csv_str.encode(encoding='UTF-8'))
+            else:
+                with open(path_or_buf, mode) as f:
+                    os.chmod(path_or_buf, stat.S_IWUSR | stat.S_IRUSR)
+                    f.write(csv_str)
         # proc is done writing, so indicate this to all procs after current proc.
         a[i] = True
-
 
 def to_csv(parts, path_or_buf, **kwargs):
     '''
