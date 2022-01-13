@@ -82,8 +82,9 @@ void KernelActor::Init() {
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  // Infer kernel shape and update abstract info for pynative.
-  if (is_dynamic_shape_ && strategy_ == GraphExecutionStrategy::kStep) {
+  // Infer kernel shape and update abstract info for dynamic_shape, but not pipeline & ascend.
+  if (is_dynamic_shape_ && !(strategy_ == GraphExecutionStrategy::kPipeline &&
+                             device_contexts_[0]->GetDeviceAddressType() == device::DeviceAddressType::kAscend)) {
     try {
       device_contexts_[0]->UpdateDynamicShape(kernel_);
     } catch (const std::exception &e) {
