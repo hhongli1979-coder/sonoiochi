@@ -286,6 +286,7 @@ class KernelGraph : public FuncGraph {
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
+  void EnableRuntimeCache();
   void UpdateGraphDynamicAttr();
   void SetGraphDynamicAttr(bool is_dynamic_shape) { is_dynamic_shape_ = is_dynamic_shape; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
@@ -305,7 +306,10 @@ class KernelGraph : public FuncGraph {
     }
     auto nop_node_output_iter = nop_node_output_map_.find(output_index);
     if (nop_node_output_iter != nop_node_output_map_.end()) {
-      return GetNodeOutputTensor(nop_node_output_iter->second);
+      iter = output_node_to_tensor_.find(nop_node_output_iter->second);
+      if (iter != output_node_to_tensor_.end()) {
+        return utils::cast<tensor::TensorPtr>(iter->second);
+      }
     }
     return nullptr;
   }
@@ -405,7 +409,7 @@ class KernelGraph : public FuncGraph {
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() { return front_backend_anf_map_; }
 
-  AnfWithOutIndex GetElementInTupleBackendFrontIndexMap(const AnfNodePtr &back_node) {
+  AnfWithOutIndex GetElementInTupleBackendFrontIndexMap(const AnfNodePtr &back_node) const {
     auto iter = tuple_backend_front_anf_index_map_.find(back_node);
     if (iter == tuple_backend_front_anf_index_map_.end()) {
       return AnfWithOutIndex(nullptr, 0);

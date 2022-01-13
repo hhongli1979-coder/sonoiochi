@@ -181,11 +181,14 @@ class _DynamicRNNBase(Cell):
 
     def construct(self, x, h, seq_length, w_ih, w_hh, b_ih, b_hh):
         x_dtype = x.dtype
+        w_ih = w_ih.astype(x_dtype)
+        w_hh = w_hh.astype(x_dtype)
+        if b_ih is not None:
+            b_ih = b_ih.astype(x_dtype)
+            b_hh = b_hh.astype(x_dtype)
         if seq_length is None:
-            return self.recurrent(x, h, w_ih.astype(x_dtype), w_hh.astype(x_dtype), \
-                                  b_ih.astype(x_dtype), b_hh.astype(x_dtype))
-        return self.variable_recurrent(x, h, seq_length, w_ih.astype(x_dtype), w_hh.astype(x_dtype), \
-                                       b_ih.astype(x_dtype), b_hh.astype(x_dtype))
+            return self.recurrent(x, h, w_ih, w_hh, b_ih, b_hh)
+        return self.variable_recurrent(x, h, seq_length, w_ih, w_hh, b_ih, b_hh)
 
 
 class _DynamicRNNRelu(_DynamicRNNBase):
@@ -781,7 +784,7 @@ class LSTM(_RNNBase):
         - **x** (Tensor) - (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and
           shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
         - **hx** (tuple) - A tuple of two Tensors (h_0, c_0) both of data type mindspore.float32
-        or mindspore.float16 and shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+          or mindspore.float16 and shape (num_directions * `num_layers`, batch_size, `hidden_size`).
           The data type of `hx` must be the same as `x`.
         - **seq_length** (Tensor) - The length of each sequence in an input batch.
           Tensor of shape :math:`(\text{batch_size})`. Default: None.

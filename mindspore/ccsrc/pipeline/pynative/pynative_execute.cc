@@ -61,7 +61,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "vm/transform.h"
 
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
 #include "pipeline/pynative/pynative_execute_ge.h"
 #endif
 
@@ -359,6 +359,9 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
   std::ostringstream buf;
   buf << op_exec_info->op_name;
   bool has_const_input = false;
+  const auto &op_prim = op_exec_info->py_primitive;
+  MS_EXCEPTION_IF_NULL(op_prim);
+  bool is_random_effect_op = op_prim->HasAttr(GRAPH_FLAG_RANDOM_EFFECT);
   for (size_t index = 0; index < input_tensors.size(); ++index) {
     MS_EXCEPTION_IF_NULL(input_tensors[index]);
     buf << input_tensors[index]->shape();
@@ -366,7 +369,7 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     buf << input_tensors[index]->padding_type();
     // In the case of the same shape, but dtype and format are inconsistent
     auto tensor_addr = input_tensors[index]->device_address();
-    if (tensor_addr != nullptr) {
+    if (tensor_addr != nullptr && !is_random_effect_op) {
       auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
       MS_EXCEPTION_IF_NULL(p_address);
       buf << p_address->type_id();
@@ -390,8 +393,6 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     buf << "_";
   }
   // The value of the attribute affects the operator selection
-  const auto &op_prim = op_exec_info->py_primitive;
-  MS_EXCEPTION_IF_NULL(op_prim);
   const auto &attr_map = op_prim->attrs();
   (void)std::for_each(attr_map.begin(), attr_map.end(),
                       [&buf](const auto &element) { buf << element.second->ToString(); });
@@ -409,6 +410,12 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     MS_EXCEPTION_IF_NULL(build_type);
     buf << build_type->type_id();
   }
+
+  // Random effect operator
+  if (is_random_effect_op) {
+    buf << "_" << GetId(op_prim->GetPyObj());
+  }
+
   graph_info = buf.str();
 }
 
@@ -2011,10 +2018,16 @@ MsBackendPolicy ForwardExecutor::InitEnv(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp start, op name is: " << op_exec_info->op_name;
   parse::python_adapter::set_python_env_flag(true);
-  MsBackendPolicy backend_policy;
-#if (!defined ENABLE_GE)
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+
+  MsBackendPolicy backend_policy = kMsBackendMsPrior;
+#ifdef ENABLE_D
+  if (ms_context->backend_policy() == "ge") {
+    context::PynativeInitGe(ms_context);
+    backend_policy = kMsBackendGeOnly;
+  }
+#else
   if (!context::IsTsdOpened(ms_context)) {
     if (!context::OpenTsd(ms_context)) {
       MS_LOG(EXCEPTION) << "Open tsd failed";
@@ -2025,11 +2038,6 @@ MsBackendPolicy ForwardExecutor::InitEnv(const OpExecInfoPtr &op_exec_info) {
   } else {
     backend_policy = kMsBackendVmOnly;
   }
-#else
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  context::PynativeInitGe(ms_context);
-  backend_policy = kMsBackendGeOnly;
 #endif
   if (kVmOperators.find(op_exec_info->op_name) != kVmOperators.end()) {
     backend_policy = kMsBackendVmOnly;
@@ -2049,7 +2057,7 @@ py::object ForwardExecutor::RunOpWithBackendPolicy(MsBackendPolicy backend_polic
       break;
     }
     case kMsBackendGePrior: {
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
       // use GE first, use vm when GE fails
       MS_LOG(DEBUG) << "RunOp use GE first backend";
       result = RunOpInGE(op_exec_info, status);
@@ -2642,9 +2650,9 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
   }
   // Three parameters self, out and dout need to be excluded
   const size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
-  if (inputs_num > args.size()) {
-    MS_EXCEPTION(TypeError) << "Size of bprop func inputs[" << inputs_num << "] is larger than size of cell inputs["
-                            << args.size() << "]";
+  if (inputs_num != args.size()) {
+    MS_EXCEPTION(TypeError) << "Size of bprop func inputs[" << inputs_num
+                            << "] is not equal to the size of cell inputs[" << args.size() << "]";
   }
 
   py::list cell_inputs;
@@ -3441,7 +3449,7 @@ void PynativeExecutor::Sync() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
-  ExecuteAllTask();
+  ExecuteLazyTask();
 
   if (!ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     for (auto &item : kSessionBackends) {
@@ -3478,7 +3486,7 @@ void PynativeExecutor::ExitCell() {
 
 bool PynativeExecutor::IsTopCell() const { return cell_depth_ == 0; }
 
-void PynativeExecutor::ExecuteAllTask() {
+void PynativeExecutor::ExecuteLazyTask() {
   mindspore::ScopedLongRunning long_running;
   session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (auto &item : kMindRtBackends) {
@@ -3504,7 +3512,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("clear_grad", &PynativeExecutor::ClearGrad, "pynative clear grad status.")
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
                            .def("set_lazy_build", &PynativeExecutor::SetLazyBuild, "pynative build kernel async")
-                           .def("execute_all_task", &PynativeExecutor::ExecuteAllTask, "clear all task")
+                           .def("execute_lazy_task", &PynativeExecutor::ExecuteLazyTask, "clear all task")
                            .def("__call__", &PynativeExecutor::Run, "pynative executor run grad graph.")
                            .def("set_graph_phase", &PynativeExecutor::set_graph_phase, "pynative set graph phase")
                            .def("grad_flag", &PynativeExecutor::grad_flag, "pynative grad flag")

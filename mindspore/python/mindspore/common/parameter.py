@@ -66,8 +66,9 @@ def init_to_value(init):
 
 
 class Parameter(Tensor_):
-    """
-    An object holding weights of cells, after initialized `Parameter` is a subtype of `Tensor`.
+    r"""
+    `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
+     the list of its parameters, and will appear e.g. in `cell.get_parameters()` iterator.
 
     Note:
         In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
@@ -93,7 +94,7 @@ class Parameter(Tensor_):
                 self.param_b = Parameter(Tensor([2], ms.float32))
 
             2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
-            parameters below are Parameter$1 and Parameter$2.
+            parameters below are Parameter\$1 and Parameter\$2.
 
             .. code-block::
 
@@ -390,7 +391,7 @@ class Parameter(Tensor_):
 
     @property
     def unique(self):
-        """whether the parameter is already unique or not."""
+        """Whether the parameter is already unique or not."""
         return self._unique
 
     @unique.setter
@@ -524,7 +525,7 @@ class Parameter(Tensor_):
         Set Parameter's data.
 
         Args:
-            data (Union[Tensor, int, float]): new data.
+            data (Union[Tensor, int, float]): New data.
             slice_shape (bool): If slice the parameter is set to true, the shape is not checked for consistency.
                                 Default: False.
 
@@ -575,6 +576,17 @@ class Parameter(Tensor_):
         self.sliced = slice_shape
         return self
 
+    def _get_init_data_args(self, layout=None):
+        init_data_args = ()
+        if layout:
+            if not isinstance(layout, tuple):
+                raise TypeError("The argument 'layout' should be tuple, but got {}.".format(type(layout)))
+            if len(layout) < 6:
+                raise ValueError("The length of 'layout' must be larger than 5, but got {}.".format(len(layout)))
+            slice_index = int(_get_slice_index(layout[0], layout[1]))
+            init_data_args += (slice_index, layout[2], layout[5])
+        return init_data_args
+
     def init_data(self, layout=None, set_sliced=False):
         """
         Initialize the parameter's data.
@@ -613,14 +625,7 @@ class Parameter(Tensor_):
             global_seed, op_seed = _get_global_and_op_seed()
             _insert_weight_init_info(self.name, global_seed, op_seed)
 
-        init_data_args = ()
-        if layout is not None:
-            if not isinstance(layout, tuple):
-                raise TypeError("The argument 'layout' should be tuple, but got {}.".format(type(layout)))
-            if len(layout) < 6:
-                raise ValueError("The length of 'layout' must be larger than 5, but got {}.".format(len(layout)))
-            slice_index = int(_get_slice_index(layout[0], layout[1]))
-            init_data_args += (slice_index, layout[2], layout[5])
+        init_data_args = self._get_init_data_args(layout)
 
         if _is_role_pserver():
             return self
@@ -644,7 +649,7 @@ class Parameter(Tensor_):
 
 class ParameterTuple(tuple):
     """
-    Class for storing tuple of parameters.
+    Inherited from tuple, ParameterTuple  is used to save multiple parameter.
 
     Note:
         It is used to store the parameters of the network into the parameter tuple collection.
@@ -678,11 +683,17 @@ class ParameterTuple(tuple):
         Clone the parameters in ParameterTuple element-wisely to generate a new ParameterTuple.
 
         Args:
-            prefix (str): Namespace of parameter.
-            init (Union[Tensor, str, numbers.Number]): Initialize the shape and dtype of the parameters.
-                The definition of `init` is the same as in `Parameter` API. If `init` is 'same', the
-                parameters in the new parameter tuple are the same as those in the original parameter tuple.
-                Default: 'same'.
+            prefix (str): Namespace of parameter, the prefix string will be added to the names of parameters
+                in parametertuple.
+
+            init (Union[Tensor, str, numbers.Number]): Clone the shape and dtype of Parameters in ParameterTuple and
+                set  data according to `init`. Default: 'same'.
+                If `init` is a `Tensor` , set the new Parameter data to the input Tensor.
+                If `init` is `numbers.Number` , set the new Parameter data to the input number.
+                If `init` is a `str`, data will be seted according to the initialization method of the same name in
+                the `Initializer`.
+                If `init` is 'same', the new Parameter has the same value with the original Parameter.
+
 
         Returns:
             Tuple, the new Parameter tuple.

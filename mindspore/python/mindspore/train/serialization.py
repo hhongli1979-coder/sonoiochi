@@ -22,7 +22,7 @@ import shutil
 import stat
 import threading
 from threading import Thread, Lock
-from collections import defaultdict
+from collections import defaultdict, OrderedDict
 
 import math
 import sys
@@ -222,7 +222,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether to open an independent thread to save the checkpoint file. Default: False
         append_dict (dict): Additional information that needs to be saved.  The key of dict must be str,
-            the value of dict must be one of int float and bool. Default: None
+            the value of dict must be one of int, float or bool. Default: None
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
                                       is not required. Default: None.
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
@@ -252,7 +252,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     if isinstance(save_obj, nn.Cell):
         save_obj.init_parameters_data()
-        param_dict = {}
+        param_dict = OrderedDict()
         for _, param in save_obj.parameters_and_names():
             param_dict[param.name] = param
         param_list = []
@@ -275,7 +275,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             append_info_list.append({"name": k_name, "data": Tensor(value)})
             save_obj.extend(append_info_list)
 
-    data_list = {}
+    data_list = OrderedDict()
     with _ckpt_mutex:
         for param in save_obj:
             key = param["name"]
@@ -343,10 +343,10 @@ def load(file_name, **kwargs):
             - dec_mode (str): Specifies the decryption mode, to take effect when dec_key is set.
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
     Returns:
-        Object, a compiled graph that can executed by `GraphCell`.
+        GraphCell, a compiled graph that can executed by `GraphCell`.
 
     Raises:
-        ValueError: MindIR file name is incorrect.
+        ValueError: MindIR file does not exist or `file_name` is not a string.
         RuntimeError: Failed to parse MindIR file.
 
     Examples:
@@ -417,7 +417,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         Dict, key is parameter name, value is a Parameter.
 
     Raises:
-        ValueError: Checkpoint file is incorrect.
+        ValueError: Checkpoint file's format is incorrect.
 
     Examples:
         >>> from mindspore import load_checkpoint
@@ -535,7 +535,7 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
 
 def load_param_into_net(net, parameter_dict, strict_load=False):
     """
-    Load parameters into network.
+    Load parameters into network, return parameter list that are not loaded in the network.
 
     Args:
         net (Cell): The network where the parameters will be loaded.
@@ -546,7 +546,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
                             on the parameters of the same type, such as float32 to float16. Default: False.
 
     Returns:
-        List, parameter name not loaded into the network
+        List, the parameter name which are not loaded into the network.
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
@@ -734,7 +734,7 @@ def _fill_param_into_net(net, parameter_list):
 
 def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
-    Export the mindspore network into an offline model in the specified format.
+    Export the MindSpore network into an offline model in the specified format.
 
     Note:
         1. When exporting AIR, ONNX format, the size of a single tensor can not exceed 2GB.
@@ -878,9 +878,7 @@ def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
 
 
 def _change_file(f, dirname, external_local, is_encrypt, kwargs):
-    '''
-        Change to another file to write parameter data
-    '''
+    """Change to another file to write parameter data."""
     # The parameter has been not written in the file
     front_info = _generate_front_info_for_param_data_file(is_encrypt, kwargs)
     f.seek(0, 0)
@@ -895,27 +893,28 @@ def _change_file(f, dirname, external_local, is_encrypt, kwargs):
 
 
 def _get_data_file(is_encrypt, kwargs, data_file_name):
-    '''
-        Get Data File to write parameter data
-    '''
+    """Get Data File to write parameter data."""
     # Reserves 64 bytes as spare information such as check data
     offset = 64
     if os.path.exists(data_file_name):
         os.chmod(data_file_name, stat.S_IWUSR)
-    f = open(data_file_name, "wb")
+
     place_holder_data = bytes(offset)
     if is_encrypt():
         place_holder_data = _encrypt(place_holder_data, len(place_holder_data), kwargs["enc_key"],
                                      len(kwargs["enc_key"]), kwargs["enc_mode"])
-    f.write(place_holder_data)
     parameter_size = (offset / 1024)
+    try:
+        f = open(data_file_name, "wb")
+        f.write(place_holder_data)
+    except IOError:
+        f.close()
+
     return f, parameter_size, offset
 
 
 def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
-    '''
-        The function to save parameter data
-    '''
+    """The function to save parameter data."""
     logger.warning("Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.")
     # save parameter
     file_prefix = file_name.split("/")[-1]
@@ -1070,10 +1069,7 @@ def _save_dataset_to_mindir(model, dataset):
 
 
 def quant_mode_manage(func):
-    """
-    Inherit the quant_mode in old version.
-    """
-
+    """Inherit the quant_mode in old version."""
     def warpper(network, *inputs, file_format, **kwargs):
         if 'quant_mode' not in kwargs:
             return network
@@ -1090,9 +1086,7 @@ def quant_mode_manage(func):
 
 @quant_mode_manage
 def _quant_export(network, *inputs, file_format, **kwargs):
-    """
-    Exports MindSpore quantization predict model to deploy with AIR and MINDIR.
-    """
+    """Exports MindSpore quantization predict model to deploy with AIR and MINDIR."""
     supported_device = ["Ascend", "GPU"]
     supported_formats = ['AIR', 'MINDIR']
     quant_mode_formats = ['QUANT', 'NONQUANT']
@@ -1130,23 +1124,20 @@ def _quant_export(network, *inputs, file_format, **kwargs):
 
 def parse_print(print_file_name):
     """
-    Parse saved data generated by mindspore.ops.Print.  Print is used to print data to screen in graph mode.
-    It can also been turned off by setting the parameter `print_file_path` in `context`, and the data will be saved
-    in a file specified by print_file_path. parse_print is used to parse the saved file. For more information
-    please refer to :func:`mindspore.context.set_context` and :class:`mindspore.ops.Print`.
+    Parse data file generated by mindspore.ops.Print.
 
     Args:
-        print_file_name (str): The file name of saved print data.
+        print_file_name (str): The file name needs to be parsed.
 
     Returns:
         List, element of list is Tensor.
 
     Raises:
-        ValueError: The print file may be empty, please make sure enter the correct file name.
+        ValueError: The print file does not exist or is empty.
+        RuntimeError: Failed to parse the file.
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore
         >>> import mindspore.ops as ops
         >>> from mindspore import nn
         >>> from mindspore import Tensor, context
@@ -1632,11 +1623,10 @@ def async_ckpt_thread_status():
     """
     Get the status of asynchronous save checkpoint thread.
 
-    When performing asynchronous save checkpoint, you can get the thread state through this function
-    to ensure that write checkpoint file is completed.
+    When performing asynchronous save checkpoint, you can determine whether the asynchronous thread is completed.
 
     Returns:
-        True, Asynchronous save checkpoint thread is running.
+        bool, True, Asynchronous save checkpoint thread is running.
         False, Asynchronous save checkpoint thread is not executing.
     """
     thr_list = threading.enumerate()

@@ -18,6 +18,7 @@
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include <algorithm>
+#include <mutex>
 #include <set>
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/prim.h"
@@ -95,6 +96,31 @@ AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBase
     return arg1->Join(arg2);
   }
   return nullptr;
+}
+
+EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
+  std::lock_guard<std::mutex> guard(mutex_);
+  auto cache_iter = prim_cache_.find(prim->name());
+  if (cache_iter == prim_cache_.end()) {
+    return nullptr;
+  }
+  auto &cache = cache_iter->second;
+  auto iter = cache.find(PrimitiveEvalCacheKey{prim->attrs(), args});
+  if (iter == cache.end()) {
+    return nullptr;
+  }
+  return iter->second;
+}
+
+void PrimitiveEvalCache::Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const AbstractBasePtrList &args,
+                             const EvalResultPtr &result) {
+  std::lock_guard<std::mutex> guard(mutex_);
+  (void)prim_cache_[prim->name()].emplace(PrimitiveEvalCacheKey{std::move(attrs), args}, result);
+}
+
+void PrimitiveEvalCache::Clear() {
+  std::lock_guard<std::mutex> guard(mutex_);
+  prim_cache_.clear();
 }
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
@@ -555,23 +581,17 @@ EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, c
   MS_EXCEPTION_IF_NULL(new_conf);
   // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
   (void)anfnode_config_map_.emplace(orig_conf, new_conf);
-  MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->node()->DebugString()
-                << ", to new_conf: " << new_conf->node()->DebugString();
-  if (orig_conf->node()->isa<CNode>()) {
-    auto old_cnode = orig_conf->node()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(old_cnode);
-    if (new_conf->node()->isa<CNode>()) {
-      auto new_cnode = new_conf->node()->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(new_cnode);
-      MS_EXCEPTION_IF_NULL(old_cnode->func_graph());
-      if (old_cnode->func_graph() == new_cnode->func_graph()) {
-        MS_LOG(DEBUG) << "Try to remove forward node from order list, forward node: " << new_cnode->ToString()
-                      << ", as origin node should be in order list, origin_node: " << old_cnode->ToString();
-        old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
-      } else {
-        MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
-                          << ", new_node: " << new_cnode->DebugString();
-      }
+  MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->ToString() << ", to new_conf: " << new_conf->ToString();
+  auto old_cnode = orig_conf->node()->cast<CNodePtr>();
+  auto new_cnode = new_conf->node()->cast<CNodePtr>();
+  if (old_cnode != nullptr && new_cnode != nullptr) {
+    if (old_cnode->func_graph() == new_cnode->func_graph()) {
+      MS_LOG(DEBUG) << "Try to remove forward node from order list, forward node: " << new_cnode->DebugString()
+                    << ", as origin node should be in order list, origin_node: " << old_cnode->DebugString();
+      old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
+    } else {
+      MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
+                        << ", new_node: " << new_cnode->DebugString();
     }
   }
   (void)forward_count_++;

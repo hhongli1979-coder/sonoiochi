@@ -62,6 +62,7 @@ from .apply_power_sign_ds import _apply_power_sign_ds_tbe
 from .apply_gradient_descent import _apply_gradient_descent_tbe
 from .apply_gradient_descent_ds import _apply_gradient_descent_ds_tbe
 from .apply_proximal_gradient_descent import _apply_proximal_gradient_descent_tbe
+from .apply_proximal_gradient_descent_ds import _apply_proximal_gradient_descent_ds_tbe
 from .sparse_apply_ftrl_v2 import _sparse_apply_ftrl_v2_tbe
 from .sparse_apply_adagrad_v2 import _sparse_apply_adagrad_v2_tbe
 from .approximate_equal import _approximate_equal_tbe
@@ -121,7 +122,9 @@ from .relu_ds import _relu_ds_tbe
 from .relu_grad import _relu_grad_tbe
 from .relu_grad_ds import _relu_grad_ds_tbe
 from .relu6 import _relu6_tbe
+from .relu6_ds import _relu6_ds_tbe
 from .relu6_grad import _relu6_grad_tbe
+from .relu6_grad_ds import _relu6_grad_ds_tbe
 from .relu_v2 import _relu_v2_tbe
 from .relu_grad_v2 import _relu_grad_v2_tbe
 from .relu_v2_ds import _relu_v2_ds_tbe
@@ -160,7 +163,9 @@ from .gather_v2_ds import _gather_v2_ds_tbe
 from .gather_nd import _gather_nd_tbe
 from .gather_nd_ds import _gather_nd_ds_tbe
 from .bn_training_reduce import _bn_training_reduce_tbe
+from .bn_training_reduce_ds import _bn_training_reduce_ds_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
+from .bn_training_reduce_grad_ds import _bn_training_reduce_grad_ds_tbe
 from .bn_training_update import _bn_training_update_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
 from .bn_infer import _bn_infer_tbe
@@ -179,7 +184,9 @@ from .split_d import _split_d_tbe
 from .exp import _exp_tbe
 from .expm1 import _expm1_tbe
 from .elu import _elu_tbe
+from .elu_ds import _elu_ds_tbe
 from .elu_grad import _elu_grad_tbe
+from .elu_grad_ds import _elu_grad_ds_tbe
 from .div import _div_tbe
 from .div_ds import _div_ds_tbe
 from .log import _log_tbe
@@ -241,6 +248,7 @@ from .transpose import _transpose_tbe
 from .transpose_d import _transpose_d_tbe
 from .transpose_ds import _transpose_ds_tbe
 from .truncate_div import _truncate_div_tbe
+from .truncate_div_ds import _truncate_div_ds_tbe
 from .truncate_mod import _truncate_mod_tbe
 from .truncate_mod_ds import _truncate_mod_ds_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
@@ -259,6 +267,7 @@ from .minimum import _minimum_tbe
 from .minimum_ds import _minimum_ds_tbe
 from .minimum_grad import _minimum_grad_tbe
 from .maximum_grad import _maximum_grad_tbe
+from .minimum_grad_ds import _minimum_grad_ds_tbe
 from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
@@ -461,6 +470,7 @@ from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
+from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
@@ -511,6 +521,7 @@ from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .mul_no_nan_ds import _mul_no_nan_ds_tbe
 from .selu import _selu_tbe
+from .selu_ds import _selu_ds_tbe
 from .centralization import _centralization_tbe
 from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe

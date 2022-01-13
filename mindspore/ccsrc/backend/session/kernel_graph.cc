@@ -642,7 +642,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   ValueNodePtr value_node = nullptr;
   if (input_tensor->data_type() == kObjectTypeString) {
     std::string value_string;
-    value_string.assign(reinterpret_cast<char *>(input_tensor->data_c()), input_tensor->data().size());
+    value_string.assign(reinterpret_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
     StringImmPtr string_imm_value = std::make_shared<StringImm>(value_string);
     value_node = std::make_shared<ValueNode>(string_imm_value);
   } else {
@@ -1135,6 +1135,18 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   SetInternalOutputAttr(new_node);
 }
 
+void KernelGraph::EnableRuntimeCache() {
+  auto node_list = TopoSort(get_return());
+  for (auto &node : node_list) {
+    auto kernel_info = node->kernel_info();
+    if (!kernel_info) {
+      continue;
+    }
+    auto runtime_cache = kernel_info->runtime_cache();
+    runtime_cache.runtime_cache().set_valid();
+  }
+}
+
 void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
                                         size_t dst_output_idx) {
   if (new_node == nullptr || node == nullptr) {
@@ -1219,14 +1231,15 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   std::vector<KernelWithIndex> backend_output_nodes;
   for (auto &backend_output : backend_outputs) {
     auto temp_backend_outputs = AnfAlgo::GetAllOutputWithIndex(backend_output);
-    backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.begin(), temp_backend_outputs.end());
+    (void)backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.begin(),
+                                      temp_backend_outputs.end());
   }
 
   MS_LOG(INFO) << "Get graph front output nodes.";
   std::vector<KernelWithIndex> front_output_nodes;
   for (auto &front_output : front_outputs) {
     auto temp_front_outputs = AnfAlgo::GetAllOutputWithIndex(front_output);
-    front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
+    (void)front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
   }
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
@@ -1425,7 +1438,7 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
   for (const auto &child_graph_result : child_graph_result_) {
     MS_EXCEPTION_IF_NULL(child_graph_result);
     auto outputs = AnfAlgo::GetAllOutput(child_graph_result);
-    child_graph_results.insert(child_graph_results.end(), outputs.begin(), outputs.end());
+    (void)child_graph_results.insert(child_graph_results.end(), outputs.begin(), outputs.end());
   }
 
   return find(child_graph_results.begin(), child_graph_results.end(), node) != child_graph_results.end();

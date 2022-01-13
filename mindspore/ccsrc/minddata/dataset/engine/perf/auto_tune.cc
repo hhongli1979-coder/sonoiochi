@@ -33,6 +33,7 @@ AutoTune::AutoTune(TreeAdapter *tree_adap, ProfilingManager *profiling_mgr)
       profiling_manager_(profiling_mgr),
       leaf_op_id_(-1),
       cur_epoch_(1),
+      mode_(0),
       skip_bool_(true),
       last_step_profiled_(0) {
   tree_modifier_ = std::make_unique<TreeModifier>(tree_adapter_);
@@ -425,12 +426,12 @@ Status AutoTune::Analyse() {
       MS_LOG(WARNING) << "Op (" << ops_[op_id]->NameWithID() << ") getting low average worker cpu utilization "
                       << (cpu_util / num_workers) << "% < " << MAP_OP_WORKER_LOW_THRESHOLD << "% threshold.";
       new_queue_capacity = queue_capacity + INCREMENT_QUEUE_SIZE;
+      if (requested_workers == 0) {
+        requested_workers = num_workers;
+      }
+      new_queue_capacity = std::max(new_queue_capacity, static_cast<int64_t>(requested_workers));
+      RETURN_IF_NOT_OK(RequestConnectorCapacityChange(op_id, queue_capacity, new_queue_capacity));
     }
-    if (requested_workers == 0) {
-      requested_workers = num_workers;
-    }
-    new_queue_capacity = std::max(new_queue_capacity, static_cast<int64_t>(requested_workers));
-    RETURN_IF_NOT_OK(RequestConnectorCapacityChange(op_id, queue_capacity, new_queue_capacity));
   }
   return Status::OK();
 }

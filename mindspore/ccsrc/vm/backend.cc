@@ -35,7 +35,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/framework/graph_compiler.h"
 #include "utils/scoped_long_running.h"
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
 #include "utils/callbacks_ge.h"
 #endif
 #ifdef ENABLE_DEBUGGER
@@ -280,8 +280,7 @@ void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
 }
 
 std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
-  const KernelGraphPtr &graph, size_t input_tensors_size,
-  const std::vector<tensor::TensorPtr> &tensors_without_value_node) {
+  const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &tensors_without_value_node) {
   std::vector<tensor::TensorPtr> new_input_tensors;
   if (graph->execution_order().size() != 1) {
     return new_input_tensors;
@@ -289,12 +288,12 @@ std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
 
   const auto &node = graph->execution_order().back();
   auto input_num = AnfAlgo::GetInputTensorNum(node);
-  // In most scenarios, input_num and input_tensors_size are equal.
-  // Except for special procedures, new ValueNode will be added to Graph in GraphOptimize.
-  if (input_num == input_tensors_size) {
+  // No value node in graph
+  if (input_num == tensors_without_value_node.size()) {
     return new_input_tensors;
   }
-  MS_LOG(INFO) << "CNode input num:" << input_num << " input_tensors size:" << input_tensors_size;
+  MS_LOG(DEBUG) << "CNode input num:" << input_num
+                << " tensors_without_value_node size:" << tensors_without_value_node.size();
 
   std::map<size_t, tensor::TensorPtr> value_node_pos;
   for (size_t i = 0; i < input_num; ++i) {
@@ -320,7 +319,7 @@ std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
       new_input_tensors.emplace_back(iter->second);
     }
   }
-  MS_LOG(INFO) << "new input tensor size:" << new_input_tensors.size();
+  MS_LOG(DEBUG) << "new input tensor size:" << new_input_tensors.size();
   return new_input_tensors;
 }
 
@@ -332,6 +331,24 @@ int GetExecutionMode() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+}
+
+bool EnablePyNativeSyncRunning() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+}
+
+bool NeedDisableLazyBuild(bool need_erase, bool cache_hit, const OpRunInfo &op_run_info) {
+  // Disable lazy build when:
+  // 1. Execute Dynamic shape operator. The output shape depends on the calculation result of the operator.
+  // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
+  // 3. Not in nn.Cell construct.
+  // 4. Operator to process dataset.
+  // 5. Graph mode.
+  // 6. set PYNATIVE_SYNCHRONIZE in context.
+  return need_erase || cache_hit || !op_run_info.lazy_build || OpInBlackList(op_run_info) ||
+         GetExecutionMode() == kGraphMode || EnablePyNativeSyncRunning();
 }
 }  // namespace
 
@@ -450,7 +467,6 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
   auto subgraph_need_compile = CompileGraph(root_graph);
-
   // Compile sub graphs.
   if (subgraph_need_compile) {
     MS_EXCEPTION_IF_NULL(root_graph->manager());
@@ -559,7 +575,8 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
     MS_EXCEPTION_IF_NULL(cut_node);
     MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->DebugString();
     control_nodes_.push_back(cut_node);
-    if (AnfAlgo::IsCallNode(cut_node)) {
+    if (AnfAlgo::IsCallNode(cut_node) || AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitch) ||
+        AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitchLayer)) {
       const auto &func_graph = cut_node->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
       func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
@@ -613,49 +630,33 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
   }
 }
 
-void PlantTensorTupleToVector(const py::tuple &tuple_inputs, std::vector<tensor::TensorPtr> *tensors) {
+void ConvertPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
   MS_EXCEPTION_IF_NULL(tensors);
-  for (const auto &input_object : tuple_inputs) {
-    if (!py::isinstance<tensor::Tensor>(input_object)) {
-      MS_LOG(EXCEPTION) << "The input object is not a tensor!";
+  tensor::TensorPtr tensor_ptr = nullptr;
+  if (py::isinstance<tensor::Tensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
+  } else if (py::isinstance<py::float_>(input_object)) {
+    double input_value = py::cast<py::float_>(input_object);
+    tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
+  } else if (py::isinstance<py::int_>(input_object)) {
+    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
+  } else if (py::isinstance<py::list>(input_object)) {
+    auto list_inputs = py::cast<py::list>(input_object);
+    for (size_t i = 0; i < list_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(list_inputs[i], tensors);
     }
-    auto tensor = py::cast<tensor::TensorPtr>(input_object);
-    MS_EXCEPTION_IF_NULL(tensor);
-    (void)tensors->emplace_back(tensor);
-  }
-}
-
-void ConvertValueTupleToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
-  MS_EXCEPTION_IF_NULL(tensors);
-  ValuePtr input_value = parse::data_converter::PyDataToValue(input_object);
-  MS_EXCEPTION_IF_NULL(input_value);
-  if (!input_value->isa<ValueTuple>()) {
-    MS_LOG(EXCEPTION) << "The input object is not a value tuple!";
-  }
-
-  auto value_tuple = input_value->cast<ValueTuplePtr>();
-  MS_EXCEPTION_IF_NULL(value_tuple);
-  tensor::TensorPtr tensor_ptr = opt::CreateTupleTensor(value_tuple);
-  MS_EXCEPTION_IF_NULL(tensor_ptr);
-  (void)tensors->emplace_back(tensor_ptr);
-}
-
-void ConvertMultiPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
-  MS_EXCEPTION_IF_NULL(tensors);
-  if (!py::isinstance<py::tuple>(input_object)) {
-    MS_LOG(EXCEPTION) << "The input should be a tuple!";
-  }
-
-  auto inputs = py::cast<py::tuple>(input_object);
-  if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "The size of input list or tuple is 0!";
-  }
-
-  if (py::isinstance<tensor::Tensor>(inputs[0])) {
-    PlantTensorTupleToVector(inputs, tensors);
+    return;
+  } else if (py::isinstance<py::tuple>(input_object)) {
+    auto tuple_inputs = py::cast<py::tuple>(input_object);
+    for (size_t i = 0; i < tuple_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(tuple_inputs[i], tensors);
+    }
+    return;
   } else {
-    ConvertValueTupleToTensor(input_object, tensors);
+    MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
   }
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  tensors->emplace_back(tensor_ptr);
 }
 
 void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, const KernelGraphPtr &graph,
@@ -698,7 +699,7 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
       PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
       auto out_py_tuple = py_ref.object_;
       std::vector<tensor::TensorPtr> output_tensors;
-      ConvertMultiPyObjectToTensor(out_py_tuple, &output_tensors);
+      ConvertPyObjectToTensor(out_py_tuple, &output_tensors);
       (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(op_outputs->elements_),
                            [](tensor::TensorPtr &tensor) { return std::move(tensor); });
     }
@@ -1218,8 +1219,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
     }
   }
 
-  std::vector<tensor::TensorPtr> new_input_tensors =
-    GetRealValueNodeTensorFromGraph(graph, input_tensors.size(), tensors_without_value_node);
+  std::vector<tensor::TensorPtr> new_input_tensors = GetRealValueNodeTensorFromGraph(graph, tensors_without_value_node);
 
   for (auto &tensor : tensors_without_value_node) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -1353,15 +1353,9 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
 
   auto device_context = graph_compiler_info->device_contexts_.front();
   auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
-  // Disable lazy build when:
-  // 1. Execute Dynamic shape operator. The output shape depends on the calculation result of the operator.
-  // 2. Cache hit and there are no tasks in Queue. For example Non-first iteration.
-  // 3. Not in nn.Cell construct.
-  // 4. Operator to process dataset.
-  // 5. Graph mode.
-  bool lazy_build_disabled = graph_compiler_info->need_erase_ ||
-                             (single_op_cache_hit && op_lazy_builder.QueueEmpty()) || !op_run_info->lazy_build ||
-                             OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode;
+
+  bool lazy_build_disabled = NeedDisableLazyBuild(graph_compiler_info->need_erase_,
+                                                  (single_op_cache_hit && op_lazy_builder.QueueEmpty()), *op_run_info);
   if (lazy_build_disabled) {
     if (!op_lazy_builder.QueueEmpty()) {
       op_lazy_builder.ExecuteRemainingTasks();

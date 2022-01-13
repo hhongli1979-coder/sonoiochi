@@ -2362,8 +2362,8 @@ class Log(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16, float32 or float64. The value must be
-        greater than 0. :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should
-        be less than 8.
+          greater than 0. :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should
+          be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2689,8 +2689,8 @@ class Div(_MathBinaryOp):
           `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool_.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool_.
+          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
@@ -2752,8 +2752,8 @@ class DivNoNan(_MathBinaryOp):
           `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool_.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool_.
+          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
 
     Outputs:
@@ -2899,7 +2899,7 @@ class FloorDiv(Primitive):
         """Initialize FloorDiv."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-class TruncateDiv(_MathBinaryOp):
+class TruncateDiv(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
     round fractional quantities towards zero.
@@ -2938,6 +2938,13 @@ class TruncateDiv(_MathBinaryOp):
         >>> print(output)
         [0 1 0]
     """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TruncateDiv."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class TruncateMod(Primitive):
@@ -3231,13 +3238,13 @@ class Xlogy(Primitive):
     the scalar could only be a constant.
 
     Inputs:
-         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
           `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool_.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool_.
+          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
@@ -3682,6 +3689,14 @@ class Greater(_LogicBinaryOp):
         >>> print(output)
         [False  True False]
     """
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.array(np.greater(x, y))
+            return Tensor(out)
+        return None
 
 
 class GreaterEqual(_LogicBinaryOp):
@@ -5309,7 +5324,7 @@ class MatrixInverse(PrimitiveWithInfer):
 
     Args:
         adjoint (bool) : Whether to support complex matrix. False means that complex matrix is not supported.
-        Default: False.
+            Default: False.
 
     Inputs:
         - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
@@ -5500,14 +5515,13 @@ class Real(PrimitiveWithInfer):
     If input is real, it is returned unchanged.
 
     Inputs:
-        -**input** (Tensor) - The input tensor to compute to, the type of the input should be complex64 or complex128.
+        -**input** (Tensor) - The input tensor to compute to.
 
     Outputs:
-        Tensor, the type is the same as the real part of input.
+        Tensor, the shape is the same as the input.
 
     Raises:
        TypeError: If the input is not a Tensor.
-       TypeError: If the type of the real part of input is not complex64 or complex128.
 
     Supported Platforms:
         ``GPU``

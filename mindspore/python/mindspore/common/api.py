@@ -463,8 +463,8 @@ class _PynativeExecutor:
     def set_lazy_build(self, enable):
         self._executor.set_lazy_build(enable)
 
-    def execute_all_task(self):
-        self._executor.execute_all_task()
+    def execute_lazy_task(self):
+        self._executor.execute_lazy_task()
 
     def grad_ms_function(self, output, *args):
         return self._executor.grad_ms_function(output, *args)
@@ -792,8 +792,8 @@ class _CellGraphExecutor:
 def ms_memory_recycle():
     """
     Recycle memory used by MindSpore.
-    When train multi Neural network models in one process, memory used by mindspore is very large,
-    this is because mindspore cached runtime memory for every model.
+    When train multi Neural network models in one process, memory used by MindSpore is very large,
+    this is because MindSpore cached runtime memory for every model.
     To recycle these cached memory, users can call this function after training of one model.
     """
     if ms_compile_cache:

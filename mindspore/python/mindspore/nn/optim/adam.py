@@ -188,7 +188,7 @@ def _check_param_value(beta1, beta2, eps, prim_name):
 
 class Adam(Optimizer):
     r"""
-    Updates gradients by the Adaptive Moment Estimation (Adam) algorithm.
+    Implements the Adaptive Moment Estimation (Adam) algorithm.
 
     The Adam optimizer can dynamically adjust the learning rate of each parameter using the first-order
     moment estimation and the second-order moment estimation of the gradient.
@@ -296,7 +296,7 @@ class Adam(Optimizer):
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
-        >>>from mindspore import nn, Model
+        >>> from mindspore import nn, Model
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -476,7 +476,7 @@ class AdamWeightDecay(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>>from mindspore import nn, Model
+        >>> from mindspore import nn, Model
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay

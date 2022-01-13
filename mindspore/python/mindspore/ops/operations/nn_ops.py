@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -134,9 +134,7 @@ class CeLU(Primitive):
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_float(alpha, 0.0, Rel.NE, "alpha", self.name)
         self.alpha = alpha
-        self.alpha2 = alpha
         self.add_prim_attr('alpha', self.alpha)
-        self.add_prim_attr('alpha2', self.alpha2)
 
 
 class Flatten(Primitive):
@@ -565,7 +563,7 @@ class Mish(PrimitiveWithInfer):
         return x_dtype
 
 
-class SeLU(PrimitiveWithInfer):
+class SeLU(Primitive):
     r"""
     Computes SeLU (scaled exponential Linear Unit) of input tensors element-wise.
 
@@ -610,14 +608,6 @@ class SeLU(PrimitiveWithInfer):
     def __init__(self):
         """Initialize SeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class ReLU6(PrimitiveWithCheck):
@@ -716,7 +706,7 @@ class ReLUV2(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
 
 
-class Elu(PrimitiveWithInfer):
+class Elu(Primitive):
     r"""
     Computes exponential linear:
 
@@ -763,13 +753,7 @@ class Elu(PrimitiveWithInfer):
         """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid('input_x', input_x, mstype.float_type, self.name)
-        return input_x
+        self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
 
 
 class HSwish(PrimitiveWithInfer):
@@ -1069,7 +1053,7 @@ class InstanceNorm(PrimitiveWithInfer):
         return input_x, gamma, gamma
 
 
-class BNTrainingReduce(PrimitiveWithInfer):
+class BNTrainingReduce(Primitive):
     """
     The BNTrainingReduce interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
 
@@ -1082,14 +1066,6 @@ class BNTrainingReduce(PrimitiveWithInfer):
     def __init__(self):
         """Initialize BNTrainingReduce."""
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
-
-    def infer_shape(self, x_shape):
-        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
-        return [x_shape[1]], [x_shape[1]]
-
-    def infer_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, [mstype.float16, mstype.float32], self.name)
-        return x_type, x_type
 
 
 class BNTrainingUpdate(PrimitiveWithInfer):
@@ -1611,14 +1587,14 @@ class MaxPool(_Pool):
             is an int number that represents height and width of the kernel, or a tuple
             of two int numbers that represent height and width respectively. Default: 1.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
+            not only the height of movement but also the width of movement, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same" or "valid".
+        pad_mode (str): The optional value of pad mode is "same" or "valid".
             Default: "valid".
 
             - same: Adopts the way of completion. The height and width of the output will be the same as
               the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top and bottom, left and right if possible.
+              directions and evenly distributed to top, bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
@@ -1674,18 +1650,18 @@ class MaxPoolWithArgmax(_Pool):
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     Args:
-        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and argmax
             value, is an int number that represents height and width of the kernel, or a tuple of
             two int numbers that represent height and width respectively. Default: 1.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
+            not only the height of movement but also the width of movement, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
         pad_mode (str): The optional value for pad mode, is "same" or "valid".
             Default: "valid".
 
             - same: Adopts the way of completion. The height and width of the output will be the same as
               the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top and bottom, left and right if possible.
+              directions and evenly distributed to top, bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
@@ -1760,25 +1736,25 @@ class MaxPool3D(PrimitiveWithInfer):
             is an int number that represents depth, height and width of the kernel, or a tuple
             of three int numbers that represent depth, height and width respectively. Default: 1.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the depth, height and width of movement are both strides, or a tuple of three int numbers that
+            not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same" or "valid".
+        pad_mode (str): The optional value of pad mode is "same" or "valid".
             Default: "valid".
 
             - same: Adopts the way of completion. The height and width of the output will be the same as
               the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top and bottom, left and right if possible.
+              directions and evenly distributed to top, bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
 
-            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of "pad" will
+            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of "pad" will
               be padded to the input Tensor borders. "pad" must be greater than or equal to 0.
 
         pad_list (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
             of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
-            integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+            integers, the padding of head, tail, top, bottom, left and right equals to pad[0], pad[1], pad[2],
             pad[3], pad[4] and pad[5] correspondingly.
         ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Only effective in "pad" mode.
             When "pad_mode" is "pad" and "ceil_mode" is "None", "ceil_mode" will be set as "False". Default: None.
@@ -1789,13 +1765,13 @@ class MaxPool3D(PrimitiveWithInfer):
           Data type must be float16 or float32.
 
     Outputs:
-        Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`. Has the data type with `x`.
+        Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`. Has the data type of `x`.
 
     Raises:
-        TypeError: If `kernel_size` or `strides` is neither an int not a tuple.
+        TypeError: If `kernel_size` or `strides` is neither an int nor a tuple.
         TypeError: If `pad_mode` or `data_format` is not a string.
         ValueError: If numbers in `kernel_size` or `strides` are not positive.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `pad_mode` is 'same' or 'valid', 'ceil_mode' is not None.
         ValueError: If `kernel_size` or `strides` is a tuple whose length is not equal to 3.
         ValueError: If `data_format` is not 'NCDHW'.
@@ -2684,7 +2660,7 @@ class L2Loss(Primitive):
         """Initialize L2Loss"""
 
 
-class DataFormatDimMap(PrimitiveWithInfer):
+class DataFormatDimMap(Primitive):
     """
     Returns the dimension index in the destination data format given in the source data format.
 
@@ -2724,14 +2700,6 @@ class DataFormatDimMap(PrimitiveWithInfer):
         self.src_format = validator.check_string(src_format, valid_values, "src_format", self.name)
         self.dst_format = validator.check_string(dst_format, valid_values, "dst_format", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = [mstype.int32]
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class RNNTLoss(PrimitiveWithInfer):
@@ -3310,7 +3278,7 @@ class ResizeBilinear(PrimitiveWithInfer):
             validator.check_positive_int(value, f'{i}th value of size', self.name)
 
     def infer_shape(self, input_shape):
-        validator.check("input shape rank", len(input_shape), "", 4, Rel.EQ, self.name)
+        validator.check("dimension of input", len(input_shape), "", 4, Rel.EQ, self.name)
         input_shape = list(input_shape)
         batch, channel, _, _ = input_shape
         out_shape = [batch, channel]
@@ -4017,11 +3985,13 @@ class MirrorPad(PrimitiveWithInfer):
 
         - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
           If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
-          Outputs is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
+          `Outputs` is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
+          For a more intuitive understanding, please see the example below.
         - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
-          is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the Outputs is
+          is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the `Outputs` is
           [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
+          For a more intuitive understanding, please see the example below.
 
     Raises:
         TypeError: If `input_x` or `paddings` is not a Tensor.
@@ -4032,6 +4002,7 @@ class MirrorPad(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, nn, ops
         >>> # case1: mode="REFLECT"
         >>> class Net(nn.Cell):
         ...    def __init__(self, mode):
@@ -6031,7 +6002,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid('indices', indices_dtype, valid_dtypes, self.name)
 
 
-class ApplyAddSign(PrimitiveWithInfer):
+class ApplyAddSign(Primitive):
     r"""
     Updates relevant entries according to the AddSign algorithm.
 
@@ -6147,12 +6118,12 @@ class ApplyPowerSign(Primitive):
           If data type of `var` is float16, all inputs must have the same data type as `var`.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **m** (Parameter) - Variable tensor to be updated, has the same shape and data type as `var`.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, must be a scalar.
-          With float32 or float16 data type.
-        - **logbase** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
-        - **sign_decay** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
-        - **beta** (Union[Number, Tensor]) - The exponential decay rate, must be a scalar.
-          With float32 or float16 data type.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, should be a scalar or Tensor
+          with float32 or float16 data type.
+        - **logbase** (Union[Number, Tensor]) - Should be a scalar or Tensor with float32 or float16 data type.
+        - **sign_decay** (Union[Number, Tensor]) - Should be a scalar or Tensor with float32 or float16 data type.
+        - **beta** (Union[Number, Tensor]) - The exponential decay rate, should be a scalar or Tensor
+          with float32 or float16 data type.
         - **grad** (Tensor) - A tensor of the same shape and data type as `var`, for the gradient.
 
     Outputs:
@@ -6279,7 +6250,7 @@ class ApplyGradientDescent(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class ApplyProximalGradientDescent(PrimitiveWithInfer):
+class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
 
@@ -6351,30 +6322,6 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
         """Initialize ApplyGradientDescent."""
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, alpha_shape, l1_shape, l2_shape, delta_shape):
-        validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
-        alpha_shape_len = len(alpha_shape)
-        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
-        if alpha_shape_len == 1:
-            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
-        l1_shape_len = len(l1_shape)
-        validator.check_int(l1_shape_len, 1, Rel.LE, "l1's rank", self.name)
-        if l1_shape_len == 1:
-            validator.check_int(l1_shape[0], 1, Rel.EQ, "l1_shape[0]", self.name)
-        l2_shape_len = len(l2_shape)
-        validator.check_int(l2_shape_len, 1, Rel.LE, "l2's rank", self.name)
-        if l2_shape_len == 1:
-            validator.check_int(l2_shape[0], 1, Rel.EQ, "l2_shape[0]", self.name)
-        return var_shape
-
-    def infer_dtype(self, var_dtype, alpha_dtype, l1_dtype, l2_dtype, delta_dtype):
-        valid_dtypes = [mstype.float16, mstype.float32]
-        args = {'var': var_dtype, 'delta': delta_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"alpha": alpha_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l1": l1_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l2": l2_dtype}, valid_dtypes, self.name)
-        return var_dtype
 
 
 class LARSUpdate(PrimitiveWithInfer):
@@ -7527,9 +7474,9 @@ class LRN(PrimitiveWithInfer):
         b_{c} = a_{c}\left(k + \frac{\alpha}{n}
         \sum_{c'=\max(0, c-n/2)}^{\min(N-1,c+n/2)}a_{c'}^2\right)^{-\beta}
 
-    where the :math:`a_{c}` indicates the represents the specific value of the pixel corresponding to c in feature map;
-    where the :math:`n/2` indicate the `depth_radius`; where the :math:`k` indicate the `bias`;
-    where the :math:`\alpha` indicate the `alpha`; where the :math:`\beta` indicate the `beta`.
+    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to c in feature map;
+    where the :math:`n/2` indicates the `depth_radius`; where the :math:`k` indicates the `bias`;
+    where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
     Args:
         depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: 5.
@@ -7539,7 +7486,7 @@ class LRN(PrimitiveWithInfer):
         norm_region (str): Specifies normalization region. Options: "ACROSS_CHANNELS". Default: "ACROSS_CHANNELS".
 
     Inputs:
-        - **x** (Tensor) - A 4D Tensor with float16 or float32 data type.
+        - **x** (Tensor) - A 4-D Tensor with float16 or float32 data type.
 
     Outputs:
         Tensor, with the same shape and data type as `x`.
@@ -7842,7 +7789,7 @@ class Conv3D(PrimitiveWithInfer):
 
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
         self.add_prim_attr('mode', self.mode)
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
         self.add_prim_attr('data_format', self.format)
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.group = validator.check_equal_int(group, 1, 'group', self.name)
@@ -8535,7 +8482,7 @@ class Conv3DTranspose(PrimitiveWithInfer):
 
 class SoftShrink(Primitive):
     r"""
-    Applies the soft shrinkage function element-wise.
+    Applies the SoftShrink function element-wise.
 
     .. math::
         \text{SoftShrink}(x) =
@@ -8546,7 +8493,7 @@ class SoftShrink(Primitive):
         \end{cases}
 
     Args:
-        lambd(Float): the :math:`\lambda` must be no less than zero value for the Softshrink formulation. Default: 0.5.
+        lambd(Float): the :math:`\lambda` must be no less than zero for the SoftShrink formulation. Default: 0.5.
 
     Inputs:
         - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
@@ -8636,13 +8583,16 @@ class ApplyAdagradDA(Primitive):
 
     .. math::
         \begin{array}{ll} \\
-            grad_accum += grad \\
-            grad_squared_accum += grad * grad \\
-            tmp_val=sign(grad_accum) * max\left \{|grad_accum|-l1*global_step, 0\right \}
-                    \quad if \quad l1>0 \quad else \quad grad_accum \\
-            x_value = -1 * lr * tmp_val \\
-            y_value = l2 * global_step * lr + \sqrt{grad_squared_accum} \\
-            var = x_value / y_value
+            grad\_accum += grad \\
+            grad\_squared\_accum += grad * grad \\
+            tmp\_val=
+                \begin{cases}
+                     sign(grad\_accum) * max\left \{|grad\_accum|-l1*global\_step, 0\right \} & \text{ if } l1>0 \\
+                     grad\_accum & \text{ otherwise } \\
+                 \end{cases} \\
+            x\_value = -1 * lr * tmp\_val \\
+            y\_value = l2 * global\_step * lr + \sqrt{grad\_squared\_accum} \\
+            var = \frac{ x\_value }{ y\_value }
         \end{array}
 
     Inputs of `var`, `gradient_accumulator`, `gradient_squared_accumulator` and `grad`

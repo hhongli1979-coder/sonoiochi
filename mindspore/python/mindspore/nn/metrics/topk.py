@@ -21,10 +21,6 @@ class TopKCategoricalAccuracy(Metric):
     """
     Calculates the top-k categorical accuracy.
 
-    Note:
-        The method `update` must receive input of the form :math:`(y_{pred}, y)`. If some samples have
-        the same accuracy, the first sample will be chosen.
-
     Args:
         k (int): Specifies the top-k categorical accuracy to compute.
 
@@ -32,7 +28,11 @@ class TopKCategoricalAccuracy(Metric):
         TypeError: If `k` is not int.
         ValueError: If `k` is less than 1.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
+        >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import nn, Tensor
         >>>
@@ -73,6 +73,10 @@ class TopKCategoricalAccuracy(Metric):
                 and the shape is :math:`(N, C)`, where :math:`N` is the number of cases and :math:`C`
                 is the number of categories. `y` contains values of integers. The shape is :math:`(N, C)`
                 if one-hot encoding is used. Shape can also be :math:`(N,)` if category index is used.
+
+        Note:
+            The method `update` must receive input of the form :math:`(y_{pred}, y)`. If some samples have
+            the same accuracy, the first sample will be chosen.
         """
         if len(inputs) != 2:
             raise ValueError("For 'TopKCategoricalAccuracy.update', "
@@ -108,6 +112,9 @@ class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
     Calculates the top-1 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
     Refer to :class:`TopKCategoricalAccuracy` for more details.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> from mindspore import nn, Tensor
@@ -130,6 +137,9 @@ class Top5CategoricalAccuracy(TopKCategoricalAccuracy):
     """
     Calculates the top-5 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
     Refer to :class:`TopKCategoricalAccuracy` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np

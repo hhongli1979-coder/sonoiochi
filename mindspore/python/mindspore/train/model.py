@@ -35,7 +35,6 @@ from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_r
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..nn.metrics import Loss
 from .. import nn
-from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
 from ..boost import AutoBoost
 from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
@@ -115,15 +114,15 @@ class Model:
         amp_level (str): Option for argument `level` in :func:`mindspore.build_train_network`, level for mixed
             precision training. Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
 
-            - O0: Do not change.
-            - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.
-            - O3: Cast network to float16, the batchnorm is also cast to float16, loss scale will not be used.
-            - auto: Set level to recommended level in different devices. Set level to O2 on GPU, set
-              level to O3 on Ascend. The recommended level is chosen by the export experience, not applicable to all
+            - "O0": Do not change.
+            - "O2": Cast network to float16, keep BatchNorm run in float32, using dynamic loss scale.
+            - "O3": Cast network to float16, the BatchNorm is also cast to float16, loss scale will not be used.
+            - auto: Set level to recommended level in different devices. Set level to "O2" on GPU, set
+              level to "O3" on Ascend. The recommended level is chosen by the export experience, not applicable to all
               scenarios. User should specify the level for special network.
 
-            O2 is recommended on GPU, O3 is recommended on Ascend.
-            The batchnorm strategy can be changed by `keep_batchnorm_fp32` settings in `kwargs`. `keep_batchnorm_fp32`
+            "O2" is recommended on GPU, "O3" is recommended on Ascend.
+            The BatchNorm strategy can be changed by `keep_batchnorm_fp32` settings in `kwargs`. `keep_batchnorm_fp32`
             must be a bool. The loss scale strategy can be changed by `loss_scale_manager` setting in `kwargs`.
             `loss_scale_manager` should be a subclass of :class:`mindspore.LossScaleManager`.
             The more detailed explanation of `amp_level` setting can be found at `mindspore.build_train_network`.
@@ -131,10 +130,10 @@ class Model:
         boost_level (str): Option for argument `level` in `mindspore.boost`, level for boost mode
             training. Supports ["O0", "O1", "O2"]. Default: "O0".
 
-            - O0: Do not change.
-            - O1: Enable the boost mode, the performance is improved by about 20%, and
+            - "O0": Do not change.
+            - "O1": Enable the boost mode, the performance is improved by about 20%, and
               the accuracy is the same as the original accuracy.
-            - O2: Enable the boost mode, the performance is improved by about 30%, and
+            - "O2": Enable the boost mode, the performance is improved by about 30%, and
               the accuracy is reduced by less than 3%.
 
             If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.
@@ -287,8 +286,6 @@ class Model:
                                                   boost_level=self._boost_level,
                                                   keep_batchnorm_fp32=self._keep_bn_fp32)
         elif self._loss_fn:
-            if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-                network = _VirtualDatasetCell(network)
             network = nn.WithLossCell(network, self._loss_fn)
         # If need to check if loss_fn is not None, but optimizer is None
 
@@ -327,8 +324,6 @@ class Model:
             self._eval_indexes = [0, 1, 2]
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            if self._optimizer:
-                self._eval_network = _VirtualDatasetCell(self._eval_network)
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
@@ -338,7 +333,6 @@ class Model:
         """Build the network for prediction."""
         self._predict_network = self._network
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            self._predict_network = _VirtualDatasetCell(self._network)
             # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
             self._predict_network.set_auto_parallel()
 
@@ -467,11 +461,10 @@ class Model:
                                                                         dataset_sink_mode=True,
                                                                         sink_size=sink_size)
             self._warmup_dataset(epoch, train_dataset, sink_size)
-            self._train_network = train_network
             if context.get_auto_parallel_context("pipeline_stages") > 1 and valid_dataset:
-                self._train_network.add_flags_recursive(is_first_iteration=True)
+                train_network.add_flags_recursive(is_first_iteration=True)
             for inputs in train_dataset_helper:
-                self._train_network.compile(*inputs)
+                train_network.compile(*inputs)
                 break
 
         if valid_dataset:
@@ -483,11 +476,10 @@ class Model:
             valid_dataset_helper, eval_network = self._exec_preprocess(is_train=False,
                                                                        dataset=valid_dataset,
                                                                        dataset_sink_mode=True)
-            self._eval_network = eval_network
             if context.get_auto_parallel_context("pipeline_stages") > 1:
-                self._eval_network.add_flags_recursive(is_first_iteration=False)
+                eval_network.add_flags_recursive(is_first_iteration=False)
             for inputs in valid_dataset_helper:
-                self._eval_network.compile(*inputs)
+                eval_network.compile(*inputs)
                 break
 
     @_save_final_ckpt
@@ -610,7 +602,6 @@ class Model:
                                                                   epoch_num=epoch_num,
                                                                   dataset_helper=dataset_helper)
 
-            self._train_network = train_network
             cb_params.train_network = self._train_network
 
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
@@ -622,7 +613,7 @@ class Model:
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 cb_params.train_dataset_element = inputs
                 list_callback.step_begin(run_context)
-                outputs = self._train_network(*inputs)
+                outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
                 list_callback.step_end(run_context)
                 if _is_role_pserver():
@@ -854,7 +845,6 @@ class Model:
         dataset_helper, eval_network = self._exec_preprocess(is_train=False,
                                                              dataset=valid_dataset,
                                                              dataset_sink_mode=True)
-        self._eval_network = eval_network
         cb_params.eval_network = self._eval_network
         cb_params.dataset_sink_mode = True
         list_callback.begin(run_context)
@@ -862,7 +852,7 @@ class Model:
         for inputs in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
-            outputs = self._eval_network(*inputs)
+            outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
             list_callback.step_end(run_context)
             self._update_metrics(outputs)
@@ -916,10 +906,9 @@ class Model:
         Configure to pynative mode or CPU, the evaluating process will be performed with dataset non-sink mode.
 
         Note:
-            If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features
+            If dataset_sink_mode is True, data will be sent to device. At this point, the dataset will be bound to this
+            model, so the dataset cannot be used by other models. If the device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-
-            If dataset_sink_mode is True, dataset will be bound to this model and cannot be used by other models.
 
             The interface builds the computational graphs and then executes the computational graphs. However, when
             the `Model.build` is executed first, it only performs the graphs execution.
@@ -996,6 +985,7 @@ class Model:
             Tensor, array(s) of predictions.
 
         Examples:
+            >>> import numpy as np
             >>> import mindspore as ms
             >>> from mindspore import Model, Tensor
             >>>
@@ -1116,7 +1106,8 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-            predict_data (Tensor): One tensor or multiple tensors of predict data.
+            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+                a list of tensor, or a tuple of tensor.
 
         Returns:
             Dict, Parameter layout dictionary used for load distributed checkpoint.

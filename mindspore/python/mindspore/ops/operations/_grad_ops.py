@@ -646,19 +646,13 @@ class UniqueGrad(Primitive):
         raise NotImplementedError
 
 
-class BNTrainingReduceGrad(PrimitiveWithInfer):
+class BNTrainingReduceGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001):
         _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
         self.init_prim_io_names(inputs=_inputs, outputs=['y'])
-
-    def infer_shape(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
-        return grads
-
-    def infer_dtype(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
-        return grads
 
 
 class BNTrainingUpdateGrad(PrimitiveWithInfer):
@@ -1086,6 +1080,7 @@ class MinimumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MinimumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1629,7 +1624,7 @@ class ReluGrad(Primitive):
         raise NotImplementedError
 
 
-class ReLU6Grad(PrimitiveWithInfer):
+class ReLU6Grad(Primitive):
     """Performs grad of ReLU6 operation."""
 
     @prim_attr_register
@@ -1638,15 +1633,6 @@ class ReLU6Grad(PrimitiveWithInfer):
 
     def __call__(self, y_grad, x):
         raise NotImplementedError
-
-    def infer_shape(self, y_grad_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_grad_dtype, x_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("y_grad", y_grad_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class ReluGradV2(Primitive):
@@ -1660,20 +1646,13 @@ class ReluGradV2(Primitive):
         raise NotImplementedError
 
 
-class EluGrad(PrimitiveWithInfer):
+class EluGrad(Primitive):
     """Performs grad of Elu operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize EluGrad"""
-
-    def infer_shape(self, y_grad_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_grad_dtype, x_dtype):
-        args = {'y_grad': y_grad_dtype, 'x': x_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['y_backprop', 'x'], outputs=['output'])
 
 
 class GatherDGrad(PrimitiveWithInfer):
