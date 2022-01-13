@@ -121,6 +121,7 @@ std::unique_ptr<Net> Import::ImportMs(const schema::MetaGraph *metaGraph) {
     EXPR *e = input->create("input" + std::to_string(i));
     outputs[tensor_id] = e;
     net->PushInput(e);
+    net->PushOp(input);
   }
   for (size_t i = 0; i < metaGraph->nodes()->size(); i++) {
     auto Cnode = metaGraph->nodes()->Get(i);
