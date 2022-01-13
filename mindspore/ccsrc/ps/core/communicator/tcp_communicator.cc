@@ -29,11 +29,10 @@ bool TcpCommunicator::Start() {
 
   // Set message callback. For example, message of push/pull, etc.
   tcp_msg_callback_ = std::bind(
-    [&](std::shared_ptr<core::TcpConnection> conn, std::shared_ptr<core::MessageMeta> meta, DataPtr data,
+    [&](std::shared_ptr<core::TcpConnection> conn, std::shared_ptr<core::MessageMeta> meta, const DataPtr &data,
         size_t size) -> void {
       MS_ERROR_IF_NULL_WO_RET_VAL(conn);
       MS_ERROR_IF_NULL_WO_RET_VAL(meta);
-      MS_ERROR_IF_NULL_WO_RET_VAL(data);
       TcpUserCommand user_command = static_cast<TcpUserCommand>(meta->user_cmd());
       const std::string &msg_type = kUserCommandToMsgType.at(user_command);
       if (msg_type == "" || !msg_callbacks_[msg_type]) {

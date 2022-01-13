@@ -235,15 +235,7 @@ void PsCacheManager::AllocMemForHashTable() {
     device_address.addr = addr;
 
     auto &host_address = item.second.host_address;
-#ifdef __APPLE__
-    host_address =
-      std::shared_ptr<float>(new float[host_vocab_cache_size_ * embedding_size], std::default_delete<float[]>());
-#else
-    std::unique_ptr<float[]> host_hash_table_addr = std::make_unique<float[]>(host_vocab_cache_size_ * embedding_size);
-    MS_EXCEPTION_IF_NULL(host_hash_table_addr);
-    host_address = std::move(host_hash_table_addr);
-#endif
-    MS_EXCEPTION_IF_NULL(host_address);
+    host_address = std::vector<float>(host_vocab_cache_size_ * embedding_size);
 
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
   }
@@ -416,8 +408,8 @@ bool PsCacheManager::ProcessData() {
     auto key = Worker::GetInstance().GetParamKey(item.first);
     auto hash_info = item.second;
     RETURN_IF_FALSE_WITH_LOG(HashSwapHostToServer(key, hash_info), "HashSwapHostToServer failed.");
-    RETURN_IF_FALSE_WITH_LOG(HashSwapDeviceToHost(hash_info), "HashSwapDeviceToHost failed.");
-    RETURN_IF_FALSE_WITH_LOG(HashSwapServerToHost(key, hash_info), "HashSwapServerToHost failed.");
+    RETURN_IF_FALSE_WITH_LOG(HashSwapDeviceToHost(&hash_info), "HashSwapDeviceToHost failed.");
+    RETURN_IF_FALSE_WITH_LOG(HashSwapServerToHost(key, &hash_info), "HashSwapServerToHost failed.");
     RETURN_IF_FALSE_WITH_LOG(HashSwapHostToDevice(hash_info), "HashSwapHostToDevice failed.");
   }
   size_t dest_len = data_size;
@@ -823,8 +815,7 @@ bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
   MS_ERROR_IF_NULL_W_RET_VAL(hash_info.device_address.addr, false);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
-  MS_ERROR_IF_NULL_W_RET_VAL(hash_info.host_address, false);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address.data();
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE(LookUpHostHashTable(embedding_size, swap_indices_size, host_hash_table_addr,
                                       host_cache_host_to_device_index, swap_out_data.get()));
@@ -841,7 +832,7 @@ bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
   return true;
 }
 
-bool PsCacheManager::HashSwapDeviceToHost(const HashTableInfo &hash_info) {
+bool PsCacheManager::HashSwapDeviceToHost(HashTableInfo *hash_info) {
   MS_ERROR_IF_NULL(embedding_device_cache_);
   MS_ERROR_IF_NULL(embedding_device_cache_->cache_);
   MS_ERROR_IF_NULL(embedding_host_cache_);
@@ -851,10 +842,10 @@ bool PsCacheManager::HashSwapDeviceToHost(const HashTableInfo &hash_info) {
   if (swap_indices_size == 0) {
     return true;
   }
-  auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
-  auto cache_vocab_size = hash_info.cache_vocab_size;
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
-  auto embedding_size = hash_info.embedding_size;
+  auto hash_table_addr = reinterpret_cast<float *>(hash_info->device_address.addr);
+  auto cache_vocab_size = hash_info->cache_vocab_size;
+  auto host_hash_table_addr = hash_info->host_address.data();
+  auto embedding_size = hash_info->embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(embedding_device_cache_->hash_swap_index_addr_,
                                                                        device_cache_device_to_host_index,
@@ -885,7 +876,7 @@ bool PsCacheManager::HashSwapHostToServer(size_t key, const HashTableInfo &hash_
   std::vector<float> swap_out_data;
   auto embedding_size = hash_info.embedding_size;
   swap_out_data.resize(swap_indices_size * embedding_size);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address.data();
   RETURN_IF_FALSE(LookUpHostHashTable(embedding_size, swap_indices_size, host_hash_table_addr, host_to_server_index,
                                       swap_out_data.data()));
 
@@ -901,7 +892,7 @@ bool PsCacheManager::HashSwapHostToServer(size_t key, const HashTableInfo &hash_
   return true;
 }
 
-bool PsCacheManager::HashSwapServerToHost(size_t key, const HashTableInfo &hash_info) {
+bool PsCacheManager::HashSwapServerToHost(size_t key, HashTableInfo *hash_info) {
   MS_ERROR_IF_NULL(embedding_host_cache_);
   auto swap_indices_size = statistics_info_.server_to_host_size_;
   auto server_to_host_ids = embedding_host_cache_->server_to_host_ids.get();
@@ -911,9 +902,9 @@ bool PsCacheManager::HashSwapServerToHost(size_t key, const HashTableInfo &hash_
   if (swap_indices_size == 0) {
     return true;
   }
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info->host_address.data();
   MS_ERROR_IF_NULL_W_RET_VAL(host_hash_table_addr, false);
-  auto embedding_size = hash_info.embedding_size;
+  auto embedding_size = hash_info->embedding_size;
   std::vector<float> lookup_result(swap_indices_size * embedding_size, 0);
   std::vector<int> lookup_ids(swap_indices_size, 0);
   size_t copy_len = swap_indices_size * sizeof(int);
@@ -979,7 +970,7 @@ bool PsCacheManager::SyncHostEmbeddingTable() {
     std::vector<float> swap_out_data;
     auto embedding_size = hash_info.embedding_size;
     swap_out_data.resize(swap_indices_lens * embedding_size);
-    auto host_hash_table_addr = hash_info.host_address.get();
+    auto host_hash_table_addr = hash_info.host_address.data();
     MS_ERROR_IF_NULL(host_hash_table_addr);
     RETURN_IF_FALSE(LookUpHostHashTable(embedding_size, swap_indices_lens, host_hash_table_addr,
                                         host_to_server_indices_ptr.get(), swap_out_data.data()));
@@ -1066,7 +1057,7 @@ void PsCacheManager::DumpHashTables(bool dump_device_tables) const {
                  << ", embedding size:" << embedding_size << ", device cache size:" << cache_vocab_size
                  << ", host cache size:" << host_cache_vocab_size
                  << ", device cache address:" << reinterpret_cast<void *>(item.second.device_address.addr)
-                 << ", host cache address:" << reinterpret_cast<void *>(item.second.host_address.get());
+                 << ", host cache address:" << reinterpret_cast<const void *>(item.second.host_address.data());
     if (dump_device_tables) {
       std::unique_ptr<float[]> output = std::make_unique<float[]>(item.second.device_address.size / sizeof(float));
       embedding_device_cache_->cache_->CopyDeviceMemToHost(output.get(), item.second.device_address.addr,

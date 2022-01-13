@@ -922,7 +922,7 @@ void ParameterServer::ServerHandler::operator()(const std::shared_ptr<core::TcpC
 void ParameterServer::ServerHandler::HandlePushReq(const DataPtr &data, size_t size, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   Keys keys = {input.keys().begin(), input.keys().end()};
   Values values = {input.values().begin(), input.values().end()};
   Lengths lens = {input.len().begin(), input.len().end()};
@@ -933,7 +933,7 @@ void ParameterServer::ServerHandler::HandlePushReq(const DataPtr &data, size_t s
 void ParameterServer::ServerHandler::HandlePullReq(const DataPtr &data, size_t size, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   KVMessage res_data;
   *res_data.mutable_keys() = input.keys();
   Key key = input.keys()[0];
@@ -954,7 +954,7 @@ void ParameterServer::ServerHandler::HandleInitWeights(const DataPtr &data, size
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   int key_num = input.keys_size();
   const float *data_ptr = input.values().data();
   size_t pos = 0;
@@ -980,7 +980,7 @@ void ParameterServer::ServerHandler::HandleInitWeightToOptimId(const DataPtr &da
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   int key_num = input.keys_size();
   for (int i = 0; i < key_num; i++) {
     Key key = input.keys()[i];
@@ -998,7 +998,7 @@ void ParameterServer::ServerHandler::HandleInitInputsShape(const DataPtr &data, 
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = input.keys()[0];
   if (init_optim_info_[key]) {
     return;
@@ -1014,7 +1014,7 @@ void ParameterServer::ServerHandler::HandleInitInputsShape(const DataPtr &data, 
 void ParameterServer::ServerHandler::HandleInitEmbeddings(const DataPtr &data, size_t size, const VectorPtr &) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
   EmbeddingTableMeta embedding_table_meta;
-  CHECK_RETURN_TYPE(embedding_table_meta.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(embedding_table_meta.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = embedding_table_meta.key();
   MS_LOG(INFO) << "Initializing embedding table for key:" << key;
   std::shared_ptr<std::vector<std::shared_ptr<std::vector<size_t>>>> shapes =
@@ -1051,7 +1051,7 @@ void ParameterServer::ServerHandler::HandleInitEmbeddings(const DataPtr &data, s
 void ParameterServer::ServerHandler::HandleCheckReadyForPush(const DataPtr &data, size_t size, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = input.keys()[0];
   bool ready = ps_->ReadyForPush(key);
   MS_LOG(INFO) << "The ready is:" << ready;
@@ -1070,7 +1070,7 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPush(const DataPtr &data
 void ParameterServer::ServerHandler::HandleCheckReadyForPull(const DataPtr &data, size_t size, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = input.keys()[0];
   bool ready = ps_->ReadyForPull(key);
   KVMessage res_data;
@@ -1088,7 +1088,7 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPull(const DataPtr &data
 void ParameterServer::ServerHandler::HandleEmbeddingLookup(const DataPtr &data, size_t size, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   EmbeddingTableLookup input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = input.key();
 
   KVMessage res_data;
@@ -1110,7 +1110,7 @@ void ParameterServer::ServerHandler::HandleUpdateEmbeddings(const DataPtr &data,
   std::unique_lock<std::mutex> lock(ps_->mutex());
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data.data(), SizeToInt(size)));
   const Key &key = input.keys()[0];
   const LookupIds &lookup_ids = {input.keys().begin() + 1, input.keys().end()};
   const Values &update_vals = {input.values().begin(), input.values().end()};

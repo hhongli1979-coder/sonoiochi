@@ -76,7 +76,6 @@ void AbstractNode::ProcessRegisterResp(const std::shared_ptr<MessageMeta> &meta,
 
 bool AbstractNode::Broadcast(const NodeRole &node_role, const DataPtr &message, size_t size, int command,
                              const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(message);
   if (node_role != NodeRole::SERVER) {
     MS_LOG(EXCEPTION) << "Currently only supports broadcast to server nodes";
   }
@@ -102,7 +101,7 @@ bool AbstractNode::Broadcast(const NodeRole &node_role, const DataPtr &message, 
     message_meta->set_user_cmd(command);
 
     auto client = GetOrCreateTcpClient((*it).first.second);
-    if (!client->SendMessage(message_meta, Protos::RAW, message.get(), size)) {
+    if (!client->SendMessage(message_meta, Protos::RAW, message.data(), size)) {
       MS_LOG(WARNING) << "Client send message failed.";
     }
   }
@@ -202,7 +201,6 @@ void AbstractNode::RegisterCustomEventCallback(const uint32_t &event, const Even
 
 bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
                         int command, const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(data);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
     MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
                       << ", the server num:" << server_num_ << ", the rank id:" << rank_id;
@@ -216,7 +214,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, cons
   message_meta->set_user_cmd(command);
 
   auto client = GetOrCreateTcpClient(rank_id);
-  return SendMessageSync(client, message_meta, Protos::RAW, data.get(), len, timeout);
+  return SendMessageSync(client, message_meta, Protos::RAW, data.data(), len, timeout);
 }
 
 bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids,
@@ -245,7 +243,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
     auto len = lens.at(it);
     auto client = GetOrCreateTcpClient(rank_ids.at(it));
     MS_EXCEPTION_IF_NULL(client);
-    if (!client->SendMessage(message_meta, Protos::RAW, send.get(), len)) {
+    if (!client->SendMessage(message_meta, Protos::RAW, send.data(), len)) {
       MS_LOG(WARNING) << "Client send message failed.";
     }
   }
@@ -256,7 +254,6 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
 
 bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len,
                         int command, VectorPtr *output, const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(message);
   MS_EXCEPTION_IF_NULL(output);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
     MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
@@ -282,7 +279,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, cons
 
   auto client = GetOrCreateTcpClient(rank_id);
   MS_EXCEPTION_IF_NULL(client);
-  if (!client->SendMessage(message_meta, Protos::RAW, message.get(), len)) {
+  if (!client->SendMessage(message_meta, Protos::RAW, message.data(), len)) {
     MS_LOG(WARNING) << "Client send message failed.";
   }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -331,7 +328,7 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
 
     auto client = GetOrCreateTcpClient(rank_ids.at(it));
     MS_EXCEPTION_IF_NULL(client);
-    if (!client->SendMessage(message_meta, Protos::RAW, send.get(), len)) {
+    if (!client->SendMessage(message_meta, Protos::RAW, send.data(), len)) {
       MS_LOG(WARNING) << "Client send message failed.";
     }
   }
@@ -1059,19 +1056,15 @@ void AbstractNode::ProcessSendData(const std::shared_ptr<TcpConnection> &conn, c
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
-#ifdef __APPLE__
-  std::shared_ptr<unsigned char> res(new unsigned char[size], std::default_delete<unsigned char[]>());
-#else
   if (size < 0) {
     MS_LOG(ERROR) << "size < 0";
     return;
   }
-  std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
-#endif
+  std::vector<unsigned char> res(size);
   if (size > 0) {
     size_t dest_size = size;
     size_t src_size = size;
-    auto ret = memcpy_s(res.get(), dest_size, data, src_size);
+    auto ret = memcpy_s(res.data(), dest_size, data, src_size);
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
     }

@@ -85,15 +85,10 @@ class TcpCommunicator : public CommunicatorBase {
   bool SendPbRequest(const T &pb_msg, const uint32_t &rank_id, TcpUserCommand command,
                      std::shared_ptr<std::vector<unsigned char>> *output = nullptr) {
     const std::string &msg_str = pb_msg.SerializeAsString();
-#ifdef __APPLE__
-    std::shared_ptr<unsigned char> msg(new unsigned char[msg_str.size()], std::default_delete<unsigned char[]>());
-#else
-    std::shared_ptr<unsigned char[]> msg(new unsigned char[msg_str.size()]);
-#endif
-    MS_ERROR_IF_NULL_W_RET_VAL(msg, false);
+    std::vector<unsigned char> msg(msg_str.size());
     size_t dest_size = msg_str.size();
     size_t src_size = msg_str.size();
-    auto ret = memcpy_s(msg.get(), dest_size, msg_str.c_str(), src_size);
+    auto ret = memcpy_s(msg.data(), dest_size, msg_str.c_str(), src_size);
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s error, error no " << ret;
     }
