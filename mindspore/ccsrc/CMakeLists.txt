@@ -19,11 +19,13 @@ if(ENABLE_D)
 endif()
 
 # add openmp
-find_package(OpenMP)
-if(OPENMP_FOUND)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
-else()
-    message(FATAL_ERROR "OpenMP not found")
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    find_package(OpenMP)
+    if(OPENMP_FOUND)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
+    else()
+        message(FATAL_ERROR "OpenMP not found")
+    endif()
 endif()
 
 if(ENABLE_CPU)
