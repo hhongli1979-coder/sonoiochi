@@ -139,11 +139,12 @@ int ScatterNDRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int ScatterNDCPUKernel::Run() {
-  auto ret = ParallelLaunch(ms_context_, ScatterNDRun, this, op_parameter_->thread_num_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ScatterNDRun failed, ret: " << ret;
-  }
-  return ret;
+  // auto ret = ParallelLaunch(ms_context_, ScatterNDRun, this, op_parameter_->thread_num_);
+  // if (ret != RET_OK) {
+  //   MS_LOG(ERROR) << "ScatterNDRun failed, ret: " << ret;
+  // }
+  // return ret;
+  return RET_ERROR;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ScatterNd, LiteKernelCreator<ScatterNDCPUKernel>)
