@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-version=1.5.0
+version=1.6.0
 device_id=MUN0218A15000949
 models_path=${base}/trc/system_test/models_train
 work_dir=/data/local/yoni
