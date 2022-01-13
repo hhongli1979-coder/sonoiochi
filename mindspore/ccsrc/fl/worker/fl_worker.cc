@@ -45,7 +45,7 @@ void FLWorker::Run() {
                << ", Worker training step per iteration:" << worker_step_num_per_iteration_;
 
   worker_node_ = std::make_shared<ps::core::WorkerNode>();
-  MS_EXCEPTION_IF_NULL(worker_node_);
+  MS_WARNING_IF_NULL_WO_RET_VAL(worker_node_);
 
   worker_node_->RegisterEventCallback(ps::core::ClusterEvent::SCHEDULER_TIMEOUT, [this]() {
     Finalize();
@@ -71,7 +71,7 @@ void FLWorker::Run() {
 
   InitializeFollowerScaler();
   if (!worker_node_->Start()) {
-    MS_LOG(EXCEPTION) << "Starting worker node failed.";
+    MS_LOG(WARNING) << "Starting worker node failed.";
     return;
   }
   rank_id_ = worker_node_->rank_id();
@@ -98,7 +98,7 @@ void FLWorker::Finalize() {
 
 bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size, ps::core::TcpUserCommand command,
                             std::shared_ptr<std::vector<unsigned char>> *output) {
-  MS_EXCEPTION_IF_NULL(data);
+  MS_WARNING_IF_NULL_W_RET_VAL(data, false);
   // If the worker is in safemode, do not communicate with server.
   while (safemode_.load()) {
     std::this_thread::yield();
@@ -109,16 +109,16 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
 #else
   std::shared_ptr<unsigned char[]> message;
   std::unique_ptr<unsigned char[]> message_addr = std::make_unique<unsigned char[]>(size);
-  MS_EXCEPTION_IF_NULL(message_addr);
+  MS_WARNING_IF_NULL_W_RET_VAL(message_addr, false);
   message = std::move(message_addr);
 #endif
-  MS_EXCEPTION_IF_NULL(message);
+  MS_WARNING_IF_NULL_W_RET_VAL(message, false);
 
   uint64_t src_size = size;
   uint64_t dst_size = size;
   int ret = memcpy_s(message.get(), dst_size, data, src_size);
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
+    MS_LOG(WARNING) << "memcpy_s error, errorno(" << ret << ")";
     return false;
   }
 
@@ -203,9 +203,9 @@ std::string FLWorker::fl_name() const { return ps::kServerModeFL; }
 std::string FLWorker::fl_id() const { return std::to_string(rank_id_); }
 
 void FLWorker::InitializeFollowerScaler() {
-  MS_EXCEPTION_IF_NULL(worker_node_);
+  MS_WARNING_IF_NULL_WO_RET_VAL(worker_node_);
   if (!worker_node_->InitFollowerScaler()) {
-    MS_LOG(EXCEPTION) << "Initializing follower elastic scaler failed.";
+    MS_LOG(WARNING) << "Initializing follower elastic scaler failed.";
     return;
   }
 

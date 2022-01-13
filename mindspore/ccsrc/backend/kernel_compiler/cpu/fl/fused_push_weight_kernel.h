@@ -40,17 +40,19 @@ class FusedPushWeightKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(DEBUG) << "Launch FusedPushWeightKernel.";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number is " << inputs.size() << ", but FusedPushWeightKernel needs "
-                        << weight_full_names_.size() << " weights as inputs.";
+      MS_LOG(WARNING) << "Input number is " << inputs.size() << ", but FusedPushWeightKernel needs "
+                      << weight_full_names_.size() << " weights as inputs.";
+      return false;
     }
 
     std::shared_ptr<fl::FBBuilder> fbb = std::make_shared<fl::FBBuilder>();
-    MS_EXCEPTION_IF_NULL(fbb);
+    MS_WARNING_IF_NULL_W_RET_VAL(fbb, false);
 
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iterationb should not be 0";
+      MS_LOG(WARNING) << "step number per iterationb should not be 0";
+      return false;
     }
     MS_LOG(INFO) << "Try to push weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;
@@ -63,7 +65,8 @@ class FusedPushWeightKernel : public CPUKernel {
     fl_iteration_++;
     MS_LOG(INFO) << "Launching pushing weight for federated learning iteration " << fl_iteration_;
     if (!BuildPushWeightReq(fbb, inputs)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
+      return false;
     }
 
     // The server number may change after scaling in/out.
@@ -84,10 +87,10 @@ class FusedPushWeightKernel : public CPUKernel {
           std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPushWeights));
           continue;
         }
-        MS_EXCEPTION_IF_NULL(push_weight_rsp_msg);
+        MS_WARNING_IF_NULL_W_RET_VAL(push_weight_rsp_msg, false);
 
         push_weight_rsp = flatbuffers::GetRoot<schema::ResponsePushWeight>(push_weight_rsp_msg->data());
-        MS_EXCEPTION_IF_NULL(push_weight_rsp);
+        MS_WARNING_IF_NULL_W_RET_VAL(push_weight_rsp, false);
         retcode = push_weight_rsp->retcode();
         if (retcode == schema::ResponseCode_SucNotReady) {
           std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPushWeights));
@@ -95,7 +98,8 @@ class FusedPushWeightKernel : public CPUKernel {
           MS_LOG(DEBUG) << "Server is not ready for pushing weight yet. Reason: " << push_weight_rsp->reason()->str()
                         << ". Retry later.";
           if (!BuildPushWeightReq(fbb, inputs)) {
-            MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+            MS_LOG(WARNING) << "Building request for FusedPushWeight failed.";
+            return false;
           }
           continue;
         } else if (retcode != schema::ResponseCode_SUCCEED) {
