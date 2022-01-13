@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -296,7 +296,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   AnfNodePtr resolved_node = nullptr;
   bool success = ResolveObjectToNode(node->func_graph(), obj, &resolved_node);
   if (!success) {
-    MS_LOG(EXCEPTION) << "Parse Resolve covert failed NodeInfo.";
+    MS_LOG(EXCEPTION) << "Parse Resolve covert failed.";
   }
   if (IsValueNode<FuncGraph>(resolved_node)) {
     auto new_fg = GetValueNode<FuncGraphPtr>(resolved_node);
@@ -390,6 +390,19 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  return resolved_node;
+}
+
+// Resolve interpreted object GetAttr operation.
+AnfNodePtr ResolveInterpretObjectWithAttr(const FuncGraphPtr &func_graph, const py::object &obj,
+                                          const AnfNodePtr &attr) {
+  std::string attr_as_string = GetValueNode<StringImmPtr>(attr)->value();
+  auto obj_attr = parse::data_converter::GetObjAttr(obj, attr_as_string);
+  AnfNodePtr resolved_node = nullptr;
+  bool success = ResolveObjectToNode(func_graph, obj_attr, &resolved_node);
+  if (!success) {
+    MS_LOG(EXCEPTION) << "Resolve object [" << py::str(obj_attr) << "] to node failed.";
+  }
   return resolved_node;
 }
 
