@@ -2288,6 +2288,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
           tensor_ptr->data_sync();
         }
         auto real_abs = real_input->abstract();
+        // cppcheck-suppress unreadVariable
         auto lock = AnfUtils::GetAbstractLock(real_input.get());
         if (real_abs->isa<abstract::AbstractTensor>()) {
           real_abs->set_value(tensor_ptr);
@@ -2309,6 +2310,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
 void AnfRuntimeAlgorithm::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
                                      const AnfNodePtr &real_input, size_t index) {
   if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
+    // cppcheck-suppress unreadVariable
     auto lock = AnfUtils::GetAbstractLock(real_input.get());
     auto base_shape = real_input->Shape();
     if (!base_shape->isa<abstract::TupleShape>()) {
@@ -2321,9 +2323,11 @@ void AnfRuntimeAlgorithm::AddArgList(AbstractBasePtrList *args_spec_list, const 
     auto abs_i = abs->elements()[tuple_get_item_indexk];
     (void)args_spec_list->emplace_back(abs_i);
   } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
+    // cppcheck-suppress unreadVariable
     auto lock = AnfUtils::GetAbstractLock(cnode_input.get());
     (void)args_spec_list->emplace_back(cnode_input->abstract()->Clone());
   } else {
+    // cppcheck-suppress unreadVariable
     auto lock = AnfUtils::GetAbstractLock(real_input.get());
     (void)args_spec_list->emplace_back(real_input->abstract()->Clone());
   }

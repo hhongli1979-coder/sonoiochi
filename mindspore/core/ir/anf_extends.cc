@@ -30,10 +30,12 @@ namespace mindspore {
 // namespace to support intermediate representation definition
 // Methods of AnfNode
 TypePtr AnfNode::Type() const {
+  // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);
   return (abstract_ == nullptr) ? nullptr : abstract_->BuildType();
 }
 BaseShapePtr AnfNode::Shape() const {
+  // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);
   return (abstract_ == nullptr) ? nullptr : abstract_->BuildShape();
 }

@@ -76,6 +76,7 @@ void KernelMod::InferShape() {
       out_tensor->data_sync();
 
       auto real_abs = real_input->abstract();
+      // cppcheck-suppress unreadVariable
       auto lock = AnfUtils::GetAbstractLock(real_input.get());
       if (real_abs->isa<abstract::AbstractTensor>()) {
         real_abs->set_value(out_tensor);
@@ -111,6 +112,7 @@ bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
 
   auto abstract = cnode->abstract();
   MS_EXCEPTION_IF_NULL(abstract);
+  // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(cnode.get());
   abstract->set_shape(shape);
   return true;

@@ -111,7 +111,6 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel_);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-
     if (launch_info_.workspaces_.size() != workspace_sizes.size()) {
       launch_info_.workspaces_.clear();
       for (size_t i = 0; i < workspace_sizes.size(); ++i) {

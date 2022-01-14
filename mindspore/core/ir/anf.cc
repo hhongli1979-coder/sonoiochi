@@ -32,11 +32,13 @@
 
 namespace mindspore {
 const AbstractBasePtr &AnfNode::abstract() const {
+  // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);
   return abstract_;
 }
 
 void AnfNode::set_abstract(const AbstractBasePtr &abs) {
+  // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);
   abstract_ = abs;
 }
