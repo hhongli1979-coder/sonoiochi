@@ -31,6 +31,7 @@ class TestUtil:
         self.unique = 5
         self.use_csv = False
         self.perf_materialize = False
+        self.ray_init = False
 
     ## This is main function the user should call to test their function
     def compare(self, function, create_fn=None, prep_fn=None):
@@ -45,6 +46,9 @@ class TestUtil:
         self.use_csv = True
         self.init_csv_cache()
 
+    def unset_use_csv(self):
+        self.use_csv = False
+
     def set_size(self, rows=None, cols=None, unique=None):
         if rows != None:
             self.rows = rows
@@ -54,9 +58,6 @@ class TestUtil:
             self.unique = unique
         print("setting rows ", self.rows, " columns ", self.columns, " unique ", self.unique)
         self.init_csv_cache()
-
-    def set_groupby_mode(self):
-        self.default_compare_fn = self.run_all_compare_time_groupby
 
     def set_filename(self, filename):
         self.filename = filename
@@ -264,9 +265,13 @@ class TestUtil:
         if create_fn == None:
             create_fn = self.default_create_fn
         ray_engine = "python"
-        #ray_engine = "ray"
+        ray_engine = "ray"
         os.environ["MODIN_ENGINE"] = ray_engine
         import modin.pandas as modin_pd
+        if ray_engine == "ray" and self.ray_init == False:
+            import ray
+            ray.init()
+            self.ray_init = True
         modules = [
                       (pd, "original_pandas", "", ""),
                       (ms_pd, "mindspore.pandas","multithread", (16,16) ),
@@ -353,7 +358,8 @@ class TestUtil:
                     if function.__name__ == 'groupby_resample':
                         assert(df_orig.equals(df))
                     elif isinstance(df_orig, pd.Series):
-                        assert(df_orig.equals(df.backend_frame))
+                        assert(np.all(np.equal(df_orig.to_numpy(), df.to_numpy())))
+                        ##assert(df_orig.equals(df.backend_frame))
                     else:
                         assert df_orig.equals(df.to_pandas())
                 else:

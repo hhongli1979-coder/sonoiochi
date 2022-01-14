@@ -28,6 +28,7 @@ class QueryCompiler:
     @classmethod
     def read_csv(cls, filepath, **kwargs):
         frame = BaseIO.read_csv(filepath, **kwargs)
+        frame.set_index(None)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -500,3 +501,11 @@ def get_groupby_reduce_functions(groupby_method_name, by_names):
     }
     output= groupby_reduce_functions[groupby_method_name]
     return output
+
+def reset_index(cls, input_dataframe, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
+    ##only support drop = True for now
+    if inplace == True:
+        return input_dataframe.set_index(None)
+    else:
+        return mpd.DataFrame(backend_frame=input_dataframe.set_index(None))
+

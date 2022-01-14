@@ -76,28 +76,20 @@ def read_csv(filepath, **kwargs):
         kwargs.get('float_precision', None) == None and \
         kwargs.get('storage_options', None) == None:\
 
-        df = fast_read_csv(filepath, header=kwargs.get('header', "infer"))
-    else:
-        df = pandas.read_csv(filepath, **kwargs)
+        try:
+            output_frame = fast_read_csv(filepath, header=kwargs.get('header', "infer"))
+            return output_frame
+        except Exception as e:
+             print("Warning, issue with parallel read csv, defaulting back to pandas read_csv", e)
 
+    df = pandas.read_csv(filepath, **kwargs)
     partition = Partition.put(df, (0,0), num_rows=len(df), num_cols=len(df.columns))
     output_frame = EagerFrame(np.array([[partition]])) #single partition
 
     #TODO: add code to figureout repartition shape
     output_frame = output_frame.repartition(mpd.config.partition_shape)
-    return output_frame
-
-
-def read_csv_chunk(filepath):
-    csv_iter = pandas.read_csv(filepath, chunksize=1000000, memory_map=True)
-    partition_list = []
-    for i, pandas_df in enumerate(csv_iter):
-        partition_list.append(Partition.put(pandas_df, (i,0)))
-    print('>>> num chunk', len(partition_list))
-    output_frame = EagerFrame(np.array(partition_list).reshape((len(partition_list), 1)))
 
     return output_frame
-
 
 def _partition_numpy(input_array, index, columns, output_shape):
 
@@ -183,15 +175,31 @@ def create_backend_frame(data, index, columns, is_series=False):
             return from_pandas(pandas_df)
 
 
-def run_fast_get_split_points_cpp(file_path):
-    '''
-    Calls cpp file and gets split_values from its output
-    '''
-    import mindspore._c_dataengine as cde
-    num_threads = mpd.config.partition_shape[0]
-    split_str = cde.PandasUtil.read_csv_offset(file_path, num_threads)
-    return split_str
+def read_csv_mapfn(df_meta):
 
+    df_meta = df_meta.iloc[0]
+    f = open(df_meta.filepath, 'rb')
+    f.seek(df_meta.start, 0)
+    chunk = f.read(df_meta.end - df_meta.start)
+    chunk_b = BytesIO(chunk)
+    f.close()
+
+    df = None
+    try:
+        df = pandas.read_csv(chunk_b, header=df_meta["header"])
+        df_num_cols = len(df.columns)
+        if len(df.columns) == len(df_meta["column_names"]):
+            df.columns = df_meta["column_names"]
+        else:
+            df.columns = df_meta["column_names"][0:df_num_cols]
+            df.reindex(df_meta["column_names"], axis="columns")
+        if not df.dtypes.equals(df_meta["column_types"]):
+            # Return None and we will check in caller if there are invalid partitions
+            return None
+    except Exception as e:
+        print(f"in fast_read_csv, read_csv gave exception {e}", flush=True)
+
+    return df
 
 def find_next_newline(offset,f):
     f.seek(offset)
@@ -226,43 +234,6 @@ def fast_make_splits(file_path):
 
     return split_points
 
-
-def fast_read_chunk_thread(f, dfs, num_thread, split_points, header):
-    '''
-    Go to proper location in the file using seek() and read exact chunk. And then call pandas.read_csv() on the chunk.
-    '''
-    f.seek(split_points[num_thread], 0)
-    chunk = f.read(split_points[num_thread+1] - split_points[num_thread])
-    chunk_b = BytesIO(chunk)
-    f.close()
-
-    if num_thread != 0:
-        header = None
-    try:
-        dfs[num_thread] = pandas.read_csv(chunk_b, header=header)
-    except Exception as e:
-        print(f"in fast_read_csv, read_csv gave exception {e}")
-
-
-def fast_read_file_threads(file_name, split_points, header):
-    '''
-    read using multi-threading
-    '''
-    num_threads = len(split_points)-1
-    dfs = [None for _ in range(num_threads)]
-    threads = [None for _ in range(num_threads)]
-
-    for i in range(num_threads):
-        f = open(file_name, 'rb')
-        threads[i] = Thread(target=fast_read_chunk_thread, name=("thread"+str(i)), args=(f, dfs, i, split_points, header))
-        threads[i].start()
-
-    for i in range(num_threads):
-        threads[i].join()
-
-    return dfs
-
-
 def fast_read_csv(file_path, header):
     '''
     optimized version of read_csv()
@@ -272,29 +243,34 @@ def fast_read_csv(file_path, header):
 
     split_points = fast_make_splits(file_path)
 
-    dfs = fast_read_file_threads(file_path, split_points, header)
+    # read first 3 rows to get column types and header info
+    min_number_rows = 3
+    df_head = pandas.read_csv(file_path, header=header, nrows=min_number_rows)
+    cols = df_head.columns
+    dtypes = df_head.dtypes
 
-    type_mismatch = False
+    df_meta = pandas.DataFrame(None, columns=["start", "end", "column_names", "column_types", "filepath", "header"])
+    for i in range(len(split_points)-1):
+        local_header = None if (i > 0) else header
+        df_meta.loc[i] = [split_points[i], split_points[i+1], cols, dtypes, file_path, local_header]
 
-    for i in range(1, len(dfs)):
-        num_cols = len(dfs[0].columns)
-        if dfs[i] is not None:
-            df_num_cols = len(dfs[i].columns)
-            ## deal with case where some df chunk has some missing columns in input
-            if df_num_cols == num_cols:
-                dfs[i].columns = dfs[0].columns
-            else:
-                dfs[i].columns = dfs[0].columns[0:df_num_cols]
-                dfs[i].reindex(dfs[0].columns, axis="columns")
-            if not dfs[i].dtypes.equals(dfs[0].dtypes):
-                type_mismatch = True
-                difference = dfs[i].dtypes.compare(dfs[0].dtypes)
+    meta_partition = Partition.put(df_meta, (0,0), num_rows=len(df_meta), num_cols=len(df_meta.columns))
+    meta_frame = EagerFrame(np.array([[meta_partition]])) #single partition
+    meta_frame = meta_frame.repartition((len(df_meta),1))
 
-    if type_mismatch == True:
-        print("WARNING: Different chunks of file ", file_path, " have different column types, defaulting to pandas read_csv")
-        #print(difference)
-        eager_df = pandas.read_csv(file_path, header=header)
-    else:
-        eager_df = pandas.concat(dfs, ignore_index=True)
+    frame = meta_frame.map(read_csv_mapfn)
 
-    return eager_df
+    # If chunking caused issues with column datatypes revert to pandas
+    # This can be commented out for performance testing, need to find a better way
+    valid = True
+    for row_part in frame.partitions:
+        if row_part[0].valid == False:
+            valid = False
+    if valid == False:
+        print("Warning, parallel read_csv hit some issues so defaulting to serial pandas read_csv")
+        orig_df = pandas.read_csv(file_path, header=header)
+        partition = Partition.put(orig_df, (0,0), num_rows=len(orig_df), num_cols=len(orig_df.columns))
+        frame = EagerFrame(np.array([[partition]])) #single partition
+        frame = frame.repartition((len(df_meta),1))
+
+    return frame

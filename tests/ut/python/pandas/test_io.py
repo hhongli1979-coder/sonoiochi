@@ -24,16 +24,16 @@ import io
 from util import TESTUTIL, TestUtil
 
 ## Always use csv mode for testcases
-TESTUTIL.set_use_csv()
 
 def test_read_csv_basic():
     ##Run all the build-in create modules
     def create_module(module):
         return module
+    TESTUTIL.set_use_csv()
     TESTUTIL.compare(TESTUTIL.create_single_column_df, create_fn = create_module)
     TESTUTIL.compare(TESTUTIL.create_df_range, create_fn = create_module)
     TESTUTIL.compare(TESTUTIL.create_df_range_float, create_fn = create_module)
-
+    TESTUTIL.unset_use_csv()
 
 def test_read_csv_edgecases():
     def create_module(module):
@@ -69,44 +69,46 @@ def test_read_csv_edgecases():
 
 
 def test_to_csv_compression():
-    def create_module(module):
-        return module
+    def create_module_df(module):
+        df = TESTUTIL.create_df_range_float(module)
+        return (module, df)
 
-    def to_csv_no_compression(module):
-        df = module.read_csv('test_semi.csv')
-        df.to_csv('csv/to_csv.csv')
-        df = module.read_csv('csv/to_csv.csv')
+    def to_csv_no_compression(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.csv')
+        df = module.read_csv('to_csv.csv')
         return df
 
-    def to_csv_gzip(module):
-        df = module.read_csv('test_semi.csv')
-        df.to_csv('csv/to_csv.gz', compression='gzip')
-        df = module.read_csv('csv/to_csv.gz')
+    def to_csv_gzip(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.gz', compression='gzip')
+        df = module.read_csv('to_csv.gz')
         return df
 
-    def to_csv_bz2(module):
-        df = module.read_csv('test_semi.csv')
-        df.to_csv('csv/to_csv.bz2', compression='bz2')
-        df = module.read_csv('csv/to_csv.bz2')
+    def to_csv_bz2(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.bz2', compression='bz2')
+        df = module.read_csv('to_csv.bz2')
         return df
 
-    def to_csv_xz(module):
-        df = module.read_csv('test_semi.csv')
-        df.to_csv('csv/to_csv.xz', compression='xz')
-        df = module.read_csv('csv/to_csv.xz')
+    def to_csv_xz(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.xz', compression='xz')
+        df = module.read_csv('to_csv.xz')
         return df
 
-    def to_csv_zip(module):
-        df = module.read_csv('test_semi.csv')
-        df.to_csv('csv/to_csv.zip', compression='zip')
-        df = module.read_csv('csv/to_csv.zip')
+    def to_csv_zip(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.zip', compression='zip')
+        df = module.read_csv('to_csv.zip')
         return df
 
-    TESTUTIL.compare(to_csv_no_compression, create_fn=create_module)
-    TESTUTIL.compare(to_csv_gzip, create_fn=create_module)
-    TESTUTIL.compare(to_csv_bz2, create_fn=create_module)
-    TESTUTIL.compare(to_csv_xz, create_fn=create_module)
-    TESTUTIL.compare(to_csv_zip, create_fn=create_module)
+    TESTUTIL.compare(to_csv_no_compression, create_fn=create_module_df)
+    TESTUTIL.compare(to_csv_gzip, create_fn=create_module_df)
+    TESTUTIL.compare(to_csv_bz2, create_fn=create_module_df)
+    TESTUTIL.compare(to_csv_xz, create_fn=create_module_df)
+    TESTUTIL.compare(to_csv_zip, create_fn=create_module_df)
+    # Todo: remove files after compltes.  Also ensure they are unique in case tests run in parallel
 
 if __name__ == "__main__":
     import argparse
@@ -119,7 +121,6 @@ if __name__ == "__main__":
     if args.performance == True:
         print("Running in performance mode with larger table")
         TESTUTIL.set_perf_mode()
-        #TESTUTIL.set_use_csv()
         if args.rows == -1:
             TESTUTIL.set_size(rows=10000000, cols=50, unique=5000)
 

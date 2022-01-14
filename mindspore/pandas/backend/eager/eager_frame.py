@@ -60,7 +60,10 @@ class EagerFrame(BaseFrame):
         for row_parts in self.partitions:
             row_length = len(row_parts[0].data)
             end = start + row_length
-            sub_new_labels = new_labels[start:end]
+            if new_labels is None:
+                sub_new_labels = pandas.RangeIndex(start,end)
+            else:
+                sub_new_labels = new_labels[start:end]
             for part in row_parts:
                 part.data.index = sub_new_labels
             start = end

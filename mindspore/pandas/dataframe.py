@@ -669,3 +669,15 @@ class DataFrame(LogicalOpMixin):
         axis = self._get_axis_number(axis) if axis is not None else None
         output = self._qc.squeeze(self, axis=axis)
         return output
+
+    def reset_index(self, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
+        if drop == True and col_level != '':
+            return self._qc.reset_index(self, level, drop, inplace, col_level, col_fill)
+        else:
+            return self._qc.default_to_pandas(df=self,
+                                        df_method=self.reset_index,
+                                        level=level,
+                                        drop=drop,
+                                        inplace=inplace,
+                                        col_levell=col_level,
+                                        col_fill=col_fill)
