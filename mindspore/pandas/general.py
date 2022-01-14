@@ -51,6 +51,9 @@ def concat(
     ignore_index=False,
     verify_integrity=False,
     sort =False,
+    keys=None,
+    levels=None,
+    names=None,
     copy=True,
 ):
 
@@ -98,6 +101,9 @@ def concat(
             ignore_index=ignore_index,
             verify_integrity=verify_integrity,
             sort =sort,
+            keys=keys,
+            levels=levels, 
+            names=names,
             copy=copy,
         )
 

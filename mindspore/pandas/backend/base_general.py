@@ -23,6 +23,6 @@ class BaseGeneral:
         print("general mode not implemented")
 
     @classmethod
-    def concat(cls, objs, axis, **kwargs):
-        return cls.general_module_.concat(objs, axis, **kwargs)
+    def concat(cls, objs, axis, join, ignore_index, verify_integrity, sort, keys, names, levels, **kwargs):
+        return cls.general_module_.concat(objs, axis, join, ignore_index, verify_integrity, sort, keys, names, levels, **kwargs)
 
