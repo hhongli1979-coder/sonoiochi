@@ -52,6 +52,16 @@ bool ParameterRequireGrad(const AnfNodePtr &node_ptr) {
 
 AnfNodePtr GetRealInput(const AnfNodePtr &input) {
   if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+    auto prev_node = input->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
+    if (prev_node != nullptr) {
+      if (IsSomePrimitive(prev_node, DEPEND)) {
+        auto prev_prev_node = prev_node->input(1)->cast<CNodePtr>();
+        if (IsSomePrimitive(prev_prev_node, LOAD)) {
+          MS_LOG(INFO) << "Get Param Node with the Load node before Depend node";
+          return prev_prev_node->input(1);
+        }
+      }
+    }
     return input->cast<CNodePtr>()->input(1);
   }
   return input;
