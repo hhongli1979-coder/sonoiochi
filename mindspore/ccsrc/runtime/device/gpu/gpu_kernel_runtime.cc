@@ -301,6 +301,7 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
 void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " GPU runtime resource";
   graph_output_map_.erase(graph_id);
+  graph_kernel_events_map_.erase(graph_id);
 }
 
 void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph) {
