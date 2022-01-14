@@ -84,3 +84,15 @@ def get_bprop_celu(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.FractionalMaxPoolWithFixedKsize)
+def get_bprop_fractional_max_pool_with_fixed_ksize(self):
+    """Grad definition for 'FractionalMaxPoolWithFixedKsize' operation."""
+    input_grad = G.FractionalMaxPoolGradWithFixedKsize(data_format=self.data_format)
+
+    def bprop(input_x, random_samples, out, dout):
+        dx = input_grad(input_x, dout, out[1])
+        return (dx,)
+
+    return bprop

@@ -119,6 +119,8 @@ constexpr auto kConv2DTranspose = "Conv2DTranspose";
 constexpr auto kSparseApplyAdadelta = "SparseApplyAdadelta";
 constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
+constexpr auto kFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
+constexpr auto kFractionalMaxPoolGradWithFixedKsize = "FractionalMaxPoolGradWithFixedKsize";
 
 // Others
 constexpr auto kEnvironCreate = "EnvironCreate";
@@ -472,6 +474,10 @@ inline const PrimitivePtr kPrimApplyAddSign = std::make_shared<Primitive>("Apply
 inline const PrimitivePtr kPrimApplyAdagrad = std::make_shared<Primitive>("ApplyAdagrad");
 inline const PrimitivePtr kPrimApplyAdadelta = std::make_shared<Primitive>("ApplyAdadelta");
 inline const PrimitivePtr kPrimApplyAdamWithAmsgrad = std::make_shared<Primitive>("ApplyAdamWithAmsgrad");
+inline const PrimitivePtr kPrimFractionalMaxPoolWithFixedKsize =
+  std::make_shared<Primitive>("FractionalMaxPoolWithFixedKsize");
+inline const PrimitivePtr kPrimFractionalMaxPoolGradWithFixedKsize =
+  std::make_shared<Primitive>("FractionalMaxPoolGradWithFixedKsize");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");

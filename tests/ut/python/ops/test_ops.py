@@ -1821,6 +1821,23 @@ test_case_math_ops = [
 ]
 
 test_case_nn_ops = [
+    ('FractionalMaxPoolWithFixedKsize_1', {
+        'block': P.FractionalMaxPoolWithFixedKsize(ksize=(2, 2), output_shape=(2, 2), data_format="NCHW"),
+        'desc_inputs': [[3, 4, 6, 6], [3, 4, 2]],
+        'desc_bprop': [[3, 4, 2, 2]],
+        'skip': ['backward']}),
+    ('FractionalMaxPoolWithFixedKsize_2', {
+        'block': P.FractionalMaxPoolWithFixedKsize(ksize=2, output_shape=14, data_format="NCHW"),
+        'desc_inputs': [[100, 3, 28, 28], [100, 3, 2]],
+        'desc_bprop': [[100, 3, 14, 14]],
+        'skip': ['backward']}),
+    ('FractionalMaxPoolGradWithFixedKsize', {
+        'block': G.FractionalMaxPoolGradWithFixedKsize(data_format="NCHW"),
+        'desc_inputs': [Tensor(np.random.randint(0, 100, size=(3, 4, 6, 6)).astype(np.int32)),
+                        [3, 4, 2, 2],
+                        Tensor(np.random.randint(0, 35, size=(3, 4, 2, 2)).astype(np.int64))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
     ('CeLU', {
         'block': P.CeLU(),
         'desc_inputs': [[1, 2, 3]],
