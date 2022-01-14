@@ -2282,3 +2282,18 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+class SparseSliceGrad(Primitive):
+"""Computes gradients for SparseSlice operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSliceGrad."""
+        self.init_prim_io_names(inputs=['backprop_val_grad', 'indices', 'start', 'new_indices'], outputs=['y_grad'])
+        validator.check_tensor_dtype_valid('backprop_val_grad', backprop_val_grad['dtype'], [mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int64, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('start', start['dtype'], [mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('new_indices', new_indices['dtype'], [mstype.int64, mstype.int64], self.name)
+
+    
+

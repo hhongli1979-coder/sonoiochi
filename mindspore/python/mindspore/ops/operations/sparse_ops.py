@@ -23,6 +23,80 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
+class SparseSlice(PrimitiveWithInfer):
+    """
+    Slices a SparseTensor based on the "start" and "size".
+
+    Inputs:
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 2D Tensor of type int64 which specifies the shape of sparsetensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the slice.
+        - **size** (Tensor) - A 1D Tensor of type int64, represents the size of the slice.
+
+    Returns:
+        A `SparseTensor` objects resulting from splicing.
+        - *y_indices: A Tensor of type int64.
+        - *y_values: A Tensor. Has the same type as "values".
+        - *y_shape: A Tensor of type int64.
+
+    Raises:
+        TypeError: If the dtype of `indices`, `shape`, `start`, `size` are not int64.
+        ValueError: If `shape`, shape of `indices` and shape of `values` don't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2], [1, 3], [2, 2]])
+        >>> values = Tensor([1, 2, 3, 4], dtype=ms.int64)
+        >>> shape = [3, 4]
+        >>> start = [0, 1]
+        >>> size = [2, 3]
+        >>> out_ST = SparseTensor(indices=[[0, 1], [1, 2], [1, 3], [2, 2]], values=[1, 2, 3, 4], dense_shape=[3, 4])
+        >>> out = sparse_ops.sparse_slice(out_ST, [0, 1], [2, 3])
+        >>> print(out)
+        [[1 0 0]
+         [0 2 3]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSlice."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape', 'start', 'size'], outputs=['y_indices', 'y_values', 'y_shape'])
+
+    def __infer__(self, indices, values, sparse_shape, start, size):
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int64, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('values', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_tensor_dtype_valid('start', start['dtype'], [mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('size', size['dtype'], [mstype.int64], self.name)
+        indices_shape = indices['shape']
+        if len(indices_shape) != 2 or indices_shape[1] != 2:
+            raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor and "
+                             f"the second dimension length must be 2, but got 'indices' shape: {indices_shape}.")
+        values_shape = values['shape']
+        if len(values_shape) != 1 or values_shape[0] != indices_shape[0]:
+            raise ValueError(f"For '{self.name}', the 'values' must be a 1-D tensor and the first dimension length "
+                             f"must be equal to the first dimension length of 'indices', "
+                             f"but got 'indices' shape: {indices_shape}, 'values' shape: {values_shape}.")
+        sparse_shape_v = sparse_shape['value']
+        for i in sparse_shape_v:
+            if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
+                raise ValueError(f"For '{self.name}', all elements in 'sparse_shape' must be "
+                                 f"positive int number, but got 'sparse_shape': {sparse_shape_v}.")
+        if len(sparse_shape_v) != indices_shape[1]:
+            raise ValueError(f"For '{self.name}', the length of 'sparse_shape' should be equal to the second dimension "
+                             f"length of 'indices', but got the second dimension length of 'indices': "
+                             f"{indices_shape[1]}, length of 'sparse_shape': {len(sparse_shape_v)}.")
+        out = {'shape': sparse_shape['value'],
+               'dtype': values['dtype'],
+               'value': None}
+        #return out
+
 class SparseToDense(PrimitiveWithInfer):
     """
     Converts a sparse representation into a dense tensor.

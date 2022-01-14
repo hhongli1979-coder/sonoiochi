@@ -257,3 +257,16 @@ class _VjpInner(Cell):
         else:
             gradient_output = self.grad(fn)(*input_with_v)
         return output, gradient_output
+
+class SparseSliceGrad(Cell):
+    """
+    The gradient operator for the SparseSlice op. 
+    """
+
+    def __init__(self):
+        """Initialize SparseSliceGrad."""
+        super(SparseSliceGrad, self).__init__()
+        self.sparse_slice_grad = P.SparseSliceGrad()
+
+    def construct(self, backprop_val_grad, indices, start, new_indices)
+        return self.sparse_slice_grad(backprop_val_grad, indices, start, new_indices)
