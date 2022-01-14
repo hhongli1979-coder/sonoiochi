@@ -80,7 +80,10 @@ AnfNodePtr GenInferNode(const AnfNodePtr &node, bool fake_flag) {
   } else {
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    actor_func = [kernel_mod](void *) { kernel_mod->InferOp(); };
+    actor_func = [kernel_mod, cnode](void *) {
+      MS_LOG(INFO) << "----dsj---start InferOp: " << cnode->fullname_with_scope();
+      kernel_mod->InferOp();
+    };
   }
 
   auto infer_node = AnfUtils::NewInferActorNode(actor_func, cnode, fake_flag);
@@ -94,7 +97,12 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto init_node = AnfUtils::NewInitActorNode([kernel_mod](void *) { kernel_mod->InitOp(); }, cnode);
+  auto init_node = AnfUtils::NewInitActorNode(
+    [kernel_mod, cnode](void *) {
+      MS_LOG(INFO) << "----dsj---start InitOp: " << cnode->fullname_with_scope();
+      kernel_mod->InitOp();
+    },
+    cnode);
   init_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   return init_node;
 }
@@ -107,8 +115,12 @@ AnfNodePtr GenUpdateNode(const AnfNodePtr &node, bool just_sync_flag) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto update_node =
-    AnfUtils::NewUpdateActorNode([kernel_mod](void *) { kernel_mod->UpdateOp(); }, cnode, just_sync_flag);
+  auto update_node = AnfUtils::NewUpdateActorNode(
+    [kernel_mod, cnode](void *) {
+      MS_LOG(INFO) << "----dsj---start UpdateOp: " << cnode->fullname_with_scope();
+      kernel_mod->UpdateOp();
+    },
+    cnode, just_sync_flag);
   update_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   return update_node;
 }
