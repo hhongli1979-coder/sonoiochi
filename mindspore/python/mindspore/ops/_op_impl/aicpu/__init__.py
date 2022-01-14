@@ -84,3 +84,5 @@ from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
 from .non_max_suppression import _non_max_suppression_aicpu
+from .avgpool import _avgpool_aicpu
+from .avgpool_grad import _avgpool_grad_aicpu

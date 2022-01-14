@@ -1083,6 +1083,18 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class AvgPoolGradNet(nn.Cell):
+    def __init__(self):
+        super(AvgPoolGradNet, self).__init__()
+        self.avgpool_grad = G.AvgPoolGrad(kernel_size=2, strides=2, pad_mode="VALID")
+        self.to_arr = P.TupleToArray()
+        self.shape = P.Shape()
+
+    def construct(self, orig_input, grad):
+        orig_input_shape = self.to_arr(self.shape(orig_input))
+        return self.avgpool_grad(orig_input_shape, grad)
+
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -1917,6 +1929,11 @@ test_case_nn_ops = [
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolGrad', {
+        'block': AvgPoolGradNet(),
+        'desc_inputs': [[100, 3, 28, 28], [100, 3, 14, 14]],
+        'desc_bprop': [[100, 3, 28, 28]],
+        'skip': ['backward']}),
     ('AvgPool3D_1', {
         'block': P.AvgPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[10, 3, 28, 28, 28]],

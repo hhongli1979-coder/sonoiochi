@@ -312,9 +312,12 @@ def get_bprop_avg_pool_grad(self):
         strides=self.strides,
         pad_mode=self.pad_mode,
         data_format=self.format)
+    to_arr = P.TupleToArray()
+    get_shape = P.Shape()
 
     def bprop(x, out, dout):
-        dx = avgpool_grad(x, out, dout)
+        orig_input_shape = to_arr(get_shape(x))
+        dx = avgpool_grad(orig_input_shape, dout)
         return (dx,)
 
     return bprop

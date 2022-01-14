@@ -1870,7 +1870,7 @@ class MaxPool3D(PrimitiveWithInfer):
         return x_dtype
 
 
-class AvgPool(_Pool):
+class AvgPool(Primitive):
     r"""
     Average pooling operation.
 
@@ -1884,10 +1884,11 @@ class AvgPool(_Pool):
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     .. warning::
+        - Only single input and single output are supported.
         - Global pooling is supported.
-        - For Ascend, the height of "kernel_size" and the weight of "kernel_size" are positive integers
-          within the range [1, 255]. ksize_h * ksize_w < 256.
-        - For Ascend, due to instruction restrictions, the values of "strides_h" and "strides_w" are
+        - The height of "kernel_size" and the weight of "kernel_size" are positive integers within the range [1, 255].
+          ksize_h * ksize_w < 256.
+        - Due to instruction restrictions, the values of "strides_h" and "strides_w" are
           positive integers within the range [1, 63].
 
     Args:
@@ -1951,7 +1952,32 @@ class AvgPool(_Pool):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         """Initialize AvgPool."""
-        super(AvgPool, self).__init__(kernel_size, strides, pad_mode, data_format)
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        #     raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+        #                      f"but got the 'data_format' is {self.format} and "
+        #                      f"the platform is {context.get_context('device_target')}.")
+        self.add_prim_attr('data_format', self.format)
+        self.kernel_size = _check_positive_int_or_tuple(
+            "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
+        self.strides = _check_positive_int_or_tuple(
+            "strides", strides, self.name, allow_four=False, ret_four=True)
+
+        # adapt data_format
+        self.kernel_size_adapted = self.kernel_size if self.format == "NCHW" else (
+            self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
+        self.add_prim_attr("kernel_size", self.kernel_size_adapted)
+        self.strides_adapted = self.strides if self.format == "NCHW" else (
+            self.strides[0], self.strides[2], self.strides[3], self.strides[1])
+        self.add_prim_attr("strides", self.strides_adapted)
 
 
 class Conv2DBackpropInput(Primitive):
