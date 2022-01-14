@@ -139,6 +139,17 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   return quant_params_holder;
 }
 
+int GetQuantType(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return RET_ERROR;
+  }
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  return quant_param_holder->quant_type();
+}
+
 bool TensorQuantParamsInited(const schema::TensorT &tensor) {
   if (tensor.quantParams.empty()) {
     return false;
@@ -195,10 +206,11 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
     std::vector<std::vector<float>> clusters_data(clusters.size());
     for (size_t i = 0; i < elem_count; i++) {
       size_t index = 0;
-      float min_distance = pow(data[i] - clusters[0], 2);
+      const int pow_index = 2;
+      float min_distance = pow(data[i] - clusters[0], pow_index);
       for (size_t j = 1; j < clusters.size(); j++) {
-        if (pow(data[i] - clusters[j], 2) < min_distance) {
-          min_distance = pow(data[i] - clusters[j], 2);
+        if (pow(data[i] - clusters[j], pow_index) < min_distance) {
+          min_distance = pow(data[i] - clusters[j], pow_index);
           index = j;
         }
       }
@@ -420,7 +432,7 @@ int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::v
   if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   } else if (primitive->name() == ops::kNameConv2DTranspose) {
-    return GetDeConvPreferredDim(primitive, dims);
+    return 0;
   }
   // The first index.
   return 0;

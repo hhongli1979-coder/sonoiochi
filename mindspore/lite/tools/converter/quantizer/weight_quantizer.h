@@ -67,12 +67,14 @@ class WeightQuantizer : public Quantizer {
   int DoQuantize(FuncGraphPtr func_graph) override;
   int DoQuantize(const FuncGraphPtr &func_graph, double init_scale);
 
-  int DoWeightQuantize(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                       const std::set<PrimitivePtr> &support_primitive_types);
+  int WeightQuant(const FuncGraphPtr &func_graph, const std::set<PrimitivePtr> &support_weight_quant_types,
+                  const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types);
 
  private:
   int MarkWeightQuantizationInNodes(const FuncGraphPtr &);
   int DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
+  int DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                         const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types);
 
  private:
   size_t bit_num_{8};

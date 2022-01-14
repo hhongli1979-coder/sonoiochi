@@ -16,6 +16,7 @@
 
 #include "nnacl/infer/dynamic_quant_infer.h"
 #include "nnacl/infer/infer_register.h"
+#include "nnacl/dynamic_quant_parameter.h"
 
 int DynamicQuantInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                            OpParameter *parameter) {
