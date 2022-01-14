@@ -22,15 +22,11 @@ namespace mindspore {
 // Now we separate the link from mindspore binary with numa,
 // and we use dlopen("libnuma") instead. This function will
 // return a handle which you can do NumaBind and ReleaseLibrary.
-void *GetNumaAdapterHandle();
+std::shared_ptr<void> GetNumaAdapterHandle();
 
 // Totally this function will do:
 // 1. Get function pointer of numa api
 // 2. Do numa_bind
 Status NumaBind(void *handle, const int32_t &rank_id);
-
-// Release the numa handle for avoid memory leak, we should
-// not allow handle is nullptr before we use it.
-void ReleaseLibrary(void *handle);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_NUMA_INTERFACE_H_
