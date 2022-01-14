@@ -388,8 +388,6 @@ int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const 
 }
 
 int GetDeConvPreferredDim(const PrimitivePtr &primitive, const std::vector<int> &dims) {
-  size_t last_first_index = dims.size() - 1;
-  size_t last_second_index = dims.size() - 2;
   auto prim = primitive->cast<std::shared_ptr<ops::Conv2DTranspose>>();
   MS_ASSERT(prim != nullptr);
   // For MatMul A
