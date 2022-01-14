@@ -75,7 +75,7 @@ class WeightQuantizer : public Quantizer {
  private:
   int MarkWeightQuantizationInNodes(const FuncGraphPtr &);
   int DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
-  int DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> weight_indices,
+  int DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int>& weight_indices,
                          WeightQuantType weight_quant_type, int q_min, int q_max, bool symmetric);
 
  private:

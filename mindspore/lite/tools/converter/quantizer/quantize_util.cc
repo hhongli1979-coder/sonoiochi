@@ -22,9 +22,8 @@
 #include <set>
 #include <functional>
 #include "include/version.h"
-#include "ops/fusion/full_connection.h"
 #include "ops/fusion/mat_mul_fusion.h"
-#include "ops/conv2d_transpose.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
 #include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -33,7 +32,6 @@
 #include "abstract/abstract_value.h"
 #include "securec/include/securec.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/optimizer/common/format_utils.h"
 
 using std::string;
 using std::vector;
@@ -431,8 +429,8 @@ int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_
 int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
   if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
-  } else if (primitive->name() == ops::kNameConv2DTranspose) {
-    return 0;
+  } else if (primitive->name() == ops::kNameConv2dTransposeFusion) {
+    return GetDeConvPreferredDim(primitive, dims);
   }
   // The first index.
   return 0;

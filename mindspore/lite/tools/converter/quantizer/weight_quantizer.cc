@@ -79,7 +79,7 @@ int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
 }
 
 int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                        const std::vector<int> weight_indices, WeightQuantType weight_quant_type,
+                                        const std::vector<int> &weight_indices, WeightQuantType weight_quant_type,
                                         int q_min, int q_max, bool symmetric) {
   CHECK_NULL_RETURN(cnode);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
