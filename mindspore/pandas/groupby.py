@@ -39,59 +39,58 @@ class DataFrameGroupBy(LogicalOpMixin):
         drop=False,
         **kwargs
     ):
+        self._df = obj
+        self._axis = axis
+        self._by = by
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set
             from .compiler.logical_plan import LogicalPlan as qc
             self._qc = qc
-            self.backend_frame = self._index = self._columns = self._df = None
-            self._axis = self._by = self._by_names = self._by_dataframe = self._drop = None
+            self._backend_frame = self._index = self._columns = None
+            self._by_names = None
+            self._by_dataframe = None
+            self._drop = None
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
-            self._df = obj
-            if obj.backend_frame is None:
-                # In lazy mode, these attributes are not yet set
-                self._backend_frame = None
-                self._index = None
-                self._columns = None
-            else:
-                self._backend_frame = obj.backend_frame
-                self._index = self._backend_frame.index_from_partitions()
-                self._columns = self._backend_frame.columns_from_partitions()
-            self._axis = axis
-            self._by = by
+            self._backend_frame = obj.backend_frame
+            self._index = self._backend_frame.index_from_partitions()
+            self._columns = self._backend_frame.columns_from_partitions()
             self._by_names = by_names
             self._by_dataframe = by_dataframe
             self._drop = drop
 
-            if level is not None:
-                raise NotImplementedError(f"argument level {level} is not supported yet.")
-            if not as_index:
-                raise NotImplementedError(f"argument as_index {as_index} is not supported yet.")
-            if not sort:
-                raise NotImplementedError(f"argument sort {as_index} is not supported yet.")
-            if not group_keys:
-                raise NotImplementedError(f"argument group_keys {group_keys} is not supported yet.")
-            if observed:
-                raise NotImplementedError(f"argument observed {observed} is not supported yet.")
-            if not dropna:
-                raise NotImplementedError(f"argument dropna {dropna} is not supported yet.")
+        if level is not None:
+            raise NotImplementedError(f"argument level {level} is not supported yet.")
+        if not as_index:
+            raise NotImplementedError(f"argument as_index {as_index} is not supported yet.")
+        if not sort:
+            raise NotImplementedError(f"argument sort {as_index} is not supported yet.")
+        if not group_keys:
+            raise NotImplementedError(f"argument group_keys {group_keys} is not supported yet.")
+        if observed:
+            raise NotImplementedError(f"argument observed {observed} is not supported yet.")
+        if not dropna:
+            raise NotImplementedError(f"argument dropna {dropna} is not supported yet.")
 
-            self._kwargs = {
-                "level": level,
-                "as_index": as_index,
-                "sort": sort,
-                "group_keys": group_keys,
-                "observed": observed,
-                "dropna": dropna,
-            }
-            self._kwargs.update(kwargs)
+        self._kwargs = {
+            "level": level,
+            "as_index": as_index,
+            "sort": sort,
+            "group_keys": group_keys,
+            "observed": observed,
+            "dropna": dropna,
+        }
+        self._kwargs.update(kwargs)
 
     _index_grouped_cache = None
 
     @property
     def _index_grouped(self):
         if self._index_grouped_cache is None:
+            if config.mode == 'lazy':
+                self = mindspore.pandas.run(self)
+
             by_values = self._backend_frame[self._by]
             if hashable(self._by):
                 if self._axis == 0:
@@ -132,6 +131,9 @@ class DataFrameGroupBy(LogicalOpMixin):
             "by_names": self._by_names,
             "by_dataframe": self._by_dataframe,
         }
+        if config.mode == 'lazy':
+            self = mindspore.pandas.run(self)
+
         # NOTE: currently support single or multi column in the DataFrameGroupBy results
         if isinstance(key, list) and isinstance(self._by, list):
             cols_needed = sorted(key+self._by)
@@ -153,19 +155,6 @@ class DataFrameGroupBy(LogicalOpMixin):
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(key)} type keys.")
 
     def func_wrapper(self, groupby_method_name, **kwargs):
-        """
-        Move this block of code into qc.groupby_reduce
-
-        if self._drop == True:
-            by_list = [self._by] if not isinstance(self._by, list) else self._by
-            if self._axis == 0:
-                masked_dataframe = qc.groupby_drop(self, columns=by_list)
-            else:
-                masked_dataframe = qc.groupby_drop(self, index=by_list)
-            output_dataframe = qc.groupby_reduce(groupby_method_name, self, masked_dataframe, self._axis, self._by_dataframe, self._by_names, **kwargs)
-        else:
-            output_dataframe = qc.groupby_reduce(groupby_method_name, self, None, self._axis, self._by_dataframe, self._by_names, **kwargs)
-        """
         output_dataframe = self._qc.groupby_reduce(groupby_method_name, self, self._drop, self._by, self._axis,
                                                    self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
