@@ -1758,6 +1758,13 @@ test_case_math_ops = [
         'block': P.Sinh(),
         'desc_inputs': [[3, 4, 5]],
         'desc_bprop': [[3, 4, 5]]}),
+    ('SparseSegmentMeanWithNumSegments', {
+        'block': P.SparseSegmentMeanWithNumSegments(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([2]).astype(np.int32))],
+        'skip': ['backward']}),
     ('Inv', {
         'block': P.Inv(),
         'desc_inputs': [[21, 9, 12, 5]],

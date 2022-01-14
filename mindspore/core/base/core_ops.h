@@ -70,6 +70,7 @@ constexpr auto kAbs = "Abs";
 constexpr auto kTrunc = "Trunc";
 constexpr auto kLpNorm = "LpNorm";
 constexpr auto kSquare = "Square";
+constexpr auto kSparseSegmentMeanWithNumSegments = "SparseSegmentMeanWithNumSegments";
 constexpr auto kRealInner = "RealInner";
 constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
@@ -583,6 +584,8 @@ inline const PrimitivePtr kPrimDivNoNan = std::make_shared<Primitive>("DivNoNan"
 inline const PrimitivePtr kPrimMinimum = std::make_shared<Primitive>("Minimum");
 inline const PrimitivePtr kPrimMaximum = std::make_shared<Primitive>("Maximum");
 inline const PrimitivePtr kPrimSquare = std::make_shared<Primitive>(kSquare);
+inline const PrimitivePtr kPrimSparseSegmentMeanWithNumSegments =
+  std::make_shared<Primitive>(kSparseSegmentMeanWithNumSegments);
 inline const PrimitivePtr kPrimCumSum = std::make_shared<Primitive>("CumSum");
 inline const PrimitivePtr kPrimCumProd = std::make_shared<Primitive>("CumProd");
 inline const PrimitivePtr kPrimSubscalar = std::make_shared<Primitive>("Subscalar");
