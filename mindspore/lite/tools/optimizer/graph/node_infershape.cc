@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "src/common/utils.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/ops_utils.h"
