@@ -50,19 +50,13 @@ bool ParameterRequireGrad(const AnfNodePtr &node_ptr) {
   return param_value->requires_grad();
 }
 
-AnfNodePtr GetRealInput(const AnfNodePtr &input) {
-  if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
-    return input->cast<CNodePtr>()->input(1);
-  }
-  return input;
-}
-
 // Given the node, return whether each input is a parameter or a output of a operator.
 // The returned boolean vector should be the same order of the inputs, thus its implementation
 // is closely consistent with ExtractShape() in step_parallel.cc
 std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node) {
   std::vector<bool> is_parameter;
   std::vector<AnfNodePtr> node_inputs{node->inputs()};
+  CNodePtr cnode = node;
   // input is a ValueList or ValueTuple, then all inputs are not parameter.
   if ((node_inputs.size() == 2) &&
       (IsValueNode<ValueList>(node_inputs[1]) || IsValueNode<ValueTuple>(node_inputs[1]))) {
@@ -76,10 +70,10 @@ std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node) {
   }
   if ((node_inputs.size() == 2) &&
       (AnfNodeIsPrimitive(node_inputs[1], MAKE_TUPLE) || AnfNodeIsPrimitive(node_inputs[1], MAKE_LIST))) {
-    node_inputs = node_inputs[1]->cast<CNodePtr>()->inputs();
+    cnode = node_inputs[1]->cast<CNodePtr>();
   }
-  for (size_t i = 1; i < node_inputs.size(); ++i) {
-    auto input = GetRealInput(node_inputs[i]);
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    auto input = RealInputNode(cnode, i);
     if (HasAbstractMonad(input)) {
       continue;
     }
