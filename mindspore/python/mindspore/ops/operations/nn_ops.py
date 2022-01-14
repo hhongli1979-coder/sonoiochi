@@ -1068,7 +1068,7 @@ class BNTrainingReduce(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
 
 
-class BNTrainingUpdate(PrimitiveWithInfer):
+class BNTrainingUpdate(Primitive):
     """
     The BNTrainingUpdate interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
 
@@ -1087,29 +1087,6 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         validator.check_value_type("factor", factor, [float], self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
         self.factor = validator.check_float_range(factor, 0, 1, Rel.INC_BOTH, 'factor', 'BNTrainingUpdate')
-
-    def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
-        validator.check_equal_int(len(x), 4, "x rank", self.name)
-        validator.check_equal_int(len(sum), 1, "sum rank", self.name)
-        validator.check_equal_int(len(square_sum), 1, "square_sum rank", self.name)
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check_equal_int(len(b), 1, "b rank", self.name)
-        validator.check_equal_int(len(mean), 1, "mean rank", self.name)
-        validator.check_equal_int(len(variance), 1, "variance rank", self.name)
-        validator.check("sum shape", sum[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
-        validator.check("scale shape", scale[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("offset shape", b[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("mean shape", mean[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("variance shape", variance[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        return x, variance, variance, variance, variance
-
-    def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("x", "sum", "square_sum", "scale", "b", "mean", "variance"),
-                  (x, sum, square_sum, scale, b, mean, variance)))
-        return x, variance, variance, variance, variance
 
 
 class BatchNorm(PrimitiveWithInfer):
