@@ -31,9 +31,15 @@
 #include "utils/anf_utils.h"
 
 namespace mindspore {
-const AbstractBasePtr &AnfNode::abstract() const { return abstract_; }
+const AbstractBasePtr &AnfNode::abstract() const {
+  auto lock = AnfUtils::GetAbstractLock(this);
+  return abstract_;
+}
 
-void AnfNode::set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+void AnfNode::set_abstract(const AbstractBasePtr &abs) {
+  auto lock = AnfUtils::GetAbstractLock(this);
+  abstract_ = abs;
+}
 
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
