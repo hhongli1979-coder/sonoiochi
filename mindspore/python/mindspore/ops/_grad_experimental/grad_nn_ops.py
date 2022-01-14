@@ -70,6 +70,23 @@ def get_bprop_hshrink(self):
     return bprop
 
 
+@bprop_getters.register(P.Dilation2D)
+def get_bprop_dilation2d(self):
+    """Grad definition for `Dilation2D` operation"""
+
+    input_grad = G.Dilation2DBackpropInput(stride=self.stride, dilation=self.dilation,
+                                           pad_mode=self.pad_mode, data_format=self.data_format)
+    filter_grad = G.Dilation2DBackpropFilter(stride=self.stride, dilation=self.dilation,
+                                             pad_mode=self.pad_mode, data_format=self.data_format)
+
+    def bprop(x, _filter, out, dout):
+        dx = input_grad(x, _filter, dout)
+        dfilter = filter_grad(x, _filter, dout)
+        return dx, dfilter
+
+    return bprop
+
+
 @bprop_getters.register(P.CeLU)
 def get_bprop_celu(self):
     """Grad definition for `CeLU` operation."""

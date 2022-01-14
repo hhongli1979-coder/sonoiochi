@@ -89,6 +89,9 @@ from .conv2d import _conv2d_tbe
 from .conv2d_backprop_filter import _conv2d_backprop_filter_tbe
 from .conv2d_backprop_input import _conv2d_backprop_input_tbe
 from .conv2d_ds import _conv2d_ds_tbe
+from .dilation2d import _dilation2d_tbe
+from .dilation2d_backprop_input import _dilation2d_backprop_input_tbe
+from .dilation2d_backprop_filter import _dilation2d_backprop_filter_tbe
 from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
 from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .conv2d_transpose import _conv2d_transpose_tbe
