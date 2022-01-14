@@ -480,8 +480,7 @@ int DoQuantDebug(const FuncGraphPtr &old_graph, const converter::Flags *config, 
 
 int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
-  if (config->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL &&
-      config->commonQuantParam.quant_type != schema::QuantType_QUANT_WEIGHT) {
+  if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_NONE) {
     return RET_OK;
   }
   int status;

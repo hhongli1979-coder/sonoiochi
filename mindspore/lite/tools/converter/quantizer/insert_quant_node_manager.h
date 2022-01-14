@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H
+#include <vector>
 #include "include/errorcode.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
@@ -42,9 +43,11 @@ class InsertQuantNodeManager {
 
   int NewDynamicQuantNode(const FuncGraphPtr &graph, const CNodePtr &cnode);
 
+  int MarkDynamicQuantize(const CNodePtr &cnode);
+
  private:
-  TypeId dst_type = kNumberTypeInt8;
-  bool symmetric = false;
+  TypeId dst_type_ = kNumberTypeInt8;
+  bool symmetric_ = false;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H

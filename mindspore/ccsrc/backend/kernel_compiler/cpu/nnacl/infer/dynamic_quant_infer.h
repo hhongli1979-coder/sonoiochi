@@ -22,12 +22,6 @@
 extern "C" {
 #endif
 
-typedef struct DynamicQuantParameter {
-  OpParameter op_parameter_;
-  bool symmetric_;
-  int dst_type_;
-} DynamicQuantParameter;
-
 int DynamicQuantInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                            OpParameter *parameter);
 
