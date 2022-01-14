@@ -14,27 +14,25 @@
 # ============================================================================
 
 """Define the grad rules of math related operations."""
-
-from mindspore.common import dtype as mstype
-import mindspore.numpy as mnp
 import numpy as np
+import mindspore.numpy as mnp
+from ...common import dtype as mstype
+from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..primitive import constexpr
 
-
 transpose = P.Transpose()
-
 
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
-
 
 @bprop_getters.register(P.Cdist)
 def get_bprop_cdist(self):
@@ -216,5 +214,56 @@ def get_bprop_ger(self):
         dx = squeeze(matmul(dout, expand_dims(input_y, 1)))
         dy = squeeze(matmul(transpose_op(dout, (1, 0)), expand_dims(input_x, 1)))
         return dx, dy
+
+    return bprop
+
+@bprop_getters.register(P.Igamma)
+def get_bprop_igamma(self):
+    """Grad definition for `Igamma` operation."""
+    shape_ = P.Shape()
+    igammagrada = P.IgammaGradA()
+    lgamma = math.LGamma()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    neg_ = P.Neg()
+    def bprop(a, x, out, dout):
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(neg_(x) + (a - 1) * log_(x) - lgamma(a))
+        if ra != () or rx != ():
+            return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+        return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
+
+    return bprop
+
+@bprop_getters.register(P.Igammac)
+def get_bprop_igammac(self):
+    """Grad definition for `Igammac` operation."""
+    neg_ = P.Neg()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    shape_ = P.Shape()
+    igammagrada = P.IgammaGradA()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    lgamma_ = math.LGamma()
+    def igamma_grad(a, x, out, dout):
+        """Grad definition for `Igamma` operation."""
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(neg_(x) + (a - 1) * log_(x) - lgamma_(a))
+        if ra != () or rx != ():
+            return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+        return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
+
+    def bprop(a, x, out, dout):
+        igamma_grad_a, igamma_grad_x = igamma_grad(a, x, out, dout)
+        return neg_(igamma_grad_a), neg_(igamma_grad_x)
 
     return bprop

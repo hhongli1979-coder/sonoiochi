@@ -16,6 +16,9 @@
 "mindspore/mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/"                                     "readability/casting"
 "mindspore/mindspore/ccsrc/runtime/device/gpu/gpu_kernel_runtime.cc"                               "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/utils/convert_utils_py.cc"                                              "whitespace/indent"
+"mindspore/mindspore/ccsrc/backend/kernel_compiler/cpu/igammac_cpu_kernel.cc"
+"mindspore/mindspore/ccsrc/backend/kernel_compiler/cpu/igamma_cpu_kernel.cc"
+"mindspore/mindspore/ccsrc/backend/kernel_compiler/cpu/igammagrada_cpu_kernel.cc"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
