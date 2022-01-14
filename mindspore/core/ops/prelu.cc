@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
-#include <set>
 #include "ops/prelu.h"
+#include <set>
+#include <map>
+#include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -47,6 +51,8 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return CheckAndConvertUtils::CheckTensorTypeSame(check_map, valid_types, prim->name());
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(PReLU, PrimitiveC, BaseOperator);
 AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

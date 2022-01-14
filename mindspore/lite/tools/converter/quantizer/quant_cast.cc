@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "mindspore/lite/tools/converter/quantizer/quant_cast.h"
 #include <memory>
 #include <vector>
@@ -36,8 +37,10 @@ ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector
     quant_params_holder->set_input_quant_param(i, quant_params_in);
     quant_params_holder->set_output_quant_param(i, quant_params_in);
   }
-  prim_c->AddAttr("quant_params", quant_params_holder);
-  return NewValueNode(prim_c);
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+  prim->AddAttr("quant_params", quant_params_holder);
+  return NewValueNode(prim);
 }
 
 int InsertCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t input_index, bool is_graph_input) {

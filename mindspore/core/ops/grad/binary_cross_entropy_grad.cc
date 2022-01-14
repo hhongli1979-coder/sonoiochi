@@ -19,6 +19,9 @@
 #include <string>
 
 #include "ops/grad/binary_cross_entropy_grad.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -51,11 +54,13 @@ TypePtr BinaryCrossEntroyGradInferType(const PrimitivePtr &prim, const std::vect
   return infer_type;
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(BinaryCrossEntropyGrad, PrimitiveC, BaseOperator);
 void BinaryCrossEntropyGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
 
 void BinaryCrossEntropyGrad::set_reduction(const Reduction &reduction) {
   int64_t swi = reduction;
-  (void)this->AddAttr(kReduction, MakeValue(swi));
+  (void)this->AddAttr(kReduction, api::MakeValue(swi));
 }
 Reduction BinaryCrossEntropyGrad::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);

@@ -18,6 +18,9 @@
 #include <set>
 #include <map>
 #include <string>
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -48,6 +51,8 @@ AbstractBasePtr CosInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   return abstract::MakeAbstract(CosInferShape(primitive, input_args), CosInferType(primitive, input_args));
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Cos, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Cos, prim::kPrimCos, CosInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

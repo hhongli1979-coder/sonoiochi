@@ -15,11 +15,15 @@
  */
 
 #include "ops/unpack.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(Unpack, PrimitiveC, BaseOperator);
 void Unpack::Init(const int64_t axis) { this->set_axis(axis); }
-void Unpack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, MakeValue(axis)); }
+void Unpack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, api::MakeValue(axis)); }
 int64_t Unpack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

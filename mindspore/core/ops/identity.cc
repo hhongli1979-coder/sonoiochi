@@ -20,9 +20,11 @@
 #include "ops/identity.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(Identity, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameIdentity, Identity);
 }  // namespace ops
 }  // namespace mindspore

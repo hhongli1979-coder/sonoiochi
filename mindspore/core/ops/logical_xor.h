@@ -16,22 +16,19 @@
 
 #ifndef MINDSPORE_CORE_OPS_LOGICAL_XOR_H_
 #define MINDSPORE_CORE_OPS_LOGICAL_XOR_H_
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameLogicalXor = "LogicalXor";
 /// \brief Computes the truth value of x1 XOR x2, element-wise.
 /// Refer to Python API @ref mindspore.numpy.logical_xor for more details.
-class MS_CORE_API LogicalXor : public PrimitiveC {
+class MIND_API LogicalXor : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(LogicalXor);
   /// \brief Constructor.
-  LogicalXor() : PrimitiveC(kNameLogicalXor) {}
-  /// \brief Destructor.
-  ~LogicalXor() = default;
-  MS_DECLARE_PARENT(LogicalXor, PrimitiveC);
+  LogicalXor() : BaseOperator(kNameLogicalXor) {}
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.numpy.logical_xor for the inputs.
   void Init() {}
 };

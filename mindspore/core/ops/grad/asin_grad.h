@@ -20,19 +20,16 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAsinGrad = "AsinGrad";
-class AsinGrad : public PrimitiveC {
+class AsinGrad : public BaseOperator {
  public:
-  AsinGrad() : PrimitiveC(kNameAsinGrad) {}
-  ~AsinGrad() = default;
-  MS_DECLARE_PARENT(AsinGrad, PrimitiveC);
+  MIND_API_BASE_MEMBER(AsinGrad);
+  AsinGrad() : BaseOperator(kNameAsinGrad) {}
 };
 }  // namespace ops
 }  // namespace mindspore

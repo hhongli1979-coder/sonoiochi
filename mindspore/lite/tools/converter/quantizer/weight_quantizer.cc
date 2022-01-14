@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include <list>
 #include <string>
@@ -21,6 +22,7 @@
 #include <set>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_util.h"
+#include "api/ir/func_graph.h"
 
 namespace mindspore::lite::quant {
 WeightQuantizer::~WeightQuantizer() {
@@ -36,7 +38,7 @@ int WeightQuantizer::DoWeightQuantize(const FuncGraphPtr &func_graph, const CNod
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   WeightQuantType weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
-  auto manager = api::FuncGraphManager::Manage(func_graph, true);
+  auto manager = deprecated::api::FuncGraphManager::Manage(func_graph, true);
   CHECK_NULL_RETURN(manager);
   std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   if (CheckNodeInSet(cnode, per_layer_primitive_types)) {

@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <memory>
 #include "abstract/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
+#include "mindapi/base/shared_ptr.h"
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -299,6 +299,16 @@ const std::set<TypePtr> all_types = {
 std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector<int64_t> y_shape,
                                        const std::string &op_name, const std::string &op_x_name = "input1",
                                        const std::string &op_y_name = "input2");
-abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
+abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
+                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+
+template <typename T>
+api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {
+  auto prim = GetValueNode<PrimitivePtr>(node);
+  if (prim == nullptr) {
+    return nullptr;
+  }
+  return api::MakeShared<T>(prim);
+}
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

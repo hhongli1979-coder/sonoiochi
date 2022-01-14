@@ -23,6 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -54,6 +55,7 @@ TypePtr CeilInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(Ceil, PrimitiveC, BaseOperator);
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   auto type = CeilInferType(primitive, input_args);
@@ -61,6 +63,6 @@ AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   return abstract::MakeAbstract(shape, type);
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(Ceil, prim::kPrimCeil, CeilInfer, nullptr, true);
+REGISTER_PRIMITIVE_C(kNameCeil, Ceil);
 }  // namespace ops
 }  // namespace mindspore

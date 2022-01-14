@@ -23,6 +23,8 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -81,6 +83,8 @@ TypePtr GatherNdInferType(const std::vector<AbstractBasePtr> &input_args) {
   return CheckAndConvertUtils::CheckTensorTypeSame(types, all_types, "GatherNd");
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(GatherNd, PrimitiveC, BaseOperator);
 AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
