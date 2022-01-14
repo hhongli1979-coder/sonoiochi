@@ -24,6 +24,7 @@
 #include "include/version.h"
 #include "ops/fusion/full_connection.h"
 #include "ops/fusion/mat_mul_fusion.h"
+#include "ops/conv2d_transpose.h"
 #include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -386,6 +387,22 @@ int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const 
   return 0;
 }
 
+int GetDeConvPreferredDim(const PrimitivePtr &primitive, const std::vector<int> &dims) {
+  size_t last_first_index = dims.size() - 1;
+  size_t last_second_index = dims.size() - 2;
+  auto prim = primitive->cast<std::shared_ptr<ops::Conv2DTranspose>>();
+  MS_ASSERT(prim != nullptr);
+  // For MatMul A
+  if (prim->get_in_channel() == prim->get_group() && prim->get_out_channel() == prim->get_group()) {
+    // DepthWise-DeConv (CO\CI) KH KW 1
+    return 0;
+  } else {
+    // DeConv:CI KH KW CO
+    return dims.size() - 1;
+  }
+  return 0;
+}
+
 int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first) {
   auto channels = dims[0];
   if (!(*channel_at_first)) {
@@ -404,6 +421,8 @@ int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_
 int GetPreferredDim(const PrimitivePtr &primitive, int input_index, const std::vector<int> &dims) {
   if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
+  } else if (primitive->name() == ops::kNameConv2DTranspose) {
+    return GetDeConvPreferredDim(primitive, dims);
   }
   // The first index.
   return 0;
