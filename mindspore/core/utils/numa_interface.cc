@@ -13,11 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "minddata/dataset/util/numa_interface.h"
+#include "utils/numa_interface.h"
 #include <dlfcn.h>
+#include "utils/log_adapter.h"
+
+#define RETURN_STATUS_UNEXPECTED(_e)                                \
+  do {                                                              \
+    return Status(StatusCode::kCoreFailed, __LINE__, __FILE__, _e); \
+  } while (false)
 
 namespace mindspore {
-namespace dataset {
+namespace {
+struct bitmask {
+  uint64_t size;
+  uint64_t *maskp;
+};
+}  // namespace
 inline void *LoadLibrary(const char *name) {
   if (name == nullptr) {
     return nullptr;
@@ -100,5 +111,4 @@ Status NumaBind(void *handle, const int32_t &rank_id) {
   }
   return Status::OK();
 }
-}  // namespace dataset
 }  // namespace mindspore
