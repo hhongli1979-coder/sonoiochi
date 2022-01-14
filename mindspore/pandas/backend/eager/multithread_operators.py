@@ -290,6 +290,9 @@ def repartition(parts, output_shape, mblock_size):
             col_len = None
         else:
             row_len, col_len = df.shape
+        if row_len == 0:
+            # If dataframe is empty, there is no need to repartition it
+            return parts
         row_quot = row_len // row_size
         row_remain = row_len % row_size
         row_block_size = row_quot if row_remain == 0 else row_quot + 1

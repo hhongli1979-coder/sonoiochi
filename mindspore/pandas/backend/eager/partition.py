@@ -9,6 +9,10 @@ class Partition(object):
         self.num_rows = num_rows
         self.num_cols = num_cols
         self.is_series = is_series
+        if type(data) == pandas.DataFrame or type(data) == pandas.Series:
+            self.valid = True
+        else:
+            self.valid = False
 
     def apply(self, apply_func):
         output_data = apply_func(self.data)

@@ -88,6 +88,9 @@ def repartition(partitions, output_shape, min_block_size):
     n_rows = len(df) // part_row_size if len(df) % part_row_size == 0 else len(df) // part_row_size + 1
     n_cols = len(df.columns) // part_col_size if len(df.columns) % part_col_size == 0 \
         else len(df.columns) // part_col_size + 1
+    if n_rows == 0:
+        # No need to repartition an empty dataframe
+        return partitions
     output_partitions = np.ndarray((n_rows, n_cols), dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
         future_parts = {}

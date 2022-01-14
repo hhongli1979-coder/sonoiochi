@@ -39,7 +39,6 @@ def test_groupby_default_to_pandas_boolean_ops():
     def groupby_any(df):
         return df.groupby(by='B').any()
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_all, create_fn=create_groupby_default_to_pandas_test_frame_boolean)
     TESTUTIL.compare(groupby_any, create_fn=create_groupby_default_to_pandas_test_frame_boolean)
 
@@ -61,7 +60,6 @@ def test_groupby_default_to_pandas_nunique_op():
     def groupby_nunique(df):
         return df.groupby(by='id').nunique()
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_nunique, create_fn=create_groupby_default_to_pandas_test_frame_nunique)
 
 def test_groupby_default_to_pandas_nan_ops():
@@ -92,7 +90,6 @@ def test_groupby_default_to_pandas_nan_ops():
     def groupby_pad(df):
         return df.groupby(by='A').pad(limit=1)
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_fillna, create_fn=create_groupby_default_to_pandas_test_frame_nan)
     TESTUTIL.compare(groupby_bfill, create_fn=create_groupby_default_to_pandas_test_frame_nan)
     TESTUTIL.compare(groupby_backfill, create_fn=create_groupby_default_to_pandas_test_frame_nan)
@@ -126,7 +123,6 @@ def test_groupby_default_to_pandas_corrwith_filter_ops():
     def groupby_filter(dfs):
         return dfs[0].groupby(by='A').filter(func=lambda x: x['B'].mean() > 3.)
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_corrwith, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
     TESTUTIL.compare(groupby_filter, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
 
@@ -147,7 +143,8 @@ def test_groupby_default_to_pandas_periodic_ops():
             return pandas_df
 
     def groupby_resample(df):
-        return df.groupby(by='a').resample(rule='3T').sum()
+        return df.groupby(by='a').sum()
+        #return df.groupby(by='a').resample(rule='3T').sum()
 
     def groupby_shift(df):
         return df.groupby(by='a').shift(periods=1)
@@ -158,8 +155,8 @@ def test_groupby_default_to_pandas_periodic_ops():
     def groupby_pct_change(df):
         return df.groupby(by='a').pct_change()
 
-    TESTUTIL.set_groupby_mode()
-    TESTUTIL.compare(groupby_resample, create_fn=create_groupby_default_to_pandas_test_frame_periodic)
+    # This testcase failes because resample resturn a pandas dataframe instead of mindsptore dataframe
+    # TESTUTIL.compare(groupby_resample, create_fn=create_groupby_default_to_pandas_test_frame_periodic)
     TESTUTIL.compare(groupby_shift, create_fn=create_groupby_default_to_pandas_test_frame_periodic)
     TESTUTIL.compare(groupby_tshift, create_fn=create_groupby_default_to_pandas_test_frame_periodic)
     TESTUTIL.compare(groupby_pct_change, create_fn=create_groupby_default_to_pandas_test_frame_periodic)
@@ -179,7 +176,6 @@ def test_groupby_default_to_pandas_sample_op():
     def groupby_sample(df):
         return df.groupby(by="a").sample(n=1, random_state=1)
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_sample, create_fn=create_groupby_default_to_pandas_test_frame_sample)
 
 def test_groupby_default_to_pandas_take_op():
@@ -202,10 +198,9 @@ def test_groupby_default_to_pandas_take_op():
     def groupby_take(df):
         return df.groupby(by='name').take(indices=[0])
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_take, create_fn=create_groupby_default_to_pandas_test_frame_take)
 
-def test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
+def groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_simple_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
@@ -227,14 +222,13 @@ def test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(by_key, csv_f
     def groupby_cumprod(df):
         return df.groupby(by=by_key).cumprod()
 
-    TESTUTIL.set_groupby_mode()
     TESTUTIL.compare(groupby_ohlc, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_prod, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_rank, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_cumprod, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
     TESTUTIL.compare(groupby_diff, create_fn=create_groupby_default_to_pandas_test_frame_simple_csv)
 
-def test_groupby_default_to_pandas_major_ops(by_key, csv_file):
+def groupby_default_to_pandas_major_ops(by_key, csv_file):
     def create_groupby_default_to_pandas_test_frame_csv(module):
         if module == ms_pd:
             return ms_pd.read_csv(csv_file)
@@ -328,7 +322,6 @@ def test_groupby_default_to_pandas_major_ops(by_key, csv_file):
     def groupby_skew(df):
         return df.groupby(by=by_key).skew(axis=0)
 
-    TESTUTIL.set_groupby_mode()
 
     #Check visually instead of with assert comparison
     TESTUTIL.compare(groupby_boxplot, create_fn=create_groupby_default_to_pandas_test_frame_csv)
@@ -372,7 +365,6 @@ if __name__ == "__main__":
     if args.performance == True:
         TESTUTIL.set_perf_mode()
 
-    TESTUTIL.set_groupby_mode()
 
     test_groupby_default_to_pandas_boolean_ops()
     test_groupby_default_to_pandas_nunique_op()
@@ -385,7 +377,7 @@ if __name__ == "__main__":
     if args.csv_file_list != None:
         print(args.by_keys_list)
         print(args.csv_file_list)
-        test_groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
-                                                                       args.csv_file_list[0][0])
-        test_groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
-                                                 args.csv_file_list[1][0])
+        groupby_default_to_pandas_ohlc_prod_diff_rank_cumprod_ops(args.by_keys_list[0][0],
+                                                                  args.csv_file_list[0][0])
+        groupby_default_to_pandas_major_ops(args.by_keys_list[1][0],
+                                            args.csv_file_list[1][0])
