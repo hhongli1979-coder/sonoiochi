@@ -134,6 +134,9 @@ int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 
   SetShapeArray(output, c_shape, c_shape_size);
+  if (parameter->quant_type_ == QuantType_QUANT_DYNAMIC) {
+    output->data_type_ = kNumberTypeFloat32;
+  }
   return NNACL_OK;
 }
 
