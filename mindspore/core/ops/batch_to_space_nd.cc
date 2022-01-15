@@ -43,23 +43,39 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   auto block_shape = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockShape));
   auto crops = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kCrops));
   size_t size = block_shape.size();
+  std::cout << "size：" << size << std::endl;
+  for(auto x : x_shape){
+     std::cout << "x：" << x << std::endl;
+  }
+
   for (size_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod = out_shape[i + offset] * block_shape[i];
     auto crops_sum = crops[i][0] + crops[i][1];
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, "crops sum", crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
+          std::cout << "i" << i << " block_shape" << block_shape[i] << "block_shape_Prod" << block_shape_prod << std::endl;;
+    std::cout << "out_shape i" << out_shape[i] << " out_shape[i + offset]" << out_shape[i + offset] << std::endl;
   }
-  if (out_shape[0] % block_shape_prod != 0) {
+  auto var_shape = input_args[kInputIndex0]->BuildShape();
+  auto x_shape_ptr = var_shape->cast<abstract::ShapePtr>();
+  if (!x_shape_ptr->IsDynamic() && out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
                              << " should be divisible by block_shape_prod " << block_shape_prod;
   }
+  if (x_shape_ptr->IsDynamic()) {
+    block_shape = GetValue<std::vector<int64_t>>(input_args[kInputIndex1]->BuildValue());
+    crops = GetValue<std::vector<std::vector<int64_t>>>(input_args[kInputIndex2]->BuildValue());
+  }
   out_shape[0] = int64_t(floor(out_shape[0] / static_cast<float>(block_shape_prod)));
+  std::cout << "out_shape 0" <<  out_shape[0] << " input_min_shape.size() " << input_min_shape.size() << std::endl;
   if (input_min_shape.size() == 0 || input_max_shape.size() == 0) {
     return std::make_shared<abstract::Shape>(out_shape);
   }
   auto output_min_shape = input_min_shape;
   auto output_max_shape = input_max_shape;
+  block_shape_prod = 1;
+  std::cout<< "dynamic" << x_shape_ptr->IsDynamic() << std::endl;
   for (size_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod_min = output_min_shape[i + offset] * block_shape[i];
@@ -72,11 +88,11 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
     output_min_shape[i + offset] = x_block_prod_min - crops_sum;
     output_max_shape[i + offset] = x_block_prod_max - crops_sum;
   }
-  if (output_min_shape[0] % block_shape_prod != 0) {
+  if (!x_shape_ptr->IsDynamic()&&output_min_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_min_shape[0]
                              << " should be divisible by block_shape_prod " << block_shape_prod;
   }
-  if (output_max_shape[0] % block_shape_prod != 0) {
+  if (!x_shape_ptr->IsDynamic()&&output_max_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_max_shape[0]
                              << " should be divisible by block_shape_prod " << block_shape_prod;
   }
