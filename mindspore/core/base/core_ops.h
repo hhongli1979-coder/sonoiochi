@@ -256,6 +256,7 @@ inline const PrimitivePtr kPrimSequenceMask = std::make_shared<Primitive>("Seque
 inline const PrimitivePtr kPrimRange = std::make_shared<Primitive>("Range");
 inline const PrimitivePtr kPrimSpaceToBatchND = std::make_shared<Primitive>("SpaceToBatchND");
 inline const PrimitivePtr kPrimBatchToSpaceND = std::make_shared<Primitive>("BatchToSpaceND");
+inline const PrimitivePtr kPrimDynamicBatchToSpaceND = std::make_shared<Primitive>("DynamicBatchToSpaceND");
 inline const PrimitivePtr kPrimDepthToSpace = std::make_shared<Primitive>("DepthToSpace");
 inline const PrimitivePtr kPrimBatchToSpace = std::make_shared<Primitive>("BatchToSpace");
 inline const PrimitivePtr kPrimSpaceToBatch = std::make_shared<Primitive>("SpaceToBatch");

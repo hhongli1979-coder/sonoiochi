@@ -23,6 +23,10 @@ from ...common.dtype import tensor, dtype_to_pytype
 from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 from .. import signature as sig
 
+class DynamicBatchToSpace(Primitive):
+    @prim_attr_register
+    def __init__(self, name):
+        super().__init__(name)
 
 class ScalarCast(PrimitiveWithInfer):
     """

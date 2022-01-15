@@ -5207,7 +5207,7 @@ class SpaceToBatch(PrimitiveWithInfer):
         return out_shape
 
 
-class BatchToSpace(PrimitiveWithInfer):
+class `BatchToSpace`(PrimitiveWithInfer):
     r"""
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 

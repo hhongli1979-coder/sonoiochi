@@ -43,7 +43,7 @@ from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSumm
                         TensorSummary, HistogramSummary, Print, Assert)
 from .control_ops import GeSwitch, Merge
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
-                        MakeRefKey,
+                        MakeRefKey,DynamicBatchToSpaceND,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay)
 
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
@@ -435,6 +435,7 @@ __all__ = [
     "ApplyCenteredRMSProp",
     "SpaceToBatchND",
     "BatchToSpaceND",
+    "DynamicBatchToSpaceND",
     "SquareSumAll",
     "BitwiseAnd",
     "BitwiseOr",
