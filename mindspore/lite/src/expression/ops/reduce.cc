@@ -53,14 +53,21 @@ static ImportReg reg(schema::PrimitiveType_ReduceFusion, ReturnNode<ReduceM>);
 
 std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   auto shpae_of_x = input(0)->dims();
-  auto shpae_of_axis = input(1)->dims();
+  std::vector<int> shpae_of_axis;
+
+  auto data = input(1)->node()->weight()->data().data();
+  int size = input(1)->dims().at(0);
+  auto int_data = reinterpret_cast<int*>(data);
+  for (int i = 0; i < size; i++) {
+    shpae_of_axis.push_back(int_data[i]);
+  }
+
   // assume no dynamic shape
   ShapeReduce reduce_shape;
   auto output_shape_kept_dims = ShapeReduce()(shpae_of_x, shpae_of_axis);
   auto tile_scaling = VectorDiv()(shpae_of_x, output_shape_kept_dims);
   auto reshape = NN::Reshape(output_shape_kept_dims);
   reshape->set_name(name() + "/reshape");
-
   auto g = (*reshape)({yt}).front();
   auto tile = NN::Tile(tile_scaling);
   tile->set_name(name() + "/tile");
@@ -69,39 +76,19 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   if (reduce_param->mode_ == schema::ReduceMode_ReduceSum) {
     return {sum_grad};
   } else if (reduce_param->mode_ == schema::ReduceMode_ReduceMean) {
-    // auto shpae_of_y = output(0)->dims();
-    // auto shape_x_mul = std::accumulate(shpae_of_x.begin(), shpae_of_x.end(), 1, std::multiplies<int>());
-    // auto shape_y_mul = std::accumulate(shpae_of_y.begin(), shpae_of_y.end(), 1, std::multiplies<int>());
-    // auto div_shape = shape_x_mul / shape_y_mul;
-    return {sum_grad};
+    auto shpae_of_y = output(0)->dims();
+    auto shape_x_mul = std::accumulate(shpae_of_x.begin(), shpae_of_x.end(), 1, std::multiplies<int>());
+    auto shape_y_mul = std::accumulate(shpae_of_y.begin(), shpae_of_y.end(), 1, std::multiplies<int>());
+    auto div_shape = static_cast<float>(shape_x_mul / shape_y_mul);
+    auto div_op = NN::Div();
+    auto d = div_op->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
+    auto dx = (*div_op)({sum_grad, d->input(0)});
+    return {dx};
 
   } else {
     return {};
   }
 }
-
-// @bprop_getters.register(P.ReduceMean)
-// def get_bprop_reduce_mean(self):
-//     """Grad definition for `ReduceMean` operation."""
-//     div_op = P.RealDiv()
-//     cast = P.Cast()
-//     dtype = P.DType()
-
-//     def bprop(x, axis, out, dout):
-//         grad = _sum_grad(x, axis, dout)
-//         shape_x = shape_op(x)
-//         shape_out = shape_op(out)
-//         if -1 in shape_x:
-//             shape_x = dyn_shape_op(x)
-//             shape_out = dyn_shape_op(out)
-//             div_shape = reduce_prod(shape_x) / reduce_prod(shape_out)
-//             dx = div_op(grad, cast(div_shape, dtype(grad)))
-//         else:
-//             div_shape = F.shape_mul(shape_x) / F.shape_mul(shape_out)
-//             dx = div_op(grad, cast(F.scalar_to_array(div_shape), dtype(grad)))
-//         return dx, zeros_like(axis)
-
-//     return bprop
 
 namespace NN {
 Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {

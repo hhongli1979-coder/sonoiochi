@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_ADD_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_ADD_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
 
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
@@ -23,14 +23,21 @@
 
 namespace mindspore {
 namespace lite {
-class AddM : public Node {
+
+class ArithmeticSelfM : public Node {
  public:
-  AddM();
-  std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                        std::vector<uint32_t> outputIndex);
+  ArithmeticSelfM(schema::PrimitiveType type);
+ protected:
 };
 
-}
-}
-#endif 
+class NegM : public ArithmeticSelfM {
+ public:
+  NegM();
+  std::vector<EXPR *> Grad(EXPR *expr) override;
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                              std::vector<uint32_t> outputIndex) override;
+};
+
+}  // namespace lite
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_

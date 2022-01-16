@@ -15,7 +15,7 @@
  */
 
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_DESNS_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
@@ -44,4 +44,5 @@ class DenseM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
+

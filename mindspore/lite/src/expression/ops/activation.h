@@ -15,7 +15,7 @@
  */
 
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_ACTIVATION_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_ACTIVTION_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_ACTIVATION_H_
 
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
@@ -42,6 +42,6 @@ class ActGradM : public Node {
                                              std::vector<uint32_t> outputIndex) override; // for export
 };
 
-}
-}
-#endif 
+}  // namespace lite 
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_ACTIVATION_H_

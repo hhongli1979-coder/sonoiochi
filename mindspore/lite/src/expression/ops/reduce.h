@@ -31,7 +31,7 @@ class ReduceM : public Node {
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
   Param *weight() override { return input(1)->node()->data(); }
   std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                         std::vector<uint32_t> outputIndex);
+                                                         std::vector<uint32_t> outputIndex) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
