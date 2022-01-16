@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
