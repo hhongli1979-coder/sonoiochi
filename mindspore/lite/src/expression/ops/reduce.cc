@@ -19,6 +19,7 @@
 #include "src/expression/ops/reshape.h"
 #include "src/expression/ops.h"
 #include "src/expression/ops_utils.h"
+#include "src/expression/import.h"
 #include "nnacl/reduce_parameter.h"
 #include "src/expression/import.h"
 
@@ -49,7 +50,6 @@ std::unique_ptr<mindspore::schema::CNodeT> ReduceM::CreateCNode(std::vector<uint
   reduce_node->primitive->value.value = prim;
   return reduce_node;
 }
-static ImportReg reg(schema::PrimitiveType_ReduceFusion, ReturnNode<ReduceM>);
 
 std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   auto shpae_of_x = input(0)->dims();
@@ -89,6 +89,9 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
     return {};
   }
 }
+
+static ImportReg reg(schema::PrimitiveType_ReduceFusion,ReturnNode<ReduceM>);
+
 
 namespace NN {
 Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {

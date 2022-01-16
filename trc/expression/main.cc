@@ -15,7 +15,7 @@ std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   return netTrain;
 }
 
-#if 0
+#if 1
 int main(int argc, char *argv[]) {
   /*
   std::unique_ptr<Net> net;

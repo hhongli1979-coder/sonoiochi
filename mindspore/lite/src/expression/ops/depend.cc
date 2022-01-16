@@ -15,11 +15,17 @@
  */
 
 #include "src/expression/ops/depend.h"
+#include "inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 
-
+DependM::DependM() : Node() {
+  auto param = malloc(sizeof(OpParameter));
+  SetOpParam(param);
+  set_primitive(schema::PrimitiveType_Depend);
+  set_name(UniqueName("Depend"));
+}
 namespace NN {
 Node *Depend() {
   auto d = new DependM();

@@ -108,6 +108,7 @@ class Node {
  protected:
   std::vector<EXPR> expr_;
   int InferShape();
+  void DelWeights();
  
  virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex);

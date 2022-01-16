@@ -171,6 +171,7 @@ void Node::MakeEntry(ExportSession *session) {
   size_t last_id = session->meta_graph()->allTensors.size();
   int type = (primitive() == schema::PrimitiveType_NONE) ? NodeType_ValueNode : NodeType_CNode;
   auto data = (type == NodeType_ValueNode) ? this->data()->data() : empty;
+  if (data.empty()) type =NodeType_CNode;  // input is Cnode !!?
   int idx = 0;
   for (size_t i = 0; i < outputs; i++) {
     if (session->IsToDependOnly(expr(i))) continue;
@@ -180,7 +181,8 @@ void Node::MakeEntry(ExportSession *session) {
     auto odims = dims(i);
     auto data_type = expr(i)->data_type();
     auto format = expr(i)->format();
-    auto otensor = CreateTensor(name() + "-" + std::to_string(i + 1), type, data_type, odims, format, data);
+    std::string footer = (i>0)?("-"+ std::to_string(i)):"";
+    auto otensor = CreateTensor(name() + footer, type, data_type, odims, format, data);
     session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
   if (primitive() != schema::PrimitiveType_NONE) {
@@ -220,6 +222,12 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
     tensorT->data = data;
   }
   return tensorT;
+}
+
+void Node::DelWeights() {
+  for (size_t i=1; i< InputsNum(); i++) {
+    delete expr()->params(i)->node();
+  }
 }
 
 Node::~Node() {}

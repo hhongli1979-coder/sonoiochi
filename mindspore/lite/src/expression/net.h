@@ -31,8 +31,7 @@ class Net : public Node {
  public:
   Net() = default;
   Net(std::string name) : Node(name) {}
-  
-  
+  virtual ~Net();
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
     input_ = inputs;
@@ -41,7 +40,7 @@ class Net : public Node {
     return x;
   }
   void update_name(std::string name) override;
-  std::unique_ptr<Net> TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
+  Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
   void PushOp(Node *n) { ops_.push_back(n); }
   void PushOutput(EXPR *e) { output_.push_back(e); }
@@ -51,12 +50,10 @@ class Net : public Node {
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
   int BuildGrad(Node *optimizer, std::set<Node *> learnable);
-
-  
-  mindspore::schema::MetaGraphT *MakeMs();
+  std::unique_ptr<schema::MetaGraphT> MakeMs();
+  std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   int Save(const schema::MetaGraphT& graph, std::string filename);
-  virtual ~Net();
   protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {

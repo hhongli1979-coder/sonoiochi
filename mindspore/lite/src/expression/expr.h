@@ -49,6 +49,7 @@ class EXPR {
   void set_params(int idx, EXPR *expr) { params_[idx] = expr; }
   void add_params(EXPR *e) {params_.push_back(e);}
   std::vector<EXPR *>& params() { return params_; }
+  EXPR *params(int i) {return params_[i];}
   void SetSize(int n) {params_.resize(n);}
   void SetDims(std::vector<int> dims) {dims_ = dims;}
   std::vector<int> &dims() {return dims_;}

@@ -31,20 +31,24 @@
 namespace mindspore {
 namespace lite {
 
+void InputM::SetUp(const std::vector<int> &dims, TypeId data_type, int fmt) {
+  expr()->SetSize(0);
+  expr()->SetDims(dims);
+  expr()->set_data_type(data_type);
+  expr()->set_format(fmt);
+  set_primitive(schema::PrimitiveType_NONE);
+} 
 
-
-InputM::InputM(const std::vector<int> dims, TypeId data_type, int fmt) : Node() {
-    expr()->SetSize(0);
-    expr()->SetDims(dims);
-    expr()->set_data_type(data_type);
-    expr()->set_format(fmt);
-    set_primitive(schema::PrimitiveType_NONE);
+InputM::InputM(const std::vector<int> &dims, TypeId data_type, int fmt) : Node() {
+     SetUp(dims,data_type,fmt);  
   }
 
-InputM::InputM(const schema::Tensor *tensor) {
+InputM::InputM(const schema::Tensor *tensor): Node() {
   std::vector<int> dims(tensor->dims()->size());
   std::transform(tensor->dims()->begin(), tensor->dims()->end(),dims.begin(),[](int32_t x) {return x;});
-  InputM(dims,static_cast<TypeId>(tensor->dataType()), tensor->format());
+  SetUp(dims,static_cast<TypeId>(tensor->dataType()), tensor->format());
+  if (tensor->name())
+    set_name(tensor->name()->str());
   data_.Copy(tensor->data()->data(), tensor->data()->size());
 }
 

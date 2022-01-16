@@ -47,6 +47,7 @@ void DenseM::CreateWeights() {
   AddLearn(node);
 }
 
+
 std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto src_param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   bool ta = src_param->a_transpose_;

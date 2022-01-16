@@ -25,9 +25,10 @@
 namespace mindspore {
 namespace lite {
 
-class ReduceM : public Node {
- public:
-  ReduceM () : Node() {}
+class ReduceM: public Node {
+  public:
+  ReduceM() = default;
+  virtual ~ReduceM() { DelWeights();}
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
   Param *weight() override { return input(1)->node()->data(); }
   std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
@@ -37,4 +38,4 @@ class ReduceM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
