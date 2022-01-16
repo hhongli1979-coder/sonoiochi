@@ -30,7 +30,7 @@ namespace mindspore {
 namespace fl {
 namespace server {
 namespace kernel {
-constexpr uint32_t kPrintGetModelForEveryRetryTime = 50;
+constexpr uint32_t kPrintGetModelForEveryRetryTime = 1000;
 class GetModelKernel : public RoundKernel {
  public:
   GetModelKernel() : executor_(nullptr), iteration_time_window_(0), retry_count_(0) {}

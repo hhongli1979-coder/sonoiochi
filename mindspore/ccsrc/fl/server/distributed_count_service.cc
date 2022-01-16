@@ -24,7 +24,7 @@ namespace fl {
 namespace server {
 void DistributedCountService::Initialize(const std::shared_ptr<ps::core::ServerNode> &server_node,
                                          uint32_t counting_server_rank) {
-  MS_EXCEPTION_IF_NULL(server_node);
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_node);
   server_node_ = server_node;
   local_rank_ = server_node_->rank_id();
   server_num_ = ps::PSContext::instance()->initial_server_num();
@@ -33,7 +33,7 @@ void DistributedCountService::Initialize(const std::shared_ptr<ps::core::ServerN
 }
 
 void DistributedCountService::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
-  MS_EXCEPTION_IF_NULL(communicator);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
   communicator_ = communicator;
   communicator_->RegisterMsgCallBack(
     "count", std::bind(&DistributedCountService::HandleCountRequest, this, std::placeholders::_1));
@@ -47,7 +47,7 @@ void DistributedCountService::RegisterMessageCallback(const std::shared_ptr<ps::
 void DistributedCountService::RegisterCounter(const std::string &name, size_t global_threshold_count,
                                               const CounterHandlers &counter_handlers) {
   if (!counter_handlers.first_count_handler || !counter_handlers.last_count_handler) {
-    MS_LOG(EXCEPTION) << "First count handler or last count handler is not set.";
+    MS_LOG(ERROR) << "First count handler or last count handler is not set.";
     return;
   }
   if (global_threshold_count_.count(name) != 0) {
@@ -81,7 +81,7 @@ bool DistributedCountService::ReInitCounter(const std::string &name, size_t glob
 }
 
 bool DistributedCountService::Count(const std::string &name, const std::string &id, std::string *reason) {
-  MS_LOG(INFO) << "Rank " << local_rank_ << " reports count for " << name << " of " << id;
+  MS_LOG(DEBUG) << "Rank " << local_rank_ << " reports count for " << name << " of " << id;
   if (local_rank_ == counting_server_rank_) {
     if (global_threshold_count_.count(name) == 0) {
       MS_LOG(ERROR) << "Counter for " << name << " is not registered.";
@@ -90,12 +90,12 @@ bool DistributedCountService::Count(const std::string &name, const std::string &
 
     std::unique_lock<std::mutex> lock(mutex_[name]);
     if (global_current_count_[name].size() >= global_threshold_count_[name]) {
-      MS_LOG(ERROR) << "Count for " << name << " is already enough. Threshold count is "
-                    << global_threshold_count_[name];
+      MS_LOG(INFO) << "Count for " << name << " is already enough. Threshold count is "
+                   << global_threshold_count_[name];
       return false;
     }
 
-    MS_LOG(INFO) << "Leader server increase count for " << name << " of " << id;
+    MS_LOG(DEBUG) << "Leader server increase count for " << name << " of " << id;
     (void)global_current_count_[name].insert(id);
     if (!TriggerCounterEvent(name, reason)) {
       MS_LOG(ERROR) << "Leader server trigger count event failed.";
@@ -133,7 +133,7 @@ bool DistributedCountService::Count(const std::string &name, const std::string &
 }
 
 bool DistributedCountService::CountReachThreshold(const std::string &name) {
-  MS_LOG(INFO) << "Rank " << local_rank_ << " query whether count reaches threshold for " << name;
+  MS_LOG(DEBUG) << "Rank " << local_rank_ << " query whether count reaches threshold for " << name;
   if (local_rank_ == counting_server_rank_) {
     if (global_threshold_count_.count(name) == 0) {
       MS_LOG(ERROR) << "Counter for " << name << " is not registered.";
@@ -217,7 +217,7 @@ void DistributedCountService::HandleCountRequest(const std::shared_ptr<ps::core:
       "Count for " + name + " is already enough. Threshold count is " + std::to_string(global_threshold_count_[name]);
     count_rsp.set_result(false);
     count_rsp.set_reason(reason);
-    MS_LOG(ERROR) << reason;
+    MS_LOG(INFO) << reason;
     if (!communicator_->SendResponse(count_rsp.SerializeAsString().data(), count_rsp.SerializeAsString().size(),
                                      message)) {
       MS_LOG(ERROR) << "Sending response failed.";

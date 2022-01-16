@@ -242,7 +242,7 @@ inline size_t GetTypeIdByte(const TypeId &type) {
     case kNumberTypeUInt64:
       return kNumberTypeUInt64Type;
     default:
-      MS_LOG(EXCEPTION) << "TypeId " << type << " not supported.";
+      MS_LOG(ERROR) << "TypeId " << type << " not supported.";
       return 0;
   }
 }

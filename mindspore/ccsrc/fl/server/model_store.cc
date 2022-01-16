@@ -25,7 +25,7 @@ namespace fl {
 namespace server {
 void ModelStore::Initialize(uint32_t max_count) {
   if (!Executor::GetInstance().initialized()) {
-    MS_LOG(EXCEPTION) << "Server's executor must be initialized before model storage.";
+    MS_LOG(ERROR) << "Server's executor must be initialized before model storage.";
     return;
   }
 
@@ -114,7 +114,7 @@ size_t ModelStore::model_size() const { return model_size_; }
 std::shared_ptr<MemoryRegister> ModelStore::AssignNewModelMemory() {
   std::map<std::string, AddressPtr> model = Executor::GetInstance().GetModel();
   if (model.empty()) {
-    MS_LOG(EXCEPTION) << "Model feature map is empty.";
+    MS_LOG(ERROR) << "Model feature map is empty.";
     return nullptr;
   }
 
@@ -144,12 +144,12 @@ std::shared_ptr<MemoryRegister> ModelStore::AssignNewModelMemory() {
 size_t ModelStore::ComputeModelSize() {
   std::unique_lock<std::mutex> lock(model_mtx_);
   if (iteration_to_model_.empty()) {
-    MS_LOG(EXCEPTION) << "Calculating model size failed: model for iteration 0 is not stored yet. ";
+    MS_LOG(ERROR) << "Calculating model size failed: model for iteration 0 is not stored yet. ";
     return 0;
   }
 
   const auto &model = iteration_to_model_[kInitIterationNum];
-  MS_EXCEPTION_IF_NULL(model);
+  MS_ERROR_IF_NULL_W_RET_VAL(model, 0);
   size_t model_size = std::accumulate(model->addresses().begin(), model->addresses().end(), static_cast<size_t>(0),
                                       [](size_t s, const auto &weight) { return s + weight.second->size; });
   MS_LOG(INFO) << "Model size in byte is " << model_size;

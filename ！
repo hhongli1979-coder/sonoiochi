@@ -1,0 +1,45 @@
+fix fl-server log level
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# Date:      Wed Jan 12 19:40:29 2022 +0800
+#
+# On branch master
+# Your branch is up to date with 'origin/master'.
+#
+# Changes to be committed:
+#	modified:   ccsrc/fl/server/cert_verify.cc
+#	modified:   ccsrc/fl/server/collective_ops_impl.cc
+#	modified:   ccsrc/fl/server/common.h
+#	modified:   ccsrc/fl/server/distributed_count_service.cc
+#	modified:   ccsrc/fl/server/distributed_metadata_store.cc
+#	modified:   ccsrc/fl/server/executor.cc
+#	modified:   ccsrc/fl/server/iteration.cc
+#	modified:   ccsrc/fl/server/iteration_metrics.cc
+#	modified:   ccsrc/fl/server/kernel/aggregation_kernel_factory.cc
+#	modified:   ccsrc/fl/server/kernel/apply_momentum_kernel.h
+#	modified:   ccsrc/fl/server/kernel/fed_avg_kernel.h
+#	modified:   ccsrc/fl/server/kernel/kernel_factory.h
+#	modified:   ccsrc/fl/server/kernel/optimizer_kernel.h
+#	modified:   ccsrc/fl/server/kernel/params_info.cc
+#	modified:   ccsrc/fl/server/kernel/round/client_list_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/exchange_keys_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/get_keys_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/get_list_sign_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/get_model_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/get_model_kernel.h
+#	modified:   ccsrc/fl/server/kernel/round/get_secrets_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/pull_weight_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/push_list_sign_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/push_metrics_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/push_weight_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/reconstruct_secrets_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/share_secrets_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/start_fl_job_kernel.cc
+#	modified:   ccsrc/fl/server/kernel/round/update_model_kernel.cc
+#	modified:   ccsrc/fl/server/memory_register.h
+#	modified:   ccsrc/fl/server/model_store.cc
+#	modified:   ccsrc/fl/server/parameter_aggregator.cc
+#	modified:   ccsrc/fl/server/round.cc
+#
