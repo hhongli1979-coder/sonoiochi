@@ -3519,7 +3519,7 @@ class GetNext(Primitive):
         validator.check_value_type("output_num", output_num, [int], self.name)
 
 
-class PReLU(PrimitiveWithInfer):
+class PReLU(Primitive):
     r"""
     Parametric Rectified Linear Unit activation function.
 
