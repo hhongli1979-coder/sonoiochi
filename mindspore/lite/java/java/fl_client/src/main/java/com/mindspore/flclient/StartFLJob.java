@@ -6,6 +6,7 @@ package com.mindspore.flclient;
 
 import com.google.flatbuffers.FlatBufferBuilder;
 
+import com.mindspore.flclient.compress.CompressExecutor;
 import com.mindspore.flclient.model.AlInferBert;
 import com.mindspore.flclient.model.AlTrainBert;
 import com.mindspore.flclient.model.Client;
@@ -17,15 +18,19 @@ import com.mindspore.flclient.model.TrainLenet;
 import com.mindspore.flclient.pki.PkiBean;
 import com.mindspore.flclient.pki.PkiUtil;
 
+import mindspore.schema.*;
+import mindspore.schema.*;
+import mindspore.schema.*;
 import mindspore.schema.FLPlan;
 import mindspore.schema.FeatureMap;
 import mindspore.schema.RequestFLJob;
 import mindspore.schema.ResponseCode;
-import mindspore.schema.ResponseFLJob;
+import mindspore.schema.CompressType;
 
 import java.io.IOException;
 import java.security.cert.Certificate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Logger;
 
 import static com.mindspore.flclient.LocalFLParameter.ALBERT;
@@ -107,6 +112,7 @@ public class StartFLJob {
                     .iteration(iteration)
                     .signData(pkiBean.getSignData())
                     .certificateChain(pkiBean.getCertificates())
+                    .downloadCompressTypeOffset(flParameter.getDownloadCompressType())
                     .build();
         }
         return builder.flName(flParameter.getFlName())
@@ -114,6 +120,7 @@ public class StartFLJob {
                 .id(localFLParameter.getFlID())
                 .dataSize(dataSize)
                 .iteration(iteration)
+                .downloadCompressTypeOffset(flParameter.getDownloadCompressType())
                 .build();
     }
 
@@ -255,6 +262,24 @@ public class StartFLJob {
         return FLClientStatus.SUCCESS;
     }
 
+    private List<FeatureMap> parseFeatureMapList(ResponseFLJob flJob) {
+        List<FeatureMap> featureMaps;
+        byte compressType = flJob.compressType();
+        if (flJob.compressType() == mindspore.schema.CompressType.NO_COMPRESS) {
+            LOGGER.info(Common.addTag("[parseFeatureMapList] create no compress feature map."));
+            featureMaps = new ArrayList<>();
+            for (int i = 0; i < flJob.featureMapLength(); i++) {
+                featureMaps.add(flJob.featureMap(i));
+            }
+        } else {
+            List<CompressFeatureMap> compressFeatureMapList = new ArrayList<>();
+            for (int i = 0; i < flJob.compressFeatureMapLength(); i++) {
+                compressFeatureMapList.add(flJob.compressFeatureMap(i));
+            }
+            featureMaps = CompressExecutor.getInstance().deCompressWeight(compressType, compressFeatureMapList);
+        }
+        return featureMaps;
+    }
 
     private FLClientStatus hybridFeatures(ResponseFLJob flJob) {
         FLClientStatus status;
@@ -263,8 +288,10 @@ public class StartFLJob {
         ArrayList<FeatureMap> trainFeatureMaps = new ArrayList<FeatureMap>();
         ArrayList<FeatureMap> inferFeatureMaps = new ArrayList<FeatureMap>();
         featureSize = 0;
-        for (int i = 0; i < fmCount; i++) {
-            FeatureMap feature = flJob.featureMap(i);
+        List<FeatureMap> featureMapList = parseFeatureMapList(flJob);
+
+        for (int i = 0; i < featureMapList.size(); i++) {
+            FeatureMap feature = featureMapList.get(i);
             if (feature == null) {
                 LOGGER.severe(Common.addTag("[startFLJob] the feature returned from server is null"));
                 retCode = ResponseCode.SystemError;
@@ -328,10 +355,12 @@ public class StartFLJob {
         FLClientStatus status;
         Client client = ClientManager.getClient(flParameter.getFlName());
         int fmCount = flJob.featureMapLength();
-        ArrayList<FeatureMap> featureMaps = new ArrayList<FeatureMap>();
         featureSize = 0;
-        for (int i = 0; i < fmCount; i++) {
-            FeatureMap feature = flJob.featureMap(i);
+        List<FeatureMap> featureMapList = parseFeatureMapList(flJob);
+
+        ArrayList<FeatureMap> featureMaps = new ArrayList<>();
+        for (int i = 0; i < featureMapList.size(); i++) {
+            FeatureMap feature = featureMapList.get(i);
             if (feature == null) {
                 LOGGER.severe(Common.addTag("[startFLJob] the feature returned from server is null"));
                 retCode = ResponseCode.SystemError;
@@ -439,8 +468,8 @@ public class StartFLJob {
 
         switch (responseRetCode) {
             case (ResponseCode.SUCCEED):
-                if (flJob.featureMapLength() <= 0) {
-                    LOGGER.severe(Common.addTag("[startFLJob] the feature size get from server is zero"));
+                if (flJob.compressType() == CompressType.NO_COMPRESS && flJob.featureMapLength() <= 0) {
+                    LOGGER.warning(Common.addTag("[startFLJob] the feature size get from server is zero"));
                     retCode = ResponseCode.SystemError;
                     return FLClientStatus.FAILED;
                 }
@@ -485,6 +514,7 @@ public class StartFLJob {
         private int equipCertOffset = 0;
         private int equipCACertOffset = 0;
         private int rootCertOffset = 0;
+        private byte downloadCompressTypeOffset = 0;
 
         public RequestStartFLJobBuilder() {
             builder = new FlatBufferBuilder();
@@ -572,6 +602,17 @@ public class StartFLJob {
         }
 
         /**
+         * downloadCompressType
+         *
+         * @param compressType byte
+         * @return RequestStartFLJobBuilder
+         */
+        public RequestStartFLJobBuilder downloadCompressTypeOffset(byte downloadCompressTypeOffset) {
+            this.downloadCompressTypeOffset = downloadCompressTypeOffset;
+            return this;
+        }
+
+        /**
          * set certificateChain
          *
          * @param certificates Certificate array
@@ -616,6 +657,7 @@ public class StartFLJob {
             RequestFLJob.addEquipCaCert(builder, equipCACertOffset);
             RequestFLJob.addEquipCert(builder, equipCertOffset);
             RequestFLJob.addKeyAttestation(builder, keyAttestationOffset);
+            RequestFLJob.addCompressType(builder, downloadCompressTypeOffset);
             int root = RequestFLJob.endRequestFLJob(builder);
             builder.finish(root);
             return builder.sizedByteArray();

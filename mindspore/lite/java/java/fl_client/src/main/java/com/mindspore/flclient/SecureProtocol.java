@@ -406,6 +406,9 @@ public class SecureProtocol {
                 data2[j] = data2[j] * trainDataSize;
             }
             int featureName = builder.createString(key);
+
+
+
             int weight = FeatureMap.createDataVector(builder, data2);
             int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
             featuresMap[i] = featureMap;

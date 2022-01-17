@@ -45,7 +45,9 @@ class GetModelKernel : public RoundKernel {
   void GetModel(const schema::RequestGetModel *get_model_req, const std::shared_ptr<FBBuilder> &fbb);
   void BuildGetModelRsp(const std::shared_ptr<FBBuilder> &fbb, const schema::ResponseCode retcode,
                         const std::string &reason, const size_t iter,
-                        const std::map<std::string, AddressPtr> &feature_maps, const std::string &timestamp);
+                        const std::map<std::string, AddressPtr> &feature_maps, const std::string &timestamp,
+                        const schema::CompressType &compressType = schema::CompressType_NO_COMPRESS,
+                        const std::map<std::string, AddressPtr> &compress_feature_maps = {});
 
   // The executor is for getting model for getModel request.
   Executor *executor_;

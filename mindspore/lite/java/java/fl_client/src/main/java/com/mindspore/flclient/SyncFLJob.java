@@ -439,6 +439,7 @@ public class SyncFLJob {
         String nameRegex = args[18];
         String serverMod = args[19];
         int batchSize = Integer.parseInt(args[20]);
+        byte downloadCompressType = Byte.parseByte(args[21]);
 
         FLParameter flParameter = FLParameter.getInstance();
 
@@ -467,6 +468,7 @@ public class SyncFLJob {
                 flParameter.setThreadNum(threadNum);
                 flParameter.setCpuBindMode(BindMode.valueOf(cpuBindMode));
                 flParameter.setBatchSize(batchSize);
+                flParameter.setDownloadCompressType(downloadCompressType);
                 syncFLJob.flJobRun();
                 break;
             case "inference":
@@ -491,6 +493,7 @@ public class SyncFLJob {
                 flParameter.setUseElb(useElb);
                 flParameter.setServerNum(serverNum);
                 flParameter.setServerMod(ServerMod.valueOf(serverMod));
+                flParameter.setDownloadCompressType(downloadCompressType);
                 syncFLJob.getModel();
                 break;
             default:
