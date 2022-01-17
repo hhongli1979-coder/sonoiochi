@@ -42,7 +42,7 @@ class Net : public Node {
   void update_name(std::string name) override;
   Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
-  void PushOp(Node *n) { ops_.push_back(n); }
+  
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
   std::set<Node *> FindLearnable() override;
@@ -62,7 +62,7 @@ class Net : public Node {
      node->update_name(name);
   }
   }
-  std::vector<Node *> ops_;
+  
   private:
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression

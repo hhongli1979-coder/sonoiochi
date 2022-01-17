@@ -104,11 +104,12 @@ class Node {
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
   // export
   void MakeEntry(ExportSession *session);
+  void PushOp(Node *n) { ops_.push_back(n); }
   std::shared_ptr<OpParameter> opParam_;
  protected:
-  std::vector<EXPR> expr_;
+  std::vector<EXPR> expr_; // hold outputs
+  std::vector<Node *> ops_; //all nodes or subnets
   int InferShape();
-  void DelWeights();
  
  virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex);
@@ -118,7 +119,6 @@ std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int da
  private:
   int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors);
   void FreeAllTensors(std::vector<Tensor*> *tensors);
-
   static int name_id;
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;

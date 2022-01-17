@@ -28,6 +28,7 @@ x=M.Tensor(np.random.randn(batch,3,224,224), M.float32)
 
 export(n,x,file_name="mobilenetv2_fwd",file_format='MINDIR')
 
+
 label = M.Tensor(np.zeros([batch,10]).astype(np.float32))
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)

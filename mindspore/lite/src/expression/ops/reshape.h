@@ -27,7 +27,6 @@ class ReshapeM : public Node {
  public:
   ReshapeM()=default;
   explicit ReshapeM(const std::vector<int> &shape);
-  virtual ~ReshapeM() { DelWeights();}
 };
 }
 }

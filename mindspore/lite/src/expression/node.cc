@@ -127,6 +127,7 @@ Node *Node::CreateWeights(int index, std::vector<int> dims, TypeId data_type, in
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
   weights->data()->SetSize(size);
   expr()->set_params(index, weights->expr());
+  PushOp(weights);
   return weights;
 }
 
@@ -139,6 +140,7 @@ Node *Node::CreateConstTensor(int index, std::vector<int> dims, TypeId data_type
   tensor->data()->SetSize(size);
   tensor->data()->Copy(reinterpret_cast<const uint8_t *>(data), size);
   expr()->set_params(index, tensor->expr());
+  PushOp(tensor);
   return tensor;
 }
 
@@ -224,13 +226,10 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
   return tensorT;
 }
 
-void Node::DelWeights() {
-  for (size_t i=1; i< InputsNum(); i++) {
-    delete expr()->params(i)->node();
-  }
+Node::~Node() {
+  for (auto &op: ops_)
+    delete op;
 }
-
-Node::~Node() {}
 
 }  // namespace lite
 }  // namespace mindspore

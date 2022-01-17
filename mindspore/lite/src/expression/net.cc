@@ -158,8 +158,6 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 
 Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
-  REG(loss_fn);
-  REG(optimizer);
   auto x = (*net)(inputs);
   net->BuildGrad(optimizer);
   return net;
@@ -177,7 +175,10 @@ Net::~Net() {
     }
   }
   #endif
-  for (auto &itr : ops_) delete itr;
+  for (auto &itr : ops_) {
+    std::cout << itr->name() << std::endl;
+    delete itr;
+  };
   ops_.clear();
   // EXPR::Delete(output_);
   output_.clear();

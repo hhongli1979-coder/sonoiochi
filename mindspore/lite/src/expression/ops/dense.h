@@ -32,7 +32,6 @@ class DenseM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                               std::vector<uint32_t> outputIndex) override;
-  virtual ~DenseM() {DelWeights();} 
  private:
   void Init() {
     expr()->SetSize(2);

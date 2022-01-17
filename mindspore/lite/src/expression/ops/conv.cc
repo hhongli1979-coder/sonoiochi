@@ -44,6 +44,8 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   conv_param->dilation_h_ = cfg.dilation_[0];
   conv_param->dilation_w_ = cfg.dilation_[1];
   conv_param->group_ = cfg.group_;
+  conv_param->out_format_= NHWC;
+  conv_param->act_type_ =  ActType_No;
   Init();
   Param::Mode mode = Param::String2Enum(cfg.weight_init_);
   auto weight_data = input(1)->node()->data();
@@ -105,14 +107,16 @@ std::unique_ptr<schema::CNodeT> ConvM::CreateCNode(std::vector<uint32_t> inputIn
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
   auto convNode = Node::CreateCNode(inputIndex, outputIndex);
   auto prim = new schema::Conv2DFusionT;
-  prim->pad_mode = schema::PadMode_SAME;
-  prim->format = schema::Format_NHWC;
+  prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
+  prim->format = static_cast<schema::Format>(conv_param->out_format_);
   prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
   prim->kernel_size = {conv_param->kernel_h_, conv_param->kernel_w_};
   prim->dilation = {conv_param->dilation_h_, conv_param->dilation_w_};
   prim->out_channel = conv_param->output_channel_;
   prim->in_channel = conv_param->input_channel_;
   prim->group = conv_param->group_;
+  prim->pad_mode = static_cast<schema::PadMode>(conv_param->pad_mode_);
+  prim->pad_list={conv_param->pad_u_,conv_param->pad_d_, conv_param->pad_l_, conv_param->pad_r_};
   convNode->primitive->value.value = prim;
   return convNode;
 }
