@@ -843,8 +843,7 @@ class MaxPoolGrad(_PoolGrad):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
-        super(MaxPoolGrad, self).__init__(
-            kernel_size, strides, pad_mode, data_format)
+        super(MaxPoolGrad, self).__init__(kernel_size, strides, pad_mode, data_format)
 
     def infer_shape(self, x1_shape, x2_shape, grad_shape):
         return x1_shape

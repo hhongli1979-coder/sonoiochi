@@ -50,15 +50,15 @@ abstract::ShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
 }
 TypePtr MaxPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();
-  const std::set<TypePtr> maxpool_grad_valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kFloat32,
+  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kFloat32,
                                                       kFloat64, kUInt8, kUInt16, kUInt32, kUInt64};
   auto orig_input_type = input_args[0]->BuildType();
   auto orig_output_type = input_args[0]->BuildType();
   auto grad_type = input_args[0]->BuildType();
   auto inferred_type =
-    CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, maxpool_grad_valid_types, name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, maxpool_grad_valid_types, name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, maxpool_grad_valid_types, name);
+    CheckAndConvertUtils::CheckTensorTypeValid("orig_input", orig_input_type, valid_types, name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_output", orig_output_type, valid_types, name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, valid_types, name);
   return inferred_type;
 }
 AbstractBasePtr MaxPoolGradV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
