@@ -318,7 +318,7 @@ def repartition(parts, output_shape, mblock_size):
 
         def slice_task(df, i, j, row_slice, col_slice, is_series=False):
             if is_series:
-                return Partition.put(df.iloc[row_slice].copy(), (i, j), is_series=True)
+                return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
             else:
                 return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
 
@@ -385,3 +385,20 @@ def axis_repartition(parts, size, axis=0, mblock_size=32):
                 idx = future_parts[future]
                 result[idx, :] = future.result()
     return result
+
+
+def set_index(partitions, labels):
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {}
+        start = 0
+        for row_parts in partitions:
+            end = start + row_parts[0].num_rows
+            if labels is None:
+                sub_new_labels = pandas.RangeIndex(start, end)
+            else:
+                sub_new_labels = labels[start:end]
+            for part in row_parts:
+                future_parts[executor.submit(part.set_index, sub_new_labels)] = part
+            start = end
+        for future in concurrent.futures.as_completed(future_parts):
+            continue # loop through all futures make sure all parts have set their index

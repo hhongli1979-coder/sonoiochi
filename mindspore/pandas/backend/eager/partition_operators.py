@@ -352,7 +352,7 @@ def repartition(parts, output_shape, mblock_size):
 
         if is_series:
             output_parts = np.array(
-                [[Partition.put(df.iloc[rs].copy(), (i, 0), is_series=True)]
+                [[Partition.put(df.iloc[rs].copy(), (i, 0), container_type=pandas.Series)]
                  for i, rs in zip(range(row_size), row_slices)]
             )
         else:
@@ -456,3 +456,16 @@ def axis_repartition(parts, size, axis=0, mblock_size=32):
                 result[i, j] = Partition(data, (i, j), *data.shape)
 
     return result
+
+
+def set_index(partitions, labels):
+    start = 0
+    for row_parts in partitions:
+        end = start + row_parts[0].num_rows
+        if labels is None:
+            sub_new_labels = pandas.RangeIndex(start, end)
+        else:
+            sub_new_labels = labels[start:end]
+        for part in row_parts:
+            part.set_index(sub_new_labels)
+        start = end

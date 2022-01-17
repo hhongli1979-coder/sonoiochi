@@ -30,19 +30,24 @@ class Worker(Process):
         for task in iter(self.input_queue.get, 'STOP'):
             if isinstance(task, tuple):
                 future_id = task[0]
-                remote_func = task[1]
-                args = task[2]
+                meta_data_id = task[1]
+                remote_func = task[2]
+                args = task[3]
 
                 # execute the function and put int object store with the future_id
-                output = remote_func(self.client, *args)
+                output, meta_data = remote_func(self.client, *args)
 
                 try:
                     output_serial = pickle.dumps(output)
                     self.client.put(output_serial, object_id=future_id)
                     self.status_queue.put((future_id, "OK"))
+                    meta_data_serial = pickle.dumps(meta_data)
+                    self.client.put(meta_data_serial, object_id=meta_data_id)
+                    self.status_queue.put((meta_data_id, "OK"))
                 except RuntimeError as err:
                     print("Worker idx={0}, error={1}".format(self.idx, err))
                     self.status_queue.put((future_id, "ERROR"))
+                    self.status_queue.put((meta_data_id, "ERROR"))
 
 
 class PlasmaScheduler():
@@ -129,31 +134,37 @@ class PlasmaScheduler():
     # get is a blocking call that blocks untill all obj is retrieved from object store.
     @classmethod
     def get(cls, obj_ids):
+        if isinstance(obj_ids, tuple):
+            obj_ids = list(obj_ids)
         if not isinstance(obj_ids, list):
             obj_ids = [obj_ids]
 
         result = []
         for oid in obj_ids:
+            value_serial = None
             # handle Future_id differently
             if oid.binary()[0] == 102:
                 if oid in cls.pending_future:
                     worker_id = cls.pending_future[oid]
                     status_queue = cls.status_queue_list[worker_id]
-                    status = status_queue.get() # this block until future is complete
-                    if status[0] == oid:
-                        if status[1] == 'OK':
-                            value_serial = cls.master_client.get(oid)
-                        else:
+                    while True:
+                        status = status_queue.get()
+                        if status[1] != 'OK':
                             print('Get: error status, somthing went wrong')
-                    else:
-                        print('Get: wrong future id, somthing went wrong')
-                    del cls.pending_future[oid]
+                            break
+                        if status[0] == oid:
+                            value_serial = cls.master_client.get(oid)
+                            del cls.pending_future[oid]
+                            break
+                        elif status[0] in cls.pending_future:
+                            del cls.pending_future[status[0]]
                 else:
                     value_serial = cls.master_client.get(oid)
             else:
                 value_serial = cls.master_client.get(oid)
-            value = pickle.loads(value_serial)
-            result.append(value)
+            if value_serial is not None:
+                value = pickle.loads(value_serial)
+                result.append(value)
         return result
 
 
@@ -199,14 +210,16 @@ class PlasmaScheduler():
     @classmethod
     def remote(cls, apply_func, *args):
         future_id = cls.random_future_id()
-        task = (future_id, apply_func, args)
+        meta_data_id = cls.random_future_id()
+        task = (future_id, meta_data_id, apply_func, args)
 
         worker_id  = cls.load_balance()
         input_queue = cls.input_queue_list[worker_id]
         input_queue.put(task)
 
         cls.pending_future[future_id] = worker_id
-        return future_id
+        cls.pending_future[meta_data_id] = worker_id
+        return future_id, meta_data_id
 
 
     @classmethod

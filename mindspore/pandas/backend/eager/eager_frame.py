@@ -56,17 +56,7 @@ class EagerFrame(BaseFrame):
             error("{} type index is not implemented. ".format(type(index0)))
 
     def set_index(self, new_labels):
-        start = 0
-        for row_parts in self.partitions:
-            row_length = len(row_parts[0].data)
-            end = start + row_length
-            if new_labels is None:
-                sub_new_labels = pandas.RangeIndex(start,end)
-            else:
-                sub_new_labels = new_labels[start:end]
-            for part in row_parts:
-                part.data.index = sub_new_labels
-            start = end
+        self.ops.set_index(self.partitions, new_labels)
 
     def columns_from_partitions(self):
         column0 = self.partitions[0, 0].columns

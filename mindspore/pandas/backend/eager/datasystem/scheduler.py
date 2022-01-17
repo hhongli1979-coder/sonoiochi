@@ -28,18 +28,22 @@ class Worker(Process):
         for task in iter(self.input_queue.get, 'STOP'):
             if isinstance(task, tuple):
                 future_id = task[0]
-                remote_func = task[1]
-                args = task[2]
+                meta_data_id = task[1]
+                remote_func = task[2]
+                args = task[3]
 
                 # execute the function and put int object store with the future_id
-                output = remote_func(self.client, *args)
+                output, meta_data = remote_func(self.client, *args)
 
                 try:
                     self.client.put(future_id, output)
                     self.status_queue.put((future_id, "OK"))
+                    self.client.put(meta_data_id, meta_data)
+                    self.status_queue.put((meta_data_id, "OK"))
                 except RuntimeError as err:
                     print("Worker idx={0}, error={1}".format(self.idx, err))
                     self.status_queue.put((future_id, "ERROR"))
+                    self.status_queue.put((meta_data_id, "ERROR"))
 
 
 class Scheduler():
@@ -93,30 +97,36 @@ class Scheduler():
     # get is a blocking call that blocks untill all obj is retrieved from object store.
     @classmethod
     def get(cls, obj_ids):
+        if isinstance(obj_ids, tuple):
+            obj_ids = list(obj_ids)
         if not isinstance(obj_ids, list):
             obj_ids = [obj_ids]
 
         result = []
         for oid in obj_ids:
+            values = None
             # handle Future_id differently
             if oid[0] == 'F':
                 if oid in cls.pending_future:
                     worker_id = cls.pending_future[oid]
                     status_queue = cls.status_queue_list[worker_id]
-                    status = status_queue.get() # this block until future is complete
-                    if status[0] == oid:
-                        if status[1] == 'OK':
-                            status, values = cls.master_client.get([oid], 1)
-                        else:
+                    while True:
+                        status = status_queue.get()
+                        if status[1] != 'OK':
                             print('Get: error status, somthing went wrong')
-                    else:
-                        print('Get: wrong future id, somthing went wrong')
-                    del cls.pending_future[oid]
+                            break
+                        if status[0] == oid:
+                            _, values = cls.master_client.get([oid], 1)
+                            del cls.pending_future[oid]
+                            break
+                        elif status[0] in cls.pending_future:
+                            del cls.pending_future[status[0]]
                 else:
-                    status, values = cls.master_client.get([oid], 1)
+                    _, values = cls.master_client.get([oid], 1)
             else:
-                status, values = cls.master_client.get([oid], 1)
-            result.append(values[0])
+                _, values = cls.master_client.get([oid], 1)
+            if values is not None:
+                result.append(values[0])
         return result
 
 

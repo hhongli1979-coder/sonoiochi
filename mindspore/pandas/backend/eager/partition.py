@@ -3,12 +3,12 @@ import pandas
 
 
 class Partition(object):
-    def __init__(self, data, coord=None, num_rows=None, num_cols=None, is_series=False):
+    def __init__(self, data, coord=None, num_rows=None, num_cols=None, container_type=pandas.DataFrame):
         self.data = data
         self.coord = coord
         self.num_rows = num_rows
         self.num_cols = num_cols
-        self.is_series = is_series
+        self.container_type = container_type
         if type(data) == pandas.DataFrame or type(data) == pandas.Series:
             self.valid = True
         else:
@@ -16,7 +16,8 @@ class Partition(object):
 
     def apply(self, apply_func):
         output_data = apply_func(self.data)
-        output_partition = Partition(output_data, coord=self.coord)
+        new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
+        output_partition = Partition(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
         return output_partition
 
     def group_apply(self, apply_func, keys):
@@ -29,14 +30,14 @@ class Partition(object):
         return self.data
 
     @classmethod
-    def put(cls, data, coord=None, num_rows=None, num_cols=None, is_series=False):
+    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=pandas.DataFrame):
         if num_rows is None:
             num_rows = len(data)
 
         if num_cols is None:
-            num_cols = len(data.columns) if not is_series else 0
+            num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
 
-        return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols, is_series=is_series)
+        return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols, container_type=container_type)
 
     @property
     def index(self):
@@ -71,3 +72,6 @@ class Partition(object):
             return Partition(self.data.squeeze(axis=0), self.coord, self.num_cols, 1, True)
         else:
             return copy.copy(self)
+
+    def set_index(self, labels):
+        self.data.index = labels

@@ -15,6 +15,8 @@ class RayScheduler():
 
     @classmethod
     def get(cls, obj_ids):
+        if isinstance(obj_ids, tuple):
+            obj_ids = list(obj_ids)
         if not isinstance(obj_ids, list):
             obj_ids = [obj_ids]
         result = ray.get(obj_ids)
@@ -31,8 +33,8 @@ class RayScheduler():
 
     @classmethod
     def remote(cls, apply_func, *args):
-        future_id = apply_func.remote(*args)
-        return future_id
+        future_id, meta_data_id = apply_func.remote(*args)
+        return future_id, meta_data_id
 
 
     @classmethod

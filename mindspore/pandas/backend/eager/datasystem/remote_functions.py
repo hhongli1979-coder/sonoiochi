@@ -1,11 +1,19 @@
 import pandas
+import mindspore.pandas.backend.eager.ds_partition as partition
 
+#-------------------------------
+# Single data remote functions
+#-------------------------------
 def _remote_apply_func(client, data_id, func_id, *args, **kwargs):
     status, values = client.get([data_id, func_id], 1)
     data = values[0]
     func = values[1]
     output = func(data)
-    return output
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
 
 
 #TODO: combine _remote_groupby_apply_func and _remote_apply_func by passing key_data_id as args
@@ -18,16 +26,38 @@ def _remote_groupby_apply_func(client, data_id, func_id, keys_data_id, *args, **
     # TODO: Find out why sometime data or key_data is str('')
     if isinstance(data, pandas.DataFrame) and isinstance(key_data, pandas.DataFrame):
         output = func(data, key_data)
-    return output
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
 
 
 def _remote_mask(client, data_id, row_indices, column_indices):
     status, values = client.get([data_id], 1)
     data = values[0]
-    new_data = data.iloc[row_indices, column_indices]
-    return new_data
+    output = data.iloc[row_indices, column_indices]
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
 
 
+def _remote_set_index(client, data_id, labels):
+    values = client.get([data_id], 1)
+    data = values[0]
+    data.index = labels
+    if isinstance(data, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
+    else:
+        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
+    return data, meta_data
+
+
+#-------------------------------
+# Multiple data remote functions
+#-------------------------------
 def _remote_concat_axis(client, data_id_list, axis):
     num_data = len(data_id_list)
     status, values = client.get([*data_id_list], 1)
@@ -42,7 +72,11 @@ def _remote_concat_axis(client, data_id_list, axis):
             data_list.append(v)
 
     output = pandas.concat(data_list, axis=axis)
-    return output
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
 
 
 def _remote_map_axis(client, data_id_list, func_id, axis):
@@ -61,4 +95,8 @@ def _remote_map_axis(client, data_id_list, func_id, axis):
     axis_df = pandas.concat(data_list, axis=axis)
     func = values[-1]
     output = func(axis_df)
-    return output
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data

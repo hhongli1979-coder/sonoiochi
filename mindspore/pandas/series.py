@@ -37,7 +37,7 @@ class Series(LogicalOpMixin):
             elif type(backend_frame) in [BaseFrame, EagerFrame]:
                 self.backend_frame = backend_frame
             else:
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, is_series=True)
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, container_type=pandas.Series)
 
     def __repr__(self):
         #print partitions for debugging

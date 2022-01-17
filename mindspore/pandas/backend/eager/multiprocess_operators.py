@@ -9,13 +9,13 @@ from .partition_operators import to_numpy, to_pandas, get_column_widths, get_row
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
-    from .datasystem.remote_functions import _remote_map_axis, _remote_concat_axis
+    import mindspore.pandas.backend.eager.datasystem.remote_functions as rf
     from .datasystem.scheduler import Scheduler
 elif mpd.config.concurrency == "plasma":
-    from .plasma.plasma_remote_functions import _remote_map_axis, _remote_concat_axis
+    import mindspore.pandas.backend.eager.plasma.plasma_remote_functions as rf
     from .plasma.plasma_scheduler import PlasmaScheduler as Scheduler
 elif mpd.config.concurrency == "ray":
-    from .ray.ray_remote_functions import _remote_map_axis, _remote_concat_axis
+    import mindspore.pandas.backend.eager.ray.ray_remote_functions as rf
     from .ray.ray_scheduler import RayScheduler as Scheduler
 
 
@@ -28,8 +28,9 @@ def map(partitions, map_func):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
-            output_part = input_futures[fid].apply(map_func_id)
-            output_partitions[output_part.coord] = output_part
+            if fid in input_futures:
+                output_part = input_futures[fid].apply(map_func_id)
+                output_partitions[output_part.coord] = output_part
 
     return output_partitions
 
@@ -48,23 +49,24 @@ def reduce(partitions, reduce_func, axis=0):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
-            coord = input_futures[fid].coord
-            pending_ids_mask[coord] = 1
-            if axis == 0:
-                idx = coord[1]
-                # start reduction as soon as whole column of partitions are ready
-                if pending_ids_mask[:, idx].all():
-                    axis_id_list = [part.data_id for part in partitions[:, idx]]
-                    future_id = Scheduler.remote(_remote_map_axis, axis_id_list, reduce_func_id, axis)
-                    output_part = Partition(future_id, coord=(0, idx))
-                    output_partitions[output_part.coord] = output_part
-            elif axis == 1:
-                idx = coord[0]
-                if pending_ids_mask[idx, :].all():
-                    axis_id_list = [part.data_id for part in partitions[idx, :]]
-                    future_id = Scheduler.remote(_remote_map_axis, axis_id_list, reduce_func_id, axis)
-                    output_part = Partition(future_id, coord=(idx, 0))
-                    output_partitions[output_part.coord] = output_part
+            if fid in input_futures:
+                coord = input_futures[fid].coord
+                pending_ids_mask[coord] = 1
+                if axis == 0:
+                    idx = coord[1]
+                    # start reduction as soon as whole column of partitions are ready
+                    if pending_ids_mask[:, idx].all():
+                        axis_id_list = [part.data_id for part in partitions[:, idx]]
+                        future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis)
+                        output_part = Partition(future_id, meta_data_id, coord=(0, idx))
+                        output_partitions[output_part.coord] = output_part
+                elif axis == 1:
+                    idx = coord[0]
+                    if pending_ids_mask[idx, :].all():
+                        axis_id_list = [part.data_id for part in partitions[idx, :]]
+                        future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis)
+                        output_part = Partition(future_id, meta_data_id, coord=(idx, 0))
+                        output_partitions[output_part.coord] = output_part
 
     return output_partitions
 
@@ -129,23 +131,24 @@ def axis_partition(partitions, axis):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
-            coord = input_futures[fid].coord
-            pending_ids_mask[coord] = 1
-            if axis == 0:
-                idx = coord[1]
-                # start concat as soon as whole column of partitions are ready
-                if pending_ids_mask[:, idx].all():
-                    axis_id_list = [part.data_id for part in partitions[:, idx]]
-                    future_id = Scheduler.remote(_remote_concat_axis, axis_id_list, axis)
-                    output_part = Partition(future_id, coord=(0, idx))
-                    output_partitions[output_part.coord] = output_part
-            elif axis == 1:
-                idx = coord[0]
-                if pending_ids_mask[idx, :].all():
-                    axis_id_list = [part.data_id for part in partitions[idx, :]]
-                    future_id = Scheduler.remote(_remote_concat_axis, axis_id_list, axis)
-                    output_part = Partition(future_id, coord=(idx, 0))
-                    output_partitions[output_part.coord] = output_part
+            if fid in input_futures:
+                coord = input_futures[fid].coord
+                pending_ids_mask[coord] = 1
+                if axis == 0:
+                    idx = coord[1]
+                    # start concat as soon as whole column of partitions are ready
+                    if pending_ids_mask[:, idx].all():
+                        axis_id_list = [part.data_id for part in partitions[:, idx]]
+                        future_id, meta_data_id = Scheduler.remote(rf._remote_concat_axis, axis_id_list, axis)
+                        output_part = Partition(future_id, meta_data_id, coord=(0, idx))
+                        output_partitions[output_part.coord] = output_part
+                elif axis == 1:
+                    idx = coord[0]
+                    if pending_ids_mask[idx, :].all():
+                        axis_id_list = [part.data_id for part in partitions[idx, :]]
+                        future_id, meta_data_id = Scheduler.remote(rf._remote_concat_axis, axis_id_list, axis)
+                        output_part = Partition(future_id, meta_data_id, coord=(idx, 0))
+                        output_partitions[output_part.coord] = output_part
 
     return output_partitions
 
@@ -180,12 +183,13 @@ def mask(partitions, rows_index, columns_index):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
-            coord = input_futures[fid].coord
-            row_internal_indices = rows_partition_index_dict[coord[0]]
-            col_internal_indices = columns_partition_index_dict[coord[1]]
-            output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices)
-            output_part.coord = row_id_mapping.get(output_part.coord[0]), col_id_mapping.get(output_part.coord[1])
-            output_partitions[output_part.coord] = output_part
+            if fid in input_futures:
+                coord = input_futures[fid].coord
+                row_internal_indices = rows_partition_index_dict[coord[0]]
+                col_internal_indices = columns_partition_index_dict[coord[1]]
+                output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices)
+                output_part.coord = row_id_mapping.get(output_part.coord[0]), col_id_mapping.get(output_part.coord[1])
+                output_partitions[output_part.coord] = output_part
 
     return output_partitions
 
@@ -206,46 +210,68 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
-            has_input_fid = True
-            if fid in input_futures:
-                coord = input_futures[fid].coord
-                input_pending_mask[coord] = 1
-            elif fid in keys_futures:
-                has_input_fid = False
-                coord = keys_futures[fid].coord
-                key_pending_mask[coord] = 1
-            else:
-                print('unexpected future id', fid)
+            if fid in input_futures or fid in keys_futures:
+                has_input_fid = True
+                if fid in input_futures:
+                    coord = input_futures[fid].coord
+                    input_pending_mask[coord] = 1
+                elif fid in keys_futures:
+                    has_input_fid = False
+                    coord = keys_futures[fid].coord
+                    key_pending_mask[coord] = 1
+                else:
+                    print('unexpected future id', fid)
 
-            if axis == 0:
-                row = coord[0]
-                if has_input_fid and key_pending_mask[row, 0] == 1:
-                    input_part = input_futures[fid]
-                    key_part = keys_partitions[row, 0]
-                    output_part = input_part.group_apply(map_func_id, key_part.data_id)
-                    output_partitions[output_part.coord] = output_part
-                elif not has_input_fid:
-                    for col in range(partitions.shape[1]):
-                        if input_pending_mask[row, col] == 1:
-                            input_part = partitions[row, col]
-                            key_part = keys_futures[fid]
-                            output_part = input_part.group_apply(map_func_id, key_part.data_id)
-                            output_partitions[output_part.coord] = output_part
-                            input_pending_mask[row, col] = 0  # turn off so don't apply again
-            else:
-                col = coord[1]
-                if has_input_fid and key_pending_mask[0, col] == 1:
-                    input_part = input_futures[fid]
-                    key_part = keys_partitions[0, col]
-                    output_part = input_part.group_apply(map_func_id, key_part.data_id)
-                    output_partitions[output_part.coord] = output_part
-                elif not has_input_fid:
-                    for row in range(partitions.shape[0]):
-                        if input_pending_mask[row, col] == 1:
-                            input_part = partitions[row, col]
-                            key_part = keys_futures[fid]
-                            output_part = input_part.group_apply(map_func_id, key_part.data_id)
-                            output_partitions[output_part.coord] = output_part
-                            input_pending_mask[row, col] = 0  # turn off so don't apply again
+                if axis == 0:
+                    row = coord[0]
+                    if has_input_fid and key_pending_mask[row, 0] == 1:
+                        input_part = input_futures[fid]
+                        key_part = keys_partitions[row, 0]
+                        output_part = input_part.group_apply(map_func_id, key_part.data_id)
+                        output_partitions[output_part.coord] = output_part
+                    elif not has_input_fid:
+                        for col in range(partitions.shape[1]):
+                            if input_pending_mask[row, col] == 1:
+                                input_part = partitions[row, col]
+                                key_part = keys_futures[fid]
+                                output_part = input_part.group_apply(map_func_id, key_part.data_id)
+                                output_partitions[output_part.coord] = output_part
+                                input_pending_mask[row, col] = 0  # turn off so don't apply again
+                else:
+                    col = coord[1]
+                    if has_input_fid and key_pending_mask[0, col] == 1:
+                        input_part = input_futures[fid]
+                        key_part = keys_partitions[0, col]
+                        output_part = input_part.group_apply(map_func_id, key_part.data_id)
+                        output_partitions[output_part.coord] = output_part
+                    elif not has_input_fid:
+                        for row in range(partitions.shape[0]):
+                            if input_pending_mask[row, col] == 1:
+                                input_part = partitions[row, col]
+                                key_part = keys_futures[fid]
+                                output_part = input_part.group_apply(map_func_id, key_part.data_id)
+                                output_partitions[output_part.coord] = output_part
+                                input_pending_mask[row, col] = 0  # turn off so don't apply again
 
     return output_partitions
+
+
+def set_index(partitions, labels):
+    sub_labels = []
+    start = 0
+    for row_parts in partitions:
+        end = start + row_parts[0].num_rows
+        if labels is None:
+            sub_labels.append(pandas.RangeIndex(start, end))
+        else:
+            sub_labels.append(labels[start:end])
+        start = end
+
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                input_row, _ = input_futures[fid].coord
+                input_futures[fid].set_index(sub_labels[input_row])

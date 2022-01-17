@@ -98,11 +98,11 @@ def _partition_numpy(input_array, index, columns, output_shape):
         i_end = min(i + part_row_size, input_rows)
         j_end = min(j + part_col_size, input_cols)
         if index is None:
-            index_slice = None
+            index_slice = range(i, i_end)
         else:
             index_slice = index[i : i_end].copy()
         if columns is None:
-            column_slice = None
+            column_slice = range(j, j_end)
         else:
             column_slice = columns[j : j_end].copy()
         input_slice = input_array[i : i_end, j : j_end].copy()
@@ -148,25 +148,25 @@ def from_numpy(input_array, index, columns):
     return output_frame
 
 
-def from_pandas(pandas_df, is_series=False):
-    partition = Partition.put(pandas_df, (0, 0), is_series=is_series)
+def from_pandas(pandas_df, container_type=pandas.DataFrame):
+    partition = Partition.put(pandas_df, (0, 0), container_type=container_type)
     output_frame = EagerFrame(np.array([[partition]]))  # single partition
 
     # TODO: add code to figure out repartition shape
-    if is_series:
+    if container_type == pandas.Series:
         output_frame = output_frame.repartition((mpd.config.partition_shape[0], 1))
     else:
         output_frame = output_frame.repartition(mpd.config.partition_shape)
     return output_frame
 
 
-def create_backend_frame(data, index, columns, is_series=False):
-    if is_series:
+def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
+    if container_type == pandas.Series:
         if columns is not None:
             raise ValueError(f"No axis named {columns} for object type Series")
         else:
             pandas_series = pandas.Series(data, index=index)
-            return from_pandas(pandas_series, is_series=True)
+            return from_pandas(pandas_series, container_type=container_type)
     else:
         if isinstance(data, np.ndarray):
             return from_numpy(data, index=index, columns=columns)
