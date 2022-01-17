@@ -1083,6 +1083,15 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class AdaptiveAvgPool3dNet(nn.Cell):
+    def __init__(self, output_size):
+        super(AdaptiveAvgPool3dNet, self).__init__()
+        self.output_size_ = output_size
+        self.adaptive_avg_pool_3d = P.AdaptiveAvgPool3d()
+
+    def construct(self, x_):
+        return self.adaptive_avg_pool_3d(x_, self.output_size_)
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -1925,6 +1934,10 @@ test_case_nn_ops = [
         'block': G.MaxPool3DGrad(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[3, 4, 6, 6, 6], [3, 4, 3, 3, 3], [3, 4, 3, 3, 3]],
         'desc_bprop': [[3, 4, 6, 6, 6]]}),
+    ('AdaptiveAvgPool3d', {
+        'block': AdaptiveAvgPool3dNet(Tensor(np.array([8, 8, 8]).astype(np.int32))),
+        'desc_inputs': [([2, 32, 28, 28], {'dtype': np.float32})],
+        'desc_bprop': [([2, 8, 38, 8], {'dtype': np.float32})]}),
     ('AvgPool', {
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],

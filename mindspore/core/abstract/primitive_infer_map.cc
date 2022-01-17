@@ -48,6 +48,7 @@ namespace abstract {
 std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   using ShapeSet = std::set<int64_t>;
   using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
+  static const auto &kAdaptiveAvgPool3d = prim::kPrimAdaptiveAvgPool3d->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
@@ -84,6 +85,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kReshape, ShapeSet{1}},
                                                         {kSlice, ShapeSet{1, 2}},
                                                         {kSliceGrad, ShapeSet{2, 3}},
+                                                        {kAdaptiveAvgPool3d, ShapeSet{1}},
                                                         {kDynamicBroadcastTo, ShapeSet{1}}};
 
   MS_EXCEPTION_IF_NULL(cnode);

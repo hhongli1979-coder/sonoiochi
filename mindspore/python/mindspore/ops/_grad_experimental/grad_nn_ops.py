@@ -15,6 +15,9 @@
 
 
 """Define the grad rules of neural network related operations."""
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import constexpr
+from mindspore import Tensor
 from .._grad.grad_base import bprop_getters
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -82,5 +85,22 @@ def get_bprop_celu(self):
         lesser = less(x, 0.0)
         dx = dout * (greater * 1.0 + lesser * (out / alpha + 1.0))
         return (dx,)
+
+    return bprop
+
+@constexpr
+def _create_shape_tensor(x_shape, dtype=mstype.int32):
+    return Tensor(x_shape, dtype)
+
+@bprop_getters.register(P.AdaptiveAvgPool3d)
+def get_bprop_adaptiveavgpool3d(self):
+    """Grad definition for `AdaptiveAvgPool3d` operation."""
+    grad = G.AdaptiveAvgPool3dGrad()
+    shape = P.Shape()
+
+    def bprop(x, output_size, out, dout):
+        x_shape = _create_shape_tensor(shape(x))
+        dx = grad(dout, x_shape)
+        return dx, zeros_like(output_size)
 
     return bprop

@@ -813,6 +813,12 @@ class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
     def infer_dtype(self, x1_dtype, grad_dtype):
         return x1_dtype
 
+class AdaptiveAvgPool3dGrad(Primitive):
+    """Performs grad of AdaptiveAvgPool3d operation."""
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['y_grad', 'orig_input_shape'], outputs=['x_grad'])
+        self.set_const_input_indexes([1])
 
 class AvgPool3DGrad(Primitive):
     """Gradients of the avg pool3d operation."""
