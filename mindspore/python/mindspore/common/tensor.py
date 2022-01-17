@@ -144,6 +144,8 @@ class Tensor(Tensor_):
                 Tensor_.__init__(self, input_data)
         else:
             Tensor_.__init__(self, dtype, shape)
+            self.init = init
+            self.init_data()
 
         self.virtual_flag = False
         self.init = init
