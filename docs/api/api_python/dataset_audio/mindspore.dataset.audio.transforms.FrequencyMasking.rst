@@ -23,7 +23,7 @@ mindspore.dataset.audio.transforms.FrequencyMasking
     >>> transforms = [audio.FrequencyMasking(frequency_mask_param=1)]
     >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
 
-    .. image:: api_img/dataset/frequency_masking_original.png
+    .. image:: api_img/frequency_masking_original.png
 
-    .. image:: api_img/dataset/frequency_masking.png
+    .. image:: api_img/frequency_masking.png
 

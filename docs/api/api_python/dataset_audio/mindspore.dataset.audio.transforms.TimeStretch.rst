@@ -22,8 +22,8 @@ mindspore.dataset.audio.transforms.TimeStretch
     >>> transforms = [audio.TimeStretch()]
     >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
 
-    .. image:: api_img/dataset/time_stretch_rate1.5.png
+    .. image:: api_img/time_stretch_rate1.5.png
 
-    .. image:: api_img/dataset/time_stretch_original.png
+    .. image:: api_img/time_stretch_original.png
 
-    .. image:: api_img/dataset/time_stretch_rate0.8.png
+    .. image:: api_img/time_stretch_rate0.8.png
