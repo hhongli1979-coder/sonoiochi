@@ -2948,7 +2948,6 @@ uint32_t GetRankId() {
   } else if (backend == kGPUDevice) {
     world_group = kNcclWorldGroup;
   } else {
-    MS_LOG(ERROR) << "Invalid backend: " << backend;
     return rank_id;
   }
   if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {

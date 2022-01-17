@@ -1,5 +1,5 @@
 
-0.1.0	MindSpore*1.6.0:Â
+0.1.0	MindSpore*1.6.0.20211208:Â
 
 “
 bprop.128:condbprop.128:[CNode]129:1bprop.128:[CNode]129:1"!S-Prim-hyper_map[zeros_like_leaf]:.Default/S-Prim-hyper_map[zeros_like_leaf]-op92

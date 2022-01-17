@@ -1,5 +1,5 @@
 
-0.1.0	MindSpore*1.6.0:Á
+0.1.0	MindSpore*1.6.0.20211208:Á
 ¾
 bprop_update_state.190:u_monad#bprop_update_state.190:[CNode]191:1#bprop_update_state.190:[CNode]191:1"!S-Prim-hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op140
 ¸
