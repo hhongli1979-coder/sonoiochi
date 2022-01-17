@@ -23,6 +23,6 @@ mindspore.dataset.audio.transforms.TimeMasking
     >>> transforms = [audio.TimeMasking(time_mask_param=1)]
     >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
 
-    .. image:: api_img/dataset/time_masking_original.png
+    .. image:: api_img/time_masking_original.png
 
-    .. image:: api_img/dataset/time_masking.png
+    .. image:: api_img/time_masking.png
