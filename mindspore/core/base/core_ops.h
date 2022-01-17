@@ -38,6 +38,7 @@ constexpr auto kAddcdiv = "Addcdiv";
 constexpr auto kAddcmul = "Addcmul";
 constexpr auto kCdist = "Cdist";
 constexpr auto kCdistGrad = "CdistGrad";
+constexpr auto kCompareAndBitpack = "CompareAndBitpack";
 // Arithmetic
 constexpr auto kScalarAdd = "ScalarAdd";
 constexpr auto kScalarSub = "ScalarSub";
@@ -648,6 +649,7 @@ inline const PrimitivePtr kPrimBitwiseXor = std::make_shared<Primitive>("Bitwise
 
 // Image
 inline const PrimitivePtr kPrimNonMaxSuppressionV3 = std::make_shared<Primitive>("NonMaxSuppressionV3");
+inline const PrimitivePtr kPrimCompareAndBitpack = std::make_shared<Primitive>(kCompareAndBitpack);
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");

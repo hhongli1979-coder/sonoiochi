@@ -5745,3 +5745,42 @@ class IsClose(Primitive):
             raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
+
+
+class CompareAndBitpack(Primitive):
+    """
+    Compare values of `input` to `threshold` and pack resulting bits into a `uint8`.Each comparison returns a boolean true (if input_value > threshold) or and false otherwise.
+
+
+
+    Inputs:
+        - **x** (Tensor) - Input tensor. The data type must be bool, float16, float32, float64, int8, int16, int32, int64.
+          Note: Currently,the innermost dimension of the tensor must be divisible by 8.
+        - **threshold** (Tensor) - Input tensor. The data type must be same as x. The shape must be the same as `x`
+
+    Outputs:
+        Tensor, has the uint8 type.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If the dtype of 'x' is not one of: bool, float16, float32, float64, int8, int16, int32, int64.
+        TypeError: If `threshold`'s type is not as same 'x'.
+        ValueError: If `threshold`'s shape is not as same 'x'.
+        ValueError: If the innermost dimension of `x`'s shape is not disvisible by 8.
+
+    Supported Platforms:
+    // TODO
+        ``Ascend``
+
+    Examples:
+     // TODO
+        >>> trunc = ops.Trunc()
+        >>> output = trunc(Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32))
+        >>> print(output)
+        [ 3. 0. 0. -3.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("cust_aicpu", self.name)
+        """Initialize CompareAndBitPack"""
