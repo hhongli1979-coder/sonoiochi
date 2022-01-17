@@ -67,10 +67,6 @@ mindspore.nn.Conv1d
     - **ValueError** - `padding` 小于0。
     - **ValueError** - `pad_mode` 不是"same"，"valid"或"pad"。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> net = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')

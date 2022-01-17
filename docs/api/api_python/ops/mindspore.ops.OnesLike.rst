@@ -17,10 +17,6 @@ mindspore.ops.OnesLike
 
     - **TypeError** - `input_x` 不是Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> oneslike = ops.OnesLike()

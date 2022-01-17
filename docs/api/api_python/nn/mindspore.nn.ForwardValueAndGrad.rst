@@ -26,10 +26,6 @@ mindspore.nn.ForwardValueAndGrad
     - **forward value** - 网络运行的正向结果。
     - **gradients** (tuple(tensor)) - 网络反向传播的梯度。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> import numpy as np

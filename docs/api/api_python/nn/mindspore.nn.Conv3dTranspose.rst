@@ -60,10 +60,6 @@ mindspore.nn.Conv3dTranspose
        H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor
        W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
     **异常：**
 
     - **TypeError** - `in_channels` 、 `out_channels` 或 `group` 不是int。

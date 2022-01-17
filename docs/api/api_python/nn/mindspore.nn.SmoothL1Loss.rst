@@ -39,10 +39,6 @@ mindspore.nn.SmoothL1Loss
     - **ValueError** - `beta` 小于或等于0。
     - **ValueError** - `logits` 的shape与 `labels` 不同。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> loss = nn.SmoothL1Loss()

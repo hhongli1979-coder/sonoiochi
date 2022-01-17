@@ -29,10 +29,6 @@ mindspore.ops.Mul
     - **TypeError** - `x` 和 `y` 不是Tensor、number.Number或bool。
     - **ValueError** - `x` 和 `y` 的shape不相同。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)

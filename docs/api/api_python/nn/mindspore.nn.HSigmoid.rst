@@ -24,10 +24,6 @@ mindspore.nn.HSigmoid
 
     **TypeError** - `input_x` 不是tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)

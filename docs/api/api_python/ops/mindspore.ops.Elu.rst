@@ -35,10 +35,6 @@ mindspore.ops.Elu
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
     - **ValueError** - `alpha` 不等于1.0。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)

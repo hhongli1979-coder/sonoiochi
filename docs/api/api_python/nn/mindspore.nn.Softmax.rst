@@ -33,10 +33,6 @@ mindspore.nn.Softmax
     - **ValueError** - `axis` 是长度小于1的tuple。
     - **ValueError** - `axis` 是一个tuple，其元素不都在 `[-x.ndim, x.ndim)` 范围内。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> # axis = -1(default), and the sum of return value is 1.0.

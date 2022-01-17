@@ -37,25 +37,6 @@ mindspore.dataset.TFRecordDataset
     - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
     - **ValueError** - `shard_id` 参数值错误（小于0或者大于等于 `num_shards` ）。
 
-    **样例：**
-
-    >>> from mindspore import dtype as mstype
-    >>>
-    >>> tfrecord_dataset_dir = ["/path/to/tfrecord_dataset_file"] # 此列表可以包含一个或多个TFRecord文件
-    >>> tfrecord_schema_file = "/path/to/tfrecord_schema_file"
-    >>>
-    >>> # 1) 从tfrecord_dataset_dir路径的文件读取数据集。
-    >>> # 由于未指定Schema，则将解析TFRecord文件数据的第一行的元数据将用作Schema。
-    >>> dataset = ds.TFRecordDataset(dataset_files=tfrecord_dataset_dir)
-    >>>
-    >>> # 2) 用户使用自定义的Schema从tfrecord_dataset_dir路径的文件读取数据集。
-    >>> schema = ds.Schema()
-    >>> schema.add_column(name='col_1d', de_type=mstype.int64, shape=[2])
-    >>> dataset = ds.TFRecordDataset(dataset_files=tfrecord_dataset_dir, schema=schema)
-    >>>
-    >>> # 3) 用户通过传入JSON文件构造Schema，从tfrecord_dataset_dir路径的文件读取数据集。
-    >>> dataset = ds.TFRecordDataset(dataset_files=tfrecord_dataset_dir, schema=tfrecord_schema_file)
-
     .. include:: mindspore.dataset.Dataset.rst
 
     .. include:: mindspore.dataset.Dataset.zip.rst

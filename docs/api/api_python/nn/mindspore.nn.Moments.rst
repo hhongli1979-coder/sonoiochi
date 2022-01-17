@@ -25,10 +25,6 @@ mindspore.nn.Moments
     - **TypeError** - `keep_dims` 既不是bool也不是None。
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> # case1: axis = 0, keep_dims=True

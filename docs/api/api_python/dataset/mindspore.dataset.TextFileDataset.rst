@@ -28,11 +28,6 @@
     - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
     - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
 
-    **样例：**
-
-    >>> text_file_dataset_dir = ["/path/to/text_file_dataset_file"] # 此列表可以包含一个或多个文本文件
-    >>> dataset = ds.TextFileDataset(dataset_files=text_file_dataset_dir)
-
     .. include:: mindspore.dataset.Dataset.rst
 
     .. include:: mindspore.dataset.Dataset.zip.rst

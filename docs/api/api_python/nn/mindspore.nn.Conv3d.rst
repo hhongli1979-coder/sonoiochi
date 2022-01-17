@@ -76,10 +76,6 @@ mindspore.nn.Conv3d
     - **ValueError** - `pad_mode` 不等于"pad"且 `padding` 不等于(0, 0, 0, 0, 0, 0)。
     - **ValueError** - `data_format` 不是"NCDHW"。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
     **样例：**
 
     >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float32)

@@ -38,10 +38,6 @@ mindspore.nn.MSELoss
     **ValueError** - `reduction` 不为"mean"，"sum"，或"none"。
     **ValueError** - `logits` 和 `labels` 的shape不同，且不能广播。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> #用例1：logits.shape = labels.shape = (3,)
