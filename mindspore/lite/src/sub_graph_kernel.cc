@@ -27,6 +27,7 @@
 #include "src/runtime/infer_manager.h"
 #include "src/common/tensor_util.h"
 #include "src/common/utils.h"
+#include "src/common/prim_inner.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -90,6 +91,17 @@ int SubGraphKernel::ReSize() {
       output->FreeData();
     }
     int ret;
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+    // replace with custom op in the future.
+    if (kernel->op_parameter()->type_ == static_cast<int>(lite::PRIM_IDENTITY)) {
+      ret = kernel->ReSize();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "kernel " << kernel->name() << " resize fail!ret = " << ret;
+        return ret;
+      }
+      continue;
+    }
+#endif
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
     ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
                                  schema_version_, kernel->kernel());
