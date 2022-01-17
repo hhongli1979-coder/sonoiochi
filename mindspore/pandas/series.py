@@ -64,9 +64,6 @@ class Series(LogicalOpMixin):
     def values(self):
         return self.to_numpy()
 
-    def _get_axis_number(self, axis):
-        return pandas.Series._get_axis_number(axis)
-
     def groupby(
             self,
             by=None,
@@ -87,3 +84,9 @@ class Series(LogicalOpMixin):
             return self.to_pandas().squeeze()
         else:
             return copy.copy(self)
+
+    def _get_axis_number(self, axis):
+        return pandas.Series._get_axis_number(axis)
+
+    def __iter__(self):
+        return self.to_pandas().__iter__()

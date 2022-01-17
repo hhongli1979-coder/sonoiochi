@@ -14,10 +14,11 @@
 # ============================================================================
 import numpy as np
 import pandas
-import inspect
+from pandas.core.common import apply_if_callable
 from pandas._libs.lib import no_default, is_list_like
+import inspect
 
-import mindspore.pandas
+import mindspore.pandas as mpd
 from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
@@ -390,7 +391,7 @@ class DataFrame(LogicalOpMixin):
 
     def duplicated(self, subset=None, keep="first"):
         import hashlib
-        df = self._getitem_column_array(subset) if subset is not None else self
+        df = self[subset] if subset is not None else self
         if len(df.columns) > 1:
             hashed = df.apply(
                 lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
@@ -416,17 +417,6 @@ class DataFrame(LogicalOpMixin):
         indices = duplicates.values.nonzero()[0]
         masked_dataframe = self._qc.drop(self, index=self.index[indices])
         return masked_dataframe
-
-    # TODO: temp api, will be combined with other api, e.g. __getitem__
-    def _getitem_column_array(self, columns=None):
-        if any(k not in self.columns for k in columns):
-            raise KeyError(
-                "{} not index".format(
-                    str([k for k in columns if k not in self.columns]).replace(",", "")
-                )
-            )
-        output_dataframe = self._qc._getitem_column_array(self, columns=columns)
-        return output_dataframe
 
     def cumsum(self, axis=None, skipna=True, *args, **kwargs):
         axis = self._get_axis_number(axis)
@@ -626,17 +616,6 @@ class DataFrame(LogicalOpMixin):
             final_output_datafrane = output_dataframe
         return final_output_datafrane
 
-    def __getitem__(self, key):
-        if ((type(key) == pandas.Series) and (type(key[0])==np.bool_)):
-            key = key.to_numpy()
-        elif ((type(key) == np.ndarray) and (type(key[0])==np.bool_)):
-            pass
-        else:
-            output_frame = self._qc.default_to_pandas(df=self, df_method=pandas.DataFrame.__getitem__,key=key)
-            return output_frame
-        output_dataframe = self.loc[key, :]
-        return output_dataframe
-
     def sort_values(self, by, axis=0, ascending=True, inplace=False, kind='quicksort', na_position='last', ignore_index=False, key=None):
         sorted_dataframe = self._qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
         return sorted_dataframe
@@ -716,3 +695,24 @@ class DataFrame(LogicalOpMixin):
         if not callable(func):
             raise TypeError(f"the first argument must be callable")
         return self._qc.applymap(self, func, na_action, **kwargs)
+
+    def _getitem_column(self, key):
+        if key not in self.columns:
+            raise KeyError(f"{key}")
+        ser = self._qc.getitem_column_array(self, key).squeeze(axis=1)
+        return ser
+
+    def __getitem__(self, key):
+        key = apply_if_callable(key, self)
+        is_multiindex_key = self._qc.has_multiindex(self, axis=1)
+        try:
+            if key in self.columns and not is_multiindex_key:
+                return self._getitem_column(key)
+        except (KeyError, ValueError, TypeError):
+            pass
+        if isinstance(key, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+            return self._qc.getitem_array(self, key)
+        # elif isinstance(key, (pandas.DataFrame, mpd.DataFrame)):
+        #     return self.where(key) ### will use DataFrame.where() API
+        else:
+            return self._qc.default_to_pandas(self, pandas.DataFrame.__getitem__, key)

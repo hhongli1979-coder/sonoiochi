@@ -415,6 +415,60 @@ def test_applymap():
     TESTUTIL.compare(test_square, create_fn=TESTUTIL.create_df_applymap)
 
 
+def test_getitem():
+
+    def test_getitem_by_name(df):
+        output = df['A']
+        return output
+
+    def test_getitem_by_list(df):
+        output = df[['A', 'B']]
+        return output
+
+    def test_getitem_by_array(df):
+        output = df[np.array(['A', 'B'])]
+        return output
+
+    def test_getitem_by_index(df):
+        output = df[pandas.Index(['A', 'B'])]
+        return output
+
+    def test_getitem_by_series(df):
+        output = df[pandas.Series(['A', 'B'])]
+        return output
+
+    def test_getitem_by_dataframe(df):
+        output = df[pandas.DataFrame(['A', 'B'])]
+        return output
+
+    def test_getitem_by_list_boolean(df):
+        output = df[[True, False, True, False, True, False]]
+        return output
+
+    def test_getitem_by_np_boolean(df):
+        output = df[np.array([True, False, True, False, True, False])]
+        return output
+
+    def test_getitem_by_series_boolean(df):
+        output = df[pandas.Series([True, False, True, False, True, False])]
+        return output
+
+    def test_getitem_by_series_boolean_all_false(df):
+        output = df[pandas.Series([True, False, True, False, True, False])]
+        return output
+
+    TESTUTIL.compare(test_getitem_by_name, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_list, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_array, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_index, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_series, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_dataframe, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_list_boolean, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_np_boolean, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_series_boolean, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_series_boolean_all_false, create_fn=TESTUTIL.create_df_small)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -467,3 +521,4 @@ if __name__ == "__main__":
     test_squeeze()
     test_duplicated()
     test_applymap()
+    test_getitem()
