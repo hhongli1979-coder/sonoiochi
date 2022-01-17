@@ -239,6 +239,14 @@ def to_csv(parts, path_or_buf, **kwargs):
             path_or_buf = path_or_buf.name
 
         if isinstance(path_or_buf, (str, bytes, mmap.mmap)):
+            #TODO: check mode, performance?
+            mode = kwargs.get("mode", 'w')
+            with open(path_or_buf, mode) as f:
+                pass
+
+            if mode == 'r':
+                raise IOError(f'the file is not writable, please change the file mode')
+
             # since path_or_buf is not None, we have to write to file
             a = Array(c_bool, len(parts)) # for synchronizing multiple processes writing to the same file. Proc 'i' only writes when Proc 'i-1' has finished writing (indicated by a[i-1] = True). 'a'[0..len(a)-1] will be False by default.
             processes = [None for _ in range(len(parts))]
