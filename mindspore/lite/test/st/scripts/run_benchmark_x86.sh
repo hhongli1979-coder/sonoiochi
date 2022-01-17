@@ -6,6 +6,7 @@ function Run_Converter() {
     # Unzip x86 runtime and converter
     cd ${x86_path} || exit 1
     tar -zxf ${x86_path}/avx/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    tar -zxf ${x86_path}/avx512/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
 
@@ -98,6 +99,19 @@ function Run_x86_avx() {
     # Run converted models:
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:benchmark_mode
     Run_Benchmark "${x86_cfg_file_list[*]}" $ms_models_path $models_path $run_x86_avx_log_file $run_benchmark_result_file 'x86_avx' 'CPU' '' $x86_fail_not_return
+}
+
+# Run on x86 avx512 platform:
+function Run_x86_avx512() {
+    cd ${x86_path}/avx512 || exit 1
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    cd ${x86_path}/avx512/mindspore-lite-${version}-linux-x64 || exit 1
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
+    cp tools/benchmark/benchmark ./ || exit 1
+
+    # Run converted models:
+    # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:benchmark_mode
+    Run_Benchmark "${x86_cfg_file_list[*]}" $ms_models_path $models_path $run_x86_avx512_log_file $run_benchmark_result_file 'x86_avx512' 'CPU' '' $x86_fail_not_return
 }
 
 # Run on x86 java platform:
@@ -306,6 +320,8 @@ run_x86_java_log_file=${basepath}/run_x86_java_log.txt
 echo 'run x86 java logs: ' > ${run_x86_java_log_file}
 run_x86_parallel_split_log_file=${basepath}/run_x86_parallel_split_log.txt
 echo 'run x86 java logs: ' > ${run_x86_parallel_split_log_file}
+run_x86_avx512_log_file=${basepath}/run_x86_avx512_log.txt
+echo 'run x86 avx512 logs: ' > ${run_x86_avx512_log_file}
 
 backend=${backend:-"all"}
 isFailed=0
@@ -324,6 +340,14 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx" || $ba
     echo "start Run avx $backend..."
     Run_x86_avx &
     Run_x86_avx_PID=$!
+    sleep 1
+fi
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || $backend == "x86_onnx" || $backend == "x86_tf" || \
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+    # Run on x86_avx512
+    echo "start Run avx512 $backend..."
+    Run_x86_avx512 &
+    Run_x86_avx512_PID=$!
     sleep 1
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_sse" || $backend == "x86_onnx" || $backend == "x86_tf" || \
@@ -370,6 +394,16 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx" || $ba
         isFailed=1
     fi
 fi
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || $backend == "x86_onnx" || $backend == "x86_tf" || \
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+    wait ${Run_x86_avx512_PID}
+    Run_x86_avx512_status=$?
+    if [[ ${Run_x86_avx512_status} != 0 ]];then
+        echo "Run_x86 avx512 failed"
+        cat ${run_x86_avx512_log_file}
+        isFailed=1
+    fi
+fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_sse" || $backend == "x86_onnx" || $backend == "x86_tf" || \
       $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
     wait ${Run_x86_sse_PID}
@@ -399,6 +433,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_parallel_sp
     fi
 fi
 
-echo "Run_x86 and Run_x86_sse and Run_x86_avx and is ended"
+echo "Run_x86 and Run_x86_sse and Run_x86_avx and Run_x86-avx512 is ended"
 Print_Benchmark_Result $run_benchmark_result_file
 exit ${isFailed}
