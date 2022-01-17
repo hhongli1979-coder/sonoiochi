@@ -315,13 +315,15 @@ class Dense(Cell):
             raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, but got "
                             f"{type(activation).__name__}.")
         self.activation_flag = self.activation is not None
+        self.cast = P.Cast()
 
     def construct(self, x):
         x_shape = self.shape_op(x)
         check_dense_input_shape(x_shape, self.cls_name)
         if len(x_shape) != 2:
             x = self.reshape(x, (-1, x_shape[-1]))
-        x = self.matmul(x, self.weight)
+        # x = self.matmul(x, self.weight)
+        x = self.cast(self.matmul(self.cast(x, mstype.float16), self.cast(self.weight, mstype.float16)), mstype.float32)
         if self.has_bias:
             x = self.bias_add(x, self.bias)
         if self.activation_flag:

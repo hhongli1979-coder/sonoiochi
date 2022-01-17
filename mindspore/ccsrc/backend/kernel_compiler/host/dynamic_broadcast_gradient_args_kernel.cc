@@ -205,7 +205,7 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
   // cppcheck-suppress unreadVariable
-  auto lock = AscendKernelMod::LockRuntime();
+  auto lock = device::KernelRuntime::LockRuntime();
   auto ret = runtime_instance->SyncStream();
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
@@ -230,9 +230,6 @@ bool DynamicBroadcastGradientArgsKernelMod::Launch(const std::vector<AddressPtr>
                                                    const std::vector<AddressPtr> &, void *stream_ptr) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "anfnode is not a cnode";
-  }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   stream_ = stream_ptr;

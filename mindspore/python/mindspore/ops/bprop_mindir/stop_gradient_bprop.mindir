@@ -1,5 +1,5 @@
 
-0.1.0	MindSpore*1.6.0:Ä
+0.1.0	MindSpore*1.6.0.20211208:Ä
 »
 bprop_stop_gradient.180:x$bprop_stop_gradient.180:[CNode]181:1$bprop_stop_gradient.180:[CNode]181:1"!S-Prim-hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op132
 ¤

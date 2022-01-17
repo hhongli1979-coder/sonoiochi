@@ -1,5 +1,5 @@
 
-0.1.0	MindSpore*1.6.0:õ
+0.1.0	MindSpore*1.6.0.20211208:õ
 f
 bprop.3:doutbprop.3:[CNode]4:1bprop.3:[CNode]4:1"S-Prim-MakeTuple:Default/S-Prim-MakeTuple-op2bprop.3*
 	bprop.3:x*
