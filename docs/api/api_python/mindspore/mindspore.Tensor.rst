@@ -16,29 +16,6 @@ mindspore.Tensor
 
     Tensor。
 
-    **样例：**
-
-    >>> import numpy as np
-    >>> import mindspore as ms
-    >>> from mindspore import Tensor
-    >>> from mindspore.common.initializer import One
-    >>> # 用numpy.ndarray初始化张量
-    >>> t1 = Tensor(np.zeros([1, 2, 3]), ms.float32)
-    >>> assert isinstance(t1, Tensor)
-    >>> assert t1.shape == (1, 2, 3)
-    >>> assert t1.dtype == ms.float32
-    >>>
-    >>> # 用float标量初始化张量
-    >>> t2 = Tensor(0.1)
-    >>> assert isinstance(t2, Tensor)
-    >>> assert t2.dtype == ms.float64
-    ...
-    >>> # 用init初始化张量
-    >>> t3 = Tensor(shape = (1, 3), dtype=ms.float32, init=One())
-    >>> assert isinstance(t3, Tensor)
-    >>> assert t3.shape == (1, 3)
-    >>> assert t3.dtype == ms.float32
-
     .. py:method:: T
         :property:
 
@@ -51,18 +28,6 @@ mindspore.Tensor
         **返回：**
 
         Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> a = Tensor([1.1, -2.1]).astype("float32")
-        >>> output = a.abs()
-        >>> print(output)
-        [1.1 2.1]
 
     .. py:method:: all(axis=(), keep_dims=False)
 
@@ -77,18 +42,6 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有数组元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> a = Tensor([True, True, False])
-        >>> output = a.all()
-        >>> print(output)
-        False
-
     .. py:method:: any(axis=(), keep_dims=False)
 
         检查在指定轴方向上是否存在任意为True的Tensor元素。
@@ -101,18 +54,6 @@ mindspore.Tensor
         **返回：**
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> a = Tensor([True, True, False])
-        >>> output = a.any()
-        >>> print(output)
-        True
 
     .. py:method:: argmax(axis=None)
 
@@ -130,18 +71,6 @@ mindspore.Tensor
 
         - **ValueError** - 入参axis的设定值超出了范围。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
-        >>> print(a.argmax())
-        5
-
     .. py:method:: argmin(axis=None)
 
         返回指定轴上最小值的索引。
@@ -158,18 +87,6 @@ mindspore.Tensor
 
         - **ValueError** - 入参axis的设定值超出了范围。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
-        >>> print(a.argmin())
-        0
-
     .. py:method:: asnumpy()
 
         将张量转换为NumPy数组。该方法会将Tensor本身转换为NumPy的ndarray。这个Tensor和函数返回的ndarray共享内存地址。对Tensor本身的修改会反映到相应的ndarray上。
@@ -177,18 +94,6 @@ mindspore.Tensor
         **返回：**
 
         NumPy的ndarray，该ndarray与Tensor共享内存地址。
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>> x = Tensor(np.array([1,2], dtype=np.float32))
-        >>> y = x.asnumpy()
-        >>> y[0] = 11
-        >>> print(x)
-        [11. 2.]
-        >>> print(y)
-        [11. 2.]
 
     .. py:method:: astype(dtype, copy=True)
 
@@ -207,19 +112,6 @@ mindspore.Tensor
 
         - **TypeError** - 指定了无法解析的类型。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((1,2,2,1), dtype=np.float32))
-        >>> x = x.astype("int32")
-        >>> print(x.dtype)
-        Int32
-
     .. py:method:: choose(choices, mode='clip')
 
         根据原始Tensor数组和一个索引数组构造一个新的Tensor。
@@ -237,22 +129,9 @@ mindspore.Tensor
 
         Tensor，合并后的结果。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
         **异常：**
 
         - **ValueError** - 输入Tensor和任一 `choices` 无法广播。
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> choices = [[0, 1, 2, 3], [10, 11, 12, 13], [20, 21, 22, 23], [30, 31, 32, 33]]
-        >>> x = Tensor(np.array([2, 3, 1, 0]))
-        >>> print(x.choose(choices))
-        [20 31 12  3]
 
     .. py:method:: clip(xmin, xmax, dtype=None)
 
@@ -279,18 +158,6 @@ mindspore.Tensor
         - **TypeError** - 输入的类型与Tensor不一致。
         - **ValueError** - 输入与Tensor的shape不能广播，或者 `xmin` 和 `xmax` 都是 `None` 。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> x = Tensor([1, 2, 3, -4, 0, 3, 2, 0]).astype("float32")
-        >>> output = x.clip(0, 2)
-        >>> print(output)
-        [1.2.2.0.0.2.2.0.]
-
     .. py:method:: copy()
 
         复制一个Tensor并返回。
@@ -301,21 +168,6 @@ mindspore.Tensor
         **返回：**
 
         复制的Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.ones((3,3)).astype("float32"))
-        >>> output = a.copy()
-        >>> print(output)
-        [[1.1.1.]
-        [1.1.1.]
-        [1.1.1.]]
 
     .. py:method:: cumsum(axis=None, dtype=None)
 
@@ -337,21 +189,6 @@ mindspore.Tensor
 
         Tensor。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.ones((3,3)).astype("float32"))
-        >>> output = a.cumsum(axis=0)
-        >>> print(output)
-        [[1.1.1.]
-        [2.2.2.]
-        [3.3.3.]]
-
     .. py:method:: diagonal(offset=0, axis1=0, axis2=1)
 
         返回指定的对角线。
@@ -370,22 +207,6 @@ mindspore.Tensor
 
         - **ValueError** - 输入Tensor的维度少于2。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.arange(4).reshape(2, 2))
-        >>> print(a)
-        [[0 1]
-        [2 3]]
-        >>> output = a.diagonal()
-        >>> print(output)
-        [0 3]
-
     .. py:method:: dtype
         :property:
 
@@ -402,18 +223,6 @@ mindspore.Tensor
         **返回：**
 
         维度与输入张量的相同的Tensor。输出张量的维度必须遵守广播规则。广播规则指输出张量的维度需要扩展为输入张量的维度，如果目标张量的维度大于输入张量的维度，则不满足广播规则。
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
-        >>> y = Tensor(np.ones((2, 3)), dtype=mstype.float32)
-        >>> output = x.expand_as(y)
-        >>> print(output)
-        [[1. 2. 3.]
-        [1. 2. 3.]]
 
         >>> import numpy as np
         >>> from mindspore import Tensor
@@ -443,19 +252,6 @@ mindspore.Tensor
 
         - **TypeError** - 输入参数具有前面未指定的类型。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.arange(4).reshape((2,2)).astype('float32'))
-        >>> print(a.fill(1.0))
-        [[1.1.]
-        [1.1.]]
-
     .. py:method:: flatten(order='C')
 
         返回展开成一维的Tensor的副本。
@@ -468,36 +264,14 @@ mindspore.Tensor
 
         Tensor，具有与输入相同的数据类型。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
         **异常：**
 
         - **TypeError** - `order` 不是字符串类型。
         - **ValueError** - `order` 是字符串类型，但不是'C'或'F'。
 
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
-        >>> output = x.flatten()
-        >>> print(output.shape)
-        (24,)
-
     .. py:method:: flush_from_cache()
 
         如果Tensor开启缓存作用，则将缓存数据刷新到host侧。
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>> x = Tensor(np.array([1, 2], dtype=np.float32))
-        >>> y = x.flush_from_cache()
-        >>> print(y)
-        None
 
     .. py:method:: from_numpy(array)
         :staticmethod:
@@ -511,15 +285,6 @@ mindspore.Tensor
         **返回：**
 
         与输入的张量具有相同的数据类型的Tensor。
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([1, 2])
-        >>> output = Tensor.from_numpy(x)
-        >>> print(output)
-        [1 2]
 
     .. py:method:: has_init
         :property:
@@ -542,20 +307,6 @@ mindspore.Tensor
 
         初始化的Tensor。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import mindspore as ms
-        >>> import mindspore.common.initializer as init
-        >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
-        >>> out = x.init_data()
-        >>> print(out)
-        [[1.1.]
-        [1.1.]]
-
     .. py:method:: item(index=None)
 
         获取Tensor中指定索引的元素。
@@ -574,19 +325,6 @@ mindspore.Tensor
         **异常：**
 
         - **ValueError** - `index` 的长度不等于Tensor的ndim。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([[1,2,3],[4,5,6]], dtype=np.float32))
-        >>> x = x.item((0,1))
-        >>> print(x)
-        2.0
 
     .. py:method:: itemset(*args)
 
@@ -607,20 +345,6 @@ mindspore.Tensor
 
         - **ValueError** - 第一个参数的长度不等于Tensor的ndim。
         - **IndexError** - 只提供了一个参数，并且原来的Tensor不是标量。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([[1,2,3],[4,5,6]], dtype=np.float32))
-        >>> x = x.itemset((0,1), 4)
-        >>> print(x)
-        [[1.4.3.]
-        [4.5.6.]]
 
     .. py:method:: itemsize
         :property:
@@ -646,19 +370,6 @@ mindspore.Tensor
 
         - **TypeError** - 参数具有前面未指定的类型。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.arange(4).reshape((2, 2)).astype('float32'))
-        >>> output = a.max()
-        >>> print(output)
-        3.0
-
     .. py:method:: mean(axis=(), keep_dims=False)
 
         返回指定维度上所有元素的均值，并降维。
@@ -671,19 +382,6 @@ mindspore.Tensor
         **返回：**
 
         与输入的张量具有相同的数据类型的Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
-        >>> output = input_x.mean()
-        >>> print(output)
-        2.0
 
     .. py:method:: min(axis=None, keepdims=False, initial=None, where=True)
 
@@ -703,20 +401,6 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 参数具有前面未指定的类型。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> import mindspore.numpy as np
-        >>> a = Tensor(np.arange(4).reshape((2,2)).astype('float32'))
-        >>> output = a.min()
-        >>> print(output)
-        0.0
 
     .. py:method:: nbytes
         :property:
@@ -748,19 +432,6 @@ mindspore.Tensor
 
         - **TypeError** - `self` 不是Tensor，或者 `axis` 和 `keepdims` 具有前面未指定的类型。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> x = Tensor([[4.0, 9.0, 2.0, 10.0], [6.0, 9.0, 7.0, 12.0]]).astype("float32")
-        >>> print(x.ptp(axis=1))
-        [8.6.]
-        >>> print(x.ptp(axis=0))
-        [2.0.5.2.]
-
     .. py:method:: ravel()
 
         返回一个展开的一维Tensor。
@@ -768,19 +439,6 @@ mindspore.Tensor
         **返回：**
 
         一维Tensor，含有与输入相同的元素。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
-        >>> output = x.ravel()
-        >>> print(output.shape)
-        (24,)
 
     .. py:method:: repeat(repeats, axis=None)
 
@@ -800,28 +458,6 @@ mindspore.Tensor
         - **ValueError** - 维度超出范围。
         - **TypeError** - 参数类型不匹配。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array(3))
-        >>> print(x.repeat(4))
-        [3 3 3 3]
-        >>> x = Tensor(np.array([[1, 2],[3, 4]]))
-        >>> print(x.repeat(2))
-        [1 1 2 2 3 3 4 4]
-        >>> print(x.repeat(3, axis=1))
-        [[1 1 1 2 2 2]
-        [3 3 3 4 4 4]]
-        >>> print(x.repeat([1,2], axis=0))
-        [[1 2]
-        [3 4]
-        [3 4]]
-
     .. py:method:: reshape(*shape)
 
         不改变数据的情况下，将Tensor的shape改为输入的新shape。
@@ -839,21 +475,6 @@ mindspore.Tensor
         - **TypeError** - 新shape不是整数、列表或元组。
         - **ValueError** - 新shape与原来Tensor的shape不兼容。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], dtype=mstype.float32)
-        >>> output = x.reshape((3, 2))
-        >>> print(output)
-        [[-0.1  0.3]
-        [ 3.6  0.4]
-        [ 0.5 -3.2]]
-
     .. py:method:: resize(*new_shape)
 
         将Tensor改为输入的新shape, 并将不足的元素补0。
@@ -868,20 +489,6 @@ mindspore.Tensor
         **返回：**
 
         Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([[0, 1], [2, 3]]))
-        >>> x = x.resize(2, 3)
-        >>> print(x)
-        [[0 1 2]
-        [3 0 0]]
 
     .. py:method:: searchsorted(v, side='left', sorter=None)
 
@@ -900,18 +507,6 @@ mindspore.Tensor
         **异常：**
 
         - **ValueError** - `side` 或 `sorter` 的参数无效。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([1, 2, 3, 4, 5]))
-        >>> print(x.searchsorted(3))
-        2
 
     .. py:method:: shape
         :property:
@@ -940,19 +535,6 @@ mindspore.Tensor
         - **TypeError** - 输入的参数类型有误。
         - **ValueError** - 指定维度的shape大于1。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((1,2,2,1), dtype=np.float32))
-        >>> x = x.squeeze()
-        >>> print(x.shape)
-        (2, 2)
-
     .. py:method:: std(axis=None, ddof=0, keepdims=False)
 
         计算指定维度的标准差。
@@ -972,19 +554,6 @@ mindspore.Tensor
         **返回：**
 
         含有标准差数值的Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([1, 2, 3, 4], dtype=np.float32))
-        >>> output = input_x.std()
-        >>> print(output)
-        1.118034
 
     .. py:method:: strides
         :property:
@@ -1014,21 +583,6 @@ mindspore.Tensor
         - **TypeError** - input不是Tensor，`axis` 不是整数或整数元组，`keepdims` 不是整数，或者 `initial` 不是标量。
         - **ValueError** - 任意轴超出范围或存在重复的轴。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([-1, 0, 1]).astype(np.float32))
-        >>> print(input_x.sum())
-        0.0
-        >>> input_x = Tensor(np.arange(10).reshape(2, 5).astype(np.float32))
-        >>> print(input_x.sum(axis=1))
-        [10.35.]
-
     .. py:method:: swapaxes(axis1, axis2)
 
         交换Tensor的两个维度。
@@ -1046,19 +600,6 @@ mindspore.Tensor
 
         - **TypeError** - `axis1` 或 `axis2` 不是整数。
         - **ValueError** - `axis1` 或 `axis2` 不在 `[-ndim, ndim-1]` 范围内。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
-        >>> output = x.swapaxes(0, 2)
-        >>> print(output.shape)
-        (4,3,2)
 
     .. py:method:: take(indices, axis=None, mode='clip')
 
@@ -1082,20 +623,6 @@ mindspore.Tensor
 
         - **ValueError** - `axis` 超出范围，或 `mode` 被设置为'raise'、'wrap'和'clip'以外的值。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> a = Tensor(np.array([4, 3, 5, 7, 6, 8]))
-        >>> indices = Tensor(np.array([0, 1, 4]))
-        >>> output = a.take(indices)
-        >>> print(output)
-        [4 3 6]
-
     .. py:method:: to_tensor(slice_index=None, shape=None, opt_shard_group=None)
 
         返回init_data()的结果，并获取此Tensor的数据。
@@ -1112,20 +639,6 @@ mindspore.Tensor
         **返回：**
 
         初始化的Tensor。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import mindspore as ms
-        >>> import mindspore.common.initializer as init
-        >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
-        >>> out = x.to_tensor()
-        >>> print(out)
-        [[1.1.]
-        [1.1.]]
 
     .. py:method:: trace(offset=0, axis1=0, axis2=1, dtype=None)
 
@@ -1145,18 +658,6 @@ mindspore.Tensor
         **异常：**
 
         **ValueError** - 输入Tensor的维度少于2。
-
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.eye(3, dtype=np.float32))
-        >>> print(x.trace())
-        3.0
 
     .. py:method:: transpose(*axes)
 
@@ -1181,19 +682,6 @@ mindspore.Tensor
         - **TypeError** - 输入参数类型有误。
         - **ValueError** - `axes` 的数量不等于Tensor.ndim。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.ones((1,2,3), dtype=np.float32))
-        >>> x = x.transpose()
-        >>> print(x.shape)
-        (3, 2, 1)
-
     .. py:method:: var(axis=None, ddof=0, keepdims=False)
 
         在指定维度上的方差。
@@ -1211,22 +699,9 @@ mindspore.Tensor
         - **ddof** (int) - δ自由度。默认值：0。计算中使用的除数是 :math:`N - ddof` ，其中 :math:`N` 表示元素的数量。
         - **keepdims** (bool) - 默认值：False。
 
-        **支持平台：**
-
-        ``Ascend`` ``GPU`` ``CPU``
-
         **返回：**
 
         含有方差值的Tensor。
-
-        **样例：**
-
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([1., 2., 3., 4.], np.float32))
-        >>> output = input_x.var()
-        >>> print(output)
-        1.25
 
     .. py:method:: view(*shape)
 

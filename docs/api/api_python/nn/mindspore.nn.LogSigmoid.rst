@@ -26,10 +26,6 @@ mindspore.nn.LogSigmoid
 
     **TypeError** - `x` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> net = nn.LogSigmoid()

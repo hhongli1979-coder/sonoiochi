@@ -32,10 +32,6 @@ mindspore.ops.Squeeze
     - **TypeError** - `axis` 是tuple，其元素并非全部是int。
     - **ValueError** - 指定 `axis` 的对应维度不等于1。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)

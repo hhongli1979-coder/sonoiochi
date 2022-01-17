@@ -66,10 +66,6 @@ mindspore.nn.Conv2dTranspose
    - **ValueError** - 如果 `padding` 是一个长度不等于4的tuple。
    - **ValueError** - 如果 `pad_mode` 不等于"pad"且 `padding` 不等于(0,0,0,0)。
 
-   **支持平台：**
-
-   ``Ascend`` ``GPU`` ``CPU``
-
    **样例：**
 
    >>> net = nn.Conv2dTranspose(3, 64, 4, has_bias=False, weight_init='normal', pad_mode='pad')

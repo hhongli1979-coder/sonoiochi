@@ -73,33 +73,6 @@
          - False
          - 不允许
 
-    **样例：**
-
-    >>> coco_dataset_dir = "/path/to/coco_dataset_directory/images"
-    >>> coco_annotation_file = "/path/to/coco_dataset_directory/annotation_file"
-    >>>
-    >>> # 1）读取COCO数据集中 `Detection` 任务中的数据。
-    >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
-    ...                          annotation_file=coco_annotation_file,
-    ...                          task='Detection')
-    >>>
-    >>> # 2）读取COCO数据集中 `Stuff` 任务中的数据。
-    >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
-    ...                          annotation_file=coco_annotation_file,
-    ...                          task='Stuff')
-    >>>
-    >>> # 3）读取COCO数据集中 `Panoptic` 任务中的数据。
-    >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
-    ...                          annotation_file=coco_annotation_file,
-    ...                          task='Panoptic')
-    >>>
-    >>> # 4）读取COCO数据集中 `Keypoint` 任务中的数据。
-    >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
-    ...                          annotation_file=coco_annotation_file,
-    ...                          task='Keypoint')
-    >>>
-    >>> # 在生成的COCO数据集对象中，每一次迭代得到的数据行都有"image"和"annotation"两个键。
-
     **关于COCO数据集：**
 
     Microsoft Common Objects in Context（COCO）是一个大型数据集，该数据集专门为目标检测，语义分割和字幕生成任务而设计。它拥有330K张图像（标记数量大于200K个）、1500000个目标实例、80个目标类别、91个对象类别、每张图片均有5个字幕、带关键点标注的人有250000个。与流行的ImageNet数据集相比，COCO的类别较少，但每个类别中的图片样本非常多。

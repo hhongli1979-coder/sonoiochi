@@ -32,10 +32,6 @@ mindspore.ops.L2Normalize
     - **TypeError** - `x` 不是Tensor。
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> l2_normalize = ops.L2Normalize()

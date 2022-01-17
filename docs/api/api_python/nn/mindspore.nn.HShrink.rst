@@ -25,10 +25,6 @@ mindspore.nn.HShrink
 
     Tensor，shape和数据类型与输入相同。
 
-    **支持平台：**
-
-    ``Ascend``
-
     **异常：**
 
     - **TypeError** - `lambd` 数据类型不是float。

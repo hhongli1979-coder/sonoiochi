@@ -34,10 +34,6 @@ mindspore.ops.PReLU
     - **ValueError** - `x` 是Ascend上的0-D或1-D Tensor。
     - **ValueError** - `weight` 不是1-D Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
     **样例：**
 
     >>> class Net(nn.Cell):

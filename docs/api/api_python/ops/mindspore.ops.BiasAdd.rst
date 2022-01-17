@@ -24,10 +24,6 @@ mindspore.ops.BiasAdd
     - **TypeError** - `input_x` 或  `bias` 不是Tensor。
     - **TypeError** - `input_x` 或  `bias` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> input_x = Tensor(np.arange(6).reshape((2, 3)), mindspore.float32)

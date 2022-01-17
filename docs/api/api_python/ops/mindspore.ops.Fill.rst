@@ -19,10 +19,6 @@ mindspore.ops.Fill
 
     **TypeError** - `shape` 不是元组。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> fill = ops.Fill()

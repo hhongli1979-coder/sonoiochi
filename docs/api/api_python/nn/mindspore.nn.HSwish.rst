@@ -26,10 +26,6 @@ mindspore.nn.HSwish
 
     - **TypeError:** `x` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``GPU`` ``CPU``
-
     **样例：**
 
     >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)

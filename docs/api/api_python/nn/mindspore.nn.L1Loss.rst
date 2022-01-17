@@ -36,10 +36,6 @@ mindspore.nn.L1Loss
 
     **ValueError** - `reduction` 不为"mean"、"sum"或"none"。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> # case1：logits.shape = labels.shape = (3,)

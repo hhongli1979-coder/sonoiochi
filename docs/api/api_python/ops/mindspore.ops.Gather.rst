@@ -23,10 +23,6 @@ mindspore.ops.Gather
     - **TypeError** - `axis` 不是int。
     - **TypeError** - `input_indices` 不是int类型的Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> input_params = Tensor(np.array([[1, 2, 7, 42], [3, 4, 54, 22], [2, 2, 55, 3]]), mindspore.float32)

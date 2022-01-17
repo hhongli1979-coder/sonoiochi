@@ -21,10 +21,6 @@ mindspore.ops.Erf
 
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
     **样例：**
 
     >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)

@@ -29,10 +29,6 @@ mindspore.ops.Div
     - **TypeError** - `x` 和 `y` 都不是Tensor。
     - **TypeError** - `x` 和 `y` 数据类型都是bool_的Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> # 用例1：两个输入的数据类型和shape相同

@@ -20,10 +20,6 @@ mindspore.ops.Eye
     - **TypeError** - `m` 或 `n` 不是int。
     - **ValueError** - `m` 或 `n` 小于1。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> eye = ops.Eye()

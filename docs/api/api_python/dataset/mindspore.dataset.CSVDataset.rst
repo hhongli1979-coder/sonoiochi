@@ -31,11 +31,6 @@
     - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
     - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
 
-    **样例：**
-
-    >>> csv_dataset_dir = ["/path/to/csv_dataset_file"] # 此列表可以包含一个或多个CSV文件
-    >>> dataset = ds.CSVDataset(dataset_files=csv_dataset_dir, column_names=['col1', 'col2', 'col3', 'col4'])
-
     .. include:: mindspore.dataset.Dataset.rst
 
     .. include:: mindspore.dataset.Dataset.zip.rst

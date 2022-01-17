@@ -20,10 +20,6 @@ mindspore.ops.Inv
 
     - **TypeError** - `x` 的数据类型不是float16、float32或int32。
 
-    **支持平台：**
-
-    ``Ascend``
-
     **样例：**
 
     >>> inv = ops.Inv()

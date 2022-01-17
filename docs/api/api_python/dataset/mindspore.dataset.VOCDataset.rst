@@ -77,27 +77,6 @@ mindspore.dataset.VOCDataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> voc_dataset_dir = "/path/to/voc_dataset_directory"
-    >>>
-    >>> # 1) 读取VOC数据的Segmentation任务中的train部分进行训练
-    >>> dataset = ds.VOCDataset(dataset_dir=voc_dataset_dir, task="Segmentation", usage="train")
-    >>>
-    >>> # 2) 读取VOC数据的Detection任务中的train部分进行训练
-    >>> dataset = ds.VOCDataset(dataset_dir=voc_dataset_dir, task="Detection", usage="train")
-    >>>
-    >>> # 3) 以8个线程随机顺序读取voc_dataset_dir中的所有VOC数据集样本
-    >>> dataset = ds.VOCDataset(dataset_dir=voc_dataset_dir, task="Detection", usage="train",
-    ...                         num_parallel_workers=8)
-    >>>
-    >>> # 4) 读voc_dataset_dir中的所有VOC数据集图片样本，且对图像进行解码
-    >>> dataset = ds.VOCDataset(dataset_dir=voc_dataset_dir, task="Detection", usage="train",
-    ...                         decode=True, shuffle=False)
-    >>>
-    >>> # 在VOC数据集中，如果task='Segmentation'，每一次迭代得到的数据行都有"image"和"target"两个键。
-    >>> # 在VOC数据集中，如果task='Detection'，每一次迭代得到的数据行都有"image"和"annotation"两个键。
-
     **关于VOC数据集：**
 
     PASCAL Visual Object Classes（VOC）是视觉目标识别和检测的挑战赛，它为视觉和机器学习社区提供了图像和标注的标准数据集，称为VOC数据集。

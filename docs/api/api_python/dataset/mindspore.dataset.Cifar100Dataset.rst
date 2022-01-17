@@ -58,18 +58,6 @@ mindspore.dataset.Cifar100Dataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> cifar100_dataset_dir = "/path/to/cifar100_dataset_directory"
-    >>>
-    >>> # 1)  按数据集文件的读取顺序，依次获取CIFAR-100数据集中的所有样本
-    >>> dataset = ds.Cifar100Dataset(dataset_dir=cifar100_dataset_dir, shuffle=False)
-    >>>
-    >>> # 2)  从CIFAR100数据集中随机抽取350个样本
-    >>> dataset = ds.Cifar100Dataset(dataset_dir=cifar100_dataset_dir, num_samples=350, shuffle=True)
-    >>>
-    >>> #  提示： 在CIFAR-100数据集生成的数据集对象中，每一次迭代得到的数据行都有"image", "fine_label" 和 "coarse_label"三个键
-
     **关于CIFAR-100数据集:**
 
     CIFAR-100数据集和CIFAR-10数据集非常相似，CIFAR-100有100个类别，每类包含600张图片，其中500张训练图片和100张测试图片。这100个类别又被分成20个超类。每个图片都有一个"fine"标签（所属子类）和一个"coarse"标签(所属超类)。

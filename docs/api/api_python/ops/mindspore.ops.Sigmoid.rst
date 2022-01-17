@@ -26,10 +26,6 @@ mindspore.ops.Sigmoid
     - **TypeError** - `input_x` 的数据类型既不是float16也不是float32。
     - **TypeError** - `input_x` 不是Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)

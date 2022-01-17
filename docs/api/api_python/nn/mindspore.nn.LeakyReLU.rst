@@ -31,10 +31,6 @@ mindspore.nn.LeakyReLU
 
    **TypeError** - `alpha` 不是浮点数或整数。
 
-   **支持平台：**
-
-   ``Ascend`` ``GPU`` ``CPU``
-
    **样例：**
 
     >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)

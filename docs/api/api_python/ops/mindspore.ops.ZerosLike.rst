@@ -17,10 +17,6 @@ mindspore.ops.ZerosLike
 
     - **TypeError** - `input_x` 不是Tensor。
 
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
     **样例：**
 
     >>> zeroslike = ops.ZerosLike()
