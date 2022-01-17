@@ -163,7 +163,8 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
   size_t index_unsigned_value = LongToSize(index_positive_value);
   constexpr int target_value_index = 2;
   elements[index_unsigned_value] = args_spec_list[target_value_index];
-  return std::make_shared<T>(elements);
+  SetSequenceElementsUseFlags(queue, index_unsigned_value, true);
+  return std::make_shared<T>(elements, queue->sequence_nodes());
 }
 
 AbstractBasePtr InferImplTupleGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
