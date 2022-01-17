@@ -575,7 +575,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     MS_EXCEPTION_IF_NULL(parameter);
     bool is_weight = AnfAlgo::IsParameterWeight(parameter);
     kernel_info->set_feature_map_flag(!is_weight);
-    types.push_back(is_weight ? kTypeUnknown : AnfAlgo::GetOutputInferDataType(parameter, 0));
+    types.push_back(AnfAlgo::GetOutputInferDataType(parameter, 0));
   }
   // set parameter initaial device data type
   kernel_build_info_builder->SetOutputsFormat(formats);

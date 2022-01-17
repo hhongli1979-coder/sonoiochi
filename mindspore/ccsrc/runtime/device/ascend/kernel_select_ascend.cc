@@ -59,6 +59,15 @@ enum MatchCountPriority : int {
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
+// Return true if the node has Ref abstract.
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+}
+
 bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input data type
@@ -419,6 +428,11 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   if (AnfAlgo::GetCNodeName(cast_node) != prim::kPrimCast->name()) {
     return true;
   }
+  auto cast_input_node = AnfAlgo::VisitKernel(AnfAlgo::GetInputNode(cast_node, 0), 0).first;
+  MS_EXCEPTION_IF_NULL(cast_input_node);
+  if (cast_input_node->isa<Parameter>() && HasAbstractRef(cast_input_node)) {
+    return true;
+  }
   if (AnfAlgo::IsFeatureMapOutput(cast_node)) {
     return true;
   }
@@ -431,8 +445,7 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   info_builder->SetInputsFormat({format});
   info_builder->SetOutputsFormat({format});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), cast_node.get());
-  auto cast_input_node = AnfAlgo::VisitKernel(AnfAlgo::GetInputNode(cast_node, 0), 0);
-  SetWeightFormat(cast_input_node.first, {format}, cast_node, 0, true);
+  SetWeightFormat(cast_input_node, {format}, cast_node, 0, true);
   return true;
 }
 
@@ -631,6 +644,8 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  MS_LOG(ERROR) << "[TEST] before kernel_node: " << kernel_node->DebugString()
+                << " kernel info: " << selected_kernel_info->ToString();
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
@@ -638,6 +653,13 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
     MS_EXCEPTION_IF_NULL(input_with_index.first);
     auto real_input_node = input_with_index.first;
     MS_EXCEPTION_IF_NULL(real_input_node);
+    if (HasAbstractRef(real_input_node)) {
+      MS_LOG(ERROR) << "[TEST] node: " << real_input_node->DebugString() << " is a refnode.";
+    }
+    MS_LOG(ERROR) << "[TEST] real input node:" << real_input_node->DebugString();
+    if (real_input_node->isa<Parameter>() && HasAbstractRef(real_input_node)) {
+      continue;
+    }
     if (RefreshCastAndParamWeightFormat(real_input_node, selected_kernel_info->GetInputFormat(input_index))) {
       continue;
     }
@@ -648,6 +670,8 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
     std::vector<std::string> output_format = {refresh_format};
     SetWeightFormat(real_input_node, output_format, kernel_node, input_index);
   }
+  MS_LOG(ERROR) << "[TEST] After kernel_node: " << kernel_node->DebugString()
+                << " kernel info: " << selected_kernel_info->ToString();
 }
 
 KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
