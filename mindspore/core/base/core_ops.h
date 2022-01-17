@@ -477,6 +477,7 @@ inline const PrimitivePtr kPrimApplyAddSign = std::make_shared<Primitive>("Apply
 inline const PrimitivePtr kPrimApplyAdagrad = std::make_shared<Primitive>("ApplyAdagrad");
 inline const PrimitivePtr kPrimApplyAdadelta = std::make_shared<Primitive>("ApplyAdadelta");
 inline const PrimitivePtr kPrimApplyAdamWithAmsgrad = std::make_shared<Primitive>("ApplyAdamWithAmsgrad");
+inline const PrimitivePtr kPrimSparseApplyCenteredRMSProp = std::make_shared<Primitive>("SparseApplyCenteredRMSProp");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");

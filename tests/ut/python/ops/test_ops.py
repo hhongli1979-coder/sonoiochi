@@ -1058,6 +1058,17 @@ class ApplyAdagradDANet(nn.Cell):
         return out
 
 
+class SparseApplyCenteredRMSPropNet(nn.Cell):
+    def __init__(self, use_locking=False):
+        super(SparseApplyCenteredRMSPropNet, self).__init__()
+        self.sparse_apply_centered_rms_prop = P.SparseApplyCenteredRMSProp(use_locking)
+
+    def construct(self, var, mg, ms, mom, lr, rho, momentum, epsilon, grad, indices):
+        out = self.sparse_apply_centered_rms_prop(var, mg, ms, mom, lr, rho,
+                                                  momentum, epsilon, grad, indices)
+        return out
+
+
 class SparseApplyRMSPropNet(nn.Cell):
     def __init__(self, rho, momentum, epsilon, use_locking=False):
         super(SparseApplyRMSPropNet, self).__init__()
@@ -2429,6 +2440,19 @@ test_case_nn_ops = [
                         Tensor(0.3, mstype.float32),
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))],
         'desc_bprop': [],
+        'skip': ['backward']}),
+    ('SparseApplyCenteredRMSProp', {
+        'block': SparseApplyCenteredRMSPropNet(),
+        'desc_inputs': [Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32)),
+                        Tensor(np.array([[0.1, 0.3], [0.1, 0.5]]).astype(np.float32)),
+                        Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(1e-10, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(0.01, mstype.float32),
+                        Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
         'skip': ['backward']}),
     ('SparseApplyRMSProp', {
         'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),
