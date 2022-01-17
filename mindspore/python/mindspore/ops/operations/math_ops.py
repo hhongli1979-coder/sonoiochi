@@ -5678,5 +5678,6 @@ class MatrixTriangularSolve(Primitive):
     @prim_attr_register
     def __init__(self, lower = True, adjoint = False):
         """Initialize MatrixTriangularSolve"""
+        self.add_prim_attr("cust_aicpu", self.name)
         validator.check_value_type("lower", lower, [bool], self.name)
         validator.check_value_type("adjoint", adjoint, [bool], self.name)

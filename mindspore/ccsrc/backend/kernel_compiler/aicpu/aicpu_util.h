@@ -26,8 +26,10 @@
 #include "backend/kernel_compiler/kernel.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kLibAicpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
-constexpr auto kLibCpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
+// constexpr auto kLibAicpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
+// constexpr auto kLibCpuKernelSoName = "libcpu_kernels_MatrixTriangularSolve.so";
+constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
+constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
