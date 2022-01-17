@@ -383,6 +383,15 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 
+class BetaincNet(nn.Cell):
+    def __init__(self):
+        super(BetaincNet, self).__init__()
+        self.betainc = P.Betainc()
+
+    def construct(self, a, b, x):
+        return self.betainc(a, b, x)
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -473,6 +482,12 @@ raise_set = [
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
         'skip': ['backward']}),
+    ('Betainc', {
+        'block': BetaincNet(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
+                        Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32),
+                        Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)],
+        'desc_bprop': [[0.5, 0.5, 0.5, 0.6]]}),
 ]
 
 
