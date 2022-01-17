@@ -47,6 +47,7 @@ def test_onednn_dfx_log():
 
     with open(log_name, "r") as f:
         for line in f.readlines():
+            print (line)
             if not log_pattern.match(line):
                 continue
             # log example: '[DEBUG] KERNEL(48810, 7f42b77fd700,python):2022-01-10-16:19:13.521.086 xxxx.'
