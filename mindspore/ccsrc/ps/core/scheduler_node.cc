@@ -92,13 +92,14 @@ void SchedulerNode::RunRecovery() {
   node_manager_.set_next_server_rank_id(clusterConfig.initial_next_server_rank_id);
   node_manager_.set_total_node_num(clusterConfig.initial_total_node_num);
 
-  for (const auto kvs : initial_node_infos) {
-    auto client = std::make_shared<TcpClient>(kvs.second.ip_, kvs.second.port_, config_.get());
-    client->SetMessageCallback(
-      [&](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) {
-        MS_LOG(INFO) << "received the response. ";
-        NotifyMessageArrival(meta);
-      });
+  for (const auto &kvs : initial_node_infos) {
+    auto &node_id = kvs.first;
+    auto &node_info = kvs.second;
+    auto client = std::make_shared<TcpClient>(node_info.ip_, node_info.port_, config_.get());
+    client->SetMessageCallback([this](const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *, size_t) {
+      MS_LOG(INFO) << "received the response. ";
+      NotifyMessageArrival(meta);
+    });
     client->Init();
     MS_EXCEPTION_IF_NULL(client);
 
@@ -106,20 +107,20 @@ void SchedulerNode::RunRecovery() {
     MS_EXCEPTION_IF_NULL(message_meta);
     message_meta->set_cmd(NodeCommand::SCHEDULER_RECOVERY);
 
-    int rank_id = kvs.second.rank_id_;
+    auto rank_id = node_info.rank_id_;
     SendMetadataMessage scheduler_recovery_message;
     scheduler_recovery_message.set_worker_num(worker_num);
     scheduler_recovery_message.set_server_num(server_num);
     scheduler_recovery_message.set_rank_id(rank_id);
     if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, scheduler_recovery_message.SerializeAsString().data(),
                          scheduler_recovery_message.ByteSizeLong())) {
-      if (kvs.second.node_role_ == NodeRole::WORKER) {
+      if (node_info.node_role_ == NodeRole::WORKER) {
         is_worker_timeout_ = true;
         break;
       }
-      MS_LOG(WARNING) << "Scheduler send recovery msg to " << kvs.first << " timeout!";
+      MS_LOG(WARNING) << "Scheduler send recovery msg to " << node_id << " timeout!";
     } else {
-      MS_LOG(INFO) << "Scheduler send recovery msg to " << kvs.first << " successful.";
+      MS_LOG(INFO) << "Scheduler send recovery msg to " << node_id << " successful.";
     }
   }
   MS_LOG(INFO) << "Scheduler recovery finish.";
@@ -136,22 +137,25 @@ void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
   CHECK_RETURN_TYPE(heartbeat_message.ParseFromArray(data, SizeToInt(size)));
 
   std::string node_id = heartbeat_message.node_id();
-  node_manager_.UpdateHeartbeat(node_id);
   MS_LOG(DEBUG) << "The scheduler get a heartbeat from node id :" << heartbeat_message.node_id();
 
   HeartbeatRespMessage heartbeat_resp_message;
   heartbeat_resp_message.set_persistent_cmd(PersistentCommand::DEFAULT);
 
-  NodeRole node_role = (node_manager_.QueryNodeInfo(node_id)).node_role_;
-  // The worker role does not support disaster recovery for the time being.
-  if (node_role == NodeRole::SERVER && persistent_cmd_ == PersistentCommand::BEGIN_PERSIST) {
-    if (!node_manager_.IsNodePersisting(node_id)) {
-      heartbeat_resp_message.set_persistent_cmd(PersistentCommand::BEGIN_PERSIST);
-      node_manager_.AddPersistingNode(node_id);
+  NodeInfo nodeInfo = node_manager_.QueryNodeInfo(node_id);
+  if (!nodeInfo.node_id_.empty()) {
+    // The worker role does not support disaster recovery for the time being.
+    NodeRole node_role = nodeInfo.node_role_;
+    if (node_role == NodeRole::SERVER && persistent_cmd_ == PersistentCommand::BEGIN_PERSIST) {
+      if (!node_manager_.IsNodePersisting(node_id)) {
+        heartbeat_resp_message.set_persistent_cmd(PersistentCommand::BEGIN_PERSIST);
+        node_manager_.AddPersistingNode(node_id);
+      }
+      if (node_manager_.IsAllNodeInPersisting()) {
+        persistent_cmd_ = PersistentCommand::DEFAULT;
+      }
     }
-    if (node_manager_.IsAllNodeInPersisting()) {
-      persistent_cmd_ = PersistentCommand::DEFAULT;
-    }
+    node_manager_.UpdateHeartbeat(node_id);
   }
 
   MS_LOG(DEBUG) << "The cluster state:" << CommUtil::ClusterStateToString(node_manager_.GetClusterState());
@@ -219,14 +223,13 @@ void SchedulerNode::CreateTcpServer() {
 
   const auto client_disconn = [&](const TcpServer &, const TcpConnection &conn) {
     int fd = conn.GetFd();
-    if (register_connection_fd_.count(fd) <= 0) {
-      return;
+    if (register_connection_fd_.count(fd) > 0) {
+      MS_LOG(WARNING) << "remove client fd:" << fd << ", remove client id:" << register_connection_fd_[fd];
+      (void)register_connection_fd_.erase(fd);
+      MS_LOG(INFO) << "Register node number is:" << register_connection_fd_.size()
+                   << ", total node num is:" << node_manager_.total_node_num()
+                   << ", scale in node size is: " << scale_in_node_ids_.size();
     }
-    MS_LOG(WARNING) << "remove client fd:" << fd << ", remove client id:" << register_connection_fd_[fd];
-    register_connection_fd_.erase(fd);
-    MS_LOG(WARNING) << "Register node number is:" << register_connection_fd_.size()
-                    << ", total node num is:" << node_manager_.total_node_num()
-                    << ", scale in node size is: " << scale_in_node_ids_.size();
   };
   server_->SetServerCallback(nullptr, client_disconn, nullptr);
   server_->Init();
@@ -252,6 +255,20 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
   MS_LOG(INFO) << "The node id:" << node_id << " is registering to scheduler.";
   client_mutex_.lock();
   if (node_manager_.IsNodeRegistered(node_id)) {
+    NodeInfo node_info = node_manager_.QueryNodeInfo(node_id);
+    if (NeedRejectRegister(node_info)) {
+      MS_LOG(WARNING) << "The node(id: " << node_id << ") is alive, register is rejected!";
+      RegisterRespMessage register_rejected_message;
+      register_rejected_message.set_node_id(node_id);
+      register_rejected_message.set_rank_id(UINT32_MAX);
+      if (!server->SendMessage(conn, meta, Protos::PROTOBUF, register_rejected_message.SerializeAsString().data(),
+                               register_rejected_message.ByteSizeLong())) {
+        MS_LOG(WARNING) << "Server response rejected message failed.";
+      }
+      client_mutex_.unlock();
+      return;
+    }
+
     MS_LOG(INFO) << "The node id is registered.";
     if (connected_nodes_.count(node_id)) {
       (void)connected_nodes_.erase(node_id);
@@ -302,7 +319,7 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
     auto node_infos = node_manager_.nodes_info();
     bool res = SendPrepareBuildingNetwork(node_infos);
     if (!res) {
-      MS_LOG(WARNING) << "Prepare for building network failed!";
+      MS_LOG(ERROR) << "Prepare for building network failed!";
       return;
     }
     MS_LOG(INFO) << "Prepare for building network success.";
@@ -457,23 +474,22 @@ void SchedulerNode::ProcessSendEvent(const std::shared_ptr<TcpServer> &server,
 }
 
 bool SchedulerNode::SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos) {
-  std::string timeoutNodeId = "";
+  uint64_t request_id = AddMessageTrack(node_infos.size());
   for (const auto &kvs : node_infos) {
     auto client = GetOrCreateClient(kvs.second);
+    MS_ERROR_IF_NULL_W_RET_VAL(client, false);
     auto message_meta = std::make_shared<MessageMeta>();
     MS_EXCEPTION_IF_NULL(message_meta);
+    message_meta->set_request_id(request_id);
     message_meta->set_cmd(NodeCommand::PREPARE_BUILDING_NETWORK);
 
-    SendMetadataMessage send_metadata_message;
-    send_metadata_message.set_rank_id(kvs.second.rank_id_);
-    if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, send_metadata_message.SerializeAsString().data(),
-                         send_metadata_message.ByteSizeLong(), kCommTimeoutInThreeSeconds)) {
+    std::string req_data;
+    if (!client->SendMessage(message_meta, Protos::RAW, req_data.data(), req_data.length())) {
       MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(kvs.second.node_role_)
                     << " the node id:" << kvs.second.node_id_ << " prepare building network timeout!";
-      timeoutNodeId += kvs.second.node_id_ + " ";
     }
   }
-  return timeoutNodeId.empty();
+  return Wait(request_id);
 }
 
 void SchedulerNode::SendMetadata(const std::shared_ptr<TcpClient> &client, uint32_t rank_id) {
@@ -584,7 +600,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
       // 1. update cluster timeout
       if (!is_ready_ && (std::chrono::steady_clock::now() - start_time >
                          std::chrono::seconds(PSContext::instance()->cluster_config().cluster_available_timeout))) {
-        node_manager_.CheckClusterTimeout();
+        node_manager_.UpdateClusterState(ClusterState::CLUSTER_EXIT);
       }
       std::this_thread::sleep_for(std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval));
       node_manager_.UpdateCluster();
@@ -627,7 +643,7 @@ const std::shared_ptr<TcpClient> &SchedulerNode::GetOrCreateClient(const NodeInf
     }
     std::string ip = node_info.ip_;
     uint16_t port = node_info.port_;
-    MS_LOG(DEBUG) << "ip:" << ip << ", port:" << port << ", node id:" << node_info.node_id_;
+    MS_LOG(INFO) << "ip:" << ip << ", port:" << port << ", node id:" << node_info.node_id_;
     auto client = std::make_shared<TcpClient>(ip, port, config_.get());
     MS_EXCEPTION_IF_NULL(client);
     client->SetMessageCallback(
@@ -1195,7 +1211,7 @@ RequestProcessResult SchedulerNode::CheckIfClusterReady() {
 
 RequestProcessResult SchedulerNode::CheckIfNodeIdLegal(const std::vector<std::string> &node_ids) {
   RequestProcessResult result(RequestProcessResultCode::kSuccess);
-  if (node_ids.size() == 0) {
+  if (node_ids.empty()) {
     std::string message = "The node ids should not be empty.";
     ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, message);
     return result;
@@ -1203,7 +1219,7 @@ RequestProcessResult SchedulerNode::CheckIfNodeIdLegal(const std::vector<std::st
 
   auto node_infos = node_manager_.nodes_info();
 
-  for (auto val : node_ids) {
+  for (const auto &val : node_ids) {
     if (!node_infos.count(val)) {
       std::string message = "The node id:" + val + " is illegal.";
       MS_LOG(ERROR) << message;
@@ -1340,7 +1356,7 @@ void SchedulerNode::PersistMetaData() {
 }
 
 bool SchedulerNode::CheckIfNodeDisconnected() const {
-  return UintToInt(register_connection_fd_.size()) != node_manager_.total_node_num();
+  return UlongToUint(register_connection_fd_.size()) != node_manager_.total_node_num();
 }
 
 void SchedulerNode::BroadcastTimeoutEvent() {
@@ -1348,7 +1364,7 @@ void SchedulerNode::BroadcastTimeoutEvent() {
   auto initial_node_infos = clusterConfig.initial_registered_nodes_infos;
   const uint32_t event = static_cast<uint32_t>(ps::UserDefineEvent::kNodeTimeout);
   MS_LOG(INFO) << "Broad timeout event:" << event;
-  for (const auto kvs : initial_node_infos) {
+  for (const auto &kvs : initial_node_infos) {
     auto client = GetOrCreateClient(kvs.second);
     SendEvent(client, event);
   }

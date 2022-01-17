@@ -2,7 +2,7 @@ mindspore.nn.FTRL
 =================
 .. py:class:: mindspore.nn.FTRL(*args, **kwargs)
 
-    使用ApplyFtrl算子实现FTRL算法。
+    FTRL算法实现。
 
     FTRL是一种在线凸优化算法，根据损失函数自适应地选择正则化函数。详见论文 `Adaptive Bound Optimization for Online Convex Optimization <https://arxiv.org/abs/1002.4908>`_。工程文档参阅 `Ad Click Prediction: a View from the Trenches <https://www.eecs.tufts.edu/~dsculley/papers/ad-click-prediction.pdf>`_。
 
@@ -30,7 +30,7 @@ mindspore.nn.FTRL
 
         .. include:: mindspore.nn.optim_note_weight_decay.rst
 
-   **参数：**
+    **参数：**
 
     - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：
 
@@ -57,7 +57,7 @@ mindspore.nn.FTRL
 
     **输入：**
 
-    - **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
+    **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
 
 
     **输出：**

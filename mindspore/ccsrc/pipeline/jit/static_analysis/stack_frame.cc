@@ -73,9 +73,23 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   // Evaluate the inputs firstly. Build arguments for the func graph.
   AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
   // Check if already evaluated before.
-  if (evaluator->evaluator_cache_mgr()->GetValue(args_abs_list) != nullptr) {
+  auto &cache = evaluator->evaluator_cache_mgr()->GetCache();
+  auto iter = cache.find(args_abs_list);
+  if (iter != cache.end()) {
     MS_LOG(DEBUG) << "Eval before, current_node: " << current_cnode->DebugString()
                   << ", current_context_: " << current_context_->ToString() << ", args: " << args_abs_list;
+    // Update inputs sequence nodes info, if matched in cache.
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      auto new_sequence = dyn_cast<AbstractTuple>(args_abs_list[i]);
+      auto old_sequence = dyn_cast<AbstractTuple>(iter->first[i]);
+      if (old_sequence != nullptr && new_sequence != nullptr) {
+        MS_LOG(DEBUG) << "Before synchronize sequence nodes use flags, old_sequence: " << old_sequence->ToString()
+                      << ", new_sequence: " << new_sequence->ToString();
+        SynchronizeSequenceNodesElementsUseFlags(old_sequence->sequence_nodes(), new_sequence->sequence_nodes());
+        MS_LOG(DEBUG) << "After synchronize sequence nodes use flags, old_sequence: " << old_sequence->ToString()
+                      << ", new_sequence: " << new_sequence->ToString();
+      }
+    }
     return nullptr;
   }
 
@@ -102,7 +116,10 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
     const auto &arg_abs = args_abs_list[i];
     const auto &node = fg->parameters()[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, new_context, new_context->func_graph());
-    engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg_abs, nullptr));
+    auto result = std::make_shared<EvalResult>(arg_abs, nullptr);
+    MS_LOG(DEBUG) << "Save argument[" << i << "] result, NodeConfig: " << conf->ToString()
+                  << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+    engine->SaveEvalResultInCache(conf, result);
   }
 
   // Create a new stack frame and set arguments for it.
@@ -167,9 +184,11 @@ void StackFrame::Back(const AnalysisEnginePtr &engine, const StackFramePtr &last
 
   // Continue saving node's result for parent func graph.
   auto &current_node = NextNode();
-  MS_LOG(DEBUG) << "current_node: " << current_node->DebugString()
-                << ", current_context_: " << current_context_->ToString();
   AnfNodeConfigPtr node_conf = engine->MakeConfig(current_node, current_context_, current_context_->func_graph());
+  MS_LOG(DEBUG) << "current_node: " << current_node->DebugString()
+                << ", current_context_: " << current_context_->ToString()
+                << ", Save result, NodeConfig: " << node_conf->ToString() << ", result: " << result->abstract().get()
+                << "/" << result->abstract()->ToString();
   engine->SaveEvalResultInCache(node_conf, result);
 
   // Leave the call CNode.

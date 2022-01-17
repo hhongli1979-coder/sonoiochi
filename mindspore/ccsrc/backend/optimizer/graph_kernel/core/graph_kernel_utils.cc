@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -93,8 +93,14 @@ std::vector<PrimitivePtr> GkUtils::GetValidOps(const std::vector<OpWithLevel> &o
 bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto prim = GetCNodePrimitive(node);
+  auto target = Callback::Instance()->GetTargetFromContext();
   if (prim == nullptr) return false;
-
+  // Heterogeneous computing is not support yet
+  // so if node's primitive_target is inconsistent with target from context
+  // the node cannot be added to the cluster list.
+  if (prim->HasAttr("primitive_target") && GetValue<std::string>(prim->GetAttr("primitive_target")) != target) {
+    return true;
+  }
   // dynamic shape nodes is not supported yet.
   // the "skip" is used by inplace node.
   // the kAttrIsInternalOutputNopNode is used by internal output of KernelGraph.
@@ -156,7 +162,7 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
   // Create CNodes.
   for (const auto &op_node : lite_graph->GetOrderedNodes()) {
     if (op_node->NodeType() != inner::NType::Primitive) {
-      MS_LOG(EXCEPTION) << "Node " << op_node->name() << "should be a Primitive node";
+      MS_LOG(EXCEPTION) << "Node " << op_node->debug_name() << "should be a Primitive node";
     }
     auto op = std::static_pointer_cast<inner::PrimOp>(op_node);
     AnfNodePtrList inputs = {NewValueNode(std::make_shared<Primitive>(op->op(), op->attrs()))};
@@ -168,7 +174,7 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
           return iter->second;
         } else {
           if (inp->NodeType() != inner::NType::Value) {
-            MS_LOG(EXCEPTION) << "Node " << inp->name() << "should be a Value node";
+            MS_LOG(EXCEPTION) << "Node " << inp->debug_name() << "should be a Value node";
           }
           auto inp_value = inp->As<inner::ConstTensorNode>()->data();
           auto value_node = NewValueNode(inp_value);
@@ -202,5 +208,20 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
     func_graph->set_output(mt);
   }
   return func_graph;
+}
+
+FuncGraphManagerPtr GkUtils::GetFuncGraphManager(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+    func_graph->set_manager(manager);
+  }
+  return manager;
+}
+
+void GkUtils::UpdateFuncGraphManager(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  mng->RemoveRoots();
+  mng->KeepRoots({func_graph});
 }
 }  // namespace mindspore::graphkernel

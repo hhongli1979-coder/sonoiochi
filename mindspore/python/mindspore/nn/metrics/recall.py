@@ -26,10 +26,7 @@ class Recall(EvaluationBase):
     Calculates recall for classification and multilabel data.
 
     The recall class creates two local variables, :math:`\text{true_positive}` and :math:`\text{false_negative}`,
-    that are used to compute the recall. This value is ultimately returned as the recall, an idempotent operation
-    that simply divides :math:`\text{true_positive}` by the sum of :math:`\text{true_positive}` and
-    :math:`\text{false_negative}`.
-
+    that are used to compute the recall. The calculation formula is:
     .. math::
         \text{recall} = \frac{\text{true_positive}}{\text{true_positive} + \text{false_negative}}
 
@@ -39,6 +36,9 @@ class Recall(EvaluationBase):
     Args:
         eval_type (str): 'classification' or 'multilabel' are supported. Default: 'classification'.
             Default: 'classification'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -110,8 +110,9 @@ class Recall(EvaluationBase):
         class_num = self._class_num
         if self._type == "classification":
             if y.max() + 1 > class_num:
-                raise ValueError('y_pred contains {} classes less than y contains {} classes.'.
-                                 format(class_num, y.max() + 1))
+                raise ValueError("For 'Recall.update', predicted value (input[0]) should have the same classes number "
+                                 "as true value (input[1]), but got predicted value classes {}, true value classes {}."
+                                 .format(class_num, y.max() + 1))
             y = np.eye(class_num)[y.reshape(-1)]
             indices = y_pred.argmax(axis=1).reshape(-1)
             y_pred = np.eye(class_num)[indices]

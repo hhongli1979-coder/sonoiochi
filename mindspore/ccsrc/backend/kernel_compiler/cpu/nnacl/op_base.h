@@ -34,6 +34,7 @@
 #define C7NUM 7
 #define C8NUM 8
 #define C12NUM 12
+#define C13NUM 13
 #define C16NUM 16
 #define C20NUM 20
 #define C21NUM 21
@@ -114,6 +115,7 @@
 #define kDefaulLiteMinSpinCount 1
 #define kDefaulLiteIosSpinCount 1
 #define DEFAULT_GROUP_NAME_LEN 101
+#define kValueThreshold6 6
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)
@@ -455,8 +457,9 @@ enum PrimType {
   PrimType_Affine = 200,
   PrimType_AllGather = 201,
   PrimType_ReduceScatter = 202,
+  PrimType_DynamicQuant = 203,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_ReduceScatter + 1
+  PrimType_MAX = PrimType_DynamicQuant + 1
 };
 
 typedef enum LiteDataType {

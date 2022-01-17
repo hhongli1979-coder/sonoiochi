@@ -462,6 +462,10 @@ bool ArithmeticCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const
   auto *input1 = reinterpret_cast<T *>(inputs[0]->addr);
   const auto *input2 = reinterpret_cast<T *>(inputs[1]->addr);
   auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  if (output_size_ == 0) {
+    MS_LOG(WARNING) << kernel_name_ << " output shape contain 0, output_shape: " << output_shape_;
+    return true;
+  }
   if (kernel_name_ == prim::kPrimAssignAdd->name()) {
     AssignAdd(input1, input2, output);
   } else {

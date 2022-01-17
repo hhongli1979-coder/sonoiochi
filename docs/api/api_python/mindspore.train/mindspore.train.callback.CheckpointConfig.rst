@@ -1,4 +1,4 @@
-.. py:class:: mindspore.train.callback.CheckpointConfig(save_checkpoint_steps=1, save_checkpoint_seconds=0, keep_checkpoint_max=5, keep_checkpoint_per_n_minutes=0, integrated_save=True, async_save=False, saved_network=None, append_info=None, enc_key=None, enc_mode='AES-GCM')
+.. py:class:: mindspore.train.callback.CheckpointConfig(save_checkpoint_steps=1, save_checkpoint_seconds=0, keep_checkpoint_max=5, keep_checkpoint_per_n_minutes=0, integrated_save=True, async_save=False, saved_network=None, append_info=None, enc_key=None, enc_mode='AES-GCM', exception_save=False)
 
     保存checkpoint时的配置策略。
 
@@ -17,6 +17,7 @@
     - **append_info** (list) - 保存在checkpoint文件中的信息。支持"epoch_num"、"step_num"和dict类型。dict的key必须是str，dict的value必须是int、float或bool中的一个。默认值：None。
     - **enc_key** (Union[None, bytes]) - 用于加密的字节类型key。如果值为None，则不需要加密。默认值：None。
     - **enc_mode** (str) - 仅当 `enc_key` 不设为None时，该参数有效。指定了加密模式，目前支持AES-GCM和AES-CBC。默认值：AES-GCM。
+    - **exception_save** (bool) - 当有异常发生时，是否保存当前checkpoint文件。默认值：False。
 
     **异常：**
 
@@ -27,8 +28,8 @@
     >>> from mindspore import Model, nn
     >>> from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
     >>>
-    >>> class LeNet5(nn.Cell)：
-    ...     def __init__(self, num_class=10, num_channel=1)：
+    >>> class LeNet5(nn.Cell):
+    ...     def __init__(self):
     ...         super(LeNet5, self).__init__()
     ...         self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
     ...         self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
@@ -39,7 +40,7 @@
     ...         self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
     ...         self.flatten = nn.Flatten()
     ...
-    ...     def construct(self, x)：
+    ...     def construct(self, x):
     ...         x = self.max_pool2d(self.relu(self.conv1(x)))
     ...         x = self.max_pool2d(self.relu(self.conv2(x)))
     ...         x = self.flatten(x)
@@ -62,53 +63,97 @@
     .. py:method:: append_dict
         :property:
 
-        获取checkpoint中添加字典里面的值。
+        获取需要额外保存到checkpoint中的字典的值。
+
+        **返回：**
+
+        Dict: 字典中的值。
 
     .. py:method:: async_save
         :property:
 
         获取是否异步保存checkpoint。
 
+        **返回：**
+
+        Bool: 是否异步保存checkpoint。
+
     .. py:method:: enc_key
         :property:
 
         获取加密的key值。
+
+        **返回：**
+
+        (None, bytes): 加密的key值。
 
     .. py:method:: enc_mode
         :property:
 
         获取加密模式。
 
+        **返回：**
+
+        str: 加密模式。
+
     .. py:method:: get_checkpoint_policy()
 
         获取checkpoint的保存策略。
+
+        **返回：**
+
+        Dict: checkpoint的保存策略。
 
     .. py:method:: integrated_save
         :property:
 
         获取是否合并保存拆分后的Tensor。
 
+        **返回：**
+
+        Bool: 获取是否合并保存拆分后的Tensor。
+
     .. py:method:: keep_checkpoint_max
         :property:
 
         获取最多保存checkpoint文件的数量。
+
+        **返回：**
+
+        Int: 最多保存checkpoint文件的数量。
 
     .. py:method:: keep_checkpoint_per_n_minutes
         :property:
 
         获取每隔多少分钟保存一个checkpoint文件。
 
+        **返回：**
+
+        Int: 每隔多少分钟保存一个checkpoint文件。
+
     .. py:method:: saved_network
         :property:
 
-        获取_保存的网络。
+        获取需要保存的网络。
+
+        **返回：**
+
+        Cell: 需要保存的网络。
 
     .. py:method:: save_checkpoint_seconds
         :property:
 
-        获取每隔多少秒保存一次checkpoint文件。。
+        获取每隔多少秒保存一次checkpoint文件。
+
+        **返回：**
+
+        Int: 每隔多少秒保存一次checkpoint文件。
 
     .. py:method:: save_checkpoint_steps
         :property:
 
         获取每隔多少个step保存一次checkpoint文件。
+
+        **返回：**
+
+        Int: 每隔多少个step保存一次checkpoint文件。

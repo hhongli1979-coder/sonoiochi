@@ -19,7 +19,9 @@
 
 namespace mindspore {
 namespace ps {
+namespace {
 constexpr int kRetryDuration = 2000;
+}  // namespace
 
 void Worker::Run() {
   std::lock_guard<std::mutex> lock(running_mutex_);
@@ -227,21 +229,8 @@ bool Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &
   *embedding_table_meta.mutable_output_shape() = {output_shape.begin(), output_shape.end()};
   *embedding_table_meta.mutable_info() = info;
 
-  std::string kv_data = embedding_table_meta.SerializeAsString();
-
-#ifdef __APPLE__
-  std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-  std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-  size_t dest_size = kv_data.length();
-  int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-  if (ret != 0) {
-    MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-    return false;
-  }
-
-  while (!worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kInitEmbeddingsCmd, timeout)) {
+  const std::string &kv_data = embedding_table_meta.SerializeAsString();
+  while (!worker_node_.Broadcast(core::NodeRole::SERVER, kv_data, kInitEmbeddingsCmd, timeout)) {
     MS_LOG(INFO) << "Worker Broadcast failed!, retrying.";
     if (!running_) {
       MS_LOG(ERROR) << "Worker Broadcast failed!";
@@ -302,30 +291,16 @@ bool Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
   PartitionEmbeddingMessages messages;
   lookup_partitioner_(embedding_table_lookup, &messages, {});
   std::vector<uint32_t> rank_ids;
-  std::vector<DataPtr> data;
-  std::vector<size_t> sizes;
+  std::vector<std::string> data_strs;
   for (size_t i = 0; i < messages.size(); i++) {
     if (messages.at(i).first) {
       rank_ids.push_back(i);
-      std::string kv_data = messages.at(i).second.SerializeAsString();
-#ifdef __APPLE__
-      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-      std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-      size_t dest_size = kv_data.length();
-      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return false;
-      }
-      data.push_back(res);
-      sizes.push_back(kv_data.length());
+      data_strs.emplace_back(messages.at(i).second.SerializeAsString());
     }
   }
 
   std::vector<VectorPtr> resp;
-  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(cmd), &resp)) {
+  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data_strs, LongToInt(cmd), &resp)) {
     MS_LOG(INFO) << "Worker send failed!, retrying.";
     if (!running_) {
       MS_LOG(ERROR) << "Worker send failed!";
@@ -398,30 +373,14 @@ bool Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
   PartitionKVMessages messages;
   update_embedding_partitioner_(kvs, &messages, {});
   std::vector<uint32_t> rank_ids;
-  std::vector<DataPtr> data;
-  std::vector<size_t> sizes;
+  std::vector<std::string> data_strs;
   for (size_t i = 0; i < messages.size(); i++) {
     if (messages.at(i).first) {
       rank_ids.push_back(i);
-      std::string kv_data = messages.at(i).second.SerializeAsString();
-
-#ifdef __APPLE__
-      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-      std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-      size_t dest_size = kv_data.length();
-      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return false;
-      }
-      data.push_back(res);
-      sizes.push_back(kv_data.length());
+      data_strs.emplace_back(messages.at(i).second.SerializeAsString());
     }
   }
-
-  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, LongToInt(kUpdateEmbeddingsCmd))) {
+  while (!worker_node_.Send(core::NodeRole::SERVER, rank_ids, data_strs, LongToInt(kUpdateEmbeddingsCmd))) {
     MS_LOG(INFO) << "Worker send failed!, retrying.";
     if (!running_) {
       MS_LOG(ERROR) << "Worker send failed!";
@@ -439,19 +398,8 @@ void Worker::Finalize() {
     KVMessage kvs;
     kvs.add_keys(0);
     kvs.add_values(0.0f);
-    std::string kv_data = kvs.SerializeAsString();
-#ifdef __APPLE__
-    std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-    std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-    size_t dest_size = kv_data.length();
-    int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-    if (ret != 0) {
-      MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-      return;
-    }
-    worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), kFinalizeCmd);
+    const std::string &kv_data = kvs.SerializeAsString();
+    worker_node_.Broadcast(core::NodeRole::SERVER, kv_data, kFinalizeCmd);
     worker_node_.Finish();
     worker_node_.Stop();
     running_ = false;
@@ -684,19 +632,8 @@ void Worker::PushData(const std::vector<Key> &keys, const std::vector<float> &va
     if (cmd == kInitWeightsCmd) {
       SendForPush(cmd, kvs, worker_init_embedding_partitioner_, {});
     } else {
-      std::string kv_data = kvs.SerializeAsString();
-#ifdef __APPLE__
-      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-      std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-      size_t dest_size = kv_data.length();
-      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return;
-      }
-      worker_node_.Broadcast(core::NodeRole::SERVER, res, kv_data.length(), cmd);
+      const std::string &kv_data = kvs.SerializeAsString();
+      worker_node_.Broadcast(core::NodeRole::SERVER, kv_data, cmd);
     }
   } else {
     SendForPush(cmd, kvs, round_robin_partitioner_, {});
@@ -988,29 +925,14 @@ void Worker::SendForPush(int cmd, const KVMessage &send, const KVPartitioner &pa
   PartitionKVMessages messages;
   partitioner(send, &messages, attrs);
   std::vector<uint32_t> rank_ids;
-  std::vector<DataPtr> data;
-  std::vector<size_t> sizes;
+  std::vector<std::string> data_strs;
   for (size_t i = 0; i < messages.size(); i++) {
     if (messages.at(i).first) {
       rank_ids.push_back(i);
-      std::string kv_data = messages.at(i).second.SerializeAsString();
-
-#ifdef __APPLE__
-      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-      std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-      size_t dest_size = kv_data.length();
-      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return;
-      }
-      data.push_back(res);
-      sizes.push_back(kv_data.length());
+      data_strs.emplace_back(messages.at(i).second.SerializeAsString());
     }
   }
-  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, cmd);
+  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data_strs, cmd);
 }
 
 void Worker::SendForPull(int cmd, const KVMessage &send, const KVPartitioner &partitioner,
@@ -1019,30 +941,15 @@ void Worker::SendForPull(int cmd, const KVMessage &send, const KVPartitioner &pa
   PartitionKVMessages messages;
   partitioner(send, &messages, {});
   std::vector<uint32_t> rank_ids;
-  std::vector<DataPtr> data;
-  std::vector<size_t> sizes;
+  std::vector<std::string> data_strs;
   for (size_t i = 0; i < messages.size(); i++) {
     if (messages.at(i).first) {
       rank_ids.push_back(i);
-      std::string kv_data = messages.at(i).second.SerializeAsString();
-
-#ifdef __APPLE__
-      std::shared_ptr<unsigned char> res(new unsigned char[kv_data.length()], std::default_delete<unsigned char[]>());
-#else
-      std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-#endif
-      size_t dest_size = kv_data.length();
-      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-        return;
-      }
-      data.push_back(res);
-      sizes.push_back(kv_data.length());
+      data_strs.emplace_back(messages.at(i).second.SerializeAsString());
     }
   }
   std::vector<VectorPtr> resp;
-  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, cmd, &resp);
+  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data_strs, cmd, &resp);
   vals->clear();
   for (size_t i = 0; i < resp.size(); ++i) {
     KVMessage message;

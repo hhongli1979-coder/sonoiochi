@@ -3,7 +3,7 @@ mindspore.nn.ProximalAdagrad
 
 .. py:class:: mindspore.nn.ProximalAdagrad(*args, **kwargs)
 
-    使用ApplyProximalAdagrad算子实现ProximalAdagrad算法。
+    ProximalAdagrad算法的实现。
 
     ProximalAdagrad用于在线学习和随机优化。
     请参阅论文 `Efficient Learning using Forward-Backward Splitting <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_。
@@ -26,7 +26,7 @@ mindspore.nn.ProximalAdagrad
 
     **参数：**
 
-    - **param** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：
+    - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：
 
       .. include:: mindspore.nn.optim_group_param.rst
       .. include:: mindspore.nn.optim_group_lr.rst

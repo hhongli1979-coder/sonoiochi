@@ -31,7 +31,7 @@
 #include "backend/optimizer/cpu/insert_format_transform_op.h"
 #include "backend/optimizer/pass/replace_node_by_proxy.h"
 #include "backend/optimizer/pass/erase_visit_attr.h"
-#include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
+#include "backend/optimizer/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "profiler/device/cpu/cpu_profiling.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -40,19 +40,11 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#ifdef PLATFORM_86
-#include <pmmintrin.h>
-#endif
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 using mindspore::kernel::KernelBuildInfo;
-
-#ifdef PLATFORM_86
-// Whether need set the flush zero mode in the kernel launch.
-static bool flush_zero_mode_enable{false};
-#endif
 
 void CPUDeviceContext::Initialize() {
   if (initialized_) {
@@ -77,7 +69,7 @@ void CPUDeviceContext::Initialize() {
 void CPUDeviceContext::Destroy() {
   // Release memory.
   if (mem_manager_ != nullptr) {
-    mem_manager_->FreeDeviceMemory();
+    mem_manager_->Finalize();
     mem_manager_ = nullptr;
   }
 }
@@ -112,6 +104,17 @@ void CPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
   }
   mem_manager_->FreeMemFromMemPool(address->ptr_);
   address->ptr_ = nullptr;
+}
+
+void *CPUDeviceContext::AllocateMemory(size_t size) const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->MallocMemFromMemPool(size, false);
+}
+
+void CPUDeviceContext::FreeMemory(void *const ptr) const {
+  MS_EXCEPTION_IF_NULL(ptr);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->FreeMemFromMemPool(ptr);
 }
 
 DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
@@ -218,14 +221,6 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
       MS_LOG(EXCEPTION) << "Build cpu operator[" << node->fullname_with_scope() << "] failed";
     }
 
-#ifdef PLATFORM_86
-    // Some CPU kernels need set the flush zero mode to improve performance.
-    if (!flush_zero_mode_enable &&
-        (kOpNeedSetFlushZeroModeList.find(kernel_name) != kOpNeedSetFlushZeroModeList.end())) {
-      flush_zero_mode_enable = true;
-    }
-#endif
-
     cpu_kernel->Init(node);
     cpu_kernel->InitDynamicKernel(node);
     auto cpu_dynamic_kernel = cpu_kernel->DynamicKernel();
@@ -273,14 +268,6 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-
-#ifdef PLATFORM_86
-  // Some CPU kernels need set the flush zero mode to improve performance.
-  if (flush_zero_mode_enable) {
-    _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
-    _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-  }
-#endif
 
   // Some CPU kernels can't initialize kernel and launch kernel in different thread, so reinitialize the kernels before
   // launch.

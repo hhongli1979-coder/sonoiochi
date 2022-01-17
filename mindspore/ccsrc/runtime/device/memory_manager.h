@@ -37,8 +37,8 @@ class MemoryManager : public MemHandler {
   MemoryManager() = default;
   virtual ~MemoryManager() = default;
 
-  virtual void MallocDeviceMemory() = 0;
-  virtual void FreeDeviceMemory() = 0;
+  virtual void Initialize() = 0;
+  virtual void Finalize() = 0;
   virtual void ResetDynamicMemory() {}
   virtual void ClearGlobalIdleMem() {}
 
@@ -57,7 +57,9 @@ class MemoryManager : public MemHandler {
   virtual void FreeMemFromMemPool(const DeviceAddressPtr address);
   virtual void FreeMemFromMemPool(void *device_ptr);
   virtual bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
-                                              std::vector<size_t> size_list);
+                                              std::vector<size_t> size_list) {
+    return true;
+  }
   virtual std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list);
 
   static size_t GetCommonAlignSize(size_t input_size);

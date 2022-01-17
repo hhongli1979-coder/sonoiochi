@@ -18,34 +18,22 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_MINDSPORE_ASCEND_GRAPH_OPTIMIZATION_H
 
 #include <vector>
-#include <memory>
-#include <string>
 #include <set>
-#include <map>
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/memory_manager.h"
-#include "runtime/device/ascend/ascend_kernel_runtime.h"
-#include "runtime/device/ascend/ascend_device_address.h"
+#include "backend/session/kernel_graph.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 class AscendGraphOptimization {
  public:
-  static AscendGraphOptimization &GetInstance() {
-    static AscendGraphOptimization instance;
-    return instance;
-  }
-
   void OptimizeGraph(const KernelGraphPtr &graph);
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph);
   void SetOperatorInfo(const std::vector<CNodePtr> &nodes);
   void UnifyMindIR(const KernelGraphPtr &graph);
+  AscendGraphOptimization() { graph_manager_ = MakeManager(); }
+  ~AscendGraphOptimization() = default;
 
  private:
-  AscendGraphOptimization() = default;
-  ~AscendGraphOptimization() = default;
   AscendGraphOptimization(const AscendGraphOptimization &) = delete;
   AscendGraphOptimization &operator=(const AscendGraphOptimization &) = delete;
   // Graph Optimized level-2 interface
@@ -57,7 +45,8 @@ class AscendGraphOptimization {
   // Graph Optimized level-3 interface
   void IRFusionOptimization(const KernelGraphPtr &graph);
   void UpdateRefOutputMap(const KernelGraphPtr &graph);
-  void AddGraphToManager(const NotNull<KernelGraphPtr> graph, NotNull<FuncGraphManagerPtr> manager);
+  void AddGraphToManager(const NotNull<KernelGraphPtr> graph, NotNull<FuncGraphManagerPtr> manager,
+                         bool is_root = true);
   void SelectKernel(const KernelGraphPtr &graph);
   void RecurseSelectKernelInfo(const KernelGraphPtr &graph);
   void HardWareOptimization(const KernelGraphPtr &graph);
@@ -67,6 +56,8 @@ class AscendGraphOptimization {
   void GetAllGraphs(const KernelGraphPtr &root_graph);
   void CheckControlFlowDynamicShape(const KernelGraphPtr &root_graph);
 
+  // Manager for the optimized graphs
+  FuncGraphManagerPtr graph_manager_;
   // Number of operators whose precision changes after select kernel
   size_t raise_precision_count_{0};
   size_t reduce_precision_count_{0};
@@ -74,6 +65,8 @@ class AscendGraphOptimization {
   // Note: Please clean the set before each use.
   std::set<KernelGraphPtr> memo_;
 };
+
+AscendGraphOptimization GetAscendGraphOptimization();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

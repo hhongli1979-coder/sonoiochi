@@ -30,10 +30,12 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
+void AscendMemoryManager::Initialize() {
+  (void)AscendMemAdapter::GetInstance().Initialize();
+  AscendMemoryPool::GetInstance().Init();
+}
 
-void AscendMemoryManager::MallocDeviceMemory() { (void)AscendMemAdapter::GetInstance().Initialize(); }
-
-void AscendMemoryManager::FreeDeviceMemory() { (void)AscendMemAdapter::GetInstance().DeInitialize(); }
+void AscendMemoryManager::Finalize() { (void)AscendMemAdapter::GetInstance().DeInitialize(); }
 
 void AscendMemoryManager::ResetDynamicMemory() { (void)AscendMemAdapter::GetInstance().ResetDynamicMemory(); }
 

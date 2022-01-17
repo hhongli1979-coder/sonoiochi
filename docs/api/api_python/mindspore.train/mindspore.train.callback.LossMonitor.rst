@@ -15,10 +15,24 @@
 
     - **ValueError** - 当 `per_print_times` 不是整数或小于零。
 
+    **样例：**
+
+    >>> from mindspore import Model, nn
+    >>>
+    >>> net = LeNet5()
+    >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
+    >>> model = Model(net, loss_fn=loss, optimizer=optim)
+    >>> data_path = './MNIST_Data'
+    >>> dataset = create_dataset(data_path)
+    >>> time_monitor = TimeMonitor()
+    >>> model.train(10, dataset, callbacks=time_monitor)
+
+
     .. py:method:: step_end(run_context)
 
         step结束时打印训练loss。
 
         **参数：**
 
-        - **run_context** (RunContext) - 包含模型的一些基本信息。
+        - **run_context** (RunContext) - 包含模型的相关信息。

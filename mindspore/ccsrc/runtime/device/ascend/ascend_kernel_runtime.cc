@@ -26,7 +26,7 @@
 #include "utils/ms_context.h"
 #include "utils/context/context_extends.h"
 #include "utils/mpi/mpi_config.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "runtime/rt.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/ascend/ascend_stream_manager.h"
@@ -123,8 +123,7 @@ void AscendEnableDynamicRuntimeCache(const KernelGraph *graph) {
     }
     MS_EXCEPTION_IF_NULL(kernel_info);
     auto runtime_cache = kernel_info->runtime_cache();
-    MS_EXCEPTION_IF_NULL(runtime_cache);
-    runtime_cache->set_valid();
+    runtime_cache.runtime_cache().set_valid();
   }
 }
 }  // namespace
@@ -286,7 +285,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   // DestroyHccl must be called before FreeDeviceMemory
   (void)DestroyHccl();
   if (mem_manager_ != nullptr) {
-    mem_manager_->FreeDeviceMemory();
+    mem_manager_->Finalize();
   }
   mindspore::kernel::AicpuOpKernelLoad::GetInstance().FreeDeviceMemory();
 
@@ -322,7 +321,6 @@ bool AscendKernelRuntime::Init() {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   auto profiling_flag = profiler_manager->GetProfilingEnableFlag();
-
   if (execution_mode == kPynativeMode && profiling_flag) {
     pynative_mode_profiling_flag_ = true;
   }
@@ -346,7 +344,7 @@ bool AscendKernelRuntime::Init() {
 #endif
     mem_manager_ = std::make_shared<AscendMemoryManager>();
     MS_EXCEPTION_IF_NULL(mem_manager_);
-    mem_manager_->MallocDeviceMemory();
+    mem_manager_->Initialize();
 
     // Set callback func when exception error
     auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, TaskFailCallback);
@@ -806,10 +804,10 @@ DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::Ke
     if (graph_output.first == nullptr) {
       continue;
     }
-    if (!AnfAlgo::OutputAddrExist(graph_output.first, 0)) {
+    if (!AnfAlgo::OutputAddrExist(graph_output.first, graph_output.second)) {
       return nullptr;
     }
-    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, 0);
+    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, graph_output.second);
     MS_EXCEPTION_IF_NULL(output_device_address);
     if (output_device_address->DeviceType() == DeviceAddressType::kAscend) {
       return output_device_address;
@@ -1173,8 +1171,9 @@ bool AscendKernelRuntime::HcclInit() {
     return false;
   }
   MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << rank_id_str;
-  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID), rank_id_str,
-                                                       full_path, mode == kGraphMode);
+  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(
+    context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID), rank_id_str, full_path,
+    mode == kGraphMode ? hccl::HcclMode::kGraph : hccl::HcclMode::kPynative);
   free(full_path);
   if (!ret) {
     MS_LOG(ERROR) << "Hcom init failed.";

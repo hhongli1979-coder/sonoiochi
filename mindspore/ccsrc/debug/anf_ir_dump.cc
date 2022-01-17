@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,9 @@
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "pipeline/jit/base.h"
 #include "debug/trace.h"
+#include "debug/anf_dump_utils.h"
 #include "utils/trace_base.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 const std::string ToShortString(const TypeId &typeId) {
@@ -59,16 +61,46 @@ void PrintKernelFormatAndType(std::ostringstream &buffer, const std::string &fmt
   buffer << ">";
 }
 
+void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::AbstractSequencePtr &sequence_abs) {
+  if (sequence_abs == nullptr || sequence_abs->sequence_nodes().empty()) {
+    return;
+  }
+
+  buffer << ", sequence_nodes={";
+  for (size_t i = 0; i < sequence_abs->sequence_nodes().size(); ++i) {
+    auto node = sequence_abs->sequence_nodes()[i].lock();
+    if (node == nullptr) {
+      MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
+      buffer << "node={<freed node>}";
+    } else {
+      buffer << "node={" << node->DebugString();
+      auto flags = GetSequenceNodeElementsUseFlags(node);
+      if (flags != nullptr) {
+        buffer << ", elements_use_flags=" << (*flags) << "}";
+      }
+    }
+    if (i != sequence_abs->sequence_nodes().size() - 1) {
+      buffer << ", ";
+    }
+  }
+  buffer << "}";
+}
+
 void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
   if (node == nullptr) {
     return;
   }
 
   ValuePtr tensor_value = nullptr;
+  abstract::AbstractSequencePtr sequence_abs = nullptr;
   auto abstract = node->abstract();
-  if (abstract != nullptr && abstract->isa<abstract::AbstractTensor>()) {
-    tensor_value = abstract->BuildValue();
+  if (abstract != nullptr) {
+    if (abstract->isa<abstract::AbstractTensor>()) {
+      tensor_value = abstract->BuildValue();
+    }
+    sequence_abs = dyn_cast<abstract::AbstractSequence>(abstract);
   }
+
   abstract::ShapePtr shape = dyn_cast<abstract::Shape>(node->Shape());
   TypePtr type = dyn_cast<Type>(node->Type());
   if ((shape != nullptr) && (type != nullptr)) {
@@ -76,12 +108,14 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     if (tensor_value != nullptr && tensor_value != kAnyValue) {
       buffer << ", value=...";
     }
+    PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else if (type != nullptr) {
     buffer << "<" << type;
     if (tensor_value != nullptr && tensor_value != kAnyValue) {
       buffer << ", value=...";
     }
+    PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else {
     buffer << "<null>";
@@ -233,12 +267,16 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       gsub->buffer << "call @" << fg->ToString();
     }
   } else if (op->isa<CNode>()) {
+    std::string func_str = GetNodeFuncStr(op);
     if (gsub->local_var_map.find(op) != gsub->local_var_map.end()) {
       gsub->buffer << "%" << gsub->local_var_map[op];
     } else {
       auto input = op->cast<CNodePtr>();
       auto fg = input->func_graph();
       gsub->buffer << "$(@" << fg->ToString() << ":" << input->ToString() << ")";
+    }
+    if (!func_str.empty()) {
+      gsub->buffer << "[" << func_str << "]";
     }
   } else if (op->isa<ValueNode>()) {
     auto value = GetValueNode(op);
@@ -254,6 +292,36 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     if (op->func_graph() != nullptr && op->func_graph() != node->func_graph()) {
       gsub->buffer << ")";
     }
+    std::string func_str = GetNodeFuncStr(op);
+    if (!func_str.empty()) {
+      gsub->buffer << "[" << func_str << "]";
+    }
+  }
+}
+
+void DumpParamterInOperand(const AnfNodePtr &node, const AnfNodePtr &in, OrderedMap<AnfNodePtr, int32_t> *para_map,
+                           const std::shared_ptr<SubGraphIRInfo> &gsub) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_EXCEPTION_IF_NULL(in);
+  MS_EXCEPTION_IF_NULL(para_map);
+  MS_EXCEPTION_IF_NULL(gsub);
+  if (in->func_graph() == nullptr) {
+    MS_LOG(ERROR) << "Parameter should belong to a func graph. Check func graph: " << node->func_graph();
+  }
+  if (in->func_graph() != nullptr && in->func_graph() != node->func_graph()) {
+    gsub->buffer << "$(@" << in->func_graph()->ToString() << ":";
+  } else {
+    gsub->buffer << "%";
+  }
+  auto iter = para_map->find(in);
+  if (iter == para_map->end()) {
+    gsub->buffer << "para_" << in->ToString();
+  } else {
+    gsub->buffer << "para" << iter->second << "_" << in->ToString();
+  }
+  if (in->func_graph() != nullptr && in->func_graph() != node->func_graph()) {
+    gsub->buffer << ")";
   }
 }
 
@@ -275,24 +343,7 @@ void DumpOperands(const AnfNodePtr &node, OrderedMap<AnfNodePtr, int32_t> *para_
         gsub->buffer << ", ";
       }
       if (in->isa<Parameter>()) {
-        MS_EXCEPTION_IF_NULL(node->func_graph());
-        if (in->func_graph() == nullptr) {
-          MS_LOG(ERROR) << "Parameter should belong to a func graph. Check func graph: " << node->func_graph();
-        }
-        if (in->func_graph() != nullptr && in->func_graph() != node->func_graph()) {
-          gsub->buffer << "$(@" << in->func_graph()->ToString() << ":";
-        } else {
-          gsub->buffer << "%";
-        }
-        auto iter = para_map->find(in);
-        if (iter == para_map->end()) {
-          gsub->buffer << "para_" << in->ToString();
-        } else {
-          gsub->buffer << "para" << iter->second << "_" << in->ToString();
-        }
-        if (in->func_graph() != nullptr && in->func_graph() != node->func_graph()) {
-          gsub->buffer << ")";
-        }
+        DumpParamterInOperand(node, in, para_map, gsub);
       } else if (in->isa<CNode>()) {
         auto iter = gsub->local_var_map.find(in);
         if (iter != gsub->local_var_map.end()) {
@@ -308,6 +359,8 @@ void DumpOperands(const AnfNodePtr &node, OrderedMap<AnfNodePtr, int32_t> *para_
       } else if (IsValueNode<FuncGraph>(in)) {
         FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(in);
         gsub->buffer << "@" << fg->ToString();
+      } else if (AnfUtils::IsCustomActorNode(in)) {
+        gsub->buffer << "%" << AnfUtils::GetCustomActorName(in);
       } else {
         gsub->buffer << in->ToString();
       }
@@ -570,6 +623,8 @@ void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePt
       if (node->isa<CNode>()) {
         // Print and record output of operator if it is not 'Return'
         DumpCNode(node->cast<CNodePtr>(), sub_graph, para_map, gsub, dump_full_name, dump_location);
+      } else if (AnfUtils::IsCustomActorNode(node)) {
+        continue;
       } else {
         gsub->buffer << "  " << node->ToString() << std::endl;
       }

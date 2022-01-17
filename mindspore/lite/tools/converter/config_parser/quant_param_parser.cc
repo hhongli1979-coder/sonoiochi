@@ -73,6 +73,11 @@ int QuantParamParser::ParseBitNum(const CommonQuantString &common_quant_string, 
       MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be [1,8].";
       return RET_INPUT_PARAM_INVALID;
     }
+  } else if (common_quant->quant_type == schema::QuantType_QUANT_DYNAMIC) {
+    if (common_quant->bit_num != kQuantBitNumInt8) {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: bit_num should be 8.";
+      return RET_INPUT_PARAM_INVALID;
+    }
   }
   return RET_OK;
 }
@@ -109,10 +114,8 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
 
 int QuantParamParser::ParseMixedBitWeightQuant(const MixedBitWeightQuantString &mixed_bit_weight_quant_string,
                                                quant::MixedBitWeightQuantParam *mixed_bit_weight_quant) {
-  if (mixed_bit_weight_quant_string.init_scale.empty()) {
-    return RET_OK;
-  }
-  if (!ConvertDoubleNum(mixed_bit_weight_quant_string.init_scale, &mixed_bit_weight_quant->init_scale)) {
+  if (!mixed_bit_weight_quant_string.init_scale.empty() &&
+      !ConvertDoubleNum(mixed_bit_weight_quant_string.init_scale, &mixed_bit_weight_quant->init_scale)) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: init_scale should be a valid number.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -157,11 +160,14 @@ int QuantParamParser::ParseQuantType(const std::string &quant_type_str, schema::
   } else if (quant_type_str == "FULL_QUANT") {
     (*quant_type) = schema::QuantType_QUANT_ALL;
     return RET_OK;
+  } else if (quant_type_str == "DYNAMIC_QUANT") {
+    (*quant_type) = schema::QuantType_QUANT_DYNAMIC;
+    return RET_OK;
   } else if (quant_type_str.empty()) {
     (*quant_type) = schema::QuantType_QUANT_NONE;
     return RET_OK;
   } else {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: quant_type must be WEIGHT_QUANT|FULL_QUANT.";
+    MS_LOG(ERROR) << "INPUT ILLEGAL: quant_type must be WEIGHT_QUANT|FULL_QUANT|DYNAMIC_QUANT.";
     return RET_INPUT_PARAM_INVALID;
   }
 }
@@ -170,8 +176,11 @@ int QuantParamParser::ParseTargetDevice(const std::string &target_device_str, qu
   if (target_device_str == "KIRIN") {
     (*target_device) = quant::KIRIN;
     return RET_OK;
+  } else if (target_device_str == "NVGPU") {
+    (*target_device) = quant::NVGPU;
+    return RET_OK;
   } else {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: target_device must be KIRIN.";
+    MS_LOG(ERROR) << "INPUT ILLEGAL: target_device must be KIRIN or NVGPU.";
     return RET_INPUT_PARAM_INVALID;
   }
 }

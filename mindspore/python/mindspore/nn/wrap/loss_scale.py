@@ -245,9 +245,9 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     Outputs:
         Tuple of 3 Tensor, the loss, overflow flag and current loss scale value.
 
-        - **loss** (Tensor) -  Tensor with shape :math:`()`.
-        - **overflow** (Tensor) -  Tensor with shape :math:`()`, type is bool.
-        - **loss scale** (Tensor) -  Tensor with shape :math:`()`
+        - **loss** (Tensor) -  A scalar, the loss value.
+        - **overflow** (Tensor) -  A scalar, whether overflow occur or not, the type is bool.
+        - **loss scale** (Tensor) -  The loss scale value, the shape is :math:`()` or :math:`(1,)`.
 
     Raises:
         TypeError: If `scale_sense` is neither Cell nor Tensor.
@@ -509,12 +509,10 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
             if scale_sense.shape == (1,) or scale_sense.shape == ():
                 self.scale_sense = Parameter(scale_sense, name='scale_sense')
             else:
-                raise ValueError("For '_TrainPipelineWithLossScaleCell', "
-                                 "the shape of 'scale_sense' must be (1,) or (), but got {}"
+                raise ValueError("The shape of 'scale_sense' must be (1,) or (), but got {}"
                                  .format(scale_sense.shape))
         else:
-            raise TypeError("For '_TrainPipelineWithLossScaleCell', "
-                            "the 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
+            raise TypeError("The 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
         self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):

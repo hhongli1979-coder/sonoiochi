@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <deque>
 #include <map>
+#include <tuple>
 #include "nnacl/op_base.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/optimizer_manager.h"
@@ -59,6 +60,8 @@
 #include "tools/optimizer/fusion/scale_scale_fusion.h"
 #include "tools/optimizer/fusion/fullconnected_fusion.h"
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
+#include "tools/optimizer/fusion/matmul_activation_fusion.h"
+#include "tools/optimizer/fusion/activation_fusion.h"
 #include "tools/optimizer/graph/add_tensor_array.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
@@ -72,9 +75,7 @@
 #include "tools/optimizer/graph/special_node_postprocess.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/optimizer/graph/dump_graph.h"
-#include "tools/converter/quantizer/full_quant_quantizer.h"
-#include "tools/converter/quantizer/quant_cast.h"
-#include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "tools/optimizer/parallel/spliter.h"
 #include "tools/optimizer/fisson/iter_node_outputs.h"
@@ -86,8 +87,7 @@
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
 #include "tools/converter/adapter/acl/acl_pass.h"
-#include "tools/converter/quantizer/parameter_tunner.h"
-#include "tools/converter/quantizer/debug_info_manager.h"
+#include "src/common/log_util.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -194,6 +194,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
   fusion_pm->AddPass(std::make_shared<opt::BatchNormToScaleFusion>());
   fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
+  fusion_pm->AddPass(std::make_shared<opt::ActivationFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ConvTupleGetItemFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
@@ -217,6 +218,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::ScaleScaleFusion>());
   fusion_pm->AddPass(std::make_shared<opt::FullConnectedFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TensorDotFusion>());
+  fusion_pm->AddPass(std::make_shared<opt::MatMulActivationFusion>());
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
@@ -346,139 +348,12 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   return RET_OK;
 }
 
-void AnfTransform::GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
-  MS_ASSERT(func_graph != nullptr);
-  MS_ASSERT(all_func_graphs != nullptr);
-  all_func_graphs->insert(func_graph);
-  auto nodes = func_graph->GetOrderedCnodes();
-  std::deque<CNodePtr> to_process{};
-  to_process.insert(to_process.end(), nodes.begin(), nodes.end());
-  while (!to_process.empty()) {
-    auto &cur_cnode = to_process.front();
-    for (auto &input : cur_cnode->inputs()) {
-      if (!IsValueNode<FuncGraph>(input)) {
-        continue;
-      }
-      auto new_fg = GetValueNode<FuncGraphPtr>(input);
-      if (all_func_graphs->find(new_fg) != all_func_graphs->end()) {
-        continue;
-      }
-      all_func_graphs->insert(new_fg);
-      auto new_nodes = new_fg->GetOrderedCnodes();
-      to_process.insert(to_process.end(), new_nodes.begin(), new_nodes.end());
-    }
-    to_process.pop_front();
-  }
-}
-
-int AnfTransform::DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-  // quant
-  if (config->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL &&
-      config->commonQuantParam.quant_type != schema::QuantType_QUANT_WEIGHT) {
-    return RET_OK;
-  }
-  int status;
-  std::unique_ptr<quant::Quantizer> quantizer = nullptr;
-
-  quant::SessionModel origin;
-  quant::SessionModel quant;
-  if (config->commonQuantParam.is_debug) {
-    converter::Flags new_flag = *config;
-    new_flag.commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
-    origin = quant::CreateSessionByFuncGraph(old_graph, new_flag, config->commonQuantParam.thread_num);
-  }
-  if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL) {
-    quantizer = std::make_unique<quant::FullQuantQuantizer>(*config);
-    if (quantizer == nullptr) {
-      MS_LOG(ERROR) << "New FullQuantQuantizer failed";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
-      return RET_ERROR;
-    }
-    status = quantizer->DoQuantize(old_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "DoQuantization failed " << status;
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-      return RET_ERROR;
-    }
-  } else if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_WEIGHT) {
-    double init_scale = config->mixedBitWeightQuantParam.init_scale;
-    if (config->mixedBitWeightQuantParam.auto_tune) {
-      quant::ParameterOptimizer optimizer;
-      status = optimizer.GridSearchForScale(old_graph, const_cast<converter::Flags *>(config), &init_scale);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Grid search with scale failed.";
-        return status;
-      }
-      quantizer = std::make_unique<quant::WeightQuantizer>(*config);
-      if (quantizer == nullptr) {
-        MS_LOG(ERROR) << "New WeightQuantizer failed";
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
-        return RET_ERROR;
-      }
-      status = static_cast<quant::WeightQuantizer *>(quantizer.get())->DoQuantize(old_graph, init_scale);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoQuantization failed " << status;
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return RET_ERROR;
-      }
-    } else {
-      quantizer = std::make_unique<quant::WeightQuantizer>(*config);
-      if (quantizer == nullptr) {
-        MS_LOG(ERROR) << "New WeightQuantizer failed";
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
-        return RET_ERROR;
-      }
-      status = quantizer->DoQuantize(old_graph);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoQuantization failed " << status;
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return RET_ERROR;
-      }
-    }
-  }
-  if (config->commonQuantParam.is_debug) {
-    quant = quant::CreateSessionByFuncGraph(old_graph, *config, config->commonQuantParam.thread_num);
-    std::map<std::string, OpParameter *> op_parameters;
-    FetchOpParameterFromFuncGraph(old_graph, &op_parameters);
-    DebugInfoManager manager;
-    CHECK_NULL_RETURN(origin.model);
-    CHECK_NULL_RETURN(origin.session);
-    CHECK_NULL_RETURN(quant.model);
-    CHECK_NULL_RETURN(quant.session);
-    status = manager.CompareOriginWithQuant(origin, quant, op_parameters, config->commonQuantParam.debug_info_save_path,
-                                            config->dataPreProcessParam);
-    auto free_buffer = [&] {
-      delete origin.session;
-      delete origin.model;
-      delete quant.session;
-      delete quant.model;
-      for (auto parameter : op_parameters) {
-        if (parameter.second != nullptr) {
-          free(parameter.second);
-          parameter.second = nullptr;
-        }
-      }
-      op_parameters.clear();
-    };
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Compare origin with quant failed.";
-      free_buffer();
-      return status;
-    }
-    free_buffer();
-  }
-  return RET_OK;
-}
-
-int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-  std::set<FuncGraphPtr> all_func_graphs{};
-  GetFuncGraphs(old_graph, &all_func_graphs);
-  for (auto &item : all_func_graphs) {
-    auto status = DoSingleGraphQuantize(item, config);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Do Quantize failed.";
-      return status;
-    }
+int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, converter::Flags *config) {
+  quant::QuantizationOptimizer optimizer(config);
+  auto ret = optimizer.Run(old_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Post training quantization failed.";
+    return ret;
   }
   return RET_OK;
 }
@@ -569,7 +444,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
-  status = DoQuantize(old_graph, config);
+  status = DoQuantize(old_graph, const_cast<converter::Flags *>(config));
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
     return nullptr;
@@ -597,17 +472,14 @@ bool AnfTransform::StoreBuiltinPass(const converter::Flags *config) {
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>(), false},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
     {"SpecifyGraphInputFormat", std::make_shared<opt::SpecifyGraphInputFormat>(config->graphInputFormat), false}};
-  bool succeed_store = true;
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
-    if (PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info),
-                               std::get<opt::kInputIndexTwo>(pass_info)) != RET_OK) {
-      MS_LOG(ERROR) << "external pass name conflicts with that of internal pass, the pass name is "
-                    << std::get<0>(pass_info) << ", please edit external pass name.";
-      succeed_store = false;
-    }
+    PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
   }
-  return succeed_store;
+  auto dump_graph_outer = std::make_shared<opt::DumpGraph>(config);
+  MS_CHECK_TRUE_MSG(dump_graph_outer != nullptr, false, "dumpGraph object is a nullptr.");
+  registry::PassRegistry("DumpGraph", dump_graph_outer);
+  return true;
 }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {

@@ -62,6 +62,12 @@ function Convert() {
         config_file="${quant_config_path}/weight_quant_${suffix}.cfg"
       elif [[ ${cfg_file_name} =~ "_train" ]]; then
         train_model="true"
+      elif [[ ${cfg_file_name} =~ "_ascend" ]]; then
+        model_option_path="${cfg_file%/*}/model_options"
+        option_file="${model_option_path}/${model_name}.txt"
+        if [ -f "$option_file" ]; then
+          config_file=${option_file}
+        fi
       elif [[ ${cfg_file_name} =~ "posttraining" ]]; then
         quant_type="PostTraining"
         output_file=${output_file}"_posttraining"
@@ -74,8 +80,8 @@ function Convert() {
         if [[ ${input_num} == "" ]]; then
           input_num=1
         fi
-        LFS="," read -r -a name_array <<< ${input_names}
-        LFS=":" read -r -a shape_array <<< ${input_shapes}
+        IFS="," read -r -a name_array <<< ${input_names}
+        IFS=":" read -r -a shape_array <<< ${input_shapes}
         for i in $(seq 0 $((${input_num}-1)))
         do
           spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}';'
@@ -96,7 +102,9 @@ function Convert() {
             if [[ ${model_size} -gt ${calib_size} ]]; then
               echo "${output_file}.ms " model size is " ${model_size} " and calib size is " ${calib_size}"
               converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}.ms' failed';echo ${converter_result} >> $5
-              return 1
+              if [[ $6 != "ON" ]]; then
+                  return 1
+              fi
             else
               converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}.ms' pass';echo ${converter_result} >> $5
             fi

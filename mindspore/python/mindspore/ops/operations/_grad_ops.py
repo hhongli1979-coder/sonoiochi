@@ -70,15 +70,6 @@ class AsinhGrad(PrimitiveWithInfer):
     def __init__(self):
         """Initialize AsinhGrad"""
 
-    def infer_shape(self, x, dout):
-        validator.check("x shape", x, "dout shape", dout, Rel.EQ, self.name)
-        return x
-
-    def infer_dtype(self, x, dout):
-        args = {"x": x, "dout": dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x
-
 
 class ReciprocalGrad(Primitive):
     """Performs grad of Reciprocal operation."""
@@ -86,7 +77,6 @@ class ReciprocalGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ReciprocalGrad"""
-
 
 
 class RsqrtGrad(PrimitiveWithInfer):
@@ -655,19 +645,13 @@ class UniqueGrad(Primitive):
         raise NotImplementedError
 
 
-class BNTrainingReduceGrad(PrimitiveWithInfer):
+class BNTrainingReduceGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001):
         _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
         self.init_prim_io_names(inputs=_inputs, outputs=['y'])
-
-    def infer_shape(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
-        return grads
-
-    def infer_dtype(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
-        return grads
 
 
 class BNTrainingUpdateGrad(PrimitiveWithInfer):
@@ -683,6 +667,7 @@ class BNTrainingUpdateGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, grads, x, batch_mean, batch_variance):
         return (batch_mean, batch_variance)
+
 
 class NeighborExchangeV2Grad(PrimitiveWithInfer):
     """"Gradients of NeighborExchangeV2 operation."""
@@ -969,6 +954,7 @@ def _get_max_pool3d_grad_pads_by_pad_mode(input_shape, kernel_size, strides, pad
     """
     helper for get max pool3d grad pads by pad_mode
     """
+
     def get_pad(origin_shape, ksize, stride):
         tail = origin_shape % stride
         pad = (ksize - tail) if tail > 0 else (ksize - stride)
@@ -1072,6 +1058,7 @@ class MaximumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MaximumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1148,6 +1135,7 @@ class MinimumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MinimumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1691,7 +1679,7 @@ class ReluGrad(Primitive):
         raise NotImplementedError
 
 
-class ReLU6Grad(PrimitiveWithInfer):
+class ReLU6Grad(Primitive):
     """Performs grad of ReLU6 operation."""
 
     @prim_attr_register
@@ -1700,15 +1688,6 @@ class ReLU6Grad(PrimitiveWithInfer):
 
     def __call__(self, y_grad, x):
         raise NotImplementedError
-
-    def infer_shape(self, y_grad_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_grad_dtype, x_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("y_grad", y_grad_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype
 
 
 class ReluGradV2(Primitive):
@@ -1722,20 +1701,13 @@ class ReluGradV2(Primitive):
         raise NotImplementedError
 
 
-class EluGrad(PrimitiveWithInfer):
+class EluGrad(Primitive):
     """Performs grad of Elu operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize EluGrad"""
-
-    def infer_shape(self, y_grad_shape, x_shape):
-        return x_shape
-
-    def infer_dtype(self, y_grad_dtype, x_dtype):
-        args = {'y_grad': y_grad_dtype, 'x': x_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['y_backprop', 'x'], outputs=['output'])
 
 
 class GatherDGrad(PrimitiveWithInfer):
@@ -1822,20 +1794,49 @@ class ROIAlignGrad(PrimitiveWithInfer):
         return ydiff_type
 
 
-class SigmoidGrad(PrimitiveWithInfer):
+class PsROIPoolingGrad(PrimitiveWithInfer):
+    """
+    PsROIPoolingGrad operator.
+    """
+
+    @prim_attr_register
+    def __init__(self, batch_size, channels, height, width, num_rois,
+                 pooled_height, pooled_width, spatial_scale, out_dim):
+        """Initialize PsROIPoolingGrad"""
+        validator.check_value_type("batch_size", batch_size, [int], self.name)
+        validator.check_value_type("channels", channels, [int], self.name)
+        validator.check_value_type("height", height, [int], self.name)
+        validator.check_value_type("width", width, [int], self.name)
+        validator.check_value_type("num_rois", num_rois, [int], self.name)
+        validator.check_value_type("pooled_height", pooled_height, [int], self.name)
+        validator.check_value_type("pooled_width", pooled_width, [int], self.name)
+        validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
+        validator.check_value_type("out_dim", out_dim, [int], self.name)
+        self.batch_size = batch_size
+        self.channels = channels
+        self.height = height
+        self.width = width
+        self.num_rois = num_rois
+        self.pooled_height = pooled_height
+        self.pooled_width = pooled_width
+        self.spatial_scale = spatial_scale
+        self.out_dim = out_dim
+
+    def infer_shape(self, ydiff_shape, rois_shape, mapping_channel_shape):
+        return [self.batch_size, self.channels, self.height, self.width]
+
+    def infer_dtype(self, ydiff_type, rois_type, mapping_channel_type):
+        return ydiff_type
+
+
+class SigmoidGrad(Primitive):
     """Gets the gradient of Sigmoid operation."""
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize SigmoidGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['output'])
 
-    def infer_shape(self, out, dout):
-        return out
-
-    def infer_dtype(self, out, dout):
-        args = {'out': out, 'dout': dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return out
 
 
 class _ActivationGrad(PrimitiveWithInfer):
@@ -2075,7 +2076,7 @@ class RefToEmbed(Primitive):
     Make a key from Ref.
 
     The Key is a symbolic_key, is a embedding on Parameter, which is used as a key of the variable in env_type,
-    and get items by operation `env_get_item` with the symbolic_key instance. The `Parameter` is a ref.
+    and get items by operation `EnvironGet` with the symbolic_key instance. The `Parameter` is a ref.
 
     Inputs:
         - **input** (Ref) - Target ref, ref is short for reference. The value of a Parameter is a ref.
@@ -2168,6 +2169,7 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
 
 class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
     """Computes the weight gradients of BasicLSTM."""
+
     @prim_attr_register
     def __init__(self):
         pass
@@ -2336,3 +2338,42 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class ParallelResizeBilinearGrad(PrimitiveWithInfer):
+    """ParallelResizeBilinearGrad ops"""
+
+    @prim_attr_register
+    def __init__(self, ori_image_size, src_start_w, dst_start_w, align_corners):
+        """Initialize ParallelResizeBilinearGrad."""
+        self.init_prim_io_names(inputs=["grad", "x", "size"], outputs=['y'])
+        validator.check_value_type("ori_image_size", ori_image_size, [tuple, list], self.name)
+        validator.check_value_type("src_start_w", src_start_w, [int], self.name)
+        validator.check_value_type("dst_start_w", dst_start_w, [int], self.name)
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.ori_image_size = list(ori_image_size)
+        self.src_start_w = src_start_w
+        self.dst_start_w = dst_start_w
+        self.align_corners = align_corners
+        self.half_pixel_centers = False
+        self.add_prim_attr('ori_image_size', self.ori_image_size)
+        self.add_prim_attr('src_start_w', self.src_start_w)
+        self.add_prim_attr('dst_start_w', self.dst_start_w)
+        self.add_prim_attr('align_corners', self.align_corners)
+        self.add_prim_attr('half_pixel_centers', self.half_pixel_centers)
+
+    def __infer__(self, grad, x, size):
+        size_val = size['value']
+        grad_shape = grad['shape']
+        grad_dtype = grad['dtype']
+        x_shape = x['shape']
+        x_dtype = x['dtype']
+        validator.check_tensor_dtype_valid("grad_dtype", grad_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("x_dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
+        if size_val is not None:
+            raise ValueError("size should be const input")
+        output_shape = [grad_shape[0], grad_shape[1], x_shape[2], x_shape[3]]
+
+        return {'shape': output_shape,
+                'dtype': x_dtype,
+                'value': None}

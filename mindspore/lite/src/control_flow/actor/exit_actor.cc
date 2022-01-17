@@ -18,6 +18,7 @@
 #include <algorithm>
 #include "src/control_flow/exit_subgraph_kernel.h"
 #include "src/lite_kernel_util.h"
+#include "src/common/tensor_util.h"
 
 namespace {
 const constexpr int kEntranceTensorIndex = 0;
@@ -35,7 +36,6 @@ void LiteExitOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *conte
   InitInputData();
   input_op_datas_.erase(op_uuid);
   AsyncOutput(context);
-  SetOutputData(context);
   return;
 }
 
@@ -45,22 +45,10 @@ void LiteExitOpActor::InitInputData() {
   for (size_t i = 1; i < inputs_data_.size(); ++i) {
     auto dst_tensor = kernel_->out_tensors()[i - 1];
     auto src_tensor = inputs_data_[i];
-    if (dst_tensor->init_ref_count() == 0) {
-      src_tensor->DecRefCount();
-      continue;
-    }
-
-    if (NeedCastData(dst_tensor, src_tensor)) {
-      CastInputData(dst_tensor, src_tensor);
-      continue;
-    }
-
-    /* same data-type  */
     if (src_tensor->allocator() == nullptr || src_tensor->IsGraphInput()) {
-      // delegate graph kernel output tensor
-      SetInputData(dst_tensor, src_tensor);
+      SetTensorData(dst_tensor, src_tensor);
     } else {
-      MoveInputData(dst_tensor, src_tensor);
+      MoveTensorData(dst_tensor, src_tensor);
     }
   }
   return;
@@ -74,9 +62,7 @@ void LiteExitOpActor::SetInputShape() {
     }
 
     if (output_tensor->data_type() == kObjectTypeTensorType) {
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
       SetTensorListShape(output_tensor, inputs_data_[i]);
-#endif
     } else {
       SetTensorShape(output_tensor, inputs_data_[i]);
     }
@@ -121,7 +107,14 @@ void LiteExitOpActor::AsyncOutput(OpContext<Tensor> *context) {
     return;
   }
 
+  if (to_op_id.Name() == "") {
+    SetOutputData(context);
+  }
+
   for (size_t i = 0; i < output_data_arrows_.size(); i++) {
+    if (output_data_arrows_[i]->to_op_id_ != to_op_id && output_data_arrows_[i]->to_op_id_.Name() != "") {
+      continue;
+    }
     auto data = outputs_data_.at(i);
     Async(to_op_id, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
   }

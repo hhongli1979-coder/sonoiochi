@@ -1,18 +1,18 @@
 mindspore.nn.DistributedGradReducer
 ===================================
 
-.. py:class:: mindspore.nn.DistributedGradReducer(parameters, mean=True, degree=None, fusion_type=1, group='hccl_world_group')
+.. py:class:: mindspore.nn.DistributedGradReducer(parameters, mean=True, degree=None, fusion_type=1, group=GlobalComm.WORLD_COMM_GROUP)
 
     分布式优化器。
 
-    对反向梯度进行AllReduce运算。
+    用于数据并行模式中，对所有卡的梯度利用AllReduce进行聚合。
 
     **参数：**
 
-        - **parameters** (list) - 需要更新的参数。
-        - **mean** (bool) - 当mean为True时，对AllReduce之后的梯度求均值。默认值：False。
-        - **degree** (int) - 平均系数，通常等于设备编号。默认值：None。
-        - **fusion_type** (int) - AllReduce算子的融合类型。默认值：1。
+    - **parameters** (list) - 需要更新的参数。
+    - **mean** (bool) - 当mean为True时，对AllReduce之后的梯度求均值。默认值：False。
+    - **degree** (int) - 平均系数，通常等于设备编号。默认值：None。
+    - **fusion_type** (int) - AllReduce算子的融合类型。默认值：1。
 
     **异常：**
 
@@ -90,15 +90,3 @@ mindspore.nn.DistributedGradReducer
     >>> grads = train_cell(inputs, label)
     >>> print(grads)
     256.0
-
-.. py:method:: construct(grads)
-
-    某些情况下，梯度的数据精度可以与float16和float32混合。因此，AllReduce的结果不可靠。要解决这个问题，必须在AllReduce之前强制转换为float32，并在操作之后再强制转换为float32。
-
-    **参数：**
-
-    - **grads** (Union[Tensor, tuple[Tensor]]) - 操作前的梯度Tensor或tuple。
-
-    **返回：**
-
-    - **new_grads** (Union[Tensor, tuple[Tensor]])，操作后的梯度Tensor或tuple。

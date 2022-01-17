@@ -16,9 +16,10 @@
 
 #include "runtime/hardware/ascend/ascend_graph_optimization.h"
 #include <set>
+#include <string>
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
-#include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
+#include "backend/optimizer/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/session/ascend_auto_monad.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/ascend/kernel_select_ascend.h"
@@ -33,7 +34,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using AscendAutoMonad = mindspore::session::AscendAutoMonad;
-
+AscendGraphOptimization GetAscendGraphOptimization() { return AscendGraphOptimization(); }
 void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start optimize graph. graph id: " << graph->graph_id();
@@ -53,6 +54,8 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   PostOptimization(graph);
   // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
   memo_.clear();
+  // clear and reset graph_manager_ after optimization
+  graph_manager_ = MakeManager();
   MS_LOG(INFO) << "Status record: end optimize graph. graph id: " << graph->graph_id();
 }
 
@@ -80,9 +83,8 @@ void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPt
   }
 
   // add all graphs to manager first, so that don't have to make new manager in following passes.
-  auto manager = Manage(graph, true);
   memo_.clear();
-  AddGraphToManager(NOT_NULL(graph), NOT_NULL(manager));
+  AddGraphToManager(NOT_NULL(graph), NOT_NULL(graph_manager_));
 
   memo_.clear();
   IRFusionOptimization(graph);
@@ -122,11 +124,6 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->set_execution_order(execution_order);
 
-#ifndef ENABLE_SECURITY
-  // insert profiling point
-  device::KernelAdjust::GetInstance().Profiling(NOT_NULL(graph.get()));
-#endif
-
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 
 #ifdef ENABLE_DUMP_IR
@@ -139,7 +136,6 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
 
 void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: start post optimization. graph id: " << graph->graph_id();
-  graph->SetInputNodes();
   graph->SetOptimizerFlag();
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
 }
@@ -165,15 +161,15 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
 }
 
 void AscendGraphOptimization::AddGraphToManager(const NotNull<KernelGraphPtr> graph,
-                                                NotNull<FuncGraphManagerPtr> manager) {
+                                                NotNull<FuncGraphManagerPtr> manager, bool is_root) {
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
   memo_.insert(graph.get());
-  manager->AddFuncGraph(graph.get(), false);
+  manager->AddFuncGraph(graph.get(), is_root);
 
   for (auto &child_graph : graph->child_graph_order()) {
-    AddGraphToManager(NOT_NULL(child_graph.lock()), manager);
+    AddGraphToManager(NOT_NULL(child_graph.lock()), manager, false);
   }
 }
 
@@ -276,8 +272,8 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
     auto child_ref_map = child_graph_ptr->GetRefMap();
     for (auto &item : child_ref_map) {
       if (graph->IsInRefOutputMap(item.first)) {
-        MS_LOG(WARNING) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
-                        << "> is already in " << graph->ToString();
+        MS_LOG(DEBUG) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
+                      << "> is already in " << graph->ToString();
         continue;
       }
       graph->AddRefCorrespondPairs(item.first, item.second);
@@ -342,7 +338,6 @@ void AscendGraphOptimization::CheckControlFlowDynamicShape(const KernelGraphPtr 
   }
   memo_.clear();
 }
-
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

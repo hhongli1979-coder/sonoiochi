@@ -24,6 +24,7 @@
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "base/core_ops.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
