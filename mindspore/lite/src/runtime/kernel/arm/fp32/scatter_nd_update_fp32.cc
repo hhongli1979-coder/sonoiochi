@@ -49,6 +49,10 @@ int ScatterNdUpdateCPUKernel::ReSize() {
 
   // check indices shape
   int input_rank = static_cast<int>(input->shape().size());
+  if (indices->shape().size() < 1) {
+    MS_LOG(ERROR) << "the rank of indices tensor must be greater equal than 1.";
+    return RET_ERROR;
+  }
   int indice_unit_rank = indices->shape().back();
   if (indice_unit_rank > input_rank) {
     MS_LOG(ERROR) << "Value of last dimension of indices is greater than input rank.";
