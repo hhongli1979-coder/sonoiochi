@@ -1083,6 +1083,18 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class SparseApplyAdagradDANet(nn.Cell):
+    def __init__(self, use_locking=False):
+        super(SparseApplyAdagradDANet, self).__init__()
+        self.sparse_apply_adagrad_da = P.SparseApplyAdagradDA(use_locking)
+
+
+    def construct(self, var, gradient_accumulator, gradient_squared_accumulator, grad, indices, lr,
+                  l1, l2, global_step):
+        out = self.sparse_apply_adagrad_da(var, gradient_accumulator, gradient_squared_accumulator, grad,
+                                           indices, lr, l1, l2, global_step)
+        return out
+
 test_case_math_ops = [
     ('Ger', {
         'block': P.Ger(),
@@ -2441,6 +2453,18 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(0.001, mstype.float32),
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
+        'skip': ['backward']}),
+    ('SparseApplyAdagradDA', {
+        'block': SparseApplyAdagradDANet(),
+        'desc_inputs': [Tensor(np.array([[0.4, 0.5], [0.3, 0.1]]).astype(np.float32)),
+                        Tensor(np.array([[0.3, 0.6], [0.3, 0.6]]).astype(np.float32)),
+                        Tensor(np.array([[0.3, 0.6], [0.3, 0.6]]).astype(np.float32)),
+                        Tensor(np.array([[0.4, 0.5], [0.2, 0.1]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(1, mstype.int64)],
         'skip': ['backward']}),
 ]
 
