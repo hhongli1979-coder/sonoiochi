@@ -29,6 +29,7 @@ namespace {
 constexpr float kMaxMemReuseFactor = 1.0;
 constexpr float kMinMemReuseFactor = 0.5;
 constexpr float kRetryFactor = 0.1;
+constexpr size_t kMockTimes = 3;
 
 double GetCurrentTime() {
 #ifdef _MSC_VER
@@ -126,7 +127,7 @@ bool MemScheduler::PreCompute(void *stream) {
     if (event->type == kInit || event->type == kMalloc) {
       const auto &iter = mem_result_.find(event->key);
       const bool new_malloc = iter == mem_result_.end();
-      void *device_ptr;
+      void *device_ptr = nullptr;
       if (new_malloc) {
         device_ptr = mem_handler_->MallocDevice(event->mem_size);
         if (device_ptr == nullptr) {
@@ -135,8 +136,8 @@ bool MemScheduler::PreCompute(void *stream) {
       } else {
         device_ptr = iter->second;
       }
-
       if (event->type == kInit && (new_malloc || high_priority_mem_need_init_.count(event->key) != 0)) {
+        MS_LOG(DEBUG) << "Init input data from host, key: " << event->key;
         auto host_ptr = init_host_ptr_[event->key];
         MS_EXCEPTION_IF_NULL(host_ptr);
         mem_handler_->SwapIn(host_ptr, device_ptr, event->mem_size, stream);
@@ -232,37 +233,49 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
 
 bool MemScheduler::Optimize() {
   AdjustFirstEventIndex();
-  float mem_used_factor = kMaxMemReuseFactor;
-  while (!optimized_ && mem_used_factor >= kMinMemReuseFactor) {
+  float mem_used_factor = optimized_ ? mem_used_factor_ - kRetryFactor : kMaxMemReuseFactor;
+  while (mem_used_factor >= kMinMemReuseFactor) {
     OptMemUsage(mem_used_factor);
-    current_step_ = 0;
     bool ret = true;
-    for (size_t step = 0; step < total_step_; ++step) {
-      ret = PreCompute(nullptr);
-      auto &step_events = step_events_[step];
-      for (auto &event : step_events) {
-        if (event->type != kGet) {
-          continue;
-        }
-        auto ptr = GetOrMalloc(event->key, event->mem_size);
-        if (ptr == nullptr) {
-          ret = false;
-          break;
-        }
-      }
+    for (size_t mock_time = 0; mock_time < kMockTimes; ++mock_time) {
+      ret = MockOneStep();
       if (!ret) {
         break;
       }
-      PostCompute(nullptr);
     }
     if (ret) {
       optimized_ = true;
-    } else {
-      ClearAllocatedMem();
-      mem_used_factor -= kRetryFactor;
+      return true;
+    }
+    ClearAllocatedMem();
+    mem_used_factor -= kRetryFactor;
+  }
+  return false;
+}
+
+bool MemScheduler::MockOneStep() {
+  current_step_ = 0;
+  for (size_t step = 0; step < total_step_; ++step) {
+    bool ret = PreCompute(nullptr);
+    if (!ret) {
+      return false;
+    }
+    auto &step_events = step_events_[step];
+    for (auto &event : step_events) {
+      if (event->type != kGet) {
+        continue;
+      }
+      auto ptr = GetOrMalloc(event->key, event->mem_size);
+      if (ptr == nullptr) {
+        return false;
+      }
+    }
+    ret = PostCompute(nullptr);
+    if (!ret) {
+      return false;
     }
   }
-  return optimized_;
+  return true;
 }
 
 void MemScheduler::AdjustFirstEventIndex() {

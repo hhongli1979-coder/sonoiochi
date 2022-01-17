@@ -19,9 +19,11 @@ import pytest
 import numpy as onp
 import scipy as osp
 
+import mindspore.nn as nn
 import mindspore.scipy as msp
 from mindspore import context, Tensor
 import mindspore.numpy as mnp
+from mindspore.scipy.linalg import det
 from tests.st.scipy_st.utils import match_array, create_full_rank_matrix, create_sym_pos_matrix, \
     create_random_rank_matrix
 
@@ -147,93 +149,79 @@ def test_cholesky_solver(n: int, lower: bool, dtype):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('n', [4, 6, 9, 20])
-def test_eigh_solver(n: int):
+@pytest.mark.parametrize('dtype',
+                         [(onp.int8, "f"), (onp.int16, "f"), (onp.int32, "f"), (onp.int64, "d"), (onp.float32, "f"),
+                          (onp.float64, "d")])
+def test_eigh(n: int, dtype):
     """
     Feature: ALL TO ALL
     Description:  test cases for eigenvalues/eigenvector for symmetric/Hermitian matrix solver [N,N]
-    Expectation: the result match scipy cholesky_solve
+    Expectation: the result match scipy eigenvalues
     """
-    # test for real scalar float 32
-    rtol = 1e-3
-    atol = 1e-4
-    A = create_sym_pos_matrix([n, n], onp.float32)
-    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float32)), lower=True, eigvals_only=False)
-    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float32)), lower=False, eigvals_only=False)
+    # test for real scalar float
+    tol = {"f": (1e-3, 1e-4), "d": (1e-5, 1e-8)}
+    rtol = tol[dtype[1]][0]
+    atol = tol[dtype[1]][1]
+    A = create_sym_pos_matrix([n, n], dtype[0])
+    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(A).astype(dtype[0])), lower=True, eigvals_only=False)
+    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(A).astype(dtype[0])), lower=False, eigvals_only=False)
     assert onp.allclose(A @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()), onp.zeros((n, n)),
                         rtol,
                         atol)
     assert onp.allclose(A @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()), onp.zeros((n, n)),
                         rtol,
                         atol)
-
-    # test case for real scalar double 64
-    A = create_sym_pos_matrix([n, n], onp.float64)
-    rtol = 1e-5
-    atol = 1e-8
-    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float64)), lower=True, eigvals_only=False)
-    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float64)), lower=False, eigvals_only=False)
-    assert onp.allclose(A @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()), onp.zeros((n, n)),
-                        rtol,
-                        atol)
-    assert onp.allclose(A @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()), onp.zeros((n, n)),
-                        rtol,
-                        atol)
-    # test for real scalar float64 no vector
-    msp_wl0 = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float64)), lower=True, eigvals_only=True)
-    msp_wu0 = msp.linalg.eigh(Tensor(onp.array(A).astype(onp.float64)), lower=False, eigvals_only=True)
-    assert onp.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), onp.zeros((n, n)), rtol, atol)
-    assert onp.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), onp.zeros((n, n)), rtol, atol)
-
-    # test case for complex64
-    rtol = 1e-3
-    atol = 1e-4
-    A = onp.array(onp.random.rand(n, n), dtype=onp.complex64)
-    for i in range(0, n):
-        for j in range(0, n):
-            if i == j:
-                A[i][j] = complex(onp.random.rand(1, 1), 0)
-            else:
-                A[i][j] = complex(onp.random.rand(1, 1), onp.random.rand(1, 1))
-    sym_Al = (onp.tril((onp.tril(A) - onp.tril(A).T)) + onp.tril(A).conj().T)
-    sym_Au = (onp.triu((onp.triu(A) - onp.triu(A).T)) + onp.triu(A).conj().T)
-    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(sym_Al).astype(onp.complex64)), lower=True, eigvals_only=False)
-    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(sym_Au).astype(onp.complex64)), lower=False, eigvals_only=False)
-    assert onp.allclose(sym_Al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-    assert onp.allclose(sym_Au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-
-    # test for complex128
-    rtol = 1e-5
-    atol = 1e-8
-    A = onp.array(onp.random.rand(n, n), dtype=onp.complex128)
-    for i in range(0, n):
-        for j in range(0, n):
-
-            if i == j:
-                A[i][j] = complex(onp.random.rand(1, 1), 0)
-            else:
-                A[i][j] = complex(onp.random.rand(1, 1), onp.random.rand(1, 1))
-    sym_Al = (onp.tril((onp.tril(A) - onp.tril(A).T)) + onp.tril(A).conj().T)
-    sym_Au = (onp.triu((onp.triu(A) - onp.triu(A).T)) + onp.triu(A).conj().T)
-    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(sym_Al).astype(onp.complex128)), lower=True, eigvals_only=False)
-    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(sym_Au).astype(onp.complex128)), lower=False, eigvals_only=False)
-    assert onp.allclose(sym_Al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-    assert onp.allclose(sym_Au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-
-    # test for real scalar float64 no vector
-    msp_wl0 = msp.linalg.eigh(Tensor(onp.array(sym_Al).astype(onp.complex128)), lower=True, eigvals_only=True)
-    msp_wu0 = msp.linalg.eigh(Tensor(onp.array(sym_Au).astype(onp.complex128)), lower=False, eigvals_only=True)
+    # test for real scalar float no vector
+    msp_wl0 = msp.linalg.eigh(Tensor(onp.array(A).astype(dtype[0])), lower=True, eigvals_only=True)
+    msp_wu0 = msp.linalg.eigh(Tensor(onp.array(A).astype(dtype[0])), lower=False, eigvals_only=True)
     assert onp.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), onp.zeros((n, n)), rtol, atol)
     assert onp.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), onp.zeros((n, n)), rtol, atol)
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('shape', [(4, 4), (4, 5), (10, 5), (20, 20)])
+@pytest.mark.parametrize('n', [4, 6, 9, 20])
+@pytest.mark.parametrize('dtype', [(onp.complex64, "f"), (onp.complex128, "d")])
+def test_eigh_complex(n: int, dtype):
+    """
+    Feature: ALL TO ALL
+    Description:  test cases for eigenvalues/eigenvector for symmetric/Hermitian matrix solver [N,N]
+    Expectation: the result match scipy eigenvalues
+    """
+    # test case for complex
+    tol = {"f": (1e-3, 1e-4), "d": (1e-5, 1e-8)}
+    rtol = tol[dtype[1]][0]
+    atol = tol[dtype[1]][1]
+    A = onp.array(onp.random.rand(n, n), dtype=dtype[0])
+    for i in range(0, n):
+        for j in range(0, n):
+            if i == j:
+                A[i][j] = complex(onp.random.rand(1, 1), 0)
+            else:
+                A[i][j] = complex(onp.random.rand(1, 1), onp.random.rand(1, 1))
+    sym_al = (onp.tril((onp.tril(A) - onp.tril(A).T)) + onp.tril(A).conj().T)
+    sym_au = (onp.triu((onp.triu(A) - onp.triu(A).T)) + onp.triu(A).conj().T)
+    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(sym_al).astype(dtype[0])), lower=True, eigvals_only=False)
+    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(sym_au).astype(dtype[0])), lower=False, eigvals_only=False)
+    assert onp.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()),
+                        onp.zeros((n, n)), rtol, atol)
+    assert onp.allclose(sym_au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()),
+                        onp.zeros((n, n)), rtol, atol)
+
+    # test for real scalar complex no vector
+    msp_wl0 = msp.linalg.eigh(Tensor(onp.array(sym_al).astype(dtype[0])), lower=True, eigvals_only=True)
+    msp_wu0 = msp.linalg.eigh(Tensor(onp.array(sym_au).astype(dtype[0])), lower=False, eigvals_only=True)
+    assert onp.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), onp.zeros((n, n)), rtol, atol)
+    assert onp.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), onp.zeros((n, n)), rtol, atol)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(4, 4), (4, 5), (5, 10), (20, 20)])
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
 def test_lu(shape: (int, int), dtype):
     """
@@ -253,6 +241,41 @@ def test_lu(shape: (int, int), dtype):
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(3, 4, 4), (3, 4, 5), (2, 3, 4, 5)])
+@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+def test_batch_lu(shape, dtype):
+    """
+    Feature: ALL To ALL
+    Description: test cases for lu decomposition test cases for A[N,N]x = b[N,1]
+    Expectation: the result match to scipy
+    """
+    b_a = create_random_rank_matrix(shape, dtype)
+    b_s_p = list()
+    b_s_l = list()
+    b_s_u = list()
+    tmp = onp.zeros(b_a.shape[:-2])
+    for index, _ in onp.ndenumerate(tmp):
+        a = b_a[index]
+        s_p, s_l, s_u = osp.linalg.lu(a)
+        b_s_p.append(s_p)
+        b_s_l.append(s_l)
+        b_s_u.append(s_u)
+    tensor_b_a = Tensor(onp.array(b_a))
+    b_m_p, b_m_l, b_m_u = msp.linalg.lu(tensor_b_a)
+    b_s_p = onp.asarray(b_s_p).reshape(b_m_p.shape)
+    b_s_l = onp.asarray(b_s_l).reshape(b_m_l.shape)
+    b_s_u = onp.asarray(b_s_u).reshape(b_m_u.shape)
+    rtol = 1.e-5
+    atol = 1.e-5
+    assert onp.allclose(b_m_p.asnumpy(), b_s_p, rtol=rtol, atol=atol)
+    assert onp.allclose(b_m_l.asnumpy(), b_s_l, rtol=rtol, atol=atol)
+    assert onp.allclose(b_m_u.asnumpy(), b_s_u, rtol=rtol, atol=atol)
+
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('n', [4, 5, 10, 20])
@@ -264,16 +287,13 @@ def test_lu_factor(n: int, dtype):
     Expectation: the result match to scipy
     """
     a = create_full_rank_matrix((n, n), dtype)
-    s_lu, _ = osp.linalg.lu_factor(a)
+    s_lu, s_pivots = osp.linalg.lu_factor(a)
     tensor_a = Tensor(a)
-    m_lu, pivots = msp.linalg.lu_factor(tensor_a)
-    m_l, m_u = onp.tril(m_lu.asnumpy(), k=-1) + onp.eye(n), onp.triu(m_lu.asnumpy())
-    s_l, s_u = onp.tril(s_lu, k=-1) + onp.eye(n), onp.triu(s_lu)
+    m_lu, m_pivots = msp.linalg.lu_factor(tensor_a)
     rtol = 1.e-5
     atol = 1.e-5
     assert onp.allclose(m_lu.asnumpy(), s_lu, rtol=rtol, atol=atol)
-    assert onp.allclose(a[pivots.asnumpy()], onp.dot(m_l, m_u), rtol=rtol, atol=atol)
-    assert onp.allclose(a[pivots.asnumpy()], onp.dot(s_l, s_u), rtol=rtol, atol=atol)
+    assert onp.allclose(m_pivots.asnumpy(), s_pivots, rtol=rtol, atol=atol)
 
 
 @pytest.mark.level0
@@ -307,3 +327,99 @@ def test_lu_solve(n: int, dtype):
     atol = 1.e-3
     assert onp.allclose(real_b.asnumpy(), expected_b, rtol=rtol, atol=atol)
     assert onp.allclose(msp_x.asnumpy(), osp_x, rtol=rtol, atol=atol)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(3, 3), (5, 5), (10, 10), (20, 20)])
+@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+def test_det(shape, dtype):
+    """
+    Feature: ALL To ALL
+    Description: test cases for det
+    Expectation: the result match to scipy
+    """
+    a = onp.random.random(shape).astype(dtype)
+    sp_det = osp.linalg.det(a)
+    tensor_a = Tensor(a)
+    ms_det = msp.linalg.det(tensor_a)
+    rtol = 1.e-5
+    atol = 1.e-5
+    assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(2, 3, 3), (2, 3, 5, 5)])
+@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+def test_batch_det(shape, dtype):
+    """
+    Feature: ALL To ALL
+    Description: test batch cases for det
+    Expectation: the result match to scipy
+    """
+    a = onp.random.random(shape).astype(dtype)
+    tensor_a = Tensor(a)
+    ms_det = msp.linalg.det(tensor_a)
+    sp_det = onp.empty(shape=ms_det.shape, dtype=dtype)
+    for index, _ in onp.ndenumerate(sp_det):
+        sp_det[index] = osp.linalg.det(a[index])
+    rtol = 1.e-5
+    atol = 1.e-5
+    assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('args', [(), (1,), (7, -1), (3, 4, 5),
+                                  (onp.ones((3, 4), dtype=onp.float32), 5, onp.random.randn(5, 2).astype(onp.float32))])
+def test_block_diag_graph(args):
+    """
+    Feature: ALL TO ALL
+    Description: test cases for block_diag in graph mode
+    Expectation: the result match scipy
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+
+    class TestNet(nn.Cell):
+        def construct(self, inputs):
+            return msp.linalg.block_diag(*inputs)
+
+    tensor_args = tuple([Tensor(arg) for arg in args])
+    ms_res = TestNet()(tensor_args)
+
+    scipy_res = osp.linalg.block_diag(*args)
+    match_array(ms_res.asnumpy(), scipy_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(3, 3), (5, 5), (10, 10), (20, 20)])
+@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+def test_det_graph(shape, dtype):
+    """
+    Feature: ALL To ALL
+    Description: test cases for det in graph mode
+    Expectation: the result match to scipy
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+
+    class TestNet(nn.Cell):
+        def construct(self, a):
+            return det(a)
+
+    a = onp.random.random(shape).astype(dtype)
+    sp_det = osp.linalg.det(a)
+    tensor_a = Tensor(a)
+    ms_det = TestNet()(tensor_a)
+    rtol = 1.e-5
+    atol = 1.e-5
+    assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)

@@ -39,6 +39,7 @@ option(MSLITE_ENABLE_RUNTIME_CONVERT "enable runtime convert" off)
 option(MSLITE_ENABLE_RUNTIME_GLOG "enable runtime glog" off)
 option(MSLITE_ENABLE_COVERAGE "enable code coverage" off)
 option(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL "enable sharing memory with OpenGL" off)
+option(MSLITE_ENABLE_SERVING "enable serving" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -140,6 +141,9 @@ endif()
 if(DEFINED ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
     set(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL $ENV{MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL})
 endif()
+if(DEFINED ENV{MSLITE_ENABLE_SERVING})
+    set(MSLITE_ENABLE_SERVING $ENV{MSLITE_ENABLE_SERVING})
+endif()
 
 if(MACHINE_LINUX_ARM64)
     add_compile_definitions(MACHINE_LINUX_ARM64)
@@ -206,7 +210,9 @@ if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     set(MSLITE_ENABLE_SSE off)
     set(MSLITE_ENABLE_AVX off)
     set(MSLITE_ENABLE_AVX512 off)
-    set(MSLITE_ENABLE_CONVERTER off)
+    if(NOT MACHINE_LINUX_ARM64)
+        set(MSLITE_ENABLE_CONVERTER off)
+    endif()
     set(MSLITE_ENABLE_RUNTIME_GLOG off)
     set(MSLITE_ENABLE_RUNTIME_CONVERT off)
 #set for cross - compiling toolchain
@@ -292,6 +298,7 @@ message(STATUS "\tMSLITE_ENABLE_RUNTIME_CONVERT     = \t${MSLITE_ENABLE_RUNTIME_
 message(STATUS "\tMSLITE_ENABLE_RUNTIME_GLOG        = \t${MSLITE_ENABLE_RUNTIME_GLOG}")
 message(STATUS "\tMSLITE_ENABLE_COVERAGE            = \t${MSLITE_ENABLE_COVERAGE}")
 message(STATUS "\tMSLITE_ENABLE_SHARING_MEM_WITH_OPENGL      = \t${MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL}")
+message(STATUS "\tMSLITE_ENABLE_SERVING      = \t${MSLITE_ENABLE_SERVING}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -582,7 +589,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_subdirectory(${CCSRC_DIR}/backend/kernel_compiler/cpu/nnacl build)
 
 if(MSLITE_ENABLE_TOOLS)
-    if(NOT BUILD_FIRST)
+    if(NOT MSLITE_COMPILE_TWICE)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
     endif()
     if(SUPPORT_TRAIN)

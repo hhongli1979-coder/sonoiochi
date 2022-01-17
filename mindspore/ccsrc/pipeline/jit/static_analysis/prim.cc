@@ -24,12 +24,14 @@
 #include <string>
 #include <utility>
 
+#include "ir/anf.h"
 #include "utils/hash_set.h"
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "frontend/operator/prim_to_function.h"
 #include "abstract/utils.h"
+#include "utils/log_adapter.h"
 #include "utils/symbolic.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -52,65 +54,86 @@ using mindspore::parse::PyObjectWrapper;
 mindspore::HashSet<std::string> prims_to_skip_undetermined_infer{
   "MakeTuple", "make_list", "Switch", "env_setitem", "env_getitem", "Load", "UpdateState"};
 
+// The Python primitives who use tuple/list elements.
+// We consider all tuple/list arguments are used by now.
+// Should check 'tuple argument index' and 'element use index' later.
+mindspore::HashSet<std::string> prims_use_sequence_elements{prim::kPrimStack->name(),
+                                                            prim::kPrimConcat->name(),
+                                                            prim::kPrimTupleToArray->name(),
+                                                            prim::kPrimPack->name(),
+                                                            prim::kPrimSlice->name(),
+                                                            prim::kPrimStridedSlice->name(),
+                                                            prim::kPrimScatterNd->name(),
+                                                            prim::kPrimReshape->name(),
+                                                            prim::kPrimTile->name(),
+                                                            prim::kPrimConv3DBackpropFilter->name(),
+                                                            prim::kPrimCentralization->name(),
+                                                            prim::kPrimMerge->name(),
+                                                            prim::kPrimCustom->name(),
+                                                            prim::kPrimAssert->name(),
+                                                            "InvertPermutation",
+                                                            "Meshgrid",
+                                                            "TransShape",
+                                                            "ParallelConcat",
+                                                            "CudnnGRU"};
+
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &out_conf) {
   MS_EXCEPTION_IF_NULL(engine);
   MS_EXCEPTION_IF_NULL(out_conf);
   AbstractBasePtrList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
-                       [](const ConfigPtr &ref) -> AbstractBasePtr {
-                         MS_EXCEPTION_IF_NULL(ref);
-                         MS_EXCEPTION_IF_NULL(ref->ObtainEvalResult());
-                         return ref->ObtainEvalResult()->abstract();
+                       [](const ConfigPtr &config) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(config);
+                         MS_EXCEPTION_IF_NULL(config->ObtainEvalResult());
+                         return config->ObtainEvalResult()->abstract();
                        });
+
+  // Do undetermined infer firstly.
   auto do_signature = prim_->cast<prim::DoSignaturePrimitivePtr>();
   MS_EXCEPTION_IF_NULL(do_signature);
   auto &func = do_signature->function();
-  if (func->isa<Primitive>()) {
-    auto sig_prim = func->cast<PrimitivePtr>();
-    if (prims_to_skip_undetermined_infer.find(sig_prim->name()) == prims_to_skip_undetermined_infer.end()) {
+  auto do_signature_func = dyn_cast<Primitive>(func);
+  if (do_signature_func != nullptr) {
+    if (prims_to_skip_undetermined_infer.find(do_signature_func->name()) == prims_to_skip_undetermined_infer.end()) {
       auto ret_abstract = AbstractEval(args_spec_list);
       if (ret_abstract != nullptr) {
-        MS_LOG(DEBUG) << "DoSignatureEvaluator eval Undetermined";
+        MS_LOG(DEBUG) << "DoSignatureEvaluator eval Undetermined for " << do_signature_func->name()
+                      << ", ret_abstract: " << ret_abstract->ToString();
         return ret_abstract;
       }
     }
   }
+
+  // Create new CNode with old CNode.
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
   }
-
-  auto out_node = dyn_cast<CNode>(out_conf->node());
-  MS_EXCEPTION_IF_NULL(out_node);
-  const auto &out_node_inputs = out_node->inputs();
-  if (out_node->inputs().size() == 0 || (out_node_inputs.size() - 1) != args_conf_list.size()) {
+  auto out_cnode = dyn_cast<CNode>(out_conf->node());
+  MS_EXCEPTION_IF_NULL(out_cnode);
+  const auto &out_node_inputs = out_cnode->inputs();
+  if (out_cnode->inputs().size() == 0 || (out_node_inputs.size() - 1) != args_conf_list.size()) {
     MS_LOG(EXCEPTION) << "Op: " << func->ToString() << " args size should equal to inputs size minus 1, but args size "
                       << args_conf_list.size() << ", inputs size " << out_node_inputs.size();
   }
   AnfNodePtrList args_inputs{out_node_inputs.begin() + 1, out_node_inputs.end()};
-
-  ScopePtr scope = kDefaultScope;
-  if (out_conf != nullptr) {
-    scope = out_conf->node()->scope();
-  }
-  ScopeGuard scope_guard(scope);
-
   AnfNodePtr new_node = nullptr;
+  ScopePtr scope = out_conf->node()->scope();
+  ScopeGuard scope_guard(scope);
   if (bound_node() != nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceDoSignature>(bound_node()->debug_info()));
-    new_node = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), func, args_spec_list, args_inputs);
+    new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_spec_list, args_inputs);
   } else {
-    new_node = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), func, args_spec_list, args_inputs);
+    new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_spec_list, args_inputs);
   }
-  AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+  // Update new CNode info.
+  auto new_cnode = dyn_cast<CNode>(new_node);
+  MS_EXCEPTION_IF_NULL(new_cnode);
+  new_cnode->CloneCNodeInfo(out_cnode);
 
-  if (out_node->isa<CNode>()) {
-    auto out_cnode = out_node->cast<CNodePtr>();
-    auto new_cnode = new_node->cast<CNodePtr>();
-    new_cnode->CloneCNodeInfo(out_cnode);
-  }
-
-  return engine->ForwardConfig(out_conf, fn_conf);
+  // Do forward with old config and new config.
+  AnfNodeConfigPtr new_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+  return engine->ForwardConfig(out_conf, new_conf);
 }
 
 static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_spec_list, bool need_unpack) {
@@ -517,7 +540,7 @@ TypePtr CheckTypeList(const TypePtr &predicate, const TypePtrList &args_type_lis
   }
   return TypeJoin(args_type_list);
 }
-}  // end anonymous namespace
+}  // namespace
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value) {
   MS_EXCEPTION_IF_NULL(abs_base);
@@ -628,8 +651,7 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   // Convert to AbstractValue based on type and shape
   auto out_dtype = output[ATTR_DTYPE];
   if (output[ATTR_VALUE].is_none()) {
-    auto out_shape = output[ATTR_SHAPE];
-    return MakePyInferRes2Abstract(out_shape, out_dtype, output);
+    return MakePyInferRes2Abstract(output);
   }
   // Convert pyobject to Value, then to AbstractValue
   ValuePtr converted_ret = nullptr;
@@ -649,7 +671,7 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   CheckCustomPrimOutputInferResult(prim_py, res_spec);
   return res_spec;
 }
-}  // end anonymous namespace
+}  // namespace
 
 EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
                                                      const AbstractBasePtrList &args) {
@@ -686,26 +708,60 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &en
   return std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
 }
 
+// Apply EvalResult from cached result for a given primitive.
+static inline void ApplyCacheEvalResult(const PrimitivePtr &prim, const EvalResultPtr &result) {
+  auto &attrs = result->attribute();
+  if (attrs != nullptr) {
+    prim->set_evaluate_added_attrs(*attrs);
+  }
+}
+
 EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+  // Try to get infer result from evaluator cache.
+  auto eval_result = evaluator_cache_mgr_->GetValue(args);
+  if (eval_result != nullptr) {
+    // Evaluator cache hit.
+    return eval_result;
+  }
+  // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
+  // python object by C++ code, so we disable global eval cache in pynative mode.
+  const bool enable_global_cache = (engine != nullptr);
+  if (enable_global_cache) {
+    // Try to get infer result from global primitive evaluate cache.
+    eval_result = eval_cache_->Get(prim_, args);
+    if (eval_result != nullptr) {
+      // Global primitive evaluate cache hit.
+      ApplyCacheEvalResult(prim_, eval_result);
+      evaluator_cache_mgr_->SetValue(args, eval_result);
+      return eval_result;
+    }
+  }
+  // PrimitivePy is expected for EvalPyCheckPrim.
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
     MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
   }
-  // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'
-  MS_LOG(DEBUG) << "Begin input args checking for: " << prim_py->ToString();
+  // We should copy attributes before running check and infer,
+  // since they may be changed during check and infer.
+  auto input_attrs = prim_py->attrs();
+  prim_py->BeginRecordAddAttr();
   auto py_args = PreparePyInputs(prim_py, args);
+  // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'.
   prim_py->RunCheck(py_args);
-
-  prim_->BeginRecordAddAttr();
-  AbstractBasePtr abs_base = eval_impl_.infer_shape_impl_(engine, prim_, args);
-  prim_->EndRecordAddAttr();
-  auto added_attrs = prim_->evaluate_added_attrs();
-
-  if (!py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
-    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+  auto abs = eval_impl_.infer_shape_impl_(engine, prim_py, args);
+  prim_py->EndRecordAddAttr();
+  auto &added_attrs = prim_py->evaluate_added_attrs();
+  eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
+  if (py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
+    // Call 'infer_value()' method if it is exsited, for constant propagation.
+    eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
   }
-  // Call method 'infer_value' for primitive with this method for constant propagation
-  return RunPyInferValue(engine, abs_base, args);
+  // Save infer result to caches (evaluator cache and global cache).
+  if (enable_global_cache) {
+    eval_cache_->Put(prim_py, std::move(input_attrs), args, eval_result);
+  }
+  evaluator_cache_mgr_->SetValue(args, eval_result);
+  return eval_result;
 }
 
 EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
@@ -745,37 +801,59 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   }
   abs_base = eval_impl_.infer_shape_impl_(engine, prim_, args);
   prim_->EndRecordAddAttr();
-  auto added_attrs = prim_->evaluate_added_attrs();
-  auto eval_result = std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
-  return eval_result;
+  const auto &added_attrs = prim_->evaluate_added_attrs();
+  return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
 }
 
-EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args) {
+EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+  // Ensure input arguments are evaluated.
   auto ret_abstract = AbstractEval(args);
   if (ret_abstract != nullptr) {
     MS_LOG(DEBUG) << "PythonPrimEvaluator eval Undetermined";
     return ret_abstract;
   }
-  MS_LOG(DEBUG) << "Eval for:" << prim_py_->ToString();
-
-  const auto eval_result = evaluator_cache_mgr_->GetValue(args);
-  if (eval_result != nullptr) {
-    auto abs = eval_result->abstract()->Clone();
-    auto attr = eval_result->attribute();
-    return std::make_shared<EvalResult>(abs, attr);
+  // Try to get infer result from evaluator cache.
+  auto eval_result = evaluator_cache_mgr_->GetValue(args);
+  if (eval_result == nullptr) {
+    // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
+    // python object by C++ code, so we disable global eval cache in pynative mode.
+    const bool enable_global_cache = (engine != nullptr);
+    if (enable_global_cache) {
+      // Try to get infer result from global primitive eval cache.
+      eval_result = eval_cache_->Get(prim_py_, args);
+    }
+    if (eval_result != nullptr) {
+      // Apply global cache result.
+      ApplyCacheEvalResult(prim_py_, eval_result);
+    } else {
+      // Cache miss, run infer. We should copy attributes before
+      // running infer, since they may be changed during infer.
+      auto input_attrs = prim_py_->attrs();
+      auto py_args = PreparePyInputs(prim_py_, args);
+      prim_py_->BeginRecordAddAttr();
+      py::dict output = prim_py_->RunInfer(py_args);
+      prim_py_->EndRecordAddAttr();
+      const auto &added_attrs = prim_py_->evaluate_added_attrs();
+      MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
+      auto res_spec = PyInferRes2Abstract(prim_py_, output);
+      MS_LOG(DEBUG) << "Python InferTensor result spec: " << res_spec->ToString() << ".";
+      eval_result = std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
+      // Save result to global primitive eval cache.
+      if (enable_global_cache) {
+        eval_cache_->Put(prim_py_, std::move(input_attrs), args, eval_result);
+      }
+    }
+    // Save result to evaluator cache.
+    evaluator_cache_mgr_->SetValue(args, eval_result);
   }
-
-  auto py_args = PreparePyInputs(prim_py_, args);
-  prim_py_->BeginRecordAddAttr();
-  py::dict output = prim_py_->RunInfer(py_args);
-  prim_py_->EndRecordAddAttr();
-  auto added_attrs = prim_py_->evaluate_added_attrs();
-  MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
-  auto res_spec = PyInferRes2Abstract(prim_py_, output);
-  MS_LOG(DEBUG) << "Python InferTensor result spec: " << res_spec->ToString() << ".";
-  auto infer_result = std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
-  evaluator_cache_mgr_->SetValue(args, infer_result);
-  return infer_result;
+  // To check tuple/list operations with a white list of Python primitive.
+  if (prims_use_sequence_elements.find(prim_py_->name()) != prims_use_sequence_elements.end()) {
+    // Set all used flags of tuple as true.
+    for (auto &arg : args) {
+      SetSequenceElementsUseFlags(arg, true);
+    }
+  }
+  return eval_result;
 }
 
 EvalResultPtr UniformPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args) {
@@ -1104,7 +1182,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
     return GetEvaluatedValueForNameSpaceString(engine, args_spec_list, out_conf);
   }
 }
-}  // end anonymous namespace
+}  // namespace
 
 namespace {
 class EmbedEvaluator : public SymbolicPrimEvaluator {
@@ -1259,6 +1337,20 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+bool IsContainUndetermined(const AbstractBasePtr &arg) {
+  if (arg->isa<AbstractSequence>()) {
+    auto seq_arg = arg->cast<AbstractSequencePtr>();
+    return std::any_of(seq_arg->elements().begin(), seq_arg->elements().end(), IsContainUndetermined);
+  }
+
+  if (arg->isa<AbstractKeywordArg>()) {
+    auto kw_arg = arg->cast<AbstractKeywordArgPtr>();
+    return IsContainUndetermined(kw_arg->get_arg());
+  }
+
+  return arg->isa<AbstractUndetermined>() && arg->IsBroaden();
+}
+
 class CreateInstanceEvaluator : public TransitionPrimEvaluator {
  public:
   CreateInstanceEvaluator() : TransitionPrimEvaluator("CreateInstanceEvaluator") {}
@@ -1325,22 +1417,25 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
   }
 
   py::tuple GetParameters(const AbstractBasePtrList &args_spec_list) const {
+    if (args_spec_list.empty()) {
+      MS_LOG(EXCEPTION) << "Unexpected arguments num, the min arguments num must be 1, but got 0.";
+    }
     // Exclude class type by minus 1;
     std::size_t params_size = args_spec_list.size() - 1;
     auto params = py::tuple(params_size);
-    if (params_size > params.size()) {
-      MS_LOG(EXCEPTION) << "Unexpected params_size: " << params_size << ", params.size():" << params.size();
-    }
-    if (params_size > 0) {
-      for (size_t i = 0; i < params_size; i++) {
-        // Only support the Scalar parameters type. Bypass class type by offset with 1.
-        auto arg = args_spec_list[i + 1];
-        MS_EXCEPTION_IF_NULL(arg);
-        // Because the Tensor's AbstractTensor can't get value from GetValueTrack.
-        ValuePtr param_value = arg->BuildValue();
-        py::object param = ValueToPyData(param_value);
-        params[i] = param;
+    for (size_t i = 0; i < params_size; i++) {
+      // Only support the Scalar parameters type. Bypass class type by offset with 1.
+      auto arg = args_spec_list[i + 1];
+      MS_EXCEPTION_IF_NULL(arg);
+      if (IsContainUndetermined(arg)) {
+        MS_EXCEPTION(TypeError) << "The " << i << "th input of method __init__ for "
+                                << args_spec_list[0]->BuildValue()->ToString()
+                                << " should be a scalar but got:" << arg->ToString();
       }
+      // Because the Tensor's AbstractTensor can't get value from GetValueTrack.
+      ValuePtr param_value = arg->BuildValue();
+      py::object param = ValueToPyData(param_value);
+      params[i] = param;
     }
     return params;
   }
@@ -1450,6 +1545,68 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
                          return (!item.second->isa<abstract::AbstractFunction>());
                        });
     return std::make_shared<AbstractDictionary>(kv);
+  }
+};
+
+class MakeTupleEvaluator : public TransitionPrimEvaluator {
+ public:
+  MakeTupleEvaluator() : TransitionPrimEvaluator("MakeTupleEvaluator") {}
+  ~MakeTupleEvaluator() override = default;
+  MS_DECLARE_PARENT(MakeTupleEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ELIMINATE_SEQUENCE_UNUSED_ELEMENT");
+    static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
+    if (!args_spec_list.empty()) {
+      if (enable_eliminate_unused_element) {
+        for (auto &arg : args_spec_list) {
+          SetSequenceElementsUseFlags(arg, true);
+        }
+      }
+    } else {
+      MS_LOG(INFO) << "For MakeTuple, the inputs should not be empty. node: " << out_conf->node()->DebugString();
+    }
+
+    if (enable_eliminate_unused_element) {
+      SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
+    }
+    AnfNodeWeakPtrList sequence_nodes =
+      (enable_eliminate_unused_element ? AnfNodeWeakPtrList({AnfNodeWeakPtr(out_conf->node())}) : AnfNodeWeakPtrList());
+    auto abs = std::make_shared<AbstractTuple>(args_spec_list, sequence_nodes);
+    auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
+    evaluator_cache_mgr_->SetValue(args_spec_list, res);
+    return res;
+  }
+};
+
+class MakeListEvaluator : public TransitionPrimEvaluator {
+ public:
+  MakeListEvaluator() : TransitionPrimEvaluator("MakeListEvaluator") {}
+  ~MakeListEvaluator() override = default;
+  MS_DECLARE_PARENT(MakeListEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ELIMINATE_SEQUENCE_UNUSED_ELEMENT");
+    static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
+    if (!args_spec_list.empty()) {
+      if (enable_eliminate_unused_element) {
+        for (auto &arg : args_spec_list) {
+          SetSequenceElementsUseFlags(arg, true);
+        }
+      }
+    } else {
+      MS_LOG(INFO) << "For MakeList, the inputs should not be empty. node: " << out_conf->node()->DebugString();
+    }
+
+    if (enable_eliminate_unused_element) {
+      SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
+    }
+    AnfNodeWeakPtrList sequence_nodes =
+      (enable_eliminate_unused_element ? AnfNodeWeakPtrList({AnfNodeWeakPtr(out_conf->node())}) : AnfNodeWeakPtrList());
+    auto abs = std::make_shared<AbstractList>(args_spec_list, sequence_nodes);
+    auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
+    evaluator_cache_mgr_->SetValue(args_spec_list, res);
+    return res;
   }
 };
 
@@ -1598,6 +1755,8 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimCreateInstance] = std::make_shared<CreateInstanceEvaluator>();
   constructor[prim::kPrimPartial] = std::make_shared<PartialEvaluator>();
   constructor[prim::kPrimPyInterpret] = std::make_shared<PyInterpretEvaluator>();
+  constructor[prim::kPrimMakeTuple] = std::make_shared<MakeTupleEvaluator>();
+  constructor[prim::kPrimMakeList] = std::make_shared<MakeListEvaluator>();
 }
 }  // namespace
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -441,9 +441,23 @@ void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     (void)E2eDump::DumpParametersData(kernel_graph.get(), rank_id, debugger_.get());
+    // Dump constant data for GPU mindRT.
     E2eDump::DumpConstantData(kernel_graph.get(), rank_id, debugger_.get());
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
+  }
+}
+
+void Debugger::DumpConstantDataAscend(const KernelGraphPtr &graph) {
+  if (device_target_ != kAscendDevice) {
+    return;
+  }
+  auto &json_parser = DumpJsonParser::GetInstance();
+  if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
+    // Dump constant data for ascend mindRT, for old runtime constant data is dumped in session_basic.
+    uint32_t rank_id = GetRankID();
+    std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
+    DumpConstantInfo(graph, cst_file_dir);
   }
 }
 
@@ -462,7 +476,10 @@ void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
 }
 
 void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
-  // This function will be called for new GPU runtime using MindRTBackend
+  // This function is used for new GPU runtime using MindRTBackend, on Ascend platform, graphs are saved in other way.
+  if (device_target_ == kAscendDevice) {
+    return;
+  }
   auto &json_parser = DumpJsonParser::GetInstance();
   if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
     uint32_t rank_id = GetRankID();
@@ -495,6 +512,7 @@ void Debugger::PostExecuteGraphDebugger() {
     // Dump Parameters and consts
     for (auto graph : graph_ptr_step_vec_) {
       debugger_->Dump(graph);
+      DumpConstantDataAscend(graph);
       if (!debugger_->debugger_enabled()) {
         debugger_->ClearCurrentData();
       }
@@ -621,7 +639,7 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
       }
       if (debugger_enabled_) {
         LoadParametersAndConst();
-        // get graph proto and send to Mindinsight
+        // get graph proto and send to MindInsight
         auto graph_proto = graph_proto_list_.front();
         SendGraphAndSuspend(graph_proto);
         graph_proto_list_.clear();
@@ -700,7 +718,7 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
   if (!CheckSendMetadata()) {
     return;
   }
-  // send graph to Mindinsight server
+  // send graph to MindInsight server
   MS_EXCEPTION_IF_NULL(grpc_client_);
   EventReply reply = grpc_client_->SendGraph(graph_proto);
   if (reply.status() != reply.OK) {
@@ -874,11 +892,11 @@ void Debugger::CommandLoop() {
         ProcessKViewCMD(reply);
         break;
       case DebuggerCommand::kVersionMatchedCMD:
-        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from Mindinsight.";
+        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from MindInsight.";
         Exit();
         break;
       default:
-        MS_LOG(ERROR) << "Received unknown CMD from Mindinsight";
+        MS_LOG(ERROR) << "Received unknown CMD from MindInsight";
         Exit();
         break;
     }
@@ -1193,7 +1211,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   } else {
     tensor_list = debug_services_->GetNodeTensor(kernel);
   }
-  std::vector<std::string> file_list;
+  DebugServices::AsyncFilePool file_list;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
                                     file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);

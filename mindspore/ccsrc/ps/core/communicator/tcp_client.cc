@@ -159,28 +159,44 @@ void TcpClient::Stop() {
 
 void TcpClient::SetTcpNoDelay(const evutil_socket_t &fd) {
   const int one = 1;
-  int ret = setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(int));
+  int ret = setsockopt(fd, static_cast<int>(IPPROTO_TCP), static_cast<int>(TCP_NODELAY), &one, sizeof(int));
   if (ret < 0) {
     MS_LOG(EXCEPTION) << "Set socket no delay failed!";
   }
 }
 
-void TcpClient::TimeoutCallback(evutil_socket_t, std::int16_t, void *arg) {
+void TcpClient::TimeoutCallback(evutil_socket_t, std::int16_t, void *const arg) {
+  try {
+    TimeoutCallbackInner(arg);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpClient::TimeoutCallbackInner(void *const arg) {
   MS_EXCEPTION_IF_NULL(arg);
   auto tcp_client = reinterpret_cast<TcpClient *>(arg);
   tcp_client->Init();
 }
 
-void TcpClient::ReadCallback(struct bufferevent *bev, void *ctx) {
+void TcpClient::ReadCallback(struct bufferevent *bev, void *const ctx) {
+  try {
+    ReadCallbackInner(bev, ctx);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpClient::ReadCallbackInner(struct bufferevent *bev, void *const ctx) {
   MS_EXCEPTION_IF_NULL(bev);
   MS_EXCEPTION_IF_NULL(ctx);
   auto tcp_client = reinterpret_cast<TcpClient *>(ctx);
 
   char read_buffer[kMessageChunkLength];
-  int read = 0;
+  size_t read = 0;
 
-  while ((read = bufferevent_read(bev, &read_buffer, SizeToInt(sizeof(read_buffer)))) > 0) {
-    tcp_client->OnReadHandler(read_buffer, IntToSize(read));
+  while ((read = bufferevent_read(bev, &read_buffer, sizeof(read_buffer))) > 0) {
+    tcp_client->OnReadHandler(read_buffer, read);
   }
 }
 
@@ -218,7 +234,15 @@ bool TcpClient::EstablishSSL() {
   return true;
 }
 
-void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void *ptr) {
+void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void *const ptr) {
+  try {
+    EventCallbackInner(bev, events, ptr);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpClient::EventCallbackInner(struct bufferevent *bev, std::int16_t events, void *const ptr) {
   MS_EXCEPTION_IF_NULL(bev);
   MS_EXCEPTION_IF_NULL(ptr);
   auto tcp_client = reinterpret_cast<TcpClient *>(ptr);

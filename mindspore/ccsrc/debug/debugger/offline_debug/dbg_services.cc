@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -186,16 +186,13 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
   std::vector<unsigned int> rank_id;
   std::vector<unsigned int> root_graph_id;
   std::vector<std::shared_ptr<TensorData>> tensor_list;
-  std::vector<std::string> file_paths;
+  DebugServices::AsyncFilePool file_paths;
 
   const bool init_dbg_suspend = (iteration == UINT_MAX);
-
   tensor_list = debug_services_->ReadNeededDumpedTensors(iteration, &file_paths, error_on_no_value);
-
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
                                     file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
                                     error_on_no_value);
-
   std::vector<watchpoint_hit_t> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     std::vector<DebugServices::parameter_t> &parameter = parameters[i];
@@ -262,7 +259,7 @@ std::vector<std::shared_ptr<TensorData>> DbgServices::ReadTensorsUtil(std::vecto
   (void)std::transform(info.begin(), info.end(), std::back_inserter(is_output), GetTensorIsOutput);
 
   MS_LOG(INFO) << "cpp before";
-  std::vector<std::string> file_paths;
+  DebugServices::AsyncFilePool file_paths;
   auto t1 = std::chrono::high_resolution_clock::now();
   // Convert the dumped data to npy format if it's async mode.
   if (!debug_services_->GetSyncMode()) {

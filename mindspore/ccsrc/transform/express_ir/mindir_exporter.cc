@@ -51,7 +51,8 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeFloat32, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat64, mind_ir::TensorProto_DataType_DOUBLE},
   {kObjectTypeString, mind_ir::TensorProto_DataType_STRING},
-};
+  {kNumberTypeComplex64, mind_ir::TensorProto_DataType_COMPLEX64},
+  {kNumberTypeComplex128, mind_ir::TensorProto_DataType_COMPLEX128}};
 
 static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_bits_int_map = {
   {8, mind_ir::TensorProto_DataType_INT8},
@@ -602,8 +603,8 @@ bool IrExportBuilder::SetShapeToNodeProto(const AbstractBasePtr &abs, mind_ir::A
   } else if (type->isa<String>() || type->isa<UMonadType>() || type->isa<IOMonadType>()) {
     *seq_string += type->type_name() + ",";
   } else if (type->isa<CSRTensorType>()) {
-    auto cst_tensor_abs = abs->cast<abstract::AbstractCSRTensorPtr>();
-    if (!SetShapeToNodeProto(cst_tensor_abs->element(), attr_proto, seq_string)) {
+    auto csr_tensor_abs = abs->cast<abstract::AbstractCSRTensorPtr>();
+    if (!SetShapeToNodeProto(csr_tensor_abs->element(), attr_proto, seq_string)) {
       return false;
     }
   } else {
@@ -726,7 +727,7 @@ std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::Gra
     return fg->ToString();
   }
   if (node->isa<ValueNode>()) {
-    nodeName_.insert(node_name);
+    (void)nodeName_.insert(node_name);
     // When node input is a ValueNode, need to create a Constant Node
     mind_ir::NodeProto *node_proto = graph_proto->add_node();
     node_proto->set_name(node_name);

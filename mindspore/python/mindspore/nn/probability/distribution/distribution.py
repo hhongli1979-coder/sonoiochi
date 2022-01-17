@@ -78,7 +78,7 @@ class Distribution(Cell):
         # if not a transformed distribution, set the following attribute
         if 'distribution' not in self.parameters.keys():
             self.parameter_type = set_param_type(
-                self.parameters['param_dict'], dtype)
+                self.parameters.get('param_dict', {}), dtype)
             self._batch_shape = self._calc_batch_shape()
             self._is_scalar_batch = self._check_is_scalar_batch()
             self._broadcast_shape = self._batch_shape
@@ -397,7 +397,7 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
         """
         return self._call_log_prob(value, *args, **kwargs)
@@ -421,7 +421,7 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
         """
         return self._call_prob(value, *args, **kwargs)
@@ -437,7 +437,7 @@ class Distribution(Cell):
 
     def cdf(self, value, *args, **kwargs):
         """
-        Evaluate the cdf at given value.
+        Evaluate the cumulative distribution function(cdf) at given value.
 
         Args:
             value (Tensor): value to be evaluated.
@@ -445,8 +445,11 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
+
+        Output:
+            Tensor, the cdf of the distribution.
         """
         return self._call_cdf(value, *args, **kwargs)
 
@@ -479,7 +482,7 @@ class Distribution(Cell):
 
     def log_cdf(self, value, *args, **kwargs):
         """
-        Evaluate the log cdf at given value.
+        Evaluate the log the cumulative distribution function(cdf) at given value.
 
         Args:
             value (Tensor): value to be evaluated.
@@ -487,8 +490,11 @@ class Distribution(Cell):
             **kwargs (dict: the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
+
+        Output:
+            Tensor, the log cdf of the distribution.
         """
         return self._call_log_cdf(value, *args, **kwargs)
 
@@ -511,8 +517,11 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
+
+        Output:
+            Tensor, the survival function of the distribution.
         """
         return self._call_survival(value, *args, **kwargs)
 
@@ -544,8 +553,11 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            A distribution can be optionally passed to the function by passing its dist_spec_args through
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
+
+        Output:
+            Tensor, the log survival function of the distribution.
         """
         return self._call_log_survival(value, *args, **kwargs)
 
@@ -571,8 +583,11 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            dist_spec_args of distribution b must be passed to the function through `args` or `kwargs`.
-            Passing in dist_spec_args of distribution a is optional.
+            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
+            Passing in `dist_spec_args` of distribution a is optional.
+
+        Output:
+            Tensor, the kl loss function of the distribution.
         """
         return self._kl_loss(dist, *args, **kwargs)
 
@@ -589,7 +604,10 @@ class Distribution(Cell):
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the mean of the distribution.
         """
         return self._mean(*args, **kwargs)
 
@@ -606,7 +624,10 @@ class Distribution(Cell):
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the mode of the distribution.
         """
         return self._mode(*args, **kwargs)
 
@@ -616,11 +637,14 @@ class Distribution(Cell):
 
         Args:
             *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict: the dictionary of keyword arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the standard deviation of the distribution.
         """
         return self._call_sd(*args, **kwargs)
 
@@ -634,7 +658,10 @@ class Distribution(Cell):
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the variance of the distribution.
         """
         return self._call_var(*args, **kwargs)
 
@@ -669,7 +696,10 @@ class Distribution(Cell):
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the entropy of the distribution.
         """
         return self._entropy(*args, **kwargs)
 
@@ -683,8 +713,11 @@ class Distribution(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Note:
-            dist_spec_args of distribution b must be passed to the function through `args` or `kwargs`.
-            Passing in dist_spec_args of distribution a is optional.
+            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
+            Passing in `dist_spec_args` of distribution a is optional.
+
+        Output:
+            Tensor, the cross_entropy of two distributions.
         """
         return self._call_cross_entropy(dist, *args, **kwargs)
 
@@ -711,7 +744,10 @@ class Distribution(Cell):
 
         Note:
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            *args* or *kwargs*.
+            `args` or `kwargs`.
+
+        Output:
+            Tensor, the sample generated from the distribution.
         """
         return self._sample(*args, **kwargs)
 

@@ -1,7 +1,7 @@
 ﻿mindspore.Model
 ================
 
-.. py:class:: mindspore.Model(network, loss_fn=None, optimizer=None, metrics=None, eval_network=None, eval_indexes=None, amp_level="O0", acc_level="O0", **kwargs)
+.. py:class:: mindspore.Model(network, loss_fn=None, optimizer=None, metrics=None, eval_network=None, eval_indexes=None, amp_level="O0", boost_level="O0", **kwargs)
 
     模型训练或推理的高阶接口。 `Model` 会根据用户传入的参数封装可训练或推理的实例。
 
@@ -15,14 +15,22 @@
     - **eval_indexes** (list) - 在定义 `eval_network` 的情况下使用。如果 `eval_indexes` 为默认值None，`Model` 会将 `eval_network` 的所有输出传给 `metrics` 。如果配置 `eval_indexes` ，必须包含三个元素，分别为损失值、预测值和标签在 `eval_network` 输出中的位置，此时，损失值将传给损失评价函数，预测值和标签将传给其他评价函数。推荐使用评价函数的 `mindspore.nn.Metric.set_indexes` 代替 `eval_indexes` 。默认值：None。
     - **amp_level** (str) - `mindspore.build_train_network` 的可选参数 `level`，`level` 为混合精度等级，该参数支持["O0", "O2", "O3", "auto"]。默认值："O0"。
 
-      - O0: 无变化。
-      - O2: 将网络精度转为float16，batchnorm保持float32精度，使用动态调整梯度放大系数（loss scale）的策略。
-      - O3: 将网络精度（包括batchnorm）转为float16，不使用梯度调整策略。
-      - auto: 为不同处理器设置专家推荐的混合精度等级，如在GPU上设为O2，在Ascend上设为O3。该设置方式可能在部分场景下不适用，建议用户根据具体的网络模型自定义设置 `amp_level` 。
+      - "O0": 不变化。
+      - "O2": 将网络精度转为float16，BatchNorm保持float32精度，使用动态调整损失缩放系数（loss scale）的策略。
+      - "O3": 将网络精度（包括BatchNorm）转为float16，不使用损失缩放策略。
+      - auto: 为不同处理器设置专家推荐的混合精度等级，如在GPU上设为"O2"，在Ascend上设为"O3"。该设置方式可能在部分场景下不适用，建议用户根据具体的网络模型自定义设置 `amp_level` 。
 
-      在GPU上建议使用O2，在Ascend上建议使用O3。
-      通过`kwargs`设置`keep_batchnorm_fp32`，可修改batchnorm策略，`keep_batchnorm_fp32`必须为bool类型；通过`kwargs`设置`loss_scale_manager`可修改梯度放大策略，`loss_scale_manager`必须为:class:`mindspore.LossScaleManager`的子类，
+      在GPU上建议使用"O2"，在Ascend上建议使用"O3"。
+      通过`kwargs`设置`keep_batchnorm_fp32`，可修改BatchNorm的精度策略，`keep_batchnorm_fp32`必须为bool类型；通过`kwargs`设置`loss_scale_manager`可修改损失缩放策略，`loss_scale_manager`必须为:class:`mindspore.LossScaleManager`的子类，
       关于 `amp_level` 详见 `mindpore.build_train_network`。
+
+    - **boost_level** (str) – `mindspore.boost` 的可选参数, 为boost模式训练等级。支持[“O0”, “O1”, “O2”]. 默认值: “O0”.
+
+      - "O0": 不变化。
+      - "O1": 启用boost模式, 性能将提升约20%, 准确率保持不变。
+      - "O2": 启用boost模式, 性能将提升约30%, 准确率下降小于3%。
+
+      如果你想设置boost模式, 可以将 `boost_config_dict` 设置为 `boost.py`。
 
     **样例:**
 
@@ -57,7 +65,7 @@
     >>> dataset = create_custom_dataset()
     >>> model.train(2, dataset)
 
-    .. py:method:: build(train_dataset=None, valid_dataset=None, sink_size=-1)
+    .. py:method:: build(train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None)
 
         数据下沉模式下构建计算图和数据图。
 
@@ -71,6 +79,9 @@
         - **valid_dataset** (Dataset) - 一个验证集迭代器。如果定义了 `valid_dataset` ，将会构建验证计算图，此时 `Model` 中的 `metrics` 不能为None。默认值：None。
         - **sink_size** (int) - 控制每次数据下沉的数据量。默认值：-1。
         - **epoch** (int) - 控制训练轮次。默认值：1。
+        - **jit_config** (Union[str, str]) – 控制jit设置。默认情况下，如果设置为None，计算图会按默认方式编译。用户可以使用字典自定义编译配置。 例如，可以设置 {'jit_level':'o0'} 来控制 jit 级别。支持控制的数据如下所示。 默认值：None。
+
+          - jit_level (string): 控制计算图编译优化级别。可选项: o0/o1。默认值: o1。如果设置为o0，则计算图编译将会传入类似于图阶段的组合。
 
         **样例：**
 
@@ -94,7 +105,8 @@
         使用PyNative模式或CPU处理器时，模型评估流程将以非下沉模式执行。
 
         .. note::
-            如果 `dataset_sink_mode` 配置为True，数据将被送到处理器中。如果处理器是Ascend，数据特征将被逐一传输，每次数据传输的上限是256M。如果 `dataset_sink_mode` 配置为True，数据集仅能在当前模型中使用。该接口会构建并执行计算图，如果使用前先执行了 `Model.build` ，那么它会直接执行计算图而不构建。
+            如果 `dataset_sink_mode` 配置为True，数据将被发送到处理器中。此时数据集与模型绑定，数据集仅能在当前模型中使用。如果处理器是Ascend，数据特征将被逐一传输，每次数据传输的上限是256M。
+            该接口会构建并执行计算图，如果使用前先执行了 `Model.build` ，那么它会直接执行计算图而不构建。
 
         **参数：**
 
@@ -104,7 +116,7 @@
 
         **返回：**
 
-        Dict，键是用户定义的评价指标名称，值是以推理模式运行的评估结果。
+        Dict，key是用户定义的评价指标名称，value是以推理模式运行的评估结果。
 
         **样例：**
 
@@ -134,7 +146,7 @@
 
         **参数：**
 
-        - **predict_data** (Tensor) – 单个或多个张量的预测数据。
+        - **predict_data** (Tensor) – 预测样本，数据可以是单个张量、张量列表或张量元组。
 
         **返回：**
 
@@ -206,7 +218,7 @@
 
         **参数：**
 
-        - **predict_data** (Tensor) – 预测样本，数据可以是单个张量、张量列表或张量元组。
+        **predict_data** (Tensor) – 预测样本，数据可以是单个张量、张量列表或张量元组。
 
         **返回：**
 
@@ -243,7 +255,7 @@
 
         - **epoch** (int) – 训练执行轮次。通常每个epoch都会使用全量数据集进行训练。当 `dataset_sink_mode` 设置为True且 `sink_size` 大于零时，则每个epoch训练次数为 `sink_size` 而不是数据集的总步数。
         - **train_dataset** (Dataset) – 一个训练数据集迭代器。如果定义了 `loss_fn` ，则数据和标签会被分别传给 `network` 和 `loss_fn` ，此时数据集需要返回一个元组（data, label）。如果数据集中有多个数据或者标签，可以设置 `loss_fn` 为None，并在 `network` 中实现损失函数计算，此时数据集返回的所有数据组成的元组（data1, data2, data3, ...）会传给 `network` 。
-        - **callback** (Optional[list[Callback], Callback]) – 训练过程中需要执行的回调对象或者回调对象列表。默认值：None。
+        - **callbacks** (Optional[list[Callback], Callback]) – 训练过程中需要执行的回调对象或者回调对象列表。默认值：None。
         - **dataset_sink_mode** (bool) – 数据是否直接下沉至处理器进行处理。使用PYNATIVE_MODE模式或CPU处理器时，模型训练流程将以非下沉模式执行。默认值：True。
         - **sink_size** (int) – 控制每次数据下沉的数据量。`dataset_sink_mode` 为False时 `sink_size` 无效。如果sink_size=-1，则每一次epoch下沉完整数据集。如果sink_size>0，则每一次epoch下沉数据量为sink_size的数据集。默认值：-1。
 

@@ -38,6 +38,10 @@ public class ModelTest {
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, cfg);
         assertTrue(isSuccess);
+        isSuccess = liteModel.setLearningRate(1.0f);
+        assertTrue(isSuccess);
+        isSuccess = liteModel.setupVirtualBatch(2,1.0f,0.5f);
+        assertTrue(isSuccess);
         liteModel.free();
     }
 
@@ -50,6 +54,20 @@ public class ModelTest {
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, cfg);
         assertFalse(isSuccess);
+        liteModel.free();
+    }
+
+    @Test
+    public void testBuildByInferGraphSuccess() {
+        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        Graph g = new Graph();
+        assertTrue(g.load(modelFile));
+        MSContext context = new MSContext();
+        context.init();
+        context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
+        Model liteModel = new Model();
+        boolean isSuccess = liteModel.build(g, context, null);
+        assertTrue(isSuccess);
         liteModel.free();
     }
 
@@ -131,9 +149,8 @@ public class ModelTest {
         for (MSTensor output : outputs) {
             System.out.println("output-------" + output.tensorName());
         }
-        System.out.println("");
-        MSTensor output = liteModel.getOutputByTensorName("Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense" +
-                "/BiasAdd-op121");
+        String outputTensorName = "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/BiasAdd-op121";
+        MSTensor output = liteModel.getOutputByTensorName(outputTensorName);
         assertEquals(80, output.size());
         output = liteModel.getOutputByTensorName("Default/network-WithLossCell/_loss_fn-L1Loss/ReduceMean-op112");
         assertEquals(0, output.size());
@@ -141,6 +158,13 @@ public class ModelTest {
         for (MSTensor input : inputs) {
             System.out.println(input.tensorName());
         }
+        for (String name : liteModel.getOutputTensorNames()) {
+            System.out.println("output tensor name:" + name);
+        }
+        List<MSTensor> outputTensors = liteModel.getOutputsByNodeName("Default/network-WithLossCell/_backbone-LeNet5" +
+                "/fc3-Dense/MatMul-op118");
+        assertEquals(1, outputTensors.size());
+        assertEquals(outputTensorName, outputTensors.get(0).tensorName());
         liteModel.free();
     }
 
@@ -162,6 +186,26 @@ public class ModelTest {
         assertFalse(isSuccess);
         liteModel.free();
     }
+
+    @Test
+    public void testExport() {
+        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        MSContext context = new MSContext();
+        context.init(1, 0);
+        context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
+        Model liteModel = new Model();
+        boolean isSuccess = liteModel.build(modelFile, 0, context);
+        assertTrue(isSuccess);
+        isSuccess = liteModel.export(null, 0, true, null);
+        assertFalse(isSuccess);
+        String outputName= "Default/network-WithLossCell/_backbone-LeNet5/conv2-Conv2d/Conv2D-op98";
+        List<String> outputTensorNames = new ArrayList<>();
+        outputTensorNames.add(outputName);
+        isSuccess = liteModel.export("./test.ms", 0, false, outputTensorNames);
+        assertFalse(isSuccess);
+        liteModel.free();
+    }
+
 
     @Test
     public void testFeatureMap() {

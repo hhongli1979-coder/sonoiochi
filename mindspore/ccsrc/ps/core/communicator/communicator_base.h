@@ -70,7 +70,7 @@ class CommunicatorBase {
   using HttpMsgCallback = std::function<void(std::shared_ptr<HttpMessageHandler>)>;
   using OnNodeEventCallback = std::function<void(const ClusterEvent &)>;
   using TcpMsgCallback = std::function<void(std::shared_ptr<core::TcpConnection> conn,
-                                            std::shared_ptr<core::MessageMeta> meta, DataPtr data, size_t size)>;
+                                            std::shared_ptr<core::MessageMeta> meta, const void *data, size_t size)>;
   CommunicatorBase() : running_(false) {}
 
   virtual ~CommunicatorBase();
@@ -85,7 +85,7 @@ class CommunicatorBase {
 
   bool SendResponse(const void *rsp_data, size_t rsp_len, const std::shared_ptr<MessageHandler> &msg_handler);
 
-  bool running();
+  bool running() const;
 
  protected:
   std::unordered_map<std::string, MessageCallback> msg_callbacks_;

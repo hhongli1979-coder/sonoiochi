@@ -19,7 +19,7 @@
 #include <string>
 #include <algorithm>
 #include "utils/ms_utils.h"
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -134,25 +134,99 @@ dnnl::memory::desc MKLCPUKernel::GetDefaultMemDesc(const std::vector<size_t> &sh
     (void)dims.insert(dims.end(), shape.begin(), shape.end());
   }
   dnnl::memory::format_tag mem_tag = GetDefaultFormatTag(dims);
-  dnnl::memory::desc mem_desc(dims, dnnl::memory::data_type::f32, mem_tag);
+  auto mem_desc = CreateDesc<dnnl::memory::desc>(dims, dnnl::memory::data_type::f32, mem_tag);
   return mem_desc;
 }
 
 void MKLCPUKernel::AddArgument(int arg_key, const dnnl::memory::desc &mem_desc, bool alloc) {
-  arguments_[arg_key] = MKLKernelEngine::Get().CreateMemory(mem_desc, alloc);
+  if (alloc) {
+    arguments_[arg_key] = dnnl::memory(mem_desc, engine_);
+  } else {
+    arguments_[arg_key] = dnnl::memory(mem_desc, engine_, nullptr);
+  }
 }
 
 void MKLCPUKernel::SetArgumentHandle(int arg_key, void *ptr) {
   auto arg_iter = arguments_.find(arg_key);
   if (arg_iter != arguments_.end()) {
+    MS_LOG(DEBUG) << "begin to invoke dnnl::memory::set_data_handle";
     arg_iter->second.set_data_handle(ptr);
+    MS_LOG(DEBUG) << "end to invoke dnnl::memory::set_data_handle";
   }
 }
 
-void MKLCPUKernel::ExecutePrimitive() { MKLKernelEngine::Get().Execute(primitive_, arguments_); }
+void MKLCPUKernel::ExecutePrimitive() {
+  MS_EXCEPTION_IF_NULL(primitive_);
+#ifdef USE_MS_THREADPOOL_FOR_DNNL
+  // add auto search
+  const size_t MAX_POW = 6;
+  const size_t AVG_COUNT = 5;
+  const size_t DIFF = 2;
+  size_t current_pow = parallel_search_info_.search_count / AVG_COUNT;
+  int current_thread_nums = static_cast<int>(std::pow(2.0f, current_pow));
+  auto mkl_pool = dynamic_cast<mkl_threadpool *>(mkl_threadpool_.get());
+  if (current_pow < MAX_POW) {
+    if (parallel_search_info_.search_count % AVG_COUNT == 0) {
+      parallel_search_info_.tmp_sum_cost_time = 0;
+    }
+    double start_time = GetTime();
+    mkl_pool->set_num_threads(current_thread_nums);
+    MS_LOG(DEBUG) << "begin to invoke primitive::execute";
+    primitive_->execute(stream_, arguments_);
+    MS_LOG(DEBUG) << "end to invoke primitive::execute";
+    double cost_time = GetTime() - start_time;
+    parallel_search_info_.tmp_sum_cost_time += cost_time;
+    parallel_search_info_.search_count++;
+    if (parallel_search_info_.search_count % AVG_COUNT == 0) {
+      if (parallel_search_info_.min_cost_time > parallel_search_info_.tmp_sum_cost_time) {
+        parallel_search_info_.min_cost_time = parallel_search_info_.tmp_sum_cost_time;
+        parallel_search_info_.best_pow = current_pow;
+      } else if (current_pow - parallel_search_info_.best_pow >= DIFF) {
+        parallel_search_info_.search_count = AVG_COUNT * MAX_POW;
+      }
+    }
+  } else {
+    int best_thread_nums = static_cast<int>(std::pow(2.0f, parallel_search_info_.best_pow));
+    mkl_pool->set_num_threads(best_thread_nums);
+    MS_LOG(DEBUG) << "begin to invoke primitive::execute";
+    primitive_->execute(stream_, arguments_);
+    MS_LOG(DEBUG) << "end to invoke primitive::execute";
+  }
+#else
+  MS_LOG(DEBUG) << "begin to invoke primitive::execute";
+  primitive_->execute(stream_, arguments_);
+  MS_LOG(DEBUG) << "end to invoke primitive::execute";
+#endif
+  (void)stream_.wait();
+}
+
+void MKLCPUKernel::SetDataHandle(dnnl::memory mem, void *ptr) {
+  MS_LOG(DEBUG) << "begin to invoke dnnl::memory::set_data_handle";
+  mem.set_data_handle(ptr);
+  MS_LOG(DEBUG) << "end to invoke dnnl::memory::set_data_handle";
+}
+
+void *MKLCPUKernel::GetDataHandle(const dnnl::memory &mem) const {
+  MS_LOG(DEBUG) << "begin to invoke dnnl::memory::get_data_handle";
+  auto ptr = mem.get_data_handle();
+  MS_LOG(DEBUG) << "end to invoke dnnl::memory::get_data_handle";
+  return ptr;
+}
+
+size_t MKLCPUKernel::GetSize(const dnnl::memory::desc &desc) const {
+  MS_LOG(DEBUG) << "begin to invoke dnnl::memory::desc::get_size()";
+  auto size = desc.get_size();
+  MS_LOG(DEBUG) << "end to invoke dnnl::memory::desc::get_size()";
+  return size;
+}
 
 void MKLCPUKernel::Reorder(dnnl::memory *src_mem, dnnl::memory *dst_mem) {
-  MKLKernelEngine::Get().Reorder(src_mem, dst_mem);
+  MS_LOG(DEBUG) << "begin to invoke constructor of dnnl::reorder";
+  auto desc = dnnl::reorder(*src_mem, *dst_mem);
+  MS_LOG(DEBUG) << "end to invoke constructor of dnnl::reorder";
+  MS_LOG(DEBUG) << "begin to invoke primitive::execute";
+  desc.execute(stream_, *src_mem, *dst_mem);
+  MS_LOG(DEBUG) << "begin to invoke primitive::execute";
 }
 }  // namespace kernel
 }  // namespace mindspore

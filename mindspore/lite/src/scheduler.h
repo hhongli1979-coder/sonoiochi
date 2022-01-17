@@ -62,6 +62,7 @@ class Scheduler {
   void SetConfig(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
     config_info_ = config_info;
   }
+  std::vector<kernel::LiteKernel *> NonTailCallNodes();
 
  private:
   int SchedulePreProcess();
@@ -131,9 +132,7 @@ class Scheduler {
   Model::Node *NodeInputIsSwitchType(const Model::Node *node);
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
-  void SetSubgraphForPartialNode();
   int ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *kernels);
-  int RecordControlFlowLinkInfo();
 #endif
 
 #ifndef DELEGATE_CLIP

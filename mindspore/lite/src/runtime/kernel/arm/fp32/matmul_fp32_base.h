@@ -19,6 +19,9 @@
 
 #include <vector>
 #include "src/inner_kernel.h"
+#ifdef USING_SERVING
+#include "src/pack_weight_manager.h"
+#endif
 #include "nnacl/matmul_parameter.h"
 #include "include/errorcode.h"
 #include "src/common/common.h"
@@ -33,6 +36,8 @@ using GemmFun = void (*)(const float *a, const float *b, float *c, const float *
                          const int depth, const int cur_col, const int col_align, const int row);
 using GemvFun = void (*)(const float *a, const float *b, float *c, const float *bias, const int act_type,
                          const int depth, const int cur_col, const int col_align);
+using GemmIsNotPackFun = void (*)(const float *a, const float *b, float *c, const float *bias, int m, int k);
+
 class MatmulFp32BaseCPUKernel : public InnerKernel {
  public:
   MatmulFp32BaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
@@ -62,7 +67,7 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   void FreeBiasBuf();
   int InitBiasData();
   void InitParameter();
-  void init_global_variable();
+  int init_global_variable();
 
  private:
   void ResizeParameter();
@@ -76,6 +81,10 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   MatMulParameter *params_ = nullptr;
   float *a_pack_ptr_ = nullptr;
   float *b_pack_ptr_ = nullptr;
+#ifdef USING_SERVING
+  lite::PackStatus a_is_packed_ = lite::MALLOC;
+  lite::PackStatus b_is_packed_ = lite::MALLOC;
+#endif
   int a_batch_ = 1;
   int b_batch_ = 1;
   std::vector<int> a_offset_;
@@ -105,6 +114,7 @@ class MatmulFp32BaseCPUKernel : public InnerKernel {
   GemmFun gemmCalFun = nullptr;
   GemvFun gemvCalFun = nullptr;
 #endif
+  GemmIsNotPackFun gemmIsNotPackFun = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_

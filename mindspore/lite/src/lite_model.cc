@@ -241,6 +241,20 @@ int LiteModel::NodeVerify() const {
         return RET_ERROR;
       }
     }
+    if ((!IsTensorListNode(node->primitive_, schema_version_)) && (!IsPartialNode(node->primitive_, schema_version_))) {
+      if (std::any_of(node->input_indices_.begin(), node->input_indices_.end(), [this](const uint32_t &idx) {
+            return TypeId(this->all_tensors_[idx]->dataType()) == kObjectTypeTensorType;
+          })) {
+        MS_LOG(ERROR) << "node input tensor type can't be object type, node name: " << node->name_;
+        return RET_ERROR;
+      }
+      if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(), [this](const uint32_t &idx) {
+            return TypeId(this->all_tensors_[idx]->dataType()) == kObjectTypeTensorType;
+          })) {
+        MS_LOG(ERROR) << "node output tensor type can't be object type, node name: " << node->name_;
+        return RET_ERROR;
+      }
+    }
   }
   return RET_OK;
 }
@@ -274,9 +288,12 @@ int LiteModel::SubGraphVerify() const {
       MS_LOG(ERROR) << "Index of graph->tensor_indices_ is beyond tensor_size.";
       return RET_ERROR;
     }
-    if (std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(),
-                    [&node_size](const uint32_t &idx) { return idx >= node_size; })) {
-      MS_LOG(ERROR) << "Index of graph->node_indices_ is beyond node_size.";
+    if (std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(), [&](const uint32_t &idx) {
+          bool repeated = std::count_if(graph->node_indices_.begin(), graph->node_indices_.end(),
+                                        [&idx](const uint32_t &index) { return index == idx; }) != 1;
+          return repeated || idx >= node_size;
+        })) {
+      MS_LOG(ERROR) << "The subgraph contains repeated nodes or the node index is beyond node_size.";
       return RET_ERROR;
     }
     auto ret = SubGraphInOutVerify(graph);

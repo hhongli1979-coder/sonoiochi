@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@
 #include "runtime/device/gpu/gpu_memory_manager.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/gpu/gpu_memory_copy_manager.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/gpu/gpu_profiling.h"
@@ -94,7 +94,7 @@ bool GPUKernelRuntime::Init() {
 #endif
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->MallocDeviceMemory();
+  mem_manager_->Initialize();
   if (CollectiveInitializer::instance().collective_inited()) {
     auto collective_handle = CollectiveInitializer::instance().collective_handle();
     if (collective_handle != nullptr) {
@@ -152,7 +152,8 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
       read_data = true;
     }
-  } else if (debugger->debugger_enabled()) {
+  }
+  if (debugger->debugger_enabled()) {
     read_data = debugger->ReadNodeDataRequired(kernel);
   }
   if (!read_data) {
@@ -294,7 +295,7 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
 
   GPUDeviceManager::GetInstance().ReleaseDevice();
   if (mem_manager_ != nullptr) {
-    mem_manager_->FreeDeviceMemory();
+    mem_manager_->Finalize();
   }
 }
 

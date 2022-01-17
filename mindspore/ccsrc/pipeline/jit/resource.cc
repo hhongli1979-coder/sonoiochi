@@ -184,6 +184,9 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"reshape", std::string("reshape")},             // P.reshape()
                                          {"ravel", std::string("ravel")},                 // P.reshape(,(-1,))
                                          {"swapaxes", std::string("swapaxes")},           // P.transpose()
+                                         {"narrow", std::string("narrow")},               // narrow()
+                                         {"masked_fill", std::string("masked_fill")},     // masked_fill()
+                                         {"expand_dims", std::string("expand_dims")},     // P.expand_dims()
                                          {"squeeze", std::string("squeeze")},             // P.squeeze()
                                          {"astype", std::string("astype")},               // P.cast()
                                          {"cumsum", std::string("cumsum")},               // P.cumsum()
@@ -328,6 +331,12 @@ void Resource::Clean() {
   // it should be cleaned before Python Interpreter destructed.
   MS_EXCEPTION_IF_NULL(engine_);
   engine_->ClearEvaluatorCache();
+  // Clean cache used for parse. As static variable is released after
+  // Python threads is released.
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
   is_cleaned_ = true;
 }
 

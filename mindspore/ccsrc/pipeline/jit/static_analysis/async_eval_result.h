@@ -30,6 +30,7 @@
 #include <set>
 #include <fstream>
 #include <chrono>
+#include <mutex>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
 
@@ -175,6 +176,8 @@ class NormalCache {
     }
     return nullptr;
   }
+
+  const_iterator find(const KeyType &key) const { return cache_.find(key); }
 
   void set(const KeyType &key, const ValueType &data) { cache_[key] = data; }
 
@@ -410,6 +413,7 @@ class AnalysisResultCacheMgr {
     return instance;
   }
   void Clear();
+  const AnalysisConfigResultCache &GetCache() { return cache_; }
   inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
   inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
   void InitSwitchValue(const AnfNodeConfigPtr &conf);
@@ -418,6 +422,7 @@ class AnalysisResultCacheMgr {
   const_iterator begin() { return cache_.begin(); }
   const_iterator end() { return cache_.end(); }
   void CheckSwitchValueJoinable(const AnfNodeConfigPtr &conf, const AbstractBasePtr &vale);
+  const PrimitiveEvalCachePtr &prim_eval_cache() const { return prim_eval_cache_; }
 
  private:
   using AnalysisConfigAsyncResultMap =
@@ -431,6 +436,7 @@ class AnalysisResultCacheMgr {
   AnalysisConfigResultCache cache_;
   AnalysisConfigAsyncResultCache switch_cache_;
   AnalysisConfigAsyncResultCache switch_cache_for_check_;
+  PrimitiveEvalCachePtr prim_eval_cache_ = std::make_shared<PrimitiveEvalCache>();
 };
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);

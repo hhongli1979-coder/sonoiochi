@@ -36,11 +36,12 @@ typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive,
 class TensorRTDelegate : public Delegate {
  public:
   explicit TensorRTDelegate(mindspore::Context *context, const std::string &cache_model_path, size_t vocab_size,
-                            size_t device_cache_size)
+                            size_t device_cache_size, const std::string &serialize_path)
       : context_(context),
         cache_model_path_(cache_model_path),
         vocab_size_(vocab_size),
-        device_cache_size_(device_cache_size) {}
+        device_cache_size_(device_cache_size),
+        serialize_path_(serialize_path) {}
 
   ~TensorRTDelegate() override;
 
@@ -54,25 +55,20 @@ class TensorRTDelegate : public Delegate {
   TensorRTOp *FindTensorRTOp(kernel::Kernel *kernel, const schema::Primitive *primitive);
 
   TensorRTSubGraph *CreateTensorRTGraph(const std::vector<TensorRTOp *> &ops, DelegateModel<schema::Primitive> *model,
-                                        KernelIter from, KernelIter end);
+                                        KernelIter from, KernelIter end, int index);
 
   std::unordered_map<schema::PrimitiveType, TensorRTGetOp> op_func_lists_;
-
-  mindspore::Context *context_;
-
+  mindspore::Context *context_{nullptr};
   std::shared_ptr<GPUDeviceInfo> device_info_{nullptr};
-
   TensorRTRuntime *runtime_{nullptr};
-
   bool support_hw_resize_{true};
-
   bool support_resize_{true};
   const std::string cache_model_path_;
-  size_t vocab_size_;
-  size_t device_cache_size_;
+  size_t vocab_size_{0};
+  size_t device_cache_size_{0};
   std::shared_ptr<cache::EmbeddingCacheManager> cache_mgr_{nullptr};
-
-  cudaStream_t stream_;
+  const std::string serialize_path_;
+  cudaStream_t stream_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_DELEGATE_

@@ -49,18 +49,19 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if (size->isa<abstract::AbstractTensor>()) {
     if (size_v->isa<tensor::Tensor>()) {
       size_value = CheckAndConvertUtils::CheckTensorIntValue("size", size_v, prim_name);
-    }
-    size_value.push_back(-1);
-    size_value.push_back(-1);
-    auto min_value = size->cast<abstract::AbstractTensorPtr>()->get_min_value();
-    auto max_value = size->cast<abstract::AbstractTensorPtr>()->get_max_value();
-    if (!min_value || !max_value) {
-      MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value is empty.";
-    }
-    min_size = GetValue<std::vector<int64_t>>(min_value);
-    max_size = GetValue<std::vector<int64_t>>(max_value);
-    if (min_size.size() != size_size || max_size.size() != size_size) {
-      MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value size is not 2.";
+    } else {
+      size_value.push_back(-1);
+      size_value.push_back(-1);
+      auto min_value = size->cast<abstract::AbstractTensorPtr>()->get_min_value();
+      auto max_value = size->cast<abstract::AbstractTensorPtr>()->get_max_value();
+      if (!min_value || !max_value) {
+        MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value is empty.";
+      }
+      min_size = GetValue<std::vector<int64_t>>(min_value);
+      max_size = GetValue<std::vector<int64_t>>(max_value);
+      if (min_size.size() != size_size || max_size.size() != size_size) {
+        MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value size is not 2.";
+      }
     }
   } else if (size->isa<abstract::AbstractTuple>()) {
     size_value = CheckAndConvertUtils::CheckIntOrTupleInt("size", size_v, prim_name);
@@ -121,7 +122,14 @@ AbstractBasePtr DynamicResizeNearestNeighborInfer(const abstract::AnalysisEngine
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args)),
                                            kEqual, input_num, prim_name);
-  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
+  auto res = abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
+  // Set all used flags of tuple as true.
+  for (size_t i = 0; i < input_args.size(); i++) {
+    if (input_args[i] != nullptr) {
+      SetSequenceElementsUseFlags(input_args[i], true);
+    }
+  }
+  return res;
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DynamicResizeNearestNeighbor, prim::kPrimDynamicResizeNearestNeighbor,
                              DynamicResizeNearestNeighborInfer, nullptr, true);

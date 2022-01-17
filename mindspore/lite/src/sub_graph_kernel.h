@@ -93,11 +93,13 @@ class SubGraphKernel : public LiteKernel {
 
   void InitOutTensorInitRefCount(const std::vector<LiteKernel *> *mask_kernels) override;
 
-  void InitInputTensorInitRefCount();
+  void InitInputOutputTensorInitRefCount();
 
   virtual int SetFp16Attr() { return mindspore::lite::RET_OK; }
 
   std::string ToString() const override;
+
+  void set_nodes(const std::vector<LiteKernel *> &node) { this->nodes_ = node; }
 
   std::vector<LiteKernel *> &nodes() { return this->nodes_; }
 

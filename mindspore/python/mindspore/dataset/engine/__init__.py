@@ -26,15 +26,85 @@ from ..callback import DSCallback, WaitedDSCallback
 from ..core import config
 from .cache_client import DatasetCache
 from .datasets import *
+from .datasets_vision import *
+from .datasets_text import *
+from .datasets_audio import *
+from .datasets_standard_format import *
+from .datasets_user_defined import *
 from .graphdata import GraphData, SamplingStrategy, OutputFormat
 from .iterators import *
 from .samplers import *
 from .serializer_deserializer import compare, deserialize, serialize, show
 
-__all__ = ["CelebADataset", "Cifar100Dataset", "Cifar10Dataset", "CLUEDataset", "CocoDataset", "CSVDataset",
-           "GeneratorDataset", "GraphData", "ImageFolderDataset", "ManifestDataset", "MindDataset", "MnistDataset",
-           "NumpySlicesDataset", "PaddedDataset", "TextFileDataset", "TFRecordDataset", "VOCDataset",
-           "DistributedSampler", "PKSampler", "RandomSampler", "SequentialSampler", "SubsetRandomSampler",
-           "WeightedRandomSampler", "SubsetSampler",
-           "DatasetCache", "DSCallback", "Schema", "WaitedDSCallback", "compare", "deserialize",
-           "serialize", "show", "zip"]
+__all__ = ["Caltech101Dataset",        # Vision
+           "Caltech256Dataset",        # Vision
+           "CelebADataset",            # Vision
+           "Cifar10Dataset",           # Vision
+           "Cifar100Dataset",          # Vision
+           "CityscapesDataset",        # Vision
+           "CocoDataset",              # Vision
+           "DIV2KDataset",             # Vision
+           "EMnistDataset",            # Vision
+           "FakeImageDataset",         # Vision
+           "FashionMnistDataset",      # Vision
+           "FlickrDataset",            # Vision
+           "Flowers102Dataset",        # Vision
+           "ImageFolderDataset",       # Vision
+           "KMnistDataset",            # Vision
+           "ManifestDataset",          # Vision
+           "MnistDataset",             # Vision
+           "PhotoTourDataset",         # Vision
+           "Places365Dataset",         # Vision
+           "QMnistDataset",            # Vision
+           "RandomDataset",            # Vision
+           "SBDataset",                # Vision
+           "SBUDataset",               # Vision
+           "SemeionDataset",           # Vision
+           "STL10Dataset",             # Vision
+           "SVHNDataset",              # Vision
+           "USPSDataset",              # Vision
+           "VOCDataset",               # Vision
+           "WIDERFaceDataset",         # Vision
+           "AGNewsDataset",            # Text
+           "AmazonReviewDataset",      # Text
+           "CLUEDataset",              # Text
+           "CoNLL2000Dataset",         # Text
+           "DBpediaDataset",           # Text
+           "EnWik9Dataset",            # Text
+           "IMDBDataset",              # Text
+           "IWSLT2016Dataset",         # Text
+           "IWSLT2017Dataset",         # Text
+           "PennTreebankDataset",      # Text
+           "SogouNewsDataset",         # Text
+           "TextFileDataset",          # Text
+           "UDPOSDataset",             # Text
+           "WikiTextDataset",          # Text
+           "YahooAnswersDataset",      # Text
+           "YelpReviewDataset",        # Text
+           "LJSpeechDataset",          # Audio
+           "SpeechCommandsDataset",    # Audio
+           "TedliumDataset",           # Audio
+           "YesNoDataset",             # Audio
+           "CSVDataset",               # Standard Format
+           "MindDataset",              # Standard Format
+           "TFRecordDataset",          # Standard Format
+           "GeneratorDataset",         # User Defined
+           "NumpySlicesDataset",       # User Defined
+           "PaddedDataset",            # User Defined
+           "GraphData",                # Graph Data
+           "DistributedSampler",       # Sampler
+           "RandomSampler",            # Sampler
+           "SequentialSampler",        # Sampler
+           "SubsetRandomSampler",      # Sampler
+           "SubsetSampler",            # Sampler
+           "PKSampler",                # Sampler
+           "WeightedRandomSampler",    # Sampler
+           "DatasetCache",
+           "DSCallback",
+           "WaitedDSCallback",
+           "Schema",
+           "compare",
+           "deserialize",
+           "serialize",
+           "show",
+           "zip"]

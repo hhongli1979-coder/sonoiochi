@@ -409,7 +409,7 @@ class TensorDataImpl : public TensorData {
     ss << ']';
   }
 
-  std::string ProcessPlaceholder(std::ostringstream &ss, int max_width) const {
+  std::string ProcessPlaceholder(const std::ostringstream &ss, int max_width) const {
     std::string str = ss.str();
     if constexpr (std::is_same<T, bool>::value || std::is_same<T, float16>::value || std::is_same<T, float>::value ||
                   std::is_same<T, double>::value) {
@@ -536,7 +536,7 @@ Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId sr
     : Tensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
 
 Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
@@ -546,7 +546,7 @@ Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type)
       id_(MakeId()) {}
 
 Tensor::Tensor(int64_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
       data_(MakeTensorData(data_type_, {}, input)),
       id_(MakeId()) {}
 

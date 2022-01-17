@@ -27,7 +27,12 @@
 #include <functional>
 #include "thread/threadlog.h"
 #include "thread/core_affinity.h"
-
+#ifndef _WIN32
+#if defined(__x86_64__) || defined(__amd64__) || defined(_M_IX86) || defined(_M_X64)
+#define PLATFORM_86
+#include <pmmintrin.h>
+#endif
+#endif
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
 constexpr int kMaxCount = 30000;
@@ -132,6 +137,7 @@ class ThreadPool {
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
   void SetKernelThreadNum(size_t kernel_thread_num) { kernel_thread_num_ = kernel_thread_num; }
   size_t GetKernelThreadNum() const { return kernel_thread_num_; }
+  void SetKernelThreadMaxSpinCount(int spin_count);
   void SetSpinCountMaxValue();
   void SetSpinCountMinValue();
   void SetMaxSpinCount(int spin_count);
