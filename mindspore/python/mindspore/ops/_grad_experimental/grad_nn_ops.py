@@ -84,3 +84,19 @@ def get_bprop_celu(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.MaxPoolV1)
+def get_bprop_max_pool_v1_grad(self):
+    """Grad definition for `MaxPoolV1` operation."""
+    maxpool_grad_v1 = G.MaxPoolGradV1(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.format)
+
+    def bprop(x, out, dout):
+        dx = maxpool_grad_v1(x, out, dout)
+        return (dx,)
+
+    return bprop
