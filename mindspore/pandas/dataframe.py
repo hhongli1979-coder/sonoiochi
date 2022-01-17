@@ -397,8 +397,7 @@ class DataFrame(LogicalOpMixin):
             )
         else:
             hashed = df
-        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep))
-        # remove Series name which was assigned automatically by .apply
+        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep)).squeeze(axis=1)
         duplicates.name = None
         return duplicates
 

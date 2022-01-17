@@ -352,6 +352,26 @@ def test_squeeze():
     TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_series_unique)
     TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_series_unique)
 
+
+def test_duplicated():
+
+    def test_duplicated_all(df):
+        df = df.duplicated()
+        return df
+
+    def test_duplicated_one_column_A(df):
+        df = df.duplicated(subset=['A'])
+        return df
+
+    def test_duplicated_two_column_BC(df):
+        df = df.duplicated(subset=['B', 'C'])
+        return df
+
+    TESTUTIL.compare(test_duplicated_all, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_duplicated_one_column_A, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_duplicated_two_column_BC, create_fn=TESTUTIL.create_df_duplicates)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -402,3 +422,4 @@ if __name__ == "__main__":
     if args.performance != True:
         test_groupby_getitem()
     test_squeeze()
+    test_duplicated()

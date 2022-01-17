@@ -60,6 +60,10 @@ class Series(LogicalOpMixin):
     def index(self):
         return self.backend_frame.index
 
+    @property
+    def values(self):
+        return self.to_numpy()
+
     def _get_axis_number(self, axis):
         return pandas.Series._get_axis_number(axis)
 
