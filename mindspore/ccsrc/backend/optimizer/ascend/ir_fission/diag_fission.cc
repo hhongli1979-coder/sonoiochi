@@ -16,6 +16,7 @@
 #include "backend/optimizer/ascend/ir_fission/diag_fission.h"
 #include <algorithm>
 #include <memory>
+#include <complex>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/optimizer/common/helper.h"
@@ -52,6 +53,9 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, assist_shape);
   AbstractBasePtr x_abstract;
   if (type == kNumberTypeInt32) {
+    SetAssistTensorData<int64_t>(tensor->data_c(), static_cast<int64_t>(1), dims);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, assist_shape);
+  } else if (type == kNumberTypeInt64){
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, assist_shape);
   } else if (type == kNumberTypeFloat16) {
@@ -60,9 +64,21 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   } else if (type == kNumberTypeFloat32) {
     SetAssistTensorData<float>(tensor->data_c(), static_cast<float>(1), dims);
     x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, assist_shape);
-  } else {
+  } else if (type == kNumberTypeFloat64){
+    SetAssistTensorData<double>(tensor->data_c(), static_cast<double>(1), dims);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
+  } 
+  // else if (type == kNumberTypeComplex64){
+  //   SetAssistTensorData<std::complex<float> >(tensor->data_c(), static_cast<std::complex<float> >(1), dims);
+  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+  // }
+  // } else if (type == kNumberTypeComplex128){
+  //   SetAssistTensorData<std::complex<double> >(tensor->data_c(), static_cast<std::complex<double> >(1), dims);
+  //   x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+  // }
+  else {
     MS_EXCEPTION(TypeError) << "The type of node [" << node->DebugString()
-                            << "] should be int32, float16 or float32, but got" << node->Type()->ToString();
+                            << "] should be int32, int64, float16, float32 float64, but got" << node->Type()->ToString();
   }
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
