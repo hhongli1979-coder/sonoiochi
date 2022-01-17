@@ -39,7 +39,7 @@
 namespace mindspore {
 namespace common {
 // TODO(lzlang): delete
-constexpr auto kEnableAscendKernelByKernel = false;
+constexpr auto kEnableAscendKernelByKernel = true;
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 const char *SafeCStr(const std::string &&str);
 
