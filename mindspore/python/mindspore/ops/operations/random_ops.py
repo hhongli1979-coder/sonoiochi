@@ -540,7 +540,7 @@ class Multinomial(PrimitiveWithInfer):
         TypeError: If dtype of `num_samples` is not int32.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU `` ``CPU ``
 
     Examples:
         >>> x = Tensor([0., 9., 4., 0.], mstype.float32)
@@ -551,32 +551,33 @@ class Multinomial(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, seed=0, seed2=0):
+    def __init__(self, seed=0, seed2=0, dtype='int64'):
         """Initialize Multinomial."""
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        # self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("dtype", dtype)
 
-    def __infer__(self, inputs, num_samples):
-        input_shape = inputs["shape"]
-        if len(input_shape) != 1 and len(input_shape) != 2:
-            raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
-                             f"but got {len(input_shape)}.")
-        Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
-        num_samples_value = num_samples["value"]
-        if num_samples_value is None:
-            raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
-        Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
-        Validator.check_positive_int(num_samples_value, "num_samples")
-        y_shape = (num_samples_value,)
-        if len(input_shape) == 2:
-            y_shape = (input_shape[0], num_samples_value)
-        out = {
-            "shape": y_shape,
-            "dtype": mstype.int32,
-            "value": None}
-        return out
+    # def __infer__(self, inputs, num_samples):
+    #     input_shape = inputs["shape"]
+    #     if len(input_shape) != 1 and len(input_shape) != 2:
+    #         raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
+    #                          f"but got {len(input_shape)}.")
+    #     Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
+    #     num_samples_value = num_samples["value"]
+    #     if num_samples_value is None:
+    #         raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
+    #     Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
+    #     Validator.check_positive_int(num_samples_value, "num_samples")
+    #     y_shape = (num_samples_value,)
+    #     if len(input_shape) == 2:
+    #         y_shape = (input_shape[0], num_samples_value)
+    #     out = {
+    #         "shape": y_shape,
+    #         "dtype": mstype.int32,
+    #         "value": None}
+    #     return out
 
 
 class UniformCandidateSampler(PrimitiveWithInfer):

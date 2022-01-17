@@ -846,6 +846,7 @@ inline const PrimitivePtr kPrimDynamicBroadcastGradientArgs =
 
 // Random
 inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Primitive>("StandardNormal");
+inline const PrimitivePtr kPrimMultinomial = std::make_shared<Primitive>("Multinomial");
 
 // RL Ops
 inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");
