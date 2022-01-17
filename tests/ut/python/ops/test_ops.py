@@ -1118,6 +1118,10 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
                         Tensor(np.array([1, 1, 1]), mstype.int16)],
         'skip': ['backward']}),
+    ('Cholesky', {
+        'block': P.Cholesky(),
+        'desc_inputs': [Tensor(np.array([[1, 1], [1, 2]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Neg', {
         'block': P.Neg(),
         'desc_inputs': [[1, 3, 4, 4]],

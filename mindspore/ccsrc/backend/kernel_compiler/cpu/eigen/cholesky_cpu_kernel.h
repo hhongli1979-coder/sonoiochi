@@ -16,13 +16,16 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CHOLESKY_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CHOLESKY_CPU_KERNEL_H_
+#include <map>
+#include <memory>
+#include <string>
+#include <unordered_map>
 #include <vector>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
 class CholeskyCPUKernel : public CPUKernel {
  public:
   CholeskyCPUKernel() = default;
@@ -32,22 +35,24 @@ class CholeskyCPUKernel : public CPUKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+  template <typename T>
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
  private:
-  void InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
-  bool lower_{true};
-  bool clean_{false};
-  size_t input_row_{1};
-  size_t input_col_{1};
-  size_t output_row_{1};
-  size_t output_col_{1};
-  TypeId dtype_{kNumberTypeFloat32};
+  void CheckParam(const CNodePtr &kernel_node);
+  size_t batch_size{1};
+  size_t dim{1};
+  bool lower{true};
+  bool clean{true};
+  size_t input_num{1};
+  size_t output_num{1};
+  TypeId dtype_{kTypeUnknown};
 };
 
-MS_REG_CPU_KERNEL_T(Cholesky, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                    CholeskyCPUKernel, float)
-
-MS_REG_CPU_KERNEL_T(Cholesky, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-                    CholeskyCPUKernel, double)
+MS_REG_CPU_KERNEL(Cholesky, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+                  CholeskyCPUKernel);
+MS_REG_CPU_KERNEL(Cholesky, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+                  CholeskyCPUKernel);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CHOLESKY_CPU_KERNEL_H_

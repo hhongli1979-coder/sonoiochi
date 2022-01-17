@@ -19,6 +19,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
+from mindspore.ops.operations import _thor_ops as thor
 from ..cell import Cell
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
@@ -1045,7 +1046,7 @@ class MatDet(Cell):
         """Initialize MatDet."""
         super(MatDet, self).__init__()
         self.dtype = P.DType()
-        self.cholesky = P.Cholesky()
+        self.cholesky = thor.Cholesky()
         self.det_triangle = P.DetTriangle()
         self.square = P.Square()
 
