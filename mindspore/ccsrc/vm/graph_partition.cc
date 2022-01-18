@@ -614,7 +614,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
     AddSegment(segment_nodes, segments, node_to_segment);
     return;
   }
-  SplitDynamicNodeSegment(segment_nodes, &ori_segments, node_to_segment, dynamic_nodes_set);
+  SplitDynamicNodeSegment(segment_nodes, segments, node_to_segment, dynamic_nodes_set);
 }
 }  // namespace
 
