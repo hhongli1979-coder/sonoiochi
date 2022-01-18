@@ -170,6 +170,39 @@ class CumSum:
         return pandas.DataFrame.cumsum(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
 
 
+class CumMin:
+    def __init__(self, axis=0, skipna=True, *args, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.cummin(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
+
+
+class CumMax:
+    def __init__(self, axis=0, skipna=True, *args, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.cummax(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
+
+
+class CumProd:
+    def __init__(self, axis=0, skipna=True, *args, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.cumprod(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
+
+
 class Apply:
     def __init__(self, func, **outer_kwargs):
         self.func = func

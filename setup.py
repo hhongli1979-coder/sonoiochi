@@ -119,7 +119,8 @@ required_package = [
     'setuptools >= 40.8.0',
     'astunparse >= 1.6.3',
     'packaging >= 20.0',
-    'psutil >= 5.6.1'
+    'psutil >= 5.6.1',
+    'networkx >= 2.6.3'
 ]
 
 package_data = {

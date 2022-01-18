@@ -434,6 +434,21 @@ class DataFrame(LogicalOpMixin):
         output_dataframe = self._qc.cumsum(self, axis=axis, skipna=skipna, **kwargs)
         return output_dataframe
 
+    def cummin(self, axis=None, skipna=True, *args, **kwargs):
+        axis = self._get_axis_number(axis)
+        output_dataframe = self._qc.cummin(self, axis=axis, skipna=skipna, **kwargs)
+        return output_dataframe
+
+    def cummax(self, axis=None, skipna=True, *args, **kwargs):
+        axis = self._get_axis_number(axis)
+        output_dataframe = self._qc.cummax(self, axis=axis, skipna=skipna, **kwargs)
+        return output_dataframe
+
+    def cumprod(self, axis=None, skipna=True, *args, **kwargs):
+        axis = self._get_axis_number(axis)
+        output_dataframe = self._qc.cumprod(self, axis=axis, skipna=skipna, **kwargs)
+        return output_dataframe
+
     def merge(
             self,
             right,

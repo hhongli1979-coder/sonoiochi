@@ -92,6 +92,33 @@ def test_cumsum():
         return df
     TESTUTIL.compare(test_cumsum)
 
+def test_cummin():
+    """
+    Test cummin
+    """
+    def test_cummin(df):
+        df = df.cummin(axis=0)
+        return df
+    TESTUTIL.compare(test_cummin)
+
+def test_cummax():
+    """
+    Test cummax
+    """
+    def test_cummax(df):
+        df = df.cummax(axis=0)
+        return df
+    TESTUTIL.compare(test_cummax)
+
+def test_cumprod():
+    """
+    Test cumprod
+    """
+    def test_cumprod(df):
+        df = df.cumprod(axis=0)
+        return df
+    TESTUTIL.compare(test_cumprod)
+
 def test_groupby():
 
     def test_gb_only(df):
