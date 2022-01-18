@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@ from mindspore import nn
 from mindspore import ops
 from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.dtype import pytype_to_dtype
-from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
+from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 
 # define return value
@@ -307,12 +307,27 @@ def get_class_instance_type(obj):
 
 def _is_class_instance(obj):
     """Confirm the obj is class instance."""
-    return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_dataclass_instance(obj)
+    return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_dataclass_instance(obj) or \
+           _is_common_class_instance(obj)
 
 
 def _is_dataclass_instance(obj):
-    """check whether a class is an instance of a dataclass (and not a dataclass itself)"""
+    """Check whether a class is an instance of a dataclass (and not a dataclass itself)."""
     return is_dataclass(obj) and not isinstance(obj, type)
+
+
+def _is_common_class_instance(obj):
+    """Confirm the obj is class instance of common class."""
+    if not hasattr(obj, '__dict__'):
+        return False
+    # Namespaces are ignored, as self will be converted to ClassAttrNamespace in JIT Fallback.
+    if isinstance(obj, Namespace):
+        return False
+    # Check if the obj is class instance.
+    if inspect.isroutine(obj) or inspect.isclass(obj) or inspect.ismodule(obj):
+        return False
+    logger.debug("Found class instance of common class: %r", obj)
+    return True
 
 
 def _convert_tuple_to_args_kwargs(params):
