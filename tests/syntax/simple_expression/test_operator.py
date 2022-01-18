@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -396,3 +396,51 @@ def test_make_slice_scalar():
     with pytest.raises(Exception, match="Slice indices must be integers or bool."):
         ret = net(x)
         print("ret:", ret)
+
+
+def test_unpack_call_param_scalar():
+    """
+    Feature: Support unpack_call input is scalar.
+    Description: Support unpack_call input is scalar.
+    Expectation: No exception..
+    """
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.addn = P.AddN()
+
+        def construct(self, x, *param):
+            a = x
+            print("a:", a)
+            return self.addn(*param)
+
+    x = Tensor(1, dtype=ms.int32)
+    y = Tensor(2, dtype=ms.int32)
+    expect = 3
+    net = Net()
+    res = net(1, (x, y))
+    assert res == expect
+
+
+def test_unpack_call_param_tensor():
+    """
+    Feature: Support unpack_call input is tensor.
+    Description: Support unpack_call input is tensor.
+    Expectation: No exception..
+    """
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.addn = P.AddN()
+
+        def construct(self, p, *param):
+            a = p
+            print("a:", a)
+            return self.addn(*param)
+
+    x = Tensor(1, dtype=ms.int32)
+    y = Tensor(2, dtype=ms.int32)
+    expect = 3
+    net = Net()
+    res = net(x, (x, y))
+    assert res == expect
