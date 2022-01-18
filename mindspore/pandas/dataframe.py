@@ -695,3 +695,24 @@ class DataFrame(LogicalOpMixin):
                                         inplace=inplace,
                                         col_levell=col_level,
                                         col_fill=col_fill)
+
+    def applymap(self, func, na_action=None, **kwargs):
+        """Apply a function to a Dataframe element-wise.
+
+        Args:
+            func (callable): a function that accepts and returns a scalar.
+            na_action {None, 'ignore'}: If ‘ignore’, propagate NaN values, without passing them to func.
+            kwargs: Additional keyword arguments to pass as keywords arguments to func.
+
+        Returns:
+            A DataFrame.
+
+        Raises:
+            ValueError: When input value for na_action is invalid.
+            TypeError: When input value for func is not callable.
+        """
+        if na_action not in [None, 'ignore']:
+            raise ValueError(f"na_action must be 'ignore' or None, Got {na_action}")
+        if not callable(func):
+            raise TypeError(f"the first argument must be callable")
+        return self._qc.applymap(self, func, na_action, **kwargs)

@@ -87,3 +87,7 @@ class FunctionFactory:
     @classmethod
     def reindex(cls, **kwargs):
         return cls.ff_.Reindex(**kwargs)
+
+    @classmethod
+    def applymap(cls, **kwargs):
+        return cls.ff_.ApplyMap(**kwargs)
