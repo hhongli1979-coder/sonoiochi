@@ -142,8 +142,6 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
         kwargs["header"] = False
         kwargs["mode"] = 'a'
     mode = kwargs.get("mode", 'w')
-    encoding = kwargs.get("encoding", "utf-8")
-    errors = kwargs.get("errors", "strict")
 
     compression = None
     if kwargs["compression"] == 'gzip':
@@ -152,20 +150,6 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
       compression = bz2
     elif kwargs["compression"] == 'xz':
       compression = lzma
-
-    if is_binary_mode(path_or_buf, mode) and "b" not in mode:
-        mode += "b"
-    if isinstance(path_or_buf, str):
-        try:
-            # Check whether the filename is to be opened in binary mode.
-            # Binary mode does not support 'encoding' and 'newline'.
-            if encoding and "b" not in mode:
-                # Encoding
-                handle = open(path_or_buf, mode, encoding=encoding, errors=errors, newline="")
-            else:
-                handle = open(path_or_buf, mode)
-        except IOError:
-            print(f'Error: {path_or_buf} does not appear to exist.')
 
     # create row_part
     row_parts_to_concat = [x.data for x in row_parts if x is not None]
@@ -241,8 +225,22 @@ def to_csv(parts, path_or_buf, **kwargs):
         if isinstance(path_or_buf, (str, bytes, mmap.mmap)):
             #TODO: check mode, performance?
             mode = kwargs.get("mode", 'w')
-            with open(path_or_buf, mode) as f:
-                pass
+            encoding = kwargs.get("encoding", "utf-8")
+            errors = kwargs.get("errors", "strict")
+
+            if is_binary_mode(path_or_buf, mode) and "b" not in mode:
+                mode += "b"
+            try:
+                # Check whether the filename is to be opened in binary mode.
+                # Binary mode does not support 'encoding' and 'newline'.
+                if encoding and "b" not in mode:
+                    with open(path_or_buf, mode, encoding=encoding, errors=errors, newline="") as f:
+                        pass
+                else:
+                    with open(path_or_buf, mode) as f:
+                        pass
+            except IOError:
+                print(f'Error: {path_or_buf} does not appear to exist.')
 
             if mode == 'r':
                 raise IOError(f'the file is not writable, please change the file mode')
