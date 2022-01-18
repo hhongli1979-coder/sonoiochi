@@ -49,6 +49,12 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
                                << "got " << matrix_row << " and " << matrix_col << " , with mstrix shape " << matrix_shape
                                << ". Inner-most 2 demision of input matrix must be square";
     }
+  
+  std::cout << "==============================Basic informations==============================" 
+            << "matrix_shape: " << matrix_shape << ", rhs_shape: " << rhs_shape
+            << "matrix_row: " << matrix_row << ", rhs_row: " << rhs_row;
+  
+
   return std::make_shared<abstract::Shape>(rhs_shape);
 }
 
