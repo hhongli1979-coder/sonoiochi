@@ -31,20 +31,6 @@
     - **TypeError：** `max_file_size` 不是整型，或 `file_prefix` 和 `file_suffix` 不是字符串。
     - **ValueError：** ：编译MindSpore时，设置 `-s on` 关闭了维测功能。
 
-    **样例：**
-
-    >>> from mindspore.train.summary import SummaryRecord
-    >>> if __name__ == '__main__':
-    ...     # 在with语句中使用以自动关闭
-    ...     with SummaryRecord(log_dir="./summary_dir") as summary_record:
-    ...         pass
-    ...
-    ...     # 在try .. finally .. 语句中使用以确保关闭
-    ...     try:
-    ...         summary_record = SummaryRecord(log_dir="./summary_dir")
-    ...     finally:
-    ...         summary_record.close()
-
     .. py:method:: add_value(plugin, name, value)
 
         添加需要记录的值。
@@ -78,39 +64,15 @@
         - **ValueError：** `plugin` 的值不在可选值内。
         - **TypeError：** `name` 不是非空字符串，或当 `plugin` 为"scalar"、"image"、"tensor"或"histogram"时，`value` 的数据类型不是"Tensor"对象。
 
-        **样例：**
-
-        >>> from mindspore import Tensor
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
-        ...         summary_record.add_value('scalar', 'loss', Tensor(0.1))
-
     .. py:method:: close()
 
         将缓冲区中的数据立刻写入文件并关闭SummaryRecord。请使用with语句或try…finally语句进行自动关闭。
-
-        **样例：**
-
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     try:
-        ...         summary_record = SummaryRecord(log_dir="./summary_dir")
-        ...     finally:
-        ...         summary_record.close()
 
     .. py:method:: flush()
 
         刷新缓冲区，将缓冲区中的数据立刻写入文件。
 
         调用该函数以确保所有挂起事件都已写入到磁盘。
-
-        **样例：**
-
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
-        ...         summary_record.flush()
 
     .. py:method:: log_dir
         :property:
@@ -120,13 +82,6 @@
         **返回：**
 
         str，日志文件的完整路径。
-
-        **样例：**
-
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
-        ...         log_dir = summary_record.log_dir
 
     .. py:method:: record(step, train_network=None, plugin_filter=None)
 
@@ -146,15 +101,6 @@
 
         - **TypeError：** `step` 不为整型，或 `train_network` 的类型不为`mindspore.nn.Cell <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/nn/mindspore.nn.Cell.html?highlight=MindSpore.nn.cell#mindspore-nn-cell>`_ 。
 
-        **样例：**
-
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
-        ...         summary_record.record(step=2)
-        ...
-        True
-
     .. py:method:: set_mode(mode)
 
         设置模型运行阶段。不同的阶段会影响记录数据的内容。
@@ -169,10 +115,3 @@
         **异常：**
 
         **ValueError：** `mode` 的值不在可选值内。
-
-        **样例：**
-
-        >>> from mindspore.train.summary import SummaryRecord
-        >>> if __name__ == '__main__':
-        ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
-        ...         summary_record.set_mode('eval')

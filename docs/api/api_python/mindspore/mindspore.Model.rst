@@ -83,21 +83,6 @@
 
           - jit_level (string): 控制计算图编译优化级别。可选项: o0/o1。默认值: o1。如果设置为o0，则计算图编译将会传入类似于图阶段的组合。
 
-        **样例：**
-
-        >>> from mindspore import Model, nn, FixedLossScaleManager
-        >>>
-        >>> # 如何构建数据集，请参考官方网站的数据集相关章节
-        >>> dataset = create_custom_dataset()
-        >>> net = Net()
-        >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> loss_scale_manager = FixedLossScaleManager()
-        >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-        >>> model.build(dataset, epoch=2)
-        >>> model.train(2, dataset)
-        >>> model.train(2, dataset)
-
     .. py:method:: eval(valid_dataset, callbacks=None, dataset_sink_mode=True)
 
         模型评估接口。
@@ -117,17 +102,6 @@
         **返回：**
 
         Dict，key是用户定义的评价指标名称，value是以推理模式运行的评估结果。
-
-        **样例：**
-
-        >>> from mindspore import Model, nn
-        >>>
-        >>> # 如何构建数据集，请参考官方网站的数据集相关章节
-        >>> dataset = create_custom_dataset()
-        >>> net = Net()
-        >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
-        >>> acc = model.eval(dataset, dataset_sink_mode=False)
 
     .. py:method:: eval_network
         :property:
@@ -156,22 +130,6 @@
 
         - **RuntimeError** – 非图模式（GRAPH_MODE）将会抛出该异常。
 
-        **样例：**
-
-        >>> # 该例子需要在多设备上运行。请参考mindpore.cn上的教程 > 分布式训练。
-        >>> import numpy as np
-        >>> import mindspore as ms
-        >>> from mindspore import Model, context, Tensor
-        >>> from mindspore.context import ParallelMode
-        >>> from mindspore.communication import init
-        >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
-        >>> init()
-        >>> context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-        >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
-        >>> model = Model(Net())
-        >>> model.infer_predict_layout(input_data)
-
     .. py:method:: infer_train_layout(train_dataset, dataset_sink_mode=True, sink_size=-1)
 
         在 `AUTO_PARALLEL` 或 `SEMI_AUTO_PARALLEL` 模式下为训练网络生成参数layout，当前仅支持在数据下沉模式下使用。
@@ -189,28 +147,6 @@
         **返回：**
 
         Dict，用于加载分布式checkpoint的参数layout字典。
-
-        **样例：**
-
-        >>> # 该例子需要在多设备上运行。请参考mindpore.cn上的教程 > 分布式训练。
-        >>> import numpy as np
-        >>> import mindspore as ms
-        >>> from mindspore import Model, context, Tensor, nn, FixedLossScaleManager
-        >>> from mindspore.context import ParallelMode
-        >>> from mindspore.communication import init
-        >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
-        >>> init()
-        >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-        >>>
-        >>> # 如何构建数据集，请参考官方网站上关于[数据集]的章节。
-        >>> dataset = create_custom_dataset()
-        >>> net = Net()
-        >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> loss_scale_manager = FixedLossScaleManager()
-        >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-        >>> layout_dict = model.infer_train_layout(dataset)
 
     .. py:method:: predict(*predict_data)
 

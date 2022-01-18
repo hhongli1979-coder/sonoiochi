@@ -31,17 +31,3 @@ mindspore.ops.Greater
     **异常：**
 
     **TypeError** - `x` 和 `y` 都不是Tensor。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
-    **样例：**
-
-    >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
-    >>> y = Tensor(np.array([1, 1, 4]), mindspore.int32)
-    >>> greater = ops.Greater()
-    >>> output = greater(x, y)
-    >>> print(output)
-    [False  True False]
-    

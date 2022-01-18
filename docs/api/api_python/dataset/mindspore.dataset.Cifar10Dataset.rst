@@ -58,21 +58,6 @@ mindspore.dataset.Cifar10Dataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> cifar10_dataset_dir = "/path/to/cifar10_dataset_directory"
-    >>>
-    >>> # 1) 按数据集文件的读取顺序，获取CIFAR-10数据集中的所有样本
-    >>> dataset = ds.Cifar10Dataset(dataset_dir=cifar10_dataset_dir, shuffle=False)
-    >>>
-    >>> # 2) 从CIFAR10数据集中随机抽取350个样本
-    >>> dataset = ds.Cifar10Dataset(dataset_dir=cifar10_dataset_dir, num_samples=350, shuffle=True)
-    >>>
-    >>> # 3) 对CIFAR10数据集进行分布式训练，并将数据集拆分为2个分片，当前数据集仅加载分片ID号为0的数据
-    >>> dataset = ds.Cifar10Dataset(dataset_dir=cifar10_dataset_dir, num_shards=2, shard_id=0)
-    >>>
-    >>> # 提示：在CIFAR-10数据集生成的数据集对象中，每一次迭代得到的数据行都有"image"和"label"两个键
-
     **关于CIFAR-10数据集:**
 
     CIFAR-10数据集由60000张32x32彩色图片组成，总共有10个类别，每类6000张图片。有50000个训练样本和10000个测试样本。10个类别包含飞机、汽车、鸟类、猫、鹿、狗、青蛙、马、船和卡车。

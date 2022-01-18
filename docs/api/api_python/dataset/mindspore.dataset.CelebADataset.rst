@@ -59,15 +59,6 @@ mindspore.dataset.CelebADataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> celeba_dataset_dir = "/path/to/celeba_dataset_directory"
-    >>>
-    >>> # 从CelebA数据集中随机读取5张样本图片
-    >>> dataset = ds.CelebADataset(dataset_dir=celeba_dataset_dir, usage='train', num_samples=5)
-    >>>
-    >>> # 注：在生成的数据集对象中，每一次迭代得到的数据行都有"image"和"attr" 两个键
-
     **关于CelebA数据集：**
 
     CelebFaces Attributes Dataset（CelebA）数据集是一个大规模的人脸属性数据集，拥有超过20万张名人图像，每个图像都有40个属性标注。此数据集包含了大量不同姿态、各种背景的人脸图像，种类丰富、数量庞大、标注充分。数据集总体包含：
