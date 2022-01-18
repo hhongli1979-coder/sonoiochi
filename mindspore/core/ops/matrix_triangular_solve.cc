@@ -27,18 +27,18 @@ namespace {
 abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto matrix_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto rhs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack())[kShape];
+  auto matrix_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape(), prim_name)[kShape];
+  auto rhs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape(), prim_name)[kShape];
   (void)CheckAndConvertUtils::CheckInteger("input matrix rank", SizeToLong(matrix_shape.size()), kGreaterEqual, 2L,
-                                           primitive->name());
+                                           prim_name);
   (void)CheckAndConvertUtils::CheckInteger("input rhs rank", SizeToLong(rhs_shape.size()), kGreaterEqual, 2L,
-                                           primitive->name());
+                                           prim_name);
   constexpr size_t offset = 2;
   std::vector<int> matrix_last(matrix_shape.end() - offset, matrix_shape.end());
   std::vector<int> rhs_last(rhs_shape.end() - offset, matrix_shape.end());
-  int64_t matrix_row = matrix_last[static_cast<size_t>(0)];
-  int64_t matrix_col = matrix_last[static_cast<size_t>(1)];
-  int64_t rhs_row = rhs_last[static_cast<size_t>(0)];
+  int64_t matrix_row = matrix_last[0];
+  int64_t matrix_col = matrix_last[1];
+  int64_t rhs_row = rhs_last[0];
   if (matrix_row != rhs_row) {
       MS_EXCEPTION(ValueError) << "For " << prim_name << " evaluator shapes of inputs can not do this operator, "
                                << "got " << matrix_row << " and " << rhs_row << " , with mstrix shape " << matrix_shape
