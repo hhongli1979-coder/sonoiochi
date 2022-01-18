@@ -22,6 +22,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+namespace {
 int MatmulBaseInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   CHECK_NULL_RETURN(cdata);
   auto op = reinterpret_cast<MatmulBaseInt8CPUKernel *>(cdata);
@@ -123,6 +124,7 @@ int MatmulBaseInt8CPUKernel::Arm64SdotImpl(int task_id) {
   return RET_OK;
 }
 #endif
+}  // namespace
 
 int MatmulBaseInt8CPUKernel::RunImpl(int task_id) {
   int stride = thread_stride_ * col_tile_;
