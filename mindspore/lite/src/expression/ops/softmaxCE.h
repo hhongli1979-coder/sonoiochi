@@ -27,13 +27,8 @@ namespace lite {
 
 class SoftmaxCrossEntropyM : public Node {
  public:
-  SoftmaxCrossEntropyM() {
-    auto param = malloc(sizeof(OpParameter)); //TODO what is the parameter?
-    expr()->SetSize(2);
-    SetOpParam(param);
-    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
-  }
-  // EXPR *Grad(int index, EXPR *expr) override;
+  SoftmaxCrossEntropyM();
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 }
 }

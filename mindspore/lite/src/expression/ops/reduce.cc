@@ -52,20 +52,20 @@ std::unique_ptr<mindspore::schema::CNodeT> ReduceM::CreateCNode(std::vector<uint
 }
 
 std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
-  auto shpae_of_x = input(0)->dims();
-  std::vector<int> shpae_of_axis;
+  auto shape_of_x = input(0)->dims();
+  std::vector<int> shape_of_axis;
 
-  auto data = input(1)->node()->weight()->data().data();
+  auto data = input(1)->node()->data()->data().data();
   int size = input(1)->dims().at(0);
   auto int_data = reinterpret_cast<int*>(data);
   for (int i = 0; i < size; i++) {
-    shpae_of_axis.push_back(int_data[i]);
+    shape_of_axis.push_back(int_data[i]);
   }
 
   // assume no dynamic shape
   ShapeReduce reduce_shape;
-  auto output_shape_kept_dims = ShapeReduce()(shpae_of_x, shpae_of_axis);
-  auto tile_scaling = VectorDiv()(shpae_of_x, output_shape_kept_dims);
+  auto output_shape_kept_dims = ShapeReduce()(shape_of_x, shape_of_axis);
+  auto tile_scaling = VectorDiv()(shape_of_x, output_shape_kept_dims);
   auto reshape = NN::Reshape(output_shape_kept_dims);
   reshape->set_name(name() + "/reshape");
   auto g = (*reshape)({yt}).front();
@@ -76,13 +76,13 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   if (reduce_param->mode_ == schema::ReduceMode_ReduceSum) {
     return {sum_grad};
   } else if (reduce_param->mode_ == schema::ReduceMode_ReduceMean) {
-    auto shpae_of_y = output(0)->dims();
-    auto shape_x_mul = std::accumulate(shpae_of_x.begin(), shpae_of_x.end(), 1, std::multiplies<int>());
-    auto shape_y_mul = std::accumulate(shpae_of_y.begin(), shpae_of_y.end(), 1, std::multiplies<int>());
-    auto div_shape = static_cast<float>(shape_x_mul / shape_y_mul);
+    auto shape_of_y = output(0)->dims();
+    auto shape_x_mul = std::accumulate(shape_of_x.begin(), shape_of_x.end(), 1, std::multiplies<int>());
+    auto shape_y_mul = std::accumulate(shape_of_y.begin(), shape_of_y.end(), 1, std::multiplies<int>());
+    auto div_shape = static_cast<float>(shape_x_mul) / static_cast<float>(shape_y_mul);
     auto div_op = NN::Div();
     auto d = div_op->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
-    auto dx = (*div_op)({sum_grad, d->input(0)});
+    auto dx = (*div_op)({sum_grad, d->expr()});
     return {dx};
 
   } else {

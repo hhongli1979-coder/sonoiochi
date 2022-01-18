@@ -85,7 +85,6 @@ class Node {
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
   }
   virtual Param *weight() { return nullptr; }
-  virtual void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {}
   EXPR *expr(int i) {return &expr_[i];}
   EXPR *expr() { return expr(0); }
   std::vector<EXPR *> inputs() { return expr()[0].params(); }

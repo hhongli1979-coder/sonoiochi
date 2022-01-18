@@ -116,6 +116,8 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     std::vector dims(tensor->dims()->data(), tensor->dims()->data() + tensor->dims()->size());
     Node *input = NN::Input(dims);
     EXPR *e = input->create("input" + std::to_string(i));
+    e->format(tensor->format());
+    e->set_data_type(tensor->dataType());
     outputs[tensor_id] = e;
     net->PushInput(e);
   }

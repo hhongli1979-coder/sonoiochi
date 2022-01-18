@@ -28,10 +28,6 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
     return;
   }
   memset(param, 0, sizeof(TileParameter));
-  for (size_t i = 0; i < multiples.size(); ++i) {
-    param->dims_[i] = multiples.at(i);
-  }
-  param->dims_size_ = multiples.size();
   SetOpParam(param);
   set_name(UniqueName("Tile"));
   set_primitive(schema::PrimitiveType_TileFusion);

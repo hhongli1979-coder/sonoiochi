@@ -71,6 +71,7 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNormGrad);
   EXPR e(this);
+  e.SetSize(0);
   // Dgamma
   expr_.emplace_back(e);
   // Doffset

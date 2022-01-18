@@ -60,16 +60,6 @@ void ConvM::CreateWeight() {
   AddLearn(node);
 }
 
-void ConvM::LoadTensors(const std::vector<const schema::Tensor *> value_tensors) {
-  auto tensor = value_tensors.at(0);
-  auto data = value_tensors.at(0)->data();
-  auto weights = input(1)->node();
-
-  weights->set_name(tensor->name()->str());
-  auto weight_data = weights->data();
-  weight_data->Copy(data->data(), data->size());
-}
-
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad
   auto inGrad = new ConvInputGradM(*this);

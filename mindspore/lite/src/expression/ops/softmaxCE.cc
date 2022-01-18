@@ -19,6 +19,20 @@
 namespace mindspore {
 namespace lite {
 
+SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
+  auto param = malloc(sizeof(OpParameter)); //TODO what is the parameter?
+    expr()->SetSize(2);
+    SetOpParam(param);
+    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
+    EXPR e(this);
+    e.SetSize(0);
+    expr_.emplace_back(e);
+}
+
+std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
+  std::vector<EXPR *> res = {this->expr(1)};
+  return res;
+}
 
 namespace NN {
 Node *SoftmaxCrossEntropy() {
