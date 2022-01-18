@@ -12,10 +12,10 @@ std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   auto loss_fn = NN::SoftmaxCrossEntropy();
   auto optimizer = NN::Adam(0.2);
   auto netTrain = net->TrainNet(optimizer, loss_fn, inputs);
-  return netTrain;
+  return std::unique_ptr<Net>(netTrain);
 }
 
-#if 1
+#if 0
 int main(int argc, char *argv[]) {
   /*
   std::unique_ptr<Net> net;
@@ -67,9 +67,8 @@ int main(int argc, char *argv[]) {
   // mnv2->PrintDot();
   // auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
   mnv2->PrintDot();
-  auto graph = mnv2->MakeMs();
-  auto res = mnv2->Save(*graph,"mnv2.ms");
-  if (res != RET_OK) std::cout << "cannot save file" << std::endl;
+  auto graph = mnv2->MakeMs("mnv2.ms");
+  // auto res = mnv2->Save(*graph,"mnv2.ms");
   delete mnv2;
 }
 #endif

@@ -73,6 +73,13 @@ void Node::FreeAllTensors(std::vector<Tensor *> *tensors) {
   }
   tensors->clear();
 }
+// TODO remove
+static void debug_tensors(std::vector<Tensor *> &tensors) {
+  for (size_t i=0; i< tensors.size(); i++) {
+    std::cout << i << ": " << tensors[i]->shape() << std::endl;
+  }
+}
+
 
 int Node::InferShape() {
   auto ret = RET_OK;
@@ -100,6 +107,7 @@ int Node::InferShape() {
   ret = KernelInferShape(in_tensors, out_tensors, OpParam());
   std::cout << "kernel " << name_ << ": " << ret << std::endl;
   if (ret != RET_OK) {
+    debug_tensors(in_tensors);
     MS_LOG(ERROR) << "failed in infer shape for " << name();
     FreeAllTensors(&in_tensors);
     FreeAllTensors(&out_tensors);

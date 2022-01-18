@@ -9,6 +9,8 @@ int main(int argc, char **argv) {
     auto net = import.ImportMs(argv[1]);
     net->PrintDot();
     net->MakeMs("mobile_export.ms");
+ // delete net
+ #if 1   
     auto inputM = NN::Input({8, 224, 224, 3});
     auto labelM = NN::Input({100});
     auto label = labelM->create("label");
@@ -18,4 +20,5 @@ int main(int argc, char **argv) {
     auto train = net->TrainNet(optimizer,loss_fn,{input,label});
     train->PrintDot();
     delete train;
+#endif
 }

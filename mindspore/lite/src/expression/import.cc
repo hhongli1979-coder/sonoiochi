@@ -26,21 +26,18 @@
 #include "src/expression/ops/reshape.h"
 #include "src/expression/ops/transpose.h"
 
-
-
 namespace mindspore {
 namespace lite {
 
-std::unordered_map<mindspore::schema::PrimitiveType,import_func> ImportReg::import_map_;
+std::unordered_map<mindspore::schema::PrimitiveType, import_func> ImportReg::import_map_;
 
 import_func ImportReg::GetImportFunc(mindspore::schema::PrimitiveType type) {
-    auto f = import_map_.find(type);
-    if (f == import_map_.end()) {
-     
-      return nullptr;
-    }
-    return f->second;
- }
+  auto f = import_map_.find(type);
+  if (f == import_map_.end()) {
+    return nullptr;
+  }
+  return f->second;
+}
 
 OpParameter *Import::GetAttr(const schema::Primitive *prim) {
   auto parameter_gen = PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
@@ -60,10 +57,10 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   auto param = GetAttr(cnode->primitive());
   auto type = cnode->primitive()->value_type();
   auto fn = ImportReg::GetImportFunc(type);
-    if (fn == nullptr) {
+  if (fn == nullptr) {
     MS_LOG(ERROR) << "Cannot find importer for " << schema::EnumNamePrimitiveType(type);
-    return  nullptr;
-    }
+    return nullptr;
+  }
   auto node = fn();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node" << cnode->name()->str();
@@ -75,7 +72,7 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   return node;
 }
 
-  Net *Import::ImportMs(std::string file_name) {
+Net *Import::ImportMs(std::string file_name) {
   std::ifstream infile;
   infile.open(file_name, std::ios::binary | std::ios::in);
   if (!infile.good()) {
@@ -130,11 +127,12 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
       auto iter = outputs.find(tensor_id);
       if (iter == outputs.end()) {
-        // create value node if not exist 
+        // create value node if not exist
         if (tensor->nodeType() != NodeType::NodeType_CNode) {
           auto valnode = new InputM(tensor);
           outputs[tensor_id] = valnode->expr();
           param_tensors.push_back(valnode->expr());
+          net->PushOp(valnode);
         } else {
           MS_LOG(ERROR) << "did not found input tensor " << tensor_id;
         }
@@ -164,8 +162,8 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       return nullptr;
     } else {
       net->PushOutput(iter->second);
-      }
     }
+  }
   return net.release();
 }
 
