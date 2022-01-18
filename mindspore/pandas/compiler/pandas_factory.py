@@ -169,6 +169,72 @@ class CumSum:
     def __call__(self, df):
         return pandas.DataFrame.cumsum(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
 
+class All:
+    def __init__(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        self.axis = axis
+        self.bool_only = bool_only
+        self.skipna = skipna
+        self.level = level
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.all(df,
+                                    axis=self.axis,
+                                    bool_only=self.bool_only,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    **self.kwargs)
+
+class Any:
+    def __init__(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        self.axis = axis
+        self.bool_only = bool_only
+        self.skipna = skipna
+        self.level = level
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.any(df,
+                                    axis=self.axis,
+                                    bool_only=self.bool_only,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    **self.kwargs)
+
+
+class Max:
+    def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.numeric_only = numeric_only
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.max(df,
+                                    axis=self.axis,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    numeric_only=self.numeric_only,
+                                    **self.kwargs)
+
+
+class Min:
+    def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.numeric_only = numeric_only
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.min(df,
+                                    axis=self.axis,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    numeric_only=self.numeric_only,
+                                    **self.kwargs)
+
 
 class CumMin:
     def __init__(self, axis=0, skipna=True, *args, **kwargs):
