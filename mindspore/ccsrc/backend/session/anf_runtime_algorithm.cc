@@ -320,21 +320,16 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
-    auto item_with_index_tmp = VisitKernelWithReturnType(GetTupleGetItemRealInput(cnode),
-                                                         GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types);
-    if (CheckPrimitiveType(item_with_index_tmp.first, prim::kPrimMakeTuple)) {
-      MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
-      auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(make_tuple);
-      const std::vector<AnfNodePtr> &make_tuple_inputs = make_tuple->inputs();
-      size_t make_tuple_input_index = item_with_index_tmp.second + 1;
-      if (make_tuple_input_index >= make_tuple_inputs.size()) {
-        MS_LOG(EXCEPTION) << "Index[" << make_tuple_input_index << "] out of range[" << make_tuple_inputs.size()
-                          << "].";
-      }
-      return VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], 0, skip_nop_node, return_types);
+    std::vector<size_t> indexes;
+    auto real_node = GetTupleIndexes(cnode, &indexes);
+    if (indexes.size() >= 2) {
+      MS_LOG(EXCEPTION) << "Can get kernel from tuple in tuple, start node: " << anf_node->DebugString()
+                        << ", real node:" << real_node->DebugString();
     }
-    return item_with_index_tmp;
+    if (indexes.size() == 1) {
+      index = indexes.back();
+    }
+    return VisitKernelWithReturnType(real_node, index, skip_nop_node, return_types);
   }
   if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
     return VisitKernelWithReturnType(cnode->input(kUpdateStateStateInput), index, skip_nop_node, return_types);
@@ -2663,7 +2658,7 @@ AnfNodePtr AnfRuntimeAlgorithm::GetTupleIndexes(const AnfNodePtr &node, std::vec
     if (index_stack->empty()) {
       MS_LOG(WARNING) << "Visit make tuple: " << node->DebugString()
                       << ", but index are empty, visit should not start with inner tuple_getitem.";
-      return nullptr;
+      return node;
     }
     auto make_tuple = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple);
