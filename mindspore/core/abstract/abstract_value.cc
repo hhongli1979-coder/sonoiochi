@@ -373,6 +373,23 @@ AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &ot
   MS_LOG(DEBUG) << "this: " << ToString() << ", other: " << other->ToString();
   auto other_sequence = dyn_cast<AbstractSequence>(other);
   auto this_sequence_nodes_size = sequence_nodes_.size();
+
+  // Join element if it is a AbstractSequence.
+  size_t elements_size = size();
+  for (size_t i = 0; i < elements_size; i++) {
+    AnfNodeWeakPtrList sub_sequence_nodes;
+    auto this_elem = elements_[i];
+    auto other_elem = other_sequence->elements()[i];
+    if (!this_elem->isa<AbstractSequence>()) {
+      continue;
+    }
+    auto this_elem_sequence = this_elem->cast<AbstractSequencePtr>();
+    auto other_elem_sequence = other_elem->cast<AbstractSequencePtr>();
+    auto joined_sequence_nodes = this_elem_sequence->SequenceNodesJoin(other_elem_sequence);
+    this_elem_sequence->set_sequence_nodes(joined_sequence_nodes);
+    other_elem_sequence->set_sequence_nodes(joined_sequence_nodes);
+  }
+
   auto other_sequence_nodes_size = (other_sequence != nullptr ? other_sequence->sequence_nodes_.size() : 0);
   if (this_sequence_nodes_size == 0 && other_sequence_nodes_size == 0) {
     return sequence_nodes;
