@@ -121,7 +121,7 @@ int Node::InferShape() {
     e->set_data_type(o->data_type());
     e->SetDims(o->shape());
     std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << 
-    "format=" << e->format() << std::endl;
+    " format=" << e->format() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);

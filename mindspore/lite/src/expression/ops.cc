@@ -49,7 +49,8 @@ InputM::InputM(const schema::Tensor *tensor): Node() {
   SetUp(dims,static_cast<TypeId>(tensor->dataType()), tensor->format());
   if (tensor->name())
     set_name(tensor->name()->str());
-  data_.Copy(tensor->data()->data(), tensor->data()->size());
+  if (tensor->data() != nullptr)
+    data_.Copy(tensor->data()->data(), tensor->data()->size());
 }
 
 
