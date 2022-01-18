@@ -3244,6 +3244,14 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]).astype(np.float32)),
                         Tensor(np.array([0, 0]).astype(np.int64))],
         'desc_bprop': [[1]]}),
+    ('CTCBeamSearchDecoder', {
+        'block': P.CTCBeamSearchDecoder(beam_width=3, top_paths=2, merge_repeated=True),
+        'desc_inputs': [Tensor(
+            np.array([[[1, 2, 3], [4, 5, 6], [7, 8, 9]], [
+                     [10, 11, 12], [13, 14, 15], [16, 17, 18]]]),
+            dtype=mstype.float32),
+            Tensor(np.array([2, 2, 2]).astype(np.int32))],
+        'skip': ['backward']}),
     ('L2Loss_1', {
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 4]), mstype.float32)],

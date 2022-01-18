@@ -76,6 +76,7 @@ constexpr auto kUpdateCache = "UpdateCache";
 constexpr auto kIm2Col = "Im2Col";
 constexpr auto kCol2Im = "Col2Im";
 constexpr auto kCacheSwapTable = "CacheSwapTable";
+constexpr auto kCTCBeamSearchDecoder = "CTCBeamSearchDecoder";
 constexpr auto kSubAndFilter = "SubAndFilter";
 constexpr auto kPadAndShift = "PadAndShift";
 constexpr auto kCpuRunApi = "RunCpuKernel";

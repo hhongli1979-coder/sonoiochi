@@ -28,7 +28,6 @@
 #include <map>
 #include <algorithm>
 
-#include "utils/log_adapter.h"
 #include "ir/dtype/type.h"
 #include "include/common/visible.h"
 
@@ -142,6 +141,7 @@ constexpr auto kCSRMulOpName = "CSRMul";
 constexpr auto kCSRMVOpName = "CSRMV";
 constexpr auto kCSRReduceSumOpName = "CSRReduceSum";
 constexpr auto kCSRSparseMatrixToSparseTensorOpName = "CSRSparseMatrixToSparseTensor";
+constexpr auto kCTCBeamSearchDecoderOpName = "CTCBeamSearchDecoder";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
 constexpr auto kCumprodOpName = "Cumprod";
 constexpr auto kCumProdOpName = "CumProd";

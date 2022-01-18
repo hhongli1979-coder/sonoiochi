@@ -19,9 +19,9 @@
 #include <algorithm>
 #include <functional>
 #include <vector>
-#include "kernel/common_utils.h"
 #include "Eigen/Core"
 #include "Eigen/Dense"
+#include "kernel/common_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 
 #ifdef _WIN32
@@ -81,6 +81,10 @@ struct TTypes {
     Eigen::Tensor<const T, kDim2, static_cast<Eigen::StorageOptions>(Eigen::RowMajor), IndexType>,
     static_cast<Eigen::AlignmentType>(Eigen::Aligned)>
     ConstMatrix;
+
+  // Unaligned Rank-2 tensor (matrix) of scalar type T.
+  typedef Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor, IndexType>> UnalignedMatrix;
+  typedef Eigen::TensorMap<Eigen::Tensor<const T, 2, Eigen::RowMajor, IndexType>> UnalignedConstMatrix;
 };
 
 class EigenTensor {
