@@ -75,9 +75,9 @@ void KernelMod::InferShape() {
       }
       out_tensor->data_sync();
 
-      auto real_abs = real_input->abstract();
       // cppcheck-suppress unreadVariable
       auto lock = AnfUtils::GetAbstractLock(real_input.get());
+      auto real_abs = real_input->abstract();
       if (real_abs->isa<abstract::AbstractTensor>()) {
         real_abs->set_value(out_tensor);
       } else if (real_abs->isa<abstract::AbstractTuple>()) {
@@ -110,10 +110,10 @@ bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   std::vector<int64_t> output_shape = {static_cast<int64_t>(cur_shape.size())};
   mindspore::abstract::BaseShapePtr shape = std::make_shared<mindspore::abstract::Shape>(output_shape);
 
-  auto abstract = cnode->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(cnode.get());
+  auto abstract = cnode->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
   abstract->set_shape(shape);
   return true;
 }
