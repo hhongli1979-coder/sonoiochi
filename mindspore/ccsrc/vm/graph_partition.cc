@@ -614,11 +614,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
     AddSegment(segment_nodes, segments, node_to_segment);
     return;
   }
-  std::vector<GraphSegmentPtr> ori_segments;
   SplitDynamicNodeSegment(segment_nodes, &ori_segments, node_to_segment, dynamic_nodes_set);
-  if (ori_segments.size() <= 3) {
-    segments->insert(segments->end(), ori_segments.begin(), ori_segments.end());
-  }
 }
 }  // namespace
 

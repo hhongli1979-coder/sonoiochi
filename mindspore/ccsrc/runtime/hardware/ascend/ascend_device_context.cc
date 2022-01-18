@@ -292,7 +292,7 @@ std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel)) {
     std::string backend = context_ptr->backend_policy();
     auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-    if (func_graph->ContainMultiTarget() || !task_sink) {
+    if (func_graph->ContainMultiTarget()) {
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
     } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
