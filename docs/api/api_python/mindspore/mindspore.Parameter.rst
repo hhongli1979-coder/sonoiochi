@@ -16,31 +16,6 @@
     - **layerwise_parallel** (bool) - 在数据/混合并行模式下，`layerwise_parallel` 配置为True时，参数广播和梯度聚合时会过滤掉该参数。默认值：False。
     - **parallel_optimizer** (bool) - 用于在 `semi_auto_parallel` 或 `auto_parallel` 并行模式下区分参数是否进行优化器切分。仅在 `mindspore.context.set_auto_parallel_context()` 并行配置模块中设置 `enable_parallel_optimizer` 启用优化器并行时有效。默认值：True。
 
-    **样例：**
-
-    >>> import numpy as np
-    >>> from mindspore import Parameter, Tensor
-    >>> import mindspore.ops as ops
-    >>> import mindspore.nn as nn
-    >>> import mindspore
-    >>>
-    >>> class Net(nn.Cell)：
-    ...     def __init__(self)：
-    ...         super(Net, self).__init__()
-    ...         self.matmul = ops.MatMul()
-    ...         self.weight = Parameter(Tensor(np.ones((1, 2)), mindspore.float32), name="w", requires_grad=True)
-    ...
-    ...     def construct(self, x)：
-    ...         out = self.matmul(self.weight, x)
-    ...         return out
-    >>> net = Net()
-    >>> x = Tensor(np.ones((2, 1)), mindspore.float32)
-    >>> print(net(x))
-    [[2.]]
-    >>> net.weight.set_data(Tensor(np.zeros((1, 2)), mindspore.float32))
-    >>> print(net(x))
-    [[0.]]
-
     .. py:method:: cache_enable
         :property:
 

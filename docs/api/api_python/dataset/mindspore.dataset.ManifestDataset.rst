@@ -62,16 +62,6 @@
          - False
          - 不允许
 
-    **样例：**
-
-    >>> manifest_dataset_dir = "/path/to/manifest_dataset_file"
-    >>>
-    >>> # 1）使用8个线程读取Manifest数据集文件，并指定读取"train"子集数据
-    >>> dataset = ds.ManifestDataset(dataset_file=manifest_dataset_dir, usage="train", num_parallel_workers=8)
-    >>>
-    >>> # 2） 对Manifest数据集进行分布式训练，并将数据集拆分为2个分片，当前数据集仅加载分片ID号为0的数据
-    >>> dataset = ds.ManifestDataset(dataset_file=manifest_dataset_dir, num_shards=2, shard_id=0)
-
     .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
     .. include:: mindspore.dataset.Dataset.rst

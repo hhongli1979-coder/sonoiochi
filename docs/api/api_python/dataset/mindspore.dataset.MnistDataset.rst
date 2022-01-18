@@ -58,15 +58,6 @@ mindspore.dataset.MnistDataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> mnist_dataset_dir = "/path/to/mnist_dataset_directory"
-    >>>
-    >>> # 从MNIST数据集中随机读取3个样本
-    >>> dataset = ds.MnistDataset(dataset_dir=mnist_dataset_dir, num_samples=3)
-    >>>
-    >>> # 提示：在MNIST数据集生成的数据集对象中，每一次迭代得到的数据行都有"image"和"label"两个键
-
     **关于MNIST数据集:**
     
     MNIST手写数字数据集是NIST数据集的子集，共有60,000个训练样本和10,000个测试样本。
