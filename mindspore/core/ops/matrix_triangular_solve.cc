@@ -71,7 +71,7 @@ AbstractBasePtr MatrixTriangularSolveInfer(const abstract::AnalysisEnginePtr &, 
                                 MatrixTriangularSolveInferType(primitive, input_args));
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(MatrixTriangularSolve, prim::kMatrixTriangularSolve, MatrixTriangularSolveInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(MatrixTriangularSolve, prim::kPrimMatrixTriangularSolve, MatrixTriangularSolveInfer, nullptr, true);
 
 }  // namespace ops
 }  // namespace mindspore
