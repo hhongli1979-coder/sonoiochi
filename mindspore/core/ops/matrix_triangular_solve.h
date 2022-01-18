@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 class MS_CORE_API MatrixTriangularSolve : public PrimitiveC {
  public:
-  MatrixTriangularSolve() : PrimitiveC(prim::kPrimDiag->name()) { InitIOName({"matrix", "rhs"}, {"y"}); }
+  MatrixTriangularSolve() : PrimitiveC(prim::kPrimMatrixTriangularSolve->name()) { InitIOName({"matrix", "rhs"}, {"y"}); }
   ~MatrixTriangularSolve() = default;
   MS_DECLARE_PARENT(MatrixTriangularSolve, PrimitiveC);
 };
@@ -35,4 +35,4 @@ AbstractBasePtr MatrixTriangularSolveInfer(const abstract::AnalysisEnginePtr &, 
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_DIAG_H_
+#endif  // MINDSPORE_CORE_OPS_MATRIX_TRIANGULAR_SOLVE_H_
