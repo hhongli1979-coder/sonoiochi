@@ -505,7 +505,7 @@ class Model:
         if context.get_context("device_target") == "Ascend" and \
            context.get_context("mode") == context.GRAPH_MODE and not \
            _check_task_sink_envs() and \
-           dataset_sink_mode:
+           dataset_sink_mode and sink_size != 1:
             dataset_sink_mode = False
             logger.warning("The Ascend cannot support dataset sink when performed with nontask sink mode."
                            "So the training process will be performed with dataset not sink.")
