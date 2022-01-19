@@ -82,9 +82,9 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   dwGrad->set_name(name() + "/dwGrad");
   EXPR *dw = nullptr;
   if (tb) {
-    dw = (*dxGrad)({yt, input(0), de}).front();
+    dw = (*dwGrad)({yt, input(0), de}).front();
   } else {
-    dw = (*dxGrad)({input(0), yt, de}).front();
+    dw = (*dwGrad)({input(0), yt, de}).front();
   }
   std::vector<EXPR *> res = {dx, dw};
   return res;

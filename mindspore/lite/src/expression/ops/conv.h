@@ -29,7 +29,6 @@ class ConvM : public Node {
  public:
   ConvM() = default;
   explicit ConvM(const ConvConfig &cfg);
-  void LoadTensors(const std::vector<const schema::Tensor *> value_tensors) override;
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
   std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);

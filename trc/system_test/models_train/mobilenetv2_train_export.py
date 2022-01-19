@@ -26,7 +26,7 @@ n = mobilenet_v2(backbone_net, head_net)
 
 x=M.Tensor(np.random.randn(batch,3,224,224), M.float32)
 
-export(n,x,file_name="mobilenetv2_fwd",file_format='MINDIR')
+#export(n,x,file_name="mobilenetv2_fwd",file_format='MINDIR')
 
 
 label = M.Tensor(np.zeros([batch,10]).astype(np.float32))
