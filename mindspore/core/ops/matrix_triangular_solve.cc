@@ -71,7 +71,7 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
 
   std::cout << "\n\n==============================Getting output shape done==============================\n"
             << "output shape: " << out_shape <<  "\n";
-  return out_shape;
+  return rhs_shape;
 }
 
 TypePtr MatrixTriangularSolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
