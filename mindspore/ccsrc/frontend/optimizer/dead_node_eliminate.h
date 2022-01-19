@@ -38,6 +38,9 @@ class EliminateDeadNodePass {
     }
 
     auto change = EliminateDeadNode(func_graph);
+    if (change) {
+      optimizer->set_is_untyped_generated();
+    }
     return change;
   }
 };
