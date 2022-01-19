@@ -57,6 +57,18 @@ class FunctionFactory:
         return cls.ff_.CumSum(axis=axis, skipna=skipna, *args, **kwargs)
 
     @classmethod
+    def cummin(cls, axis=0, skipna=True, *args, **kwargs):
+        return cls.ff_.CumMin(axis=axis, skipna=skipna, *args, **kwargs)
+
+    @classmethod
+    def cummax(cls, axis=0, skipna=True, *args, **kwargs):
+        return cls.ff_.CumMax(axis=axis, skipna=skipna, *args, **kwargs)
+
+    @classmethod
+    def cumprod(cls, axis=0, skipna=True, *args, **kwargs):
+        return cls.ff_.CumProd(axis=axis, skipna=skipna, *args, **kwargs)
+
+    @classmethod
     def apply(cls, func, **kwargs):
         return cls.ff_.Apply(func, **kwargs)
 

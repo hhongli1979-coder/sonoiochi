@@ -349,6 +349,24 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
+    def cummin(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
+        fold_func = ff.cummin(axis=axis, skipna=skipna, *args, **kwargs)
+        frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def cummax(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
+        fold_func = ff.cummax(axis=axis, skipna=skipna, *args, **kwargs)
+        frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def cumprod(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
+        fold_func = ff.cumprod(axis=axis, skipna=skipna, *args, **kwargs)
+        frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def apply(cls, df, **kwargs):
         axis = kwargs.get('axis')
         func = kwargs.get('func')
