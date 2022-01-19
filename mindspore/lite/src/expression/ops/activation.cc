@@ -37,6 +37,7 @@ ActM::ActM(schema::ActivationType type) : Node() {
 
 std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   auto actGrad = new ActGradM(*this);
+  PushOp(actGrad);
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
   actGrad->expr()->SetSize(2);
