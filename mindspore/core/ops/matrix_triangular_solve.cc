@@ -43,7 +43,7 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
   std::cout << "\n\n==============================Geting inner most 2==============================\n\n" ;
   constexpr size_t offset = 2;
   std::vector<int> matrix_last(matrix_shape.end() - offset, matrix_shape.end());
-  std::vector<int> rhs_last(rhs_shape.end() - offset, matrix_shape.end());
+  std::vector<int> rhs_last(rhs_shape.end() - offset, rhs_shape.end());
   int64_t matrix_row = matrix_last[0];
   int64_t matrix_col = matrix_last[1];
   int64_t rhs_row = rhs_last[0];
