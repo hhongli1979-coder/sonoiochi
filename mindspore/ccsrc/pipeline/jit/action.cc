@@ -266,7 +266,8 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
     auto manager = resource->manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
-    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
+//    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
+    std::string eliminate_unused_element = "1";
     static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
     for (auto &node : manager->all_nodes()) {
       MS_EXCEPTION_IF_NULL(node);
@@ -891,7 +892,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
-  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
+  auto closure_env = "1";
   if (closure_env == nullptr) {
     // Disable mindRT in the control flow scenario.
     ResetMindRTEnable(res);

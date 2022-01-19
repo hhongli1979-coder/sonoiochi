@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_DEAD_NODE_ELIMINATE_H
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_DEAD_NODE_ELIMINATE_H
+#include <string>
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "frontend/optimizer/optimizer.h"
@@ -25,18 +26,12 @@ class EliminateDeadNodePass {
   EliminateDeadNodePass() = default;
   ~EliminateDeadNodePass() = default;
   bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
-    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
+//    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
+    std::string eliminate_unused_element = "1";
     static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
     if (enable_eliminate_unused_element) {
       return false;
     }
-
-    static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-    MS_LOG(INFO) << "Closure enable:" << enable_closure;
-    if (!enable_closure) {
-      return false;
-    }
-
     auto change = EliminateDeadNode(func_graph);
     return change;
   }
