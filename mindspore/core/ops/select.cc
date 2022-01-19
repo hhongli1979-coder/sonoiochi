@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,8 +47,13 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kXIndex]->BuildShape());
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kYIndex]->BuildShape());
   bool error_flag = false;
-  if (x_shape[kShape] != cond_shape[kShape] || x_shape[kShape] != y_shape[kShape]) {
-    error_flag = true;
+  auto x_shape_ptr = input_args[kXIndex]->BuildShape();
+  auto y_shape_ptr = input_args[kYIndex]->BuildShape();
+  auto cond_shape_ptr = input_args[kCondIndex]->BuildShape();
+  if (!x_shape_ptr->IsDynamic() && !y_shape_ptr->IsDynamic() && !cond_shape_ptr->IsDynamic()) {
+    if (x_shape[kShape] != cond_shape[kShape] || x_shape[kShape] != y_shape[kShape]) {
+      error_flag = true;
+    }
   }
   if (CheckAndConvertUtils::HasDynamicShapeInput(input_args)) {
     if (x_shape[kMaxShape] != cond_shape[kMaxShape] || x_shape[kMaxShape] != y_shape[kMaxShape]) {
@@ -68,7 +73,14 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
 }
 
 TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
+  const int64_t input_num = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                           prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto x_type = input_args[kXIndex]->BuildType();
   auto y_type = input_args[kYIndex]->BuildType();
   auto cond_type = input_args[kCondIndex]->BuildType();
@@ -84,11 +96,12 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
 
 AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, "ops [select]");
-  auto type = SelectInferType(primitive, input_args);
-  auto shape = SelectInferShape(primitive, input_args);
-  return abstract::MakeAbstract(shape, type);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = SelectInferType(primitive, input_args);
+  auto infer_shape = SelectInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 void SelectInnerInferValue(const tensor::TensorPtr &cond_tensor, const tensor::TensorPtr &x_tensor,
