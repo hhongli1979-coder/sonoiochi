@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_DEAD_NODE_ELIMINATE_H
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_DEAD_NODE_ELIMINATE_H
+#include <string>
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "frontend/optimizer/optimizer.h"
