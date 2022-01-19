@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -2439,20 +2439,52 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
   func_graph->debug_info()->set_name(current_graph->debug_info()->name() + "_wrapper");
   func_graph->debug_info()->set_location(current_graph->debug_info()->location());
 
-  // Copy all parameters information
-  for (auto &para : current_graph->parameters()) {
+  func_graph->set_has_vararg(current_graph->has_vararg());
+  func_graph->set_has_kwarg(current_graph->has_kwarg());
+  func_graph->set_kwonlyargs_count(current_graph->kwonlyargs_count());
+  auto unpacking = func_graph->has_vararg() || func_graph->has_kwarg();
+  if (!unpacking) {
+    // Copy all parameters information
+    for (auto &para : current_graph->parameters()) {
+      auto param = func_graph->add_parameter();
+      auto orig_param = para->cast<ParameterPtr>();
+      auto name = orig_param->name();
+      param->set_name(name);
+      MS_EXCEPTION_IF_NULL(param->debug_info());
+      param->debug_info()->set_name(name);
+      param->debug_info()->set_location(param->debug_info()->location());
+      param->set_is_top_graph_param(true);
+    }
+  } else if (func_graph->has_vararg() && func_graph->has_kwarg()) {
+    // If exist vararg and kwarg, mean two parameter maybe tuple, list or dict.
+    // construct(self, *args, **kwargs) mean that has two parameter maybe tuple, so only new two parameter.
+    auto param_vararg = func_graph->add_parameter();
+    std::string vararg_name = "unpacking_param_vararg";
+    param_vararg->set_name(vararg_name);
+    MS_EXCEPTION_IF_NULL(param_vararg->debug_info());
+    param_vararg->debug_info()->set_name(vararg_name);
+    param_vararg->debug_info()->set_location(param_vararg->debug_info()->location());
+    param_vararg->set_is_top_graph_param(true);
+
+    auto param_kwarg = func_graph->add_parameter();
+    std::string kwarg_name = "unpacking_param_kwarg";
+    param_kwarg->set_name(kwarg_name);
+    MS_EXCEPTION_IF_NULL(param_kwarg->debug_info());
+    param_kwarg->debug_info()->set_name(kwarg_name);
+    param_kwarg->debug_info()->set_location(param_kwarg->debug_info()->location());
+    param_kwarg->set_is_top_graph_param(true);
+  } else {
+    // If exist vararg or kwarg, mean the parameter maybe tuple, list or dict.
+    // construct(self, x, *args) mean that the parameter maybe (x, tuple), so only new one parameter.
     auto param = func_graph->add_parameter();
-    auto orig_param = para->cast<ParameterPtr>();
-    auto name = orig_param->name();
+    std::string name = "unpacking_param";
     param->set_name(name);
     MS_EXCEPTION_IF_NULL(param->debug_info());
     param->debug_info()->set_name(name);
     param->debug_info()->set_location(param->debug_info()->location());
     param->set_is_top_graph_param(true);
   }
-  func_graph->set_has_vararg(current_graph->has_vararg());
-  func_graph->set_has_kwarg(current_graph->has_kwarg());
-  func_graph->set_kwonlyargs_count(current_graph->kwonlyargs_count());
+
   // Copy all default values
   for (auto &d : current_graph->parameter_default_value()) {
     func_graph->set_param_default_value(d.first, CopyNodesFromParamDefaultValue(func_graph, d.second));
@@ -2466,7 +2498,6 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     parse::UpdateFuncGraphFlags(cell.attr("construct"), func_graph);
   }
 
-  auto unpacking = func_graph->has_vararg() || func_graph->has_kwarg();
   MS_EXCEPTION_IF_NULL(current_graph->get_return());
   MS_EXCEPTION_IF_NULL(current_graph->get_return()->debug_info());
   if (!unpacking) {
