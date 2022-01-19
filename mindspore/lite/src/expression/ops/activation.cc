@@ -74,7 +74,7 @@ static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
 ActGradM::ActGradM(Node &node) {
   CloneOpParam<ActivationParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_ActivationGrad);
-  set_name(name() + "/actGrad");
+  set_name("Gradients/" +  node.name() + "/actGrad");
 }
 
 std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {

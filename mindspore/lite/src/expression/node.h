@@ -67,7 +67,7 @@ class Node {
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
   virtual void Add(Node *node){};
-  virtual Node *Clone() { return nullptr; }
+  virtual std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) { return {}; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam),free); }
   static std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
