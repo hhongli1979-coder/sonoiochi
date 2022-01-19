@@ -1569,7 +1569,6 @@ void ControlNodeParser::ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &
       continue;
     }
     std::vector<FuncGraphPtr> func_graphs;
-//    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
     std::string eliminate_unused_element = "1";
     static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
     if (enable_eliminate_unused_element) {

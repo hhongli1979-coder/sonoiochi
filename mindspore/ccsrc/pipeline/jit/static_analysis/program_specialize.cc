@@ -589,7 +589,6 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return;
   }
-//  static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
   std::string eliminate_unused_element = "1";
   static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
   auto attrs = conf->ObtainEvalResult()->attribute();
@@ -1008,7 +1007,6 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   // Set the updated inputs.
   cnode->set_inputs(new_inputs);
 
-//  static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
   std::string eliminate_unused_element = "1";
   static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
   static const auto only_mark_unused_element = common::GetEnv("MS_DEV_DDE_ONLY_MARK");

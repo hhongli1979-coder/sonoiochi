@@ -158,7 +158,6 @@ void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const E
     MS_LOG(DEBUG) << "Found previous result for NodeConfig: " << conf->ToString()
                   << ", result: " << iter->second->abstract().get() << "/" << iter->second->abstract()->ToString();
     // Update sequence nodes info, if matched in cache.
-//    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
     std::string eliminate_unused_element = "1";
     static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
     if (enable_eliminate_unused_element) {
@@ -842,7 +841,6 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
         new_elements.push_back(orig_elements[i]);
       }
     }
-//    static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
     std::string eliminate_unused_element = "1";
     static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
     AbstractBasePtr new_abs;
@@ -1080,7 +1078,6 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     auto prim = value->cast<PrimitivePtr>();
     return MakeAbstractClosure(prim, anf_node);
   }
-//  static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
   std::string eliminate_unused_element = "1";
   static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
   if (enable_eliminate_unused_element && value->isa<ValueSequence>()) {

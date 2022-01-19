@@ -232,13 +232,6 @@ class CallGraphTupleTransform : public OptimizerCaller {
   ~CallGraphTupleTransform() = default;
 
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-//    AnfNodePtr new_node;
-//    for (auto &transform : transformers_) {
-//      new_node = (*transform)(optimizer, node);
-//      if (new_node != nullptr) {
-//        return new_node;
-//      }
-//    }
     return nullptr;
   }
 
