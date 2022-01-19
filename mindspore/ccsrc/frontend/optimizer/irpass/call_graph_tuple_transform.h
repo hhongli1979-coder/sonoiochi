@@ -231,9 +231,7 @@ class CallGraphTupleTransform : public OptimizerCaller {
   }
   ~CallGraphTupleTransform() = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    return nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override { return nullptr; }
 
  private:
   GraphTupleParamTransform graph_transformer_;
