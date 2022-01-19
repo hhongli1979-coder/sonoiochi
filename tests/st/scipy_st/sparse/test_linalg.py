@@ -16,11 +16,12 @@
 import pytest
 import numpy as onp
 import scipy as osp
+import scipy.sparse
 import scipy.sparse.linalg
 
 import mindspore.scipy as msp
 from mindspore import context
-from mindspore.common import Tensor
+from mindspore.common import Tensor, CSRTensor
 from tests.st.scipy_st.utils import create_sym_pos_matrix, create_full_rank_matrix
 
 
@@ -46,18 +47,17 @@ def _fetch_preconditioner(preconditioner, A):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype_tol', [(onp.float32, 1e-5), (onp.float64, 1e-12)])
+@pytest.mark.parametrize('dtype, tol', [(onp.float32, 1e-5), (onp.float64, 1e-12)])
 @pytest.mark.parametrize('shape', [(4, 4), (7, 7)])
 @pytest.mark.parametrize('preconditioner', [None, 'identity', 'exact', 'random'])
 @pytest.mark.parametrize('maxiter', [1, 3])
-def test_cg_against_scipy(dtype_tol, shape, preconditioner, maxiter):
+def test_cg_against_scipy(dtype, tol, shape, preconditioner, maxiter):
     """
     Feature: ALL TO ALL
     Description: test cases for cg
     Expectation: the result match scipy
     """
     onp.random.seed(0)
-    dtype, tol = dtype_tol
     A = create_sym_pos_matrix(shape, dtype)
     b = onp.random.random(shape[:1]).astype(dtype)
     M = _fetch_preconditioner(preconditioner, A)
@@ -108,6 +108,48 @@ def test_cg_against_numpy(dtype, shape):
     kw = {"atol": 1e-5, "rtol": 1e-5}
     onp.testing.assert_allclose(expected, actual_dyn.asnumpy(), **kw)
     onp.testing.assert_allclose(expected, actual_sta.asnumpy(), **kw)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype, tol', [(onp.float32, 1e-5)])
+@pytest.mark.parametrize('shape', [(7, 7)])
+@pytest.mark.parametrize('maxiter', [3])
+def test_sparse_cg_against_scipy(dtype, tol, shape, maxiter):
+    """
+    Feature: ALL TO ALL
+    Description: test cases of CSRTensor for cg
+    Expectation: the result match scipy. Currently CSRMV only supports GPU and float32
+    """
+    onp.random.seed(0)
+    indptr = onp.arange(shape[0] + 1)
+    indices = onp.arange(shape[0])
+    values = onp.random.random(shape[0]).astype(dtype)
+
+    # scipy
+    a = scipy.sparse.csr_matrix((values, indices, indptr), shape=shape)
+    b = onp.random.random(shape[0]).astype(dtype)
+    osp_res = scipy.sparse.linalg.cg(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    # mindspore
+    indptr = Tensor(indptr)
+    indices = Tensor(indices)
+    values = Tensor(values)
+    a = CSRTensor(indptr, indices, values, shape)
+    b = Tensor(b)
+
+    # using PYNATIVE MODE
+    context.set_context(mode=context.PYNATIVE_MODE)
+    msp_res_dyn = msp.sparse.linalg.cg(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    # using GRAPH MODE
+    context.set_context(mode=context.GRAPH_MODE)
+    msp_res_sta = msp.sparse.linalg.cg(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    kw = {"atol": tol, "rtol": tol}
+    onp.testing.assert_allclose(osp_res, msp_res_dyn.asnumpy(), **kw)
+    onp.testing.assert_allclose(osp_res, msp_res_sta.asnumpy(), **kw)
 
 
 @pytest.mark.level0
@@ -233,20 +275,62 @@ def test_graph_batched_gmres_against_scipy(n, dtype, tol, preconditioner, maxite
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype, tol', [(onp.float32, 1e-5)])
+@pytest.mark.parametrize('shape', [(7, 7)])
+@pytest.mark.parametrize('maxiter', [3])
+@pytest.mark.parametrize('solve_method', ['incremental', 'batched'])
+def test_sparse_gmres_against_scipy(dtype, tol, shape, maxiter, solve_method):
+    """
+    Feature: ALL TO ALL
+    Description: test cases of CSRTensor for gmres
+    Expectation: the result match scipy. Currently CSRMV only supports GPU and float32
+    """
+    onp.random.seed(0)
+    indptr = onp.arange(shape[0] + 1)
+    indices = onp.arange(shape[0])
+    values = onp.random.random(shape[0]).astype(dtype)
+
+    # scipy
+    a = scipy.sparse.csr_matrix((values, indices, indptr), shape=shape)
+    b = onp.random.random(shape[0]).astype(dtype)
+    osp_res = scipy.sparse.linalg.gmres(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    # mindspore
+    indptr = Tensor(indptr)
+    indices = Tensor(indices)
+    values = Tensor(values)
+    a = CSRTensor(indptr, indices, values, shape)
+    b = Tensor(b)
+
+    # # using PYNATIVE MODE
+    context.set_context(mode=context.PYNATIVE_MODE)
+    msp_res_dyn = msp.sparse.linalg.gmres(a, b, maxiter=maxiter, atol=tol, tol=tol, solve_method=solve_method)[0]
+
+    # using GRAPH MODE
+    context.set_context(mode=context.GRAPH_MODE)
+    msp_res_sta = msp.sparse.linalg.gmres(a, b, maxiter=maxiter, atol=tol, tol=tol, solve_method=solve_method)[0]
+
+    kw = {"atol": tol, "rtol": tol}
+    onp.testing.assert_allclose(osp_res, msp_res_dyn.asnumpy(), **kw)
+    onp.testing.assert_allclose(osp_res, msp_res_sta.asnumpy(), **kw)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype_tol', [(onp.float64, 1e-10)])
+@pytest.mark.parametrize('dtype, tol', [(onp.float64, 1e-10)])
 @pytest.mark.parametrize('shape', [(4, 4), (7, 7)])
 @pytest.mark.parametrize('preconditioner', [None, 'identity', 'exact', 'random'])
 @pytest.mark.parametrize('maxiter', [1, 3])
-def test_bicgstab_against_scipy(dtype_tol, shape, preconditioner, maxiter):
+def test_bicgstab_against_scipy(dtype, tol, shape, preconditioner, maxiter):
     """
     Feature: ALL TO ALL
     Description: test cases for bicgstab
     Expectation: the result match scipy
     """
     onp.random.seed(0)
-    dtype, tol = dtype_tol
     A = create_full_rank_matrix(shape, dtype)
     b = onp.random.random(shape[:1]).astype(dtype)
     M = _fetch_preconditioner(preconditioner, A)
@@ -263,6 +347,48 @@ def test_bicgstab_against_scipy(dtype_tol, shape, preconditioner, maxiter):
     # using GRAPH MODE
     context.set_context(mode=context.GRAPH_MODE)
     msp_res_sta = msp.sparse.linalg.bicgstab(A, b, M=M, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    kw = {"atol": tol, "rtol": tol}
+    onp.testing.assert_allclose(osp_res, msp_res_dyn.asnumpy(), **kw)
+    onp.testing.assert_allclose(osp_res, msp_res_sta.asnumpy(), **kw)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype, tol', [(onp.float32, 1e-5)])
+@pytest.mark.parametrize('shape', [(7, 7)])
+@pytest.mark.parametrize('maxiter', [3])
+def test_sparse_bicgstab_against_scipy(dtype, tol, shape, maxiter):
+    """
+    Feature: ALL TO ALL
+    Description: test cases of CSRTensor for bicgstab
+    Expectation: the result match scipy. Currently CSRMV only supports GPU and float32
+    """
+    onp.random.seed(0)
+    indptr = onp.arange(shape[0] + 1)
+    indices = onp.arange(shape[0])
+    values = onp.random.random(shape[0]).astype(dtype)
+
+    # scipy
+    a = scipy.sparse.csr_matrix((values, indices, indptr), shape=shape)
+    b = onp.random.random(shape[0]).astype(dtype)
+    osp_res = scipy.sparse.linalg.bicgstab(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    # mindspore
+    indptr = Tensor(indptr)
+    indices = Tensor(indices)
+    values = Tensor(values)
+    a = CSRTensor(indptr, indices, values, shape)
+    b = Tensor(b)
+
+    # using PYNATIVE MODE
+    context.set_context(mode=context.PYNATIVE_MODE)
+    msp_res_dyn = msp.sparse.linalg.bicgstab(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
+
+    # using GRAPH MODE
+    context.set_context(mode=context.GRAPH_MODE)
+    msp_res_sta = msp.sparse.linalg.bicgstab(a, b, maxiter=maxiter, atol=tol, tol=tol)[0]
 
     kw = {"atol": tol, "rtol": tol}
     onp.testing.assert_allclose(osp_res, msp_res_dyn.asnumpy(), **kw)
