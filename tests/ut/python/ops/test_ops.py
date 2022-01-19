@@ -2445,6 +2445,11 @@ test_case_nn_ops = [
 ]
 
 test_case_array_ops = [
+    ('FillDiagonal', {
+        'block': P.FillDiagonal(fill_value=9.9),
+        'desc_inputs': [[8, 8]],
+        'desc_bprop': [[8, 8]],
+        'skip': ['backward']}),
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
         'desc_inputs': [[1, 3, 2, 2]],
