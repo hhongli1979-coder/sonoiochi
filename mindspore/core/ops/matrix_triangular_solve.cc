@@ -50,7 +50,7 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
 
   std::cout << "\n\n==============================Getting inner most 2 done==============================\n" 
             << "matrix_row: " << matrix_row << ", rhs_row: " << rhs_row << "\n"
-            << "matrix_col: " << matrix_col << ", rhs_col: " << rhs_col << "\n";
+            << "matrix_col: " << matrix_col << ", rhs_col: " << rhs_last[1] << "\n";
 
 
   std::cout << "\n\n==============================Checking shape==============================\n\n" ;          
@@ -69,7 +69,7 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
 
   auto out_shape = std::make_shared<abstract::Shape>(rhs_shape);
 
-  std::cout << "\n\n==============================Getting output shape done==============================\n" ;
+  std::cout << "\n\n==============================Getting output shape done==============================\n"
             << "output shape: " << out_shape <<  "\n";
   return out_shape;
 }
