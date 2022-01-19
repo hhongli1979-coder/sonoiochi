@@ -17,6 +17,7 @@
 #include "src/expression/ops/conv.h"
 #include <memory>
 #include "src/expression/ops/depend.h"
+#include "src/expression/ops/transpose.h"
 #include "nnacl/conv_parameter.h"
 #include "src/expression/import.h"
 
@@ -62,14 +63,18 @@ void ConvM::CreateWeight() {
 
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad
+  EXPR *in = yt;
+  if (yt->format() != NHWC) {
+    in= TransposeM::TransposeCHW2HWC(yt); 
+  }
   auto inGrad = new ConvInputGradM(*this);
-  auto ig = (*inGrad)({yt, input(1), inGrad->input(2)});
+  auto ig = (*inGrad)({in, input(1), inGrad->input(2)});
   // Execution Control Flow !
   auto depend = NN::Depend();
   auto de = (*depend)({inGrad->expr()});
   // Generate Filter Grad
   auto filterGrad = new ConvFilterGradM(*this);
-  auto fg = (*filterGrad)({yt, input(0), filterGrad->input(2), de[0]});
+  auto fg = (*filterGrad)({in, input(0), filterGrad->input(2), de[0]});
   std::vector<EXPR *> res = {ig[0], fg[0]};
   return res;
 }

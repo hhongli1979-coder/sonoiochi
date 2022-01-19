@@ -26,8 +26,12 @@ namespace lite {
 
 class TransposeM : public Node {
  public:
-  TransposeM() {
-    set_primitive(schema::PrimitiveType_Transpose);
+  TransposeM()=default;
+  TransposeM(const std::vector<int> &vector);
+  static EXPR *TransposeCHW2HWC(EXPR *in) {
+    std::vector<int> res={0, 2, 3, 1};
+    auto trans = new TransposeM(res);
+    return (*trans)({in}).front();
   }
 };
 
