@@ -70,8 +70,8 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
   auto out_shape = std::make_shared<abstract::Shape>(rhs_shape);
 
   std::cout << "\n\n==============================Getting output shape done==============================\n"
-            << "output shape: " << out_shape <<  "\n";
-  return rhs_shape;
+            << "rhs shape: " << rhs_shape <<  "\n";
+  return out_shape;
 }
 
 TypePtr MatrixTriangularSolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
