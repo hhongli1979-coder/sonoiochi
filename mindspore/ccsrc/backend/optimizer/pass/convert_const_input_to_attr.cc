@@ -68,6 +68,9 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
       }
     }
   }
+  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimStridedSliceGrad->name() && device == kAscendDevice) {
+    return nullptr;
+  }
   ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
 
   return node;
