@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_SOLVE_TRIANGULAR_CPU_KERNEL_H_
 
 #include <vector>
+#include "openblas/cblas.h"
+#include "openblas/lapack.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
@@ -36,9 +38,13 @@ class SolveTriangularCPUKernel : public CPUKernel {
  private:
   int m_{0};
   int n_{0};
-  bool lower_{false};
-  bool trans_{false};
-  bool unit_diagonal_{false};
+  // cblas API
+  const CBLAS_ORDER order_{CblasRowMajor};
+  const CBLAS_SIDE side_{CblasLeft};
+  CBLAS_UPLO uplo_{CblasUpper};
+  CBLAS_TRANSPOSE transa_{CblasNoTrans};
+  CBLAS_DIAG diag_{CblasNonUnit};
+  const T alpha_{1};
 };
 
 MS_REG_CPU_KERNEL_T(
