@@ -369,6 +369,16 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] Interpreted node.
   void set_interpreted_node(const AnfNodePtr &node) { interpreted_node_ = node; }
 
+  /// \brief Check if there is a subgraph node.
+  ///
+  /// \return True if there is a subgraph node, otherwise false.
+  bool is_subgraph_node() { return is_subgraph_node_; }
+
+  /// \brief Set is_subgraph_node flag.
+  ///
+  /// \param[in] is_subgraph_node flag.
+  void set_is_subgraph_node(const bool &is_subgraph_node) { is_subgraph_node_ = is_subgraph_node; };
+
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -385,6 +395,7 @@ class MS_CORE_API AnfNode : public Base {
   bool interpret_internal_type_;
   bool interpret_special_type_;
   AnfNodePtr interpreted_node_;
+  bool is_subgraph_node_;
 };
 
 // CNode represents the complex node with a set of arguments.
