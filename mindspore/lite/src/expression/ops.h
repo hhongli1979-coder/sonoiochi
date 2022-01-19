@@ -51,7 +51,8 @@ Node *Mul();
 Node *Neg();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
-Node *Adam(float lr);
+Node *Adam(float learning_rate = 1e-3, float beta1 = 0.9, float beta2 = 0.999, float eps = 1e-8,
+           bool use_nesterov = false, float weight_decay = 0.0, float loss_scale = 1.0);
 
 
 // TODO

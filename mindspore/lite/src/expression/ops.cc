@@ -37,10 +37,10 @@ void InputM::SetUp(const std::vector<int> &dims, TypeId data_type, int fmt) {
   expr()->set_data_type(data_type);
   expr()->set_format(fmt);
   set_primitive(schema::PrimitiveType_NONE);
-} 
+}
 
 InputM::InputM(const std::vector<int> &dims, TypeId data_type, int fmt) : Node() {
-     SetUp(dims,data_type,fmt);  
+     SetUp(dims,data_type,fmt);
   }
 
 InputM::InputM(const schema::Tensor *tensor): Node() {

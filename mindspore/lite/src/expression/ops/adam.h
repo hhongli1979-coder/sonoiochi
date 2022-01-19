@@ -25,15 +25,16 @@ namespace mindspore {
 namespace lite {
 class AdamM: public Node {
   public:
-  AdamM(float lr) : lr_(lr) {
-    set_primitive(schema::PrimitiveType_Adam);
-    set_name("Adam");
-  }
-  Node *Clone() override;
+  AdamM() = default;
+  AdamM(float learning_rate, float beta1, float beta2, float eps,
+        bool use_nesterov, float weight_decay, float loss_scale);
+  std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) override;
   private:
-  float lr_;  
+  float weight_decay_;
+  float loss_scale_;
 };
 
-}
-}
-#endif 
+}  // namespace lite
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
+

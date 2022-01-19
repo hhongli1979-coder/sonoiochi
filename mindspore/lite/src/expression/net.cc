@@ -133,14 +133,14 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
       }
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
-        auto opt = optimizer->Clone();
-        if (opt == nullptr) {
+        auto opt = optimizer->Clone(yt, input);
+        auto opt_op = opt.at(0)->node();
+        if (opt_op == nullptr) {
           MS_LOG(ERROR) << optimizer->name() << " is not an optimizer";
           return RET_ERROR;
         }
-        opt->set_name(name() + "/" + UniqueName(opt->name()));
-        auto optout = (*opt)({inGrad, input});
-        output_.push_back(optout[0]);
+        opt_op->set_name(name() + "/" + UniqueName(opt_op->name()));
+        output_.push_back(opt.at(0));
       }
       auto link = std::make_pair(input, node->expr());
       backprop[link] = inGrad;

@@ -37,6 +37,7 @@ ActM::ActM(schema::ActivationType type) : Node() {
 
 std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   auto actGrad = new ActGradM(*this);
+  PushOp(actGrad);
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
   actGrad->expr()->SetSize(2);
@@ -74,7 +75,7 @@ static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
 ActGradM::ActGradM(Node &node) {
   CloneOpParam<ActivationParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_ActivationGrad);
-  set_name(name() + "/actGrad");
+  set_name("Gradients/" +  node.name() + "/actGrad");
 }
 
 std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {
