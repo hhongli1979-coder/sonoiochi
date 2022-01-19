@@ -43,6 +43,18 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
+# this is a ms function to match matrix
+def match_matrix(actual, expected, err_msg=''):
+    if actual.shape != expected.shape:
+        raise ValueError(
+            err_msg.join(f" actual shape {actual.shape} is not equal to expected input shape {expected.shape}"))
+    sub = mnp.subtract(actual, expected)
+    no_zero_count = mnp.count_nonzero(sub)
+    if no_zero_count:
+        raise ValueError(
+            err_msg.join(f" actual value: {actual} is not equal to expected input value: {expected}"))
+
+
 def create_full_rank_matrix(shape, dtype):
     if len(shape) < 2 or shape[-1] != shape[-2]:
         raise ValueError(
