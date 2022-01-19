@@ -39,6 +39,7 @@ mindspore.nn.probability.distribution.Gumbel
     >>> import mindspore.nn as nn
     >>> import mindspore.nn.probability.distribution as msd
     >>> from mindspore import Tensor
+    >>> import numpy as np
     >>> class Prob(nn.Cell):
     ...     def __init__(self):
     ...         super(Prob, self).__init__()
