@@ -36,7 +36,7 @@ class ApplyMomentumKernel : public ApplyMomentumCPUKernel, public OptimizerKerne
   ~ApplyMomentumKernel() override = default;
 
   void InitKernel(const CNodePtr &cnode) override {
-    MS_EXCEPTION_IF_NULL(cnode);
+    MS_ERROR_IF_NULL_WO_RET_VAL(cnode);
     ApplyMomentumCPUKernel::InitKernel(cnode);
     InitServerKernelInputOutputSize(cnode);
     GenerateReuseKernelNodeInfo();

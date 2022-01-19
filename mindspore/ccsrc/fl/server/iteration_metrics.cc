@@ -26,7 +26,7 @@ namespace fl {
 namespace server {
 bool IterationMetrics::Initialize() {
   config_ = std::make_unique<ps::core::FileConfiguration>(config_file_path_);
-  MS_EXCEPTION_IF_NULL(config_);
+  MS_ERROR_IF_NULL_W_RET_VAL(config_, false);
   if (!config_->Initialize()) {
     MS_LOG(WARNING) << "Initializing for metrics failed. Config file path " << config_file_path_
                     << " may be invalid or not exist.";
@@ -43,14 +43,14 @@ bool IterationMetrics::Initialize() {
     try {
       value_json = nlohmann::json::parse(value);
     } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "The hyper-parameter data is not in json format.";
+      MS_LOG(ERROR) << "The hyper-parameter data is not in json format.";
       return false;
     }
 
     // Parse the storage type.
     uint32_t storage_type = JsonGetKeyWithException<uint32_t>(value_json, ps::kStoreType);
     if (std::to_string(storage_type) != ps::kFileStorage) {
-      MS_LOG(EXCEPTION) << "Storage type " << storage_type << " is not supported.";
+      MS_LOG(ERROR) << "Storage type " << storage_type << " is not supported.";
       return false;
     }
 
@@ -58,7 +58,7 @@ bool IterationMetrics::Initialize() {
     metrics_file_path_ = JsonGetKeyWithException<std::string>(value_json, ps::kStoreFilePath);
     auto realpath = Common::CreatePrefixPath(metrics_file_path_.c_str());
     if (!realpath.has_value()) {
-      MS_LOG(EXCEPTION) << "Creating path for " << metrics_file_path_ << " failed.";
+      MS_LOG(ERROR) << "Creating path for " << metrics_file_path_ << " failed.";
       return false;
     }
 

@@ -36,7 +36,7 @@ Round::Round(const std::string &name, bool check_timeout, size_t time_window, bo
 
 void Round::Initialize(const std::shared_ptr<ps::core::CommunicatorBase> &communicator, const TimeOutCb &timeout_cb,
                        const FinishIterCb &finish_iteration_cb) {
-  MS_EXCEPTION_IF_NULL(communicator);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
   communicator_ = communicator;
   MS_LOG(INFO) << "Round " << name_ << " start initialize.";
   communicator_->RegisterMsgCallBack(name_, [&](std::shared_ptr<ps::core::MessageHandler> message) {
@@ -52,7 +52,7 @@ void Round::Initialize(const std::shared_ptr<ps::core::CommunicatorBase> &commun
 
   if (check_timeout_) {
     iter_timer_ = std::make_shared<IterationTimer>();
-    MS_EXCEPTION_IF_NULL(iter_timer_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(iter_timer_);
 
     // 1.Set the timeout callback for the timer.
     iter_timer_->SetTimeOutCallBack([this, timeout_cb](bool, const std::string &) -> void {
@@ -111,7 +111,7 @@ bool Round::ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t 
 }
 
 void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel);
   kernel_ = kernel;
   kernel_->set_stop_timer_cb(stop_timer_cb_);
   kernel_->set_finish_iteration_cb(finish_iteration_cb_);

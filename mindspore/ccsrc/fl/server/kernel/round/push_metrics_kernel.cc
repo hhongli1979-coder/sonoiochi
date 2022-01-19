@@ -26,7 +26,14 @@ void PushMetricsKernel::InitKernel(size_t) { local_rank_ = DistributedCountServi
 
 bool PushMetricsKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                const std::vector<AddressPtr> &outputs) {
-  MS_LOG(INFO) << "Launching PushMetricsKernel kernel.";
+  MS_LOG(DEBUG) << "Launching PushMetricsKernel kernel.";
+  if (inputs.size() != 1 || outputs.size() != 1) {
+    std::string reason = "inputs or outputs size is invalid.";
+    MS_LOG(ERROR) << reason;
+    GenerateOutput(outputs, reason.c_str(), reason.size());
+    return true;
+  }
+
   void *req_data = inputs[0]->addr;
   std::shared_ptr<FBBuilder> fbb = std::make_shared<FBBuilder>();
   if (fbb == nullptr || req_data == nullptr) {

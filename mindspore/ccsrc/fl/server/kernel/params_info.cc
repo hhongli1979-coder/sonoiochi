@@ -43,16 +43,20 @@ size_t ParamsInfo::inputs_num() const { return inputs_name_type_.size(); }
 
 size_t ParamsInfo::outputs_num() const { return outputs_name_type_.size(); }
 
-const std::pair<std::string, TypeId> &ParamsInfo::inputs_name_type(size_t index) const {
+const std::pair<std::string, TypeId> ParamsInfo::inputs_name_type(size_t index) const {
   if (index >= inputs_name_type_.size()) {
-    MS_LOG(EXCEPTION) << "Index " << index << " is out of bound of inputs_name_type_.";
+    MS_LOG(ERROR) << "Index " << index << " is out of bound of inputs_name_type_.";
+    std::pair<std::string, TypeId> ret;
+    return ret;
   }
   return inputs_name_type_[index];
 }
 
-const std::pair<std::string, TypeId> &ParamsInfo::outputs_name_type(size_t index) const {
+const std::pair<std::string, TypeId> ParamsInfo::outputs_name_type(size_t index) const {
   if (index >= outputs_name_type_.size()) {
-    MS_LOG(EXCEPTION) << "Index " << index << " is out of bound of outputs_name_type_.";
+    MS_LOG(ERROR) << "Index " << index << " is out of bound of outputs_name_type_.";
+    std::pair<std::string, TypeId> ret;
+    return ret;
   }
   return outputs_name_type_[index];
 }

@@ -74,7 +74,7 @@ bool PushListSignKernel::Launch(const std::vector<AddressPtr> &inputs, const std
       std::string reason = "verify signature failed.";
       BuildPushListSignKernelRsp(fbb, schema::ResponseCode_RequestError, reason,
                                  std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -82,12 +82,12 @@ bool PushListSignKernel::Launch(const std::vector<AddressPtr> &inputs, const std
       std::string reason = "verify signature timestamp failed.";
       BuildPushListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason,
                                  std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
   return LaunchForPushListSign(client_list_sign_req, iter_num, fbb, outputs);
@@ -100,8 +100,8 @@ bool PushListSignKernel::LaunchForPushListSign(const schema::SendClientListSign 
   size_t iter_client = IntToSize(client_list_sign_req->iteration());
   if (iter_num != iter_client) {
     std::string reason = "push list sign iteration number is invalid";
-    MS_LOG(WARNING) << reason;
-    MS_LOG(WARNING) << "server now iteration is " << iter_num << ". client request iteration is " << iter_client;
+    MS_LOG(WARNING) << reason << ". server now iteration is " << iter_num << ". client request iteration is "
+                    << iter_client;
     BuildPushListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(CURRENT_TIME_MILLI.count()),
                                iter_num);
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
@@ -117,7 +117,7 @@ bool PushListSignKernel::LaunchForPushListSign(const schema::SendClientListSign 
   MS_ERROR_IF_NULL_W_RET_VAL(client_list_sign_req->fl_id(), false);
   std::string fl_id = client_list_sign_req->fl_id()->str();
   if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
-    MS_LOG(ERROR) << "Current amount for PushListSignKernel is enough.";
+    MS_LOG(INFO) << "Current amount for PushListSignKernel is enough.";
     if (find(update_model_clients.begin(), update_model_clients.end(), fl_id) != update_model_clients.end()) {
       // client in get update model client list.
       BuildPushListSignKernelRsp(fbb, schema::ResponseCode_SUCCEED, "Current amount for PushListSignKernel is enough.",
@@ -132,7 +132,7 @@ bool PushListSignKernel::LaunchForPushListSign(const schema::SendClientListSign 
   }
   if (!PushListSign(iter_num, std::to_string(CURRENT_TIME_MILLI.count()), client_list_sign_req, fbb,
                     update_model_clients)) {
-    MS_LOG(ERROR) << "push client list sign failed.";
+    MS_LOG(WARNING) << "push client list sign failed.";
     GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
@@ -141,7 +141,7 @@ bool PushListSignKernel::LaunchForPushListSign(const schema::SendClientListSign 
     std::string reason = "Counting for push list sign request failed. Please retry later. " + count_reason;
     BuildPushListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(CURRENT_TIME_MILLI.count()),
                                iter_num);
-    MS_LOG(ERROR) << reason;
+    MS_LOG(WARNING) << reason;
     return true;
   }
   GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
@@ -173,7 +173,7 @@ sigVerifyResult PushListSignKernel::VerifySignature(const schema::SendClientList
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::FAILED;
   }
 
@@ -189,7 +189,7 @@ sigVerifyResult PushListSignKernel::VerifySignature(const schema::SendClientList
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 
@@ -217,6 +217,7 @@ bool PushListSignKernel::PushListSign(const size_t cur_iterator, const std::stri
     }
     return false;
   }
+
   std::vector<std::string> send_signs_clients;
   const fl::PBMetadata &clients_sign_pb_out =
     fl::server::DistributedMetadataStore::GetInstance().GetMetadata(kCtxClientListSigns);
@@ -225,13 +226,15 @@ bool PushListSignKernel::PushListSign(const size_t cur_iterator, const std::stri
   for (; iter != clients_sign_pb.client_list_sign().end(); ++iter) {
     send_signs_clients.push_back(iter->first);
   }
+
   if (find(send_signs_clients.begin(), send_signs_clients.end(), fl_id) != send_signs_clients.end()) {
     // the client has sended signature, return false.
     std::string reason = "The server has received the request, please do not request again.";
-    MS_LOG(ERROR) << reason;
+    MS_LOG(INFO) << reason;
     BuildPushListSignKernelRsp(fbb, schema::ResponseCode_SUCCEED, reason, next_req_time, cur_iterator);
     return false;
   }
+
   auto fbs_signature = client_list_sign_req->signature();
   std::vector<char> signature;
   if (fbs_signature != nullptr) {
@@ -251,13 +254,13 @@ bool PushListSignKernel::PushListSign(const size_t cur_iterator, const std::stri
   }
   std::string reason = "send update model client list signature success. ";
   BuildPushListSignKernelRsp(fbb, schema::ResponseCode_SUCCEED, reason, next_req_time, cur_iterator);
-  MS_LOG(INFO) << "CipherMgr::PushClientListSign Success";
+  MS_LOG(DEBUG) << "CipherMgr::PushClientListSign Success";
   return true;
 }
 
 bool PushListSignKernel::Reset() {
-  MS_LOG(INFO) << "ITERATION NUMBER IS : " << LocalMetaStore::GetInstance().curr_iter_num();
-  MS_LOG(INFO) << "Push list sign kernel reset!";
+  MS_LOG(INFO) << "Push list sign kernel reset! ITERATION NUMBER IS : "
+               << LocalMetaStore::GetInstance().curr_iter_num();
   DistributedCountService::GetInstance().ResetCounter(name_);
   DistributedMetadataStore::GetInstance().ResetMetadata(kCtxClientListSigns);
   StopTimer();

@@ -31,9 +31,9 @@ void UpdateModelKernel::InitKernel(size_t threshold_count) {
   }
   InitClientVisitedNum();
   executor_ = &Executor::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(executor_);
   if (!executor_->initialized()) {
-    MS_LOG(EXCEPTION) << "Executor must be initialized in server pipeline.";
+    MS_LOG(ERROR) << "Executor must be initialized in server pipeline.";
     return;
   }
 
@@ -92,7 +92,7 @@ bool UpdateModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
     if (verify_result == sigVerifyResult::FAILED) {
       std::string reason = "verify signature failed.";
       BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
@@ -100,12 +100,12 @@ bool UpdateModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
     if (verify_result == sigVerifyResult::TIMEOUT) {
       std::string reason = "verify signature timestamp failed.";
       BuildUpdateModelRsp(fbb, schema::ResponseCode_OutOfTime, reason, "");
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
     if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
+      MS_LOG(DEBUG) << "verify signature passed!";
     }
   }
 
@@ -158,7 +158,7 @@ ResultCode UpdateModelKernel::ReachThresholdForUpdateModel(const std::shared_ptr
     BuildUpdateModelRsp(
       fbb, schema::ResponseCode_OutOfTime, reason,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-    MS_LOG(WARNING) << reason;
+    MS_LOG(INFO) << reason;
     return ResultCode::kSuccessAndReturn;
   }
   return ResultCode::kSuccess;
@@ -181,14 +181,14 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
   PBMetadata device_metas = DistributedMetadataStore::GetInstance().GetMetadata(kCtxDeviceMetas);
   FLIdToDeviceMeta fl_id_to_meta = device_metas.device_metas();
   std::string update_model_fl_id = update_model_req->fl_id()->str();
-  MS_LOG(INFO) << "UpdateModel for fl id " << update_model_fl_id;
+  MS_LOG(DEBUG) << "UpdateModel for fl id " << update_model_fl_id;
   if (ps::PSContext::instance()->encrypt_type() != ps::kPWEncryptType) {
     if (fl_id_to_meta.fl_id_to_meta().count(update_model_fl_id) == 0) {
       std::string reason = "devices_meta for " + update_model_fl_id + " is not set. Please retry later.";
       BuildUpdateModelRsp(
         fbb, schema::ResponseCode_OutOfTime, reason,
         std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       return ResultCode::kSuccessAndReturn;
     }
   } else {
@@ -203,7 +203,7 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
       BuildUpdateModelRsp(
         fbb, schema::ResponseCode_OutOfTime, reason,
         std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-      MS_LOG(ERROR) << reason;
+      MS_LOG(WARNING) << reason;
       return ResultCode::kSuccessAndReturn;
     }
   }
@@ -277,7 +277,7 @@ ResultCode UpdateModelKernel::CountForUpdateModel(const std::shared_ptr<FBBuilde
     BuildUpdateModelRsp(
       fbb, schema::ResponseCode_OutOfTime, reason,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-    MS_LOG(ERROR) << reason;
+    MS_LOG(WARNING) << reason;
     return count_reason == kNetworkError ? ResultCode::kFail : ResultCode::kSuccessAndReturn;
   }
   return ResultCode::kSuccess;
@@ -308,7 +308,7 @@ sigVerifyResult UpdateModelKernel::VerifySignature(const schema::RequestUpdateMo
     (void)key_attestations.emplace(std::pair<std::string, std::string>(iter->first, iter->second));
   }
   if (key_attestations.find(fl_id) == key_attestations.end()) {
-    MS_LOG(ERROR) << "can not find key attestation for fl_id: " << fl_id;
+    MS_LOG(INFO) << "can not find key attestation for fl_id: " << fl_id;
     return sigVerifyResult::TIMEOUT;
   }
 
@@ -324,7 +324,7 @@ sigVerifyResult UpdateModelKernel::VerifySignature(const schema::RequestUpdateMo
   if (!certVerify.verifyTimeStamp(fl_id, timestamp)) {
     return sigVerifyResult::TIMEOUT;
   }
-  MS_LOG(INFO) << "verify signature for fl_id: " << fl_id << " success.";
+  MS_LOG(DEBUG) << "verify signature for fl_id: " << fl_id << " success.";
   return sigVerifyResult::PASSED;
 }
 

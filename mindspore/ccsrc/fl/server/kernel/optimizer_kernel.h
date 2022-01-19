@@ -65,7 +65,7 @@ class OptimizerKernel : public CPUKernel {
   virtual void GenerateReuseKernelNodeInfo() = 0;
 
   void InitServerKernelInputOutputSize(const CNodePtr &kernel_node) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
+    MS_ERROR_IF_NULL_WO_RET_VAL(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     size_t type_size = sizeof(float);
     for (size_t input_index = 0; input_index < input_num; ++input_index) {

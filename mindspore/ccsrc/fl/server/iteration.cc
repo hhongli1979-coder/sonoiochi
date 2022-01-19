@@ -36,9 +36,8 @@ Iteration::~Iteration() {
 }
 
 void Iteration::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
-  MS_EXCEPTION_IF_NULL(communicator);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
   communicator_ = communicator;
-  MS_EXCEPTION_IF_NULL(communicator_);
   communicator_->RegisterMsgCallBack("syncIteration",
                                      std::bind(&Iteration::HandleSyncIterationRequest, this, std::placeholders::_1));
   communicator_->RegisterMsgCallBack(
@@ -53,7 +52,7 @@ void Iteration::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommu
 }
 
 void Iteration::RegisterEventCallback(const std::shared_ptr<ps::core::ServerNode> &server_node) {
-  MS_EXCEPTION_IF_NULL(server_node);
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_node);
   server_node_ = server_node;
   server_node->RegisterCustomEventCallback(static_cast<uint32_t>(ps::UserDefineEvent::kIterationRunning),
                                            std::bind(&Iteration::ProcessIterationRunningEvent, this));
@@ -62,14 +61,14 @@ void Iteration::RegisterEventCallback(const std::shared_ptr<ps::core::ServerNode
 }
 
 void Iteration::AddRound(const std::shared_ptr<Round> &round) {
-  MS_EXCEPTION_IF_NULL(round);
+  MS_ERROR_IF_NULL_WO_RET_VAL(round);
   rounds_.push_back(round);
 }
 
 void Iteration::InitRounds(const std::vector<std::shared_ptr<ps::core::CommunicatorBase>> &communicators,
                            const TimeOutCb &timeout_cb, const FinishIterCb &finish_iteration_cb) {
   if (communicators.empty()) {
-    MS_LOG(EXCEPTION) << "Communicators for rounds is empty.";
+    MS_LOG(ERROR) << "Communicators for rounds is empty.";
     return;
   }
 
@@ -357,7 +356,7 @@ void Iteration::WaitAllRoundsFinish() const {
 }
 
 void Iteration::set_recovery_handler(const std::shared_ptr<ServerRecovery> &server_recovery) {
-  MS_EXCEPTION_IF_NULL(server_recovery);
+  MS_ERROR_IF_NULL_WO_RET_VAL(server_recovery);
   server_recovery_ = server_recovery;
 }
 
@@ -427,7 +426,7 @@ bool Iteration::NotifyLeaderMoveToNextIteration(bool is_last_iter_valid, const s
     MS_LOG(WARNING) << "Sending notify leader server to proceed next iteration request to leader server 0 failed.";
     std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationForPrepareForNextIter));
   }
-  MS_LOG(INFO) << "Notify leader server to control the cluster to proceed to next iteration success";
+  MS_LOG(DEBUG) << "Notify leader server to control the cluster to proceed to next iteration success";
   return true;
 }
 
