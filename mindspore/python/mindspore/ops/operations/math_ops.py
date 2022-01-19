@@ -4951,6 +4951,62 @@ class Atan2(_MathBinaryOp):
     """
 
 
+class SparseSegmentSumWithNumSegments(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor, but it is allowed to miss id in segment_ids.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor.
+        - **indices** (Tensor) - 1-D Tensor. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N)`.
+        - **segment_ids** (Tensor) - segment_ids: 1-D Tensor. Must be one of the following types: int32, int64.
+          Values should be sorted and can be repeated. The shape should be :math:`(N)`.
+        - **num_segments** (Tensor) - Num_segments should equal the number of distinct segment_ids.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the value of `num_segments`.
+
+    Raises:
+        TypeError: If dtype of `x` is not in [int8, int16, int32, int64, uint8, uint16, float16, float32, float64].
+        TypeError: If dtype of `indices` is not int32 or int64.
+        TypeError: If dtype of `segment_ids` and `indices` mismatch.
+        TypeError: If dtype of `num_segments` and `indices` mismatch.
+        TypeError: If `x` or `indices` or `segment_ids` or `num_segments` is not a tensor.
+        ValueError: If rank of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If rank of `num_segments` is bigger than 1.
+        ValueError: If numelements of `num_segments` is not 1.
+        ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
+        ValueError: If the first dimension of `indices` is bigger than the first dimension of `x`.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If the last number of `segment_ids` is bigger than or equal to `num_segments`.
+        ValueError: If `indices` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 0, 0], [0, 1, 1, 0], [1, 0, 1, 0], dtype=ms.float16)
+        >>> indices = Tensor([0, 2, 1], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 0, 2], dtype=ms.int32)
+        >>> num_segments = Tensor([4], dtype=ms.int32)
+        >>> sparse_segment_sum_with_num_segments = ops.SparseSegmentSumWithNumSegments()
+        >>> output = sparse_segment_sum_with_num_segments(x, indices, segment_ids)
+        >>> print(output)
+        [[1. 1. 1. 0.]
+         [0. 0. 0. 0.]
+         [0. 1. 1. 0.]
+         [0. 0. 0. 0.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSumWithNumSegments"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'num_segments'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class SquareSumAll(PrimitiveWithInfer):
     r"""
     Returns the square sum of a tensor element-wise
