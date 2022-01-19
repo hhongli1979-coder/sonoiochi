@@ -25,11 +25,11 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  std::cout << "\n\n==============================In infer shape==============================\n\n" ;
+  std::cout << "\n==============================Infer shape==============================\n" ;
   MS_EXCEPTION_IF_NULL(primitive);
-  std::cout << "\n\n==============================Checking null prim==============================\n\n" ;
+  std::cout << "\n==============================Checking null prim==============================\n" ;
   auto prim_name = primitive->name();
-  std::cout << "\n\n==============================Getting input shape==============================\n\n" ;
+  std::cout << "\n==============================Getting input shape==============================\n" ;
   auto matrix_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto rhs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("input matrix rank", SizeToLong(matrix_shape.size()), kGreaterEqual, 2L,
@@ -37,10 +37,10 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
   (void)CheckAndConvertUtils::CheckInteger("input rhs rank", SizeToLong(rhs_shape.size()), kGreaterEqual, 2L,
                                            prim_name);
 
-  std::cout << "\n\n==============================Getting shape done==============================\n" 
-            << "matrix_shape: " << matrix_shape << ", rhs_shape: " << rhs_shape << "\n\n\n\n\n";
+  std::cout << "\n==============================Getting shape done==============================\n" 
+            << "matrix_shape: " << matrix_shape << ", rhs_shape: " << rhs_shape << "\n\n\n";
 
-  std::cout << "\n\n==============================Geting inner most 2==============================\n\n" ;
+  std::cout << "\n==============================Geting inner most 2==============================\n" ;
   constexpr size_t offset = 2;
   std::vector<int> matrix_last(matrix_shape.end() - offset, matrix_shape.end());
   std::vector<int> rhs_last(rhs_shape.end() - offset, rhs_shape.end());
@@ -48,12 +48,12 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
   int64_t matrix_col = matrix_last[1];
   int64_t rhs_row = rhs_last[0];
 
-  std::cout << "\n\n==============================Getting inner most 2 done==============================\n" 
+  std::cout << "\n==============================Getting inner most 2 done==============================\n" 
             << "matrix_row: " << matrix_row << ", rhs_row: " << rhs_row << "\n"
             << "matrix_col: " << matrix_col << ", rhs_col: " << rhs_last[1] << "\n";
 
 
-  std::cout << "\n\n==============================Checking shape==============================\n\n" ;          
+  std::cout << "\n==============================Checking shape==============================\n" ;          
   if (matrix_row != rhs_row) {
       MS_EXCEPTION(ValueError) << "For " << prim_name << " evaluator shapes of inputs can not do this operator, "
                                << "got " << matrix_row << " and " << rhs_row << " , with mstrix shape " << matrix_shape
@@ -64,18 +64,15 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
                                << "got " << matrix_row << " and " << matrix_col << " , with mstrix shape " << matrix_shape
                                << ". Inner-most 2 demision of input matrix must be square";
     }
-  
-  std::cout << "\n\n==============================Getting output shape==============================\n\n" ;
 
-  auto out_shape = std::make_shared<abstract::Shape>(rhs_shape);
+  std::cout << "\n==============================Getting output shape==============================\n"
+            << "rhs shape when output: " << rhs_shape <<  "\n";
 
-  std::cout << "\n\n==============================Getting output shape done==============================\n"
-            << "rhs shape: " << rhs_shape <<  "\n";
-  return out_shape;
+  return std::make_shared<abstract::Shape>(rhs_shape);
 }
 
 TypePtr MatrixTriangularSolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  std::cout << "\n\n=============================Infer type==============================\n\n" ;
+  std::cout << "\n=============================Infer type==============================\n" ;
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_dtype = input_args[0]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat32,  kFloat64,   kComplex64,     kComplex128};
@@ -84,7 +81,7 @@ TypePtr MatrixTriangularSolveInferType(const PrimitivePtr &primitive, const std:
 }  // namespace
 AbstractBasePtr MatrixTriangularSolveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
-  std::cout << "\n\n==============================Infer==============================\n\n" ;
+  std::cout << "\n==============================Infer==============================\n" ;
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 2, prim_name);
