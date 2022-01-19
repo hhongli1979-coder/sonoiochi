@@ -33,10 +33,8 @@ extern "C" int CustomAddMulDivBprop(int nparam, void **params, int *ndims, int64
   constexpr int TOTAL_PARAM_NUM = 7;
 
   // Users can add any check on their need. If check fails, user can return any value larger than 0 to safely exit.
-  // Return value larger than 0 will cause mindspore to stop computing and safely exit.
-  // Specially, return 1 will show log: "Number of parameters passed is inconsistent with what the user wants".
-  // return 2 will show log: "Type of parameters passed is inconsistent with what the user wants".
-
+  // Return value not equal to 0 will cause mindspore to stop computing and safely exit.
+  
   // This is to check if the num of parameters the same as what the user wants.
   // There are five inputs and two outputs, so the nparam should be 7.
   if (nparam != TOTAL_PARAM_NUM) {
