@@ -24,9 +24,21 @@
 namespace mindspore {
 namespace lite {
 
+
 class BroadcastGradientArgs {
  public:
   BroadcastGradientArgs(const std::vector<int> &dim0, const std::vector<int> &dim1) : dim0_(dim0), dim1_(dim1) {}
+  std::vector<std::vector<int>> operator()();
+
+ private:
+  static const int kInNum = 2;
+  const std::vector<int> &dim0_;
+  const std::vector<int> &dim1_;
+};
+
+class DynamicBroadcastGradientArgs {
+ public:
+  DynamicBroadcastGradientArgs(const std::vector<int> &dim0, const std::vector<int> &dim1) : dim0_(dim0), dim1_(dim1) {}
   std::vector<std::vector<int>> operator()();
 
  private:

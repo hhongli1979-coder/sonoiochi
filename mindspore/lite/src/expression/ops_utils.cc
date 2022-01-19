@@ -20,7 +20,99 @@
 namespace mindspore {
 namespace lite {
 
-void BroadcastGradientArgs::AddElementToGradReduceIdx(std::vector<std::vector<int>> *grad_reduce_idx,
+enum class State {
+  SAME,
+  X_ONE,
+  Y_ONE,
+};
+
+bool CompareShape(const std::vector<int> &x_shape, const std::vector<int> &y_shape) {
+  if (x_shape.size() != y_shape.size()) {
+    return false;
+  }
+
+  for (size_t i = 0; i < x_shape.size(); ++i) {
+    if (x_shape.at(i) != y_shape.at(i)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+void ComputeReduceIndex(const std::vector<int> &reverse_x, const std::vector<int> &reverse_y,
+                        std::vector<int> *grad_x_reduce_idx, std::vector<int> *grad_y_reduce_idy) {
+  MS_ASSERT(grad_x_reduce_idx != nullptr);
+  MS_ASSERT(grad_y_reduce_idy != nullptr);
+  const size_t n = reverse_x.size();
+  if (reverse_y.size() < n) {
+    MS_LOG_ERROR << "The size of reverse_y is less than the size of reverse_x.";
+  }
+  for (size_t i = 0; i < n; ++i) {
+    State curr;
+    const int x_i = reverse_x[i];
+    const int y_i = reverse_y[i];
+    const int reduce_idx = (n - 1 - i);
+    if (x_i == y_i) {
+      curr = State::SAME;
+    } else if (x_i == 1) {
+      grad_x_reduce_idx->push_back(reduce_idx);
+      curr = State::X_ONE;
+    } else if (y_i == 1) {
+      grad_y_reduce_idy->push_back(reduce_idx);
+      curr = State::Y_ONE;
+    } else {
+      MS_LOG_ERROR << "not compatible shape input for BroadcastGradientArgs";
+    }
+    if (curr == State::SAME && x_i == 1) {
+      grad_x_reduce_idx->push_back(reduce_idx);
+      grad_y_reduce_idy->push_back(reduce_idx);
+      continue;
+    }
+  }
+
+  std::reverse(grad_x_reduce_idx->begin(), grad_x_reduce_idx->end());
+  std::reverse(grad_y_reduce_idy->begin(), grad_y_reduce_idy->end());
+}
+
+std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
+  std::vector<std::vector<int>> input_dim(kInNum);
+  input_dim[0] = dim0_;
+  input_dim[1] = dim1_;
+  auto same_shape =  CompareShape(dim0_, dim1_);
+  if (same_shape) {
+    return {{}, {}};
+  }
+
+  std::vector<int> reverse_x;
+  std::vector<int> reverse_y;
+
+  (void)std::transform(dim0_.rbegin(), dim0_.rend(), std::back_inserter(reverse_x),
+                       [](const int &v) { return v; });
+  (void)std::transform(dim1_.rbegin(), dim1_.rend(), std::back_inserter(reverse_y),
+                       [](const int &v) { return v; });
+
+  if (reverse_x.size() > reverse_y.size()) {
+    reverse_y.resize(reverse_x.size(), 1);
+  } else {
+    reverse_x.resize(reverse_y.size(), 1);
+  }
+
+
+  std::vector<int> grad_x_reduce_idx;
+  std::vector<int> grad_y_reduce_idy;
+  ComputeReduceIndex(reverse_x, reverse_y, &grad_x_reduce_idx, &grad_y_reduce_idy);
+
+  // std::vector<int> abs_list_x;
+  // std::vector<int> abs_list_y;
+  // (void)std::transform(grad_x_reduce_idx.begin(), grad_x_reduce_idx.end(), std::back_inserter(abs_list_x),
+  //                      [](int v) { return v; });
+  // (void)std::transform(grad_y_reduce_idy.begin(), grad_y_reduce_idy.end(), std::back_inserter(abs_list_y),
+  //                      [](int v) { return v; });
+  return {grad_x_reduce_idx, grad_y_reduce_idy};
+}
+
+void DynamicBroadcastGradientArgs::AddElementToGradReduceIdx(std::vector<std::vector<int>> *grad_reduce_idx,
                                                       std::vector<bool> current_is_one, bool none_is_one,
                                                       const size_t largest_rank, size_t j) {
   for (size_t i = 0; i < kInNum; ++i) {
@@ -30,13 +122,13 @@ void BroadcastGradientArgs::AddElementToGradReduceIdx(std::vector<std::vector<in
   }
 }
 
-void BroadcastGradientArgs::UpdatePreIsOne(std::vector<bool> *prev_is_one, std::vector<bool> current_is_one) {
+void DynamicBroadcastGradientArgs::UpdatePreIsOne(std::vector<bool> *prev_is_one, std::vector<bool> current_is_one) {
   for (size_t i = 0; i < kInNum; ++i) {
     (*prev_is_one)[i] = current_is_one[i];
   }
 }
 
-std::vector<std::vector<int>> BroadcastGradientArgs::GetGradientIndices(
+std::vector<std::vector<int>> DynamicBroadcastGradientArgs::GetGradientIndices(
   const std::vector<std::vector<int>> &reverse_shape, const size_t largest_rank) {
   std::vector<std::vector<int>> grad_reduce_idx(kInNum);
   // indices of j-th component of each input.
@@ -84,7 +176,7 @@ std::vector<std::vector<int>> BroadcastGradientArgs::GetGradientIndices(
   return grad_reduce_idx;
 }
 
-std::vector<std::vector<int>> BroadcastGradientArgs::CalculateOutput(const std::vector<std::vector<int>> &x) {
+std::vector<std::vector<int>> DynamicBroadcastGradientArgs::CalculateOutput(const std::vector<std::vector<int>> &x) {
   std::vector<std::vector<int>> grad_reduce_idx(kInNum);
   bool all_equal = true;
   size_t largest_rank = 0;
@@ -117,7 +209,7 @@ std::vector<std::vector<int>> BroadcastGradientArgs::CalculateOutput(const std::
   return grad_reduce_idx;
 }
 
-std::vector<std::vector<int>> BroadcastGradientArgs::SetOutputValue(
+std::vector<std::vector<int>> DynamicBroadcastGradientArgs::SetOutputValue(
   const std::vector<std::vector<int>> &grad_reduce_idx, const std::vector<std::vector<int>> &input_dim) {
   std::vector<std::vector<int>> output(kInNum);
   for (size_t index = 0; index < kInNum; ++index) {
@@ -135,7 +227,7 @@ std::vector<std::vector<int>> BroadcastGradientArgs::SetOutputValue(
   return output;
 }
 
-std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
+std::vector<std::vector<int>> DynamicBroadcastGradientArgs::operator()() {
   std::vector<std::vector<int>> input_dim(kInNum);
   input_dim[0] = dim0_;
   input_dim[1] = dim1_;
