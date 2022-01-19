@@ -17,7 +17,7 @@ import pytest
 import numpy as onp
 import mindspore.scipy as msp
 from mindspore import context, Tensor
-from tests.st.scipy_st.utils import match_array
+from tests.st.scipy_st.utils import match_matrix
 
 DEFAULT_ALIGNMENT = "LEFT_LEFT"
 ALIGNMENT_LIST = ["RIGHT_LEFT", "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT"]
@@ -311,7 +311,7 @@ def test_matrix_set_diag(data_type):
                 expected_diag_matrix = input_mat * mask + banded_mat[0]
                 output = msp.ops_wrapper.matrix_set_diag(
                     Tensor(input_mat), Tensor(diagonal[0]), k=k_vec, alignment=align)
-                match_array(output.asnumpy(), expected_diag_matrix)
+                match_matrix(output, Tensor(expected_diag_matrix))
 
 
 @pytest.mark.level0
@@ -334,4 +334,4 @@ def test_graph_matrix_set_diag(data_type):
                 expected_diag_matrix = input_mat * mask + banded_mat[0]
                 output = msp.ops_wrapper.matrix_set_diag(
                     Tensor(input_mat), Tensor(diagonal[0]), k=k_vec, alignment=align)
-                match_array(output.asnumpy(), expected_diag_matrix)
+                match_matrix(output, Tensor(expected_diag_matrix))
