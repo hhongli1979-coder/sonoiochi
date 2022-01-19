@@ -16,6 +16,8 @@
 import numpy as onp
 from mindspore import Tensor
 import mindspore.numpy as mnp
+from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
 
 
 def to_tensor(obj, dtype=None):
@@ -43,14 +45,15 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-# this is a ms function to match matrix
+# this is a ms function to match matrix.
 def match_matrix(actual, expected, err_msg=''):
     if actual.shape != expected.shape:
         raise ValueError(
             err_msg.join(f" actual shape {actual.shape} is not equal to expected input shape {expected.shape}"))
-    sub = mnp.subtract(actual, expected)
-    no_zero_count = mnp.count_nonzero(sub)
-    if no_zero_count:
+    sub_abs = mnp.abs(mnp.subtract(actual, expected))
+
+    no_zero_max = P.Eps()(sub_abs)[0]
+    if no_zero_max > Tensor(0.0, dtype=mstype.float64):
         raise ValueError(
             err_msg.join(f" actual value: {actual} is not equal to expected input value: {expected}"))
 
