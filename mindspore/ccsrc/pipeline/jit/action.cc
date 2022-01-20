@@ -132,46 +132,6 @@ bool EnableMindRTForAscendSubGraph(const FuncGraphManagerPtr manager, FuncGraphP
   return false;
 }
 
-// Disable mindRT in the control flow scenario.
-void ResetMindRTEnable(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
-    return;
-  }
-
-  auto func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (func_graph != nullptr && func_graph->manager() != nullptr) {
-    auto manager = func_graph->manager();
-    size_t graph_nums = manager->func_graphs().size();
-    // Heterogeneous scenario
-    if (graph_nums == 1 && (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
-                            context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
-      return;
-    }
-    if (common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
-      MS_LOG(INFO) << "Enable Ascend MindRT";
-      if (common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) {
-        return;
-      }
-      // No control flow && control flow without while need multigraph-sink, so enable mindrt.
-      // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
-      if (EnableMindRTForAscendSubGraph(manager, func_graph)) {
-        return;
-      }
-    }
-
-    MS_LOG(INFO) << "Disable mindRT in the multi graphs scenario.";
-    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-    // Update the backend.
-    auto new_backend = compile::CreateBackend();
-    new_backend->SetDebugger();
-    res->SetResult(kBackend, new_backend);
-  }
-}
-
 void TaskEmitActionForMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   // Get the mindRT backend.
