@@ -56,7 +56,7 @@
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/base.h"
 #include "backend/session/session_factory.h"
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "abstract/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "vm/transform.h"
@@ -578,7 +578,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   PrimitivePtr op_prim = op_run_info->py_primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
   // Checking whether attr conversion is needed.
-  opt::ConstInputToAttrInfoRegister reg;
+  abstract::ConstInputToAttrInfoRegister reg;
   bool reg_exist = false;
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
@@ -589,7 +589,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
       (void)reg.SetConstInputToAttr(attr_indexes);
     }
   } else {
-    reg_exist = opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_run_info->op_name, &reg);
+    reg_exist = abstract::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_run_info->op_name, &reg);
   }
   if (op_run_info->is_dynamic_shape &&
       dynamic_shape_const_input_to_attr.find(op_run_info->op_name) == dynamic_shape_const_input_to_attr.end()) {

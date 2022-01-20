@@ -20,7 +20,7 @@
 #include "utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/primitive_infer_map.h"
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "abstract/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "common/common_test.h"
 namespace mindspore {
@@ -63,7 +63,7 @@ class TestAttrAndDynamicBackendInfer : public UT::Common {
 
 TEST_F(TestAttrAndDynamicBackendInfer, test_attr_and_dynamic_input_infer) {
   // Register Attr for ut
-  ConstInputToAttrInfoRegistry &reg = ConstInputToAttrInfoRegistry::Instance();
+  abstract::ConstInputToAttrInfoRegistry &reg = abstract::ConstInputToAttrInfoRegistry::Instance();
   reg.Register(kAttrConvertTestName, {1});
   // construct primitive
   PrimitivePtr prim_attr_test = std::make_shared<Primitive>(kAttrConvertTestName);

@@ -20,9 +20,10 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/ms_utils.h"
+#include "ir/anf.h"
 
 namespace mindspore {
-namespace opt {
+namespace abstract {
 class ConstInputToAttrInfoRegister {
  public:
   explicit ConstInputToAttrInfoRegister(const std::string &op_name = "") : op_name_(op_name) {}
@@ -51,6 +52,7 @@ class ConstInputToAttrInfoRegistry {
   static ConstInputToAttrInfoRegistry &Instance();
   void Register(const ConstInputToAttrInfoRegister &reg);
   void Register(const std::string &op_name, const mindspore::HashSet<size_t> &input_attr_set);
+  void Register(const PrimitivePtr &prim, const mindspore::HashSet<size_t> &input_attr_set);
   bool GetRegisterByOpName(const std::string &op_name, ConstInputToAttrInfoRegister *reg) const;
 
  private:
@@ -66,7 +68,7 @@ struct ConstInputToAttrInfoReceiver {
     ConstInputToAttrInfoRegistry::Instance().Register(reg);
   }
 };
-}  // namespace opt
+}  // namespace abstract
 
 #define REG_CONST_INPUT_TO_ATTR(op_name) REG_CONST_INPUT_TO_ATTR_UNIQ_HELPER(__COUNTER__, op_name)
 #define REG_CONST_INPUT_TO_ATTR_UNIQ_HELPER(ctr, op_name) REG_CONST_INPUT_TO_ATTR_UNIQ(ctr, op_name)

@@ -42,72 +42,31 @@
 #include "ops/slice.h"
 #include "ops/grad/slice_grad.h"
 #include "ops/lstm.h"
+#include "utils/anf_utils.h"
+#include "utils/utils.h"
+#include "abstract/const_input_to_attr_registry.h"
 
 namespace mindspore {
 namespace abstract {
-std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
-  using ShapeSet = std::set<int64_t>;
-  using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
-  static const auto &kOneHot = prim::kPrimOneHot->name();
-  static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
-  static const auto &kTranspose = prim::kPrimTranspose->name();
-  static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
-  static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
-  static const auto &kReduceSum = prim::kPrimReduceSum->name();
-  static const auto &kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
-  static const auto &kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
-  static const auto &kUnsortedSegmentMin = prim::kPrimUnsortedSegmentMin->name();
-  static const auto &kUnsortedSegmentMax = prim::kPrimUnsortedSegmentMax->name();
-  static const auto &kGather = prim::kPrimGather->name();
-  static const auto &kGatherV2 = prim::kPrimGatherV2->name();
-  static const auto &kRange = prim::kPrimRange->name();
-  static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
-  static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
-  static const auto &kTile = prim::kPrimTile->name();
-  static const auto &kSlice = prim::kPrimSlice->name();
-  static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
-  static const auto &kReshape = prim::kPrimReshape->name();
-  // Common dynamic shape depends.
-  static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
-                                                        {kUnsortedSegmentMin, ShapeSet{2}},
-                                                        {kUnsortedSegmentMax, ShapeSet{2}},
-                                                        {kGather, ShapeSet{2}},
-                                                        {kGatherV2, ShapeSet{2}},
-                                                        {kRange, ShapeSet{0, 1, 2}},
-                                                        {kConv2DBackpropFilter, ShapeSet{2}},
-                                                        {kConv2DBackpropInput, ShapeSet{2}},
-                                                        {kOneHot, ShapeSet{1, 3}},
-                                                        {kDropoutGenMask, ShapeSet{0}},
-                                                        {kStridedSlice, ShapeSet{1, 2, 3}},
-                                                        {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
-                                                        {kTile, ShapeSet{1}},
-                                                        {kReshape, ShapeSet{1}},
-                                                        {kSlice, ShapeSet{1, 2}},
-                                                        {kSliceGrad, ShapeSet{2, 3}},
-                                                        {kDynamicBroadcastTo, ShapeSet{1}}};
-
+std::set<size_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Invalid inputs";
   }
-  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->ToString();
+
+  auto prim_name = AnfUtils::GetCNodeName(cnode);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  // Special dynamic shape depends for Ascend.
-  if (device == kAscendDevice && (prim_name == kReduceSum || prim_name == kTranspose)) {
-    return {1};
-  }
 
-  auto iter = dynamic_shape_depends.find(prim_name);
-  if (iter != dynamic_shape_depends.end()) {
-    int64_t cnode_input_size = SizeToLong(cnode->inputs().size());
-    ShapeSet res;
-    auto ori = iter->second;
-    (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
+  ConstInputToAttrInfoRegister reg;
+  auto ret = ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(prim_name, &reg);
+  if (ret && !IsSpecialDynamicOp(device, prim_name)) {
+    auto depend_inputs_list = reg.GetConstInputAttrInfo();
+    auto cnode_input_size = cnode->inputs().size();
+    std::set<size_t> res;
+    (void)std::copy_if(depend_inputs_list.begin(), depend_inputs_list.end(), std::inserter(res, res.begin()),
                        [&](auto idx) { return idx < cnode_input_size - 1; });
     return res;
   }
