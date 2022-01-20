@@ -691,6 +691,7 @@ class DataFrame(LogicalOpMixin):
                                         col_levell=col_level,
                                         col_fill=col_fill)
 
+<<<<<<< HEAD
     def applymap(self, func, na_action=None, **kwargs):
         """Apply a function to a Dataframe element-wise.
 
@@ -732,3 +733,34 @@ class DataFrame(LogicalOpMixin):
         #     return self.where(key) ### will use DataFrame.where() API
         else:
             return self._qc.default_to_pandas(self, pandas.DataFrame.__getitem__, key)
+
+    def agg(self, func=None, axis=0, *args, **kwargs):
+        axis = self._get_axis_number(axis)
+        result = None
+
+        if axis == 0:
+            result = self._aggregate(func, _axis=axis, *args, **kwargs)
+        if result is None:
+            kwargs.pop("is_transform", None)
+            return self.apply(func, axis=axis, args=args, **kwargs)
+        return result
+
+    def _aggregate(self, func, *args, **kwargs):
+        _axis = kwargs.pop("_axis", 0)
+        kwargs.pop("_level", None)
+
+        if isinstance(func, str):
+            kwargs.pop("is_transform", None)
+            return self._string_function(func, *args, **kwargs)
+
+        elif func is None or isinstance(func, dict):
+            return self._qc.default_to_pandas(self, self.agg, func, *args, **kwargs)
+
+        kwargs.pop("is_transform", None)
+        return self.apply(func, axis=axis, args=args, **kwargs)
+
+    def _string_function(self, func, *args, **kwargs):
+        f = self._qc._validate_string_func(func)
+        if f is not None:
+            return self._qc.default_to_pandas("agg", func, *args, **kwargs)
+        raise ValueError("{} is an unknown string function".format(func))

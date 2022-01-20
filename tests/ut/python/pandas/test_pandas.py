@@ -159,6 +159,15 @@ def test_cumprod():
         return df
     TESTUTIL.compare(test_cumprod)
 
+def test_agg():
+    """
+    Test cummax
+    """
+    def test_agg(df):
+        df = df.agg()
+        return df
+    TESTUTIL.compare(test_agg)
+
 def test_groupby():
 
     def test_gb_only(df):
