@@ -149,15 +149,6 @@ def test_concat_output():
     compile_net(net)
 
 
-def test_concat_output_no_full_split():
-    context.set_auto_parallel_context(
-        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    strategy1 = ((2, 2, 2), (2, 2, 2))
-    strategy2 = ((1, 2, 2), (1, 2, 2))
-    net = Net2(_w1, strategy1, strategy2)
-    compile_net(net)
-
-
 def test_concat_no_strategy():
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
