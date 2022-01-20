@@ -44,7 +44,7 @@ class _ROISpatialData(metaclass=ABCMeta):
             self.roi_end = np.maximum(self.roi_start + roi_size, self.roi_start)
         else:
             if roi_start is None or roi_end is None:
-                raise ValueError("For '_ROISpatialData', When either 'roi_center' or 'roi_size' is None, "
+                raise ValueError("For 'HausdorffDistance.update', When either 'roi_center' or 'roi_size' is None, "
                                  "neither 'roi_start' nor 'roi_end' can be None.")
             self.roi_start = np.maximum(np.asarray(roi_start, dtype=np.int16), 0)
             self.roi_end = np.maximum(np.asarray(roi_end, dtype=np.int16), self.roi_start)
@@ -78,7 +78,7 @@ class HausdorffDistance(Metric):
 
     where h(A,B) is the maximum distance of a set A to the nearest point in the set B, h(B,A) is the maximum distance
     of a set B to the nearest point in the set A. The distance calculation is oriented, which means that most of times
-    :math: `h(A, B)` is not equal to :math: `h(B, A)`.
+    :math:`h(A, B)` is not equal to :math:`h(B, A)`.
 
     Args:
         distance_metric (string): Three distance measurement methods are supported: "euclidean", "chessboard" or
