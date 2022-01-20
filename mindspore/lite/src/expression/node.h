@@ -96,8 +96,8 @@ class Node {
   Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name, const void *data);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }
-  void AddLearn(Node *node) { learnable_.insert(node); }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
+  virtual void SetLearn() {}
   virtual std::set<Node *> FindLearnable() { return learnable_; }
   std::vector<int> &dims() { return expr()->dims(); }
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
@@ -109,6 +109,7 @@ class Node {
   std::vector<EXPR> expr_; // hold outputs
   std::vector<Node *> ops_; //all nodes or subnets
   int InferShape();
+  void AddLearn(Node *node) { learnable_.insert(node); }
  
  virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex);

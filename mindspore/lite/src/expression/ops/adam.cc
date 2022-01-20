@@ -24,6 +24,8 @@ namespace lite {
 std::vector<EXPR *> AdamM::Clone(EXPR* grad, EXPR* weight) {
   auto adam = new AdamM();
   adam->CloneOpParam<AdamParameter>(OpParam());
+  adam->set_name(UniqueName(name()));
+  adam->set_primitive(primitive());
   adam->expr()->SetSize(10);
   // setup weight and momentum
   adam->expr()->set_params(0, weight);
@@ -66,20 +68,17 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   PushOp(mul1);
   auto mul2 = NN::Mul();
   PushOp(mul2);
-
   auto tmp = 1.0f;
   mul1->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
   mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta1);
-  assign1->expr()->set_params(0, mul1->input(0));
-  assign1->expr()->set_params(1, mul1->output(0));
-
+  auto o1 = (*mul1)({});
+  (*assign1)({mul1->input(0), o1.front()});
   mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
   mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta2);
-  assign2->expr()->set_params(0, mul2->input(0));
-  assign2->expr()->set_params(1, mul2->output(0));
-
-  expr()->set_params(3, mul1->output(0));
-  expr()->set_params(4, mul2->output(0));
+  auto o2 = (*mul2)({});
+  (*assign2)({mul2->input(0),o2.front()});
+  expr()->set_params(3, o1.front());
+  expr()->set_params(4, o2.front());
   CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &learning_rate);
   CreateConstTensor(6, {1}, kNumberTypeFloat32, KHWC, "beta1", &beta1);
   CreateConstTensor(7, {1}, kNumberTypeFloat32, KHWC, "beta2", &beta2);

@@ -71,6 +71,7 @@ class Net : public Node {
   schema::MetaGraph *meta_graph_;
   ExportSession *session_;
   void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);
+  std::unique_ptr<Node> optimizer_;
 };
 
 

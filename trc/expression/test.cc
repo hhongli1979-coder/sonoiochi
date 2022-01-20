@@ -18,6 +18,7 @@ int main(int argc, char **argv) {
     auto loss_fn = NN::SoftmaxCrossEntropy();
     auto optimizer = NN::Adam(0.2);
     auto train = net->TrainNet(optimizer,loss_fn,{input,label});
+    train->MakeMs("mobile_export_train.ms");
     train->PrintDot();
     delete train;
 #endif

@@ -17,10 +17,11 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -31,7 +32,9 @@ class ConvM : public Node {
   explicit ConvM(const ConvConfig &cfg);
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                              std::vector<uint32_t> outputIndex) override;
+  void SetLearn() override;
 
  private:
   void Init() {
@@ -43,12 +46,12 @@ class ConvM : public Node {
   void CreateWeight();
 };
 
-class ConvInputGradM : public Node {
+class ConvInputGradM : public ConvM {
  public:
   explicit ConvInputGradM(ConvM &conv_node);
 };
 
-class ConvFilterGradM : public Node {
+class ConvFilterGradM : public ConvM {
  public:
   explicit ConvFilterGradM(ConvM &conv_node);
 };
@@ -56,4 +59,4 @@ class ConvFilterGradM : public Node {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif // MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_

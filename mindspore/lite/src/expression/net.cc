@@ -73,7 +73,6 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   session_ = new ExportSession(outmap_);
   session_->Init(name(), "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
-    std::cout << node->name() << std::endl;
     node->MakeEntry(session_);
   }
   session_->InOut(input_, output_);
@@ -104,6 +103,7 @@ int Net::BuildGrad(Node *optimizer) {
 
 int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
   auto NetOrder = Sort();
+  optimizer_.reset(optimizer);
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
@@ -133,7 +133,7 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
       }
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
-        auto opt = optimizer->Clone(yt, input);
+        auto opt = optimizer->Clone(inGrad, input);
         auto opt_op = opt.at(0)->node();
         if (opt_op == nullptr) {
           MS_LOG(ERROR) << optimizer->name() << " is not an optimizer";
@@ -176,7 +176,6 @@ Net::~Net() {
   }
   #endif
   for (auto &itr : ops_) {
-    std::cout << itr->name() << std::endl;
     delete itr;
   };
   ops_.clear();

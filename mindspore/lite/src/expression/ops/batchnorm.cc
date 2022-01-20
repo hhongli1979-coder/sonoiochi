@@ -39,14 +39,13 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   std::vector<int> dims = {outp};
   auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
   scale->data()->Fill(Param::Mode::ONES);
-  AddLearn(scale);
   auto offset = Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
   offset->data()->Fill(Param::Mode::ZEROS);
-  AddLearn(offset);
   auto mean = Node::CreateWeights(3, dims, kNumberTypeFloat32, KHWC, "mean");
   mean->data()->Fill(Param::Mode::ZEROS);
   auto var = Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
   var->data()->Fill(Param::Mode::ONES);
+  SetLearn();
   EXPR e(this);
   // gamma
   expr_.emplace_back(e);
@@ -94,6 +93,10 @@ std::unique_ptr<schema::CNodeT> BatchNorm2dM::CreateCNode(std::vector<uint32_t> 
   return bn_node;
 }
 
+void BatchNorm2dM::SetLearn() {
+  AddLearn(input(1)->node());
+  AddLearn(input(2)->node());
+}
 
 
 

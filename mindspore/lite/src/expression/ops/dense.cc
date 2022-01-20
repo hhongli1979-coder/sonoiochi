@@ -39,12 +39,12 @@ DenseM::DenseM(int in, int out, bool has_bias) : Node() {
   auto weights_data = input(1)->node()->data();
   Param::Mode mode = Param::UNIFORM;
   weights_data->Fill(mode);
+  SetLearn();
 }
 void DenseM::CreateWeights() {
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   std::vector<int> dims = {param->row_, param->col_};
-  auto node = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
-  AddLearn(node);
+  Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
 }
 
 
@@ -54,7 +54,8 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   bool tb = src_param->b_transpose_;
 
   // dx grad op
-  auto dxGrad = new Node();
+  auto dxGrad = new DenseM();
+  PushOp(dxGrad);
   dxGrad->CloneOpParam<MatMulParameter>(opParam_);
   dxGrad->set_primitive(schema::PrimitiveType_MatMul);
   auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
@@ -70,10 +71,12 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
 
   // Control execution flow
   auto depend = NN::Depend();
+  PushOp(depend);
   auto de = (*depend)({dxGrad->expr()}).front();
 
   // dw grad op
-  auto dwGrad = new Node();
+  auto dwGrad = new DenseM();
+  PushOp(dwGrad);
   dwGrad->CloneOpParam<MatMulParameter>(opParam_);
   dwGrad->set_primitive(schema::PrimitiveType_MatMul);
   auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
@@ -101,7 +104,9 @@ std::unique_ptr<schema::CNodeT> DenseM::CreateCNode(std::vector<uint32_t> inputI
   return denseNode;
 }
 
-
+void DenseM::SetLearn() {
+  AddLearn(input(1)->node());
+}
 
 static ImportReg reg(schema::PrimitiveType_MatMul,ReturnNode<DenseM>);
 

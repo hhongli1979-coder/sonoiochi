@@ -144,6 +144,7 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     if (node != nullptr) {
       net->PushOp(node);
       std::vector<EXPR *> e = (*node)(param_tensors);
+      node->SetLearn();
       for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
         int tensor_id = Cnode->outputIndex()->Get(j);
         outputs[tensor_id] = e.at(j);

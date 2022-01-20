@@ -31,6 +31,7 @@ class BatchNorm2dM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                               std::vector<uint32_t> outputIndex) override;
+  void SetLearn() override;                                           
 };
 
 class BatchNorm2dGradM : public Node {

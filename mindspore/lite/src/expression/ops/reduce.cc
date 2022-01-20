@@ -67,9 +67,11 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   auto output_shape_kept_dims = ShapeReduce()(shape_of_x, shape_of_axis);
   auto tile_scaling = VectorDiv()(shape_of_x, output_shape_kept_dims);
   auto reshape = NN::Reshape(output_shape_kept_dims);
+  PushOp(reshape);
   reshape->set_name(name() + "/reshape");
   auto g = (*reshape)({yt}).front();
   auto tile = NN::Tile(tile_scaling);
+  PushOp(tile);
   tile->set_name(name() + "/tile");
   auto sum_grad = (*tile)({g}).front();
   auto reduce_param = reinterpret_cast<const ReduceParameter *>(OpParam());
@@ -81,6 +83,7 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
     auto shape_y_mul = std::accumulate(shape_of_y.begin(), shape_of_y.end(), 1, std::multiplies<int>());
     auto div_shape = static_cast<float>(shape_x_mul) / static_cast<float>(shape_y_mul);
     auto div_op = NN::Div();
+    PushOp(div_op);
     auto d = div_op->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
     auto dx = (*div_op)({sum_grad, d->expr()});
     return {dx};

@@ -32,7 +32,11 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
       expr()->set_params(i, inputs[i]);
     }
   }
-  InferShape();
+  auto ret = InferShape();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "error infershape for node " << name();
+    return {};
+  }
   std::vector<EXPR *> res(expr_.size());
   std::transform(expr_.begin(),expr_.end(),res.begin(),[](const EXPR &e) {return const_cast<EXPR *>(&e);});
   return res;
@@ -105,7 +109,6 @@ int Node::InferShape() {
   }
   // Do infer Shape
   ret = KernelInferShape(in_tensors, out_tensors, OpParam());
-  std::cout << "kernel " << name_ << ": " << ret << std::endl;
   if (ret != RET_OK) {
     debug_tensors(in_tensors);
     MS_LOG(ERROR) << "failed in infer shape for " << name();
@@ -236,9 +239,10 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
 }
 
 Node::~Node() {
-  for (auto &op: ops_)
+  for (auto &op: ops_) {
     delete op;
 }
-
+  ops_.clear();
+}
 }  // namespace lite
 }  // namespace mindspore

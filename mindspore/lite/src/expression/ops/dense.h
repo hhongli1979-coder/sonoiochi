@@ -28,11 +28,12 @@ class DenseM : public Node {
  public:
   DenseM() = default;
   DenseM(int in, int out, bool has_bias);
-  Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
   std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                               std::vector<uint32_t> outputIndex) override;
+  void SetLearn();
  private:
+  Param *weight() override { return input(1)->node()->data(); }
   void Init() {
     expr()->SetSize(2);
     set_primitive(schema::PrimitiveType_MatMul);
