@@ -207,8 +207,8 @@ class GraphMemoryParser:
         nodes_proto = self._graph_proto.node_mems
         node_num = len(nodes_proto)
         # init memory usage list with static memory
-        self._mem_change = [self.graph.static_mem for _ in range(node_num)]
-        self._lifetime = [[] for _ in range(node_num)]
+        self._mem_change = [self.graph.static_mem] * node_num
+        self._lifetime = [[]] * node_num
         self._calc_mem_change()  # update self._mem_change and self._lifetime
 
         # To prevent large memory data, sample the memory.
