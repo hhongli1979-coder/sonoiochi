@@ -46,20 +46,25 @@ class ScaleNPUOp : public NPUOp {
   int GetAxis() { return axis_; }
 
  private:
-  int SetActivation(const ge::Operator *input);
+  int SetActivation(const std::vector<ge::Operator *> &npu_inputs);
 
-  int ConvertScaleToMul(const std::vector<ge::Operator *> &npu_inputs, ge::Operator *cur_op,
+  int ConvertScaleToMul(const std::vector<ge::Operator *> &npu_inputs,
                         const std::vector<mindspore::MSTensor> &in_tensors);
+
+  int Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs, const std::vector<mindspore::MSTensor> &in_tensors);
+
+  ge::Operator *ChangeDims(const ge::Operator *input, std::vector<int64_t> dst_shape, std::string name,
+                           bool need_expand_4d = false);
 
   int axis_ = 0;
   bool use_mul_ = false;
+  bool need_expand_ = false;
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
-  ge::Operator *op_ = nullptr;
-  hiai::op::Reshape *reshape_ = nullptr;
-  hiai::op::Const *scale_ = nullptr;
-  hiai::op::Const *bias_ = nullptr;
-  hiai::op::Const *shape_ = nullptr;
+  hiai::op::Reshape *out_reshape_ = nullptr;
+  hiai::op::Scale *scale_ = nullptr;
+  hiai::op::Mul *mul_ = nullptr;
   hiai::op::Activation *act_ = nullptr;
+  std::vector<ge::Operator *> scale_ops_ = {};
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_SCALE_NPU_H_
