@@ -105,53 +105,19 @@ bool ExistControlNode(FuncGraphPtr func_graph) {
   return false;
 }
 
-void DisableMindRT4Ascend(const ResourcePtr &res) {
+// Disable mindRT in the heterogeneous scenario + dynamic_shape scenario.
+void DisableMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false ||
-      context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
     return;
   }
   auto func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
-    // Heterogeneous scenario + DynamicShape/ControlFlow run in the MsBackend, disable MindRT.
-    if (func_graph->ContainMultiTarget() && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      if (IsDynamicShapeGraph(func_graph) || ExistControlNode(func_graph)) {
-        MS_LOG(INFO) << "Disable mindRT in the heterogeneous scenario + dynamicShape/control_flow scenario.";
-        context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-        auto new_backend = compile::CreateBackend();
-        new_backend->SetDebugger();
-        res->SetResult(kBackend, new_backend);
-        return;
-      }
-    }
-    MS_LOG(INFO) << "Enable Ascend MindRT";
-  }
-}
-
-// Disable mindRT in the control flow scenario.
-void ResetMindRTEnable(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false ||
-      context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    return;
-  }
-
-  auto func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (func_graph != nullptr && func_graph->manager() != nullptr) {
-    auto manager = func_graph->manager();
-    size_t graph_nums = manager->func_graphs().size();
-    // Heterogeneous scenario
-    if (graph_nums == 1 && (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
-                            context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
-      return;
-    }
-    MS_LOG(INFO) << "Disable mindRT in the multi graphs scenario.";
+  if (func_graph != nullptr && func_graph->ContainMultiTarget() && IsDynamicShapeGraph(func_graph)) {
+    // Heterogeneous scenario + dynamic_shape runs in MsBackend.
+    MS_LOG(INFO) << "Disable mindRT in the heterogeneous + dynamic shape scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     // Update the backend.
     auto new_backend = compile::CreateBackend();
@@ -784,22 +750,15 @@ void SetRunMode(const ResourcePtr &res) {
 
   // PYNATIVE: no need set any context.
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(INFO) << "Run Graph mode with pynative.";
+    MS_LOG(INFO) << "Run graph mode with pynative.";
     set_ctx(false, false, false);
     return;
   }
 
   // GRAPH | Single Op : KernelByKernel path in MindRT.
   if (common::GetEnv(kGraphOpRun) == "1") {
-    MS_LOG(INFO) << "Run Graph mode with kernelbykernel.";
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
-    return;
-  }
-
-  // GRAPH | Dynamic Shape : MultiGraph path in MindRT.
-  if (IsDynamicShapeGraph(func_graph)) {
-    set_ctx(true, true, true);
-    MS_LOG(INFO) << "Run Graph mode with multigraph sink(Dynamic Shape).";
     return;
   }
 
@@ -816,6 +775,13 @@ void SetRunMode(const ResourcePtr &res) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_closure: " << exist_closure
                << " exist_while: " << exist_while;
   if (exist_while || exist_func || exist_closure) {
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+    set_ctx(false, false, false);
+    return;
+  }
+
+  // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
+  if (func_graph->ContainMultiTarget() && ExistControlNode(func_graph)) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
     return;
@@ -877,12 +843,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
-  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
-  if (closure_env == nullptr) {
-    // Disable mindRT in the control flow scenario.
-    ResetMindRTEnable(res);
-  }
-  DisableMindRT4Ascend(res);
+  DisableMindRT(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
