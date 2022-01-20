@@ -37,7 +37,6 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
   auto out_shape = x_shape;
-
   int64_t block_shape_prod = 1;
   size_t offset = 2;
   auto block_shape = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockShape));
@@ -50,7 +49,9 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
-  if (out_shape[0] % block_shape_prod != 0) {
+  auto var_shape = input_args[kInputIndex0]->BuildShape();
+  auto x_shape_ptr = var_shape->cast<abstract::ShapePtr>();
+  if (!x_shape_ptr->IsDynamic() && out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
                              << " should be divisible by block_shape_prod " << block_shape_prod;
   }
@@ -60,6 +61,7 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   }
   auto output_min_shape = input_min_shape;
   auto output_max_shape = input_max_shape;
+  block_shape_prod = 1;
   for (size_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod_min = output_min_shape[i + offset] * block_shape[i];
@@ -90,7 +92,8 @@ TypePtr BatchToSpaceNDInferType(const std::vector<AbstractBasePtr> &input_args) 
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
   // check_scalar_or_tensor_types_same
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "BatchToSpaceND");
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "BatchToSpaceND");
+  return input_args[kInputIndex0]->BuildType();
 }
 }  // namespace
 
