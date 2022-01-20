@@ -59,8 +59,8 @@ int MatmulDynamicInt8CPUKernel::RunImpl(int task_id) {
     filter_scale += cur_stride;
   }
   DynamicMatmulInt8AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
-                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_,
-                        quant_param_->input_scale_, filter_scale, param_->col_, filter_per_channel_);
+                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
+                        quant_param_->input_scale_, filter_scale, filter_per_channel_);
   return RET_OK;
 }
 

@@ -186,7 +186,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "st1 {v3.16b}, [x11], #16\n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "x10", "x11", "v0", "v1", "v2", "v3");
 #elif ENABLE_ARM32
       asm volatile(
@@ -206,7 +206,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "vst1.32 {d6, d7}, [r1], r3 \n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "r0", "r1", "r2", "r3", "q0", "q1", "q2", "q3");
 #else
       MatrixPack4x16UnitInt8(src_c, dst_c, C4NUM, C16NUM, col_offset);
@@ -332,7 +332,7 @@ void MatmulInt8Opt(const int8_t *a, const int8_t *b, int8_t *dst, int row, int c
 #endif
 
 void DynamicMatmulInt8AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
-                           int deep16, float input_scale, const float *filter_scale, size_t stride,
+                           int deep16, size_t stride, float input_scale, const float *filter_scale,
                            bool filter_per_channel) {
   /* *
    * row4x16-major * row16x4-major => (int8)row-major
@@ -342,21 +342,20 @@ void DynamicMatmulInt8AIWI(const int8_t *a, const int8_t *b, const float *bias, 
     for (int c = 0; c < col; c++) {
       int r4div = r / C4NUM, r4mod = r % C4NUM;
       int c4div = c / C4NUM, c4mod = c % C4NUM;
-      int filter_quant_index = filter_per_channel ? c : 0;
-      double multi_scale = input_scale * filter_scale[filter_quant_index];
-      double value = 0;
+      int32_t value = 0;
       for (int d = 0; d < deep16; d++) {
         int d16div = d / C16NUM, d16mod = d % C16NUM;
         size_t ai = r4div * deep16 * C4NUM + d16div * C4NUM * C16NUM + r4mod * C16NUM + d16mod;
         size_t bi = c4div * deep16 * C4NUM + d16div * C4NUM * C16NUM + c4mod * C16NUM + d16mod;
-        int32_t value_1 = a[ai] * b[bi];
-        value += multi_scale * value_1;
+        value += a[ai] * b[bi];
       }
-      if (bias != NULL) {
-        value += bias[c];
-      }
+      int filter_quant_index = filter_per_channel ? c : 0;
+      double multi_scale = input_scale * filter_scale[filter_quant_index];
       size_t ci = r * stride + c;
-      dst[ci] = value;
+      dst[ci] = multi_scale * value;
+      if (bias != NULL) {
+        dst[ci] += bias[c];
+      }
     }
   }
   return;
@@ -520,8 +519,8 @@ void PackInput4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *pack_ic, in
     "st1 {v2.4s}, [x14], #16 \n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ pack_ic ] "r"(pack_ic), [ input_sum_r ] "r"(input_sum_r),
-      [ src_stride ] "r"(src_stride), [ ic_4div ] "r"(ic_4div), [ ic_4res ] "r"(ic_4res), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [pack_ic] "r"(pack_ic), [input_sum_r] "r"(input_sum_r), [src_stride] "r"(src_stride),
+      [ic_4div] "r"(ic_4div), [ic_4res] "r"(ic_4res), [filter_zp] "r"(filter_zp)
     : "x10", "x11", "x12", "x13", "x14", "x15", "v0", "v1", "v2", "v3");
   return;
 }
@@ -657,8 +656,8 @@ void PackInput2Col4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *packed_
     "1:\n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ packed_ic ] "r"(packed_ic), [ input_sum ] "r"(input_sum), [ row ] "r"(row),
-      [ row_stride ] "r"(row_stride), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [packed_ic] "r"(packed_ic), [input_sum] "r"(input_sum), [row] "r"(row),
+      [row_stride] "r"(row_stride), [filter_zp] "r"(filter_zp)
     : "memory", "w10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12");
 
   return;

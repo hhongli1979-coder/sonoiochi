@@ -47,7 +47,7 @@ void MatmulInt8Opt(const int8_t *a, const int8_t *b, int8_t *dst, int row, int c
                    const int32_t *filter_zp);
 
 void DynamicMatmulInt8AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
-                           int deep16, float input_scale, const float *filter_scale, size_t stride,
+                           int deep16, size_t stride, float input_scale, const float *filter_scale,
                            bool filter_per_channel);
 
 /* 8x4 4x8 -> 8x8 */
