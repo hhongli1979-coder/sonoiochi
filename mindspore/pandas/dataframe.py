@@ -63,7 +63,7 @@ class DataFrame(LogicalOpMixin):
 
     @property
     def empty(self):
-        return len(self.index) > 0 and len(self.columns) > 0
+        return len(self.index) == 0 or len(self.columns) == 0
 
     def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         if axis is None:
