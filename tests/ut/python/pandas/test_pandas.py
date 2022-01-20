@@ -379,7 +379,6 @@ def test_squeeze():
     TESTUTIL.compare(test_squeeze, create_fn=TESTUTIL.create_series_unique)
     TESTUTIL.compare(test_squeeze_rows, create_fn=TESTUTIL.create_series_unique)
 
-
 def test_duplicated():
 
     def test_duplicated_all(df):
@@ -397,6 +396,23 @@ def test_duplicated():
     TESTUTIL.compare(test_duplicated_all, create_fn=TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_duplicated_one_column_A, create_fn=TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_duplicated_two_column_BC, create_fn=TESTUTIL.create_df_duplicates)
+
+def test_applymap():
+    def test_func(df):
+        df = df.applymap(lambda x: len(str(x)))
+        return df
+
+    def test_na_ignore(df):
+        df = df.applymap(lambda x: len(str(x)), na_action='ignore')
+        return df
+
+    def test_square(df):
+        df = df.applymap(lambda x: x**2)
+        return df
+
+    TESTUTIL.compare(test_func, create_fn=TESTUTIL.create_df_applymap)
+    TESTUTIL.compare(test_na_ignore, create_fn=TESTUTIL.create_df_applymap)
+    TESTUTIL.compare(test_square, create_fn=TESTUTIL.create_df_applymap)
 
 
 if __name__ == "__main__":
@@ -450,3 +466,4 @@ if __name__ == "__main__":
         test_groupby_getitem()
     test_squeeze()
     test_duplicated()
+    test_applymap()

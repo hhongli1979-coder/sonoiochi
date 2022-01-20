@@ -234,6 +234,10 @@ class TestUtil:
         ser = module.Series([1])
         return ser
 
+    def create_df_applymap(self, module):
+        df = module.DataFrame([[1, 2.12], [3.356, 4.567]])
+        return df
+
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
         if create_fn == None:
