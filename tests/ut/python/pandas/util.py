@@ -99,6 +99,20 @@ class TestUtil:
         df = module.DataFrame(data)
         return df
 
+    def create_df_bool(self, module, rows=5000000, columns=500):
+        np.random.seed(100)
+        bools = np.random.randint(2, size=(rows, columns))
+        bools[0] = np.zeros(500)
+        bools[-1] = np.ones(500)
+        df = module.DataFrame(bools.T)
+        return df
+
+    def create_df_gaussian(self, module, rows=100000000, columns=100, mean=0, var=1):
+        np.random.seed(100)
+        guassian_sampling = mean + var * np.random.randn(rows, columns)
+        df = module.DataFrame(guassian_sampling)
+        return df
+
     def create_df_range(self, module, create_cache=False):
         name = "create_df_range.csv"
         if self.use_csv and not create_cache:

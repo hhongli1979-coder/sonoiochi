@@ -90,6 +90,20 @@ class QueryCompiler:
         return mpd.Series(backend_frame=frame)
 
     @classmethod
+    def max(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+
+        frame = input_dataframe.backend_frame.fold(fold_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def min(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+
+        frame = input_dataframe.backend_frame.fold(fold_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def from_numpy(cls, input_array):
         frame = BaseIO.from_numpy(input_array)
         return mpd.DataFrame(backend_frame=frame)
@@ -364,6 +378,19 @@ class QueryCompiler:
     def cumprod(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cumprod(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+
+    @classmethod
+    def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        reduce_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
+        frame = input_dataframe.backend_frame.reduce(reduce_func)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
+        frame = input_dataframe.backend_frame.reduce(reduce_func)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod

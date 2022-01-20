@@ -143,6 +143,14 @@ class DataFrame(LogicalOpMixin):
     def to_pandas(self):
         return self.backend_frame.to_pandas()
 
+    def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        result = self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return result
+
+    def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        result = self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return result
+
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
         axis = self._get_axis_number(axis)
         if result_type not in [None, "reduce", "broadcast", "expand"]:
@@ -309,6 +317,14 @@ class DataFrame(LogicalOpMixin):
         output_dataframe = self._qc.sum(self, axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count,
                                         **kwargs)
         return output_dataframe
+
+    def max(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result
+
+    def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result
 
     def isna(self):
         output_dataframe = self._qc.isna(input_dataframe=self)

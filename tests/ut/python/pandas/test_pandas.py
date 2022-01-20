@@ -22,6 +22,26 @@ import pandas as pd
 
 from util import TESTUTIL, TestUtil
 
+def test_all():
+    """
+    Test all
+    """
+    def test_all_fn(df):
+        df = df.all()
+        return df
+
+    TESTUTIL.compare(test_all_fn, TESTUTIL.create_df_bool)
+
+def test_any():
+    """
+    Test any
+    """
+    def test_any_fn(df):
+        df = df.any()
+        return df
+
+    TESTUTIL.compare(test_any_fn, TESTUTIL.create_df_bool)
+
 def test_fillna():
     """
     Test fillna
@@ -82,6 +102,26 @@ def test_mean():
         df = df.mean()
         return df
     TESTUTIL.compare(test_mean_fn)
+
+def test_max():
+    """
+    Test max
+    """
+    def test_max_fn(df):
+        df = df.max()
+        return df
+
+    TESTUTIL.compare(test_max_fn, TESTUTIL.create_df_gaussian)
+
+def test_min():
+    """
+    Test max
+    """
+    def test_min_fn(df):
+        df = df.min()
+        return df
+
+    TESTUTIL.compare(test_min_fn, TESTUTIL.create_df_gaussian)
 
 def test_cumsum():
     """
@@ -450,6 +490,10 @@ if __name__ == "__main__":
     test_groupby()
     test_merge()
     test_cumsum()
+    test_any()
+    test_all()
+    test_min()
+    test_max()
     if args.performance == True:
         test_apply(run_long=False)
     else:
