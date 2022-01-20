@@ -827,7 +827,6 @@ void AscendKernelRuntime::GenKernelEventsForMindRT(const session::KernelGraph &g
                                  std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
   auto &kernel_pre_run_events = kernel_events.first;
   auto &kernel_post_run_events = kernel_events.second;
-  auto stream_num = stream_id_map_.size();
   for (size_t i = 0; i < kernels.size(); ++i) {
     auto &kernel = kernels[i];
     auto curr_stream_id = AnfAlgo::GetStreamId(kernel);
@@ -850,8 +849,8 @@ void AscendKernelRuntime::GenKernelEventsForMindRT(const session::KernelGraph &g
         found_depend = true;
         continue;
       }
-      if (record_nodes->find(visited) == record_nodes->end()) {
-        record_nodes->insert(visited);
+      if (record_nodes.find(visited) == record_nodes.end()) {
+        record_nodes.insert(visited);
         found_depend = true;
         auto record_stream = stream_id_map_[pre_cnode_stream_id];
         auto event = CreateDeviceEvent();
@@ -870,7 +869,7 @@ void AscendKernelRuntime::GenKernelEventsForMindRT(const session::KernelGraph &g
       kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
     }
   }
-  // find end node of graph in  last_stream_nodes, and set event [last_node_stream, stream_]
+  // find end node of graph by last_stream_nodes, and set event [last_node_stream, stream_]
   ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
