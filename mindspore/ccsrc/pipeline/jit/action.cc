@@ -105,32 +105,6 @@ bool ExistControlNode(FuncGraphPtr func_graph) {
   return false;
 }
 
-void DisableMindRT4Ascend(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false ||
-      context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
-    return;
-  }
-  auto func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
-    // Heterogeneous scenario + DynamicShape/ControlFlow run in the MsBackend, disable MindRT.
-    if (func_graph->ContainMultiTarget() && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      if (IsDynamicShapeGraph(func_graph) || ExistControlNode(func_graph)) {
-        MS_LOG(INFO) << "Disable mindRT in the heterogeneous scenario + dynamicShape/control_flow scenario.";
-        context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-        auto new_backend = compile::CreateBackend();
-        new_backend->SetDebugger();
-        res->SetResult(kBackend, new_backend);
-        return;
-      }
-    }
-    MS_LOG(INFO) << "Enable Ascend MindRT";
-  }
-}
-
 // Disable mindRT in the control flow scenario.
 void ResetMindRTEnable(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -797,7 +771,7 @@ void SetRunMode(const ResourcePtr &res) {
   }
 
   // GRAPH | Dynamic Shape : MultiGraph path in MindRT.
-  if (IsDynamicShapeGraph(func_graph)) {
+  if (false && IsDynamicShapeGraph(func_graph)) {
     set_ctx(true, true, true);
     MS_LOG(INFO) << "Run Graph mode with multigraph sink(Dynamic Shape).";
     return;
@@ -816,6 +790,13 @@ void SetRunMode(const ResourcePtr &res) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_closure: " << exist_closure
                << " exist_while: " << exist_while;
   if (exist_while || exist_func || exist_closure) {
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+    set_ctx(false, false, false);
+    return;
+  }
+
+  // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
+  if (func_graph->ContainMultiTarget() && ExistControlNode(func_graph)) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
     return;
@@ -882,7 +863,6 @@ bool TaskEmitAction(const ResourcePtr &res) {
     // Disable mindRT in the control flow scenario.
     ResetMindRTEnable(res);
   }
-  DisableMindRT4Ascend(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
