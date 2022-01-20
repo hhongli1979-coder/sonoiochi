@@ -251,6 +251,8 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   size_t channel_idx = 1;
   size_t m_num_order = b_coeffs.size() - 1;
   size_t m_den_order = a_coeffs.size() - 1;
+  CHECK_FAIL_RETURN_UNEXPECTED(a_coeffs[0] != static_cast<T>(0),
+                               "Invalid data, the first value of 'a_coeffs' should not be 0, but got 0.");
   // init A_coeffs and B_coeffs by div(a0)
   for (size_t i = 1; i < a_coeffs.size(); i++) {
     a_coeffs[i] /= a_coeffs[0];
@@ -333,6 +335,19 @@ Status Spectrogram(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
                    int n_fft, int hop_length, int win_length, float power, bool normalized, bool center,
                    BorderType pad_mode, bool onesided);
 
+/// \brief Transform audio signal into spectrogram.
+/// \param[in] input Tensor of shape <..., time>.
+/// \param[out] output Tensor of shape <..., time>.
+/// \param[in] sample_rate The sample rate of input tensor.
+/// \param[in] n_fft Size of FFT, creates n_fft / 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] pad Two sided padding of signal.
+/// \param[in] window A function to create a window tensor that is applied/multiplied to each frame/window.
+/// \return Status code.
+Status SpectralCentroid(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int sample_rate,
+                        int n_fft, int win_length, int hop_length, int pad, WindowType window);
+
 /// \brief Stretch STFT in time at a given rate, without changing the pitch.
 /// \param input: Tensor of shape <..., freq, time>.
 /// \param rate: Stretch factor.
@@ -364,6 +379,19 @@ Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr
 /// \return Status code.
 Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_width,
                      int32_t mask_start, float mask_value, int32_t axis);
+
+/// \brief Create a frequency transformation matrix with shape (n_freqs, n_mels).
+/// \param output Tensor of the frequency transformation matrix.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_mels: Number of mel filterbanks.
+/// \param sample_rate: Sample rate.
+/// \param norm: Norm to use, can be NormTyppe::kSlaney or NormTyppe::kNone.
+/// \param mel_type: Scale to use, can be MelTyppe::kSlaney or MelTyppe::kHtk.
+/// \return Status code.
+Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
+                    int32_t sample_rate, NormType norm, MelType mel_type);
 
 /// \brief Create a DCT transformation matrix with shape (n_mels, n_mfcc), normalized depending on norm.
 /// \param n_mfcc: Number of mfc coefficients to retain, the value must be greater than 0.

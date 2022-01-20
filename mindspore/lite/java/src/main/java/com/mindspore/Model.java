@@ -47,7 +47,11 @@ public class Model {
      * @return build status.
      */
     public boolean build(Graph graph, MSContext context, TrainCfg cfg) {
-        modelPtr = this.buildByGraph(graph.getGraphPtr(), context.getMSContextPtr(), cfg.getTrainCfgPtr());
+        if (graph == null || context == null) {
+            return false;
+        }
+        long cfgPtr = cfg != null ? cfg.getTrainCfgPtr() : 0;
+        modelPtr = this.buildByGraph(graph.getGraphPtr(), context.getMSContextPtr(), cfgPtr);
         return modelPtr != 0;
     }
 
@@ -63,6 +67,9 @@ public class Model {
      */
     public boolean build(final MappedByteBuffer buffer, int modelType, MSContext context, char[] dec_key,
                          String dec_mode) {
+        if (context == null || buffer == null || dec_key == null || dec_mode == null) {
+            return false;
+        }
         modelPtr = this.buildByBuffer(buffer, modelType, context.getMSContextPtr(), dec_key, dec_mode);
         return modelPtr != 0;
     }
@@ -76,6 +83,9 @@ public class Model {
      * @return model build status.
      */
     public boolean build(final MappedByteBuffer buffer, int modelType, MSContext context) {
+        if (context == null || buffer == null) {
+            return false;
+        }
         modelPtr = this.buildByBuffer(buffer, modelType, context.getMSContextPtr(), null, "");
         return modelPtr != 0;
     }
@@ -92,6 +102,9 @@ public class Model {
      * @return model build status.
      */
     public boolean build(String modelPath, int modelType, MSContext context, char[] dec_key, String dec_mode) {
+        if (context == null || modelPath == null || dec_key == null || dec_mode == null) {
+            return false;
+        }
         modelPtr = this.buildByPath(modelPath, modelType, context.getMSContextPtr(), dec_key, dec_mode);
         return modelPtr != 0;
     }
@@ -105,6 +118,9 @@ public class Model {
      * @return build status.
      */
     public boolean build(String modelPath, int modelType, MSContext context) {
+        if (context == null || modelPath == null) {
+            return false;
+        }
         modelPtr = this.buildByPath(modelPath, modelType, context.getMSContextPtr(), null, "");
         return modelPtr != 0;
     }
@@ -135,6 +151,9 @@ public class Model {
      * @return Whether the resize is successful.
      */
     public boolean resize(List<MSTensor> inputs, int[][] dims) {
+        if (inputs == null || dims == null) {
+            return false;
+        }
         long[] inputsArray = new long[inputs.size()];
         for (int i = 0; i < inputs.size(); i++) {
             inputsArray[i] = inputs.get(i).getMSTensorPtr();
@@ -179,6 +198,9 @@ public class Model {
      * @return input tensor.
      */
     public MSTensor getInputByTensorName(String tensorName) {
+        if (tensorName == null) {
+            return null;
+        }
         long tensorAddr = this.getInputByTensorName(this.modelPtr, tensorName);
         return new MSTensor(tensorAddr);
     }
@@ -190,8 +212,39 @@ public class Model {
      * @return output tensor
      */
     public MSTensor getOutputByTensorName(String tensorName) {
+        if (tensorName == null) {
+            return null;
+        }
         long tensorAddr = this.getOutputByTensorName(this.modelPtr, tensorName);
         return new MSTensor(tensorAddr);
+    }
+
+    /**
+     * Get output tensors by node name.
+     *
+     * @param nodeName output node name
+     * @return output tensor
+     */
+    public List<MSTensor> getOutputsByNodeName(String nodeName) {
+        if (nodeName == null) {
+            return null;
+        }
+        List<Long> ret = this.getOutputsByNodeName(this.modelPtr, nodeName);
+        List<MSTensor> tensors = new ArrayList<>();
+        for (Long msTensorAddr : ret) {
+            MSTensor msTensor = new MSTensor(msTensorAddr);
+            tensors.add(msTensor);
+        }
+        return tensors;
+    }
+
+    /**
+     * Get output tensor names.
+     *
+     * @return output tensor name list.
+     */
+    public List<String> getOutputTensorNames() {
+        return this.getOutputTensorNames(this.modelPtr);
     }
 
     /**
@@ -205,7 +258,17 @@ public class Model {
      */
     public boolean export(String fileName, int quantizationType, boolean isOnlyExportInfer,
                           List<String> outputTensorNames) {
-        return export(modelPtr, fileName, quantizationType, isOnlyExportInfer, outputTensorNames);
+        if (fileName == null) {
+            return false;
+        }
+        if (outputTensorNames != null) {
+            String[] outputTensorArray = new String[outputTensorNames.size()];
+            for (int i = 0; i < outputTensorNames.size(); i++) {
+                outputTensorArray[i] = outputTensorNames.get(i);
+            }
+            return export(modelPtr, fileName, quantizationType, isOnlyExportInfer, outputTensorArray);
+        }
+        return export(modelPtr, fileName, quantizationType, isOnlyExportInfer, null);
     }
 
     /**
@@ -230,6 +293,9 @@ public class Model {
      * @return Whether the model features is successfully update.
      */
     public boolean updateFeatureMaps(List<MSTensor> features) {
+        if (features == null) {
+            return false;
+        }
         long[] inputsArray = new long[features.size()];
         for (int i = 0; i < features.size(); i++) {
             inputsArray[i] = features.get(i).getMSTensorPtr();
@@ -254,6 +320,28 @@ public class Model {
      */
     public boolean getTrainMode() {
         return this.getTrainMode(modelPtr);
+    }
+
+    /**
+     * set learning rate.
+     *
+     * @param learning_rate learning rate.
+     * @return Whether the set learning rate is successful.
+     */
+    public boolean setLearningRate(float learning_rate) {
+        return this.setLearningRate(this.modelPtr, learning_rate);
+    }
+
+    /**
+     * Set the virtual batch.
+     *
+     * @param virtualBatchMultiplier virtual batch multuplier.
+     * @param learningRate           learning rate.
+     * @param momentum               monentum.
+     * @return Whether the virtual batch is successfully set.
+     */
+    public boolean setupVirtualBatch(int virtualBatchMultiplier, float learningRate, float momentum) {
+        return this.setupVirtualBatch(this.modelPtr, virtualBatchMultiplier, learningRate, momentum);
     }
 
     /**
@@ -282,6 +370,10 @@ public class Model {
 
     private native long getOutputByTensorName(long modelPtr, String tensorName);
 
+    private native List<String> getOutputTensorNames(long modelPtr);
+
+    private native List<Long> getOutputsByNodeName(long modelPtr, String nodeName);
+
     private native boolean setTrainMode(long modelPtr, boolean isTrain);
 
     private native boolean getTrainMode(long modelPtr);
@@ -289,9 +381,14 @@ public class Model {
     private native boolean resize(long modelPtr, long[] inputs, int[][] dims);
 
     private native boolean export(long modelPtr, String fileName, int quantizationType, boolean isOnlyExportInfer,
-                                  List<String> outputTensorNames);
+                                  String[] outputTensorNames);
 
     private native List<Long> getFeatureMaps(long modelPtr);
 
     private native boolean updateFeatureMaps(long modelPtr, long[] newFeatures);
+
+    private native boolean setLearningRate(long modelPtr, float learning_rate);
+
+    private native boolean setupVirtualBatch(long modelPtr, int virtualBatchMultiplier, float learningRate,
+                                             float momentum);
 }

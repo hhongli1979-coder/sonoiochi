@@ -17,38 +17,42 @@ from ..ops import PrimitiveWithInfer, prim_attr_register
 from .._checkparam import Validator as validator
 from ..common import dtype as mstype
 from .. import nn
+from ..ops import functional as F
 
 
 class SolveTriangular(PrimitiveWithInfer):
     """
-    SolveTriangular op frontend implementation.
+    Solve the equation `a x = b` for `x`, assuming a is a triangular matrix.
 
     Args:
-        lower (bool): The input Matrix :math:`A` is lower triangular matrix or not.
-        unit_diagonal (bool): If True, diagonal elements of :math:`A` are assumed to be 1 and
-            will not be referenced.
+        A (Tensor): A triangular matrix of shape :math:`(N, N)`.
+        b (Tensor): A Tensor of shape :math:`(M,)` or :math:`(M, N)`.
+            Right-hand side matrix in :math:`A x = b`.
+        lower (bool, optional): Use only data contained in the lower triangle of `a`.
+            Default is to use upper triangle.
         trans (0, 1, 2, 'N', 'T', 'C', optional):
             Type of system to solve:
-
-            ========  =========
-            trans     system
-            ========  =========
-            0 or 'N'  a x  = b
-            1 or 'T'  a^T x = b
-            2 or 'C'  a^H x = b
-            ========  =========
-
-    Inputs:
-        - **A** (Tensor) - A triangular matrix of shape :math:`(N, N)`.
-        - **b** (Tensor) - A Tensor of shape :math:`(M,)` or :math:`(M, N)`. Right-hand side matrix in :math:`A x = b`.
+            trans:        system:
+                0 or 'N'        a x  = b
+                1 or 'T'        a^T x = b
+                2 or 'C'        a^H x = b
+        unit_diagonal (bool, optional): If True, diagonal elements of :math:`A` are assumed to be 1 and
+            will not be referenced.
+        overwrite_b (bool, optional): Allow overwriting data in :math:`b` (may enhance performance)
+        check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
+            Disabling may give a performance gain, but may result in problems
+            (crashes, non-termination) if the inputs do contain infinities or NaNs.
 
     Returns:
-        - **x** (Tensor) - A Tensor of shape :math:`(M,)` or :math:`(M, N)`,
-            which is the solution to the system :math:`A x = b`.
-            Shape of :math:`x` matches :math:`b`.
+        Tensor of shape :math:`(M,)` or :math:`(M, N)`,
+        which is the solution to the system :math:`A x = b`.
+        Shape of :math:`x` matches :math:`b`.
+
+    Raises:
+        LinAlgError: If :math:`A` is singular
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``CPU`` ``GPU``
 
     Examples:
         Solve the lower triangular system :math:`A x = b`, where:
@@ -66,10 +70,10 @@ class SolveTriangular(PrimitiveWithInfer):
         >>> b = Tensor(onp.array([4, 2, 4, 2], onp.float64))
         >>> solve_triangular = SolveTriangular(lower=True, unit_diagonal=False, trans='N')
         >>> x = solve_triangular(A, b)
-        >>> x
-        Tensor(shape=[4], dtype=Float64, value= [ 1.33333333e+00, -6.66666667e-01,  2.66666667e+00, -1.33333333e+00])
-        >>> mnp.dot(A, x)  # Check the result
-        Tensor(shape=[4], dtype=Float64, value= [ 4.00000000e+00,  2.00000000e+00,  4.00000000e+00,  2.00000000e+00])
+        >>> print(x)
+        [ 1.33333333 -0.66666667  2.66666667 -1.33333333]
+        >>> print(mnp.dot(A, x))  # Check the result
+        [4. 2. 4. 2.]
     """
 
     @prim_attr_register
@@ -93,21 +97,21 @@ class SolveTriangular(PrimitiveWithInfer):
             'value': None
         }
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid(x_dtype, [mstype.float32, mstype.float64],
-                                           self.name, True)
-        return x_dtype
+    def infer_dtype(self, A_dtype, b_dtype):
+        validator.check_scalar_or_tensor_types_same({"A_dtype": A_dtype, "b_dtype": b_dtype},
+                                                    [mstype.float32, mstype.float64], self.name, True)
+        return A_dtype
 
 
 class Cholesky(PrimitiveWithInfer):
     """
-    Cholesky decomposition for A.
+    Inner API Cholesky Compute the Cholesky decomposition of a matrix.
     """
 
     @prim_attr_register
     def __init__(self, lower=False, clean=True, split_dim=0):
         super().__init__("Cholesky")
-        self.init_prim_io_names(inputs=['x1'], outputs=['y'])
+        self.init_prim_io_names(inputs=['a'], outputs=['l'])
         self.lower = validator.check_value_type("lower", lower, [bool], self.lower)
         self.clean = validator.check_value_type("clean", clean, [bool], self.clean)
         self.lower = lower
@@ -117,10 +121,11 @@ class Cholesky(PrimitiveWithInfer):
         self.split_dim = split_dim
         self.add_prim_attr('split_dim', self.split_dim)
 
-    def infer_shape(self, x1_shape):
+    def __infer__(self, a):
+        a_shape = a['shape']
         if self.split_dim != 0:
-            height = x1_shape[0]
-            width = x1_shape[1]
+            height = [0]
+            width = a_shape[1]
             if height <= self.split_dim:
                 out_shape = [1, height, width]
             else:
@@ -129,12 +134,13 @@ class Cholesky(PrimitiveWithInfer):
                     batch += 1
                 out_shape = [batch, self.split_dim, self.split_dim]
         else:
-            out_shape = x1_shape
-        return out_shape
-
-    def infer_dtype(self, x1_dtype):
-        validator.check_tensor_dtype_valid('x1', x1_dtype, [mstype.float32, mstype.float64], self.name)
-        return x1_dtype
+            out_shape = a_shape
+        output = {
+            'shape': tuple(out_shape),
+            'dtype': a['dtype'],
+            'value': None
+        }
+        return output
 
 
 class CholeskySolver(PrimitiveWithInfer):
@@ -163,12 +169,13 @@ class CholeskySolver(PrimitiveWithInfer):
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.ops import CholeskySolver
         >>> from mindspore.scipy.linalg import cho_factor
-
-        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]))
-        >>> b = Tensor(onp.array([1.0, 1.0, 1.0, 1.0], dtype=onp.dtype))
+        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]], dtype=onp.float32))
+        >>> b = Tensor(onp.array([1.0, 1.0, 1.0, 1.0], dtype=onp.float32))
         >>> c, lower = cho_factor(A)
         >>> cholesky_solver = CholeskySolver(lower=lower)
         >>> x = cholesky_solver(c, b)
+        >>> print(x)
+        [-0.01749266  0.11953348  0.01166185  0.15743434]
     """
 
     @prim_attr_register
@@ -224,6 +231,10 @@ class EighNet(nn.Cell):
         self.eigh = Eigh(bv, lower)
 
     def construct(self, A):
+        if F.dtype(A) in (mstype.int8, mstype.int32, mstype.int16):
+            A = F.cast(A, mstype.float32)
+        elif F.dtype(A) == mstype.int64:
+            A = F.cast(A, mstype.float64)
         r = self.eigh(A)
         if self.bv:
             return (r[0], r[1])
@@ -292,14 +303,11 @@ class LU(PrimitiveWithInfer):
     def __infer__(self, x):
         x_shape = list(x['shape'])
         x_dtype = x['dtype']
-        ndim = len(x_shape)
-
-        if ndim in (1, 2):
-            permutation_shape = (x_shape[0], x_shape[0])
-        else:
-            permutation_shape = (x_shape[0], x_shape[1], x_shape[1])
+        k_shape = min(x_shape[-1], x_shape[-2])
+        permutation_shape = x_shape[:-2] + [k_shape, k_shape]
+        pivots_shape = x_shape[:-2] + [k_shape]
         output = {
-            'shape': (x_shape, permutation_shape[:-1], permutation_shape),
+            'shape': (x_shape, pivots_shape, permutation_shape),
             'dtype': (x_dtype, mstype.int32, mstype.int32),
             'value': None
         }
@@ -326,3 +334,57 @@ class LUSolver(PrimitiveWithInfer):
             'value': None
         }
         return output
+
+
+class MatrixSetDiag(PrimitiveWithInfer):
+    """
+    Inner API to set a [..., M, N] matrix's diagonals by range[k[0], k[1]].
+    """
+
+    @prim_attr_register
+    def __init__(self, alignment: str):
+        super().__init__(name="MatrixSetDiag")
+        self.init_prim_io_names(inputs=['input_x', 'diagonal', 'k'], outputs=['output'])
+        self.alignment = validator.check_value_type("alignment", alignment, [str], self.name)
+
+    def __infer__(self, input_x, diagonal, k):
+        in_shape = list(input_x['shape'])
+        in_dtype = input_x['dtype']
+        output = {
+            'shape': tuple(in_shape),
+            'dtype': in_dtype,
+            'value': None
+        }
+        return output
+
+
+class MatrixBandPart(PrimitiveWithInfer):
+    """
+    MatrixBandPart
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        super().__init__(name="MatrixBandPart")
+        self.init_prim_io_names(inputs=['A', 'lower_numer', 'upper_number'], outputs=['output'])
+
+    def __infer__(self, a, lower, upper):
+        shape = {
+            'shape': (a['shape']),
+            'dtype': (a['dtype']),
+            'value': None
+        }
+        return shape
+
+
+class MatrixBandPartNet(nn.Cell):
+    """
+    MatrixBandPart
+    """
+
+    def __init__(self):
+        super(MatrixBandPartNet, self).__init__()
+        self.matrix_band_part = MatrixBandPart()
+
+    def construct(self, a, num_lower, num_upper):
+        return self.matrix_band_part(a, num_lower, num_upper)

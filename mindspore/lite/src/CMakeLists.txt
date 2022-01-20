@@ -99,6 +99,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/lite_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
@@ -118,7 +119,16 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/pack_weight_manager.cc
         )
+
+if(MSLITE_ENABLE_SERVER_INFERENCE)
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/dynamic_mem_allocator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/dynamic_mem_manager.cc
+        )
+endif()
 
 if(MSLITE_ENABLE_CONTROLFLOW)
     file(GLOB CONTROL_FLOW_SRC
@@ -288,7 +298,7 @@ add_dependencies(lite_src_mid fbs_src)
 
 if(MSLITE_ENABLE_ACL)
     include_directories(${TOP_DIR}/graphengine/inc/external)
-    add_subdirectory(runtime/kernel/ascend310)
+    add_subdirectory(runtime/kernel/ascend)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
@@ -474,6 +484,6 @@ if(ENABLE_MODEL_OBF)
 endif()
 
 if(MSLITE_ENABLE_ACL)
-    target_link_libraries(mindspore-lite ascend310_kernel_mid)
-    target_link_libraries(mindspore-lite_static ascend310_kernel_mid)
+    target_link_libraries(mindspore-lite ascend_kernel_mid)
+    target_link_libraries(mindspore-lite_static ascend_kernel_mid)
 endif()

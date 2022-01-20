@@ -50,6 +50,9 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"DropoutDoMask", "DropOutDoMask"},
     {"IOU", "Iou"},
     {"DynamicBroadcastTo", "BroadcastTo"},
+    {"DynamicResizeNearestNeighbor", "ResizeNearestNeighborV2"},
+    {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
+    {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {
@@ -60,7 +63,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
 
 std::string OpTilingCalculateAdapter::GetOutputName(const CNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_names_.size() < index) {
+  if (output_names_.size() <= index) {
     return "unknown_name";
   }
   return output_names_[index];
@@ -68,7 +71,7 @@ std::string OpTilingCalculateAdapter::GetOutputName(const CNodePtr &node, size_t
 
 std::string OpTilingCalculateAdapter::GetInputName(const CNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  if (input_names_.size() < index) {
+  if (input_names_.size() <= index) {
     return "unknown_name";
   }
   return input_names_[index];

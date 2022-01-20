@@ -72,14 +72,17 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   // call this function after CompileArrow
   virtual std::set<kernel::LiteKernel *> GetPartialKernels() const {
-    std::set ret{partial_node_};
+    if (partial_node_ == nullptr) {
+      return {};
+    }
+    std::set<kernel::LiteKernel *> ret{partial_node_};
     return ret;
   }
 #endif
 
  protected:
-  void SetInputShape();
-  int InitInputData();
+  virtual void SetInputShape();
+  virtual void InitInputData();
   void SetOutputData(OpContext<Tensor> *context);
   virtual void AsyncOutput(OpContext<Tensor> *context);
 
@@ -101,19 +104,10 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   lite::InnerContext *ctx_ = nullptr;
 
  private:
-  void MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void MoveInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void SetInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  int CastInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  bool NeedCastData(Tensor *dst_tensor, Tensor *src_tensor);
-  int CastTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  void MoveTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
-  int CastTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
-#endif
   int CreateCommonArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map,
                         const std::set<void *> &subgraph_inputs_set, const std::set<void *> &receiver_tensors,
                         const size_t &output_index, std::unordered_map<AID, std::set<size_t>> *receiver_index_set);
+  int CreateEmptyArrow(const size_t &output_index);
   bool ArrowHasCompiled(const AID &actor_name, const size_t &to_index,
                         const std::unordered_map<AID, std::set<size_t>> &receiver_index_set);
   void MarkArrowAsCompiled(const AID *actor_name, const size_t *to_index,
@@ -122,9 +116,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
  private:
   kernel::LiteKernel *partial_node_ = nullptr;
   kernel::LiteKernel *call_node_ = nullptr;
-#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   bool support_fp16_ = false;
-#endif
 };
 
 int MindrtInit();

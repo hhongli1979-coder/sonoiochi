@@ -373,8 +373,9 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
     }
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(next_stras.begin(), next_stras.end(),
-              [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
+              [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
+                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
+                                                          : a.first->PartitionNum() > b.first->PartitionNum();
               });
     return next_stras[0].first;
   }
@@ -383,8 +384,9 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
                  << " with zero communication cost, choose the one with minimum computation costs.";
   }
   std::sort(next_op_stras.begin(), next_op_stras.end(),
-            [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
+            [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
+              return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
+                                                        : a.first->PartitionNum() > b.first->PartitionNum();
             });
   return next_op_stras[0].first;
 }
@@ -413,8 +415,9 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
     }
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(prev_stras.begin(), prev_stras.end(),
-              [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
+              [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
+                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
+                                                          : a.first->PartitionNum() > b.first->PartitionNum();
               });
     return prev_stras[0].first;
   }
@@ -423,8 +426,9 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
                  << " with zero communication costs, choose the one with minimum computation costs.";
   }
   std::sort(prev_op_stras.begin(), prev_op_stras.end(),
-            [](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-              return a.second != b.second ? a.second < b.second : a.first->PartitionNum() > b.first->PartitionNum();
+            [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
+              return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
+                                                        : a.first->PartitionNum() > b.first->PartitionNum();
             });
   return prev_op_stras[0].first;
 }
@@ -529,8 +533,11 @@ bool Edge::CheckStrategyConsistency(StrategyPtr prev_stra, StrategyPtr next_stra
                        "different sharding strategies. These operators are: ";
       auto const &succ_edges = prev_op_->succ_edges();
       for (auto const &succ_edge : succ_edges) {
+        if (succ_edge->next_operator()->cnodes().empty()) {
+          MS_LOG(EXCEPTION) << "No CNODE info has been set in operator: " << succ_edge->next_operator()->name();
+        }
         MS_LOG(ERROR) << succ_edge->next_operator()->name() << ", the corresponding fullname is: "
-                      << succ_edge->next_operator()->cnode()->fullname_with_scope();
+                      << succ_edge->next_operator()->cnodes()[0]->fullname_with_scope();
       }
       MS_LOG(EXCEPTION) << "Configure these operators with consistent sharding strategies.";
     }

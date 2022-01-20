@@ -115,7 +115,8 @@ AbstractBasePtr InferImplBroadCastShape(const AnalysisEnginePtr &, const Primiti
   (void)std::transform(res.begin(), res.end(), std::back_inserter(elems), [](int64_t n) -> AbstractBasePtr {
     return std::make_shared<AbstractScalar>(std::make_shared<Int64Imm>(n), kInt64);
   });
-
+  SetSequenceElementsUseFlags(xs, true);
+  SetSequenceElementsUseFlags(ys, true);
   return std::make_shared<AbstractTuple>(elems);
 }
 
@@ -136,6 +137,8 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
     arg = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
     tuple_len = arg->elements().size();
     tensor_base = CheckArg<AbstractTensor>(op_name, arg->elements(), 0);
+    // For Stack(tuple), set all used flags of tuple as true.
+    SetSequenceElementsUseFlags(args_spec_list[0], true);
   } else if (args_spec_list[0]->isa<AbstractTensor>()) {
     tuple_len = args_spec_list.size();
     tensor_base = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
@@ -148,7 +151,7 @@ AbstractBasePtr InferImplStack(const AnalysisEnginePtr &, const PrimitivePtr &pr
 
   ValuePtr axis = primitive->GetAttr("axis");
   // Axis value should be in [-(rank_base + 1), rank_base).
-  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base);
+  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base, "input_x");
 
   for (size_t i = 1; i < tuple_len; ++i) {
     AbstractTensorPtr tensor = nullptr;
@@ -948,7 +951,7 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
   int64_t rank = SizeToLong(x_shape.size());
 
   ValuePtr axis = primitive->GetAttr("axis");
-  int64_t axis_value_pos = CheckAxis(op_name, "axis", axis, -(rank + 1), rank);
+  int64_t axis_value_pos = CheckAxis(op_name, "axis", axis, -(rank + 1), rank, "input_x");
   int64_t output_num_value = GetValue<int64_t>(primitive->GetAttr("output_num"));
   if ((x_shape[axis_value_pos] != Shape::SHP_ANY) && (x_shape[axis_value_pos] % output_num_value != 0)) {
     MS_LOG(EXCEPTION) << "x_shape[" << axis_value_pos << "] = " << x_shape[axis_value_pos]
@@ -1093,7 +1096,7 @@ AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &p
 
   ValuePtr axis = primitive->GetAttr("axis");
   // Axis value should be in [-(rank_base + 1), rank_base).
-  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base);
+  int64_t axis_value = CheckAxis(op_name, "axis", axis, -(rank_base + 1), rank_base, "input_x");
 
   int64_t all_shp = shape_base[axis_value];
   int64_t min_all_shp = min_shape_base[axis_value];
@@ -1366,6 +1369,8 @@ AbstractBasePtr InferImplDynamicStitch(const AnalysisEnginePtr &, const Primitiv
     min_shape[0] = 1;
     max_shape[0] = indices_total_size * EXPAND_MAX;
   }
+  SetSequenceElementsUseFlags(input_tuple, true);
+  SetSequenceElementsUseFlags(input_tuple_1, true);
   return std::make_shared<AbstractTensor>(infer_type,
                                           std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape));
 }
@@ -1376,6 +1381,9 @@ AbstractBasePtr InferImplTensorCopySlices(const AnalysisEnginePtr &, const Primi
   constexpr auto kTensorCopySlicesInputNum = 5;
   CheckArgsSize(op_name, args_spec_list, kTensorCopySlicesInputNum);
   AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  for (size_t i = 2; i < args_spec_list.size(); ++i) {
+    SetSequenceElementsUseFlags(args_spec_list[i], true);
+  }
   return std::make_shared<AbstractTensor>(input->element(), input->shape());
 }
 }  // namespace abstract

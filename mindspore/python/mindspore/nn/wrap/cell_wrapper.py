@@ -73,7 +73,7 @@ class WithLossCell(Cell):
     the computed loss will be returned.
 
     Args:
-        backbone (Cell): The target network to wrap.
+        backbone (Cell): The backbone network to wrap.
         loss_fn (Cell): The loss function used to compute loss.
 
     Inputs:
@@ -195,6 +195,7 @@ class ForwardValueAndGrad(Cell):
     Args:
         network (Cell): The training network.
         weights (ParameterTuple): The parameters of the training network that need to calculate the gradient.
+            Default: None.
         get_all (bool): If True, get all the gradients with respect to inputs. Default: False.
         get_by_list (bool): If True, get all the gradients with respect to Parameter variables.
             If get_all and get_by_list are both False, get the gradient with respect to first input.
@@ -446,6 +447,7 @@ def _check_shape_value_on_axis_divided_by_target_value(input_shape, dim, param_n
                          f"but got {input_shape[dim]}")
     return True
 
+
 class _MicroBatch(Cell):
     """
     transform mini-batch to micro-batch in pipeline parallel.
@@ -530,7 +532,7 @@ class PipelineCell(Cell):
         micro_size (int): MicroBatch size.
 
     Supported Platforms:
-    ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = Net()
@@ -691,18 +693,26 @@ class ParameterUpdate(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import nn, Tensor
         >>> network = nn.Dense(3, 4)
         >>> param = network.parameters_dict()['weight']
         >>> update = nn.ParameterUpdate(param)
         >>> update.phase = "update_param"
         >>> weight = Tensor(np.arange(12).reshape((4, 3)), mindspore.float32)
         >>> output = update(weight)
+        >>> print(output)
+        [[ 0.  1.  2.]
+         [ 3.  4.  5.]
+         [ 6.  7.  8.]
+         [ 9. 10. 11.]]
     """
 
     def __init__(self, param):
         super(ParameterUpdate, self).__init__(auto_prefix=False)
         if not isinstance(param, Parameter):
-            raise TypeError("For 'ParameterUpdate', 'param' must be 'Parameter', but got {}.".format(param))
+            raise TypeError("For 'ParameterUpdate', 'param' must be 'Parameter', but got {}.".format(type(param)))
         self._param = param
 
     def construct(self, x):

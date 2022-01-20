@@ -34,8 +34,8 @@ class SparseToDense(Cell):
 
     Raises:
         TypeError: If `sparse_tensor.indices` is not a Tensor.
-        TypeError: If 'sparse_tensor.values' is not a Tensor.
-        TypeError: If 'sparse_tensor.dense_shape' is not a tuple.
+        TypeError: If `sparse_tensor.values` is not a Tensor.
+        TypeError: If `sparse_tensor.dense_shape` is not a tuple.
 
     Supported Platforms:
         ``CPU``
@@ -44,6 +44,8 @@ class SparseToDense(Cell):
         >>> import mindspore as ms
         >>> from mindspore import Tensor, SparseTensor
         >>> import mindspore.nn as nn
+        >>> import mindspore.context as context
+        >>> context.set_context(mode=context.PYNATIVE_MODE)
         >>> indices = Tensor([[0, 1], [1, 2]])
         >>> values = Tensor([1, 2], dtype=ms.int32)
         >>> dense_shape = (3, 4)
@@ -114,9 +116,9 @@ class SparseTensorDenseMatmul(Cell):
         >>> sparse_dense_matmul = nn.SparseTensorDenseMatmul()
         >>> out = sparse_dense_matmul(indices, values, sparse_shape, dense)
         >>> print(out)
-        [[2 2]
-         [6 6]
-         [0 0]]
+        [[2. 2.]
+         [6. 6.]
+         [0. 0.]]
     """
 
     def __init__(self, adjoint_st=False, adjoint_dt=False):

@@ -81,10 +81,14 @@ class Iterator:
 
         self._transform_tensor = lambda t: t.as_array()
         if not output_numpy:
-            if do_copy:
-                self._transform_tensor = lambda t: Tensor(t.as_array())
-            else:
-                self._transform_tensor = lambda t: Tensor.from_numpy(t.as_array())
+            def _transform(t, do_copy):
+                array = t.as_array()
+                if array.dtype.type is np.bytes_:
+                    array = array.astype(np.str_)
+                if do_copy:
+                    return Tensor(array)
+                return Tensor.from_numpy(array)
+            self._transform_tensor = lambda t: _transform(t, do_copy)
         self.__index = 0
 
         self.offload_model = None
@@ -93,8 +97,9 @@ class Iterator:
         # See if GetOffloadModel identified any operations set to be offloaded.
         if offload_model.transform_list != []:
             offload.check_concat_zip_dataset(self.__ori_dataset)
+            # Verify input columns on offload transforms exist in dataset
+            offload.check_map_offload_input_columns(self.get_col_names(), offload_model.transform_list)
             self.offload_model = offload_model
-
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
@@ -191,7 +196,7 @@ class DictIterator(Iterator):
         try:
             return {k: self._transform_tensor(t) for k, t in self._iterator.GetNextAsMap().items()}
         except RuntimeError as err:
-            ## maybe "Out of memory" / "MemoryError" error
+            # maybe "Out of memory" / "MemoryError" error
             err_info = str(err)
             if err_info.find("Out of memory") >= 0 or err_info.find("MemoryError") >= 0:
                 logger.critical("Memory error occurred, process will exit.")

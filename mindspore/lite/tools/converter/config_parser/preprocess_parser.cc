@@ -23,7 +23,6 @@
 #include "tools/converter/preprocess/opencv_utils.h"
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/tools/common/string_util.h"
-#include "src/common/file_utils.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
@@ -109,17 +108,21 @@ int PreprocessParser::ParseCalibratePath(const std::string &str, std::map<std::s
   }
   auto key_values = SplitStringToVector(str, ',');
   for (const auto &key_value : key_values) {
-    auto tmp = SplitStringToVector(key_value, ':');
-    if (tmp.size() != 2) {
-      MS_LOG(ERROR) << "vector need size = 2, size is " << tmp.size();
+    auto string_split = SplitStringToVector(key_value, ':');
+    const size_t min_size = 2;
+    if (string_split.size() < min_size) {
+      MS_LOG(ERROR) << "vector need size >= 2, size is " << string_split.size();
       return RET_INPUT_PARAM_INVALID;
     }
-    auto data_path = RealPath(tmp.at(1).c_str());
+    auto data_path = string_split.at(1);
+    for (size_t i = 2; i < string_split.size(); ++i) {
+      data_path += ":" + string_split[i];
+    }
     if (data_path.empty()) {
       MS_LOG(ERROR) << "path is invalid.";
       return RET_INPUT_PARAM_INVALID;
     }
-    (*value)[tmp.at(0)] = data_path;
+    (*value)[string_split.at(0)] = data_path;
   }
   return RET_OK;
 }
@@ -180,7 +183,7 @@ int PreprocessParser::CollectCalibInputs(const std::map<std::string, std::string
   for (const auto &image_path : calibrate_data_path) {
     DIR *root = opendir(image_path.second.c_str());
     if (root == nullptr) {
-      MS_LOG(ERROR) << "invalid data path: " << image_path;
+      MS_LOG(ERROR) << "cant open dir: " << image_path.second.c_str();
       return RET_PARAM_INVALID;
     }
     struct dirent *image_dir = readdir(root);

@@ -73,7 +73,7 @@ class HttpMessageHandler {
   std::string GetHeadParam(const std::string &key) const;
   std::string GetPathParam(const std::string &key) const;
   std::string GetPostParam(const std::string &key);
-  uint64_t GetPostMsg(unsigned char **buffer);
+  bool GetPostMsg(size_t *len, uint8_t **buffer);
   std::string GetUriPath() const;
   std::string GetRequestPath();
   std::string GetUriQuery() const;
@@ -91,7 +91,7 @@ class HttpMessageHandler {
 
   // Make sure code and all response body has finished set
   void SendResponse();
-  void QuickResponse(int code, const unsigned char *body, size_t len);
+  void QuickResponse(int code, const void *body, size_t len);
   void SimpleResponse(int code, const HttpHeaders &headers, const std::string &body);
   void ErrorResponse(int code, const RequestProcessResult &status);
 

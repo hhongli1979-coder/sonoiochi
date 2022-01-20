@@ -44,8 +44,7 @@ class UpdateModelKernel : public RoundKernel {
   ~UpdateModelKernel() override = default;
 
   void InitKernel(size_t threshold_count) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs);
+  bool Launch(const uint8_t *req_data, size_t len, const std::shared_ptr<ps::core::MessageHandler> &message);
   bool Reset() override;
 
   // In some cases, the last updateModel message means this server iteration is finished.
@@ -62,7 +61,7 @@ class UpdateModelKernel : public RoundKernel {
                            const std::string &reason, const std::string &next_req_time);
 
   // The executor is for updating the model for updateModel request.
-  Executor *executor_;
+  Executor *executor_{nullptr};
 
   // The time window of one iteration.
   size_t iteration_time_window_{0};

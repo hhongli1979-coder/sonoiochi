@@ -16,7 +16,7 @@ mindspore.nn.Tanh
 
     **输入：**
     
-    - **x** (Tensor) - 数据类型为float16或float32的Tanh输入。shape为 :math:`(N,*)` ，其中 :math:`*` 表示任意的附加维度。
+    - **x** (Tensor) - 任意维度的Tensor，数据类型为float16或float32的输入。
 
     **输出：**
     
@@ -25,16 +25,3 @@ mindspore.nn.Tanh
     **异常：**
     
     **TypeError** - `x` 的数据类型既不是float16也不是float32。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
-    **样例：**
-
-    >>> x = Tensor(np.array([1, 2, 3, 2, 1]), mindspore.float16)
-    >>> tanh = nn.Tanh()
-    >>> output = tanh(x)
-    >>> print(output)
-    [0.7617 0.964  0.995  0.964  0.7617]
-    

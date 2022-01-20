@@ -616,7 +616,6 @@ class SideEffectFinder {
     if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
       if (tuple_indexes->empty()) {
         MS_LOG(EXCEPTION) << "Unexpected make_tuple: " << cnode->DebugString(2);
-        return {EffectInfo::kDetected, false, false, false};
       }
       // Pop out tuple index.
       auto top_index = tuple_indexes->top();
@@ -1445,6 +1444,7 @@ class AutoMonadConverter {
 
   void AttachToOutput(const AnfNodePtr &node) const {
     auto output = GetGraphOutput();
+    TraceGuard guard(std::make_shared<TraceCopy>(output->debug_info()));
     auto depend = NewValueNode(prim::kPrimDepend);
     // If isolated nodes dependencies exist.
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&

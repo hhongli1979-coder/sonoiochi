@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
-#define PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
+#define MINDSPORE_CCSRC_FRONTEND_PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
 
 #include <map>
 #include <memory>
@@ -183,7 +183,10 @@ class Edge {
   int64_t is_output_parameter_involve_ = -1;  // -1: unset; 0: not parameter_involved; 1: parameter_involved
   // In the inference phase, this is used to mark whether the output of the previous operator is critical.
   int64_t is_output_critical_ = 0;
+
+  // Returns whether two double variable are equal.
+  bool IsDoubleEqual(double x, double y) { return std::abs(x - y) < EPS; }
 };
 }  // namespace parallel
 }  // namespace mindspore
-#endif  // PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_

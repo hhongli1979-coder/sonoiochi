@@ -142,12 +142,18 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     return optimizer;
   }
 
+  static std::shared_ptr<Optimizer> MakeEmptyOptimizer(const pipeline::ResourceBasePtr resource_ptr) {
+    OptimizerPtr optimizer = std::make_shared<Optimizer>("empty", resource_ptr, false);
+    optimizer->Init(OptPassGroupMap{}, false);
+    return optimizer;
+  }
+
   FuncGraphPtr step(FuncGraphPtr func_graph, bool use_profile = true) {
     if (!is_enable_) {
       return func_graph;
     }
     // Optimizer step counter;
-    int64_t counter = 1;
+    int counter = 1;
     bool changes = true;
     // If no changes since last renormalization, then no need to do the renormalization again.
     // Set the initial value to true, so the renormalization can be executed once if it's the
@@ -174,7 +180,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
                   if (is_untyped_generated_) {
                     std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                    std::back_inserter(maybe_new_args_spec),
-                                   [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                                   [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
                     func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                     clear_is_untyped_generated();
                   } else {
@@ -183,7 +189,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
                 } else {
                   std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                  std::back_inserter(maybe_new_args_spec),
-                                 [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                                 [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
                   func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                 }
               }
@@ -235,10 +241,13 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
 
   void enable_watch_renormalize() { is_watch_renormalize_ = true; }
   void disable_watch_renormalize() { is_watch_renormalize_ = false; }
-  bool is_watch_renormalize() { return is_watch_renormalize_; }
+  bool is_watch_renormalize() const { return is_watch_renormalize_; }
   void set_enable(bool enable) { is_enable_ = enable; }
 
-  bool traverse_nodes_first() { return traverse_nodes_first_; }
+  bool traverse_nodes_first() const { return traverse_nodes_first_; }
+
+  bool is_first_order_j() const { return is_first_order_j_; }
+  void set_is_first_order_j(bool is_first_order_j) { is_first_order_j_ = is_first_order_j; }
 
   struct {
     int64_t counter;
@@ -257,6 +266,8 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
   bool is_enable_;
   bool is_untyped_generated_;
   bool traverse_nodes_first_;
+  // A flag to indicate if it's the first order J or innermost J in GraphMode.
+  bool is_first_order_j_{true};
 };
 }  // namespace opt
 }  // namespace mindspore

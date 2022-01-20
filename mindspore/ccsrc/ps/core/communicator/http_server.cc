@@ -68,7 +68,7 @@ bool HttpServer::InitServer() {
     return false;
   }
 
-  fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
+  fd_ = ::socket(static_cast<int>(AF_INET), static_cast<int>(SOCK_STREAM), 0);
   if (fd_ < 0) {
     MS_LOG(ERROR) << "Socker error!";
     return false;
@@ -130,7 +130,7 @@ void HttpServer::SetTimeOut(int seconds) {
 }
 
 bool HttpServer::RegisterRoute(const std::string &url, OnRequestReceive *function) {
-  if (!function) {
+  if (!function || !(*function)) {
     return false;
   }
   MS_LOG(INFO) << "request handler url is: " << url;

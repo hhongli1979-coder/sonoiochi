@@ -2,7 +2,7 @@
 
     checkpoint的回调函数。
 
-    在训练过程中调用该方法可以保存训练后的网络参数。
+    在训练过程中调用该方法可以保存网络参数。
 
     .. note::
         在分布式训练场景下，请为每个训练进程指定不同的目录来保存checkpoint文件。否则，可能会训练失败。
@@ -15,8 +15,10 @@
 
     **异常：**
 
-    - **ValueError** - 如果前缀无效。
+    - **ValueError** - 如果prefix参数不是str类型或包含'/'字符。
+    - **ValueError** - 如果directory参数不是str类型。
     - **TypeError** - config不是CheckpointConfig类型。
+
 
     .. py:method:: end(run_context)
 

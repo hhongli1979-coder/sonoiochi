@@ -31,7 +31,7 @@ from .grad_freeze import FreezeOpt, freeze_cell
 from .adasum import AdaSum
 from .dim_reduce import DimReduce
 from .grad_accumulation import gradient_accumulation_op, gradient_clear_op
-from .base import load_local_pca_mat
+from .base import _load_local_pca_mat
 
 
 __all__ = ["BoostTrainOneStepCell", "BoostTrainOneStepWithLossScaleCell"]
@@ -162,7 +162,6 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         if self.enable_dim_reduce:
             local_pca_mat_path = auto_boost.local_pca_mat_path
             rho = auto_boost.rho
-            ls_weight_decay = auto_boost.ls_weight_decay
             gamma = auto_boost.gamma
             alpha = auto_boost.alpha
             sigma = auto_boost.sigma
@@ -170,10 +169,11 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             _rank_size = get_group_size()
             _device_number = auto_boost.device_number
             n_components = auto_boost.n_components
-            pca_mat = load_local_pca_mat(local_pca_mat_path, n_components)
+            timeout = auto_boost.timeout
+            pca_mat = _load_local_pca_mat(local_pca_mat_path, timeout)
             self.weights_clone = ParameterTuple(self.weights).clone(prefix="weights_clone", init="same")
-            self.dim_reduce = DimReduce(self.network, self.optimizer, self.weights, pca_mat, n_components, rho,
-                                        ls_weight_decay, gamma, alpha, sigma, _rank, _rank_size)
+            self.dim_reduce = DimReduce(self.network, self.optimizer, self.weights, pca_mat, n_components, rho, gamma,
+                                        alpha, sigma, _rank, _rank_size)
 
         self.freeze_nets = None
         self.step = Parameter(Tensor(0, dtype=mstype.int32))

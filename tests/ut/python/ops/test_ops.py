@@ -1435,6 +1435,10 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32)),
                         Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))]}),
+    ('CholeskyInverse', {
+        'block': P.CholeskyInverse(upper=False),
+        'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))]}),
     ('Embedding_1', {
         'block': Embedding(vocab_size=10, embedding_size=3),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
@@ -1543,6 +1547,12 @@ test_case_math_ops = [
         'block': P.Square(),
         'desc_inputs': [[4]],
         'desc_bprop': [[4]]}),
+    ('LuSolve', {
+        'block': P.LuSolve(),
+        'desc_inputs': [Tensor(np.random.rand(3, 3), mstype.float32),
+                        Tensor(np.random.rand(3, 3), mstype.float32),
+                        Tensor(np.random.rand(3), mstype.int32)],
+        'skip': ['backward']}),
     ('Rsqrt', {
         'block': P.Rsqrt(),
         'desc_inputs': [[4]],
@@ -1783,6 +1793,18 @@ test_case_math_ops = [
                         Tensor(np.random.rand(4).astype(np.int32))],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('MatrixInverse', {
+        'block': P.MatrixInverse(),
+        'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))]}),
+    ('MatrixDeterminant', {
+        'block': P.MatrixDeterminant(),
+        'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0]).astype(np.float32))]}),
+    ('LogMatrixDeterminant', {
+        'block': P.LogMatrixDeterminant(),
+        'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
+        'desc_bprop': [(Tensor(np.array([1, 2]).astype(np.float32)), Tensor(np.array([1, 2]).astype(np.float32)))]}),
     ('Erfinv', {
         'block': P.Erfinv(),
         'desc_inputs': [Tensor(np.array([0.1, 0.1, 0.1]).astype(np.float16))],
@@ -2743,6 +2765,17 @@ test_case_array_ops = [
         'block': P.ExtractVolumePatches(kernel_size=[1, 1, 2, 2, 2], strides=[1, 1, 1, 1, 1], padding="VALID"),
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
+    }),
+    ('Lstsq', {
+        'block': P.Lstsq(l2_regularizer=0.0, fast=True),
+        'desc_inputs': [Tensor(np.array([[2, 1, 5], [3, 5, 1], [1, 1, 1]]), mstype.float32),
+                        Tensor(np.array([[10, 5], [15, 8], [7, 4]]), mstype.float32)],
+        'skip': ['backward']}),
+    ('LowerBound', {
+        'block': P.LowerBound(),
+        'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
+                        Tensor([[3], [5], [7], [8]], mstype.int8)],
+        'skip': ['backward'],
     }),
 ]
 

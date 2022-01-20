@@ -121,6 +121,7 @@ class OperatorInfo {
   VirtualDivOp virtual_div_op() const { return virtual_div_op_; }
   Shape dev_matrix_shape() const { return dev_matrix_shape_; }
   std::vector<TensorInfo> inputs_tensor_info() const { return inputs_tensor_info_; }
+  void set_inputs_tensor_info(const std::vector<TensorInfo> &tensor_info) { inputs_tensor_info_ = tensor_info; }
   std::vector<TensorInfo> outputs_tensor_info() const { return outputs_tensor_info_; }
   std::vector<std::shared_ptr<StrategyWithCost>> strategy_cost() const { return strategy_cost_; }
   const std::string &name() const { return name_; }
@@ -146,12 +147,12 @@ class OperatorInfo {
   StrategyPtr selected_strategy() const { return selected_strategy_; }
   CostPtr selected_cost() const { return selected_cost_; }
 
-  TensorLayout GetInputLayoutFromSWCByStrategy(StrategyPtr stra, size_t input_index);
-  TensorLayout GetOutputLayoutFromSWCByStrategy(StrategyPtr stra, size_t output_index);
-  StrategyPtr GetStrategyFromSWCByInputLayout(TensorLayout input_layout, size_t input_index);
-  StrategyPtr GetStrategyFromSWCByOutputLayout(TensorLayout output_layout, size_t output_index);
-  bool IsReshape();
-  bool IsTmpIdentity();
+  TensorLayout GetInputLayoutFromSWCByStrategy(const StrategyPtr &stra, size_t input_index);
+  TensorLayout GetOutputLayoutFromSWCByStrategy(const StrategyPtr &stra, size_t output_index);
+  StrategyPtr GetStrategyFromSWCByInputLayout(const TensorLayout &input_layout, size_t input_index);
+  StrategyPtr GetStrategyFromSWCByOutputLayout(const TensorLayout &output_layout, size_t output_index);
+  bool IsReshape() const;
+  bool IsTmpIdentity() const;
 
   void set_swc_index(int64_t, int64_t);
   int64_t swc_index() { return swc_index_; }
@@ -167,8 +168,11 @@ class OperatorInfo {
   void set_input_value(const std::vector<ValuePtr> &input_value) { input_value_ = input_value; }
   const std::vector<ValuePtr> &input_value() const { return input_value_; }
   void set_outputs_dtype(const TypePtr &dtype) { outputs_dtype_ = dtype; }
-  void set_cnode(const CNodePtr &cnode) { cnode_ = cnode; }
-  CNodePtr cnode();
+  void set_cnode(const CNodePtr &cnode) {
+    cnode_ = cnode;
+    cnodes_.push_back(cnode);
+  }
+  std::vector<CNodePtr> cnodes();
   bool is_alive() const { return is_alive_; }
   void SetNotAlive() { is_alive_ = false; }
   StrategyPtr strategy() const { return strategy_; }
@@ -299,6 +303,7 @@ class OperatorInfo {
   std::vector<bool> split_flag_list_;
   std::string refkey_parameter_name_;
   CNodePtr cnode_;
+  std::vector<CNodePtr> cnodes_;
   int64_t used_devices_ = -1;
   // the repeated_calc_num_ will be inserted to the last dimension of dev matrix in default
   bool repeated_num_in_dev_matrix_right_ = true;

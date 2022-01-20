@@ -14,6 +14,8 @@
 
 """aicpu ops"""
 from .unique import _unique_aicpu
+from .lu_solve import _lu_solve_aicpu
+from .cholesky_inverse import _cholesky_inverse_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
@@ -40,6 +42,8 @@ from .is_nan import _is_nan_aicpu
 from .reshape import _reshape_aicpu
 from .flatten import _flatten_aicpu
 from .squeeze import _squeeze_aicpu
+from .acos import _acos_aicpu
+from .acos_grad import _acos_grad_aicpu
 from .expand_dims import _expand_dims_aicpu
 from .randperm import _randperm_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
@@ -50,7 +54,13 @@ from .log_uniform_candidate_sampler import _log_uniform_candidate_sampler_aicpu
 from .compute_accidental_hits import _compute_accidental_hits_aicpu
 from .ctcloss import _ctcloss_aicpu
 from .reverse_sequence import _reverse_sequence_aicpu
+from .matrix_inverse import _matrix_inverse_aicpu
+from .matrix_determinant import _matrix_determinant_aicpu
+from .log_matrix_determinant import _log_matrix_determinant_aicpu
+from .lstsq import _lstsq_aicpu
 from .crop_and_resize import _crop_and_resize_aicpu
+from .acosh import _acosh_aicpu
+from .acosh_grad import _acosh_grad_aicpu
 from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
 from .cast import _cast_aicpu
@@ -84,3 +94,5 @@ from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
 from .non_max_suppression import _non_max_suppression_aicpu
+from .square import _square_aicpu
+from .lower_bound import _lower_bound_aicpu

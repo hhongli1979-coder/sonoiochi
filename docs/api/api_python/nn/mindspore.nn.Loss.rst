@@ -3,21 +3,10 @@ mindspore.nn.Loss
 
 .. py:class:: mindspore.nn.Loss
 
-    计算loss的平均值。如果每 :math:`n` 次迭代调用一次 `update` 方法，则评估结果为：
+    计算loss的平均值。如果每 :math:`n` 次迭代调用一次 `update` 方法，则计算结果为：
 
     .. math::
         loss = \frac{\sum_{k=1}^{n}loss_k}{n}
-
-    **样例：**
-
-    >>> import numpy as np
-    >>> from mindspore import nn, Tensor
-    >>>
-    >>> x = Tensor(np.array(0.2), mindspore.float32)
-    >>> loss = nn.Loss()
-    >>> loss.clear()
-    >>> loss.update(x)
-    >>> result = loss.eval()
 
     .. py:method:: clear()
 

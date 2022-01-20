@@ -1,10 +1,17 @@
 mindspore.communication
 ========================
-集合通信接口的类。
+集合通信接口。
+
+注意，集合通信接口需要预先设置环境变量。对于Ascend，用户需要配置rank_table，设置rank_id和device_id，相关教程可参考：
+<https://www.mindspore.cn/tutorials/zh-CN/master/intermediate/distributed_training/distributed_training_ascend.html>`_。
+对于GPU，用户需要预先配置host_file以及mpi，相关教程参考：
+<https://www.mindspore.cn/tutorials/zh-CN/master/intermediate/distributed_training/distributed_training_gpu.html>`_。
+
+目前尚不支持CPU。
 
 .. py:class:: mindspore.communication.GlobalComm
 
-    全局通信信息。GlobalComm 是一个全局类。 成员包含：BACKEND、WORLD_COMM_GROUP。
+    GlobalComm 是一个储存通信信息的全局类。 成员包含：BACKEND、WORLD_COMM_GROUP。
 
     - BACKEND：使用的通信库，HCCL或者NCCL。
     - WORLD_COMM_GROUP：全局通信域。
@@ -17,19 +24,13 @@ mindspore.communication
 
     **参数：**
 
-    - **backend_name** (str) – 后台服务的名称，可选HCCL或NCCL。如果未设置则根据硬件平台类型（device_target）进行推断，默认值为None。
+    - **backend_name** (str) – 分布式后端的名称，可选HCCL或NCCL。如果未设置则根据硬件平台类型（device_target）进行推断，默认值为None。
 
     **异常：**
 
-    - **TypeError** – 在参数 `backend_name` 不是字符串时抛出。
-    - **RuntimeError** – 在以下情况将抛出：1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
-    - **ValueError** – 在环境变量 `RANK_ID` 设置成非数字时抛出。
-
-    **样例：**
-
-    >>> from mindspore.context import set_context
-    >>> set_context(device_target="Ascend")
-    >>> init()
+    - **TypeError** – 参数 `backend_name` 不是字符串。
+    - **RuntimeError** – 1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
+    - **ValueError** – 环境变量 `RANK_ID` 设置成非数字。
 
 .. py:class:: mindspore.communication.release()
 
@@ -63,17 +64,17 @@ mindspore.communication
 
 .. py:class:: mindspore.communication.get_group_size(group=GlobalComm.WORLD_COMM_GROUP)
 
-    获取指定通信组的设备总数。
+    获取指定通信组实例的rank_size。
 
-    .. note:: `get_group_size` 方法应该在 `init` 方法之后使用。
+    .. note:: `get_group_size` 方法应该在 `init` 方法之后使用。在跑用例之前用户需要预先配置通信相关的环境变量。
 
     **参数：**
 
-    - **group** (str) - 通信组名称，通常由 `create_group` 方法创建，否则将使用默认组。默认值：‘WORLD_COMM_GROUP’。
+    - **group** (str) - 指定工作组实例（由 create_group 方法创建）的名称，支持数据类型为str，默认值为‘WORLD_COMM_GROUP’。
 
     **返回：**
 
-    int, 指定通信组的设备总数。
+    指定通信组实例的rank_size，数据类型为int。
 
     **异常：**
 
@@ -101,24 +102,13 @@ mindspore.communication
 
     **异常：**
 
-    - **TypeError** – 在参数 `group_rank_id` 不是数字或参数 `group` 不是字符串时抛出。
-    - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
-    - **RuntimeError** – 在‘HCCL’或‘NCCL’服务不可用，以及使用GPU版本的MindSpore时抛出。
-
-    **样例：**
-
-    >>> from mindspore.context import set_context
-    >>> set_context(device_target="Ascend")
-    >>> init()
-    >>> group = "0-4"
-    >>> rank_ids = [0,4]
-    >>> create_group(group, rank_ids)
-    >>> world_rank_id = get_world_rank_from_group_rank(group, 1)
-    >>> print("world_rank_id is: ", world_rank_id) # 全局设备序号为4
+    - **TypeError** – 参数 `group` 不是字符串或参数 `group_rank_id` 不是数字。
+    - **ValueError** – 参数 `group` 是 `hccl_world_group` 或后台不可用。
+    - **RuntimeError** – ‘HCCL’或‘NCCL’服务不可用，以及使用CPU版本的MindSpore。
 
 .. py:class:: mindspore.communication.get_group_rank_from_world_rank(world_rank_id, group)
 
-    由通信集群中的全局设备序号获取指定用户通信组中的设备序号。
+    由通信集群中的全局设备序号获取指定用户通信组中的rank ID。
 
     .. note::
         - GPU 版本的MindSpore不支持此方法；
@@ -127,12 +117,12 @@ mindspore.communication
 
     **参数：**
 
-    - **world_rank_id** (`int`) - 通信集群内的全局设备序号。
-    - **group** (`str`) - 传入的通信组名称，通常由 `create_group` 方法创建。
+    - **world_rank_id** (`int`) - 通信集群内的全局rank ID。
+    - **group** (`str`) - 指定通信组实例（由 create_group 方法创建）的名称。
 
     **返回：**
 
-    int, 当前用户通信组中的设备序号。
+    当前通信组内的rank_ID，数据类型为int。
 
     **异常：**
 
@@ -140,20 +130,9 @@ mindspore.communication
     - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
     - **RuntimeError** – 在‘HCCL’或‘NCCL’服务不可用，以及使用GPU版本的MindSpore时抛出。
 
-    **样例：**
-
-    >>> from mindspore.context import set_context
-    >>> set_context(device_target="Ascend")
-    >>> init()
-    >>> group = "0-4"
-    >>> rank_ids = [0,4]
-    >>> create_group(group, rank_ids)
-    >>> group_rank_id = get_group_rank_from_world_rank(4, group)
-    >>> print("group_rank_id is: ", group_rank_id) # 组内设备序号是1
-
 .. py:class:: mindspore.communication.create_group(group, rank_ids)
 
-    创建用户通信组。
+    创建用户自定义的通信组实例。
 
     .. note::
         - GPU 版本的MindSpore不支持此方法；
@@ -163,23 +142,14 @@ mindspore.communication
 
     **参数：**
 
-    - **group** (str) - 将被创建的通信组名称。
+    - **group** (str) - 输入用户自定义的通信组实例名称，支持数据类型为str。
     - **rank_ids** (list) - 设备编号列表。
 
     **异常：**
 
-    - **TypeError** – 在参数 `group_rank_id` 不是数字或参数 `group` 不是字符串时抛出。
-    - **ValueError** – 在列表rank_ids的长度小于1，或列表rank_ids内有重复数据，以及后台无效时抛出。
-    - **RuntimeError** – 在‘HCCL’或‘NCCL’ 服务不可用，以及使用GPU版本的MindSpore时抛出。
-
-    **样例：**
-
-    >>> from mindspore.context import set_context
-    >>> set_context(device_target="Ascend")
-    >>> init()
-    >>> group = "0-8"
-    >>> rank_ids = [0,8]
-    >>> create_group(group, rank_ids)
+    - **TypeError** – 参数 `group_rank_id` 不是数字或参数 `group` 不是字符串。
+    - **ValueError** – 列表rank_ids的长度小于1，或列表rank_ids内有重复数据，以及后台无效。
+    - **RuntimeError** – 在‘HCCL’或‘NCCL’ 服务不可用，以及使用CPU版本的MindSpore。
 
 .. py:class:: mindspore.communication.get_local_rank(group=GlobalComm.WORLD_COMM_GROUP)
 
@@ -227,7 +197,7 @@ mindspore.communication
 
 .. py:class:: mindspore.communication.destroy_group(group)
 
-    销毁用户通信组。
+    注销用户通信组。
 
     .. note::
         - GPU 版本的MindSpore不支持此方法；
@@ -236,7 +206,7 @@ mindspore.communication
 
     **参数：**
 
-    - **group** (str) - 将被销毁的通信组，通常由 `create_group` 方法创建。
+    - **group** (str) - 被注销通信组实例（通常由 create_group 方法创建）的名称。
 
     **异常：**
 

@@ -13,16 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """internal utility functions"""
-import numpy as onp
 from .. import nn, ops
+from .. import numpy as mnp
 from ..numpy import where, zeros_like, dot, greater
 from ..ops import functional as F
 from ..common import Tensor
 from ..common import dtype as mstype
-from .utils_const import _type_convert, _raise_type_error
+from .utils_const import _type_convert, _raise_value_error, _callable_const
 from ..ops.composite import GradOperation
-from ..ops.primitive import constexpr
-from .._c_expression import typing
 
 grad = GradOperation(get_all=False, get_by_list=False, sens_param=False)
 _eps_net = ops.Eps()
@@ -48,7 +46,7 @@ def _to_tensor(*args, dtype=None):
             else:
                 arg = arg.astype(dtype)
         elif not isinstance(arg, Tensor):
-            _raise_type_error("Expect input to be array like.")
+            _raise_value_error("Expect input to be array like.")
         res += (arg,)
     if len(res) == 1:
         return res[0]
@@ -62,11 +60,7 @@ def _to_scalar(arr):
     if isinstance(arr, Tensor):
         if arr.shape:
             return arr
-        arr = arr.asnumpy()
-    if isinstance(arr, onp.ndarray):
-        if arr.shape:
-            return arr
-        return arr.item()
+        return arr.asnumpy().item()
     raise ValueError("{} are not supported.".format(type(arr)))
 
 
@@ -107,11 +101,7 @@ _FLOAT_TWO = _to_tensor(2.0, dtype=float)
 _BOOL_TRUE = _to_tensor(True)
 _BOOL_FALSE = _to_tensor(False)
 
-
-@constexpr
-def _callable_const(x):
-    """Returns true if x is a function in graph mode."""
-    return isinstance(x, typing.Function)
+float_types = (mstype.float32, mstype.float64)
 
 
 def _normalize_matvec(f):
@@ -121,10 +111,18 @@ def _normalize_matvec(f):
 
     if isinstance(f, Tensor):
         if f.ndim != 2 or f.shape[0] != f.shape[1]:
-            _raise_type_error(
-                'linear operator must be a square matrix, but has shape: ', f.shape)
+            _raise_value_error(
+                'linear operator must be a square matrix, but has shape: {}'.format(f.shape))
         return F.partial(dot, f)
 
-    _raise_type_error(
-        'linear operator must be either a function or Tensor: but got', F.typeof(f))
+    _raise_value_error(
+        'linear operator must be either a function or Tensor: but got {}'.format(F.typeof(f)))
     return f
+
+
+def _norm(x, ord_=None):
+    if ord_ == mnp.inf:
+        res = mnp.max(mnp.abs(x))
+    else:
+        res = mnp.sqrt(mnp.sum(x ** 2))
+    return res

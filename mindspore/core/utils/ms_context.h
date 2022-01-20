@@ -92,6 +92,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ALREADY_SET_ENABLE_MINDRT,
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
+  MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -102,6 +103,7 @@ enum MsCtxParam : unsigned {
   // parameter of type uint32
   MS_CTX_TYPE_UINT32_BEGIN = MS_CTX_TYPE_INT_END,
   MS_CTX_DEVICE_ID = MS_CTX_TYPE_UINT32_BEGIN,
+  MS_CTX_RUNTIME_NUM_THREADS,
   MS_CTX_GE_REF,
   MS_CTX_MAX_CALL_DEPTH,
   MS_CTX_TSD_REF,
@@ -157,26 +159,26 @@ class MsContext {
   void CreateTensorPrintThread(const PrintThreadCrt &ctr);
   void DestroyTensorPrintThread();
 #endif
-  static void device_seter(DeviceSeter device) { seter_ = device; }
-  static void device_type_seter(DeviceTypeSeter device_type) { device_type_seter_ = device_type; }
+  static void device_seter(const DeviceSeter &device) { seter_ = device; }
+  static void device_type_seter(const DeviceTypeSeter &device_type) { device_type_seter_ = device_type; }
 
   template <typename T>
-  void set_param(MsCtxParam param, const T &value) {
+  void set_param(MsCtxParam, const T &value) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  const T &get_param(MsCtxParam param) const {
+  const T &get_param(MsCtxParam) const {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  void increase_param(MsCtxParam param) {
+  void increase_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  void decrease_param(MsCtxParam param) {
+  void decrease_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 

@@ -280,7 +280,7 @@ class DistributedGradReducer(Cell):
     A distributed optimizer.
 
     Constructs a gradient reducer Cell, which applies communication and average operations on
-    single-process gradient values.
+    single-process gradient values. Used in data parallel.
 
     Args:
         parameters (list): the parameters to be updated.
@@ -299,6 +299,7 @@ class DistributedGradReducer(Cell):
     Examples:
         >>> # This example should be run with multiple processes.
         >>> # Please refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> # Focus on the contents of these three parts: 配置分布式环境变量, 调用集合通信库, 运行脚本.
         >>> import numpy as np
         >>> from mindspore.communication import init
         >>> from mindspore import ops
@@ -324,6 +325,7 @@ class DistributedGradReducer(Cell):
         ...         self.reducer_flag = False
         ...         self.grad_reducer = None
         ...         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        ...         self.depend = ops.Depend()
         ...         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
         ...             self.reducer_flag = True
         ...         if self.reducer_flag:
@@ -339,7 +341,7 @@ class DistributedGradReducer(Cell):
         ...         if self.reducer_flag:
         ...             # apply grad reducer on grads
         ...             grads = self.grad_reducer(grads)
-        ...         return ops.Depend(loss, self.optimizer(grads))
+        ...         return self.depend(loss, self.optimizer(grads))
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
@@ -412,7 +414,7 @@ class DistributedGradReducer(Cell):
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
         if self.mode == context.PYNATIVE_MODE:
-            new_grad = grads
+            new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean), self.allreduce_filter, grads)
         elif self.split_fusion:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),

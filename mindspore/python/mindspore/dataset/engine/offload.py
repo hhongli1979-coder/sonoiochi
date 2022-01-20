@@ -22,6 +22,29 @@ from mindspore.common.tensor import Tensor
 import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import constexpr
+
+
+def check_add_offload_sink_mode(dataset, dataset_helper, network):
+    """
+    Check if any map operations were removed to be offloaded and apply the transforms if so.
+    """
+    if hasattr(dataset, '__no_send__'):
+        # Dataset was not sent to device. Skip adding offload.
+        return network
+    offload_model = dataset.__transfer_dataset__.get_offload_model()
+    # See if the offload pass identified any operations to be offloaded
+    if offload_model.transform_list != []:
+        check_concat_zip_dataset(dataset.__transfer_dataset__)
+        # A temporary solution to ensure there are two columns in dataset.
+        dataset_types, _ = dataset_helper.types_shapes()
+        if len(dataset_types) != 2:
+            raise RuntimeError("Offload can currently only use datasets with two columns.")
+        # Check if offloaded input columns exist in the dataset
+        ds_cols = dataset.__transfer_dataset__.get_col_names()
+        check_map_offload_input_columns(ds_cols, offload_model.transform_list)
+        network = ApplyPreTransform(offload_model, network)
+    return network
 
 
 def check_concat_zip_dataset(dataset):
@@ -35,6 +58,23 @@ def check_concat_zip_dataset(dataset):
             dataset = dataset.children[0]
             continue
         dataset = dataset.children
+
+
+def check_map_offload_input_columns(ds_columns, transform_list):
+    """
+    Check if the input columns of the offloaded map ops exist in the dataset.
+    """
+    # Loop through each offloaded map node
+    for transform_model in transform_list:
+        non_exist_columns = []
+        input_columns = transform_model.input_cols
+        for column_name in input_columns:
+            if column_name not in ds_columns:
+                non_exist_columns.append(column_name)
+        if non_exist_columns:
+            raise RuntimeError(
+                ("The following input column(s) for an offloaded map operation "
+                 "do not exist: {}").format(non_exist_columns))
 
 
 def apply_offload_iterators(data, offload_model):
@@ -53,10 +93,22 @@ def apply_offload_iterators(data, offload_model):
     return data
 
 
+@constexpr
+def check_input_dims(x_shape, required_dim, offload_op_name):
+    """
+    Check if input has the required number of dimensions for the operation.
+    """
+    input_dim = len(x_shape)
+    if input_dim is not required_dim:
+        raise ValueError("For %s offload operation, the dimension of input should be %d, but got %d." %
+                         (offload_op_name, required_dim, input_dim))
+
+
 class ApplyPreTransform(nn.Cell):
     """
     Concatenates offload model with network.
     """
+
     def __init__(self, transform, model):
         super(ApplyPreTransform, self).__init__(auto_prefix=False, flags=model.get_flags())
         self.transform = transform
@@ -72,6 +124,7 @@ class IdentityCell(nn.Cell):
     """
     Applies identity transform on given input tensors.
     """
+
     def __init__(self):
         super(IdentityCell, self).__init__()
         self.identity = P.Identity()
@@ -84,6 +137,7 @@ class RandomHorizontalFlip(nn.Cell):
     """
     Applies Random Horizontal Flip transform on given input tensors.
     """
+
     def __init__(self, prob):
         super(RandomHorizontalFlip, self).__init__()
 
@@ -99,7 +153,9 @@ class RandomHorizontalFlip(nn.Cell):
     def construct(self, x):
 
         x = self.cast(x, mstype.float32)
-        bs, h, w, c = self.shape(x)
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomHorizontalFlip')
+        bs, h, w, c = x_shape
 
         flip_rand_factor = self.uniformReal((bs, 1))
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
@@ -115,6 +171,7 @@ class RandomVerticalFlip(nn.Cell):
     """
     Applies Random Vertical Flip transform on given input tensors.
     """
+
     def __init__(self, prob):
         super(RandomVerticalFlip, self).__init__()
 
@@ -130,7 +187,9 @@ class RandomVerticalFlip(nn.Cell):
     def construct(self, x):
 
         x = self.cast(x, mstype.float32)
-        bs, h, w, c = self.shape(x)
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomVerticalFlip')
+        bs, h, w, c = x_shape
 
         flip_rand_factor = self.uniformReal((bs, 1))
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
@@ -146,6 +205,7 @@ class RandomColorAdjust(nn.Cell):
     """
     Applies Random Color Adjust transform on given input tensors.
     """
+
     def __init__(self, brightness, saturation):
         super(RandomColorAdjust, self).__init__()
 
@@ -174,7 +234,9 @@ class RandomColorAdjust(nn.Cell):
     def construct(self, x):
 
         x = self.cast(x, mstype.float32)
-        bs, h, w, c = self.shape(x)
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomColorAdjust')
+        bs, h, w, c = x_shape
 
         br_rand_factor = self.br_min + (self.br_max - self.br_min)*self.uniformReal((bs, 1))
         br_rand_factor = self.reshape(C.repeat_elements(br_rand_factor, rep=(h*w*c)), (bs, h, w, c))
@@ -198,6 +260,7 @@ class RandomSharpness(nn.Cell):
     """
     Applies Random Sharpness transform on given input tensors.
     """
+
     def __init__(self, degrees):
         super(RandomSharpness, self).__init__()
 
@@ -226,7 +289,9 @@ class RandomSharpness(nn.Cell):
     def construct(self, x):
 
         x = self.cast(x, mstype.float32)
-        bs, h, w, c = self.shape(x)
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomSharpness')
+        bs, h, w, c = x_shape
 
         degree_rand_factor = self.degree_min + (self.degree_max - self.degree_min)*self.uniformReal((bs, 1))
         degree_rand_factor = self.reshape(C.repeat_elements(degree_rand_factor, rep=(h*w*c)), (bs, h, w, c))
@@ -244,6 +309,7 @@ class Rescale(nn.Cell):
     """
     Applies Rescale transform on given input tensors.
     """
+
     def __init__(self, rescale, shift):
         super(Rescale, self).__init__()
 
@@ -265,11 +331,15 @@ class HwcToChw(nn.Cell):
     """
     Applies Channel Swap transform on given input tensors.
     """
+
     def __init__(self):
         super(HwcToChw, self).__init__()
         self.trans = P.Transpose()
+        self.shape = P.Shape()
 
     def construct(self, x):
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'HwcToChw')
         return self.trans(x, (0, 3, 1, 2))
 
 
@@ -277,6 +347,7 @@ class Normalize(nn.Cell):
     """
     Applies Normalize transform on given input tensors.
     """
+
     def __init__(self, mean, std):
         super(Normalize, self).__init__()
         self.mean = Tensor(mean, mstype.float32)
@@ -315,11 +386,14 @@ class GetModelFromJson2Col(nn.Cell):
     """
     Generates offload ME model from offload JSON file for a single map op.
     """
+
     def __init__(self, json_offload):
         super(GetModelFromJson2Col, self).__init__()
         self.me_ops = []
+        self.input_cols = []
         if json_offload is not None:
             offload_ops = json_offload["operations"]
+            self.input_cols = json_offload["input_columns"]
             for op in offload_ops:
                 name = op["tensor_op_name"]
                 args = op["tensor_op_params"]
@@ -343,6 +417,7 @@ class GetOffloadModel(nn.Cell):
     """
     Generates offload ME model.
     """
+
     def __init__(self, dataset_consumer):
         super(GetOffloadModel, self).__init__()
         self.transform_list = []

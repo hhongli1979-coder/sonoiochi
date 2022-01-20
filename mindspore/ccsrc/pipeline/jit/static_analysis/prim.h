@@ -66,57 +66,6 @@ class PythonPrimEvaluator final : public TrivialPrimEvaluator {
   PrimitivePyPtr prim_py_;
 };
 
-class DoSignatureEvaluator final : public Evaluator {
- public:
-  explicit DoSignatureEvaluator(const PrimitivePtr primitive) : Evaluator("DoSignatureEvaluator"), prim_(primitive) {}
-  ~DoSignatureEvaluator() override = default;
-  MS_DECLARE_PARENT(DoSignatureEvaluator, Evaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
-                    const AnfNodeConfigPtr &out_config = nullptr) override;
-
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
-    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
-  }
-
- private:
-  PrimitivePtr prim_;
-};
-
-class UnpackGraphEvaluator final : public Evaluator {
- public:
-  explicit UnpackGraphEvaluator(const PrimitivePtr primitive) : Evaluator("UnpackGraphEvaluator"), prim_(primitive) {}
-  ~UnpackGraphEvaluator() override = default;
-  MS_DECLARE_PARENT(UnpackGraphEvaluator, Evaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
-                    const AnfNodeConfigPtr &out_config = nullptr) override;
-
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
-    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
-  }
-
- private:
-  PrimitivePtr prim_;
-};
-
-class MixedPrecisionCastEvaluator final : public Evaluator {
- public:
-  explicit MixedPrecisionCastEvaluator(const PrimitivePtr primitive)
-      : Evaluator("MixedPrecisionCastEvaluator"), prim_(primitive) {}
-  ~MixedPrecisionCastEvaluator() override = default;
-  MS_DECLARE_PARENT(MixedPrecisionCastEvaluator, Evaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
-                    const AnfNodeConfigPtr &out_config = nullptr) override;
-
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
-    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
-  }
-
- private:
-  PrimitivePtr prim_;
-};
-
-bool IsInWhiteList(const PrimitivePtr &primitive);
-
 using ValuePtrList = std::vector<ValuePtr>;
 using PrimitiveImpl = ValuePtr (*)(const ValuePtrList &);
 
@@ -140,7 +89,7 @@ class UniformPrimEvaluator final : public TrivialPrimEvaluator {
       }
     }
   }
-  ~UniformPrimEvaluator() override = default;
+  ~UniformPrimEvaluator() override { impl_ = nullptr; };
   MS_DECLARE_PARENT(UniformPrimEvaluator, TrivialPrimEvaluator);
 
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) override;
@@ -166,6 +115,57 @@ class UniformPrimEvaluator final : public TrivialPrimEvaluator {
   const TypePtr specify_out_type_;
   mindspore::HashMap<TypePtr, std::shared_ptr<std::vector<size_t>>, TypeHasher, TypeEqual> type_map_;
 };
+
+class DoSignatureEvaluator final : public Evaluator {
+ public:
+  explicit DoSignatureEvaluator(const PrimitivePtr primitive) : Evaluator("DoSignatureEvaluator"), prim_(primitive) {}
+  ~DoSignatureEvaluator() override = default;
+  MS_DECLARE_PARENT(DoSignatureEvaluator, Evaluator);
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
+                    const AnfNodeConfigPtr &out_config) override;
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
+  }
+
+ private:
+  PrimitivePtr prim_;
+};
+
+class UnpackGraphEvaluator final : public Evaluator {
+ public:
+  explicit UnpackGraphEvaluator(const PrimitivePtr primitive) : Evaluator("UnpackGraphEvaluator"), prim_(primitive) {}
+  ~UnpackGraphEvaluator() override = default;
+  MS_DECLARE_PARENT(UnpackGraphEvaluator, Evaluator);
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
+                    const AnfNodeConfigPtr &out_config) override;
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
+  }
+
+ private:
+  PrimitivePtr prim_;
+};
+
+class MixedPrecisionCastEvaluator final : public Evaluator {
+ public:
+  explicit MixedPrecisionCastEvaluator(const PrimitivePtr primitive)
+      : Evaluator("MixedPrecisionCastEvaluator"), prim_(primitive) {}
+  ~MixedPrecisionCastEvaluator() override = default;
+  MS_DECLARE_PARENT(MixedPrecisionCastEvaluator, Evaluator);
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &argrefs,
+                    const AnfNodeConfigPtr &out_config) override;
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
+  }
+
+ private:
+  PrimitivePtr prim_;
+};
+
+bool IsInWhiteList(const PrimitivePtr &primitive);
 
 PrimEvaluatorMap &GetPrimEvaluatorConstructors();
 

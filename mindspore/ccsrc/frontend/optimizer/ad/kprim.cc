@@ -285,9 +285,14 @@ std::string GetBpropFileHash(const py::function &fn) {
   static auto bprop_hash_to_file = GetAllBpropFileHash();
   // Get the file where the bprop function is defined.
   auto filename = fn.attr("__code__").attr("co_filename").cast<std::string>();
+  auto realpath = FileUtils::GetRealPath(common::SafeCStr(filename));
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Failed to get the realpath of file: " << filename;
+    return "";
+  }
   // Get the hash of the file.
   auto it = std::find_if(bprop_hash_to_file.begin(), bprop_hash_to_file.end(),
-                         [&filename](const auto &item) { return item.second == filename; });
+                         [&realpath](const auto &item) { return item.second == realpath.value(); });
   if (it != bprop_hash_to_file.end()) {
     return it->first;
   }
@@ -469,6 +474,13 @@ static void AppendMonadOutput(const FuncGraphPtr &bprop_fg, const AnfNodePtr &mo
   auto output_cnode = output->cast<CNodePtr>();
   if (output_cnode != nullptr) {
     // If output_cnode has the form like (make_tuple, x, y).
+    while (IsPrimitiveCNode(output_cnode, prim::kPrimDepend)) {
+      auto real_input = output_cnode->input(kRealInputIndexInDepend);
+      MS_EXCEPTION_IF_NULL(real_input);
+      output_cnode = real_input->cast<CNodePtr>();
+    }
+  }
+  if (output_cnode != nullptr) {
     output_cnode->add_input(monad);
     return;
   }
@@ -611,7 +623,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
 
     std::vector<AnfNodePtr> args;
     args.push_back(NewValueNode(prim::kPrimMakeTuple));
-    args.push_back(NewValueNode(newenv));
+    args.push_back(NewEnviron(bprop_fg));
     (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
     if (!extra_args.empty()) {
       args.insert(args.end(), extra_args.cbegin(), extra_args.cend());
@@ -622,7 +634,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
   // Set bprop output as (env, dx)
   std::string model_name("mindspore.ops.composite.multitype_ops.add_impl");
   std::string python_ops("_tuple_add");
-  auto tuple_env = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewValueNode(newenv)}, bprop_fg);
+  auto tuple_env = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewEnviron(bprop_fg)}, bprop_fg);
   auto tuple_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
   if (!extra_args.empty()) {
     extra_args.insert(extra_args.begin(), NewValueNode(prim::kPrimMakeTuple));
@@ -713,6 +725,7 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
 }
 
 void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check) {
+  TraceGuard guard(std::make_shared<TraceCopy>(bprop_fg->return_node()->debug_info()));
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool check_bprop_flag = context->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG);

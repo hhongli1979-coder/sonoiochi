@@ -279,7 +279,7 @@ bool InnerContext::IsProviderEnabled() const {
 
 bool InnerContext::IsAllDeviceTypeValid() const {
   return std::all_of(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
-    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_ASCEND;
+    return device.device_type_ >= DT_CPU && device.device_type_ < DT_END;
   });
 }
 
@@ -355,7 +355,7 @@ bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and
 
 std::set<void *> InnerContext::GetLinkInfo(void *pre) const {
   if (link_info_.find(pre) == link_info_.end()) {
-    MS_LOG(WARNING) << "Not found precursor in link information.";
+    MS_LOG(DEBUG) << "Not found precursor in link information.";
     return {};
   }
   return link_info_.at(pre);
@@ -374,6 +374,23 @@ void InnerContext::SetLinkInfo(void *pre, void *suc) {
 
 void InnerContext::SetAllLinkInfo(const std::unordered_map<void *, std::set<void *>> &all_link_info) {
   link_info_ = all_link_info;
+}
+
+void InnerContext::ReplaceLinkInfoReceiverWithNewOne(void *new_receiver, void *old_receiver) {
+  for (auto &info : link_info_) {
+    auto &receivers = info.second;
+    if (receivers.find(old_receiver) != receivers.end()) {
+      receivers.insert(new_receiver);
+      receivers.erase(old_receiver);
+    }
+  }
+}
+
+void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_sender) {
+  auto receiver_set = this->GetLinkInfo(old_sender);
+  for (auto item : receiver_set) {
+    this->SetLinkInfo(new_sender, item);
+  }
 }
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {

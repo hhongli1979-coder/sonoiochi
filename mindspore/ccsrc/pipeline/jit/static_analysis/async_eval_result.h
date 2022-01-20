@@ -30,6 +30,7 @@
 #include <set>
 #include <fstream>
 #include <chrono>
+#include <mutex>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
 
@@ -176,6 +177,8 @@ class NormalCache {
     return nullptr;
   }
 
+  const_iterator find(const KeyType &key) const { return cache_.find(key); }
+
   void set(const KeyType &key, const ValueType &data) { cache_[key] = data; }
 
   void clear() { cache_.clear(); }
@@ -238,12 +241,13 @@ class AsyncAbstract : public std::enable_shared_from_this<AsyncAbstract> {
 // Wrap AsyncAbstract, so it can work with Join method of AbstractFunction.
 class AsyncAbstractFuncAtom : public AbstractFuncAtom {
  public:
-  AsyncAbstractFuncAtom(const AsyncAbstractPtr &async_abstract, std::size_t index)
+  AsyncAbstractFuncAtom(const AsyncAbstractPtr &async_abstract, const std::vector<std::size_t> &index)
       : async_abstract_(async_abstract), index_(index) {}
   ~AsyncAbstractFuncAtom() = default;
   MS_DECLARE_PARENT(AsyncAbstractFuncAtom, AbstractFuncAtom);
 
-  static std::shared_ptr<AsyncAbstractFuncAtom> MakeShared(const AsyncAbstractPtr &async_abstract, std::size_t index) {
+  static std::shared_ptr<AsyncAbstractFuncAtom> MakeShared(const AsyncAbstractPtr &async_abstract,
+                                                           const std::vector<std::size_t> &index) {
     MS_EXCEPTION_IF_NULL(async_abstract);
     auto ret = std::make_shared<AsyncAbstractFuncAtom>(async_abstract, index);
     MS_EXCEPTION_IF_NULL(ret);
@@ -262,7 +266,11 @@ class AsyncAbstractFuncAtom : public AbstractFuncAtom {
   }
 
   std::size_t hash() const override {
-    return hash_combine(std::hash<AsyncAbstract *>{}(async_abstract_.get()), std::hash<std::size_t>{}(index_));
+    std::size_t hash_index = 0;
+    for (const auto i : index_) {
+      hash_index = hash_combine(hash_index, std::hash<std::size_t>{}(i));
+    }
+    return hash_combine(std::hash<AsyncAbstract *>{}(async_abstract_.get()), hash_index);
   }
 
   AbstractFunctionPtr GetUnique() override;
@@ -274,7 +282,7 @@ class AsyncAbstractFuncAtom : public AbstractFuncAtom {
   AbstractFunctionPtr resolved_{nullptr};
   // Before resolved, use the following two items to track.
   const AsyncAbstractPtr async_abstract_;
-  const std::size_t index_;
+  const std::vector<std::size_t> index_;
 };
 using AsyncAbstractFuncAtomPtr = std::shared_ptr<AsyncAbstractFuncAtom>;
 
@@ -287,7 +295,7 @@ class AsyncInferTask {
   static AsyncInferTaskPtr MakeShared(const AsyncAbstractPtr &abstract, const std::string &thread = "") {
     std::string thread_id = thread;
     if (thread_id == "") {
-      thread_id = AnalysisSchedule::GetInstance().thread_id();
+      thread_id = AnalysisSchedule::thread_id();
     }
     MS_EXCEPTION_IF_NULL(abstract);
     auto ret = std::make_shared<AsyncInferTask>(thread_id, abstract);
@@ -380,10 +388,10 @@ class EvaluatorCacheMgr {
   ~EvaluatorCacheMgr() = default;
 
   void Clear() { eval_result_cache_.clear(); }
-  const EvalResultCache &GetCache() { return eval_result_cache_; }
+  const EvalResultCache &GetCache() const { return eval_result_cache_; }
   EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
   void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
-  size_t GetSize() { return eval_result_cache_.size(); }
+  size_t GetSize() const { return eval_result_cache_.size(); }
 
  private:
   EvalResultCache eval_result_cache_;
@@ -405,6 +413,7 @@ class AnalysisResultCacheMgr {
     return instance;
   }
   void Clear();
+  const AnalysisConfigResultCache &GetCache() { return cache_; }
   inline void SetValue(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg) { cache_.set(conf, arg); }
   inline EvalResultPtr GetValue(const AnfNodeConfigPtr &conf) { return cache_.get(conf); }
   void InitSwitchValue(const AnfNodeConfigPtr &conf);
@@ -413,6 +422,7 @@ class AnalysisResultCacheMgr {
   const_iterator begin() { return cache_.begin(); }
   const_iterator end() { return cache_.end(); }
   void CheckSwitchValueJoinable(const AnfNodeConfigPtr &conf, const AbstractBasePtr &vale);
+  const PrimitiveEvalCachePtr &prim_eval_cache() const { return prim_eval_cache_; }
 
  private:
   using AnalysisConfigAsyncResultMap =
@@ -426,6 +436,7 @@ class AnalysisResultCacheMgr {
   AnalysisConfigResultCache cache_;
   AnalysisConfigAsyncResultCache switch_cache_;
   AnalysisConfigAsyncResultCache switch_cache_for_check_;
+  PrimitiveEvalCachePtr prim_eval_cache_ = std::make_shared<PrimitiveEvalCache>();
 };
 
 std::string ArgsToString(const AbstractBasePtrList &args_spec_list);

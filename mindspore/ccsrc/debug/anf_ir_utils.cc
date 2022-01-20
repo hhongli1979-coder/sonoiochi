@@ -41,11 +41,13 @@
 #include "frontend/operator/ops.h"
 #include "pipeline/jit/base.h"
 #include "debug/common.h"
+#include "debug/anf_dump_utils.h"
 
 using mindspore::tensor::TensorPy;
 
 namespace mindspore {
 std::string GetKernelNodeName(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
   std::string kernel_name = anf_node->fullname_with_scope();
   if (kernel_name.empty()) {
     kernel_name = anf_node->ToString();
@@ -55,8 +57,8 @@ std::string GetKernelNodeName(const AnfNodePtr &anf_node) {
 }
 
 // ============================================= MindSpore IR Exporter =============================================
-
 std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
+  MS_EXCEPTION_IF_NULL(nd);
   ValuePtr tensor_value = nullptr;
   auto abstract = nd->abstract();
   if (abstract != nullptr && abstract->isa<abstract::AbstractTensor>()) {
@@ -479,6 +481,9 @@ void AnfExporter::OutputStatementComment(std::ofstream &ofs, const CNodePtr &nod
 
 void AnfExporter::OutputCNodeText(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                                   std::map<AnfNodePtr, int> *const apply_map) {
+  if (cnode == nullptr || func_graph == nullptr || idx == nullptr || apply_map == nullptr) {
+    return;
+  }
   auto &inputs = cnode->inputs();
   std::string op_text = GetAnfNodeText(func_graph, inputs[0], *apply_map);
   std::string fv_text = (cnode->func_graph() != func_graph) ? ("$(" + cnode->func_graph()->ToString() + "):") : "";
@@ -487,10 +492,17 @@ void AnfExporter::OutputCNodeText(std::ofstream &ofs, const CNodePtr &cnode, con
     int apply_idx = (*idx)++;
     (*apply_map)[cnode] = apply_idx;
     std::string type_info = GetNodeType(cnode);
+    std::string func_str = GetNodeFuncStr(inputs[0]);
     if (type_info == "Undefined") {
-      ofs << "    %" << apply_idx << " = " << fv_text << op_text << "(";
+      ofs << "    %" << apply_idx << " = " << fv_text << op_text;
     } else {
-      ofs << "    %" << apply_idx << " : " << fv_text << type_info << " = " << op_text << "(";
+      ofs << "    %" << apply_idx << " : " << fv_text << type_info << " = " << op_text;
+    }
+    if (!func_str.empty()) {
+      ofs << "[" << func_str << "]"
+          << "(";
+    } else {
+      ofs << "(";
     }
   } else {
     ofs << "    " << fv_text << op_text << "(";

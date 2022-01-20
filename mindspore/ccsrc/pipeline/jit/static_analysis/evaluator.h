@@ -47,7 +47,7 @@ class Evaluator : public Base {
   ~Evaluator() override = default;
   MS_DECLARE_PARENT(Evaluator, Base);
 
-  // difference between Run() and Eval():
+  // Difference between Run() and Eval():
   // Run() will be called with ConfigPtrList, but Eval() will be called with AbstractBasePtr.
   // Run() will modify cache_ member, so it cannot marked as const;
   virtual EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -73,7 +73,7 @@ class Evaluator : public Base {
       return nullptr;
     }
 
-    auto is_abstract = std::any_of(args_spec_list.begin(), args_spec_list.end(), [](auto &arg) {
+    auto is_abstract = std::any_of(args_spec_list.begin(), args_spec_list.end(), [](auto &arg) -> bool {
       if (arg->BuildType()->type_id() == kObjectTypeUndeterminedType) {
         return true;
       }
@@ -95,7 +95,7 @@ class Evaluator : public Base {
   EvaluatorCacheMgrPtr evaluator_cache_mgr() const { return evaluator_cache_mgr_; }
   EvaluatorAttrCachePtr attr_cache() const { return attr_cache_; }
 
-  std::recursive_timed_mutex &eval_lock() { return eval_lock_; }
+  const std::recursive_timed_mutex &eval_lock() { return eval_lock_; }
 
  protected:
   std::string identifier_;
@@ -119,12 +119,16 @@ class PrimEvaluator : public Evaluator {
 
 class TrivialPrimEvaluator : public PrimEvaluator {
  public:
-  explicit TrivialPrimEvaluator(const std::string &id) : PrimEvaluator(id) {}
+  explicit TrivialPrimEvaluator(const std::string &id)
+      : PrimEvaluator(id), eval_cache_(AnalysisResultCacheMgr::GetInstance().prim_eval_cache()) {}
   ~TrivialPrimEvaluator() override = default;
   MS_DECLARE_PARENT(TrivialPrimEvaluator, PrimEvaluator);
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) final;
   virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list) = 0;
+
+ protected:
+  PrimitiveEvalCachePtr eval_cache_;
 };
 
 class TransitionPrimEvaluator : public PrimEvaluator {

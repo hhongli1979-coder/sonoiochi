@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,7 +46,6 @@ class DumpJsonParser {
   bool IsTensorDump() const;
   bool IsFullDump() const;
   bool IsDumpIter(uint32_t iteration) const;
-  bool DumpAllIter();
 
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
@@ -61,6 +60,7 @@ class DumpJsonParser {
   void UpdateDumpIter() { ++cur_dump_iter_; }
   bool FileFormatIsNpy() const { return file_format_ == JsonFileFormat::FORMAT_NPY; }
   bool GetIterDumpFlag() const;
+  bool DumpEnabledForIter() const;
   bool InputNeedDump() const;
   bool OutputNeedDump() const;
   std::string GetOpOverflowBinPath(uint32_t graph_id) const;
@@ -95,6 +95,7 @@ class DumpJsonParser {
   bool trans_flag_{false};
   uint32_t cur_dump_iter_{0};
   bool already_parsed_{false};
+  bool dump_enabled_warning_printed_{false};
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;

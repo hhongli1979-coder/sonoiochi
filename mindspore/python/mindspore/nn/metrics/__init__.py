@@ -117,6 +117,7 @@ def get_metric_fn(name, *args, **kwargs):
         Metric object, class instance of the metric method.
 
     Examples:
+        >>> from mindspore import nn
         >>> metric = nn.get_metric_fn('precision', eval_type='classification')
     """
     if name not in __factory__:
@@ -135,6 +136,9 @@ def get_metrics(metrics):
 
     Returns:
         dict, the key is metric name, the value is class instance of metric method.
+
+    Raises:
+        TypeError: If the type of argument 'metrics' is not None, dict or set.
     """
     if metrics is None:
         return metrics

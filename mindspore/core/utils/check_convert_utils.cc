@@ -146,51 +146,55 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
 
 bool CheckAndConvertUtils::GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<StringImm>()) {
-    auto attr_value_str = GetValue<std::string>(value);
-    if (DataFormatToEnumMap.find(attr_value_str) == DataFormatToEnumMap.end()) {
-      MS_LOG(DEBUG) << "The data format " << attr_value_str << " not be converted to enum.";
-      return false;
-    }
-    *enum_value = DataFormatToEnumMap[attr_value_str];
-    return true;
-  } else {
+  if (!value->isa<StringImm>()) {
     *enum_value = GetValue<int64_t>(value);
     return true;
   }
+  auto attr_value_str = GetValue<std::string>(value);
+  auto iter = DataFormatToEnumMap.find(attr_value_str);
+  if (iter == DataFormatToEnumMap.end()) {
+    MS_LOG(DEBUG) << "The data format " << attr_value_str << " not be converted to enum.";
+    return false;
+  }
+  *enum_value = iter->second;
+  return true;
 }
 
 void CheckAndConvertUtils::GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<StringImm>()) {
-    auto attr_value_str = GetValue<std::string>(value);
+  if (!value->isa<StringImm>()) {
+    *enum_value = GetValue<int64_t>(value);
+    return;
+  }
+  auto attr_value_str = GetValue<std::string>(value);
 
-    std::map<std::string, int64_t> pad_map = PadModToEnumMap;
-    if (is_upper) {
-      pad_map = PadModToEnumUpperMap;
-    }
-    if (pad_map.find(attr_value_str) == pad_map.end()) {
+  if (is_upper) {
+    auto iter = PadModToEnumUpperMap.find(attr_value_str);
+    if (iter == PadModToEnumUpperMap.end()) {
       MS_LOG(EXCEPTION) << "Invalid pad mode " << attr_value_str << " use pad, valid or same";
     }
-    *enum_value = pad_map[attr_value_str];
-  } else {
-    *enum_value = GetValue<int64_t>(value);
+    *enum_value = iter->second;
+    return;
   }
+  auto iter = PadModToEnumMap.find(attr_value_str);
+  if (iter == PadModToEnumMap.end()) {
+    MS_LOG(EXCEPTION) << "Invalid pad mode " << attr_value_str << " use pad, valid or same";
+  }
+  *enum_value = iter->second;
 }
 
 void CheckAndConvertUtils::GetReductionEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<StringImm>()) {
-    auto attr_value_str = GetValue<std::string>(value);
-
-    std::map<std::string, int64_t> pad_map = ReductionToEnumMap;
-    if (pad_map.find(attr_value_str) == pad_map.end()) {
-      MS_LOG(EXCEPTION) << "Invalid pad mode " << attr_value_str << " use pad, valid or same";
-    }
-    *enum_value = pad_map[attr_value_str];
-  } else {
+  if (!value->isa<StringImm>()) {
     *enum_value = GetValue<int64_t>(value);
+    return;
   }
+  auto attr_value_str = GetValue<std::string>(value);
+  auto iter = ReductionToEnumMap.find(attr_value_str);
+  if (iter == ReductionToEnumMap.end()) {
+    MS_LOG(EXCEPTION) << "Invalid pad mode " << attr_value_str << " use pad, valid or same";
+  }
+  *enum_value = iter->second;
 }
 
 AttrConverterPair CheckAndConvertUtils::GetAttrConvertPair(const std::string &op_type, const std::string &attr_name) {
@@ -453,8 +457,8 @@ TypePtr CheckAndConvertUtils::GetTensorInputType(const std::string &prim_name,
   return type;
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, const string &,
-                                 int64_t value, const string &prim_name, ExceptionType) {
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, int64_t value,
+                                 const string &prim_name, ExceptionType) {
   auto iter = kCompareMap<float>.find(compare_type);
   if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
@@ -486,34 +490,45 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
     auto type = item.second;
     MS_EXCEPTION_IF_NULL(type);
     if (!type->isa<TensorType>()) {
+      size_t i = 1;
       std::ostringstream buffer;
-      buffer << "The primitive[" << prim_name << "]'s input arguments must be all tensor.\n";
+      buffer << "The primitive[" << prim_name << "]'s input arguments[";
+      for (const auto &item_type : types) {
+        buffer << item_type.first;
+        if (i < types.size()) {
+          buffer << ", ";
+          ++i;
+        }
+      }
+      i = 1;
+      buffer << "] must be all tensor and those type must be same.";
+      for (const auto &type_info : types) {
+        if (!type_info.second->isa<TensorType>()) {
+          buffer << "But got input argument[" << type_info.first << "]"
+                 << ":" << type_info.second->ToString() << "\n";
+        }
+      }
       if (!check_list.empty()) {
         buffer << "Valid type list: {";
         for (auto const &valid_type : check_list) {
           if (valid_type->isa<TensorType>()) {
             buffer << valid_type->ToString() << ", ";
             break;
+          } else {
+            buffer << "Tensor[" << valid_type << "]";
           }
-          buffer << "Tensor[" << valid_type << "]"
-                 << ", ";
+          if (i < check_list.size()) {
+            buffer << ", ";
+            ++i;
+          }
         }
-        buffer << "}.\n";
-      }
-      for (const auto &type_info : types) {
-        buffer << "input argument[" << type_info.first << "]"
-               << ":" << type_info.second->ToString() << "\n";
+        buffer << "}.";
       }
       MS_EXCEPTION(TypeError) << buffer.str();
     }
   }
-  auto check_type = _CheckTypeSame(types, prim_name, false);
-  std::string input_names;
-  for (const auto &item : types) {
-    (void)input_names.append(item.first);
-    (void)input_names.append(", ");
-  }
-  return CheckTensorSubClass(input_names, check_type, check_list, prim_name);
+  (void)_CheckTypeSame(types, prim_name, false);
+  return CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
 }
 
 TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
@@ -534,7 +549,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name,
       }
     }
   }
-  return CheckTensorSubClass(type_name, element, check_list, prim_name);
+  return CheckTensorSubClass(type_name, type, check_list, prim_name);
 }
 
 ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_name, const ValuePtr &value,
@@ -573,8 +588,13 @@ ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_na
 TypePtr CheckAndConvertUtils::CheckTensorSubClass(const string &type_name, const TypePtr &type,
                                                   const std::set<TypePtr> &template_types, const string &prim_name,
                                                   bool is_mix) {
-  if (CheckType(type, template_types)) {
-    return type;
+  auto real_type = type;
+  if (type->isa<TensorType>()) {
+    auto tensor_type = type->cast<TensorTypePtr>();
+    real_type = tensor_type->element();
+  }
+  if (CheckType(real_type, template_types)) {
+    return real_type;
   }
   std::ostringstream buffer;
   buffer << "For primitive[" << prim_name << "], the input argument[" << type_name << "] must be a type of {";
@@ -613,13 +633,8 @@ TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const 
 TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
                                                            const std::set<TypePtr> &valid_values,
                                                            const std::string &prim_name, const bool allow_mix) {
-  auto arg_ = _CheckTypeSame(args, prim_name, allow_mix);
-  std::string input_names;
-  for (const auto &item : args) {
-    (void)input_names.append(item.first);
-    (void)input_names.append(", ");
-  }
-  return CheckTensorSubClass(input_names, arg_, valid_values, prim_name, true);
+  (void)_CheckTypeSame(args, prim_name, allow_mix);
+  return CheckTensorSubClass(args.begin()->first, args.begin()->second, valid_values, prim_name, true);
 }
 
 TypePtr CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
@@ -730,8 +745,9 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
   std::vector<int64_t> result;
   bool is_correct = false;
   MS_EXCEPTION_IF_NULL(attr);
-  if (attr->isa<ValueTuple>()) {
-    std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
+  if (attr->isa<ValueTuple>() || attr->isa<ValueList>()) {
+    auto attr_vec =
+      attr->isa<ValueTuple>() ? attr->cast<ValueTuplePtr>()->value() : attr->cast<ValueListPtr>()->value();
     is_correct = std::all_of(attr_vec.begin(), attr_vec.end(), [&result](const ValuePtr &e) -> bool {
       MS_EXCEPTION_IF_NULL(e);
       if (e->isa<Int64Imm>()) {
@@ -783,8 +799,10 @@ void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVecto
 int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
-  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
-    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+  if (!result ||
+      (data_format != static_cast<int64_t>(Format::NHWC) && data_format != static_cast<int64_t>(Format::NCHW) &&
+       data_format != static_cast<int64_t>(Format::NCDHW))) {
+    MS_LOG(EXCEPTION) << "data format value " << data_format << " is invalid, only support NCHW, NHWC and NCDHW";
   }
   return data_format;
 }

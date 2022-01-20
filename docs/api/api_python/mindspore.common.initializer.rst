@@ -13,22 +13,15 @@ mindspore.common.initializer
 
 .. py:class:: mindspore.common.initializer.TruncatedNormal(sigma=0.01)
 
-    生成一个数组用于初始化Tensor，数组中的数值从截断正态分布中采样得到。
+    生成一个服从截断正态（高斯）分布的随机数组用于初始化Tensor。
 
     **参数：**
 
     **sigma** (float) - 截断正态分布的标准差，默认值为0.01。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, TruncatedNormal
-    >>> tensor1 = initializer(TruncatedNormal(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('truncatedNormal', [1,2,3], mindspore.float32)
-
 .. py:class:: mindspore.common.initializer.Normal(sigma=0.01, mean=0.0)
 
-    生成一个数组用于初始化Tensor，数组中的数值从正态分布N(sigma, mean)中采样得到。
+    生成一个服从正态分布N(sigma, mean)的随机数组用于初始化Tensor。
 
     .. math::
         f(x) =  \frac{1} {\sqrt{2*π} * sigma}exp(-\frac{(x - mean)^2} {2*{sigma}^2})
@@ -38,36 +31,22 @@ mindspore.common.initializer
     - **sigma** (float) - 正态分布的标准差，默认值为0.01。
     - **mean** (float) - 正态分布的均值，默认值为0.0。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, Normal
-    >>> tensor1 = initializer(Normal(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('normal', [1,2,3], mindspore.float32)
-
 .. py:class:: mindspore.common.initializer.Uniform(scale=0.07)
 
-    生成一个数组用于初始化Tensor，数组中的数值从均匀分布U(-scale, scale)中采样得到。
+    生成一个服从均匀分布U(-scale, scale)的随机数组用于初始化Tensor。
 
     **参数：**
 
     **scale** (float) - 均匀分布的边界，默认值为0.07。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, Uniform
-    >>> tensor1 = initializer(Uniform(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('uniform', [1,2,3], mindspore.float32)
-
 .. py:class:: mindspore.common.initializer.HeUniform(negative_slope=0, mode="fan_in", nonlinearity="leaky_relu")
 
-    生成一个数组用于初始化Tensor，数组中的数值从HeKaiming均匀分布U[-boundary,boundary]中采样得到，其中
-
+    生成一个服从HeKaiming均匀分布U(-boundary, boundary)的随机数组用于初始化Tensor，其中：
+    
     .. math::
-        boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
+        boundary = \text{gain} \times \sqrt{\frac{3}{fan_mode}}
 
-    是HeUniform分布的边界。
+    其中，gain是一个可选的缩放因子。fan_mode是权重Tensor中输入或输出单元的数量，取决于mode是"fan_in"或是"fan_out"。
 
     **参数：**
 
@@ -75,21 +54,15 @@ mindspore.common.initializer
     - **mode** (str) - 可选"fan_in"或"fan_out"，"fan_in"会保留前向传递中权重方差的量级，"fan_out"会保留反向传递的量级，默认为"fan_in"。
     - **nonlinearity** (str) - 非线性激活函数，推荐使用"relu"或"leaky_relu"，默认为"leaky_relu"。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, HeUniform
-    >>> tensor1 = initializer(HeUniform(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('he_uniform', [1,2,3], mindspore.float32)
-
 .. py:class:: mindspore.common.initializer.HeNormal(negative_slope=0, mode="fan_in", nonlinearity="leaky_relu")
 
-    生成一个数组用于初始化Tensor，数组中的数值从HeKaiming正态分布N(0, sigma^2)中采样得到，其中
+    生成一个服从HeKaiming正态分布N(0, sigma^2)的随机数组用于初始化Tensor，其中：
 
     .. math::
-        sigma = \frac{gain} {\sqrt{N}}
+        sigma = \frac{gain} {\sqrt{fan_mode}}
 
-    其中，gain是一个可选的缩放因子。如果mode是"fan_in"， N是权重Tensor中输入单元的数量，如果mode是"fan_out"， N是权重Tensor中输出单元的数量。
+    其中，gain是一个可选的缩放因子。如果mode是"fan_in"，则fan_mode是权重Tensor中输入单元的数量，如果mode是"fan_out"，
+    fan_mode是权重Tensor中输出单元的数量。
 
     HeUniform 算法的详细信息，请查看 https://arxiv.org/abs/1502.01852。
 
@@ -99,23 +72,14 @@ mindspore.common.initializer
     - **mode** (str) - 可选"fan_in"或"fan_out"，"fan_in"会保留前向传递中权重方差的量级，"fan_out"会保留反向传递的量级，默认为"fan_in"。
     - **nonlinearity** (str) - 非线性激活函数，推荐使用"relu"或"leaky_relu"，默认为"leaky_relu"。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, HeNormal
-    >>> tensor1 = initializer(HeNormal(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('he_normal', [1,2,3], mindspore.float32)
-
 .. py:class:: mindspore.common.initializer.XavierUniform(gain=1)
 
-    生成一个数组用于初始化Tensor，数组中的数值从Xarvier均匀分布U[-boundary,boundary]中采样得到，其中
+    生成一个服从Xarvier均匀分布U(-boundary, boundary)的随机数组用于初始化Tensor，均匀分布的取值范围为[-boundary, boundary]，其中：
 
     .. math::
         boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
 
-    - :math:`gain` 是一个可选的缩放因子。
-    - :math:`n_{in}` 为权重Tensor中输入单元的数量。
-    - :math:`n_{out}` 为权重Tensor中输出单元的数量。
+    :math:`gain` 是一个可选的缩放因子。:math:`n_{in}` 为权重Tensor中输入单元的数量。:math:`n_{out}` 为权重Tensor中输出单元的数量。
 
     有关 XavierUniform 算法的详细信息，请查看 http://proceedings.mlr.press/v9/glorot10a.html。
 
@@ -123,34 +87,13 @@ mindspore.common.initializer
 
     **gain** (float) - 可选的缩放因子，默认值为1。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, XavierUniform
-    >>> tensor1 = initializer(XavierUniform(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('xavier_uniform', [1,2,3], mindspore.float32)
-
-.. py:class:: mindspore.common.initializer.One
+.. py:class:: mindspore.common.initializer.One(**kwargs)
 
     生成一个值全为1的常量数组用于初始化Tensor。
 
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, One
-    >>> tensor1 = initializer(One(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('ones', [1,2,3], mindspore.float32)
-
-.. py:class:: mindspore.common.initializer.Zero
+.. py:class:: mindspore.common.initializer.Zero(**kwargs)
 
     生成一个值全为0的常量数组用于初始化Tensor。
-
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, Zero
-    >>> tensor1 = initializer(Zero(), [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer('zeros', [1,2,3], mindspore.float32)
 
 .. py:class:: mindspore.common.initializer.Constant(value)
 
@@ -159,13 +102,6 @@ mindspore.common.initializer
     **参数：**
 
     **value** (Union[int, numpy.ndarray]) - 用于初始化的常数值或者数组。
-
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer
-    >>> tensor1 = initializer(0, [1,2,3], mindspore.float32)
-    >>> tensor2 = initializer(5, [1,2,3], mindspore.float32)
 
 
 
@@ -180,24 +116,16 @@ mindspore.common.initializer
 
       - **str** - `init` 是继承自 `Initializer` 的类的别名，实际使用时会调用相应的类。`init` 的值可以是"normal"、"ones"或"zeros"等。
       - **Initializer** - `init` 是继承自 `Initializer` ，用于初始化Tensor的类。
-      - **numbers.Number** - 调用常量来初始化张量。
+      - **numbers.Number** - 用于初始化Tensor的常量。
 
     - **shape** (Union[[tuple, list, int]) - 被初始化的Tensor的shape，默认值为None。
     - **dtype** (mindspore.dtype) – 被初始化的Tensor的数据类型，默认值为 `mindspore.float32` 。
 
     **返回：**
 
-    Tensor，返回一个张量对象。
+    Tensor。
 
     **异常：**
 
     - **TypeError** - 参数 `init` 的类型不正确。
-    - **ValueError** - 通过 `init` 传入的Tensor的shape和作为参数传入的shape不一致。
-
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore.common.initializer import initializer, One
-    >>> tensor = initializer('ones', [1, 2, 3], mindspore.float32)
-    >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
-    >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
+    - **ValueError** - 当 `init` 传入Tensor对象时， `init` 的shape与形参 `shape` 内的数值不一致。

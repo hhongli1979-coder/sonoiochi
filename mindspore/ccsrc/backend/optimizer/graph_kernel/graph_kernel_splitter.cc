@@ -247,7 +247,8 @@ class Area {
   }
 
   // Make a return node for traitor nodes.
-  void CreateReturnNode(const FuncGraphPtr &func_graph, mindspore::HashMap<AnfNodePtr, size_t> *tuple_node_index) {
+  void CreateReturnNode(const FuncGraphPtr &func_graph,
+                        mindspore::HashMap<AnfNodePtr, size_t> *const tuple_node_index) {
     // If there's no traitor in the area, it means that this area is the last part
     // of the original FuncGraph, it already contains the original Return node.
     if (traitor_nodes_.empty()) {
@@ -867,7 +868,7 @@ class CostModelSplitSchemer : public SplitSchemer {
         if (iter != node_group_.end()) {
           auto group_id = iter->second;
           node_group_[node] = group_id;
-          split_plan_[group_id].emplace_back(node);
+          (void)split_plan_[group_id].emplace_back(node);
           found = true;
           break;
         }

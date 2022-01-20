@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -149,6 +149,26 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
   }
 
   DumpAbstractActor(actor, ofs);
+
+  if (actor->modifiable_ref_input_indexes().size() != 0) {
+    ofs << "\t\tmodifiable_ref_input_indexes:" << actor->modifiable_ref_input_indexes().size() << "\n";
+    for (auto &ref_input_index : actor->modifiable_ref_input_indexes()) {
+      ofs << "\t\t\tmodifiable_ref_input_index:" << ref_input_index << "\n ";
+    }
+  }
+  if (actor->modifiable_ref_output_indexes().size() != 0) {
+    ofs << "\t\tmodifiable_ref_output_indexes:" << actor->modifiable_ref_output_indexes().size() << "\n";
+    for (auto &ref_output_index : actor->modifiable_ref_output_indexes()) {
+      ofs << "\t\t\tmodifiable_ref_output_index:" << ref_output_index << "\n ";
+    }
+  }
+  ofs << "\n";
+}
+
+void DumpCustomActor(const CustomActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
+  DumpAbstractActor(actor, ofs);
   ofs << "\n";
 }
 
@@ -183,15 +203,35 @@ void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) {
   ofs << "\n";
 }
 
+void DumpFormalParameterDeviceTensor(const ControlActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  const auto &formal_parameter_device_tensors = actor->ref_formal_parameter_device_tensors();
+  if (formal_parameter_device_tensors.empty()) {
+    return;
+  }
+
+  ofs << "\t\tref_formal_parameter_device_tensors:" << formal_parameter_device_tensors.size() << "\n ";
+  for (const auto &formal_parameter_device_tensor : formal_parameter_device_tensors) {
+    for (const auto &device_tensor : formal_parameter_device_tensor.second) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      auto ref_node = device_tensor->GetNodeIndex();
+      MS_EXCEPTION_IF_NULL(ref_node.first);
+      ofs << "\t\t\tref_position:" << formal_parameter_device_tensor.first
+          << "\tref_node_name:" << ref_node.first->fullname_with_scope()
+          << "\tref_node_debug_name:" << ref_node.first->DebugString() << "\n";
+    }
+  }
+}
+
 void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   DumpAbstractActor(actor, ofs);
   const auto &local_partials = actor->local_partials();
   if (local_partials.size() > 0) {
-    ofs << "\t\t\tlocal partial num:" << local_partials.size() << "\n ";
+    ofs << "\t\tlocal partial num:" << local_partials.size() << "\n ";
     for (const auto &local_partial : local_partials) {
       MS_EXCEPTION_IF_NULL(local_partial.second->func_graph_);
-      ofs << "\t\t\t\tlocal partial index:" << local_partial.first
+      ofs << "\t\t\tlocal partial index:" << local_partial.first
           << "\tgraph:" << local_partial.second->func_graph_->ToString()
           << "\tparameter num:" << local_partial.second->device_tensors_.size() << "\n";
     }
@@ -229,6 +269,8 @@ void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
       ofs << "\t\t\tto_actor_name:" << aid.Name() << "\n";
     }
   }
+
+  DumpFormalParameterDeviceTensor(actor, ofs);
 }
 
 void DumpSwitchActor(const SwitchActor *actor, std::ofstream &ofs) {
@@ -307,6 +349,14 @@ void DumpExitActor(const ExitActor *actor, std::ofstream &ofs) {
       for (const auto &arrow : output_branch_control_arrow.second) {
         ofs << "\t\t\t\tto actor:" << arrow << "\n";
       }
+    }
+  }
+
+  const auto &is_need_copy_device_tensors = actor->is_need_copy_device_tensors();
+  if (is_need_copy_device_tensors.size() > 0) {
+    ofs << "\t\twhether_need_copy_device_tensors:" << is_need_copy_device_tensors.size() << "\n ";
+    for (size_t i = 0; i < is_need_copy_device_tensors.size(); ++i) {
+      ofs << "\t\t\tdevice_tensor_position:" << i << "\tis_need_copy:" << is_need_copy_device_tensors[i] << "\n";
     }
   }
 }
@@ -418,6 +468,13 @@ void DumpKernelActors(const std::vector<KernelActorPtr> &actors, std::ofstream &
   }
 }
 
+void DumpCustomActors(const std::vector<CustomActorPtr> &actors, std::ofstream &ofs) {
+  ofs << "\n\n[Custom actors:" << actors.size() << "]\n";
+  for (const auto &custom_actor : actors) {
+    DumpCustomActor(custom_actor.get(), ofs);
+  }
+}
+
 void DumpSuperKernelActors(const std::vector<SuperKernelActorPtr> &actors, std::ofstream &ofs) {
   ofs << "\n\n[Super kernel actors:" << actors.size() << "]\n";
   for (const auto &super_kernel_actor : actors) {
@@ -449,11 +506,11 @@ void DumpCopyActors(const std::vector<CopyActorPtr> &actors, std::ofstream &ofs)
 }
 
 void DumpControlActors(const ControlActorSetPtr &control_actor_set, std::ofstream &ofs) {
-  ofs << "\n\n[Control actors]\n";
   if (control_actor_set == nullptr) {
     return;
   }
 
+  ofs << "\n\n[Control actors]\n";
   DumpEntranceActors(control_actor_set->entrance_actors_, ofs);
   DumpSwitchActors(control_actor_set->switch_actors_, ofs);
   DumpGatherActors(control_actor_set->gather_actors_, ofs);

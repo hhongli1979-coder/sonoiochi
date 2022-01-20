@@ -29,7 +29,7 @@ static const uint32_t kCPUCoreNum = std::thread::hardware_concurrency();
 void ParameterServer::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "PServer starts connecting to scheduler and workers...";
-  server_node_ = std::make_shared<core::ServerNode>();
+  server_node_ = std::make_shared<core::PSServerNode>();
 
   MS_LOG(INFO) << "PServer connected successfully.";
   if (!PSContext::instance()->is_server()) {
@@ -64,7 +64,7 @@ bool ParameterServer::Init(const FuncGraphPtr &func_graph) {
   handler_.reset(new ServerHandler(this));
   handler_->Init();
 
-  recover_handler_.reset(new RecoverHandler(this));
+  recover_handler_ = std::make_unique<RecoverHandler>(this);
 
   InitOptimInfoBuilders();
   server_node_->set_handler(*handler_);
@@ -266,8 +266,8 @@ void ParameterServer::PersistKernels(const Key &key,
   }
   if (shapes_list.size() < keys.size()) {
     std::vector<std::vector<size_t>> shape_tmp;
-    std::transform(shapes->begin(), shapes->end(), std::back_inserter(shape_tmp),
-                   [](const std::shared_ptr<std::vector<size_t>> &shape_ptr) { return *shape_ptr; });
+    (void)std::transform(shapes->begin(), shapes->end(), std::back_inserter(shape_tmp),
+                         [](const std::shared_ptr<std::vector<size_t>> &shape_ptr) { return *shape_ptr; });
     shapes_list.push_back(shape_tmp);
     config_storage->PutValue<std::vector<std::vector<std::vector<size_t>>>>(kShapes, shapes_list);
   }
@@ -308,7 +308,7 @@ void ParameterServer::PersistInitParameters(const Key &key, const WeightPtr &par
   config_map[distributed::storage::kFileStoragePath] = real_storage_file_path;
   persistent_weight->Initialize(config_map);
 
-  weights_dirty_info_.emplace(key, distributed::storage::DirtyInfo());
+  (void)weights_dirty_info_.emplace(key, distributed::storage::DirtyInfo());
   persistent_weight->Persist(distributed::storage::DirtyInfo());
 
   MS_LOG(INFO) << "Finish persist initialized parameter, key: " << key;
@@ -340,8 +340,8 @@ void ParameterServer::InitEmbeddingTable(
       std::accumulate(input_shapes.begin(), input_shapes.end(), IntToSize(1), std::multiplies<size_t>());
 
     std::shared_ptr<std::vector<int>> embedding_shape = std::make_shared<std::vector<int>>();
-    std::transform(input_shapes.begin(), input_shapes.end(), std::back_inserter(*embedding_shape),
-                   [](size_t dim) { return static_cast<int>(dim); });
+    (void)std::transform(input_shapes.begin(), input_shapes.end(), std::back_inserter(*embedding_shape),
+                         [](size_t dim) { return static_cast<int>(dim); });
 
     WeightPtr embedding =
       Util::MakeWeightPtr(std::make_shared<std::vector<float>>(total_dims, 0), EnableRecovery(), embedding_shape);
@@ -582,9 +582,9 @@ void ParameterServer::UpdateEmbeddings(const Key &key, const LookupIds &lookup_i
 void ParameterServer::UpdateDirtyInfo(const Key &key, const LookupIds &lookup_ids, int64_t offset) {
   if (EnableRecovery()) {
     std::set<int> sorted_ids;
-    std::for_each(lookup_ids.begin(), lookup_ids.end(), [&](uint64_t id) {
+    (void)std::for_each(lookup_ids.begin(), lookup_ids.end(), [&](uint64_t id) {
       int index = SizeToInt(id) - LongToInt(offset);
-      sorted_ids.insert(index);
+      (void)sorted_ids.insert(index);
     });
 
     auto iter = weights_dirty_info_.find(key);
@@ -592,7 +592,7 @@ void ParameterServer::UpdateDirtyInfo(const Key &key, const LookupIds &lookup_id
       MS_LOG(EXCEPTION) << "Cannot find dirty info for embedding table, key: " << key;
     }
     distributed::storage::DirtyInfo &dirty_info = iter->second;
-    std::for_each(sorted_ids.begin(), sorted_ids.end(), [&](int id) { dirty_info.push_back(id); });
+    (void)std::for_each(sorted_ids.begin(), sorted_ids.end(), [&](int id) { dirty_info.push_back(id); });
   }
 }
 
@@ -744,8 +744,8 @@ void ParameterServer::RecoverParameters(const std::vector<Key> &keys) {
         std::accumulate(input_shapes.begin(), input_shapes.end(), IntToSize(1), std::multiplies<size_t>());
 
       std::shared_ptr<std::vector<int>> embedding_shape = std::make_shared<std::vector<int>>();
-      std::transform(input_shapes.begin(), input_shapes.end(), std::back_inserter(*embedding_shape),
-                     [](size_t dim) { return static_cast<int>(dim); });
+      (void)std::transform(input_shapes.begin(), input_shapes.end(), std::back_inserter(*embedding_shape),
+                           [](size_t dim) { return static_cast<int>(dim); });
 
       PersistentWeightPtr embedding =
         std::make_shared<PersistentWeight>(std::make_shared<std::vector<float>>(total_dims, 0), embedding_shape);
@@ -767,7 +767,7 @@ void ParameterServer::RecoverParameters(const std::vector<Key> &keys) {
       embedding->Initialize(config_map);
       embedding->Restore();
       weights_[key] = embedding;
-      weights_dirty_info_.emplace(key, distributed::storage::DirtyInfo());
+      (void)weights_dirty_info_.emplace(key, distributed::storage::DirtyInfo());
     }
   }
 }
@@ -893,8 +893,9 @@ void ParameterServer::ServerHandler::Init() {
 }
 
 void ParameterServer::ServerHandler::operator()(const std::shared_ptr<core::TcpConnection> &conn,
-                                                const std::shared_ptr<core::MessageMeta> &meta, const DataPtr &data,
+                                                const std::shared_ptr<core::MessageMeta> &meta, const void *data,
                                                 size_t size) {
+  MS_EXCEPTION_IF_NULL(data);
   auto output = std::make_shared<std::vector<unsigned char>>();
   if (commands_.count(meta->user_cmd()) == 0) {
     MS_LOG(EXCEPTION) << "The command:" << meta->user_cmd() << " is not supported!";
@@ -919,10 +920,11 @@ void ParameterServer::ServerHandler::operator()(const std::shared_ptr<core::TcpC
                      .count();
 }
 
-void ParameterServer::ServerHandler::HandlePushReq(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandlePushReq(const void *data, size_t size, const VectorPtr &res) {
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   Keys keys = {input.keys().begin(), input.keys().end()};
   Values values = {input.values().begin(), input.values().end()};
   Lengths lens = {input.len().begin(), input.len().end()};
@@ -930,10 +932,11 @@ void ParameterServer::ServerHandler::HandlePushReq(const DataPtr &data, size_t s
   ps_->AccumGrad(keys, values, lens);
 }
 
-void ParameterServer::ServerHandler::HandlePullReq(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandlePullReq(const void *data, size_t size, const VectorPtr &res) {
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   KVMessage res_data;
   *res_data.mutable_keys() = input.keys();
   Key key = input.keys()[0];
@@ -950,11 +953,12 @@ void ParameterServer::ServerHandler::HandlePullReq(const DataPtr &data, size_t s
   }
 }
 
-void ParameterServer::ServerHandler::HandleInitWeights(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleInitWeights(const void *data, size_t size, const VectorPtr &res) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   int key_num = input.keys_size();
   const float *data_ptr = input.values().data();
   size_t pos = 0;
@@ -976,11 +980,12 @@ void ParameterServer::ServerHandler::HandleInitWeights(const DataPtr &data, size
   }
 }
 
-void ParameterServer::ServerHandler::HandleInitWeightToOptimId(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleInitWeightToOptimId(const void *data, size_t size, const VectorPtr &res) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   int key_num = input.keys_size();
   for (int i = 0; i < key_num; i++) {
     Key key = input.keys()[i];
@@ -994,11 +999,12 @@ void ParameterServer::ServerHandler::HandleInitWeightToOptimId(const DataPtr &da
   }
 }
 
-void ParameterServer::ServerHandler::HandleInitInputsShape(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleInitInputsShape(const void *data, size_t size, const VectorPtr &res) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   const Key &key = input.keys()[0];
   if (init_optim_info_[key]) {
     return;
@@ -1011,10 +1017,11 @@ void ParameterServer::ServerHandler::HandleInitInputsShape(const DataPtr &data, 
   ps_->InitOptimInputsShape(keys, values, lens);
 }
 
-void ParameterServer::ServerHandler::HandleInitEmbeddings(const DataPtr &data, size_t size, const VectorPtr &) {
+void ParameterServer::ServerHandler::HandleInitEmbeddings(const void *data, size_t size, const VectorPtr &) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
+  MS_EXCEPTION_IF_NULL(data);
   EmbeddingTableMeta embedding_table_meta;
-  CHECK_RETURN_TYPE(embedding_table_meta.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(embedding_table_meta.ParseFromArray(data, SizeToInt(size)));
   const Key &key = embedding_table_meta.key();
   MS_LOG(INFO) << "Initializing embedding table for key:" << key;
   std::shared_ptr<std::vector<std::shared_ptr<std::vector<size_t>>>> shapes =
@@ -1048,10 +1055,11 @@ void ParameterServer::ServerHandler::HandleInitEmbeddings(const DataPtr &data, s
   ps_->InitEmbeddingTable(key, shapes, param_init_info);
 }
 
-void ParameterServer::ServerHandler::HandleCheckReadyForPush(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleCheckReadyForPush(const void *data, size_t size, const VectorPtr &res) {
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   const Key &key = input.keys()[0];
   bool ready = ps_->ReadyForPush(key);
   MS_LOG(INFO) << "The ready is:" << ready;
@@ -1067,10 +1075,11 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPush(const DataPtr &data
   }
 }
 
-void ParameterServer::ServerHandler::HandleCheckReadyForPull(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleCheckReadyForPull(const void *data, size_t size, const VectorPtr &res) {
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   const Key &key = input.keys()[0];
   bool ready = ps_->ReadyForPull(key);
   KVMessage res_data;
@@ -1085,10 +1094,11 @@ void ParameterServer::ServerHandler::HandleCheckReadyForPull(const DataPtr &data
   }
 }
 
-void ParameterServer::ServerHandler::HandleEmbeddingLookup(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleEmbeddingLookup(const void *data, size_t size, const VectorPtr &res) {
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   EmbeddingTableLookup input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   const Key &key = input.key();
 
   KVMessage res_data;
@@ -1106,18 +1116,19 @@ void ParameterServer::ServerHandler::HandleEmbeddingLookup(const DataPtr &data, 
   }
 }
 
-void ParameterServer::ServerHandler::HandleUpdateEmbeddings(const DataPtr &data, size_t size, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleUpdateEmbeddings(const void *data, size_t size, const VectorPtr &res) {
   std::unique_lock<std::mutex> lock(ps_->mutex());
+  MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_NULL(res);
   KVMessage input;
-  CHECK_RETURN_TYPE(input.ParseFromArray(data.get(), SizeToInt(size)));
+  CHECK_RETURN_TYPE(input.ParseFromArray(data, SizeToInt(size)));
   const Key &key = input.keys()[0];
   const LookupIds &lookup_ids = {input.keys().begin() + 1, input.keys().end()};
   const Values &update_vals = {input.values().begin(), input.values().end()};
   ps_->UpdateEmbeddings(key, lookup_ids, update_vals);
 }
 
-void ParameterServer::ServerHandler::HandleFinalize(const DataPtr &, size_t, const VectorPtr &res) {
+void ParameterServer::ServerHandler::HandleFinalize(const void *, size_t, const VectorPtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   ps_->Finalize();
 }

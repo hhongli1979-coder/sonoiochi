@@ -15,13 +15,14 @@
  */
 
 #include "backend/session/gpu_inference_session.h"
+#include <algorithm>
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "runtime/device/kernel_runtime.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_utils.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "utils/config_manager.h"
 
 namespace mindspore {

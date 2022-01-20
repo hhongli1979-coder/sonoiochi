@@ -36,7 +36,8 @@ AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr 
                                   const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tuples.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractTuplePtr keys = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
   AbstractTuplePtr values = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
 
@@ -59,6 +60,8 @@ AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr 
     auto key_string = GetValue<std::string>(keyPtr);
     (void)key_value.emplace_back(key_string, value_list[index]);
   }
+  SetSequenceElementsUseFlags(keys, true);
+  SetSequenceElementsUseFlags(values, true);
   return std::make_shared<AbstractDictionary>(key_value);
 }
 
@@ -66,7 +69,8 @@ AbstractBasePtr InferImplMakeKwarg(const AnalysisEnginePtr &, const PrimitivePtr
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: a string and an object of a subclass of AbstractBase.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
 
   ValuePtr keyPtr = key->BuildValue();
@@ -82,7 +86,8 @@ AbstractBasePtr InferImplExtractKwarg(const AnalysisEnginePtr &, const Primitive
                                       const AbstractBasePtrList &args_spec_list) {
   // Inputs: a string and a keyword.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
   AbstractKeywordArgPtr kwarg = CheckArg<AbstractKeywordArg>(op_name, args_spec_list, 1);
 
@@ -103,7 +108,8 @@ AbstractBasePtr InferImplExtractKwarg(const AnalysisEnginePtr &, const Primitive
 template <typename T>
 AbstractBasePtr InferTupleOrListGetItem(const std::string &op_name, const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tuple or list and a scalar whose value is an int32 number.
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   auto queue = CheckArg<T>(op_name, args_spec_list, 0);
   AbstractScalarPtr index = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -117,26 +123,29 @@ AbstractBasePtr InferTupleOrListGetItem(const std::string &op_name, const Abstra
     }
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got " << index->ToString();
   }
-  auto idx_v = GetValue<int64_t>(index_value);
+  auto index_int64_value = GetValue<int64_t>(index_value);
   std::size_t nelems = queue->elements().size();
-  if (idx_v >= SizeToLong(nelems) || idx_v < -SizeToLong(nelems)) {
+  if (index_int64_value >= SizeToLong(nelems) || index_int64_value < -SizeToLong(nelems)) {
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be in range[-" << SizeToLong(nelems) << ", "
-                             << SizeToLong(nelems) << "), but got " << idx_v << ".";
+                             << SizeToLong(nelems) << "), but got " << index_int64_value << ".";
   }
 
-  std::size_t uidx_v = 0;
-  if (idx_v >= 0) {
-    uidx_v = LongToSize(idx_v);
+  std::size_t index_unsigned_value = 0;
+  if (index_int64_value >= 0) {
+    index_unsigned_value = LongToSize(index_int64_value);
   } else {
-    uidx_v = LongToSize(idx_v + SizeToLong(nelems));
+    index_unsigned_value = LongToSize(index_int64_value + SizeToLong(nelems));
   }
-  return queue->elements()[uidx_v];
+  MS_LOG(DEBUG) << "GetItem use flags, index: " << index_unsigned_value << ", for " << queue->ToString();
+  SetSequenceElementsUseFlags(queue, index_unsigned_value, true);
+  return queue->elements()[index_unsigned_value];
 }
 
 template <typename T>
 AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tuple or list, a scalar whose value is an int64 number and an object of a subclass of AbstractBase.
-  CheckArgsSize(op_name, args_spec_list, 3);
+  constexpr int args_spec_size = 3;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   auto queue = CheckArg<T>(op_name, args_spec_list, 0);
   AbstractScalarPtr index = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -146,17 +155,20 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got "
                              << index_value->ToString();
   }
-  auto idx_v = GetValue<int64_t>(index_value);
+  auto index_int64_value = GetValue<int64_t>(index_value);
   AbstractBasePtrList elements = queue->elements();
   std::size_t nelems = elements.size();
-  int64_t idx_t = idx_v >= 0 ? idx_v : idx_v + SizeToLong(nelems);
-  if (idx_t < 0 || idx_t >= SizeToLong(nelems)) {
-    MS_EXCEPTION(IndexError) << op_name << " evaluator the index: " << idx_v << " to set out of range: [-" << nelems
-                             << "," << (nelems - 1) << "].";
+  int64_t index_positive_value = index_int64_value >= 0 ? index_int64_value : index_int64_value + SizeToLong(nelems);
+  if (index_positive_value < 0 || index_positive_value >= SizeToLong(nelems)) {
+    MS_EXCEPTION(IndexError) << op_name << " evaluator the index: " << index_int64_value << " to set out of range: [-"
+                             << nelems << "," << (nelems - 1) << "].";
   }
-  size_t uidx_v = LongToSize(idx_t);
-  elements[uidx_v] = args_spec_list[2];
-  return std::make_shared<T>(elements);
+  size_t index_unsigned_value = LongToSize(index_positive_value);
+  constexpr int target_value_index = 2;
+  elements[index_unsigned_value] = args_spec_list[target_value_index];
+  MS_LOG(DEBUG) << "SetItem use flags, index: " << index_unsigned_value << ", for " << queue->ToString();
+  SetSequenceElementsUseFlags(queue, index_unsigned_value, true);
+  return std::make_shared<T>(elements, queue->sequence_nodes());
 }
 
 AbstractBasePtr InferImplTupleGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -183,7 +195,8 @@ AbstractBasePtr InferImplDictGetItem(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict and a scalar whose value is a string.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -206,7 +219,8 @@ AbstractBasePtr InferImplDictSetItem(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict and a scalar whose value is a string and an object of a subclass of AbstractBase.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 3);
+  constexpr int args_spec_size = 3;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -235,7 +249,8 @@ AbstractBasePtr InferImplDictGetKeys(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
+  constexpr int args_spec_size = 1;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList keys;
@@ -248,7 +263,8 @@ AbstractBasePtr InferImplDictGetValues(const AnalysisEnginePtr &, const Primitiv
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
+  constexpr int args_spec_size = 1;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList values;
@@ -261,7 +277,8 @@ AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: a dict.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
+  constexpr int args_spec_size = 1;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList items;
@@ -276,13 +293,15 @@ AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePt
                                     const AbstractBasePtrList &args_spec_list) {
   // Inputs: a list and an object of a subclass of AbstractBase.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractListPtr list = CheckArg<AbstractList>(op_name, args_spec_list, 0);
   AbstractBasePtr item = dyn_cast<AbstractBase>(args_spec_list[1]);
   MS_EXCEPTION_IF_NULL(item);
   auto new_list = AbstractBasePtrList(list->elements());
   new_list.emplace_back(item);
-  return std::make_shared<AbstractList>(new_list);
+  MS_LOG(DEBUG) << "ListAppend, new size: " << new_list.size() << ", for " << list->ToString();
+  return std::make_shared<AbstractList>(new_list, list->sequence_nodes());
 }
 
 AbstractBasePtr InferImplTupleLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -298,7 +317,8 @@ AbstractBasePtr InferImplListLen(const AnalysisEnginePtr &, const PrimitivePtr &
 AbstractBasePtr InferImplArrayLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
+  constexpr int args_spec_size = 1;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
   auto arg_abs = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto shape = arg_abs->BuildShape()->cast<ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);

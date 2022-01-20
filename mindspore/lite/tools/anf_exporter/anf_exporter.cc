@@ -141,14 +141,14 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
           return RET_ERROR;
         }
       } else if (bit_num <= kBitNum8) {
-        repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
-        repetition_packed = PackRepetition<int16_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int16_t>(bit_num, tensor_input);
       }
     }
-    if (bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
+    if (!tensor_input->data.empty() && bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
         dst_node->quantType != schema::QuantType_QUANT_NONE) {
-      auto status = DoBitPack(bit_num, tensor_input);
+      auto status = quant::DoBitPack(bit_num, tensor_input);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "do bit pack failed. " << status;
         return RET_ERROR;
@@ -610,8 +610,13 @@ int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
 
 int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
-  int i = 0;
-  auto final_fg = GetFinalGraph(func_graph, i);
+  FuncGraphPtr final_fg = nullptr;
+  if (meta_graphT->fmkType == converter::kFmkTypeMs) {
+    final_fg = func_graph;
+  } else {
+    int i = 0;
+    final_fg = GetFinalGraph(func_graph, i);
+  }
   MS_CHECK_TRUE_MSG(final_fg != nullptr, RET_ERROR, "GetFinalGraph failed.");
   auto final_meta_graph_index = fg_subgraph_map_.at(final_fg);
   auto &final_meta_graph = meta_graphT->subGraph.at(final_meta_graph_index);

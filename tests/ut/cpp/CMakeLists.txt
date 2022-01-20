@@ -151,10 +151,12 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/unique_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/unique_with_pad_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/adam_delta_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/fused_ada_factor_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/akg/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/rts/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/hccl/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/kernel_query.cc"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/aicpu/aicpu_attr_to_input_registry.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/aicpu/aicpu_kernel_metadata.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/rts/rt_kernel_info.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/tbe/*.cc"
@@ -180,6 +182,13 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/profiler/device/ascend/*.cc"
         "../../../mindspore/ccsrc/profiler/device/profiling.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/fp32/adam_fp32.c"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/kernel.cc"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/ascend_kernel_mod.cc"
+        "../../../mindspore/ccsrc/backend/optimizer/common/helper.cc"
+        "../../../mindspore/ccsrc/runtime/device/ascend/executor/tiling/op_tiling_adapter.cc"
+        "../../../mindspore/ccsrc/runtime/device/ascend/executor/aicpu_ext_info_handle.cc"
+        "../../../mindspore/ccsrc/runtime/device/ascend/ge_types_convert.cc"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/aicpu/aicpu_util.cc"
         )
 
 if(ENABLE_SECURITY)
@@ -209,6 +218,10 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/optimizer/
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/optimizer/graph_kernel/lite_adapter/akg_build.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST
   "../../../mindspore/ccsrc/backend/optimizer/graph_kernel/lite_adapter/callback_impl.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST
+  "../../../mindspore/ccsrc/backend/optimizer/graph_kernel/lite_adapter/graph_kernel_optimization.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST
+  "../../../mindspore/ccsrc/backend/optimizer/graph_kernel/lite_adapter/graph_kernel_pass_manager.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/kernel_compiler/tbe/tbe_kernel_compile.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/kernel_compiler/akg/cpu/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/kernel_compiler/akg/cpu/akg_cpu_kernel_build.cc")
@@ -228,13 +241,26 @@ add_dependencies(_ut_ut_obj engine-cache-server graph)
 add_executable(ut_tests $<TARGET_OBJECTS:_ut_ut_obj>
         $<TARGET_OBJECTS:_ut_mindspore_obj>)
 
-if(ENABLE_GE)
-    if(ENABLE_TRAIN)
-        target_link_libraries(ut_tests PRIVATE graph ge_runner)
-    else()
-        target_link_libraries(ut_tests PRIVATE graph ge_client)
-    endif()
+include_directories("${CMAKE_BINARY_DIR}/backend/kernel_compiler/aicpu")
+file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "../../../mindspore/ccsrc/backend/kernel_compiler/aicpu/proto/*.proto")
+ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
 
+file(GLOB_RECURSE PROTO_DUMP RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "../../../mindspore/ccsrc/runtime/device/ascend/dump/proto/*.proto")
+ms_protobuf_generate(DUMP_PROTOSRCS PROTOHDRS ${PROTO_DUMP})
+
+list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
+list(APPEND MINDSPORE_PROTO_LIST ${PREDICT_PROTOSRCS})
+list(APPEND MINDSPORE_PROTO_LIST ${DUMP_PROTOSRCS})
+
+if(MINDSPORE_PROTO_LIST)
+    add_library(proto_input_ut STATIC ${MINDSPORE_PROTO_LIST})
+    set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+endif()
+
+if(ENABLE_D)
+    target_link_libraries(ut_tests PRIVATE graph ge_runner ge_client)
     target_link_libraries(mindspore PRIVATE tsdclient)
 endif()
 

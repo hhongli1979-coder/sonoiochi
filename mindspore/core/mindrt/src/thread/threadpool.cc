@@ -77,6 +77,11 @@ void Worker::Run() {
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("KernelThread_" + std::to_string(index++)).c_str());
 #endif
+#ifdef PLATFORM_86
+  // Some CPU kernels need set the flush zero mode to improve performance.
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+#endif
   while (alive_) {
     if (RunLocalKernelTask()) {
       spin_count_ = 0;
@@ -342,6 +347,14 @@ int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
     return affinity_->BindProcess(bind_mode);
   }
   return THREAD_OK;
+}
+
+void ThreadPool::SetKernelThreadMaxSpinCount(int spin_count) {
+  size_t num = workers_.size() - 1;
+  for (size_t i = num; i >= actor_thread_num_; i--) {
+    THREAD_RETURN_IF_NULL(workers_[i]);
+    workers_[i]->SetMaxSpinCount(spin_count);
+  }
 }
 
 void ThreadPool::SetSpinCountMaxValue() {

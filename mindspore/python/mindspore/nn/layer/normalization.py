@@ -221,7 +221,7 @@ class _BatchNorm(Cell):
                                      self.moving_mean,
                                      self.moving_variance)[0]
 
-        if self.use_batch_statistics is True:
+        if self.use_batch_statistics:
             return self.bn_train(x,
                                  self.gamma,
                                  self.beta,
@@ -703,6 +703,7 @@ class SyncBatchNorm(_BatchNorm):
     Examples:
         >>> # This example should be run with multiple processes.
         >>> # Please refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> # Focus on the contents of these three parts: 配置分布式环境变量, 调用集合通信库, 运行脚本.
         >>> import numpy as np
         >>> from mindspore.communication import init
         >>> from mindspore import context
@@ -771,7 +772,7 @@ class LayerNorm(Cell):
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
     Args:
-        normalized_shape (Union(tuple[int], list[int]): The normalization is performed over axis
+        normalized_shape (Union(tuple[int], list[int])): The normalization is performed over axis
             `begin_norm_axis ... R - 1`.
         begin_norm_axis (int): The first normalization dimension: normalization will be performed along dimensions
             `begin_norm_axis: rank(inputs)`, the value should be in [-1, rank(input)). Default: -1.

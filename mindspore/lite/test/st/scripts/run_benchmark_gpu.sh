@@ -15,7 +15,22 @@ function Run_Converter() {
     mkdir -p ${ms_models_path}
 
     # Prepare the config file list
-    local cfg_file_list=("$models_gpu_fp32_config" "$models_gpu_weightquant_config")
+    backend=${backend:-"all"}
+    if [[ $backend == "gpu_gl_texture" ]]; then
+        local cfg_file_list=("$models_gpu_gl_texture_fp32_config" "$models_mindrt_parallel_config" "$models_gpu_weightquant_config" "$cropper_config")
+    elif [[ $backend == "gpu_onnx_mindir" ]]; then
+        local cfg_file_list=("$models_onnx_gpu_fp32_config" "$models_mindspore_gpu_fp32_config")
+    elif [[ $backend == "gpu_tf_caffe" ]]; then
+        local cfg_file_list=("$models_tf_gpu_fp32_config" "$models_caffe_gpu_fp32_config")
+    elif [[ $backend == "gpu_tflite" ]]; then
+        local cfg_file_list=("$models_tflite_gpu_fp32_config")
+    elif [[ $backend == "all" || $backend == "gpu" ]]; then
+        local cfg_file_list=("$models_onnx_gpu_fp32_config" "$models_mindspore_gpu_fp32_config"
+                             "$models_tf_gpu_fp32_config" "$models_caffe_gpu_fp32_config" "$models_tflite_gpu_fp32_config")
+    else
+        echo "unknown backend"
+        return 1
+    fi
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $gpu_fail_not_return
@@ -24,12 +39,32 @@ function Run_Converter() {
 # Run on gpu platform:
 function Run_gpu() {
     # Prepare the config file list
-    local gpu_cfg_file_list=("$models_gpu_fp32_config" "$models_gpu_fp16_config" "$models_gpu_weightquant_config")
+    backend=${backend:-"all"}
+    if [[ $backend == "gpu_gl_texture" ]]; then
+        local gpu_cfg_file_list=("$models_gpu_gl_texture_fp32_config" "$models_gpu_weightquant_config")
+    elif [[ $backend == "gpu_onnx_mindir" ]]; then
+        local gpu_cfg_file_list=("$models_mindspore_gpu_fp32_config" "$models_mindspore_gpu_fp16_config"
+                                 "$models_onnx_gpu_fp32_config" "$models_onnx_gpu_fp16_config")
+    elif [[ $backend == "gpu_tf_caffe" ]]; then
+        local gpu_cfg_file_list=("$models_tf_gpu_fp32_config" "$models_tf_gpu_fp16_config"
+                                 "$models_caffe_gpu_fp32_config" "$models_caffe_gpu_fp16_config")
+    elif [[ $backend == "gpu_tflite" ]]; then
+        local gpu_cfg_file_list=("$models_tflite_gpu_fp32_config" "$models_tflite_gpu_fp16_config")
+    elif [[ $backend == "all" || $backend == "gpu" ]]; then
+        local gpu_cfg_file_list=("$models_mindspore_gpu_fp32_config" "$models_mindspore_gpu_fp16_config"
+                                 "$models_onnx_gpu_fp32_config" "$models_onnx_gpu_fp16_config"
+                                 "$models_tf_gpu_fp32_config" "$models_tf_gpu_fp16_config"
+                                 "$models_caffe_gpu_fp32_config" "$models_caffe_gpu_fp16_config"
+                                 "$models_tflite_gpu_fp32_config" "$models_tflite_gpu_fp16_config")
+    else
+        echo "unknown backend"
+        return 1
+    fi
+
     # Run converted models:
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId;
     Run_Benchmark "${gpu_cfg_file_list[*]}" . '/data/local/tmp' $run_gpu_log_file $run_benchmark_result_file 'arm64' 'GPU' $device_id $gpu_fail_not_return
 }
-
 
 function Run_mindrt_parallel() {
     while read line; do
@@ -119,15 +154,25 @@ while getopts "r:m:d:e:p:" opt; do
 done
 
 # mkdir train
-x86_path=${release_path}/ubuntu_x86
+x86_path=${release_path}/centos_x86
 arm64_path=${release_path}/android_aarch64/npu
 file_name=$(ls ${x86_path}/*linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-models_gpu_fp32_config=${basepath}/../config/models_gpu_fp32.cfg
-models_gpu_fp16_config=${basepath}/../config/models_gpu_fp16.cfg
+models_caffe_gpu_fp32_config=${basepath}/../config/models_caffe_gpu_fp32.cfg
+models_caffe_gpu_fp16_config=${basepath}/../config/models_caffe_gpu_fp16.cfg
+models_mindspore_gpu_fp32_config=${basepath}/../config/models_mindspore_gpu_fp32.cfg
+models_mindspore_gpu_fp16_config=${basepath}/../config/models_mindspore_gpu_fp16.cfg
+models_onnx_gpu_fp32_config=${basepath}/../config/models_onnx_gpu_fp32.cfg
+models_onnx_gpu_fp16_config=${basepath}/../config/models_onnx_gpu_fp16.cfg
+models_tf_gpu_fp32_config=${basepath}/../config/models_tf_gpu_fp32.cfg
+models_tf_gpu_fp16_config=${basepath}/../config/models_tf_gpu_fp16.cfg
+models_tflite_gpu_fp32_config=${basepath}/../config/models_tflite_gpu_fp32.cfg
+models_tflite_gpu_fp16_config=${basepath}/../config/models_tflite_gpu_fp16.cfg
+cropper_config=${basepath}/../config/models_cropper.cfg
+models_gpu_gl_texture_fp32_config=${basepath}/../config/models_gpu_gl_texture_fp32.cfg
 models_gpu_weightquant_config=${basepath}/../config/models_weightquant_8bit_gpu.cfg
 models_mindrt_parallel_config=${basepath}/../config/models_mindrt_parallel.cfg
 
@@ -175,7 +220,8 @@ Push_Files $arm64_path "aarch64" $version $benchmark_test_path "adb_push_log.txt
 
 backend=${backend:-"all"}
 isFailed=0
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu" || $backend == "gpu_onnx_mindir" || $backend == "gpu_tf_caffe" || \
+      $backend == "gpu_tflite" || $backend == "gpu_gl_texture" ]]; then
     # Run on gpu
     echo "start Run gpu ..."
     Run_gpu
@@ -184,7 +230,7 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
     # sleep 1
 fi
 # guard mindrt parallel
-if [[ $backend == "all" || $backend == "gpu" || $backend == "mindrt_parallel" ]]; then
+if [[ $backend == "all" || $backend == "gpu_gl_texture" || $backend == "mindrt_parallel" ]]; then
     echo "start Run Mindrt Parallel ... "
     Run_mindrt_parallel
     Run_mindrt_parallel_status=$?
@@ -192,7 +238,7 @@ if [[ $backend == "all" || $backend == "gpu" || $backend == "mindrt_parallel" ]]
     # sleep 1
 fi
 # guard cropper
-if [[ $backend == "all" || $backend == "gpu" || $backend == "cropper" ]]; then
+if [[ $backend == "all" || $backend == "gpu_gl_texture" || $backend == "cropper" ]]; then
     echo "start Run Cropper ... "
     cd ${basepath} || exit 1
     bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id}
@@ -201,7 +247,8 @@ if [[ $backend == "all" || $backend == "gpu" || $backend == "cropper" ]]; then
     # sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu" || $backend == "gpu_onnx_mindir" || $backend == "gpu_tf_caffe" || \
+      $backend == "gpu_tflite" || $backend == "gpu_gl_texture" ]]; then
     # wait ${Run_gpu_PID}
     # Run_gpu_status=$?
     if [[ ${Run_gpu_status} != 0 ]];then
@@ -210,7 +257,7 @@ if [[ $backend == "all" || $backend == "gpu" ]]; then
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "gpu" || $backend == "mindrt_parallel" ]]; then
+if [[ $backend == "all" || $backend == "gpu_gl_texture" || $backend == "mindrt_parallel" ]]; then
     # wait ${Run_mindrt_parallel_PID}
     # Run_mindrt_parallel_status=$?
     if [[ ${Run_mindrt_parallel_status} != 0 ]];then
@@ -219,7 +266,7 @@ if [[ $backend == "all" || $backend == "gpu" || $backend == "mindrt_parallel" ]]
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "gpu" || $backend == "cropper" ]]; then
+if [[ $backend == "all" || $backend == "gpu_gl_texture" || $backend == "cropper" ]]; then
     # wait ${Run_cropper_PID}
     # Run_cropper_status=$?
     if [[ ${Run_cropper_status} != 0 ]];then

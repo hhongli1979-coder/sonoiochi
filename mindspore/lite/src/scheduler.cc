@@ -148,6 +148,10 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
   }
   for (auto *tensor : tensors) {
     // only copy non-copied const tensor
+    if (!tensor->IsConst() && tensor->data() != nullptr) {
+      MS_LOG(ERROR) << "Illegitimate tensor : " << tensor->tensor_name();
+      continue;
+    }
     if (!tensor->IsConst() || tensor->own_data()) {
       continue;
     }
@@ -317,22 +321,6 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return ret;
   }
 
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  SetSubgraphForPartialNode();
-  if (*is_control_flow_) {
-    ret = control_flow_scheduler_->BuildBoundaryForMultipleCalledGraph(dst_kernels);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "BuildBoundaryForMultipleCalledGraph failed.";
-      return ret;
-    }
-  }
-  ret = RecordControlFlowLinkInfo();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Record ControlFlow LinkInfo failed.";
-    return ret;
-  }
-#endif
-
 #ifndef DELEGATE_CLIP
   ret = InitDelegateKernels(dst_kernels);
   if (ret != RET_OK) {
@@ -357,11 +345,10 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   if (*is_control_flow_) {
-    ret = control_flow_scheduler_->SplitNonTailCallSubGraphs(dst_kernels);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "SplitNonTailCallSubGraphs failed, ret: " << ret;
-      return ret;
-    }
+    control_flow_scheduler_->SetSubgraphForPartialNode(&partial_kernel_subgraph_index_map_,
+                                                       &subgraph_index_subgraph_kernel_map_);
+    ret = control_flow_scheduler_->Schedule(dst_kernels);
+    MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "control flow schedule failed.");
   }
 #endif
 
@@ -532,7 +519,12 @@ int Scheduler::InitDelegateKernels(std::vector<kernel::LiteKernel *> *dst_kernel
     }
     auto ret = ReplaceDelegateKernels(&tmp_kernels);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "NPU delegate replace delegate kernels failed.";
+      dst_kernels->insert(dst_kernels->end(), src_kernels.begin(), src_kernels.end());
+      dst_kernels->insert(dst_kernels->end(), tmp_kernels.begin(), tmp_kernels.end());
+      if (remain_kernel != nullptr) {
+        dst_kernels->push_back(remain_kernel);
+      }
+      MS_LOG(ERROR) << "Inner delegate replace delegate kernels failed.";
       return ret;
     }
 
@@ -1383,10 +1375,10 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
+        control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = partial_subgraph_index;
           MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
-          control_flow_scheduler_->RecordPartialNodeCallMoreThanOnce(kernel);
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
@@ -1452,8 +1444,7 @@ bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const ke
       if (desc.arch != kernel::KERNEL_ARCH::kCPU) {
         return false;
       }
-      return (desc.data_type == kNumberTypeFloat16 || desc.data_type == kNumberTypeInt32 ||
-              desc.data_type == kNumberTypeInt || desc.data_type == kNumberTypeBool);
+      return (desc.data_type == kNumberTypeFloat16);
     }
     case kernel::SubGraphType::kCpuFP32SubGraph: {
       auto desc = kernel.desc();
@@ -1655,31 +1646,6 @@ bool Scheduler::SubGraphHasScheduled(const int &index) {
 
 void Scheduler::SubGraphMarkScheduled(const int &index) { scheduled_subgraph_index_.insert(index); }
 
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-void Scheduler::SetSubgraphForPartialNode() {
-  for (auto &pair : partial_kernel_subgraph_index_map_) {
-    auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
-    auto &subgraph_index = pair.second;
-    partial_kernel->set_subgraph_kernels({subgraph_index_subgraph_kernel_map_.at(subgraph_index)});
-  }
-}
-
-int Scheduler::RecordControlFlowLinkInfo() {
-  for (auto &pair : partial_kernel_subgraph_index_map_) {
-    auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
-    auto subgraph_kernels = partial_kernel->subgraph_kernels();
-    MS_CHECK_TRUE_MSG(!subgraph_kernels.empty(), RET_ERROR, "partial corresponding subgraph kernels empty.");
-    auto subgraph_kernel = subgraph_kernels.front();
-    MS_CHECK_TRUE_MSG(partial_kernel->in_tensors().size() == subgraph_kernel->in_tensors().size(), RET_ERROR,
-                      "partial inputs and corresponding subgraph inputs size not same.");
-    for (size_t i = 0; i < partial_kernel->in_tensors().size(); ++i) {
-      context_->SetLinkInfo(partial_kernel->in_tensors()[i], subgraph_kernel->in_tensors()[i]);
-    }
-  }
-  return RET_OK;
-}
-#endif
-
 void CopyTensorList(TensorList *dst_tensor, TensorList *src_tensor) {
   dst_tensor->set_data_type(src_tensor->data_type());
   dst_tensor->set_format(src_tensor->format());
@@ -1715,4 +1681,14 @@ int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::LiteKernel *> *
   return RET_OK;
 }
 #endif
+
+std::vector<kernel::LiteKernel *> Scheduler::NonTailCallNodes() {
+  std::vector<kernel::LiteKernel *> ret{};
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+  if (*is_control_flow_) {
+    ret = control_flow_scheduler_->GetNonTailCalls();
+  }
+#endif
+  return ret;
+}
 }  // namespace mindspore::lite

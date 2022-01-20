@@ -20,10 +20,12 @@
 #include <NvInfer.h>
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include "include/api/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/common/log_util.h"
 
 namespace mindspore::lite {
 constexpr int INPUT_SIZE2 = 2;
@@ -103,10 +105,12 @@ class TensorRTOp {
 
   DynamicShapeParams GetDynamicShapeParams() const;
 
+  std::unordered_map<std::string, std::string> GetTensorNameMap();
+
  protected:
   bool IsShapeKnown();
 
-  const schema::Primitive *op_primitive_;
+  const schema::Primitive *op_primitive_{nullptr};
 
   std::vector<mindspore::MSTensor> in_tensors_;
 
@@ -129,6 +133,8 @@ class TensorRTOp {
   TensorRTRuntime *runtime_{nullptr};
 
   DynamicShapeParams dynamic_shape_params_;
+
+  std::unordered_map<std::string, std::string> tensor_name_map_;
 };
 
 template <class T>

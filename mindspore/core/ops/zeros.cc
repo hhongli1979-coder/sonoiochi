@@ -31,6 +31,13 @@ abstract::ShapePtr ZerosInferShape(const PrimitivePtr &primitive, const std::vec
   auto prim_name = primitive->name();
   // check
   auto shape_value = input_args[0]->BuildValue();
+  MS_EXCEPTION_IF_NULL(shape_value);
+  if (shape_value->isa<ValueList>()) {
+    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name
+                            << "], the input"
+                               " must be a Int or a tuple with all Int elements, but got "
+                            << shape_value->ToString();
+  }
   std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
   (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
   return std::make_shared<abstract::Shape>(out_shape);
@@ -52,7 +59,11 @@ TypePtr ZerosInferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
 AbstractBasePtr ZerosInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  return abstract::MakeAbstract(ZerosInferShape(primitive, input_args), ZerosInferType(primitive, input_args));
+  constexpr size_t shape_index = 0;
+  auto res = abstract::MakeAbstract(ZerosInferShape(primitive, input_args), ZerosInferType(primitive, input_args));
+  // Set all used flags of tuple as true.
+  SetSequenceElementsUseFlags(input_args[shape_index], true);
+  return res;
 }
 
 ValuePtr ZerosInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

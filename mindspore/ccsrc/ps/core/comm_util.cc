@@ -17,6 +17,8 @@
 #include "ps/core/comm_util.h"
 
 #include <arpa/inet.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -229,8 +231,28 @@ bool CommUtil::IsFileEmpty(const std::string &file) {
   return str.empty();
 }
 
+bool CommUtil::CreateDirectory(const std::string &directoryPath) {
+  uint32_t dirPathLen = directoryPath.length();
+  constexpr uint32_t MAX_PATH_LEN = 512;
+  if (dirPathLen > MAX_PATH_LEN) {
+    return false;
+  }
+  char tmpDirPath[MAX_PATH_LEN] = {0};
+  for (uint32_t i = 0; i < dirPathLen; ++i) {
+    tmpDirPath[i] = directoryPath[i];
+    if (tmpDirPath[i] == '/') {
+      if (access(tmpDirPath, 0) != 0) {
+        int32_t ret = mkdir(tmpDirPath, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+        if (ret != 0) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 std::string CommUtil::ClusterStateToString(const ClusterState &state) {
-  MS_LOG(DEBUG) << "The cluster state:" << state;
   if (state < SizeToInt(kClusterState.size())) {
     return kClusterState.at(state);
   } else {
@@ -407,11 +429,11 @@ bool CommUtil::verifyCertKeyID(const X509 *caCert, const X509 *subCert) {
   ASN1_OCTET_STRING *skid =
     reinterpret_cast<ASN1_OCTET_STRING *>(X509_get_ext_d2i(caCert, NID_subject_key_identifier, &crit, NULL));
   MS_EXCEPTION_IF_NULL(skid);
-  const int keyidLen = 512;
+  const size_t keyidLen = 512;
   char subject_keyid[keyidLen] = {0};
   for (int i = 0; i < skid->length; i++) {
     char keyid[8] = {0};
-    int base = keyidLen;
+    size_t base = keyidLen;
     (void)sprintf_s(keyid, sizeof(keyid), "%x ", (uint32_t)skid->data[i]);
     int ret = strcat_s(subject_keyid, base, keyid);
     if (ret == -1) {
@@ -426,7 +448,7 @@ bool CommUtil::verifyCertKeyID(const X509 *caCert, const X509 *subCert) {
   char issuer_keyid[keyidLen] = {0};
   for (int i = 0; i < akeyid->keyid->length; i++) {
     char keyid[8] = {0};
-    int base = keyidLen;
+    size_t base = keyidLen;
     (void)sprintf_s(keyid, sizeof(keyid), "%x ", (uint32_t)(akeyid->keyid->data[i]));
     int ret = strcat_s(issuer_keyid, base, keyid);
     if (ret == -1) {

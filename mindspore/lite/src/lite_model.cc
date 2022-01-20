@@ -28,6 +28,9 @@
 #include "src/common/graph_util.h"
 #include "src/common/file_utils.h"
 #include "src/tensor.h"
+#ifdef USING_SERVING
+#include "src/pack_weight_manager.h"
+#endif
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
 #endif
@@ -105,6 +108,9 @@ int LiteModel::ConvertAttrToTensors() {
 #endif
 
 void LiteModel::Free() {
+#ifdef USING_SERVING
+  lite::PackWeightManager::GetInstance()->DeleteSavedModelPtr(this);
+#endif
   if (this->buf != nullptr) {
     delete[](this->buf);
     this->buf = nullptr;
@@ -241,6 +247,20 @@ int LiteModel::NodeVerify() const {
         return RET_ERROR;
       }
     }
+    if ((!IsTensorListNode(node->primitive_, schema_version_)) && (!IsPartialNode(node->primitive_, schema_version_))) {
+      if (std::any_of(node->input_indices_.begin(), node->input_indices_.end(), [this](const uint32_t &idx) {
+            return TypeId(this->all_tensors_[idx]->dataType()) == kObjectTypeTensorType;
+          })) {
+        MS_LOG(ERROR) << "node input tensor type can't be object type, node name: " << node->name_;
+        return RET_ERROR;
+      }
+      if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(), [this](const uint32_t &idx) {
+            return TypeId(this->all_tensors_[idx]->dataType()) == kObjectTypeTensorType;
+          })) {
+        MS_LOG(ERROR) << "node output tensor type can't be object type, node name: " << node->name_;
+        return RET_ERROR;
+      }
+    }
   }
   return RET_OK;
 }
@@ -274,9 +294,12 @@ int LiteModel::SubGraphVerify() const {
       MS_LOG(ERROR) << "Index of graph->tensor_indices_ is beyond tensor_size.";
       return RET_ERROR;
     }
-    if (std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(),
-                    [&node_size](const uint32_t &idx) { return idx >= node_size; })) {
-      MS_LOG(ERROR) << "Index of graph->node_indices_ is beyond node_size.";
+    if (std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(), [&](const uint32_t &idx) {
+          bool repeated = std::count_if(graph->node_indices_.begin(), graph->node_indices_.end(),
+                                        [&idx](const uint32_t &index) { return index == idx; }) != 1;
+          return repeated || idx >= node_size;
+        })) {
+      MS_LOG(ERROR) << "The subgraph contains repeated nodes or the node index is beyond node_size.";
       return RET_ERROR;
     }
     auto ret = SubGraphInOutVerify(graph);
@@ -549,6 +572,20 @@ LiteModel *LiteImportFromPath(const char *model_path) {
   return model;
 }
 
+bool LiteModel::CheckQuantAllInit(
+  const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *quant_params) {
+  if (quant_params == nullptr) {
+    return false;
+  }
+  for (size_t i = 0; i < quant_params->size(); i++) {
+    auto quant_param = quant_params->Get(i);
+    if (quant_param != nullptr && quant_param->inited() == false) {
+      return false;
+    }
+  }
+  return true;
+}
+
 Model *ImportFromPath(const char *model_path) { return LiteImportFromPath(model_path); }
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
@@ -557,7 +594,9 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
     MS_LOG(ERROR) << "new model fail!";
     return nullptr;
   }
-
+#ifdef USING_SERVING
+  lite::PackWeightManager::GetInstance()->StoreLiteModel(model_buf, model);
+#endif
   auto status = model->ConstructModel(model_buf, size, take_buf);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "construct model failed.";

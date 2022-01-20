@@ -86,6 +86,7 @@ class FedAvgKernel : public AggregationKernel {
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
       MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
+      std::unique_lock<std::mutex> lock(weight_mutex_);
       T *weight_addr = reinterpret_cast<T *>(weight_addr_->addr);
       size_t weight_size = weight_addr_->size;
       S *data_size_addr = reinterpret_cast<S *>(data_size_addr_->addr);
@@ -160,7 +161,7 @@ class FedAvgKernel : public AggregationKernel {
   bool IsAggregationDone() override { return done_; }
 
   void SetParameterAddress(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                           const std::vector<AddressPtr> &outputs) {
+                           const std::vector<AddressPtr> &outputs) override {
     weight_addr_ = inputs[0];
     data_size_addr_ = inputs[1];
     new_weight_addr_ = inputs[2];

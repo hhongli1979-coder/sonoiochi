@@ -3,33 +3,14 @@
 
 .. py:class:: mindspore.nn.Cell(auto_prefix=True, flags=None)
 
-    所有神经网络的基类。
+    MindSpore中神经网络的基本构成单元。模型或神经网络层应当继承该基类。
 
-    一个 `Cell` 可以是单一的神经网络单元，如 :class:`mindspore.nn.Conv2d`, :class:`mindspore.nn.ReLU`,  :class:`mindspore.nn.BatchNorm` 等，也可以是组成网络的 `Cell` 的结合体。
-
-    .. note::
-       一般情况下，自动微分 (AutoDiff) 算法会自动调用梯度函数，但是如果使用反向传播方法 (bprop method)，梯度函数将会被反向传播方法代替。反向传播函数会接收一个包含损失对输出的梯度张量 `dout` 和一个包含前向传播结果的张量 `out` 。反向传播过程需要计算损失对输入的梯度，损失对参数变量的梯度目前暂不支持。反向传播函数必须包含自身参数。
+    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d`、:class:`mindspore.nn.ReLU`、 :class:`mindspore.nn.BatchNorm` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
 
     **参数：**
 
-    - **auto_prefix** (Cell) – 递归地生成作用域。默认值：True。
+    - **auto_prefix** (bool) – 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
     - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
-    **样例** :
-
-    >>> import mindspore.nn as nn
-    >>> import mindspore.ops as ops
-    >>> class MyCell(nn.Cell):
-    ...    def __init__(self):
-    ...        super(MyCell, self).__init__()
-    ...        self.relu = ops.ReLU()
-    ...
-    ...    def construct(self, x):
-    ...        return self.relu(x)
 
     .. py:method:: add_flags(**flags)
 
@@ -83,7 +64,7 @@
 
         **参数：**
 
-        - **param** (Parameter) – Parameter类型，需要被转换类型的输入参数。
+        - **param** (Parameter) – 需要被转换类型的输入参数。
 
         **返回：**
 
@@ -103,20 +84,12 @@
 
         **参数：**
 
-        - **cell** (str) – 需要进行迭代的Cell。默认值：None。
+        - **cells** (str) – 需要进行迭代的Cell。默认值：None。
         - **name_prefix** (str) – 作用域。默认值：''。
 
         **返回：**
 
         Iteration类型，当前Cell及输入 `cells` 的所有子Cell和相对应的名称。
-
-        **样例：**
-
-        >>> n = Net()
-        >>> names = []
-        >>> for m in n.cells_and_names():
-        ...    if m[0]:
-        ...       names.append(m[0])
 
     .. py:method:: check_names()
 
@@ -124,7 +97,7 @@
 
     .. py:method:: compile(*inputs)
 
-        编译Cell。
+        编译Cell为计算图，输入需与construct中定义的输入一致。
 
         **参数：**
 
@@ -132,7 +105,9 @@
 
     .. py:method:: compile_and_run(*inputs)
 
-        编译并运行Cell。
+        编译并运行Cell，输入需与construct中定义的输入一致。
+
+        注：不推荐使用该函数，建议直接调用Cell实例
 
         **参数：**
 
@@ -156,13 +131,13 @@
 
     .. py:method:: extend_repr()
 
-        设置Cell的扩展表示形式。
+        在原有描述基础上扩展Cell的描述。
 
         若需要在print时输出个性化的扩展信息，请在您的网络中重新实现此方法。
 
     .. py:method:: generate_scope()
 
-        为网络中的每个Cell对象生成作用域。
+        为网络中的每个Cell对象生成NameSpace。
 
     .. py:method:: get_flags()
 
@@ -174,7 +149,7 @@
 
     .. py:method:: get_parameters(expand=True)
 
-        返回一个该Cell中parameter的迭代器。
+        返回Cell中parameter的迭代器。
 
         **参数：**
 
@@ -183,13 +158,6 @@
         **返回：**
 
         Iteration类型，Cell的parameter。
-
-        **样例：**
-
-        >>> n = Net()
-        >>> parameters = []
-        >>> for item in net.get_parameters():
-        ...    parameters.append(item)
 
     .. py:method:: get_scope()
 
@@ -230,7 +198,7 @@
         - **KeyError** – 如果子Cell的名称不正确或与其他子Cell名称重复。
         - **TypeError** – 如果子Cell的类型不正确。
 
-    .. py:method:: insert_param_to_cell(param_name, param, check_name=True)
+    .. py:method:: insert_param_to_cell(param_name, param, check_name_contain_dot=True)
 
         向当前Cell添加参数。
 
@@ -240,7 +208,7 @@
 
         - **param_name** (str) – 参数名称。
         - **param** (Parameter) – 要插入到Cell的参数。
-        - **check_name** (bool) – 是否对 `param_name` 中的"."进行检查。默认值：True。
+        - **check_name_contain_dot** (bool) – 是否对 `param_name` 中的"."进行检查。默认值：True。
 
         **异常：**
 
@@ -255,8 +223,7 @@
 
         **参数：**
 
-        - **params** (dict) – 用于初始化数据图的参数字典。
-
+        **params** (dict) – 用于初始化数据图的参数字典。
 
     .. py:method:: name_cells()
 
@@ -293,14 +260,6 @@
 
         迭代器，Cell的名称和Cell本身。
 
-        **样例：**
-
-        >>> n = Net()
-        >>> names = []
-        >>> for m in n.parameters_and_names():
-        ...     if m[0]:
-        ...         names.append(m[0])
-
     .. py:method:: parameters_broadcast_dict(recurse=True)
 
         获取这个Cell的参数广播字典。
@@ -336,7 +295,7 @@
             - 当应用了重计算且内存充足时，可以配置'mp_comm_recompute=False'来提升性能。
             - 当应用了重计算但内存不足时，可以配置'parallel_optimizer_comm_recompute=True'来节省内存。有相同融合group的Cell应该配置相同的parallel_optimizer_comm_recompute。
 
-        **参数**：
+        **参数：**
 
         - **mp_comm_recompute** (bool) – 表示在自动并行或半自动并行模式下，指定Cell内部由模型并行引入的通信操作是否重计算。默认值：True。
         - **parallel_optimizer_comm_recompute** (bool) – 表示在自动并行或半自动并行模式下，指定Cell内部由优化器并行引入的AllGather通信是否重计算。默认值：False。
@@ -376,6 +335,12 @@
         - **fusion_type** (int) – Parameter的 `comm_fusion` 属性的设置值。
         - **recurse** (bool) – 是否递归地设置子Cell的可训练参数。默认值：True。
 
+    .. py:method:: set_data_parallel()
+
+        递归设置该Cell中的所有算子的并行策略为数据并行。
+
+        .. note:: 仅在全自动并行(AUTO_PARALLEL)模式下生效。
+
     .. py:method:: set_grad(requires_grad=True)
 
         Cell的梯度设置。在PyNative模式下，该参数指定Cell是否需要梯度。如果为True，则在执行正向网络时，将生成需要计算梯度的反向网络。
@@ -392,15 +357,15 @@
 
         通过并行策略对输入张量进行切分。
 
-        **参数**：
+        **参数：**
 
-        - **inputs** (tuple) – construct方法的输入。
+        **inputs** (tuple) – construct方法的输入。
 
     .. py:method:: set_param_fl(push_to_server=False, pull_from_server=False, requires_aggr=True)
 
         设置参数与服务器交互的方式。
 
-        **参数**：
+        **参数：**
 
         - **push_to_server** (bool) – 是否将参数推送到服务器。默认值：False。
         - **pull_from_server** (bool) – 是否从服务器提取参数。默认值：False。
@@ -412,7 +377,7 @@
 
         .. note:: 只在运行的任务处于参数服务器模式时有效。
 
-        **参数**：
+        **参数：**
 
          - **recurse** (bool) – 是否设置子网络的可训练参数。默认值：True。
          - **init_in_server** (bool) – 是否在服务器上初始化由参数服务器更新的可训练参数。默认值：False。

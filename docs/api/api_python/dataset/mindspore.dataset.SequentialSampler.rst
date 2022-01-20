@@ -3,20 +3,12 @@ mindspore.dataset.SequentialSampler
 
 .. py:class:: mindspore.dataset.SequentialSampler(start_index=None, num_samples=None)
 
-    按顺序采样数据集元素，相当于不使用采样器。
+    按数据集的读取顺序采样数据集样本，相当于不使用采样器。
 
     **参数：**
 
-    - **start_index** (int, optional): 开始采样的索引。（默认值为None，从第一个ID开始）
-    - **num_samples** (int, optional): 要采样的元素数量。（默认值为None，采样所有元素）
-
-    **样例：**
-
-    >>> # 创建SequentialSampler
-    >>> sampler = ds.SequentialSampler()
-    >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8,
-    ...                                 sampler=sampler)
+    - **start_index** (int, 可选): 采样的起始样本ID，默认值：None，从数据集第一个样本开始采样。
+    - **num_samples** (int, 可选): 获取的样本数，可用于部分获取采样得到的样本。默认值：None，获取采样到的所有样本。
 
     **异常：**
 
@@ -26,3 +18,5 @@ mindspore.dataset.SequentialSampler
     - **ValueError：** `num_samples` 为负值。
 
     .. include:: mindspore.dataset.BuiltinSampler.rst
+
+    .. include:: mindspore.dataset.BuiltinSampler.b.rst

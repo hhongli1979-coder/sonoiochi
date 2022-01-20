@@ -14,6 +14,13 @@
 # ============================================================================
 """internal graph-compatible utility functions"""
 from ..ops.primitive import constexpr
+from .._c_expression import typing
+
+
+@constexpr
+def _callable_const(x):
+    """Returns true if x is a function in graph mode."""
+    return isinstance(x, typing.Function)
 
 
 @constexpr
@@ -25,16 +32,28 @@ def _type_convert(new_type, obj):
 
 
 @constexpr
-def _raise_type_error(info, param=None):
+def _raise_value_error(info):
+    """
+    Raise ValueError in both graph/pynative mode
+
+    Args:
+        info(str): info string to display
+    """
+    raise ValueError(info)
+
+
+@constexpr
+def _raise_type_error(info):
     """
     Raise TypeError in both graph/pynative mode
 
     Args:
         info(str): info string to display
-        param(python obj): any object that can be recognized by graph mode. If is
-            not None, then param's type information will be extracted and displayed.
-            Default is None.
     """
-    if param is None:
-        raise TypeError(info)
-    raise TypeError(info + f"{type(param)}")
+    raise TypeError(info)
+
+
+@constexpr
+def _type_check(var, var_name, expected_type):
+    if not isinstance(var, expected_type):
+        raise TypeError(f"Type of {var_name} should be {expected_type.__name__}, but got {type(var).__name__}")

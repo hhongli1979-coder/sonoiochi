@@ -15,10 +15,11 @@
 
     - **ValueError** - 当 `per_print_times` 不是整数或小于零。
 
+
     .. py:method:: step_end(run_context)
 
         step结束时打印训练loss。
 
         **参数：**
 
-        - **run_context** (RunContext) - 包含模型的一些基本信息。
+        - **run_context** (RunContext) - 包含模型的相关信息。

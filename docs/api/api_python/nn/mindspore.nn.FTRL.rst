@@ -2,7 +2,7 @@ mindspore.nn.FTRL
 =================
 .. py:class:: mindspore.nn.FTRL(*args, **kwargs)
 
-    使用ApplyFtrl算子实现FTRL算法。
+    FTRL算法实现。
 
     FTRL是一种在线凸优化算法，根据损失函数自适应地选择正则化函数。详见论文 `Adaptive Bound Optimization for Online Convex Optimization <https://arxiv.org/abs/1002.4908>`_。工程文档参阅 `Ad Click Prediction: a View from the Trenches <https://www.eecs.tufts.edu/~dsculley/papers/ad-click-prediction.pdf>`_。
 
@@ -30,7 +30,7 @@ mindspore.nn.FTRL
 
         .. include:: mindspore.nn.optim_note_weight_decay.rst
 
-   **参数：**
+    **参数：**
 
     - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：
 
@@ -57,7 +57,7 @@ mindspore.nn.FTRL
 
     **输入：**
 
-    - **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
+    **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
 
 
     **输出：**
@@ -73,31 +73,6 @@ mindspore.nn.FTRL
     - **ValueError** - `lr_power` 大于0。
     - **ValueError** - `loss_scale` 小于等于0。
     - **ValueError** - `initial_accum`、`l1` 或 `l2` 小于0。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
-    **样例：**
-
-    >>> net = Net()
-    >>> #1) 所有参数使用相同的学习率和权重衰减
-    >>> optim = nn.FTRL(params=net.trainable_params())
-    >>>
-    >>> #2) 使用参数分组并设置不同的值
-    >>> conv_params = list(filter(lambda x: 'conv' in x.name, net.trainable_params()))
-    >>> no_conv_params = list(filter(lambda x: 'conv' not in x.name, net.trainable_params()))
-    >>> group_params = [{'params': conv_params, 'weight_decay': 0.01, 'grad_centralization':True},
-    ...                 {'params': no_conv_params},
-    ...                 {'order_params': net.trainable_params()}]
-    >>> optim = nn.FTRL(group_params, learning_rate=0.1, weight_decay=0.0)
-    >>> # conv_params参数组将使用优化器中的学习率0.1、该组的权重衰减0.01、该组的梯度中心化配置True。
-    >>> # no_conv_params参数组使用优化器中的学习率0.1、优化器中的权重衰减0.0、梯度中心化使用默认值False。
-    >>> # 优化器按照"order_params"配置的参数顺序更新参数。
-    >>>
-    >>>
-    >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-    >>> model = Model(net, loss_fn=loss, optimizer=optim)
 
 
 .. include:: mindspore.nn.optim_target_unique_for_sparse.rst

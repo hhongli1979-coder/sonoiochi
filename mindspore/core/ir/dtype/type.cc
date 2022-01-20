@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <string>
 #include <climits>
 
 #include "ir/dtype/number.h"
@@ -77,6 +76,7 @@ static mindspore::HashMap<TypeId, std::string> g_type_2_lable{
   {kNumberTypeFloat32, MS_TYPE2LABLE(kNumberTypeFloat32)},
   {kNumberTypeFloat64, MS_TYPE2LABLE(kNumberTypeFloat64)},
   {kNumberTypeComplex64, MS_TYPE2LABLE(kNumberTypeComplex64)},
+  {kNumberTypeComplex128, MS_TYPE2LABLE(kNumberTypeComplex128)},
   {kNumberTypeEnd, MS_TYPE2LABLE(kNumberTypeEnd)},
   {kObjectTypeMonad, MS_TYPE2LABLE(kObjectTypeMonad)},
   {kObjectTypeUMonad, MS_TYPE2LABLE(kObjectTypeUMonad)},

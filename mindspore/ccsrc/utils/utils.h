@@ -96,7 +96,6 @@ constexpr auto kUnsortedSegmentProdOpName = "UnsortedSegmentProd";
 constexpr auto kUnsortedSegmentMinOpName = "UnsortedSegmentMin";
 constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kExpandDimsOpName = "ExpandDims";
-constexpr auto kDynamicReshapeOpName = "DynamicReshape";
 constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kTransposeOpName = "Transpose";
 constexpr auto kTransposeNODOpName = "TransposeNOD";
@@ -215,6 +214,8 @@ constexpr auto kFusedAdamWeightDecayName = "FusedAdamWeightDecay";
 constexpr auto kAdamWeightDecayName = "AdamWeightDecay";
 constexpr auto kFusedCastAdamWeightDecayName = "FusedCastAdamWeightDecay";
 constexpr auto kFusedAdamName = "FusedAdam";
+constexpr auto kFusedAdaFactorName = "FusedAdaFactor";
+constexpr auto kFusedAdaFactorWithGlobalNormName = "FusedAdaFactorWithGlobalNorm";
 constexpr auto kFusedSparseAdamName = "FusedSparseAdam";
 constexpr auto kFusedMatMulBiasAddName = "FusedMatMulBiasAdd";
 constexpr auto kDeadNodeName = "DeadNode";
@@ -333,6 +334,8 @@ constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kAssignOpName = "Assign";
+constexpr auto kScatterAddOpName = "ScatterAdd";
+constexpr auto kScatterUpdateOpName = "ScatterUpdate";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -419,6 +422,9 @@ constexpr auto kAttrBucketId = "bucket_id";
 constexpr auto kAttrGradOutputIndex = "grad_output_index";
 constexpr auto kAttrLabelIndex = "label_index";
 constexpr auto kAttrLabelSwitchList = "label_switch_list";
+constexpr auto kAttrBeginMask = "begin_mask";
+constexpr auto kAttrEndMask = "end_mask";
+constexpr auto kAttrEllipsisMask = "ellipsis_mask";
 constexpr auto kAttrNewAxisMask = "new_axis_mask";
 constexpr auto kAttrShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
@@ -504,11 +510,15 @@ constexpr auto kAttrFixedInputFormat = "fixed_input_format";
 constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
 constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
 constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
-constexpr auto kAttrInputToAttrIdx = "input_to_attr_idx";
-constexpr auto kAttrInputToAttrName = "input_to_attr_name";
 constexpr auto kAttrFuncType = "func_type";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
+constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
+constexpr auto kAttrNopOp = "nop_op";
+constexpr auto kAttrPlaceHolderIndex = "placeholder_index";
+constexpr auto kAttrMicro = "micro";
+constexpr auto kAttrJsonFileName = "json_file_name";
+constexpr auto kAttrNeedDropInput = "need_drop_input";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -553,18 +563,21 @@ constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kTupleGetItemInputSize = 3;
+// index define of partial
+constexpr auto kPartialMinInputSize = 2;
+constexpr auto kPartialGraphIndex = 1;
+
+// index define of switch
 constexpr auto kSwitchInputSize = 4;
-constexpr auto kFirstBranchInSwitch = 2;
-constexpr auto kCallKernelGraphIndex = 1;
-constexpr auto kSwitchTrueKernelGraphIndex = 2;
-constexpr auto kSwitchFalseKernelGraphIndex = 3;
-constexpr auto kMakeTupleInSwitchLayerIndex = 2;
+constexpr auto kSwitchTrueBranchIndex = 2;
+constexpr auto kSwitchFalseBranchIndex = 3;
+constexpr auto kSwitchBranchesNum = 2;
+
+// index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
-// index define of control depend
-constexpr auto kControlDependPriorIndex = 1;
-constexpr auto kControlDependBehindIndex = 2;
-constexpr auto kControlDependInputSize = 3;
-constexpr auto kControlDependMode = "depend_mode";
+constexpr auto kSwitchLayerSelectIndex = 1;
+constexpr auto kSwitchLayerBranchesIndex = 2;
+
 // index define of depend
 constexpr auto kRealInputIndexInDepend = 1;
 constexpr auto kDependAttachNodeIndex = 2;
@@ -686,6 +699,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kAdamWeightDecayName,
                                                kFusedCastAdamWeightDecayName,
                                                kFusedAdamName,
+                                               kFusedAdaFactorName,
+                                               kFusedAdaFactorWithGlobalNormName,
                                                kFusedSparseAdamName,
                                                kFusedMulApplyMomentumOpName,
                                                kFusedWeightScaleApplyMomentum,
@@ -700,6 +715,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kLARSUpdateName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
+                                               kScatterAddOpName,
+                                               kScatterUpdateOpName,
                                                kSparseApplyProximalAdagradOpName};
 
 const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
@@ -708,8 +725,6 @@ const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
 
 const std::set<std::string> kOpCacheBlackList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,
                                                  kGetNextOpName};
-
-const std::set<std::string> kOpNeedSetFlushZeroModeList = {kLSTMOpName, kLSTMGradOpName};
 
 const std::set<std::string> kOpNotSupportMultiThreadExecList = {kAvgPoolOpName, kAvgPoolGradOpName, kMaxPoolOpName,
                                                                 kBatchNorm, kBatchNormGradOpName};
@@ -732,9 +747,9 @@ const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0,
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {
-  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kReduceMinOpName,
-  kReduceMeanOpName, kReduceMaxOpName,  kReduceAllOpName, kReduceAnyOpName,       kConcatOpName};
+const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
+                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
   kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,

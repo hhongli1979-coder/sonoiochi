@@ -3,7 +3,7 @@ mindspore.nn.warmup_lr
 
 .. py:function:: mindspore.nn.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch)
 
-    预热学习率。
+    预热学习率。每个step的学习率将会被存放在一个列表中。
 
     对于第i步，计算warmup_learning_rate[i]的公式为：
 
@@ -23,14 +23,8 @@ mindspore.nn.warmup_lr
 
     list[float]。 `total_step` 表示列表的大小。
 
-    **样例：**
+    **异常：**
 
-    >>> import mindspore.nn as nn
-    >>>
-    >>> learning_rate = 0.1
-    >>> total_step = 6
-    >>> step_per_epoch = 2
-    >>> warmup_epoch = 2
-    >>> output = nn.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch)
-    >>> print(output)
-    [0.0, 0.0, 0.05, 0.05, 0.1, 0.1]
+    - **TypeError:** `learning_rate` 不是float。
+    - **TypeError:** `total_step` 或 `step_per_epoch` 或 `decay_epoch` 不是int。
+    - **ValueError:** `learning_rate` 小于0。

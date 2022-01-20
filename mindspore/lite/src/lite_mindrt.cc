@@ -22,9 +22,6 @@
 #include "src/common/tensor_util.h"
 #include "src/runtime/inner_allocator.h"
 #include "src/runtime/kernel/arm/base/partial_fusion.h"
-#ifdef ENABLE_FP16
-#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
-#endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/control_flow/actor/switch_actor.h"
 #include "src/control_flow/actor/entrance_actor.h"
@@ -40,15 +37,10 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
     return;
   }
 
-  auto ret = InitInputData();
-  if (ret != RET_OK) {
-    input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
-    return;
-  }
+  InitInputData();
 
-  ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
-                  *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
+  auto ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
+                       *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
     context->SetFailed(ret);
@@ -75,6 +67,15 @@ bool OfflineIsolated(const std::vector<kernel::LiteKernel *> &kernels, const ker
     }
   }
   return true;
+}
+
+TypeId GetSubgraphInTensorDataType(const kernel::LiteKernel *kernel, const lite::Tensor *tensor) {
+  if (kernel->subgraph_type() != kernel::kGpuFp16SubGraph || tensor->IsGraphInput() || tensor->IsGraphOutput()) {
+    if (tensor->data_type() == kNumberTypeFloat16 || tensor->data_type() == kNumberTypeFloat32) {
+      return kernel->desc().data_type;
+    }
+  }
+  return tensor->data_type();
 }
 
 int LiteOpActor::PreInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
@@ -110,11 +111,7 @@ int LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *act
       continue;
     }
 
-    TypeId new_data_type = old_tensor->data_type();
-    if (old_tensor->data_type() == kNumberTypeFloat16 || old_tensor->data_type() == kNumberTypeFloat32) {
-      new_data_type = kernel_->desc().data_type;
-    }
-
+    TypeId new_data_type = GetSubgraphInTensorDataType(kernel_, old_tensor);
     Tensor *new_tensor = new Tensor(new_data_type, old_tensor->shape(), old_tensor->format(), old_tensor->category());
     if (new_tensor == nullptr) {
       MS_LOG(ERROR) << "new Tensor failed.";
@@ -138,10 +135,7 @@ int LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *act
     }
 
     // for case that subgraph input is subgraph output, replace old_tensor with new_tensor
-    auto receiver_set = ctx_->GetLinkInfo(old_tensor);
-    for (auto item : receiver_set) {
-      ctx_->SetLinkInfo(new_tensor, item);
-    }
+    ctx_->ReplaceLinkInfoSenderWithNewOne(new_tensor, old_tensor);
 
     // keep new link info for isolate input data case.
     ctx_->SetLinkInfo(old_tensor, new_tensor);
@@ -149,6 +143,11 @@ int LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *act
     /* set subgraph input for copy data */
     kernel_->set_in_tensor(new_tensor, i);
   }
+
+  for (auto &item : *isolate_input_map_) {
+    ctx_->ReplaceLinkInfoReceiverWithNewOne(item.first, item.second);
+  }
+
   return RET_OK;
 }
 
@@ -258,10 +257,8 @@ int LiteOpActor::CreateCommonArrow(const std::unordered_map<void *, std::set<std
                                    const std::set<void *> &receiver_tensors, const size_t &output_index,
                                    std::unordered_map<AID, std::set<size_t>> *receiver_index_set) {
   for (auto receiver_tensor : receiver_tensors) {
-    MS_CHECK_TRUE_MSG(receivers_map.find(receiver_tensor) != receivers_map.end(), RET_ERROR,
-                      "not find receiver_tensor in receivers_map");
-    if (partial_node_ != nullptr && subgraph_inputs_set.find(receiver_tensor) == subgraph_inputs_set.end()) {
-      MS_LOG(DEBUG) << "not a need arrow for this actor.";
+    if (receivers_map.find(receiver_tensor) == receivers_map.end()) {
+      MS_LOG(DEBUG) << "not a useful receiver.";
       continue;
     }
     auto receiver_set = receivers_map.at(receiver_tensor);
@@ -275,7 +272,14 @@ int LiteOpActor::CreateCommonArrow(const std::unordered_map<void *, std::set<std
       output_data_arrows_.push_back(arrow);
     }
   }
+  return RET_OK;
+}
 
+int LiteOpActor::CreateEmptyArrow(const size_t &output_index) {
+  AID non;
+  auto arrow = std::make_shared<DataArrow>(output_index, non, output_index);
+  MS_CHECK_TRUE_MSG(arrow != nullptr, RET_ERROR, "create arrow failed.");
+  output_data_arrows_.push_back(arrow);
   return RET_OK;
 }
 
@@ -289,7 +293,12 @@ int LiteOpActor::CompileArrowThroughOutputTensors(
   for (size_t i = 0; i < output_tensors_size; ++i) {
     auto receiver_tensors = ctx_->GetLinkInfo(output_tensors[i]);
     if (receiver_tensors.empty()) {
-      MS_LOG(DEBUG) << "may be graph output.";
+      MS_LOG(DEBUG) << "create when running.";
+      auto ret = CreateEmptyArrow(i);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "CreateEmptyArrow failed, output tensor name: " << output_tensors[i]->tensor_name();
+        return ret;
+      }
       continue;
     }
     auto ret = CreateCommonArrow(receivers_map, subgraph_inputs_set, receiver_tensors, i, &receiver_index_set);
@@ -300,169 +309,6 @@ int LiteOpActor::CompileArrowThroughOutputTensors(
   }
   return RET_OK;
 }
-
-void LiteOpActor::MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor) {
-  MS_ASSERT(src_tensor != dst_tensor);
-  dst_tensor->FreeData();
-  dst_tensor->ResetRefCount();
-  dst_tensor->set_allocator(src_tensor->allocator());
-
-  src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
-
-  if (src_tensor->data() != nullptr) {
-    dst_tensor->set_data(src_tensor->MutableData()); /* using MutableData to sync GPU data */
-  }
-
-  dst_tensor->set_own_data(src_tensor->own_data());
-  src_tensor->DecRefCount();
-}
-
-void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
-  if (src_tensor == dst_tensor) {
-    MS_LOG(INFO) << "no need to move.";
-    return;
-  }
-  MS_ASSERT(src_tensor->allocator() != nullptr);
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  if (src_tensor->data_type() == kObjectTypeTensorType) {
-    MoveTensorListInputData(reinterpret_cast<TensorList *>(dst_tensor), reinterpret_cast<TensorList *>(src_tensor));
-  } else {
-    MoveTensorInputData(dst_tensor, src_tensor);
-  }
-#else
-  MoveTensorInputData(dst_tensor, src_tensor);
-#endif
-  return;
-}
-
-void LiteOpActor::SetInputData(Tensor *dst_tensor, Tensor *src_tensor) {
-  dst_tensor->set_data(src_tensor->data());
-  dst_tensor->set_own_data(false);
-}
-
-int LiteOpActor::CastInputData(Tensor *dst, Tensor *src) {
-  int ret = RET_OK;
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  if (src->data_type() != kObjectTypeTensorType) {
-    ret = CastTensorInputData(dst, src);
-  } else {
-    ret = CastTensorListInputData(reinterpret_cast<TensorList *>(dst), reinterpret_cast<TensorList *>(src));
-  }
-#else
-  ret = CastTensorInputData(dst, src);
-#endif
-  src->DecRefCount();
-  return ret;
-}
-
-bool LiteOpActor::NeedCastData(Tensor *dst_tensor, Tensor *src_tensor) {
-  if (dst_tensor->data_type() != kObjectTypeTensorType && src_tensor->data_type() != kObjectTypeTensorType &&
-      dst_tensor->data_type() != src_tensor->data_type()) {
-    return true;
-  }
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  if (dst_tensor->data_type() == kObjectTypeTensorType && src_tensor->data_type() == kObjectTypeTensorType &&
-      reinterpret_cast<TensorList *>(dst_tensor)->tensors_data_type() !=
-        reinterpret_cast<TensorList *>(src_tensor)->tensors_data_type()) {
-    return true;
-  }
-#endif
-  return false;
-}
-
-int LiteOpActor::CastTensorInputData(Tensor *dst, Tensor *src) {
-  dst->MallocData();
-  dst->ResetRefCount();
-#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
-  if (dst->shape() != src->shape()) {
-    MS_LOG(ERROR) << "dst tensor: " << dst->tensor_name() << " shape: " << dst->shape() << " vs "
-                  << "src tensor: " << src->tensor_name() << " shape: " << src->shape();
-    return RET_PARAM_INVALID;
-  }
-  auto dst_data = dst->MutableData(); /* using MutableData to sync GPU data */
-  auto src_data = src->MutableData();
-  auto src_nums_size = src->ElementsNum();
-  auto dst_data_type = static_cast<int>(dst->data_type());
-  auto src_data_type = static_cast<int>(src->data_type());
-  if (dst_data_type == kNumberTypeFloat32 && src_data_type == kNumberTypeFloat16) {
-    Float16ToFloat32_fp16_handler(src_data, dst_data, src_nums_size, support_fp16_);
-  } else if (dst_data_type == kNumberTypeFloat16 && src_data_type == kNumberTypeFloat32) {
-    Float32ToFloat16_fp16_handler(src_data, dst_data, src_nums_size, support_fp16_);
-  } else {
-    MS_LOG(ERROR) << "not support dst_data_type: " << dst_data_type << " src_data_type: " << src_data_type;
-    return RET_NOT_SUPPORT;
-  }
-  return RET_OK;
-#endif
-  return RET_ERROR;
-}
-
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-void LiteOpActor::MoveTensorListInputData(TensorList *dst_tensorlist, TensorList *src_tensorlist) {
-  MS_ASSERT(src_tensorlist != nullptr);
-  MS_ASSERT(dst_tensorlist != nullptr);
-  dst_tensorlist->FreeData();
-  dst_tensorlist->ResetRefCount();
-  dst_tensorlist->set_allocator(src_tensorlist->allocator());
-
-  auto src_tensorlist_tensors_size = src_tensorlist->tensors().size();
-  auto dst_tensorlist_tensors_size = dst_tensorlist->tensors().size();
-  if (src_tensorlist_tensors_size != dst_tensorlist_tensors_size) {
-    MS_LOG(ERROR) << "src tensorlist: " << src_tensorlist->tensor_name()
-                  << " tesnors size: " << src_tensorlist_tensors_size
-                  << " vs dst tensorlist: " << src_tensorlist->tensor_name()
-                  << " tensors size: " << dst_tensorlist_tensors_size;
-    return;
-  }
-
-  dst_tensorlist->set_own_data(src_tensorlist->own_data());
-  for (size_t i = 0; i < src_tensorlist_tensors_size; ++i) {
-    auto &src_tensor = src_tensorlist->tensors()[i];
-    auto &dst_tensor = dst_tensorlist->tensors()[i];
-
-    if (src_tensor->allocator() != nullptr) {
-      src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
-    }
-    dst_tensor->set_own_data(src_tensor->own_data());
-    if (src_tensor->data() != nullptr) {
-      dst_tensor->set_data(src_tensor->MutableData()); /* using MutableData to sync GPU data */
-    }
-    dst_tensor->set_shape(src_tensor->shape());
-  }
-
-  if (src_tensorlist->IsConst() || src_tensorlist->IsGraphInput()) {
-    dst_tensorlist->set_own_data(false);
-  } else {
-    src_tensorlist->DecRefCount();
-  }
-}
-
-int LiteOpActor::CastTensorListInputData(TensorList *dst_tensorlist, TensorList *src_tensorlist) {
-  MS_ASSERT(src_tensorlist != nullptr);
-  MS_ASSERT(dst_tensorlist != nullptr);
-  dst_tensorlist->set_shape(src_tensorlist->shape());
-  std::vector<std::vector<int>> tensors_shapes{};
-  tensors_shapes.resize(src_tensorlist->tensors().size());
-  for (size_t i = 0; i < tensors_shapes.size(); ++i) {
-    tensors_shapes[i] = src_tensorlist->tensors()[i]->shape();
-  }
-  if (src_tensorlist->tensors_data_type() == kNumberTypeFloat16) {
-    dst_tensorlist->MallocTensorListData(kNumberTypeFloat32, tensors_shapes);
-  }
-  if (src_tensorlist->tensors_data_type() == kNumberTypeFloat32) {
-    dst_tensorlist->MallocTensorListData(kNumberTypeFloat16, tensors_shapes);
-  }
-  dst_tensorlist->set_allocator(src_tensorlist->allocator());
-  dst_tensorlist->ResetRefCount();
-
-  for (size_t i = 0; i < src_tensorlist->tensors().size(); ++i) {
-    auto &src_tensor = src_tensorlist->tensors()[i];
-    auto &dst_tensor = dst_tensorlist->tensors()[i];
-    CastTensorInputData(dst_tensor, src_tensor);
-  }
-  return RET_OK;
-}
-#endif
 
 std::set<void *> LiteOpActor::PartialSubgraphInputTensors(kernel::LiteKernel *partial_node) {
   if (partial_node == nullptr) {
@@ -494,30 +340,18 @@ void LiteOpActor::SetInputShape() {
     if (input_tensor->shape() == inputs_data_[i]->shape()) {
       continue;
     }
-    MS_LOG(DEBUG) << "inputs_data_[" << i << "].shape: " << inputs_data_[i]->shape() << " vs kernel_->in_tensors()["
-                  << i << "].shape: " << kernel_->in_tensors()[i]->shape() << " are not equal.";
-    MS_LOG(DEBUG) << "this->kernel_->name(): " << this->kernel_->name();
 
     if (input_tensor->data_type() == kObjectTypeTensorType) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-      auto input_tensorlist = reinterpret_cast<TensorList *>(input_tensor);
-      auto input_data_tensorlist = reinterpret_cast<TensorList *>(inputs_data_[i]);
-      input_tensorlist->FreeTensorListData();
-      input_tensorlist->set_element_shape(input_data_tensorlist->element_shape());
-      input_tensorlist->set_shape(input_data_tensorlist->shape());
-      std::vector<std::vector<int>> tensor_shape{};
-      std::transform(input_data_tensorlist->tensors().begin(), input_data_tensorlist->tensors().end(),
-                     std::back_inserter(tensor_shape), [](const Tensor *tensor_item) { return tensor_item->shape(); });
-      input_tensorlist->MallocTensorListData(input_data_tensorlist->tensors_data_type(), tensor_shape);
+      SetTensorListShape(input_tensor, inputs_data_[i]);
 #endif
     } else {
-      input_tensor->set_shape(inputs_data_[i]->shape());
-      input_tensor->set_format(inputs_data_[i]->format());
+      SetTensorShape(input_tensor, inputs_data_[i]);
     }
   }
 }
 
-int LiteOpActor::InitInputData() {
+void LiteOpActor::InitInputData() {
   SetInputShape();
 
   for (size_t i = 0; i < inputs_data_.size(); ++i) {
@@ -527,21 +361,19 @@ int LiteOpActor::InitInputData() {
       src_tensor->DecRefCount();
       continue;
     }
-
     if (NeedCastData(dst_tensor, src_tensor)) {
-      CastInputData(dst_tensor, src_tensor);
+      CastTensorData(dst_tensor, src_tensor, support_fp16_);
       continue;
     }
-
     /* same data-type  */
     if (src_tensor->allocator() == nullptr || src_tensor->IsGraphInput()) {
       // delegate graph kernel output tensor
-      SetInputData(dst_tensor, src_tensor);
+      SetTensorData(dst_tensor, src_tensor);
     } else {
-      MoveInputData(dst_tensor, src_tensor);
+      MoveTensorData(dst_tensor, src_tensor);
     }
   }
-  return RET_OK;
+  return;
 }
 
 void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
@@ -585,45 +417,27 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
   for (auto &kernel : kernels) {
     /* make subgraph name (actor name) unique */
     kernel->set_name(kernel->name() + "_" + to_string(actor_count++));
+    std::shared_ptr<LiteOpActor> actor = nullptr;
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
     if ((kernel::LiteKernelUtil::IsSwitchTypeCall(kernel))) {
-      auto switch_actor = std::make_shared<LiteSwitchOpActor>(kernel, ctx);
-      if (switch_actor == nullptr) {
-        MS_LOG(ERROR) << "create LiteSwitchOpActor failed: " << kernel->name();
-        actors.clear();
-        return actors;
-      }
-      switch_actor->set_thread_pool(thread_pool);
-      actors.push_back(switch_actor);
+      actor = std::make_shared<LiteSwitchOpActor>(kernel, ctx);
     } else if (kernel->subgraph_type() == kernel::kEntranceSubGraph) {
-      auto entrance_actor = std::make_shared<LiteEntranceOpActor>(kernel, ctx);
-      if (entrance_actor == nullptr) {
-        MS_LOG(ERROR) << "create LiteEntranceOpActor failed: " << kernel->name();
-        actors.clear();
-        return actors;
-      }
-      actors.push_back(entrance_actor);
+      actor = std::make_shared<LiteEntranceOpActor>(kernel, ctx);
     } else if (kernel->subgraph_type() == kernel::kExitSubGraph) {
-      auto exit_actor = std::make_shared<LiteExitOpActor>(kernel, ctx);
-      if (exit_actor == nullptr) {
-        MS_LOG(ERROR) << "create LiteExitOpActor failed: " << kernel->name();
-        actors.clear();
-        return actors;
-      }
-      actors.push_back(exit_actor);
+      actor = std::make_shared<LiteExitOpActor>(kernel, ctx);
     } else {
 #endif
-      auto actor = std::make_shared<LiteOpActor>(kernel, ctx);
-      if (actor == nullptr) {
-        MS_LOG(ERROR) << "create LiteOpActor failed: " << kernel->name();
-        actors.clear();
-        return actors;
-      }
-      actor->set_thread_pool(thread_pool);
-      actors.push_back(actor);
+      actor = std::make_shared<LiteOpActor>(kernel, ctx);
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
     }
 #endif
+    if (actor == nullptr) {
+      MS_LOG(ERROR) << "create LiteOpActor failed: " << kernel->name();
+      actors.clear();
+      return actors;
+    }
+    actor->set_thread_pool(thread_pool);
+    actors.push_back(actor);
   }
 
   for (auto &actor : actors) {

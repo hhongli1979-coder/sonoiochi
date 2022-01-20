@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@
 #include "backend/kernel_compiler/kernel.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "utils/config_manager.h"
+#include "backend/session/session_basic.h"
 
 constexpr int kFailure = 1;
 
@@ -40,8 +41,13 @@ using KernelGraph = mindspore::session::KernelGraph;
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 
 namespace mindspore {
+/*
+ * Feature group: Online debugger.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: Returns a vector containing real output number.
+ */
 std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &output_size) {
-  // define a vector containing real output number
   std::vector<size_t> real_outputs;
   // P.BatchNorm is used for training and inference
   // can add the filter list for more operators here....
@@ -57,10 +63,16 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
   return real_outputs;
 }
 
-void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uint32_t exec_order_,
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: Get kernel inputs from launch_info and load the inputs from device to host.
+ */
+void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
                 uint32_t root_graph_id) {
   // get inputs
-  auto kernel_inputs = launch_info_->inputs_;
+  auto kernel_inputs = launch_info->inputs_;
   auto input_size = AnfAlgo::GetInputTensorNum(cnode);
   for (size_t j = 0; j < input_size; ++j) {
     auto input_kernel = cnode->input(j + 1);
@@ -76,8 +88,7 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uin
     auto gpu_addr = std::make_unique<device::gpu::GPUDeviceAddress>(addr->addr, addr->size, format, type);
     string input_tensor_name = input_kernel_name + ':' + "0";
     ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
-    auto ret =
-      gpu_addr->LoadMemToHost(input_tensor_name, exec_order_, format, int_shapes, type, 0, true, root_graph_id);
+    auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true, root_graph_id);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
@@ -86,10 +97,16 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uin
   }
 }
 
-void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uint32_t exec_order_,
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: Get kernel outputs from launch_info and load the inputs from device to host.
+ */
+void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
                  uint32_t root_graph_id) {
   // get outputs
-  auto kernel_outputs = launch_info_->outputs_;
+  auto kernel_outputs = launch_info->outputs_;
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
   auto node_name = AnfAlgo::GetCNodeName(cnode);
   std::string kernel_name = GetKernelNodeName(cnode);
@@ -107,7 +124,7 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, ui
     auto gpu_addr = std::make_unique<device::gpu::GPUDeviceAddress>(addr->addr, addr->size, format, type);
     string tensor_name = kernel_name + ':' + std::to_string(j);
     ShapeVector int_shapes = trans::GetRuntimePaddingShape(cnode, j);
-    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order_, format, int_shapes, type, j, false, root_graph_id);
+    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -116,6 +133,13 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, ui
   }
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Returns true if the node needs to be read for Dump or online debugger. This function is used by GPU
+ * and Ascend kernel-by-kernel mindRT.
+ */
 bool CheckReadData(const CNodePtr &cnode) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
@@ -123,12 +147,11 @@ bool CheckReadData(const CNodePtr &cnode) {
   }
   bool read_data = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  bool dump_enabled = debugger->DumpDataEnabledIteration();
+  bool dump_enabled = dump_json_parser.DumpEnabledForIter();
+  MS_LOG(DEBUG) << "dump_enabled: " << dump_enabled;
   std::string kernel_name = GetKernelNodeName(cnode);
   if (dump_enabled) {
-    auto dump_mode = dump_json_parser.dump_mode();
-    // dump the node if dump_mode is 0, which means all kernels, or if this kernel is in the kernels list
-    if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
+    if (dump_json_parser.NeedDump(kernel_name)) {
       read_data = true;
     }
   } else if (debugger->debugger_enabled()) {
@@ -137,7 +160,14 @@ bool CheckReadData(const CNodePtr &cnode) {
   return read_data;
 }
 
-void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_, uint32_t exec_order_) {
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: Load inputs and outputs of the given node if needed and dump them if dump is enabled, then it performs
+ * PostExecuteNode function on the given node.
+ */
+void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
     return;
@@ -148,10 +178,10 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto root_graph_id = kernel_graph->root_graph_id();
   if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
-    LoadInputs(cnode, launch_info_, exec_order_, root_graph_id);
+    LoadInputs(cnode, launch_info, exec_order, root_graph_id);
   }
   if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
-    LoadOutputs(cnode, launch_info_, exec_order_, root_graph_id);
+    LoadOutputs(cnode, launch_info, exec_order, root_graph_id);
   }
   // Dump kernel
   if (dump_enabled) {
@@ -168,6 +198,44 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info_
   debugger->PostExecuteNode(cnode, last_kernel);
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: Load outputs of the given node and dump them if dump is enabled for Ascend kernel-by-kernel dump.
+ */
+void ReadDataAndDumpAscend(const CNodePtr &cnode, uint32_t exec_order) {
+  auto debugger = Debugger::GetInstance();
+  if (!debugger) {
+    return;
+  }
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  bool dump_enabled = dump_json_parser.DumpEnabledForIter();
+  MS_LOG(DEBUG) << "dump_enabled: " << dump_enabled;
+  auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(cnode->func_graph());
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto root_graph_id = kernel_graph->root_graph_id();
+
+  debugger->LoadNodeOutputs(cnode, exec_order, root_graph_id);
+  // Dump kernel
+  if (dump_enabled) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    auto graph_id = kernel_graph->graph_id();
+    debugger->DumpSingleNode(cnode, graph_id);
+    // Clear Dumped data when online debugger is not enabled
+    if (!debugger->debugger_enabled()) {
+      debugger->ClearCurrentData();
+    }
+  }
+}
+
+/*
+ * Feature group: Dump, Online Debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Returns the error_info when sink_mode is true and we are in online debugger mode or dump mode for
+ * GPU, if everything is normal the error_info string will be empty.
+ */
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   std::string error_info = "";
   bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
@@ -184,16 +252,25 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   return error_info;
 }
 
-void LoadDataForDump(const KernelGraphPtr &graph_ptr) {
+/*
+ * Feature group: Online Debugger.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: Loads graph's outputs and parameters for Ascend super kernel mode.
+ */
+void LoadDataForDebugger(const KernelGraphPtr &graph_ptr) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     return;
   }
 #ifdef ENABLE_DEBUGGER
-  MS_LOG(INFO) << "Start load step";
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
+  if (!debugger->CheckDebuggerEnabled()) {
+    return;
+  }
+  MS_LOG(INFO) << "Start load step";
   debugger->SetGraphPtr(graph_ptr);
   // load output
   debugger->LoadGraphOutputs();
@@ -203,7 +280,51 @@ void LoadDataForDump(const KernelGraphPtr &graph_ptr) {
 #endif
 }
 
+void DumpSetup(const KernelGraphPtr &graph) {
+  MS_LOG(DEBUG) << "Start!";
+  MS_EXCEPTION_IF_NULL(graph);
+  E2eDump::DumpSetup(graph.get());
+  MS_LOG(DEBUG) << "Finish!";
+}
+
+void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
+  MS_LOG(DEBUG) << "Start!";
+  MS_EXCEPTION_IF_NULL(graph);
+  E2eDump::DumpRunIter(graph, rank_id);
+  E2eDump::DumpData(graph.get(), rank_id);
+  MS_LOG(DEBUG) << "Finish!";
+}
+
+uint32_t GetRankID() {
+  uint32_t rank_id = 0;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
+    // get actual rank id if it's distribution training case.
+    rank_id = GetRankId();
+  }
+  return rank_id;
+}
+
+void SuperKernelE2eDump(const KernelGraphPtr &graph) {
+#ifndef ENABLE_SECURITY
+  Dump(graph, GetRankID());
+  DumpSetup(graph);
+#endif
+}
+
 #ifdef ENABLE_D
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: It is a function to be registered to Adx server for a + m dump feature with the following steps:
+ * 1) Merge chunks into one memory segment after receiving all the data for one node.
+ * 2) Parse dump data object.
+ * 3) Convert data from device to host format.
+ * 4) Dump to disk based on configuration.
+ */
 int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
   MS_LOG(DEBUG) << "ADX DumpDataCallBack is called";
   string file_name = dump_chunk->fileName;

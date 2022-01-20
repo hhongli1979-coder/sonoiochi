@@ -3,11 +3,11 @@ mindspore.dataset.Schema
 
 .. py:class:: mindspore.dataset.Schema(schema_file=None)
 
-    代表一个解析和存储数据列属性的类。
+    用于解析和存储数据列属性的类。
 
     **参数：**
 
-    - **schema_file** (str): schema文件的路径（默认值为None）。
+    - **schema_file** (str): schema文件的路径，默认值：None。
 
     **返回：**
 
@@ -17,23 +17,13 @@ mindspore.dataset.Schema
 
     **RuntimeError**： 模式文件加载失败。
 
-    **样例：**
-
-    >>> from mindspore import dtype as mstype
-    >>>
-    >>> # 创建模式；指定列名、mindspore.dtype和列shape。
-    >>> schema = ds.Schema()
-    >>> schema.add_column(name='col1', de_type=mstype.int64, shape=[2])
-    
-    .. py:method::add_column(name, de_type, shape=None)
-
         向schema中添加新列。
 
         **参数：**
 
         - **name** (str): 列的新名称。
         - **de_type** (str): 列的数据类型。
-        - **shape** (list[int], optional): 列shape（默认值为None，[-1]表示rank 1的未知shape）。
+        - **shape** (list[int], 可选): 列shape，默认值：None，-1表示该维度的shape是未知的。
 
         **异常：**
 
@@ -69,16 +59,6 @@ mindspore.dataset.Schema
         - **RuntimeError:** 解析列失败。
         - **RuntimeError:** 列name字段缺失。
         - **RuntimeError:** 列type字段缺失。
-
-        **样例：**
-
-        >>> schema = Schema()
-        >>> columns1 = [{'name': 'image', 'type': 'int8', 'shape': [3, 3]},
-        >>>             {'name': 'label', 'type': 'int8', 'shape': [1]}]
-        >>> schema.parse_columns(columns1)
-        >>> columns2 = {'image': {'shape': [3, 3], 'type': 'int8'}, 'label': {'shape': [1], 'type': 'int8'}}
-        >>> schema.parse_columns(columns2)
-        
 
     .. py:method::to_json()
 

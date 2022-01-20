@@ -10,13 +10,14 @@
 
     - **ValueError** - `data_size` 不是正整数。
 
+
     .. py:method:: epoch_begin(run_context)
 
         在epoch开始时记录时间。
 
         **参数：**
 
-        - **run_context** (RunContext) - 包含模型的一些基本信息。
+        - **run_context** (RunContext) - 包含模型的相关信息。
 
     .. py:method:: epoch_end(run_context)
 
@@ -24,4 +25,4 @@
 
         **参数：**
 
-        - **run_context** (RunContext) - 包含模型的一些基本信息。
+        - **run_context** (RunContext) - 包含模型的相关信息。

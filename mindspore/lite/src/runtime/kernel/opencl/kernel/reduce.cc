@@ -101,7 +101,6 @@ int ReduceOpenCLKernel::SetShapeSizeIs0Axes() {
   CHECK_NULL_RETURN(axes_tensor->data());
 
   auto reduction_indices = reinterpret_cast<int *>(axes_tensor->data())[0];
-
   if (reduction_indices == -1) {
     reduce_axes_[kNHWC_H] = true;
     reduce_axes_[kNHWC_W] = true;
@@ -110,7 +109,7 @@ int ReduceOpenCLKernel::SetShapeSizeIs0Axes() {
     reduction_indices = reduction_indices + (C4NUM % input_shape_size);
     reduce_axes_[reduction_indices] = true;
   } else {
-    MS_LOG(ERROR) << "in Reduce: axes tensor's reduction_indices should be -1, 1, 2, 3";
+    MS_LOG(WARNING) << "in Reduce: axes tensor's reduction_indices should be -1, 1, 2, 3";
     return RET_ERROR;
   }
   return RET_OK;
@@ -121,7 +120,6 @@ int ReduceOpenCLKernel::SetShapeSizeIs1Axes() {
   // get num_axes
   auto *axes_tensor = in_tensors_.at(1);
   int num_axes = axes_tensor->shape().front();
-
   // check axes tensor
   if (CheckParamLikeTensor("Reduce", "axes", axes_tensor, kNumberTypeInt32, {num_axes}) != RET_OK) {
     return RET_ERROR;
@@ -131,8 +129,8 @@ int ReduceOpenCLKernel::SetShapeSizeIs1Axes() {
   for (int i = 0; i < std::min(num_axes, MAX_SHAPE_SIZE); ++i) {
     axes_[i] = reinterpret_cast<int *>(axes_tensor->data())[i];
   }
-  if (num_axes > 2 || num_axes < 1) {
-    MS_LOG(ERROR) << "Unsupported reduce num axes " << num_axes;
+  if (num_axes > C2NUM || num_axes < C1NUM) {
+    MS_LOG(WARNING) << "Unsupported reduce num axes " << num_axes;
     return RET_PARAM_INVALID;
   }
 
@@ -165,7 +163,7 @@ int ReduceOpenCLKernel::SetAxes() {
   } else if (axes_tensor->shape().size() == 1) {
     return SetShapeSizeIs1Axes();
   } else {
-    MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 0 or 1.";
+    MS_LOG(WARNING) << "in Reduce: axes tensor's ndim should be 0 or 1.";
     return RET_ERROR;
   }
 

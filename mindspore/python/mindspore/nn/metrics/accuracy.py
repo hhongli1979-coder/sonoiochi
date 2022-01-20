@@ -21,9 +21,8 @@ class Accuracy(EvaluationBase):
     r"""
     Calculates the accuracy for classification and multilabel data.
 
-    The accuracy class has two local variables, the correct number and the total number of samples, that are used to
-    compute the frequency with which `y_pred` matches `y`. This frequency is ultimately returned as the accuracy: an
-    idempotent operation that simply divides the correct number by the total number.
+    The accuracy class creates two local variables, the correct number and the total number that are used to
+    compute the frequency with which y_pred matches y. This frequency is the accuracy.
 
     .. math::
         \text{accuracy} =\frac{\text{true_positive} + \text{true_negative}}
@@ -33,6 +32,9 @@ class Accuracy(EvaluationBase):
         eval_type (str): The metric to calculate the accuracy over a dataset. Supports 'classification' and
           'multilabel'. 'classification' means the dataset label is single. 'multilabel' means the dataset has multiple
           labels. Default: 'classification'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -77,6 +79,8 @@ class Accuracy(EvaluationBase):
 
         Raises:
             ValueError: If the number of the inputs is not 2.
+            ValueError: class numbers of last input predicted data and current predicted data not match.
+
         """
         if len(inputs) != 2:
             raise ValueError("For 'Accuracy.update', it needs 2 inputs (predicted value, true value), "
@@ -112,7 +116,7 @@ class Accuracy(EvaluationBase):
         Computes the accuracy.
 
         Returns:
-            Float, the computed result.
+            np.float64, the computed result.
 
         Raises:
             RuntimeError: If the sample size is 0.

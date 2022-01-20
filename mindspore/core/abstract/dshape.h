@@ -26,6 +26,7 @@
 #include <memory>
 #include <algorithm>
 
+#include "utils/hashing.h"
 #include "utils/log_adapter.h"
 #include "base/base.h"
 #include "utils/shape_utils.h"
@@ -139,6 +140,17 @@ class MS_CORE_API Shape final : public BaseShape {
   ~Shape() override = default;
   MS_DECLARE_PARENT(Shape, BaseShape)
 
+  /// \brief Calculate the hash value for Shape.
+  ///
+  /// \return The hash value of Shape.
+  std::size_t hash() const override {
+    auto hash_code = static_cast<std::size_t>(tid());
+    for (auto dim : shape_) {
+      hash_code = hash_combine(hash_code, dim);
+    }
+    return hash_code;
+  }
+
   /// \brief Get the description string about the Shape object.
   ///
   /// \return The description string about the Shape object.
@@ -163,17 +175,17 @@ class MS_CORE_API Shape final : public BaseShape {
   /// \brief Get shape dimensions.
   ///
   /// \return Shape dimensions.
-  const ShapeVector &shape() { return shape_; }
+  const ShapeVector &shape() const { return shape_; }
 
   /// \brief Get minimum shape dimensions.
   ///
   /// \return Minimum shape dimensions.
-  const ShapeVector &min_shape() { return min_shape_; }
+  const ShapeVector &min_shape() const { return min_shape_; }
 
   /// \brief Get maximum shape dimensions.
   ///
   /// \return Maximum shape dimensions.
-  const ShapeVector &max_shape() { return max_shape_; }
+  const ShapeVector &max_shape() const { return max_shape_; }
 
   bool IsDynamic() const override {
     return std::any_of(shape_.begin(), shape_.end(), [](int64_t s) { return s < 0; });

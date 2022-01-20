@@ -1,11 +1,11 @@
 mindspore.ops.Elu
 =================
 
-.. py:class:: mindspore.ops.Elu(*args, **kwargs)
+.. py:class:: mindspore.ops.Elu(alpha=1.0)
 
-    指数线性单元激活函数（Exponential Linear Uint activation function）。
+    指数线性单元激活函数（Exponential Linear Unit activation function）。
 
-    对输入的每个元素计算Elu。该激活函数定义如下：
+    对输入的每个元素计算ELU。该激活函数定义如下：
 
     .. math::
 
@@ -19,11 +19,11 @@ mindspore.ops.Elu
 
     **参数：**
 
-    **alpha** (float)：Elu的alpha值，数据类型为浮点数。默认值：1.0。
+    **alpha** (float)：Elu的alpha值，数据类型为浮点数。目前只支持alpha等于1.0，默认值：1.0。
 
     **输入：**
 
-    **x** (Tensor) - 用于计算Elu的Tensor，数据类型为float16或float32。shape为 :math:`(N,*)` ，:math:`*` 表示任意的附加维度数。
+    **input_x** (Tensor) - 用于计算Elu的任意维度的Tensor，数据类型为float16或float32。
 
     **输出：**
 
@@ -34,17 +34,3 @@ mindspore.ops.Elu
     - **TypeError** - `alpha` 不是float。
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
     - **ValueError** - `alpha` 不等于1.0。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU`` ``CPU``
-
-    **样例：**
-
-    >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-    >>> elu = ops.Elu()
-    >>> output = elu(x)
-    >>> print(output)
-    [[-0.63212055  4.         -0.99966455]
-     [ 2.         -0.99326205  9.        ]]
-    

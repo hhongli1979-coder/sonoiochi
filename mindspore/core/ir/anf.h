@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,7 +97,6 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 // scope: return the scope namespace of this AnfNode. Set it using set_scope.
 // abstract: return the cached inferred abstract value. It contains type, shape
 // value. Set New cache using set_abstract.
-// intermediate_abstract: return the cached inferring abstract value.
 // Type/Shape: return the related info of this AnfNode. When this AnfNode is an
 // input of other CNodes, you can get the related info by this method.
 // debug_info: return the information retrieved from parser. Set it using set_debug_info.
@@ -113,7 +112,6 @@ class MS_CORE_API AnfNode : public Base {
   AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
       : func_graph_(FuncGraphWeakPtr(func_graph)),
         abstract_(nullptr),
-        intermediate_abstract_(nullptr),
         debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
         scope_(ScopeManager::GetInstance().GetCurrentScope()),
@@ -168,7 +166,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the pointer of KernelInfoDevice.
   ///
   /// \return The pointer of KernelInfoDevice.
-  const KernelInfoDevicePtr &kernel_info_ptr() { return kernel_info_; }
+  const KernelInfoDevicePtr &kernel_info_ptr() const { return kernel_info_; }
 
   /// \brief Set device kernel program information.
   ///
@@ -178,22 +176,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the inferred abstract value of this AnfNode.
   ///
   /// \return The inferred abstract value.
-  const AbstractBasePtr &abstract() const { return abstract_; }
+  const AbstractBasePtr &abstract() const;
 
   /// \brief Set the abstract value of this AnfNode.
   ///
   /// \param[in] abs New abstract value.
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
-
-  /// \brief Obtain the intermediate abstract value of this AnfNode.
-  ///
-  /// \return The intermediate abstract value.
-  AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
-
-  /// \brief Set the intermediate abstract value of this AnfNode.
-  ///
-  /// \param[in] abs New intermediate abstract value.
-  void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+  void set_abstract(const AbstractBasePtr &abs);
 
   /// \brief Obtain the debugging information of this AnfNode.
   ///
@@ -301,7 +289,7 @@ class MS_CORE_API AnfNode : public Base {
     user_data_.set<T>(T::key, value);
   }
 
-  /// \brief Set user data.
+  /// \brief Get user data.
   ///
   /// \param[in] key The key of user data.
   /// \return Pointer to user data.
@@ -340,7 +328,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Check if there is an interpret node.
   ///
   /// \return True if there is an interpret node, otherwise false.
-  bool interpret() { return interpret_; }
+  bool interpret() const { return interpret_; }
 
   /// \brief Whether to use interpretation
   ///
@@ -386,7 +374,6 @@ class MS_CORE_API AnfNode : public Base {
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
   FuncGraphWeakPtr func_graph_;
   AbstractBasePtr abstract_;
-  AbstractBasePtr intermediate_abstract_;
   NodeDebugInfoPtr debug_info_;
   std::string fullname_with_scope_;
 
@@ -558,7 +545,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Check if is_load_ is set.
   ///
   /// \return True if is_load_ is set, otherwise false.
-  bool get_load_flag() { return is_load_; }
+  bool get_load_flag() const { return is_load_; }
 
   /// \brief Get func_graph_as_var of this CNode.
   ///
@@ -805,7 +792,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Set the default parameter.
   ///
   /// \param[in] param The default parameter.
-  void set_default_param(ValuePtr param) {
+  void set_default_param(const ValuePtr &param) {
     default_param_ = param;
     has_default_ = true;
   }
@@ -876,7 +863,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Get groups attr in FracZ format.
   ///
   /// \return Groups attr in FracZ format.
-  int64_t fracz_group() { return format_attrs_.fracz_group; }
+  int64_t fracz_group() const { return format_attrs_.fracz_group; }
 
   /// \brief Set input_size attr in FracNZ_RNN or ND_RNN_Bias format.
   ///
@@ -886,7 +873,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Get input_size attr in FracNZ_RNN or ND_RNN_Bias format.
   ///
   /// \return input_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  int64_t input_size() { return format_attrs_.input_size; }
+  int64_t input_size() const { return format_attrs_.input_size; }
 
   /// \brief Set hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
   ///
@@ -896,7 +883,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Get hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
   ///
   /// \return hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  int64_t hidden_size() { return format_attrs_.hidden_size; }
+  int64_t hidden_size() const { return format_attrs_.hidden_size; }
 
  private:
   struct FormatAttr {
@@ -946,11 +933,7 @@ class MS_CORE_API Value : public Base {
   /// \brief Get the abstract value of Value.
   ///
   /// \return Abstract value of Value.
-  virtual abstract::AbstractBasePtr ToAbstract() {
-    MS_LOG(EXCEPTION) << "ToAbstract error";
-    abstract::AbstractBasePtr result;
-    return result;
-  }
+  virtual abstract::AbstractBasePtr ToAbstract() { MS_LOG(EXCEPTION) << "ToAbstract error"; }
 
   /// \brief Check whether the input is the current Value object.
   ///
@@ -994,7 +977,7 @@ class MS_CORE_API ValueNode final : public ANode {
   ~ValueNode() override = default;
   MS_DECLARE_PARENT(ValueNode, ANode);
 
-  void set_func_graph(const FuncGraphPtr &func_graph) override {
+  void set_func_graph(const FuncGraphPtr &) override {
     MS_EXCEPTION(ValueError) << "ValueNode should not set its func_graph.";
   }
 
@@ -1142,20 +1125,6 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
 
-struct MonadState {
-  AnfNodePtr u{nullptr};
-  AnfNodePtr io{nullptr};
-};
-
-// Get Memory/IO monad state from node.
-MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input = nullptr);
-
-// Check if two state is equivalent.
-bool IsStateEquivalent(const MonadState &state1, const MonadState &state2);
-
-// Check if monad state is strict equivalent for the connected two nodes.
-bool IsStateStrictEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
-
 // Check if monad state is equivalent for the connected two nodes, not strict but more faster.
 bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
 
@@ -1214,6 +1183,22 @@ struct GraphSegment {
   uint32_t graph_id_{0};
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
+
+constexpr auto kElementsUseFlagsKey = "elements_use_flags";
+inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
+}
+
+inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  node->set_user_data(kElementsUseFlagsKey, flags);
+}
+
+// Set the sequence nodes' elements use flags to 'new_flag' at specific 'index' position.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::size_t index, bool new_flag);
+// Set the sequence nodes' elements use flags all to 'new_flag'.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag);
+// Set the sequence nodes' elements use flags all to 'new_flag' recursively.
+void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_ANF_H_

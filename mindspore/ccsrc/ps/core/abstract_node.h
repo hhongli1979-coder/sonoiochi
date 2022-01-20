@@ -47,8 +47,8 @@ class AbstractNode : public Node {
         client_to_server_(nullptr),
         server_(nullptr),
         server_thread_(nullptr),
-        worker_num_(-1),
-        server_num_(-1),
+        worker_num_(0),
+        server_num_(0),
         is_connected_to_scheduler_(false),
         is_current_node_scale_in_(false),
         follower_scaler_(nullptr),
@@ -64,17 +64,11 @@ class AbstractNode : public Node {
                                               const std::shared_ptr<MessageMeta> &meta, const Protos &protos,
                                               const void *data, size_t size);
 
-#ifdef __APPLE__
-  using DataPtr = std::shared_ptr<unsigned char>;
-#else
-  using DataPtr = std::shared_ptr<unsigned char[]>;
-#endif
   using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
-  using RequestHandler =
-    std::function<void(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
-                       const DataPtr &data, size_t size)>;
+  using RequestHandler = std::function<void(const std::shared_ptr<TcpConnection> &conn,
+                                            const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size)>;
 
-  bool Broadcast(const NodeRole &node_role, const DataPtr &message, size_t size, int command,
+  bool Broadcast(const NodeRole &node_role, const std::string &message, int command,
                  const uint32_t &timeout = kCommTimeoutInSeconds);
 
   // When the business layer finish scale out, it should call this function
@@ -96,15 +90,13 @@ class AbstractNode : public Node {
   // Set the callback corresponding to the custom event.
   void RegisterCustomEventCallback(const uint32_t &event, const EventCallback &event_cb);
 
-  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len, int command,
-            const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<DataPtr> &data,
-            const std::vector<size_t> &lens, int command, const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len, int command,
-            VectorPtr *output, const uint32_t &timeout = kCommTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<DataPtr> &data,
-            const std::vector<size_t> &data_lens, int command, std::vector<VectorPtr> *output,
-            const uint32_t &timeout = kCommTimeoutInSeconds);
+  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const void *message, size_t len, int command,
+            VectorPtr *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
+
+  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const std::string &msg, int command,
+            VectorPtr *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
+  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<std::string> &msgs,
+            int command, std::vector<VectorPtr> *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
 
   uint64_t CollectiveSendAsync(const NodeRole &node_role, const uint32_t &rank_id, const void *data, size_t size);
   std::pair<uint32_t, uint64_t> CollectiveReceiveAsync(const NodeRole &node_role, const uint32_t &rank_id,
@@ -125,11 +117,11 @@ class AbstractNode : public Node {
   PersistentState persistent_state() const;
   void set_persistent_state(PersistentState persistent_state);
 
-  int32_t worker_num() const;
-  int32_t server_num() const;
+  uint32_t worker_num() const;
+  uint32_t server_num() const;
 
-  void set_worker_num(const int32_t &worker_num);
-  void set_server_num(const int32_t &server_num);
+  void set_worker_num(const uint32_t &worker_num);
+  void set_server_num(const uint32_t &server_num);
 
   std::string scheduler_ip() const;
   void set_scheduler_ip(const std::string &scheduler_ip);
@@ -150,7 +142,7 @@ class AbstractNode : public Node {
                                                        const std::shared_ptr<TaskExecutor> &task_executor);
 
  protected:
-  void Register(const std::shared_ptr<TcpClient> &client);
+  virtual void Register(const std::shared_ptr<TcpClient> &client);
   bool Heartbeat(const std::shared_ptr<TcpClient> &client);
   void FetchServers(const std::shared_ptr<TcpClient> &client);
 
@@ -264,8 +256,8 @@ class AbstractNode : public Node {
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> server_thread_;
 
-  int32_t worker_num_;
-  int32_t server_num_;
+  uint32_t worker_num_;
+  uint32_t server_num_;
   std::atomic<bool> is_connected_to_scheduler_;
   // Identify whether the current node is a scale in node.
   std::atomic<bool> is_current_node_scale_in_;

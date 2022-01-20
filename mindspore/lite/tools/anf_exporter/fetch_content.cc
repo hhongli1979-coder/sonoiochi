@@ -26,7 +26,7 @@
 #include "utils/ms_utils_secure.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "nnacl/op_base.h"
-#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/common/node_util.h"
 #include "src/ops/ops_utils.h"
 #include "src/ops/populate/populate_register.h"
 
@@ -525,7 +525,7 @@ int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::
       continue;
     }
     auto primitive = cnode->input(0);
-    OpParameter *parameter;
+    OpParameter *parameter = nullptr;
     auto ret = lite::FetchOpParameterFromNode(primitive, &parameter);
     if (ret != lite::RET_OK) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " FetchOpParameterFromNode failed. ";

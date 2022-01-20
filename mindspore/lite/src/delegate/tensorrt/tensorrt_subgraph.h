@@ -20,10 +20,12 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include <memory>
 #include "include/api/kernel.h"
 #include "src/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/tensorrt/tensorrt_serializer.h"
 #include "src/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 
@@ -77,10 +79,22 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   void SetCacheManager(const std::shared_ptr<cache::EmbeddingCacheManager> &cache_mgr) { cache_mgr_ = cache_mgr; }
 
+  void SetSerializePath(const std::string &path) { serialize_file_path_ = std::move(path); }
+
  private:
   int BuildEngine();
 
   int SetDeviceConfig(cudaStream_t stream);
+
+  bool IsInt8Mode();
+
+  void SetInt8LayerPresion();
+
+  int GetInt8DynamicRange();
+
+  int SetInt8DynamicRange();
+
+  int GetTensorName(TensorRTOp *cur_op);
 
   bool SupportFP16();
 
@@ -97,6 +111,10 @@ class TensorRTSubGraph : public kernel::Kernel {
   bool CanOpCache(TensorRTOp *cur_op);
 
   int HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
+
+  nvinfer1::Dims ParseInputDimsProfile(const mindspore::MSTensor &in_tensor);
+
+  bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
 
   std::vector<TensorRTOp *> all_ops_{};
   // subgraph input nodes.
@@ -119,6 +137,9 @@ class TensorRTSubGraph : public kernel::Kernel {
   std::vector<mindspore::MSTensor> cache_const_inputs_;
   std::map<std::string, CacheTensorInfo> network_cache_tensor_info_;
 
+  std::unordered_map<std::string, float> dynamic_range_map_;
+  std::unordered_map<std::string, std::string> tensor_name_map_;
+
   nvinfer1::INetworkDefinition *network_{nullptr};
   nvinfer1::IBuilderConfig *config_{nullptr};
   nvinfer1::ICudaEngine *engine_{nullptr};
@@ -133,6 +154,11 @@ class TensorRTSubGraph : public kernel::Kernel {
   std::map<std::string, std::vector<mindspore::MSTensor>> model_input_to_cache_tensors_;
 
   std::shared_ptr<cache::EmbeddingCacheManager> cache_mgr_{nullptr};
+
+  std::shared_ptr<TensorRTSerializer> serializer_{nullptr};
+
+  std::string serialize_file_path_;
+  cudaStream_t stream_{nullptr};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_

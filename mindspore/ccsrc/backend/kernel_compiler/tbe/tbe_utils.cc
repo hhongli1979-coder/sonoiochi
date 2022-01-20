@@ -113,13 +113,15 @@ std::string TbeUtils::GetOpDebugPath() {
 }
 
 std::string GetOpDebugLevel() {
-  const std::set<std::string> exp = {"0", "1", "2", "3", "4"};
-  std::string op_debug_level = "0";
+  static const std::set<int> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
+                                             OP_DEBUG_LEVEL_4};
+  std::string op_debug_level = std::to_string(OP_DEBUG_LEVEL_3);
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
-    if (exp.find(env_level) == exp.end()) {
+    if (!TbeUtils::IsOneOf(value_ranges, std::atoi(env_level.c_str()))) {
       MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
-                      << ", the value should be in {0, 1, 2, 3, 4}, now using the default value 0";
+                      << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
+                         "Get more detail info at https://www.mindspore.cn/docs/note/zh-CN/master/env_var_list.html";
     } else {
       op_debug_level = env_level;
     }
@@ -215,13 +217,8 @@ void TbeUtils::UpdateCache(const std::string &kernel_name) {
   return bin_map->UpdateCache(kernel_name);
 }
 
-KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg, const bool is_tune,
-                                    const std::string op_debug_level) {
+KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg) {
   // search cache.
-  if (is_tune || op_debug_level != "0") {
-    return nullptr;
-  }
-
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
     MS_LOG(INFO) << "kernel cache is invalid.";
@@ -340,6 +337,10 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
       return false;
     }
     dir = opendir(bin_dir.c_str());
+    if (dir == nullptr) {
+      MS_LOG(INFO) << "Open dir failed. Dir:" << bin_dir;
+      return false;
+    }
   }
   struct dirent *entry;
   constexpr size_t SUFFIX_LENS = 5;
@@ -379,15 +380,20 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
 void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
-  auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_json;
-  if (!json_creator->GenJson(node, &kernel_json)) {
-    MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
-    *get_flag = false;
-    return;
+  std::string json_name;
+  if (AnfAlgo::HasNodeAttr(kAttrJsonFileName, node->cast<CNodePtr>())) {
+    json_name = AnfAlgo::GetNodeAttr<std::string>(node, kAttrJsonFileName);
+  } else {
+    auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
+    MS_EXCEPTION_IF_NULL(json_creator);
+    nlohmann::json kernel_json;
+    if (!json_creator->GenJson(node, &kernel_json)) {
+      MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
+      *get_flag = false;
+      return;
+    }
+    json_name = json_creator->GetJsonName();
   }
-  auto json_name = json_creator->GetJsonName();
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
@@ -397,6 +403,9 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   }
   nlohmann::json read_new_json;
   std::ifstream file(path.c_str());
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "File is not open. File: " << path;
+  }
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &read_new_json)) {
     MS_LOG(EXCEPTION) << "Parse compile info error :" << ori_file;
@@ -423,6 +432,9 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   }
   nlohmann::json save_new_json;
   std::ifstream file(path.c_str());
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "File is not open. File: " << path;
+  }
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &save_new_json)) {
     MS_LOG(EXCEPTION) << "Parse compile info error.";

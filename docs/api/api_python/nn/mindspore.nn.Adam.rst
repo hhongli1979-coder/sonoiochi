@@ -3,7 +3,7 @@ mindspore.nn.Adam
 
 .. py:class:: mindspore.nn.Adam(*args, **kwargs)
 
-    通过Adaptive Moment Estimation (Adam)算法更新梯度。
+    Adaptive Moment Estimation (Adam)算法的实现。
 
     请参阅论文 `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_。
 
@@ -45,7 +45,7 @@ mindspore.nn.Adam
     - **use_nesterov** (bool) - 是否使用Nesterov Accelerated Gradient (NAG)算法更新梯度。如果为True，使用NAG更新梯度。如果为False，则在不使用NAG的情况下更新梯度。默认值：False。
     - **weight_decay** (float) - 权重衰减（L2 penalty）。必须大于等于0。默认值：0.0。
 
-    .. include:: mindspore.nn.optim_arg_loss_scale.rst
+      .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
     **输入：**
 
@@ -65,30 +65,6 @@ mindspore.nn.Adam
     - **ValueError** - `loss_scale` 或 `eps` 小于或等于0。
     - **ValueError** - `beta1` 、`beta2` 不在（0.0,1.0）范围内。
     - **ValueError** - `weight_decay` 小于0。
-
-    **支持平台：**
-
-    ``Ascend``  ``GPU``  ``CPU``
-
-    **样例：**
-
-    >>> net = Net()
-    >>> #1) 所有参数使用相同的学习率和权重衰减
-    >>> optim = nn.Adam(params=net.trainable_params())
-    >>>
-    >>> #2) 使用参数组并设置不同的值
-    >>> conv_params = list(filter(lambda x: 'conv' in x.name, net.trainable_params()))
-    >>> no_conv_params = list(filter(lambda x: 'conv' not in x.name, net.trainable_params()))
-    >>> group_params = [{'params': conv_params, 'weight_decay': 0.01, 'grad_centralization':True},
-    ...                 {'params': no_conv_params, 'lr': 0.01},
-    ...                 {'order_params': net.trainable_params()}]
-    >>> optim = nn.Adam(group_params, learning_rate=0.1, weight_decay=0.0)
-    >>> # conv_params参数组将使用优化器中的学习率0.1、该组的权重衰减0.01、该组的梯度中心化配置True。
-    >>> # no_conv_params参数组将使用该组的学习率0.01、优化器中的权重衰减0.0、梯度中心化使用默认值False。
-    >>> # 优化器按照"order_params"配置的参数顺序更新参数。
-    >>>
-    >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-    >>> model = Model(net, loss_fn=loss, optimizer=optim)
 
 
 .. include:: mindspore.nn.optim_target_unique_for_sparse.rst

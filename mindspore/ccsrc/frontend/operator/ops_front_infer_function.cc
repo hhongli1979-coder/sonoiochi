@@ -51,6 +51,8 @@ AbstractBasePtr InferImplTupleOrListEqual(const std::string &op_name, const Abst
   CheckArgsSize(op_name, args_spec_list, 2);
   auto input_x = CheckArg<T>(op_name, args_spec_list, 0);
   auto input_y = CheckArg<T>(op_name, args_spec_list, 1);
+  SetSequenceElementsUseFlags(input_x, true);
+  SetSequenceElementsUseFlags(input_y, true);
 
   ValuePtr x_value = input_x->BuildValue();
   ValuePtr y_value = input_y->BuildValue();
@@ -240,7 +242,7 @@ AbstractBasePtr DoInferReduceShape(const AbstractTuplePtr &x_shape, const ValueP
   }
 
   for (auto &elem : axis_data) {
-    int64_t e_value = CheckAxis(primitive->name(), "axis", elem, -SizeToLong(x_rank), SizeToLong(x_rank));
+    int64_t e_value = CheckAxis(primitive->name(), "axis", elem, -SizeToLong(x_rank), SizeToLong(x_rank), "input_x");
     (void)axis_set.insert(e_value);
   }
   MS_EXCEPTION_IF_NULL(x_shp_value->cast<ValueTuplePtr>());
@@ -296,7 +298,8 @@ AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const 
 
     return std::make_shared<AbstractTuple>(elem_list);
   }
-
+  SetSequenceElementsUseFlags(arg_x, true);
+  SetSequenceElementsUseFlags(arg_y, true);
   return BroadcastGradientArgsDiff(x_shape, y_shape);
 }
 
@@ -351,6 +354,7 @@ AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const Primi
   MS_EXCEPTION_IF_NULL(result2);
   MS_EXCEPTION_IF_NULL(result1->abstract());
   MS_EXCEPTION_IF_NULL(result2->abstract());
+  SetSequenceElementsUseFlags(lst, true);
   return result1->abstract()->Join(result2->abstract());
 }
 
@@ -366,6 +370,7 @@ AbstractBasePtr InferImplTupleReversed(const AnalysisEnginePtr &, const Primitiv
   AbstractBasePtrList elem_list;
   (void)std::transform(tuple_elements.rbegin(), tuple_elements.rend(), std::back_inserter(elem_list),
                        [](const AbstractBasePtr &elem) { return elem->Clone(); });
+  SetSequenceElementsUseFlags(input, true);
   return std::make_shared<AbstractTuple>(elem_list);
 }
 
@@ -407,7 +412,7 @@ AbstractBasePtr InferImplReduceShape(const AnalysisEnginePtr &, const PrimitiveP
   }
   auto axis_value_ptr = axis_value->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(axis_value_ptr);
-
+  SetSequenceElementsUseFlags(shape_x, true);
   return DoInferReduceShape(shape_x, x_shp_value, axis_value_ptr, primitive);
 }
 
@@ -472,7 +477,8 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
     auto result_v = MakeValue(result);
     values.push_back(std::make_shared<AbstractScalar>(result_v, result_v->type()));
   }
-
+  SetSequenceElementsUseFlags(shape_x, true);
+  SetSequenceElementsUseFlags(div_shp, true);
   return std::make_shared<AbstractTuple>(values);
 }
 
@@ -631,7 +637,8 @@ AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr
     if (slide.step <= 0) {
       MS_LOG(EXCEPTION) << "For 'range', while the argument 'start' " << slide.start
                         << " is less than or equal to the argument 'stop' " << slide.stop << ", "
-                        << "the argument 'step' must be more than 0, but the argument 'step' is " << slide.step << ".";
+                        << "the argument 'step' must be greater than 0, but the argument 'step' is " << slide.step
+                        << ".";
     }
 
     for (int64_t i = slide.start; i < slide.stop; i += slide.step) {
@@ -643,7 +650,7 @@ AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr
     }
   } else {
     if (slide.step >= 0) {
-      MS_LOG(EXCEPTION) << "For 'range', while the argument 'start' " << slide.start << " is more than the argument "
+      MS_LOG(EXCEPTION) << "For 'range', while the argument 'start' " << slide.start << " is greater than the argument "
                         << "'stop' " << slide.stop << ", the argument 'step' must be less than 0, "
                         << "but the argument 'step' is " << slide.step << ".";
     }
@@ -773,7 +780,7 @@ AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePt
                                     const AbstractBasePtrList &args_spec_list) {
   // Inputs: at lease two objects of a subclass of AbstractBase.
   if (args_spec_list.size() < 2) {
-    MS_LOG(EXCEPTION) << "The size of arguments of MakeRecord operator must more than 1, but the input size is "
+    MS_LOG(EXCEPTION) << "The size of arguments of MakeRecord operator must greater than 1, but the input size is "
                       << args_spec_list.size() << ".";
   }
 
@@ -829,7 +836,7 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(J, prim::kPrimJ, InferImplJ, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Shard, prim::kPrimShard, InferImplShard, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(BroadcastGradientArgs, prim::kPrimBroadcastGradientArgs,
                                    InferImplBroadcastGradientArgs, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeSiice, prim::kPrimMakeSlice, InferImplMakeSlice, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeSlice, prim::kPrimMakeSlice, InferImplMakeSlice, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(SliceGetItem, prim::kPrimSliceGetItem, InferImplSliceGetItem, nullptr);
 }  // namespace abstract
 }  // namespace mindspore

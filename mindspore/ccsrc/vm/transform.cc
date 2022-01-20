@@ -25,7 +25,7 @@
 #include <vector>
 
 #include "abstract/abstract_value.h"
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
 #include "transform/graph_ir/convert.h"
 #endif
 #include "ir/graph_utils.h"
@@ -330,9 +330,9 @@ void CompileGraph::AddSwitch(const CNodePtr &node) {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitch->name() << " is less than 4";
   }
   VectorRef args;
-  args.emplace_back(Ref(inputs[kCallKernelGraphIndex]));
-  args.emplace_back(Ref(inputs[kSwitchTrueKernelGraphIndex]));
-  args.emplace_back(Ref(inputs[kSwitchFalseKernelGraphIndex]));
+  args.emplace_back(Ref(inputs[kPartialGraphIndex]));
+  args.emplace_back(Ref(inputs[kSwitchTrueBranchIndex]));
+  args.emplace_back(Ref(inputs[kSwitchFalseBranchIndex]));
   AddInst(Instruction::kSwitch, args);
 }
 
@@ -588,6 +588,7 @@ BackendPtr CreateBackend() {
         auto single_op = common::GetEnv(kGraphOpRun);
         if (single_op == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
         }
       }
     }
@@ -613,7 +614,8 @@ void SetMindRTEnable() {
   std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (common::GetEnv("DISABLE_ASCEND_MINDRT") == "1" && target == kAscendDevice) {
     return;
-  } else if (common::GetEnv(kGraphOpRun) == "1" && target == kAscendDevice) {
+  } else if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) &&
+             common::GetEnv(kGraphOpRun) == "1" && target == kAscendDevice) {
     // exception scenario: still run original process after enable ascend mindrt
     return;
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,13 @@
 
 namespace mindspore {
 namespace runtime {
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Load and read data for the given node if needed. Dump the node if dump is enabled and free the loaded
+ * memory after the dump (for GPU and ascend kernel-by-kernel).
+ */
 void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_,
                        const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                        const AID *from_aid) {
@@ -45,8 +52,8 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
     return;
   }
-
   const auto &cnode = node->cast<CNodePtr>();
+  MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";
   if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kCPU) {
 #ifndef ENABLE_SECURITY
     if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
@@ -69,29 +76,63 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     }
     exec_order_ += 1;
 #endif
+  } else if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kAscend) {
+#ifdef ENABLE_DEBUGGER
+    auto debugger = Debugger::GetInstance();
+    if (debugger != nullptr) {
+      debugger->SetAscendKernelByKernelFlag(true);
+      if (debugger->CheckDebuggerEnabled()) {
+        std::string error_info = "Debugger is not supported with kernel-by-kernel ascend.";
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+      }
+      bool read_data = CheckReadData(cnode);
+      if (read_data) {
+        ReadDataAndDumpAscend(cnode, exec_order_);
+      }
+    }
+    exec_order_ += 1;
+#endif
   }
 
   // Call back to the from actor to process after debug finished.
   ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: Load data for online debugger and dump graph for e2e dump mode (Ascend super kernel mode).
+ */
 void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(from_aid);
+  MS_LOG(DEBUG) << "Super kernel debug for graph: " << graph->graph_id() << ".";
 #ifdef ENABLE_DEBUGGER
-  LoadDataForDump(graph);
+  LoadDataForDebugger(graph);
+  // This function updates graph history file and cur_dump_iter if dump is enabled.
+  // When e2e dump is enabled, this function dumps the graph.
+  SuperKernelE2eDump(graph);
+
 #endif
   // Call back to the from actor to process after debug finished.
   ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Checks dataset_sink_mode and generates the related error if any exist and calls PreExecuteGraphDebugger.
+ */
 void DebugActor::DebugOnStepBegin(std::vector<KernelGraphPtr> graphs, std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(from_aid);
+  MS_LOG(DEBUG) << "Debug on step begin.";
 #ifdef ENABLE_DEBUGGER
   if (!graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
@@ -122,10 +163,17 @@ void DebugActor::DebugOnStepBegin(std::vector<KernelGraphPtr> graphs, std::vecto
   ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: MindRT.
+ * Description: Dump parameters and constants and update dump iter for CPU. Call PostExecuteGraph Debugger for GPU and
+ * Ascend and update step number of online debugger GPU.
+ */
 void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(from_aid);
-
+  MS_LOG(DEBUG) << "Debug on step end.";
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
     CPUE2eDump::DumpParametersData();

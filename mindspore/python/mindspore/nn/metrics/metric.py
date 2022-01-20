@@ -28,6 +28,7 @@ def rearrange_inputs(func):
     This decorator is currently applied on the `update` of :class:`mindspore.nn.Metric`.
 
     Examples:
+        >>> from mindspore.nn import rearrange_inputs
         >>> class RearrangeInputsExample:
         ...     def __init__(self):
         ...         self._indexes = None
@@ -165,6 +166,9 @@ class Metric(metaclass=ABCMeta):
 
         Outputs:
             :class:`Metric`, its original Class instance.
+
+        Raises:
+            ValueError: If the type of input 'indexes'  is not a list or its elements are not all int.
 
         Examples:
             >>> import numpy as np

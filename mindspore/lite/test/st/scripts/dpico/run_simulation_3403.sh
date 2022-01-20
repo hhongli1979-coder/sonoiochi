@@ -231,7 +231,7 @@ else
 fi
 
 dpico_atc_path=${hisi_sdk}/sd3403_sdk/dpico_atc_adapter
-x86_path=${release_path}/ubuntu_x86
+x86_path=${release_path}/centos_x86
 
 # Set version
 file_name=$(ls ${x86_path}/*-linux-x64.tar.gz)
@@ -247,11 +247,9 @@ om_generated_path=${basepath}/om_generated
 
 # Write converter result to temp file
 run_converter_log_file=${basepath}/run_converter_log.txt
-rm ${run_converter_log_file}
 echo ' ' > ${run_converter_log_file}
 
 run_converter_result_file=${basepath}/run_converter_result.txt
-rm ${run_converter_result_file}
 echo ' ' > ${run_converter_result_file}
 
 # Run converter

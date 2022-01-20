@@ -61,12 +61,11 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
     - Optimization results may differ from SciPy due to differences in the line
       search implementation.
 
-    It does not yet support differentiation or arguments in the form of
-    multi-dimensional Tensor, but support for both is planned.
-
     Note:
-        On CPU, the supported dtypes is float32.
-        On GPU, the supported dtypes is float32.
+        - `minimize` does not yet support differentiation or arguments in the form of
+          multi-dimensional Tensor, but support for both is planned.
+
+        - `minimize` is not supported on Windows platform yet.
 
     Args:
       func (Callable): the objective function to be minimized, :math:`fun(x, *args) -> float`,
@@ -78,7 +77,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
       args (Tuple): extra arguments passed to the objective function. Default: ().
       method (str): solver type. Currently only `"BFGS"` is supported.
       tol (float, optional): tolerance for termination. For detailed control, use solver-specific
-        options.
+        options. Default: None.
       options (Mapping[str, Any], optional): a dictionary of solver options. All methods accept the following
         generic options, Default: None.
 
@@ -86,7 +85,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
           method each iteration may use several function evaluations.
 
     Returns:
-        OptimizeResults
+        OptimizeResults, object holding optimization results.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -100,7 +99,7 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
         >>>     x, y = p
         >>>     return (x ** 2 + y - 11.) ** 2 + (x + y ** 2 - 7.) ** 2
         >>> res = minimize(func, x0, method='BFGS', options=dict(maxiter=None, gtol=1e-6))
-        >>> res.x
+        >>> print(res.x)
         [3. 2.]
     """
     if options is None:
@@ -127,6 +126,6 @@ def minimize(func, x0, args=(), *, method, tol=None, options=None):
                                hess_inv=results.H_k,
                                nfev=results.nfev,
                                njev=results.ngev,
-                               nit=results.k), results
+                               nit=results.k)
 
     raise ValueError("Method {} not recognized".format(method))

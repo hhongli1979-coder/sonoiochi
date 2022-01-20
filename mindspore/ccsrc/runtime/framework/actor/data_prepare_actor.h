@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,6 +44,7 @@ class DataPrepareActor : public DebugAwareActor {
       : DebugAwareActor(name, KernelTransformType::kDataPrepareActor, nullptr, memory_manager_aid, debug_aid),
         graph_compiler_info_(graph_compiler_info),
         strategy_(GraphExecutionStrategy::kPipeline),
+        real_strategy_(GraphExecutionStrategy::kPipeline),
         host_data_source_actor_(host_data_source_actor),
         host_tensor_queue_(host_tensor_queue) {}
   ~DataPrepareActor() override = default;
@@ -51,7 +52,8 @@ class DataPrepareActor : public DebugAwareActor {
   void Init() override;
 
   // The process entry of data prepare.
-  void PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, OpContext<DeviceTensor> *const context);
+  void PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, OpContext<DeviceTensor> *const context,
+                   GraphExecutionStrategy real_strategy);
 
   // The debug related operation interface.
   void SendDebugReq(OpContext<DeviceTensor> *const context) override;
@@ -88,22 +90,24 @@ class DataPrepareActor : public DebugAwareActor {
                                      const DeviceContext *device_context, OpContext<DeviceTensor> *const context);
 
   // The data prepare in the control flow scene.
-  void PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
-                                              const std::vector<TensorPtr> &tensors,
-                                              OpContext<DeviceTensor> *const context);
+  // If the parameters in the root graph are only used by the control node, these parameters will not be initialized
+  // by the kernel graph, and addresses need to be specially allocated for these parameters.
+  void PrepareDataForControlNode(const ControlNodeParserPtr &control_node_parser, const std::vector<TensorPtr> &tensors,
+                                 OpContext<DeviceTensor> *const context);
   void PrepareHostTensorQueueForControlNode(const std::vector<TensorPtr> &tensors,
                                             std::vector<TensorPtr> *const host_tensors,
                                             OpContext<DeviceTensor> *const context);
-  // In control flow, all weight nodes associated with the host weight parameter need to use the same device tensor.
-  void PrepareDataForControlWeightNode(const AnfNodePtr &node, const AnfNodePtr &front_node, const TensorPtr &tensor,
-                                       const DeviceContext *device_context,
-                                       const HostParameterToWeight &host_parameter_to_weights,
-                                       OpContext<DeviceTensor> *const context);
   void PrepareDataForControlValueNode(const KernelWithIndex &node_with_index, const DeviceContext *device_context,
                                       OpContext<DeviceTensor> *const context);
 
+  // Extract this function in order to reduce the cyclomatic complexity
+  void CopyDataFromHostToOtherDevice(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
+                                     const device::DeviceAddressPtr &host_tensor_address,
+                                     const DeviceContext *device_context, OpContext<DeviceTensor> *context) const;
+
   const GraphCompilerInfo *graph_compiler_info_;
   GraphExecutionStrategy strategy_;
+  GraphExecutionStrategy real_strategy_;
   HostQueueDSActorPtr host_data_source_actor_;
   HostTensorQueuePtr host_tensor_queue_;
 

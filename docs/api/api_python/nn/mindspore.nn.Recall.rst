@@ -3,9 +3,9 @@ mindspore.nn.Recall
 
 .. py:class:: mindspore.nn.Recall(eval_type='classification')
 
-    计算'classification'单标签数据分类和'multilabel'多标签数据分类的召回率。
+    计算数据分类的召回率，包括单标签场景和多标签场景。
 
-    recall类创建两个局部变量 :math:`\text{true_positive}` 和 :math:`\text{false_negative}` 用于计算召回率。计算方式为 :math:`\text{true_positive}` 除以 :math:`\text{true_positive}` 与 :math:`\text{false_negative}` 的和，是一个幂等操作，此值最终作为召回返回。
+    Recall类创建两个局部变量 :math:`\text{true_positive}` 和 :math:`\text{false_negative}` 用于计算召回率。计算方式为：
 
     .. math::
         \text{recall} = \frac{\text{true_positive}}{\text{true_positive} + \text{false_negative}}
@@ -16,20 +16,6 @@ mindspore.nn.Recall
     **参数：**
 
     - **eval_type** （str）- 支持'classification'和'multilabel'。默认值：'classification'。
-
-    **样例：**
-
-    >>> import numpy as np
-    >>> from mindspore import nn, Tensor
-    >>>
-    >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
-    >>> y = Tensor(np.array([1, 0, 1]))
-    >>> metric = nn.Recall('classification')
-    >>> metric.clear()
-    >>> metric.update(x, y)
-    >>> recall = metric.eval()
-    >>> print(recall)
-    [1. 0.5]
 
     .. py:method:: clear()
 

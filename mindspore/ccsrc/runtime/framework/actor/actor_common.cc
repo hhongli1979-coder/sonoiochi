@@ -25,23 +25,27 @@ bool ActorDispatcher::is_multi_thread_execution_ = true;
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
   MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
-  const size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
-  // Compute the actor thread num.
-  const size_t kActorThreadMaxNum = 5;
-  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
-  const size_t kActorThreadMinNum = 2;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  *actor_thread_num = cpu_core_num < kActorThreadMinNum ? kActorThreadMinNum : cpu_core_num;
-  *actor_thread_num = *actor_thread_num > kActorThreadMaxNum ? kActorThreadMaxNum : *actor_thread_num;
+  const size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
+  auto runtime_num_threads = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS));
+  size_t runtime_num_threads_min = std::min(runtime_num_threads, cpu_core_num);
+  const float kActorUsage = 0.2;
+  const size_t kActorThreadMinNum = 2;
+  size_t actor_thread_max_num =
+    std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
+  // Compute the actor thread num.
+  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
+  *actor_thread_num = runtime_num_threads_min < kActorThreadMinNum ? kActorThreadMinNum : runtime_num_threads_min;
+  *actor_thread_num = *actor_thread_num > actor_thread_max_num ? actor_thread_max_num : *actor_thread_num;
 
   // Compute the actor and kernel thread num.
-  const size_t kKernelThreadMaxNum = 23;
-  const size_t kActorAndKernelThreadMaxNum = kKernelThreadMaxNum + *actor_thread_num;
-  *actor_and_kernel_thread_num = cpu_core_num > *actor_thread_num ? cpu_core_num : (*actor_thread_num + 1);
-  *actor_and_kernel_thread_num = *actor_and_kernel_thread_num > kActorAndKernelThreadMaxNum
-                                   ? kActorAndKernelThreadMaxNum
-                                   : *actor_and_kernel_thread_num;
+  *actor_and_kernel_thread_num =
+    runtime_num_threads_min > *actor_thread_num ? runtime_num_threads_min : (*actor_thread_num + 1);
+  if (runtime_num_threads != *actor_and_kernel_thread_num) {
+    MS_LOG(WARNING) << "The runtime_num_threads is " << runtime_num_threads
+                    << ", but actually the num of threads in threadpool is " << *actor_and_kernel_thread_num;
+  }
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
@@ -180,18 +184,7 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
 AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(graph);
-
-  // Internal parameter ---> front node.
-  auto front_node_with_index = graph->GetFrontNodeByInternalParameter(backend_node);
-  if (front_node_with_index.first != nullptr) {
-    return front_node_with_index.first;
-  }
-
-  auto front_node = graph->GetFrontAnfByBackendAnf(backend_node);
-  // PyNative forward graph does not has front node, using backend node instead.
-  if (front_node == nullptr) {
-    front_node = backend_node;
-  }
+  auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(backend_node, *graph);
   return front_node;
 }
 
@@ -289,6 +282,58 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       break;
   }
   return actor_name;
+}
+
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+}
+
+std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  bool has_monad = false;
+  std::set<size_t> ref_input_indexes;
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto &input = cnode->inputs().at(i);
+    if (HasAbstractMonad(input)) {
+      has_monad = true;
+    }
+    if (HasAbstractRef(input)) {
+      (void)ref_input_indexes.insert(i - 1);
+    }
+  }
+
+  // Only the auto moand node will modify the input.
+  if (has_monad) {
+    return ref_input_indexes;
+  } else {
+    return {};
+  }
+}
+
+std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(graph);
+  std::set<size_t> ref_output_indexes;
+
+  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t i = 0; i < output_num; ++i) {
+    session::AnfWithOutIndex output_pair(cnode, i);
+    // Only the ref node will modify the ref input corresponding to the output.
+    if (!graph->IsInRefOutputMap(output_pair)) {
+      continue;
+    }
+    auto input_pair = graph->GetRefCorrespondOutput(output_pair);
+    MS_EXCEPTION_IF_NULL(input_pair.first);
+    if (HasAbstractRef(input_pair.first)) {
+      (void)ref_output_indexes.insert(i);
+    }
+  }
+  return ref_output_indexes;
 }
 }  // namespace runtime
 }  // namespace mindspore
