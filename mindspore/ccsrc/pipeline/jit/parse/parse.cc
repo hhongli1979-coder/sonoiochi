@@ -1337,6 +1337,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   FunctionBlockPtr body_block = nullptr;
   FunctionBlockPtr after_block = nullptr;
   MS_EXCEPTION_IF_NULL(block->func_graph());
+  block->func_graph()->set_flag(GRAPH_FLAG_IS_WHILE_ENTRANCE, true);
   {
     TraceGuard guard(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
     header_block = MakeFunctionBlock(*this);
@@ -2203,10 +2204,9 @@ void Parser::RemoveUnnecessaryPhis() {
   auto mng = Manage(func_graph_, false);
   // Replace the nodes
   // Remove from inside to outside
-  for (int64_t idx = SizeToLong(phis.size() - 1); idx >= 0; idx--) {
-    auto phi = phis[LongToSize(idx)];
-    auto new_node = FindPhis(removable_phis, phi);
-    mng->Replace(phi, new_node);
+  for (auto iter = phis.rbegin(); iter != phis.rend(); iter++) {
+    auto new_node = FindPhis(removable_phis, *iter);
+    mng->Replace(*iter, new_node);
   }
   // Remove the parameter
   for (FunctionBlockPtr &block : func_block_list_) {

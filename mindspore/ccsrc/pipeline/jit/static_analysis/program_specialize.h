@@ -121,7 +121,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   const NodeToNodeMap &cloned_nodes() const { return cloner_->cloned_nodes(); }
 
   inline AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node);
-  inline AnalysisContextPtr MakeContext(const AnalysisEnginePtr &engine, const BaseFuncGraphEvaluatorPtr &evaluator,
+  inline AnalysisContextPtr MakeContext(const CNodePtr &cnode, const AnalysisEnginePtr &engine,
+                                        const BaseFuncGraphEvaluatorPtr &evaluator,
                                         const AbstractBasePtrList &args_spec_list);
 
   inline void AddTodoItem(const AnfNodePtr &node) { todo_.push_back(node); }

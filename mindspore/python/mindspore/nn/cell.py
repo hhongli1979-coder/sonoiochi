@@ -384,25 +384,31 @@ class Cell(Cell_):
         """Check the args needed by the function construct"""
         if kwargs:
             raise ValueError(f"Expect no kwargs here. Did you pass wrong arguments? args: {inputs}, kwargs: {kwargs}")
-        positional_args = 0
-        default_args = 0
-        for value in inspect.signature(self.construct).parameters.values():
+        positional_without_def = 0
+        positional_all = 0
+        name_without_def = []
+        for name, value in inspect.signature(self.construct).parameters.items():
             if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
                 return
             if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
                 if value.default is inspect.Parameter.empty:
-                    positional_args += 1
-                else:
-                    default_args += 1
+                    positional_without_def += 1
+                    name_without_def.append(name)
+                positional_all += 1
 
-        if len(inputs) < positional_args:
-            raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument, "
-                            f"but got {len(inputs)}.")
+        if len(inputs) < positional_without_def:
+            raise TypeError(f"For {self.__class__.__name__}, "
+                            f"construct() missing {positional_without_def - len(inputs)} "
+                            f"positional arguments: {name_without_def[len(inputs) - 1:]}")
 
-        if len(inputs) > positional_args + default_args:
-            raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument and "
-                            f"{default_args} default argument, total {positional_args + default_args}, "
-                            f"but got {len(inputs)}.")
+        if len(inputs) > positional_all:
+            if positional_all == positional_without_def:
+                raise TypeError(f"For {self.__class__.__name__}, "
+                                f"construct() takes {positional_all} positional arguments "
+                                f"but {len(inputs)} were given.")
+            raise TypeError(f"For {self.__class__.__name__}, "
+                            f"construct() takes from {positional_without_def} to {positional_all} positional arguments "
+                            f"but {len(inputs)} were given.")
 
     def _get_prims_recursively(self):
         all_prims = list()
@@ -560,7 +566,7 @@ class Cell(Cell_):
             exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
                 logger.warning("The parameter definition is deprecated.\n"
-                               "Please set a unique name for the parameter in ParameterTuple '{}'.". format(value))
+                               "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
@@ -809,7 +815,7 @@ class Cell(Cell_):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
-            elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and\
+            elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and \
                     _check_all_tensor(i):
                 new_inputs.append(i)
 
@@ -1219,9 +1225,9 @@ class Cell(Cell_):
                                                 if reserve_class_name_in_scope else ""), cell
 
         for name, cell in self.name_cells().items():
-            for key, value in cell._children_scope_recursive(parent_prefix + "/" + name +
-                                                             (("-" + cell.__class__.__name__)
-                                                              if reserve_class_name_in_scope else "")):
+            for key, value in cell._children_scope_recursive(
+                    parent_prefix + "/" + name +
+                    (("-" + cell.__class__.__name__) if reserve_class_name_in_scope else "")):
                 yield key, value
 
     def get_scope(self):
@@ -1692,6 +1698,7 @@ class GraphCell(Cell):
            [6. 9. 6.]
            [4. 6. 4.]]]]
     """
+
     def __init__(self, graph, params_init=None):
         super(GraphCell, self).__init__(auto_prefix=True)
         if not isinstance(graph, FuncGraph):
