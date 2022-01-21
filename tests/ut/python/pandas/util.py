@@ -90,8 +90,7 @@ class TestUtil:
         print("in create df readcsv_nan", df)
         return df
 
-    def create_df_array(self, module, rows=100000000, columns=100):
-        ##Function is too slow!!!
+    def create_df_array(self, module):
         min_val = 0
         max_val = self.unique
         np.random.seed(100)
@@ -99,17 +98,17 @@ class TestUtil:
         df = module.DataFrame(data)
         return df
 
-    def create_df_bool(self, module, rows=5000000, columns=500):
+    def create_df_bool(self, module):
         np.random.seed(100)
-        bools = np.random.randint(2, size=(rows, columns))
-        bools[0] = np.zeros(500)
-        bools[-1] = np.ones(500)
+        bools = np.random.randint(2, size=(self.rows, self.columns))
+        bools[0] = np.zeros(self.columns)
+        bools[-1] = np.ones(self.columns)
         df = module.DataFrame(bools.T)
         return df
 
-    def create_df_gaussian(self, module, rows=100000000, columns=100, mean=0, var=1):
+    def create_df_gaussian(self, module, mean=0, var=1):
         np.random.seed(100)
-        guassian_sampling = mean + var * np.random.randn(rows, columns)
+        guassian_sampling = mean + var * np.random.randn(self.rows, self.columns)
         df = module.DataFrame(guassian_sampling)
         return df
 

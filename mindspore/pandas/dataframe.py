@@ -15,6 +15,7 @@
 import numpy as np
 import pandas
 from pandas.core.common import apply_if_callable
+from pandas.core.indexing import convert_to_index_sliceable
 from pandas._libs.lib import no_default, is_list_like
 import inspect
 
@@ -819,3 +820,18 @@ class DataFrame(PlanOpMixin):
                     )
 
         return self._qc.astype(self, dtype=dtype, copy=copy, errors=errors)
+
+    def _set_item(self, axis, key, value):
+        #update the dataframe inplace
+        self._qc.setitem(self, axis, key, value)
+
+    def __setitem__(self, key, value):
+        key = apply_if_callable(key, self)
+        indexer = convert_to_index_sliceable(self.to_pandas(), key)
+        if indexer is not None:
+            raise NotImplementedError("slice object as the indexer is not supported yet.")
+            # self.iloc[indexer] = value
+            # return
+        if isinstance(value, mpd.Series):
+            value = value.values
+        self._set_item(0, key, value)
