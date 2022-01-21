@@ -646,6 +646,7 @@ std::string AkgKernelBuilder::CollectBuildAttrs() {
   if (flags.online_tuning > 0) {
     attrs["online_tuning"] = flags.online_tuning;
   }
+
   if (!flags.repository_path.empty()) {
     attrs["repository_path"] = flags.repository_path;
   }
