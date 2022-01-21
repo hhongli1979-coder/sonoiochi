@@ -81,18 +81,11 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optim
   manager_ptr->AddFuncGraph(func_graph);
 
   FuncGraphPtr grad_fg = func_graph;
-  static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "1";
-  if (enable_closure) {
-    if (func_graph->func_graphs_used().size() != 0 && optimzer->is_first_order_j()) {
-      lift_fv_before_grad = true;
-      grad_fg = LiftFv(resources, func_graph);
-    } else {
-      lift_fv_before_grad = false;
-    }
+  if (func_graph->func_graphs_used().size() != 0 && optimzer->is_first_order_j()) {
+    lift_fv_before_grad = true;
+    grad_fg = LiftFv(resources, func_graph);
   } else {
-    if (func_graph->func_graphs_used().size() != 0) {
-      grad_fg = LiftFv(resources, func_graph);
-    }
+    lift_fv_before_grad = false;
   }
   auto multi_graph_sink = [&func_graph](const FuncGraphPtr &f) {
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
