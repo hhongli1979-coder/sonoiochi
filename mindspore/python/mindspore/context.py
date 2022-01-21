@@ -203,7 +203,7 @@ class _Context:
         self.set_param(ms_ctx_param.save_graphs_path, _make_directory(save_graphs_path))
 
     def set_device_target(self, target):
-        valid_targets = ["CPU", "GPU", "Ascend", "Davinci"]
+        valid_targets = ["CPU", "GPU", "Ascend"]
         if not target in valid_targets:
             raise ValueError(f"For 'context.set_context', the argument 'device_target' must be one of "
                              f"{valid_targets}, but got {target}.")
