@@ -37,12 +37,12 @@ ValuePtr DTypeInferValue(const PrimitivePtr &primitive, const std::vector<Abstra
   if (type->isa<TensorType>()) {
     const std::set<TypePtr> valid_types = {kTensorType};
     return CheckAndConvertUtils::CheckTensorTypeValid("input_x", type, valid_types, op_name);
-  } else if (input_args[0]->BuildType()->isa<CSRTensorType>()) {
-    const std::set<TypePtr> valid_types = {kCSRTensorType};
-    return CheckAndConvertUtils::CheckCSRTensorTypeValid("input_x", type, valid_types, op_name);
+  } else {
+    const std::set<TypePtr> valid_types = {kCSRTensorType, kCOOTensorType};
+    return CheckAndConvertUtils::CheckSparseTensorTypeValid("infer type", type, valid_types, op_name);
   }
   MS_EXCEPTION(TypeError) << "For Primitive[" << op_name << "], the input argument[infer type]"
-                          << "must be a Tensor or CSRTensor but got " << type->ToString() << ".";
+                          << "must be a Tensor, CSRTensor or COOTensor, but got " << type->ToString() << ".";
   return nullptr;
 }
 

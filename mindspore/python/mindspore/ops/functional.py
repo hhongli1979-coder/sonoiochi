@@ -150,6 +150,7 @@ scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
 
 csr_mul = _csr_ops.CSRMul()
+csr_div = _csr_ops.CSRDiv()
 csr_mv = _csr_ops.CSRMV()
 csr_reduce_sum = _csr_ops.CSRReduceSum()
 
@@ -666,6 +667,7 @@ tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
 tensor_operator_registry.register('csr_mul', csr_mul)
+tensor_operator_registry.register('csr_div', csr_div)
 tensor_operator_registry.register('narrow', narrow)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

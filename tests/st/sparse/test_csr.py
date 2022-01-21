@@ -123,7 +123,7 @@ def test_csr_tensor_in_while():
 
     class CSRTensorWithControlWhile(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(CSRTensorWithControlWhile, self).__init__()
             self.op1 = CSRTensorValuesDouble()
             self.op2 = CSRTensorValuesAdd2()
             self.shape = shape
@@ -193,7 +193,7 @@ def test_csr_tensor_in_while_cpu():
 
     class CSRTensorWithControlWhile(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(CSRTensorWithControlWhile, self).__init__()
             self.op1 = CSRTensorValuesDouble()
             self.op2 = CSRTensorValuesAdd2()
             self.shape = shape
@@ -246,7 +246,8 @@ def test_csr_ops():
         dense2 = csrmv(csr_tensor, dense_vector)
         sparse1 = csr_tensor * dense_tensor
         sparse2 = dense_tensor * csr_tensor
-        return dense1, dense2, sparse1, sparse2
+        sparse3 = csr_tensor / dense_tensor
+        return dense1, dense2, sparse1, sparse2, sparse3
 
     test_ops_graph = ms_function(test_ops_pynative)
 
@@ -259,10 +260,12 @@ def test_csr_ops():
     assert np.allclose(pynative_res[1].asnumpy(), expect2)
     assert np.allclose(pynative_res[2].values.asnumpy(), expect3)
     assert np.allclose(pynative_res[3].values.asnumpy(), expect3)
+    assert np.allclose(pynative_res[4].values.asnumpy(), expect3)
     assert np.allclose(graph_res[0].asnumpy(), expect1)
     assert np.allclose(graph_res[1].asnumpy(), expect2)
     assert np.allclose(graph_res[2].values.asnumpy(), expect3)
     assert np.allclose(graph_res[3].values.asnumpy(), expect3)
+    assert np.allclose(graph_res[4].values.asnumpy(), expect3)
 
 
 @pytest.mark.level0
@@ -279,7 +282,7 @@ def test_csrtensor_export_and_import_mindir():
     """
     class TestCSRTensor(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(TestCSRTensor, self).__init__()
             self.shape = shape
 
         def construct(self, indptr, indices, values):
@@ -317,7 +320,7 @@ def test_csrops_export_and_import_mindir():
     """
     class TestCSRNet(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(TestCSRNet, self).__init__()
             self.shape = shape
             self.csr_reducesum = _csr_ops.CSRReduceSum()
             self.csr_mv = _csr_ops.CSRMV()
@@ -421,10 +424,12 @@ def test_dtype_csr_tensor():
 
     def pynative_test():
         x = CSRTensor(indptr, indices, values, shape)
-        return F.dtype(x)
+        return F.dtype(x), x.dtype
     graph_test = ms_function(pynative_test)
 
-    out1 = pynative_test()
-    out2 = graph_test()
+    out1, out2 = pynative_test()
+    out3, out4 = graph_test()
     assert out1 in [mstype.float32]
     assert out2 in [mstype.float32]
+    assert out3 in [mstype.float32]
+    assert out4 in [mstype.float32]

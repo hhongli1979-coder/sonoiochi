@@ -552,16 +552,25 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name,
   return CheckTensorSubClass(type_name, type, check_list, prim_name);
 }
 
-TypePtr CheckAndConvertUtils::CheckCSRTensorTypeValid(const std::string &type_name, const TypePtr &type,
-                                                      const std::set<TypePtr> &check_list,
-                                                      const std::string &prim_name) {
+TypePtr CheckAndConvertUtils::CheckSparseTensorTypeValid(const std::string &type_name, const TypePtr &type,
+                                                         const std::set<TypePtr> &check_list,
+                                                         const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(type);
-  if (!type->isa<CSRTensorType>()) {
-    MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name << "], the input argument[" << type_name
-                            << "] must be a CSRTensor but got " << type->ToString() << ".";
+  std::ostringstream buffer;
+  buffer << "The primitive[" << prim_name << "]'s input arguments[" << type_name
+         << "] can be SparseTensorType. Valid types are: [";
+  for (const TypePtr &it : check_list) {
+    buffer << it->ToString() << ", ";
   }
-  auto csr_tensor_type = type->cast<CSRTensorTypePtr>();
-  auto element = csr_tensor_type->element();
+  buffer << "].";
+  if (!type->isa<SparseTensorType>()) {
+    MS_EXCEPTION(TypeError) << buffer.str();
+  }
+
+  TypePtr element = nullptr;
+  auto sparse_type = type->cast<SparseTensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(sparse_type);
+  element = sparse_type->element();
   MS_EXCEPTION_IF_NULL(element);
   return element;
 }

@@ -2460,6 +2460,10 @@ class COOTensor(COOTensor_):
     def shape(self):
         return self._shape
 
+    @property
+    def dtype(self):
+        return self._dtype
+
 
 class CSRTensor(CSRTensor_):
     """
@@ -2538,6 +2542,13 @@ class CSRTensor(CSRTensor_):
         res = tensor_operator_registry.get('csr_mul')(self, other)
         return CSRTensor(self.indptr, self.indices, res, self.shape)
 
+    def __div__(self, other):
+        res = tensor_operator_registry.get('csr_div')(self, other)
+        return CSRTensor(self.indptr, self.indices, res, self.shape)
+
+    def __truediv__(self, other):
+        return self.__div__(other)
+
     @property
     def indptr(self):
         return Tensor(self._indptr)
@@ -2553,6 +2564,10 @@ class CSRTensor(CSRTensor_):
     @property
     def shape(self):
         return self._shape
+
+    @property
+    def dtype(self):
+        return self._dtype
 
     def to_tuple(self):
         return self.indptr, self.indices, self.values, self.shape
