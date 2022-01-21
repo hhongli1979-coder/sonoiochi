@@ -1818,8 +1818,9 @@ void FindDelayExecPosition(const std::vector<CNodePtr> &nodes, size_t current_in
     }
   }
 }
+}  // namespace
 
-std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const std::string &node_name, bool only_seed) {
+std::vector<CNodePtr> AnfRuntimeAlgorithm::DelayExecNode(const std::vector<CNodePtr> &nodes, const std::string &node_name, bool only_seed) {
   std::map<size_t, std::vector<CNodePtr>> insert_nodes;
   std::set<size_t> invalid_position;
   for (size_t i = 0; i < nodes.size(); ++i) {
@@ -1856,13 +1857,11 @@ std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const st
   }
   return result;
 }
-}  // namespace
 
 void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
   std::vector<CNodePtr> result;
   std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
   result = DelayExecNode(result, kTransDataOpName, true);
-  result = DelayExecNode(result, kCastOpName, true);
   result = DelayExecNode(result, kAdamApplyOneWithDecayOpName, false);
   result = DelayExecNode(result, kAdamApplyOneOpName, false);
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
