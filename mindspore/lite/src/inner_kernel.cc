@@ -71,6 +71,10 @@ int InnerKernel::PreProcess() {
       return ret;
     }
     output->ResetRefCount();
+    if (this->out_tensors().size() == 1 && output->ref_count() == 0) {
+      MS_LOG(ERROR) << "[" << output->tensor_name() << "] in [" << name() << "] is invalid";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
