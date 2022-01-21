@@ -34,7 +34,9 @@ class MatmulDynamicInt8CPUKernel : public MatmulDynamicBaseInt8CPUKernel {
 
  private:
   void InitParameter() override;
-  int InitInputQuantParam();
+
+ private:
+  PackFunc a_pack_func_{nullptr};
 };
 }  // namespace mindspore::kernel
 

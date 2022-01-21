@@ -122,6 +122,17 @@ void MatmulDynamicBaseInt8CPUKernel::FreeTmpBuffer() {
   return;
 }
 
+int MatmulDynamicBaseInt8CPUKernel::InitInputQuantParam() {
+  auto in_quant_params = in_tensors_.at(kInputIndex)->quant_params();
+  if (in_quant_params.empty()) {
+    MS_LOG(ERROR) << "invalid in quant param";
+    return RET_ERROR;
+  }
+  quant_param_->input_zp_ = in_quant_params.front().zeroPoint;
+  quant_param_->input_scale_ = static_cast<float>(in_quant_params.front().scale);
+  return RET_OK;
+}
+
 int MatmulDynamicBaseInt8CPUKernel::TransferB() {
   auto weight_data = reinterpret_cast<int8_t *>(in_tensors_.at(kWeightIndex)->data());
   CHECK_NULL_RETURN(weight_data);

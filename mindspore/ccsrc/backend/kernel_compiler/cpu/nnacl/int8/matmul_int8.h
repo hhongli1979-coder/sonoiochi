@@ -35,6 +35,8 @@ void RowMajor2Col4x16MajorInt8(const int8_t *src, int8_t *dst, int row, int col)
 void RowMajor2Col4x16MajorPartInt8(const int8_t *src, int8_t *dst, int row, int col, int cur_oc);
 void PackInput2Col4x4AndInputSumPert(const int8_t *src_input, int8_t *packed_input, int32_t *input_sum, int row,
                                      int col, int row_stride, int32_t filter_zp);
+void PackInput2Col4x4(const int8_t *src_input, int8_t *packed_input, int row, int col, int row_stride);
+void PackInput4x4(const int8_t *src_input, int8_t *packed_input, size_t input_channel, size_t plane_size);
 void CalcInputSums(const int8_t *input, int row, int col, int weight_zp, int *dst, DataOrder order);
 void CalcWeightBiasSums(const int8_t *weight, int row, int col, int input_zp, const int *weight_zp_ptr, const int *bias,
                         int *dst, DataOrder order, bool filter_per_channel);
@@ -46,10 +48,10 @@ void MatmulInt8Opt(const int8_t *a, const int8_t *b, int8_t *dst, int row, int c
                    const int32_t *left_shift, const int32_t *right_shift, size_t stride, size_t filter_peroc,
                    const int32_t *filter_zp);
 
-void DynamicMatmulInt8AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
-                           int deep16, size_t stride, float input_scale, const float *filter_scale,
-                           bool filter_per_channel);
-
+void DynamicMatmul4x4AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col, int deep16,
+                          size_t stride, float input_scale, const float *filter_scale, bool filter_per_channel);
+void DynamicMatmul4x16AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col, int deep4,
+                           size_t stride, float input_scale, const float *filter_scale, bool filter_per_channel);
 /* 8x4 4x8 -> 8x8 */
 /* optimize conv */
 void RowMajor2Row8x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, int col);

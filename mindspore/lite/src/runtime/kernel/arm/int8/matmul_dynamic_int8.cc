@@ -23,6 +23,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+namespace {
 int MatmulDynamicInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   CHECK_NULL_RETURN(cdata);
   auto op = reinterpret_cast<MatmulDynamicInt8CPUKernel *>(cdata);
@@ -33,6 +34,7 @@ int MatmulDynamicInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_sc
   }
   return RET_OK;
 }
+}  // namespace
 
 int MatmulDynamicInt8CPUKernel::RunImpl(int task_id) {
   int stride = thread_stride_ * col_tile_;
@@ -50,20 +52,9 @@ int MatmulDynamicInt8CPUKernel::RunImpl(int task_id) {
   if (filter_per_channel_) {
     filter_scale += cur_stride;
   }
-  DynamicMatmulInt8AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
-                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
-                        quant_param_->input_scale_, filter_scale, filter_per_channel_);
-  return RET_OK;
-}
-
-int MatmulDynamicInt8CPUKernel::InitInputQuantParam() {
-  auto in_quant_params = in_tensors_.at(kInputIndex)->quant_params();
-  if (in_quant_params.empty()) {
-    MS_LOG(ERROR) << "invalid in quant param";
-    return RET_ERROR;
-  }
-  quant_param_->input_zp_ = in_quant_params.front().zeroPoint;
-  quant_param_->input_scale_ = static_cast<float>(in_quant_params.front().scale);
+  DynamicMatmul4x4AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
+                       batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
+                       quant_param_->input_scale_, filter_scale, filter_per_channel_);
   return RET_OK;
 }
 

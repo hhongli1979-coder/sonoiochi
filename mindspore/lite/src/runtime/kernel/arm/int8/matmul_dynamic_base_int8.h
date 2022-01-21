@@ -29,8 +29,6 @@
 
 namespace mindspore::kernel {
 class MatmulDynamicBaseInt8CPUKernel : public InnerKernel {
-  typedef void (*PackFunc)(const int8_t *src, int8_t *dst, int row, int col);
-
  public:
   MatmulDynamicBaseInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
@@ -49,8 +47,10 @@ class MatmulDynamicBaseInt8CPUKernel : public InnerKernel {
   int MallocQuantParam();
 
  protected:
+  typedef void (*PackFunc)(const int8_t *src, int8_t *dst, int row, int col);
   virtual void InitParameter() = 0;
   int TransferA();
+  int InitInputQuantParam();
   int InitFilterQuantParam();
   int TransferB();
   void FreeTmpBuffer();
@@ -73,7 +73,6 @@ class MatmulDynamicBaseInt8CPUKernel : public InnerKernel {
   int col_tile_ = C4NUM;
   int deep_tile_ = C16NUM;
   int channel_num_ = 0;
-  PackFunc a_pack_func_{nullptr};
   PackFunc b_pack_func_{nullptr};
 };
 }  // namespace mindspore::kernel

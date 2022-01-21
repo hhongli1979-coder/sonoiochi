@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/matmul_int8.h"
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_int8.h"
+#include "src/runtime/kernel/arm/int8/matmul_dynamic_sdot_int8.h"
 #include "nnacl/int8/matmul_int8.h"
 #include "nnacl/common_func.h"
 #include "include/errorcode.h"
@@ -84,8 +85,13 @@ kernel::InnerKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *
       MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported A is const.";
       return nullptr;
     }
-    kernel = new (std::nothrow)
-      MatmulDynamicInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    if (mindspore::lite::IsSupportSDot()) {
+      kernel = new (std::nothrow)
+        MatMulDynamicSdotInt8Kernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    } else {
+      kernel = new (std::nothrow)
+        MatmulDynamicInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    }
   } else {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported quant type:" << parameter->quant_type_;
     free(parameter);
