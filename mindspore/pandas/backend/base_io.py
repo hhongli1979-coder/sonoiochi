@@ -31,5 +31,9 @@ class BaseIO:
         return cls.io_module_.from_numpy(input_array)
 
     @classmethod
+    def from_pandas(cls, pandas_input):
+        return cls.io_module_.from_pandas(pandas_input)
+
+    @classmethod
     def create_backend_frame(cls, data, index, columns, container_type):
         return cls.io_module_.create_backend_frame(data, index, columns, container_type)

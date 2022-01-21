@@ -14,6 +14,8 @@
 # ============================================================================
 import numpy as np
 import pandas
+from pandas.core.common import is_bool_indexer
+from pandas.core.indexing import check_bool_indexer
 from pandas._libs.lib import no_default
 
 import mindspore.pandas as mpd
@@ -106,6 +108,11 @@ class QueryCompiler:
     @classmethod
     def from_numpy(cls, input_array):
         frame = BaseIO.from_numpy(input_array)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def from_pandas(cls, pandas_input):
+        frame = BaseIO.from_pandas(pandas_input)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -232,8 +239,37 @@ class QueryCompiler:
         return mpd.DataFrame(frame)
 
     @classmethod
-    def _getitem_column_array(cls, input_dataframe, columns=None):
+    def getitem_array(cls, input_dataframe, key):
+        index = input_dataframe.backend_frame.index
+        columns = input_dataframe.backend_frame.columns
+        if is_bool_indexer(key):
+            if isinstance(key, (pandas.Series, mpd.Series)) and not key.index.equals(index):
+                warning.warn(
+                "Boolean Series key will be reindexed to match DataFrame index.",
+                PendingDeprecationWarning,
+                stacklevel=3)
+            elif len(key) != len(index):
+                raise ValueError(f"Item wrong length {len(key)} instead of {len(index)}.")
+            key = check_bool_indexer(index, key)
+            key = pandas.RangeIndex(len(index))[key]
+            if len(key):
+                return cls.getitem_row_array(input_dataframe, key)
+            else:
+                return cls.from_pandas(pandas.DataFrame(columns=columns))
+        else:
+            if any(k not in columns for k in key):
+                msg = str([k for k in key if k not in columns]).replace(",", "")
+                raise KeyError(f"{msg} not in index")
+            return cls.getitem_column_array(input_dataframe, key)
+
+    @classmethod
+    def getitem_column_array(cls, input_dataframe, columns=None):
         frame = input_dataframe.backend_frame.get_columns(columns)
+        return mpd.DataFrame(frame)
+
+    @classmethod
+    def getitem_row_array(cls, input_dataframe, indexes=None):
+        frame = input_dataframe.backend_frame.get_rows(indexes)
         return mpd.DataFrame(frame)
 
     @classmethod
@@ -538,6 +574,13 @@ class QueryCompiler:
         frame = df.backend_frame.map(map_func)
         return mpd.DataFrame(frame)
 
+    @classmethod
+    def has_multiindex(cls, input_dataframe, axis=0):
+        if axis == 0:
+            return isinstance(input_dataframe.backend_frame.index, pandas.MultiIndex)
+        assert axis == 1
+        return isinstance(input_dataframe.backend_frame.columns, pandas.MultiIndex)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
@@ -559,4 +602,3 @@ def reset_index(cls, input_dataframe, level=None, drop=False, inplace=False, col
         return input_dataframe.set_index(None)
     else:
         return mpd.DataFrame(backend_frame=input_dataframe.set_index(None))
-

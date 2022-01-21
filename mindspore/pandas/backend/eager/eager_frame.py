@@ -79,19 +79,33 @@ class EagerFrame(BaseFrame):
         return df[key]
 
     def get_columns(self, columns):
-        partition_ids = []
         all_columns_list = self.columns_from_partitions().tolist()
         columns_ids = []
         try:
-            if hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-            elif isinstance(columns, list):
+            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
                 columns_ids = [all_columns_list.index(c) for c in columns]
                 original_columns_ids = columns_ids.copy()
                 columns_ids.sort()
+            elif hashable(columns):
+                columns_ids = [all_columns_list.index(columns)]
         except TypeError:
-            print('Not a supported column type')
+            print(f'type {type(columns)} is not a supported column type')
         output_eagerframe = self.mask(None, columns_ids)
+        return output_eagerframe
+
+    def get_rows(self, indices):
+        all_indices_list = self.index_from_partitions().tolist()
+        index_ids = []
+        try:
+            if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                indices_ids = [all_indices_list.index(i) for i in indices]
+                original_indices_ids = indices_ids.copy()
+                indices_ids.sort()
+            elif hashable(indices):
+                indices_ids = [all_indices_list.index(indices)]
+        except TypeError:
+            print(f'type {type(indices)} is not a supported index type')
+        output_eagerframe = self.mask(indices_ids, None)
         return output_eagerframe
 
     def map(self, map_func):
