@@ -214,14 +214,6 @@ def test_pack_output_axis1():
     compile_net1(net)
 
 
-def test_pack_output_no_full_split():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    strategy1 = ((2, 2), (2, 2))
-    strategy2 = ((4, 2), (4, 2))
-    net = Net1(_w1, _w2, 0, strategy1, strategy2)
-    compile_net1(net)
-
-
 def test_pack_no_strategy():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = None
