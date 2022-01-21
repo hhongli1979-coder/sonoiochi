@@ -96,7 +96,7 @@ std::unique_ptr<schema::CNodeT> DenseM::CreateCNode(std::vector<uint32_t> inputI
                                                         std::vector<uint32_t> outputIndex) {
 
   auto dense_param = reinterpret_cast<const MatMulParameter *>(OpParam());
-  auto denseNode = Node::CreateCNode(inputIndex,outputIndex);
+  auto denseNode = CNode(inputIndex,outputIndex);
   auto prim = new schema::MatMulT;
   prim->transpose_a = dense_param->a_transpose_;
   prim->transpose_b = dense_param->b_transpose_;

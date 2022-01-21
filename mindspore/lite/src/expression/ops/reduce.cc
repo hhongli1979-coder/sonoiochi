@@ -41,7 +41,7 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
 std::unique_ptr<mindspore::schema::CNodeT> ReduceM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                                 std::vector<uint32_t> outputIndex) {
   auto reduce_param = reinterpret_cast<const ReduceParameter *>(OpParam());
-  auto reduce_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto reduce_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::ReduceFusionT;
   prim->keep_dims = reduce_param->keep_dims_;
   prim->mode = static_cast<schema::ReduceMode>(reduce_param->mode_);

@@ -48,7 +48,7 @@ std::vector<EXPR *> NegM::Grad(EXPR *yt) {
 }
 
 std::unique_ptr<schema::CNodeT> NegM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto add_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::NegT;
   add_node->primitive->value.value = prim;
   return add_node;

@@ -20,13 +20,13 @@ namespace mindspore {
 namespace lite {
 
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
-  auto param = malloc(sizeof(OpParameter)); //TODO what is the parameter?
-    expr()->SetSize(2);
-    SetOpParam(param);
-    set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
-    EXPR e(this);
-    e.SetSize(0);
-    expr_.emplace_back(e);
+  auto param = malloc(sizeof(OpParameter));  // TODO what is the parameter?
+  expr()->SetSize(2);
+  SetOpParam(param);
+  set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
+  EXPR e(this);
+  e.SetSize(0);
+  expr_.emplace_back(e);
 }
 
 std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
@@ -34,12 +34,20 @@ std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
   return res;
 }
 
+std::unique_ptr<mindspore::schema::CNodeT> SoftmaxCrossEntropyM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                                             std::vector<uint32_t> outputIndex) {
+  auto node = CNode(inputIndex, outputIndex);
+  auto prim = new schema::SoftmaxCrossEntropyWithLogitsT;
+  node->primitive->value.value = prim;
+  return node;
+}
+
 namespace NN {
 Node *SoftmaxCrossEntropy() {
   auto s = new SoftmaxCrossEntropyM();
   return s;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

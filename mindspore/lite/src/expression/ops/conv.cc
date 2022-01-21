@@ -89,28 +89,10 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   return res;
 }
 
-ConvInputGradM::ConvInputGradM(ConvM &conv_node) : ConvM(){
-  CloneOpParam<ConvParameter>(conv_node.OpParam());
-  set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
-  set_name(conv_node.name() + "/conv2DBackpropInput");
-  expr()->SetSize(3);
-  auto x = conv_node.input(0);
-  CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
-}
-
-ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) :ConvM() {
-  CloneOpParam<ConvParameter>(conv_node.OpParam());
-  set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
-  set_name(conv_node.name() + "/conv2DBackpropFilter");
-  expr()->SetSize(4);
-  auto w = conv_node.input(1);
-  CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
-}
-
 std::unique_ptr<schema::CNodeT> ConvM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                    std::vector<uint32_t> outputIndex) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
-  auto convNode = Node::CreateCNode(inputIndex, outputIndex);
+  auto convNode = CNode(inputIndex, outputIndex);
   auto prim = new schema::Conv2DFusionT;
   prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
   prim->format = static_cast<schema::Format>(conv_param->out_format_);
@@ -125,6 +107,70 @@ std::unique_ptr<schema::CNodeT> ConvM::CreateCNode(std::vector<uint32_t> inputIn
   convNode->primitive->value.value = prim;
   return convNode;
 }
+
+
+
+ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node(){
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
+  set_name(conv_node.name() + "/conv2DBackpropInput");
+  expr()->SetSize(3);
+  auto x = conv_node.input(0);
+  CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
+}
+
+
+
+
+std::unique_ptr<schema::CNodeT> ConvInputGradM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                   std::vector<uint32_t> outputIndex) {
+  auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
+  auto convNode = CNode(inputIndex, outputIndex);
+  auto prim = new schema::Conv2DBackpropInputFusionT;
+  prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
+  prim->format = static_cast<schema::Format>(conv_param->out_format_);
+  prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
+  prim->kernel_size = {conv_param->kernel_h_, conv_param->kernel_w_};
+  prim->dilation = {conv_param->dilation_h_, conv_param->dilation_w_};
+  prim->out_channel = conv_param->output_channel_;
+  prim->in_channel = conv_param->input_channel_;
+  prim->group = conv_param->group_;
+  prim->pad_mode = static_cast<schema::PadMode>(conv_param->pad_mode_);
+  prim->pad_list = {conv_param->pad_u_, conv_param->pad_d_, conv_param->pad_l_, conv_param->pad_r_};
+  convNode->primitive->value.value = prim;
+  return convNode;
+}
+
+
+ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) :Node() {
+  CloneOpParam<ConvParameter>(conv_node.OpParam());
+  set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
+  set_name(conv_node.name() + "/conv2DBackpropFilter");
+  expr()->SetSize(4);
+  auto w = conv_node.input(1);
+  CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
+}
+
+std::unique_ptr<schema::CNodeT> ConvFilterGradM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                   std::vector<uint32_t> outputIndex) {
+  auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
+  auto convNode = CNode(inputIndex, outputIndex);
+  auto prim = new schema::Conv2DBackpropFilterFusionT;
+  prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
+  prim->format = static_cast<schema::Format>(conv_param->out_format_);
+  prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
+  prim->kernel_size = {conv_param->kernel_h_, conv_param->kernel_w_};
+  prim->dilation = {conv_param->dilation_h_, conv_param->dilation_w_};
+  prim->out_channel = conv_param->output_channel_;
+  prim->in_channel = conv_param->input_channel_;
+  prim->group = conv_param->group_;
+  prim->pad_mode = static_cast<schema::PadMode>(conv_param->pad_mode_);
+  prim->pad_list = {conv_param->pad_u_, conv_param->pad_d_, conv_param->pad_l_, conv_param->pad_r_};
+  convNode->primitive->value.value = prim;
+  return convNode;
+}
+
+
 
 static ImportReg reg(schema::PrimitiveType_Conv2DFusion, ReturnNode<ConvM>);
 

@@ -113,6 +113,8 @@ class Node {
  
  virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex);
+std::unique_ptr<mindspore::schema::CNodeT> CNode(std::vector<uint32_t> inputIndex,
+                                                              std::vector<uint32_t> outputIndex);
 std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims, int format,
                                                                  const std::vector<uint8_t> &data);

@@ -208,7 +208,7 @@ void Node::MakeEntry(ExportSession *session) {
   }
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex,
+std::unique_ptr<mindspore::schema::CNodeT> Node::CNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex) {
   auto cnode = std::make_unique<schema::CNodeT>();
   cnode->primitive = std::make_unique<schema::PrimitiveT>();
@@ -218,6 +218,15 @@ std::unique_ptr<mindspore::schema::CNodeT> Node::CreateCNode(std::vector<uint32_
   cnode->outputIndex = outputIndex;
   return cnode;
 }
+
+std::unique_ptr<mindspore::schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                              std::vector<uint32_t> outputIndex) {
+ MS_LOG(ERROR) << "Node " << schema::EnumNamePrimitiveType(primitive()) << " cannot be exported";
+  return nullptr;
+}
+
+
+
 
 std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims, int format,

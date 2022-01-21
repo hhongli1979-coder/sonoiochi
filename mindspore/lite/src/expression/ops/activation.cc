@@ -59,7 +59,7 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
 std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                              std::vector<uint32_t> outputIndex) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto cnode = Node::CreateCNode(inputIndex, outputIndex);
+  auto cnode = CNode(inputIndex, outputIndex);
   auto prim = new schema::ActivationT;
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
@@ -86,7 +86,7 @@ std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {
 std::unique_ptr<mindspore::schema::CNodeT> ActGradM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                              std::vector<uint32_t> outputIndex) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto cnode = Node::CreateCNode(inputIndex, outputIndex);
+  auto cnode = CNode(inputIndex, outputIndex);
   auto prim = new schema::ActivationGradT;
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;

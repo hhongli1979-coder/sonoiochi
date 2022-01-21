@@ -37,7 +37,7 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
 std::unique_ptr<mindspore::schema::CNodeT> TileM::CreateCNode(std::vector<uint32_t> inputIndex,
                                                              std::vector<uint32_t> outputIndex) {
   auto tile_param = reinterpret_cast<const TileParameter *>(OpParam());
-  auto tile_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto tile_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::TileFusionT;
   for (size_t i = 0; i < tile_param->dims_size_; i++) {
     prim->dims.push_back(tile_param->dims_[i]);

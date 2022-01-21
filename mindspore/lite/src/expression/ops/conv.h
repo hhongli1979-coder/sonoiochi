@@ -46,14 +46,18 @@ class ConvM : public Node {
   void CreateWeight();
 };
 
-class ConvInputGradM : public ConvM {
+class ConvInputGradM : public Node {
  public:
   explicit ConvInputGradM(ConvM &conv_node);
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                                   std::vector<uint32_t> outputIndex) override;
 };
 
-class ConvFilterGradM : public ConvM {
+class ConvFilterGradM : public Node {
  public:
   explicit ConvFilterGradM(ConvM &conv_node);
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
+                                              std::vector<uint32_t> outputIndex) override;
 };
 
 }  // namespace lite

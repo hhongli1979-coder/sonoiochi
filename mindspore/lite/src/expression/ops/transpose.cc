@@ -32,6 +32,13 @@ TransposeM::TransposeM(const std::vector<int> &vector) {
     set_name(UniqueName("Transpose"));
     CreateConstTensor(1, dims, kNumberTypeInt32, KHWC, "axis",vector.data());
 }
+std::unique_ptr<mindspore::schema::CNodeT> TransposeM::CreateCNode(std::vector<uint32_t> inputIndex,
+                                                         std::vector<uint32_t> outputIndex) {
+  auto node = CNode(inputIndex, outputIndex);
+  auto prim = new schema::TransposeT;
+  node->primitive->value.value = prim;
+  return node;
+}
 
 
 static ImportReg reg(schema::PrimitiveType_Transpose,ReturnNode<TransposeM>);

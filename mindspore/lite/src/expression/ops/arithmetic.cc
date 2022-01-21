@@ -69,7 +69,7 @@ std::vector<EXPR *> AddM::Grad(EXPR *yt) {
 }
 
 std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto add_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::AddFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   add_node->primitive->value.value = prim;
@@ -96,7 +96,7 @@ std::vector<EXPR *> DivM::Grad(EXPR *yt) {
 }
 
 std::unique_ptr<schema::CNodeT> DivM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto add_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::RealDivT;
   add_node->primitive->value.value = prim;
   return add_node;
@@ -120,7 +120,7 @@ std::vector<EXPR *> MulM::Grad(EXPR *yt) {
 }
 
 std::unique_ptr<schema::CNodeT> MulM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto mul_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto mul_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::MulFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   mul_node->primitive->value.value = prim;
@@ -142,7 +142,7 @@ std::vector<EXPR *> SubM::Grad(EXPR *yt) {
 }
 
 std::unique_ptr<schema::CNodeT> SubM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto sub_node = Node::CreateCNode(inputIndex, outputIndex);
+  auto sub_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::SubFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   sub_node->primitive->value.value = prim;
