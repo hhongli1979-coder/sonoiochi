@@ -327,3 +327,6 @@ class EagerFrame(BaseFrame):
                                          axis=1)
 
         return EagerFrame(view_parts)
+    
+    def transpose(self):
+        self.partitions = self.partitions.T

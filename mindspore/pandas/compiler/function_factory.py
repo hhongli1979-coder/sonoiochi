@@ -107,3 +107,7 @@ class FunctionFactory:
     @classmethod
     def applymap(cls, **kwargs):
         return cls.ff_.ApplyMap(**kwargs)
+
+    @classmethod
+    def transpose(cls, **kwargs):
+        return cls.ff_.Transpose(**kwargs)
