@@ -444,7 +444,7 @@ void AbstractSequence::PurifyElements() {
   }
   auto &elements_use_flags = *elements_use_flags_ptr;
   if (elements_use_flags.size() != elements_.size()) {
-    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size.";
+    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size. " << ToString();
   }
   for (size_t i = 0; i < elements_use_flags.size(); ++i) {
     MS_EXCEPTION_IF_NULL(elements_[i]);
