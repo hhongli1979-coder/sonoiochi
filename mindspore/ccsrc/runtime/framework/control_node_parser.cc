@@ -28,26 +28,12 @@ namespace {
 // Check if node is a value node need to create a device tensor.
 bool IsFrontValueNode(const KernelWithIndex &node_with_index) {
   const auto &node = node_with_index.first;
-  size_t index = node_with_index.second;
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>() || IsValueNode<FuncGraph>(node) || IsValueNode<Primitive>(node)) {
     return false;
   }
 
-  if (!IsValueNode<ValueTuple>(node)) {
-    return !HasAbstractMonad(node);
-  }
-
-  const auto &abstract = node->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_abstract);
-  const auto &sub_abstracts = tuple_abstract->elements();
-  if (sub_abstracts.size() <= index) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " for tuple value node:" << node->DebugString();
-  }
-  MS_EXCEPTION_IF_NULL(sub_abstracts[index]);
-  return !sub_abstracts[index]->isa<abstract::AbstractMonad>();
+  return true;
 }
 
 // Fetch real input node in maketuple.
@@ -420,11 +406,22 @@ void FetchAllExecutionFunction(const FuncGraphPtr &func_graph, std::set<FuncGrap
   }
 }
 
+bool isValidMonadNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  return node->isa<ValueNode>() || node->isa<Parameter>() || AnfAlgo::IsCallNode(node);
+}
+
 // Fetch all inputs of node.
 std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (HasAbstractMonad(node)) {
-    return {};
+    const auto &real_node_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0);
+    const auto &real_node = real_node_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_node);
+    if (isValidMonadNode(real_node)) {
+      return {real_node_with_index};
+    }
+    MS_LOG(EXCEPTION) << "Invalid monad node:" << real_node->DebugString();
   }
 
   // The node is divided into the following types:
@@ -435,9 +432,11 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
   size_t real_index = node_with_index.second;
   MS_EXCEPTION_IF_NULL(real_node);
   std::vector<KernelWithIndex> results;
-  // 2. MakeTuple.
-  if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple) ||
-      AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeCSRTensor)) {
+
+  // 2. Tuple node.
+  const PrimitiveSet expand_prims{prim::kPrimMakeTuple, prim::kPrimMakeCSRTensor, prim::kPrimMakeCOOTensor};
+  // The MakeTuple/MakeSparse node need expand and recurse.
+  if (IsOneOfPrimitiveCNode(real_node, expand_prims)) {
     const auto &cnode = real_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
     for (size_t i = kMakeTupleInputStartPos; i < inputs.size(); ++i) {
@@ -448,10 +447,10 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
   }
 
   // 3. kPrimMakeCSRTensor.
-  if (IsCsrNode(real_node)) {
+  if (IsCsrNode(real_node) || IsCooNode(real_node)) {
     const auto &cnode = real_node->cast<CNodePtr>();
     const auto &inputs = cnode->inputs();
-    if (inputs.size() <= kMakeCSRTensorInputStartPos) {
+    if (inputs.size() <= kMakeTensorInputStartPos) {
       MS_LOG(EXCEPTION) << "Invalid make csr tensor node:" << cnode->DebugString();
     }
 
@@ -460,19 +459,19 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(prim_node);
     const auto &prim_value = prim_node->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(prim_value);
-    const auto &src_node = inputs[kMakeCSRTensorInputStartPos];
+    const auto &src_node = inputs[kMakeTensorInputStartPos];
     MS_EXCEPTION_IF_NULL(src_node);
-
     const auto iter = sparse_attr_map.find(prim_value->name());
     // Csr node from the make csr tensor node.
-    if (AnfAlgo::CheckPrimitiveType(src_node, prim::kPrimMakeCSRTensor)) {
-      const auto &make_csr_tensor_cnode = src_node->cast<CNodePtr>();
-      const auto &csr_tensor_inputs = make_csr_tensor_cnode->inputs();
-      if (csr_tensor_inputs.size() <= kMakeCSRTensorInputNum) {
+    if (AnfAlgo::CheckPrimitiveType(src_node, prim::kPrimMakeCSRTensor) ||
+        AnfAlgo::CheckPrimitiveType(src_node, prim::kPrimMakeCOOTensor)) {
+      const auto &make_tensor_cnode = src_node->cast<CNodePtr>();
+      const auto &make_tensor_inputs = make_tensor_cnode->inputs();
+      if (make_tensor_inputs.size() <= kMakeCSRTensorInputNum) {
         MS_LOG(EXCEPTION) << "Invalid make csr tensor node:" << cnode->DebugString();
       }
       const auto &sub_results =
-        FetchInputNodeByNode(csr_tensor_inputs[LongToSize(iter->second) + kMakeCSRTensorInputStartPos]);
+        FetchInputNodeByNode(make_tensor_inputs[LongToSize(iter->second) + kMakeTensorInputStartPos]);
       (void)results.insert(results.end(), sub_results.begin(), sub_results.end());
     } else {
       // Csr node from parameter or call node.
@@ -515,17 +514,6 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
   size_t output_num = AnfAlgo::GetOutputNumByAbstract(abstract);
   for (size_t i = 0; i < output_num; ++i) {
     (void)results.emplace_back(real_node, i);
-  }
-  if (abstract->isa<abstract::AbstractTuple>()) {
-    auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_abstract);
-    const auto &sub_abstracts = tuple_abstract->elements();
-    for (const auto &sub_abstract : sub_abstracts) {
-      MS_EXCEPTION_IF_NULL(sub_abstract);
-      if (sub_abstract->isa<abstract::AbstractMonad>()) {
-        (void)results.pop_back();
-      }
-    }
   }
   return results;
 }
@@ -631,6 +619,16 @@ bool IsCsrNode(const AnfNodePtr &node) {
          AnfAlgo::CheckPrimitiveType(node, prim::kPrimCSRTensorGetDenseShape);
 }
 
+bool IsCooNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  return AnfAlgo::CheckPrimitiveType(node, prim::kPrimCOOTensorGetIndices) ||
+         AnfAlgo::CheckPrimitiveType(node, prim::kPrimCOOTensorGetValues) ||
+         AnfAlgo::CheckPrimitiveType(node, prim::kPrimCOOTensorGetDenseShape);
+}
+
 KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraph *const graph) {
   MS_EXCEPTION_IF_NULL(graph);
   const auto &front_node = graph->GetFrontAnfByBackendAnf(backend_node);
@@ -680,10 +678,6 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node) {
 
   for (size_t i = input_start_pos; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
-    // skip monad node.
-    if (HasAbstractMonad(inputs[i])) {
-      continue;
-    }
     const auto &sub_results = FetchInputNodeByNode(inputs[i]);
     (void)results.insert(results.end(), sub_results.begin(), sub_results.end());
   }
@@ -703,6 +697,20 @@ abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, 
       return csr_abs->values();
     } else if (index >= kCsrTensorDenseShapeIndex) {
       return FetchAbstractByIndex(csr_abs->dense_shape(), index - kCsrTensorDenseShapeIndex);
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid index:" << index << " for abstract:" << abstract->ToString();
+    }
+  }
+
+  if (abstract->isa<abstract::AbstractCOOTensor>()) {
+    auto coo_abs = abstract->cast<abstract::AbstractCOOTensorPtr>();
+    MS_EXCEPTION_IF_NULL(coo_abs);
+    if (index == kCooTensorIndicesIndex) {
+      return coo_abs->indices();
+    } else if (index == kCooTensorValuesIndex) {
+      return coo_abs->values();
+    } else if (index >= kCooTensorDenseShapeIndex) {
+      return FetchAbstractByIndex(coo_abs->dense_shape(), index - kCooTensorDenseShapeIndex);
     } else {
       MS_LOG(EXCEPTION) << "Invalid index:" << index << " for abstract:" << abstract->ToString();
     }
@@ -1262,9 +1270,9 @@ NodeWithContext ControlNodeParser::FetchBackendParameterWithContextByFrontParame
     if (AnfAlgo::GetOutputTensorMemSize(node_with_context.first, 0) != 0) {
       return node_with_context;
     }
-    MS_LOG(WARNING) << "Backend node:" << node_with_context.first->DebugString()
-                    << " for front node:" << front_parameter_with_index.first->DebugString()
-                    << " index:" << front_parameter_with_index.second << " output size is 0.";
+    MS_LOG(DEBUG) << "Backend node:" << node_with_context.first->DebugString()
+                  << " for front node:" << front_parameter_with_index.first->DebugString()
+                  << " index:" << front_parameter_with_index.second << " output size is 0.";
   }
   return {};
 }
@@ -1340,9 +1348,6 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
         for (int i = SizeToInt(inputs.size()) - 1, j = SizeToInt(parameters.size()) - 1; i >= 1 && j >= 0; --i, --j) {
           MS_EXCEPTION_IF_NULL(inputs[IntToSize(i)]);
           MS_EXCEPTION_IF_NULL(parameters[IntToSize(j)]);
-          if (HasAbstractMonad(inputs[IntToSize(i)])) {
-            continue;
-          }
           AddFormalToRealParameter(parameters[IntToSize(j)], inputs[IntToSize(i)], call_node_to_func_graphs_,
                                    &formal_to_real_parameters);
         }
@@ -1374,9 +1379,6 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       for (size_t i = kPartialInputStartPos; i < inputs.size(); ++i) {
         MS_EXCEPTION_IF_NULL(inputs[i]);
         MS_EXCEPTION_IF_NULL(parameters[i - kPartialInputStartPos]);
-        if (HasAbstractMonad(inputs[i])) {
-          continue;
-        }
         AddFormalToRealParameter(parameters[i - kPartialInputStartPos], inputs[i], call_node_to_func_graphs_,
                                  &formal_to_real_parameters);
       }
@@ -1495,9 +1497,6 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
     const auto &graph = graphs[i];
     auto device_context = device_contexts[i];
     for (const auto &parameter : graph->input_nodes()) {
-      if (HasAbstractMonad(parameter)) {
-        continue;
-      }
       const auto &front_node = graph->GetFrontAnfByBackendAnf(parameter);
       const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(parameter);
       const auto &front_tuple_parameter_with_index = graph->GetElementInTupleBackendFrontIndexMap(parameter);
@@ -1776,28 +1775,33 @@ void ControlNodeParser::ParseUnRecursionCallNode() {
   }
 }
 
+bool ControlNodeParser::IsCallNodeNeedStack(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+
+  auto input_with_indexs = FetchInputNodeByCNode(node);
+  for (const auto &input_with_index : input_with_indexs) {
+    MS_EXCEPTION_IF_NULL(input_with_index.first);
+    // If the call node has call or recursion graph input, a stack created for the call node is required.
+    if (!AnfAlgo::IsCallNode(input_with_index.first)) {
+      if (!input_with_index.first->isa<CNode>()) {
+        continue;
+      }
+      const auto &graph = FetchKernelGraphByFrontNode(input_with_index.first);
+      if (graph == nullptr || (!IsRecursionKernelGraph(graph))) {
+        continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 void ControlNodeParser::ParseNeedStackControlNode(const std::vector<AnfNodePtr> &control_nodes) {
   for (const auto &control_node : control_nodes) {
     MS_EXCEPTION_IF_NULL(control_node);
-    if (!AnfAlgo::IsCallNode(control_node)) {
-      continue;
-    }
-    auto input_with_indexs = FetchInputNodeByCNode(control_node);
-    for (const auto &input_with_index : input_with_indexs) {
-      MS_EXCEPTION_IF_NULL(input_with_index.first);
-      // If the call node has call or recursion graph input, a stack created for the call node is required.
-      if (!AnfAlgo::IsCallNode(input_with_index.first)) {
-        if (!input_with_index.first->isa<CNode>()) {
-          continue;
-        }
-        const auto &graph = FetchKernelGraphByFrontNode(input_with_index.first);
-        if (graph == nullptr || (!IsRecursionKernelGraph(graph))) {
-          continue;
-        }
-      }
+    if (AnfAlgo::IsCallNode(control_node) && IsCallNodeNeedStack(control_node)) {
       (void)need_stack_control_nodes_.emplace(control_node);
       MS_LOG(DEBUG) << "Add need stack control node:" << control_node->DebugString();
-      break;
     }
   }
 
@@ -1819,7 +1823,8 @@ void ControlNodeParser::ParseNeedStackControlNode(const std::vector<AnfNodePtr> 
         MS_LOG(EXCEPTION) << "Invalid return node:" << control_node->DebugString();
       }
 
-      if (call_input_num != 0 && (AnfAlgo::CheckPrimitiveType(inputs[kReturnInputPos], prim::kPrimDepend))) {
+      if ((!IsInputInSameLevel(control_node)) ||
+          (call_input_num != 0 && (AnfAlgo::CheckPrimitiveType(inputs[kReturnInputPos], prim::kPrimDepend)))) {
         (void)need_stack_control_nodes_.emplace(control_node);
       }
     } else if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial) ||
@@ -1830,6 +1835,53 @@ void ControlNodeParser::ParseNeedStackControlNode(const std::vector<AnfNodePtr> 
         MS_LOG(DEBUG) << "Add need stack control node:" << control_node->DebugString();
       }
     }
+  }
+}
+
+void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, const FrontToBackendKernelWithContext &outputs,
+                                  DeviceContext *const device_context,
+                                  std::map<KernelWithIndex, const DeviceContext *> *const inputs,
+                                  bool *const need_stack) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(inputs);
+  MS_EXCEPTION_IF_NULL(need_stack);
+
+  const auto &real_parameters = graph->input_nodes();
+  for (const auto &parameter : real_parameters) {
+    auto front_node_with_index = GetFrontNodeByKernelGraph(parameter, graph.get());
+    MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+    // If input come from the output of kernel graph belong the same group, it should not be collected in
+    // the group inputs.
+    if (HasAbstractMonad(front_node_with_index.first) || HasAbstractMonad(parameter) ||
+        outputs.find(front_node_with_index) != outputs.end() || front_node_with_index.first->isa<ValueNode>()) {
+      continue;
+    }
+    if (AnfAlgo::IsCallNode(front_node_with_index.first)) {
+      (*need_stack) = true;
+    }
+    (*inputs)[front_node_with_index] = device_context;
+  }
+}
+
+void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *const device_context,
+                                   FrontToBackendKernelWithContext *const outputs) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(outputs);
+
+  for (const auto &backend_to_front : graph->graph_output_map()) {
+    if (HasAbstractMonad(backend_to_front.second.first) || HasAbstractMonad(backend_to_front.first.first) ||
+        AnfAlgo::CheckPrimitiveType(backend_to_front.second.first, prim::kPrimPartial) ||
+        backend_to_front.second.first->isa<ValueNode>()) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Kernel graph:" << graph->ToString()
+                  << " add front output node:" << backend_to_front.second.first->DebugString()
+                  << " index:" << backend_to_front.second.second
+                  << " backend node:" << backend_to_front.first.first->DebugString()
+                  << " index:" << backend_to_front.first.second;
+    (*outputs)[backend_to_front.second] = {backend_to_front.first, device_context};
   }
 }
 
@@ -1854,43 +1906,12 @@ void ControlNodeParser::ParseNeedStackKernelGraph(const KernelGraphToDeviceConte
         (void)kernel_graph_group_info->graphs_.emplace(kernel_graph);
 
         // Collect inputs in group.
-        const auto &real_parameters = kernel_graph->input_nodes();
-        for (const auto &parameter : real_parameters) {
-          auto front_node_with_index = GetFrontNodeByKernelGraph(parameter, kernel_graph.get());
-          MS_EXCEPTION_IF_NULL(front_node_with_index.first);
-          // If input come from the output of kernel graph belong the same group, it should not be collected in
-          // the group inputs.
-          if (HasAbstractMonad(front_node_with_index.first) || HasAbstractMonad(parameter) ||
-              kernel_graph_group_info->front_output_nodes_.find(front_node_with_index) !=
-                kernel_graph_group_info->front_output_nodes_.end()) {
-            continue;
-          }
-          if (AnfAlgo::IsCallNode(front_node_with_index.first)) {
-            kernel_graph_group_info->need_stack_ = true;
-          }
-
-          if (AnfAlgo::CheckPrimitiveType(front_node_with_index.first, prim::kPrimTupleGetItem)) {
-            MS_LOG(WARNING) << "Input node:" << front_node_with_index.first->DebugString()
-                            << " for graph:" << kernel_graph->ToString() << " is a tuple get item";
-            front_node_with_index = FetchRealNodeByGetItem(front_node_with_index);
-          }
-          kernel_graph_group_info->front_input_nodes_[front_node_with_index] = iter->second;
-        }
+        CollectEffectiveInputByGraph(kernel_graph, kernel_graph_group_info->front_output_nodes_, iter->second,
+                                     &(kernel_graph_group_info->front_input_nodes_),
+                                     &(kernel_graph_group_info->need_stack_));
 
         // Collect outputs in group.
-        for (const auto &backend_to_front : kernel_graph->graph_output_map()) {
-          if (HasAbstractMonad(backend_to_front.second.first) || HasAbstractMonad(backend_to_front.first.first) ||
-              AnfAlgo::CheckPrimitiveType(backend_to_front.second.first, prim::kPrimPartial)) {
-            continue;
-          }
-          MS_LOG(DEBUG) << "Kernel graph:" << kernel_graph->ToString()
-                        << " add front output node:" << backend_to_front.second.first->DebugString()
-                        << " index:" << backend_to_front.second.second
-                        << " backend node:" << backend_to_front.first.first->DebugString()
-                        << " index:" << backend_to_front.first.second;
-          kernel_graph_group_info->front_output_nodes_[backend_to_front.second] = {backend_to_front.first,
-                                                                                   iter->second};
-        }
+        CollectEffectiveOutputByGraph(kernel_graph, iter->second, &(kernel_graph_group_info->front_output_nodes_));
 
         kernel_graphs_to_group_info_[kernel_graph] = kernel_graph_group_info;
         if (kernel_graph_group_info->need_stack_) {
@@ -1940,6 +1961,9 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
       }
     }
     for (const auto &front_output_node : kernel_graph_group_info->front_output_nodes_) {
+      if (front_output_node.second.first.first->isa<Parameter>()) {
+        continue;
+      }
       const auto &output_node = front_output_node.first.first;
       node_to_level_[output_node] = level;
     }

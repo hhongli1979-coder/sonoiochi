@@ -336,7 +336,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
       }
       return VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], index, skip_nop_node, return_types);
     }
-    if (IsCallNode(item_with_index_tmp.first)) {
+    if (IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>()) {
       size_t real_index = item_with_index_tmp.second;
       if (abs == nullptr) {
         abs = item_with_index_tmp.first->abstract();
@@ -410,6 +410,15 @@ size_t AnfRuntimeAlgorithm::GetOutputNumByAbstract(const AbstractBasePtr &node_a
     result += GetOutputNumByAbstract(csr_tensor_abstract->indices());
     result += GetOutputNumByAbstract(csr_tensor_abstract->values());
     result += GetOutputNumByAbstract(csr_tensor_abstract->dense_shape());
+    return result;
+  }
+
+  if (node_abstract->isa<abstract::AbstractCOOTensor>()) {
+    auto coo_tensor_abstract = node_abstract->cast<abstract::AbstractCOOTensorPtr>();
+    MS_EXCEPTION_IF_NULL(coo_tensor_abstract);
+    result += GetOutputNumByAbstract(coo_tensor_abstract->dense_shape());
+    result += GetOutputNumByAbstract(coo_tensor_abstract->indices());
+    result += GetOutputNumByAbstract(coo_tensor_abstract->values());
     return result;
   }
 
