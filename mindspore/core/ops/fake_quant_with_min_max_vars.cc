@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,13 +58,15 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(FakeQuantWithMinMaxVars, PrimitiveC, BaseOperator);
 void FakeQuantWithMinMaxVars::Init(const bool narrow_range, const int64_t num_bits) {
   this->set_narrow_range(narrow_range);
   this->set_num_bits(num_bits);
 }
 
 void FakeQuantWithMinMaxVars::set_narrow_range(const bool narrow_range) {
-  (void)this->AddAttr(kNarrowRange, MakeValue(narrow_range));
+  (void)this->AddAttr(kNarrowRange, api::MakeValue(narrow_range));
 }
 
 bool FakeQuantWithMinMaxVars::get_narrow_range() const {
@@ -72,7 +75,7 @@ bool FakeQuantWithMinMaxVars::get_narrow_range() const {
 }
 
 void FakeQuantWithMinMaxVars::set_num_bits(const int64_t num_bits) {
-  (void)this->AddAttr(kNumBits, MakeValue(num_bits));
+  (void)this->AddAttr(kNumBits, api::MakeValue(num_bits));
 }
 
 int64_t FakeQuantWithMinMaxVars::get_num_bits() const {

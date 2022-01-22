@@ -20,19 +20,16 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAcoshGrad = "AcoshGrad";
-class AcoshGrad : public PrimitiveC {
+class AcoshGrad : public BaseOperator {
  public:
-  AcoshGrad() : PrimitiveC(prim::kPrimAcoshGrad->name()) { InitIOName({"x"}, {"output"}); }
-  ~AcoshGrad() = default;
-  MS_DECLARE_PARENT(AcoshGrad, PrimitiveC);
+  MIND_API_BASE_MEMBER(AcoshGrad);
+  AcoshGrad() : BaseOperator("AcoshGrad") { InitIOName({"x"}, {"output"}); }
 };
 }  // namespace ops
 }  // namespace mindspore

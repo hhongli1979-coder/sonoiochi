@@ -16,17 +16,19 @@
 
 #include "ops/grad/maximum_grad.h"
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(MaximumGrad, PrimitiveC, BaseOperator);
 void MaximumGrad::Init(const bool grad_x, const bool grad_y) {
   set_grad_x(grad_x);
   set_grad_y(grad_y);
 }
 
-void MaximumGrad::set_grad_x(const bool grad_x) { (void)this->AddAttr(kGradX, MakeValue(grad_x)); }
+void MaximumGrad::set_grad_x(const bool grad_x) { (void)this->AddAttr(kGradX, api::MakeValue(grad_x)); }
 
-void MaximumGrad::set_grad_y(const bool grad_y) { (void)this->AddAttr(kGradY, MakeValue(grad_y)); }
+void MaximumGrad::set_grad_y(const bool grad_y) { (void)this->AddAttr(kGradY, api::MakeValue(grad_y)); }
 
 bool MaximumGrad::get_grad_x() const {
   auto value_ptr = GetAttr(kGradX);

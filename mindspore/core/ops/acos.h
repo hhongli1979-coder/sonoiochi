@@ -19,19 +19,16 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameACos = "ACos";
 
-class ACos : public PrimitiveC {
+class ACos : public BaseOperator {
  public:
-  ACos() : PrimitiveC(kNameACos) { InitIOName({"x"}, {"output"}); }
-  ~ACos() = default;
-  MS_DECLARE_PARENT(ACos, PrimitiveC);
+  MIND_API_BASE_MEMBER(ACos);
+  ACos() : BaseOperator(kNameACos) { InitIOName({"x"}, {"output"}); }
   void Init() {}
 };
 }  // namespace ops

@@ -15,6 +15,9 @@
  */
 
 #include "ops/fusion/avg_pool_fusion.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -31,11 +34,11 @@ void AvgPoolFusion::Init(const std::vector<int64_t> &kernel_size, const std::vec
   this->set_activation_type(activation_type);
 }
 
-void AvgPoolFusion::set_global(const bool global) { (void)AddAttr(kGlobal, MakeValue(global)); }
+void AvgPoolFusion::set_global(const bool global) { (void)AddAttr(kGlobal, api::MakeValue(global)); }
 
 void AvgPoolFusion::set_activation_type(ActivationType activation_type) {
   int64_t swi = activation_type;
-  (void)this->AddAttr(kActivationType, MakeValue(swi));
+  (void)this->AddAttr(kActivationType, api::MakeValue(swi));
 }
 
 bool AvgPoolFusion::get_global() const {
@@ -104,6 +107,7 @@ TypePtr InferType(const std::vector<AbstractBasePtr> &input_args) {
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(AvgPoolFusion, PrimitiveC, AvgPool);
 AbstractBasePtr AvgPoolFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(input_args), InferShape(primitive, input_args));

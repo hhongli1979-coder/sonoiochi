@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -60,6 +61,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(SpaceToBatchND, PrimitiveC, BaseOperator);
 void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> paddings) {
   const int64_t pad_size = 2;
   (void)CheckAndConvertUtils::CheckInteger(kPaddings, SizeToLong(paddings.size()), kEqual, pad_size, this->name());
@@ -72,7 +74,7 @@ void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> paddings) {
       (void)CheckAndConvertUtils::CheckInteger(kPaddings, paddings[i][j], kGreaterEqual, 0LL, this->name());
     }
   }
-  (void)this->AddAttr(kPaddings, MakeValue(paddings));
+  (void)this->AddAttr(kPaddings, api::MakeValue(paddings));
 }
 
 std::vector<std::vector<int64_t>> SpaceToBatchND::get_paddings() const {
@@ -86,7 +88,7 @@ void SpaceToBatchND::set_block_shape(std::vector<int64_t> block_shape) {
   for (size_t i = 0; i < block_shape.size(); i++) {
     (void)CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape[i], kGreaterEqual, 1LL, this->name());
   }
-  (void)this->AddAttr(kBlockShape, MakeValue(block_shape));
+  (void)this->AddAttr(kBlockShape, api::MakeValue(block_shape));
 }
 
 std::vector<int64_t> SpaceToBatchND::get_block_shape() const {

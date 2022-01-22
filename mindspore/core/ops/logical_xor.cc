@@ -15,9 +15,12 @@
  */
 
 #include "ops/logical_xor.h"
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(LogicalXor, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameLogicalXor, LogicalXor);
 }  // namespace ops
 }  // namespace mindspore

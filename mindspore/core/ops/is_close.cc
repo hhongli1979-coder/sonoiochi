@@ -23,6 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -75,6 +76,8 @@ TypePtr IsCloseInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(IsClose, PrimitiveC, BaseOperator);
 AbstractBasePtr IsCloseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   (void)IsCloseInferType(primitive, input_args);

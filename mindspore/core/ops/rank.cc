@@ -15,6 +15,9 @@
  */
 
 #include "ops/rank.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,6 +31,8 @@ TypePtr RankInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   return kTypeNone;
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Rank, PrimitiveC, BaseOperator);
 AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> infer_shape;

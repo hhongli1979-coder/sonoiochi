@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 #include "ops/floor_mod.h"
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(FloorMod, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameFloorMod, FloorMod);
 }  // namespace ops
 }  // namespace mindspore

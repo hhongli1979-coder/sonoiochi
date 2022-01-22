@@ -22,18 +22,16 @@
 #include <string>
 #include <vector>
 
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAsinh = "Asinh";
-class Asinh : public PrimitiveC {
+class Asinh : public BaseOperator {
  public:
-  Asinh() : PrimitiveC(kNameAsinh) { InitIOName({"x"}, {"output"}); }
-  ~Asinh() = default;
-  MS_DECLARE_PARENT(Asinh, PrimitiveC);
+  MIND_API_BASE_MEMBER(Asinh);
+  Asinh() : BaseOperator(kNameAsinh) { InitIOName({"x"}, {"output"}); }
   void Init() {}
 };
 }  // namespace ops

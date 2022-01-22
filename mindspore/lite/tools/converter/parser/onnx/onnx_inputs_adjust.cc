@@ -23,6 +23,7 @@
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore::lite {
 namespace {
@@ -310,7 +311,7 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
   auto node = cnode->input(0);
   MS_ASSERT(node != nullptr);
-  auto resize_prim = GetValueNode<std::shared_ptr<ops::Resize>>(node);
+  auto resize_prim = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(node);
   if (resize_prim == nullptr) {
     MS_LOG(ERROR) << "cnode is invalid.";
     return lite::RET_ERROR;

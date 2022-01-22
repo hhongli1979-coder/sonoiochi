@@ -16,18 +16,16 @@
 
 #ifndef MINDSPORE_CORE_OPS_MAXIMUM_GRAD_H_
 #define MINDSPORE_CORE_OPS_MAXIMUM_GRAD_H_
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMaximumGrad = "MaximumGrad";
-class MS_CORE_API MaximumGrad : public PrimitiveC {
+class MIND_API MaximumGrad : public BaseOperator {
  public:
-  MaximumGrad() : PrimitiveC(kNameMaximumGrad) {}
-  ~MaximumGrad() = default;
-  MS_DECLARE_PARENT(MaximumGrad, PrimitiveC);
+  MIND_API_BASE_MEMBER(MaximumGrad);
+  MaximumGrad() : BaseOperator(kNameMaximumGrad) {}
   void Init(const bool grad_x = true, const bool grad_y = true);
   void set_grad_x(const bool grad_x);
   void set_grad_y(const bool grad_y);

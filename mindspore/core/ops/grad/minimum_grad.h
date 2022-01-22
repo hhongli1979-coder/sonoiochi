@@ -16,18 +16,16 @@
 
 #ifndef MINDSPORE_CORE_OPS_MINIMUM_GRAD_H_
 #define MINDSPORE_CORE_OPS_MINIMUM_GRAD_H_
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMinimumGrad = "MinimumGrad";
-class MS_CORE_API MinimumGrad : public PrimitiveC {
+class MIND_API MinimumGrad : public BaseOperator {
  public:
-  MinimumGrad() : PrimitiveC(kNameMinimumGrad) {}
-  ~MinimumGrad() = default;
-  MS_DECLARE_PARENT(MinimumGrad, PrimitiveC);
+  MIND_API_BASE_MEMBER(MinimumGrad);
+  MinimumGrad() : BaseOperator(kNameMinimumGrad) {}
   void Init(const bool grad_x = true, const bool grad_y = true);
   void set_grad_x(const bool grad_x);
   void set_grad_y(const bool grad_y);

@@ -15,6 +15,9 @@
  */
 
 #include "ops/stack.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -60,7 +63,8 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::v
 }
 }  // namespace
 
-void Stack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, MakeValue(axis)); }
+MIND_API_BASE_IMPL(Stack, PrimitiveC, BaseOperator);
+void Stack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, api::MakeValue(axis)); }
 
 int64_t Stack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
