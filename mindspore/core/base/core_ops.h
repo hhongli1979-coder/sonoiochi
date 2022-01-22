@@ -663,6 +663,8 @@ inline const PrimitivePtr kPrimEinsum = std::make_shared<Primitive>("Einsum");
 inline const PrimitivePtr kPrimEinsumGrad = std::make_shared<Primitive>("EinsumGrad");
 // Image
 inline const PrimitivePtr kPrimNonMaxSuppressionV3 = std::make_shared<Primitive>("NonMaxSuppressionV3");
+inline const PrimitivePtr kPrimScaleAndTranslate = std::make_shared<Primitive>("ScaleAndTranslate");
+inline const PrimitivePtr kPrimScaleAndTranslateGrad = std::make_shared<Primitive>("ScaleAndTranslateGrad");
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
