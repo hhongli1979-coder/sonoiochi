@@ -224,6 +224,9 @@ void GraphScheduler::Clear() {
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
 
+  // Clear the member of DeviceTensorCopyStore.
+  DeviceTensorCopyStore::GetInstance().Clear();
+
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     super_kernel_actor->memory_free_lists_ = std::queue<std::vector<DeviceTensor *>>();
@@ -734,8 +737,11 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
     for (auto &kernel : execution_order) {
       MS_EXCEPTION_IF_NULL(kernel);
       if (IsKernelActor(kernel, graph_compiler_info.strategy_) && (!IsSkippedKernelActor(kernel))) {
-        auto kernel_actor = std::make_shared<KernelActor>(kernel->fullname_with_scope(), kernel, device_context,
-                                                          memory_manager_aid_, debug_aid_, recorder_aid_, strategy);
+        auto ref_input_indexes = FetchModifiableRefInputIndex(kernel);
+        auto ref_output_indexes = FetchModifiableRefOutputIndex(kernel, graph);
+        auto kernel_actor =
+          std::make_shared<KernelActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                        debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
         MS_EXCEPTION_IF_NULL(kernel_actor);
         InsertActor(kernel_actor.get());
         (void)kernel_actors.emplace_back(kernel_actor);
@@ -1861,6 +1867,7 @@ void GraphScheduler::CheckActorValid(const ActorSet *actor_set) const {
 
 void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) {
   const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
     const auto &device_context = graph_compiler_info.device_contexts_[i];
@@ -1888,8 +1895,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       } else if (IsPersistentDeviceTensor(input_node)) {
         front_node = FetchFrontNodeByBackendNode(input_node, graph);
       }
-      if (front_node == nullptr || (!IsPersistentDeviceTensor(front_node)) ||
-          (parser != nullptr && parser->IsInited() && (!parser->IsRootGraphParameter(front_node)))) {
+      if (front_node == nullptr || (!parser->IsRootGraphPersistentDeviceTensor(front_node))) {
         continue;
       }
 
@@ -1917,10 +1923,10 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       }
     }
   }
-  PersistDeviceTensorForControlNode(graph_compiler_info);
+  PersistDeviceTensorForRootGraphControlNode(graph_compiler_info);
 }
 
-void GraphScheduler::PersistDeviceTensorForControlNode(const GraphCompilerInfo &graph_compiler_info) {
+void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompilerInfo &graph_compiler_info) {
   const auto &parser = graph_compiler_info.control_node_parser_;
   if (parser == nullptr || (!parser->IsInited())) {
     return;
@@ -1930,7 +1936,7 @@ void GraphScheduler::PersistDeviceTensorForControlNode(const GraphCompilerInfo &
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
     const auto &input_node = control_node_parameters[i];
     MS_EXCEPTION_IF_NULL(input_node);
-    if ((!IsPersistentDeviceTensor(input_node)) || (!parser->IsRootGraphParameter(input_node))) {
+    if (!parser->IsRootGraphPersistentDeviceTensor(input_node)) {
       continue;
     }
     const auto &backend_parameter_with_context =
