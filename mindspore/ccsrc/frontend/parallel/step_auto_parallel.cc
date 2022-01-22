@@ -547,6 +547,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
     ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), cnode->UniqueId());
 
     cnode->set_user_data<OperatorInfo>(current_op_ptr);
+    current_op_ptr->set_cnode(cnode);
     MS_LOG(INFO) << "The CNode with UniqueId: " << cnode->UniqueId()
                  << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                  << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
