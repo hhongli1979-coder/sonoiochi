@@ -536,6 +536,7 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
 
   // J(f)(J(x)) return a tuple (y, bprop_f)
   AbstractBasePtrList jargs = {result->abstract(), bprop};
+  SetSequenceElementsUseFlagsRecursively(result->abstract(), true);
   AbstractBasePtr jtuple = std::make_shared<AbstractTuple>(jargs);
   auto res = std::make_shared<EvalResult>(jtuple, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_spec_list, res);
