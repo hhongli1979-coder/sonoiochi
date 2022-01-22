@@ -117,9 +117,11 @@ bool EnableMindRTForAscendSubGraph(const FuncGraphManagerPtr manager, FuncGraphP
   bool exist_while =
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
   bool exist_ctrl = exist_while || ExistControlNode(func_graph);
-  if (!func_graph->ContainMultiTarget() && task_sink &&
-      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+  if (!func_graph->ContainMultiTarget() && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    if (IsDynamicShapeGraph(func_graph)) {
+      return true;
+    }
+    if (task_sink && device_target == kAscendDevice && backend != kMsVm && !exist_while) {
       return true;
     }
   }

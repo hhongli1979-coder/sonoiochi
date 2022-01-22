@@ -299,7 +299,7 @@ std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel)) {
     std::string backend = context_ptr->backend_policy();
     auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-    if (func_graph->ContainMultiTarget() || !task_sink) {
+    if (func_graph->ContainMultiTarget()) {
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
       context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
     } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
@@ -373,13 +373,28 @@ void AscendDeviceContext::UpdateExecOrder(const KernelGraphPtr &graph) const {
 void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Start GenKernelEvents for graph " << root_graph->graph_id();
   MS_EXCEPTION_IF_NULL(runtime_instance_);
-  runtime_instance_->GenKernelEvents(*root_graph.get());
+  runtime_instance_->GenKernelEventsForMindRT(*root_graph.get());
   MS_LOG(INFO) << "Finish!";
+}
+
+void AscendDeviceContext::SetAtomicCleanToNodes(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    if (node_atomics_.find(node) != node_atomics_.end()) {
+      auto atomics = node_atomics_[node];
+      auto kernel_mod = AnfAlgo::GetKernelMod(node);
+      kernel_mod->SetAtomicCleanNodes(atomics);
+    }
+  }
+  node_atomics_.clear();
 }
 
 void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   if (graph->is_executing_sink()) {
     device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
     UpdateExecOrder(graph);
@@ -393,6 +408,13 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     CreateKernel(graph->execution_order());
     AllocateGraphMemory(NOT_NULL(graph));
     LoadModel(NOT_NULL(graph));
+    AssignOutputNopNodeDeviceAddress(graph);
+  } else if (graph->is_dynamic_shape() && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode)) {
+    device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
+    SetAtomicCleanToNodes(graph);  // graph mode may can do it too, instead of update execorder
+    opt::AscendDynamicShapeConvert(graph);
+    AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+    GenKernelEvents(NOT_NULL(graph));
     AssignOutputNopNodeDeviceAddress(graph);
   } else {
     PreprocessBeforeRunSingleOpGraph(graph);
@@ -617,7 +639,7 @@ bool AscendDeviceContext::SyncStream(size_t stream_id) const {
 bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode();
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !graph->is_dynamic_shape();
 }
 
 bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const {
@@ -776,8 +798,7 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
-  // start launch
-  std::lock_guard<std::mutex> locker(launch_mutex_);
+  // std::lock_guard<std::mutex> locker(launch_mutex_);
 
   // launch pre events
   MS_LOG(DEBUG) << "Launch pre-events for kernel " << kernel->fullname_with_scope();
@@ -786,9 +807,11 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   }
 
   // launch atomic clean
-  if (!LaunchAtomicClean(kernel, workspace, outputs)) {
-    MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
-    return false;
+  if (!is_dynamic_shape) {
+    if (!LaunchAtomicClean(kernel, workspace, outputs)) {
+      MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
+      return false;
+    }
   }
 
   // launch kernel
@@ -796,7 +819,9 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
     MemoryCopyAsync(kernel, real_inputs, outputs);
   } else {
     MS_LOG(DEBUG) << "Launch kernel " << kernel->fullname_with_scope();
-    if (is_dynamic_shape) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (is_dynamic_shape && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
       kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
       MS_EXCEPTION_IF_NULL(ascend_kernel);
       ascend_kernel->InitDynamicKernel(kernel, GetKernelStream(kernel));
