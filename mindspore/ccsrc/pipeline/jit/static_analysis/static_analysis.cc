@@ -78,32 +78,6 @@ void DecreaseStackFrameDepth() {
 size_t StackFrameDepth() { return stack_frame_depth; }
 size_t StackFrameMaxDepth() { return stack_frame_max_depth; }
 
-EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
-  std::lock_guard<std::mutex> guard(mutex_);
-  auto cache_iter = prim_cache_.find(prim->name());
-  if (cache_iter == prim_cache_.end()) {
-    return nullptr;
-  }
-  auto &cache = cache_iter->second;
-  auto iter = cache.find(PrimitiveEvalCacheKey{prim->attrs(), args});
-  if (iter == cache.end()) {
-    return nullptr;
-  }
-  return iter->second;
-}
-
-void PrimitiveEvalCache::Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const AbstractBasePtrList &args,
-                             const EvalResultPtr &result) {
-  std::lock_guard<std::mutex> guard(mutex_);
-  (void)prim_cache_[prim->name()].emplace(PrimitiveEvalCacheKey{std::move(attrs), args}, result);
-}
-
-void PrimitiveEvalCache::Clear() {
-  std::lock_guard<std::mutex> guard(mutex_);
-  prim_cache_.clear();
->>>>>>> 22831e0432... remove intermediate_abstract as it may cause embed(parameter-phi-r) being specialized in different func_graph in different renormalize phase, so two different SymbolicKey are beging generated
-}
-
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
   StaticAnalysisException::Instance().ClearException();
   AnalysisResult result;
