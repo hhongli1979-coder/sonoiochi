@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -146,7 +146,8 @@ void SetCommonAttrs(const CNodePtr &conv2d, const CNodePtr &depth_conv) {
   AnfAlgo::CopyNodeAttr(kAttrPadMode, conv2d, depth_conv);
   constexpr auto kMode = 3;
   AnfAlgo::SetNodeAttr(kAttrMode, MakeValue(kMode), depth_conv);
-  AnfAlgo::SetNodeAttr(kAttrChannelMultiplier, MakeValue(1), depth_conv);
+  constexpr int64_t kChannelMultiplierValue = 1;
+  AnfAlgo::SetNodeAttr(kAttrChannelMultiplier, MakeValue(kChannelMultiplierValue), depth_conv);
 }
 
 void SetConv2DAttrs(const CNodePtr &conv2d, const CNodePtr &depth_conv) {
@@ -185,13 +186,12 @@ void SetConv2DBackpropFilterAttrs(const CNodePtr &conv2d_backfil, const CNodePtr
 }
 }  // namespace
 
-CNodePtr Conv2DUnifyMindIR::CreateDepthwiseConv2D(const FuncGraphPtr &graph, const CNodePtr &conv2d,
-                                                  const CNodePtr &transpose) const {
+CNodePtr Conv2DUnifyMindIR::CreateDepthwiseConv2D(const FuncGraphPtr &graph, const CNodePtr &conv2d) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(conv2d);
   CheckCNodeInputSize(conv2d, kConvInputTensorNum);
   std::vector<AnfNodePtr> depth_conv_inputs = {NewValueNode(std::make_shared<Primitive>(kDepthwiseConv2dNativeOpName)),
-                                               conv2d->input(kIndex1), transpose};
+                                               conv2d->input(kIndex1), conv2d->input(kIndex2)};
   auto depth_conv = NewCNode(depth_conv_inputs, graph);
   MS_EXCEPTION_IF_NULL(depth_conv);
   depth_conv->set_abstract(conv2d->abstract());
@@ -218,8 +218,7 @@ const AnfNodePtr Conv2DUnifyMindIR::Process(const FuncGraphPtr &graph, const Anf
     return nullptr;
   }
   CheckCNodeInputSize(conv2d, kConvInputTensorNum);
-  auto transpose = CreateTranspose(graph, conv2d, conv2d->input(kIndex2), true, *this);
-  auto depth_conv = CreateDepthwiseConv2D(graph, conv2d, transpose);
+  auto depth_conv = CreateDepthwiseConv2D(graph, conv2d);
   SetConv2DAttrs(conv2d, depth_conv);
   return depth_conv;
 }

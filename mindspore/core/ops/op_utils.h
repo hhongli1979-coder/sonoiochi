@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,7 @@ constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
 constexpr auto kClip = "clip";
+constexpr auto kChannelMultiplier = "channel_multiplier";
 constexpr auto kCondition = "condition";
 constexpr auto kCrops = "crops";
 constexpr auto kEquation = "equation";

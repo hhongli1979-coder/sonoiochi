@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -335,6 +335,7 @@ from .erf_ds import _erf_ds_op_tbe
 from .erfc import _erfc_op_tbe
 from .erfc_ds import _erfc_ds_op_tbe
 from .depthwise_conv2d import _depthwise_conv2d_tbe
+from .depthwise_conv2d_ds import _depthwise_conv2d_ds_tbe
 from .depthwise_conv2d_backprop_filter import _depthwise_conv2d_backprop_filter_tbe
 from .depthwise_conv2d_backprop_input import _depthwise_conv2d_backprop_input_tbe
 from .greater_equal import _greater_equal_tbe
