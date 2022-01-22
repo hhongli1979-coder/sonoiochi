@@ -2259,7 +2259,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         validator.check_positive_int(num_segments_v, "num_segments", self.name)
 
 
-class UnsortedSegmentMax(PrimitiveWithCheck):
+class UnsortedSegmentMax(Primitive):
     r"""
     Computes the maximum along segments of a tensor.
 
