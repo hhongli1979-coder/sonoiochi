@@ -41,8 +41,7 @@ class Conv2DBackpropInputUnifyMindIR : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  CNodePtr CreateDepthwiseConv2DBackpropInput(const FuncGraphPtr &graph, const CNodePtr &conv2d_backin,
-                                              const CNodePtr &transpose) const;
+  CNodePtr CreateDepthwiseConv2DBackpropInput(const FuncGraphPtr &graph, const CNodePtr &conv2d_backin) const;
 };
 
 class Conv2DBackpropFilterUnifyMindIR : public PatternProcessPass {
