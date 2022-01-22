@@ -27,25 +27,35 @@ constexpr size_t kRangeOutputsNum = 1;
 void RangeCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
 }
 
 bool RangeCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                             const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRangeInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kRangeOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeInt32) {
-    return LaunchKernel<int32_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeFloat32) {
-    return LaunchKernel<float>(inputs, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be int or float, but got "
-                      << TypeIdLabel(dtype_);
+  switch (dtype_) {
+    case kNumberTypeInt32:
+      LaunchKernel<int32_t>(inputs, outputs);
+      break;
+    case kNumberTypeInt64:
+      LaunchKernel<int64_t>(inputs, outputs);
+      break;
+    case kNumberTypeFloat32:
+      LaunchKernel<float>(inputs, outputs);
+      break;
+    case kNumberTypeFloat64:
+      LaunchKernel<double>(inputs, outputs);
+      break;
+    default:
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the dtype of input not support " << TypeIdLabel(dtype_);
+      break;
   }
+  return true;
 }
 
 template <typename T>
-bool RangeCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const {
+void RangeCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const {
   auto start = reinterpret_cast<T *>(inputs[0]->addr)[0];
   auto limit = reinterpret_cast<T *>(inputs[1]->addr)[0];
   auto delta = reinterpret_cast<T *>(inputs[2]->addr)[0];
@@ -59,7 +69,6 @@ bool RangeCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const s
     }
     output_addr[i] = val;
   }
-  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

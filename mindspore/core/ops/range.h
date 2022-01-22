@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_CORE_OPS_RANGE_H_
 #define MINDSPORE_CORE_OPS_RANGE_H_
 #include <map>
-#include <vector>
-#include <string>
 #include <memory>
-#include "ops/primitive_c.h"
+#include <string>
+#include <vector>
 #include "abstract/abstract_value.h"
+#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -32,7 +32,7 @@ constexpr auto kNameRange = "Range";
 class MS_CORE_API Range : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Range() : PrimitiveC(kNameRange) {}
+  Range() : PrimitiveC(kNameRange) { InitIOName({"start", "limit", "delta"}, {"y"}); }
   /// \brief Destructor.
   ~Range() = default;
   MS_DECLARE_PARENT(Range, PrimitiveC);
@@ -66,6 +66,7 @@ class MS_CORE_API Range : public PrimitiveC {
 
 AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
+using PrimRangePtr = std::shared_ptr<Range>;
 }  // namespace ops
 }  // namespace mindspore
 
