@@ -858,8 +858,8 @@ bool TaskEmitAction(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
-  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
-  if (closure_env == nullptr) {
+  static bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") != "0";
+  if (!enable_closure) {
     // Disable mindRT in the control flow scenario.
     ResetMindRTEnable(res);
   }
