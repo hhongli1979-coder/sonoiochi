@@ -19,16 +19,33 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+abstract::ShapePtr AvgPoolGradInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto x = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x);
+  auto x_shape = x->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(x_shape);
+  return x_shape;
+}
+
+TypePtr AvgPoolGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto x_dtype = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_dtype);
+  return x_dtype;
+}
+}  // namespace
 AbstractBasePtr AvgPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(input_args[0]->BuildValue());
-  auto origin_input_shape = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
-  auto tensor_type = input_args[1]->BuildType()->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  return std::make_shared<abstract::AbstractTensor>(element, origin_input_shape);
+  const int64_t input_num = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = AvgPoolGradInferType(primitive, input_args);
+  auto infer_shape = AvgPoolGradInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_C(kNameAvgPoolGrad, AvgPoolGrad);
+
+REGISTER_PRIMITIVE_EVAL_IMPL(AvgPoolGrad, prim::kPrimAvgPoolGrad, AvgPoolGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
