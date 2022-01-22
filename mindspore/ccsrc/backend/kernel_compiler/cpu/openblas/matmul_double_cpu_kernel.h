@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATMUL_DOUBLE_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATMUL_DOUBLE_CPU_KERNEL_H_
 
 #include <vector>
+#include "openblas/cblas.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 
@@ -33,22 +34,24 @@ class MatmulDoubleCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  size_t a_row_{0};
-  size_t b_row_{0};
-  size_t out_row_{0};
-  size_t a_col_{0};
-  size_t b_col_{0};
-  size_t out_col_{0};
-  bool trans_a_{false};
-  bool trans_b_{false};
+  const CBLAS_ORDER order_{CblasRowMajor};
+  CBLAS_TRANSPOSE trans_a_{CblasNoTrans};
+  CBLAS_TRANSPOSE trans_b_{CblasNoTrans};
+  blasint M_{0};
+  blasint N_{0};
+  blasint K_{0};
+  const double alpha_{1};
+  const double beta_{0};
+  blasint lda_{0};
+  blasint ldb_{0};
+  blasint ldc_{0};
 };
 
 MS_REG_CPU_KERNEL(
   MatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
   MatmulDoubleCPUKernel);
-
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_OPENBLAS_MATMUL_DOUBLE_CPU_KERNEL_H_

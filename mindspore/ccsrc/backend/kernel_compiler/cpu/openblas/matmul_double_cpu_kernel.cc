@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/cpu/eigen/matmul_double_cpu_kernel.h"
-#include <Eigen/Dense>
+#include "backend/kernel_compiler/cpu/openblas/matmul_double_cpu_kernel.h"
 #include <vector>
+#include "openblas/cblas.h"
 
 namespace mindspore {
 namespace kernel {
@@ -25,13 +25,6 @@ constexpr size_t kMatMulInputsNum = 2;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 const size_t kIndexOffset = 2;
-using Eigen::ColMajor;
-using Eigen::Map;
-using Eigen::MatrixBase;
-using Eigen::Ref;
-using Eigen::RowMajor;
-template <int Major>
-using DoubleMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Major>;
 }  // namespace
 void MatmulDoubleCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -42,28 +35,19 @@ void MatmulDoubleCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (a_shape.size() != kAMatrixDimNum || b_shape.size() != kAMatrixDimNum || out_shape.size() != kAMatrixDimNum) {
     MS_LOG(EXCEPTION) << "The tensor rank of MatMul should be equal to 2.";
   }
-  trans_a_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, TRANSPOSE_A);
-  trans_b_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, TRANSPOSE_B);
 
-  a_row_ = a_shape[kDim0];
-  a_col_ = a_shape[kDim1];
-  b_row_ = b_shape[kDim0];
-  b_col_ = b_shape[kDim1];
-  out_row_ = out_shape[kDim0];
-  out_col_ = out_shape[kDim1];
-}
+  bool trans_a = AnfAlgo::GetNodeAttr<bool>(kernel_node, TRANSPOSE_A);
+  bool trans_b = AnfAlgo::GetNodeAttr<bool>(kernel_node, TRANSPOSE_B);
+  trans_a_ = trans_a ? CblasTrans : CblasNoTrans;
+  trans_b_ = trans_b ? CblasTrans : CblasNoTrans;
 
-template <typename Derived>
-inline void matmul_b(const MatrixBase<Derived> &A, double *b_addr, double *output_addr, size_t b_row_, size_t b_col_,
-                     size_t out_row_, size_t out_col_, bool trans_b) {
-  Map<DoubleMatrix<RowMajor>> output(output_addr, out_row_, out_col_);
-  if (trans_b) {
-    Map<DoubleMatrix<ColMajor>> b(b_addr, b_col_, b_row_);
-    output.noalias() = A * b;
-  } else {
-    Map<DoubleMatrix<RowMajor>> b(b_addr, b_row_, b_col_);
-    output.noalias() = A * b;
-  }
+  M_ = out_shape[kDim0];
+  N_ = out_shape[kDim1];
+  K_ = trans_a ? a_shape[kDim0] : a_shape[kDim1];
+
+  lda_ = trans_a ? SizeToInt(M_) : SizeToInt(K_);
+  ldb_ = trans_b ? SizeToInt(K_) : SizeToInt(N_);
+  ldc_ = N_;
 }
 
 bool MatmulDoubleCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -75,13 +59,7 @@ bool MatmulDoubleCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs
   const auto b_addr = reinterpret_cast<double *>(inputs[1]->addr);
   auto output_addr = reinterpret_cast<double *>(outputs[0]->addr);
 
-  if (trans_a_) {
-    Map<DoubleMatrix<ColMajor>> A(a_addr, a_col_, a_row_);
-    matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
-  } else {
-    Map<DoubleMatrix<RowMajor>> A(a_addr, a_row_, a_col_);
-    matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
-  }
+  cblas_dgemm(order_, trans_a_, trans_b_, M_, N_, K_, alpha_, a_addr, lda_, b_addr, ldb_, beta_, output_addr, ldc_);
 
   return true;
 }
