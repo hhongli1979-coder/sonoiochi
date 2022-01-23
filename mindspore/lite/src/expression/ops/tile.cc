@@ -34,16 +34,15 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
   Node::CreateConstTensor(1, {static_cast<int32_t>(multiples.size())}, kNumberTypeInt32, KHWC, "axis",
                           multiples.data());
 }
-std::unique_ptr<mindspore::schema::CNodeT> TileM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                             std::vector<uint32_t> outputIndex) {
+
+int TileM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto tile_param = reinterpret_cast<const TileParameter *>(OpParam());
-  auto tile_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::TileFusionT;
   for (size_t i = 0; i < tile_param->dims_size_; i++) {
     prim->dims.push_back(tile_param->dims_[i]);
   }
-  tile_node->primitive->value.value = prim;
-  return tile_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 namespace NN {

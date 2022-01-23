@@ -26,6 +26,7 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
     MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
     return;
   }
+  set_name(UniqueName("Reshape"));
   expr()->SetSize(2);
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_Reshape);
@@ -36,7 +37,12 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
     reshape_param->shape_[i] = shape.at(i);
   }
   Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
-  set_name(UniqueName("Reshape"));
+}
+
+int ReshapeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+   auto prim = new schema::ReshapeT;
+   cnode->primitive->value.value = prim;
+   return RET_OK;
 }
 
 static ImportReg reg(schema::PrimitiveType_Reshape,ReturnNode<ReshapeM>);

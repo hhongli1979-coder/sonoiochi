@@ -29,9 +29,16 @@ class AdamM: public Node {
   AdamM(float learning_rate, float beta1, float beta2, float eps,
         bool use_nesterov, float weight_decay, float loss_scale);
   std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) override;
+  void AddNetOutput(std::vector<EXPR *> &output) override { 
+    output.push_back(assign1_);
+    output.push_back(assign2_);
+  }
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   private:
   float weight_decay_;
   float loss_scale_;
+  EXPR *assign1_;
+  EXPR *assign2_;
 };
 
 }  // namespace lite

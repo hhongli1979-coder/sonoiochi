@@ -33,8 +33,7 @@ class TransposeM : public Node {
     auto trans = new TransposeM(res);
     return (*trans)({in}).front();
   }
-  std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                         std::vector<uint32_t> outputIndex);
+ int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }

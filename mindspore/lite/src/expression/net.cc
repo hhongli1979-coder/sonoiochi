@@ -70,15 +70,19 @@ std::vector<Node *> Net::Sort() {
 
 std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   auto nodes = Sort();
-  session_ = new ExportSession(outmap_);
+  auto s = new ExportSession(outmap_);
+  session_.reset(s);
   session_->Init(name(), "1.1.0");  // TODO take name from network
   for (auto node : nodes) {
-    node->MakeEntry(session_);
+    auto res = node->MakeEntry(session_.get());
+    if (res != RET_OK) {
+      MS_LOG(ERROR) << "failed in MakeEntry: " << node->name();
+      return nullptr;
+    }
   }
   session_->InOut(input_, output_);
   auto res = session_->meta_graph();
-  delete session_;
-  session_ = nullptr;
+  session_.release();
   return std::unique_ptr<schema::MetaGraphT>(res);
 }
 
@@ -104,6 +108,7 @@ int Net::BuildGrad(Node *optimizer) {
 int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
   auto NetOrder = Sort();
   optimizer_.reset(optimizer);
+  optimizer->AddNetOutput(output_);
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
@@ -139,7 +144,7 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
           MS_LOG(ERROR) << optimizer->name() << " is not an optimizer";
           return RET_ERROR;
         }
-        opt_op->set_name(name() + "/" + UniqueName(opt_op->name()));
+        opt_op->update_name(node->name());
         output_.push_back(opt.at(0));
       }
       auto link = std::make_pair(input, node->expr());
@@ -151,8 +156,8 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
 
 std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   auto _add = NN::Add();
-  if (!name().empty()) _add->set_name(name() + "/" + _add->name());
-  ops_.push_back(_add);
+  _add->set_name(name() + "/" + _add->name()); 
+   ops_.push_back(_add);
   return (*_add)(input);
 }
 

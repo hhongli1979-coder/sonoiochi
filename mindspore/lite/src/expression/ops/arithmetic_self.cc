@@ -38,7 +38,7 @@ ArithmeticSelfM::ArithmeticSelfM(schema::PrimitiveType type) : Node() {
 }
 
 // NEG OP
-NegM::NegM() : ArithmeticSelfM(schema::PrimitiveType_NegGrad) {
+NegM::NegM(int dummy) : ArithmeticSelfM(schema::PrimitiveType_NegGrad) {
   set_name(UniqueName("Neg"));
 }
 
@@ -47,18 +47,15 @@ std::vector<EXPR *> NegM::Grad(EXPR *yt) {
   return (*grad_neg)({yt});
 }
 
-std::unique_ptr<schema::CNodeT> NegM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = CNode(inputIndex, outputIndex);
+int NegM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::NegT;
-  add_node->primitive->value.value = prim;
-  return add_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
-
-static ImportReg regNeg(schema::PrimitiveType_NegGrad, ReturnNode<NegM>);
 
 namespace NN {
 Node *Neg() {
-  auto a = new NegM();
+  auto a = new NegM(0);
   return a;
 }
 }  // namespace NN

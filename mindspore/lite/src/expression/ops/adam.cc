@@ -15,9 +15,11 @@
  */
 
 #include "src/expression/ops/adam.h"
+#include <memory>
 #include "src/expression/ops.h"
 #include "src/expression/ops/assign.h"
 #include "nnacl/fp32_grad/optimizer.h"
+
 namespace mindspore {
 namespace lite {
 
@@ -60,9 +62,9 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
 
   // Adam Network
   expr()->SetSize(10);
-  auto assign1 = new AssignM();
+  auto assign1 = new AssignM(0);
   PushOp(assign1);
-  auto assign2 = new AssignM();
+  auto assign2 = new AssignM(0);
   PushOp(assign2);
   auto mul1 = NN::Mul();
   PushOp(mul1);
@@ -72,11 +74,11 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   mul1->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
   mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta1);
   auto o1 = (*mul1)({});
-  (*assign1)({mul1->input(0), o1.front()});
+  assign1_ = (*assign1)({mul1->input(0), o1.front()}).front();
   mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
   mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta2);
   auto o2 = (*mul2)({});
-  (*assign2)({mul2->input(0),o2.front()});
+  assign2_ = (*assign2)({mul2->input(0),o2.front()}).front();
   expr()->set_params(3, o1.front());
   expr()->set_params(4, o2.front());
   CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &learning_rate);
@@ -85,6 +87,15 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   CreateConstTensor(8, {1}, kNumberTypeFloat32, KHWC, "epsilon", &eps);
   // grad 9
   set_name("Adam");
+}
+
+int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+  auto param = reinterpret_cast<const AdamParameter *>(OpParam());
+  auto prim = new schema::AdamT;
+  prim->use_nesterov = param->use_nesterov_;
+  prim->use_locking = false;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 namespace NN {

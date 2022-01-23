@@ -58,9 +58,8 @@ std::vector<EXPR *> ArithmeticM::binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, E
   return out;
 }
 
-
 // Add Op
-AddM::AddM() : ArithmeticM(schema::PrimitiveType_AddFusion) {
+AddM::AddM(int dummy) : ArithmeticM(schema::PrimitiveType_AddFusion) {
   set_name(UniqueName("Add"));
 }
 
@@ -68,18 +67,17 @@ std::vector<EXPR *> AddM::Grad(EXPR *yt) {
   return binop_grad_common(input(0), input(1), yt, yt);
 }
 
-std::unique_ptr<schema::CNodeT> AddM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = CNode(inputIndex, outputIndex);
+int AddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::AddFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
-  add_node->primitive->value.value = prim;
-  return add_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 static ImportReg AddReg(schema::PrimitiveType_AddFusion, ReturnNode<AddM>);
 
 // Div op
-DivM::DivM() : ArithmeticM(schema::PrimitiveType_RealDiv) {
+DivM::DivM(int dummy) : ArithmeticM(schema::PrimitiveType_RealDiv) {
   set_name(UniqueName("RealDiv"));
 }
 std::vector<EXPR *> DivM::Grad(EXPR *yt) {
@@ -94,17 +92,15 @@ std::vector<EXPR *> DivM::Grad(EXPR *yt) {
   auto bc_y = (*neg_op)((*mul_op)({bc_x, o})).front();
   return binop_grad_common(x, y, bc_x, bc_y);
 }
-
-std::unique_ptr<schema::CNodeT> DivM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto add_node = CNode(inputIndex, outputIndex);
+int DivM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::RealDivT;
-  add_node->primitive->value.value = prim;
-  return add_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 static ImportReg DivReg(schema::PrimitiveType_DivFusion, ReturnNode<DivM>);
 
 // Mul op
-MulM::MulM() : ArithmeticM(schema::PrimitiveType_MulFusion) {
+MulM::MulM(int dummy) : ArithmeticM(schema::PrimitiveType_MulFusion) {
   set_name(UniqueName("Mul"));
 }
 
@@ -119,17 +115,16 @@ std::vector<EXPR *> MulM::Grad(EXPR *yt) {
   return binop_grad_common(x, y, bc_dx, bc_dy);
 }
 
-std::unique_ptr<schema::CNodeT> MulM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto mul_node = CNode(inputIndex, outputIndex);
+int MulM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::MulFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
-  mul_node->primitive->value.value = prim;
-  return mul_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 static ImportReg MulReg(schema::PrimitiveType_MulFusion, ReturnNode<MulM>);
 
 // Sub op
-SubM::SubM() : ArithmeticM(schema::PrimitiveType_SubFusion) {
+SubM::SubM(int dummy) : ArithmeticM(schema::PrimitiveType_SubFusion) {
   set_name(UniqueName("Sub"));
 }
 
@@ -140,31 +135,29 @@ std::vector<EXPR *> SubM::Grad(EXPR *yt) {
   auto neg_grad = (*neg)({yt}).front();
   return binop_grad_common(x, y, yt, neg_grad);
 }
-
-std::unique_ptr<schema::CNodeT> SubM::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
-  auto sub_node = CNode(inputIndex, outputIndex);
+int SubM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::SubFusionT;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
-  sub_node->primitive->value.value = prim;
-  return sub_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 static ImportReg SubReg(schema::PrimitiveType_SubFusion, ReturnNode<SubM>);
 
 namespace NN {
 Node *Add() {
-  auto a = new AddM();
+  auto a = new AddM(0);
   return a;
 }
 Node *Sub() {
-  auto a = new SubM();
+  auto a = new SubM(0);
   return a;
 }
 Node *Mul() {
-  auto a = new MulM();
+  auto a = new MulM(0);
   return a;
 }
 Node *Div() {
-  auto a = new DivM();
+  auto a = new DivM(0);
   return a;
 }
 

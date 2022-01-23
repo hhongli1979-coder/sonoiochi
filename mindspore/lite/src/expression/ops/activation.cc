@@ -56,17 +56,15 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   return res;
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> ActM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                             std::vector<uint32_t> outputIndex) {
+int ActM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto cnode = CNode(inputIndex, outputIndex);
   auto prim = new schema::ActivationT;
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
   prim->min_val = act_param->min_val_;
   prim->max_val = act_param->max_val_;
   cnode->primitive->value.value = prim;
-  return cnode;
+  return RET_OK;
 }
 
 static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
@@ -83,15 +81,13 @@ std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {
 }
 
 
-std::unique_ptr<mindspore::schema::CNodeT> ActGradM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                             std::vector<uint32_t> outputIndex) {
+int ActGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto cnode = CNode(inputIndex, outputIndex);
   auto prim = new schema::ActivationGradT;
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
   cnode->primitive->value.value = prim;
-  return cnode;
+  return RET_OK;
 }
 
 static ImportReg regGrad(schema::PrimitiveType_ActivationGrad, ReturnNode<ActGradM>);

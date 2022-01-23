@@ -46,7 +46,6 @@ class Net : public Node {
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
   std::set<Node *> FindLearnable() override;
-  ExportSession *session() { return session_; }
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
   int BuildGrad(Node *optimizer, std::set<Node *> learnable);
@@ -69,7 +68,7 @@ class Net : public Node {
   std::vector<EXPR *> output_;                  // network output expression
   std::vector<EXPR *> input_;                   // network input expression
   schema::MetaGraph *meta_graph_;
-  ExportSession *session_;
+  std::unique_ptr<ExportSession> session_;
   void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);
   std::unique_ptr<Node> optimizer_;
 };

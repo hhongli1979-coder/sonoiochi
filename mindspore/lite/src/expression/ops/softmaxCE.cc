@@ -34,12 +34,10 @@ std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
   return res;
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> SoftmaxCrossEntropyM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                                             std::vector<uint32_t> outputIndex) {
-  auto node = CNode(inputIndex, outputIndex);
+int SoftmaxCrossEntropyM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::SoftmaxCrossEntropyWithLogitsT;
-  node->primitive->value.value = prim;
-  return node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 namespace NN {

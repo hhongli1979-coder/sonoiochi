@@ -32,8 +32,7 @@ class ConvM : public Node {
   explicit ConvM(const ConvConfig &cfg);
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn() override;
 
  private:
@@ -49,15 +48,13 @@ class ConvM : public Node {
 class ConvInputGradM : public Node {
  public:
   explicit ConvInputGradM(ConvM &conv_node);
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                   std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class ConvFilterGradM : public Node {
  public:
   explicit ConvFilterGradM(ConvM &conv_node);
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite

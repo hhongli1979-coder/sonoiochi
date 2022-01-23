@@ -15,13 +15,13 @@
  */
 
 #include "src/expression/ops/assign.h"
-
+#include <memory>
 #include "nnacl/reshape_parameter.h"
 #include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
-AssignM::AssignM() : Node() {
+AssignM::AssignM(int dummy) {
   auto op_param = malloc(sizeof(OpParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
@@ -33,15 +33,21 @@ AssignM::AssignM() : Node() {
   set_name(UniqueName("Assign"));
 }
 
-static ImportReg reg(schema::PrimitiveType_Reshape,ReturnNode<AssignM>);
+int AssignM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+  auto prim = new schema::AssignT;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
+}
+
+static ImportReg reg(schema::PrimitiveType_Reshape, ReturnNode<AssignM>);
 
 namespace NN {
-Node *Assign(const std::vector<int> &shape) {
-  auto node = new AssignM();
+Node *Assign() {
+  auto node = new AssignM(0);
   node->set_name(Node::UniqueName("Assign"));
   return node;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

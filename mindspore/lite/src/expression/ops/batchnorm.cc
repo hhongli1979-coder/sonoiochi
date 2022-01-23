@@ -83,14 +83,12 @@ std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
   return bn_grad;
 }
 
-std::unique_ptr<schema::CNodeT> BatchNorm2dM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                          std::vector<uint32_t> outputIndex) {
+int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto bn_param = reinterpret_cast<const BatchNormParameter *>(OpParam());
-  auto bn_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::BatchNormT;
   prim->epsilon = bn_param->epsilon_;
-  bn_node->primitive->value.value = prim;
-  return bn_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 void BatchNorm2dM::SetLearn() {

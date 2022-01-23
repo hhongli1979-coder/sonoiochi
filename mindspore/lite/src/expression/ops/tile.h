@@ -30,8 +30,7 @@ class TileM: public Node {
   TileM() = default;
   TileM(const std::vector<int> &multiples);
   Param *weight() override { return input(1)->node()->data(); }
-  std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                         std::vector<uint32_t> outputIndex);
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite

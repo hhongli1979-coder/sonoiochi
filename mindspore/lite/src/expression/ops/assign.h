@@ -25,7 +25,9 @@ namespace mindspore {
 namespace lite {
 class AssignM : public Node {
  public:
-  AssignM();
+  AssignM() = default;
+  explicit AssignM([[maybe_unused]] int dummy);
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 }
 }

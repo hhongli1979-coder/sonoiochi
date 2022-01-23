@@ -123,8 +123,8 @@ int Node::InferShape() {
     e->set_format((o->format()));
     e->set_data_type(o->data_type());
     e->SetDims(o->shape());
-    std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << 
-    " format=" << e->format() << std::endl;
+   // std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << 
+   // " format=" << e->format() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);
@@ -156,23 +156,12 @@ Node *Node::CreateConstTensor(int index, std::vector<int> dims, TypeId data_type
   return tensor;
 }
 
-void Node::RenameWeights(std::string name) {
-  for (auto &in : inputs()) {
-    if (in != nullptr) {
-      Node *node = in->node();
-      if (node != nullptr) {
-        if (node->name()[0] == '/') {
-          node->set_name(name + node->name());
-        }
-      }
-    }
-  }
-}
 
-void Node::MakeEntry(ExportSession *session) {
+int Node::MakeEntry(ExportSession *session) {
   std::vector<uint32_t> input_idx;
   std::vector<uint32_t> output_idx;
   std::vector<uint8_t> empty;
+  if (primitive() == schema::PrimitiveType_Depend) return RET_OK;
   // create node input
   size_t inputs = InputsNum();
   for (size_t i = 0; i < inputs; i++) {
@@ -202,13 +191,21 @@ void Node::MakeEntry(ExportSession *session) {
   if (primitive() != schema::PrimitiveType_NONE) {
     if (output_idx.size() == 0) {
       std::cout << " no output for node " << name() << " (" << OutputsNum() << ")" << std::endl;
+      return RET_OK;
     }
     auto cnode = CreateCNode(input_idx, output_idx);
+    auto ret = UnPopulate(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "failed to populate cnode";
+      return RET_ERROR;
+    }
     session->meta_graph()->nodes.emplace_back(std::move(cnode));
   }
+
+  return RET_OK;
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> Node::CNode(std::vector<uint32_t> inputIndex,
+std::unique_ptr<schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex,
                                                               std::vector<uint32_t> outputIndex) {
   auto cnode = std::make_unique<schema::CNodeT>();
   cnode->primitive = std::make_unique<schema::PrimitiveT>();
@@ -219,14 +216,10 @@ std::unique_ptr<mindspore::schema::CNodeT> Node::CNode(std::vector<uint32_t> inp
   return cnode;
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                              std::vector<uint32_t> outputIndex) {
- MS_LOG(ERROR) << "Node " << schema::EnumNamePrimitiveType(primitive()) << " cannot be exported";
-  return nullptr;
+ int Node::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+  MS_LOG(ERROR) << "Node " << schema::EnumNamePrimitiveType(primitive()) << " cannot be exported";
+  return RET_ERROR;
 }
-
-
-
 
 std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name, int type, int data_type,
                                                                  const std::vector<int32_t> dims, int format,

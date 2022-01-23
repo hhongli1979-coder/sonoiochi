@@ -17,10 +17,12 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include <vector>
+
 
 namespace mindspore {
 namespace lite {
@@ -30,8 +32,7 @@ class ReduceM: public Node {
   ReduceM() = default;
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
   Param *weight() override { return input(1)->node()->data(); }
-  std::unique_ptr<mindspore::schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                         std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 

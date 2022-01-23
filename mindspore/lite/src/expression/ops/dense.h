@@ -29,8 +29,7 @@ class DenseM : public Node {
   DenseM() = default;
   DenseM(int in, int out, bool has_bias);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn();
  private:
   Param *weight() override { return input(1)->node()->data(); }

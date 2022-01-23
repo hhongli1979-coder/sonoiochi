@@ -27,6 +27,7 @@ namespace lite {
 
 class ArithmeticM : public Node {
  public:
+  ArithmeticM() = default;
   explicit ArithmeticM(schema::PrimitiveType type);
  protected:
   std::vector<EXPR *> binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, EXPR *dy);
@@ -34,35 +35,35 @@ class ArithmeticM : public Node {
 
 class AddM : public ArithmeticM {
  public:
-  AddM();
+  AddM() = default;
+  explicit AddM([[maybe_unused]] int  dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class DivM : public ArithmeticM {
  public:
-  DivM();
+  DivM() = default;
+  explicit DivM([[maybe_unused]] int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 
 class MulM : public ArithmeticM {
  public:
-  MulM();
+  MulM() = default;
+  explicit MulM([[maybe_unused]] int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class SubM : public ArithmeticM {
  public:
-  SubM();
+  SubM() = default;
+  explicit SubM([[maybe_unused]] int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite

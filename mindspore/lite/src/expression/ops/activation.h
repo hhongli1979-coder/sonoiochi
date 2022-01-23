@@ -26,11 +26,10 @@ namespace mindspore {
 namespace lite {
 class ActM : public Node {
  public:
-  ActM(): ActM(schema::ActivationType_NO_ACTIVATION) {}
+  ActM() = default;
   explicit ActM(schema::ActivationType type);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                             std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class ActGradM : public Node {
@@ -38,8 +37,7 @@ class ActGradM : public Node {
   ActGradM() : Node() {}            // for Import
   explicit ActGradM(Node &act);     // for Grad
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                             std::vector<uint32_t> outputIndex) override; // for export
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite 

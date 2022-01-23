@@ -29,8 +29,7 @@ class BatchNorm2dM : public Node {
  public:
   BatchNorm2dM(int outp, float momentum, float epsilon);
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn() override;                                           
 };
 

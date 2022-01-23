@@ -33,10 +33,9 @@ class ArithmeticSelfM : public Node {
 
 class NegM : public ArithmeticSelfM {
  public:
-  NegM();
+  explicit NegM(int dummy );
   std::vector<EXPR *> Grad(EXPR *expr) override;
-  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                              std::vector<uint32_t> outputIndex) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite

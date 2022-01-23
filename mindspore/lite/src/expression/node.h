@@ -56,20 +56,21 @@ class Node {
     auto x = construct(vec);
     return x;
   }
-  void set_primitive(schema::PrimitiveType primitive) { primitive_ = primitive;
-    if (OpParam() != nullptr) opParam_->type_ = primitive_;}
+  void set_primitive(schema::PrimitiveType primitive) {
+    primitive_ = primitive;
+    if (OpParam() != nullptr) opParam_->type_ = primitive_;
+  }
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
   void set_name(std::string name) { name_ = name; }
-  virtual void update_name(std::string name) {name_ = name + "/" + name_;}  
-  void RenameWeights(std::string name);
+  virtual void update_name(std::string name) { name_ = name + "/" + name_; }
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
   virtual void Add(Node *node){};
-  virtual std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) { return {}; }
+  virtual std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) { return {}; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
-  void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam),free); }
+  void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam), free); }
   static std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
   static std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
   template <typename T>
@@ -85,15 +86,16 @@ class Node {
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
   }
   virtual Param *weight() { return nullptr; }
-  EXPR *expr(int i) {return &expr_[i];}
+  EXPR *expr(int i) { return &expr_[i]; }
   EXPR *expr() { return expr(0); }
   std::vector<EXPR *> inputs() { return expr()[0].params(); }
-  size_t InputsNum() {return expr()[0].params().size();}
-  size_t OutputsNum() {return expr_.size();}
+  size_t InputsNum() { return expr()[0].params().size(); }
+  size_t OutputsNum() { return expr_.size(); }
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
   EXPR *output(int idx) { return expr(idx); }
   Node *CreateWeights(int index, std::vector<int> dims, TypeId data_type, int format, std::string name);
-  Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name, const void *data);
+  Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name,
+                          const void *data);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
@@ -102,25 +104,26 @@ class Node {
   std::vector<int> &dims() { return expr()->dims(); }
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
   // export
-  void MakeEntry(ExportSession *session);
+  int MakeEntry(ExportSession *session);
   void PushOp(Node *n) { ops_.push_back(n); }
+  virtual void AddNetOutput(std::vector<EXPR *> &output) {}
+
   std::shared_ptr<OpParameter> opParam_;
  protected:
-  std::vector<EXPR> expr_; // hold outputs
-  std::vector<Node *> ops_; //all nodes or subnets
+  std::vector<EXPR> expr_;   // hold outputs
+  std::vector<Node *> ops_;  // all nodes or subnets
   int InferShape();
   void AddLearn(Node *node) { learnable_.insert(node); }
- 
- virtual std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex,
-                                                              std::vector<uint32_t> outputIndex);
-std::unique_ptr<mindspore::schema::CNodeT> CNode(std::vector<uint32_t> inputIndex,
-                                                              std::vector<uint32_t> outputIndex);
-std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
-                                                                 const std::vector<int32_t> dims, int format,
-                                                                 const std::vector<uint8_t> &data);
+
+  std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
+  virtual int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode);
+  std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
+                                                const std::vector<int32_t> dims, int format,
+                                                const std::vector<uint8_t> &data);
+
  private:
-  int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors);
-  void FreeAllTensors(std::vector<Tensor*> *tensors);
+  int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors);
+  void FreeAllTensors(std::vector<Tensor *> *tensors);
   static int name_id;
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;

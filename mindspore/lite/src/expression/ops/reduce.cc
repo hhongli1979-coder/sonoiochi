@@ -38,17 +38,15 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
   Node::CreateConstTensor(1, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());
 }
 
-std::unique_ptr<mindspore::schema::CNodeT> ReduceM::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                                std::vector<uint32_t> outputIndex) {
+int ReduceM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto reduce_param = reinterpret_cast<const ReduceParameter *>(OpParam());
-  auto reduce_node = CNode(inputIndex, outputIndex);
   auto prim = new schema::ReduceFusionT;
   prim->keep_dims = reduce_param->keep_dims_;
   prim->mode = static_cast<schema::ReduceMode>(reduce_param->mode_);
   prim->coeff = reduce_param->coeff;
   prim->reduce_to_end = reduce_param->reduce_to_end_;
-  reduce_node->primitive->value.value = prim;
-  return reduce_node;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
 std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
