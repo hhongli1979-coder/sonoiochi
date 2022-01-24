@@ -189,6 +189,8 @@ class TrackedEvaluator : public Evaluator {
     bound_node_ = AnfNodeWeakPtr(node);
   }
 
+  EvaluatorPtr sub_evaluator() const { return sub_evaluator_; }
+
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
@@ -199,6 +201,7 @@ class TrackedEvaluator : public Evaluator {
  private:
   EvaluatorPtr sub_evaluator_;
 };
+using TrackedEvaluatorPtr = std::shared_ptr<TrackedEvaluator>;
 
 using FuncGraphCacheMap =
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
