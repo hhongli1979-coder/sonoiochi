@@ -582,6 +582,13 @@ class QueryCompiler:
         assert axis == 1
         return isinstance(input_dataframe.backend_frame.columns, pandas.MultiIndex)
 
+    @classmethod
+    def transpose(cls, df, copy):
+        map_func = ff.transpose(copy=copy)
+        frame = df.backend_frame.map(map_func)
+        frame.transpose()
+        return mpd.DataFrame(frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

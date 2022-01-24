@@ -763,3 +763,8 @@ class DataFrame(LogicalOpMixin):
         if f is not None:
             return self._qc.default_to_pandas("agg", func, *args, **kwargs)
         raise ValueError("{} is an unknown string function".format(func))
+
+    def transpose(self, copy=False):
+        return self._qc.transpose(self, copy=copy)
+
+    T = property(transpose)

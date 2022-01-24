@@ -333,3 +333,11 @@ class ApplyMap:
 
     def __call__(self, df):
         return df.applymap(**self.kwargs)
+
+
+class Transpose:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return df.transpose(**self.kwargs)

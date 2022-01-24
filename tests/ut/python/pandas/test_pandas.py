@@ -581,6 +581,23 @@ def test_getitem():
     TESTUTIL.compare(test_getitem_by_series_boolean_all_false, create_fn=TESTUTIL.create_df_small)
 
 
+def test_transpose():
+    def create_df_square_large(module):
+        df = module.DataFrame(np.arange(0, 10000).reshape((100, 100)), columns=[f"col{i}" for i in range(1, 101)])
+        return df
+
+    def create_df_nonsquare_large(module):
+        df = module.DataFrame(np.arange(0, 10000).reshape((500, 20)), columns=[f"col{i}" for i in range(1, 21)])
+        return df
+
+    def test_T(df):
+        return df.T
+
+    TESTUTIL.compare(test_T, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_T, create_fn=create_df_square_large)
+    TESTUTIL.compare(test_T, create_fn=create_df_nonsquare_large)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -638,3 +655,4 @@ if __name__ == "__main__":
     test_duplicated()
     test_applymap()
     test_getitem()
+    test_transpose()
