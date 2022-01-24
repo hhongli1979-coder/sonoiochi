@@ -90,7 +90,7 @@ int Fp32Relu6(const float *src, int length, float *dst) {
   MS_FLOAT_32xN(block_num) alpha_data = MS_MOVN_F32(block_size, alpha);                   \
   for (int block_max_size = length - block_num + 1; i < block_max_size; i += block_num) { \
     MS_FLOAT_32xN(block_num) src_tmp = MS_LD_F32(block_size, src + i);                    \
-    MS_FLOAT_32xN(block_num) mul_tmp = MS_MUL_F32(block_size, src_tmp, zero_data);        \
+    MS_FLOAT_32xN(block_num) mul_tmp = MS_MUL_F32(block_size, src_tmp, alpha_data);        \
     MS_MASK##block_size##_TYPE mask = MS_CMPGT_F32(block_size, zero_data, src_tmp);       \
     MS_ST_F32(block_size, dst + i, MS_BLEND_F32(block_size, src_tmp, mul_tmp, mask));     \
   }
