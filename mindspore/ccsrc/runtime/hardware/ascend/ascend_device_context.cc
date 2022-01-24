@@ -791,7 +791,9 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
-  // std::lock_guard<std::mutex> locker(launch_mutex_);
+  if (!is_dynamic_shape || (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
+    std::lock_guard<std::mutex> locker(launch_mutex_);
+  }
 
   // launch pre events
   MS_LOG(DEBUG) << "Launch pre-events for kernel " << kernel->fullname_with_scope();
