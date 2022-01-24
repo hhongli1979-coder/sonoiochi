@@ -16,7 +16,7 @@
 """Dynamic Tile op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-tile_op_info = TBERegOp("Tile") \
+tile_ds_op_info = TBERegOp("Tile") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
     .binfile_name("tile.so") \
@@ -36,7 +36,7 @@ tile_op_info = TBERegOp("Tile") \
     .get_op_info()
 
 
-@op_info_register(tile_op_info)
+@op_info_register(tile_ds_op_info)
 def _tile_ds_tbe():
     """Tile TBE register"""
     return

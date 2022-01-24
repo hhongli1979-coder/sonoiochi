@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,19 +50,13 @@ std::vector<int64_t> GetInferShape(const std::vector<int64_t> &input_shape, cons
 }
 
 abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int INDEX = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, INDEX, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto input_shape = shape_map[kShape];
   auto min_shape = shape_map[kMinShape];
   auto max_shape = shape_map[kMaxShape];
   std::vector<int64_t> multiples_v;
-  auto multiple_value = input_args[1]->BuildValue();
+  auto multiple_value = input_args[kInputIndex1]->BuildValue();
   if (multiple_value->isa<tensor::Tensor>()) {
     multiples_v = CheckAndConvertUtils::CheckTensorIntValue("multiples", multiple_value, prim_name);
   } else {
@@ -84,16 +78,9 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   return std::make_shared<abstract::Shape>(infer_shape, infer_shape_min, infer_shape_max);
 }
 
-TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name = prim->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x_type_map = input_args[0]->BuildType();
+TypePtr TileInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
+  auto x_type_map = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type_map);
   auto x_dtype = x_type_map->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_dtype);
@@ -104,8 +91,17 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 
 AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, input_num, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = TileInferShape(primitive, input_args);
+  auto infer_shape = TileInferType(primitive, input_args);
+  return abstract::MakeAbstract(infer_type, infer_shape);
 }
-REGISTER_PRIMITIVE_C(kNameTile, Tile);
+REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
