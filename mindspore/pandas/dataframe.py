@@ -557,6 +557,12 @@ class DataFrame(LogicalOpMixin):
 
     def rank(self, axis=0, method="average", numeric_only=None, na_option="keep", ascending=True, pct=False):
         axis = self._get_axis_number(axis)
+        if numeric_only and not isinstance(numeric_only, bool):
+            raise TypeError(f"numeric_only has to be a boolean value, Got {type(numeric_only)}")
+        if not isinstance(ascending, bool):
+            raise TypeError(f"ascending has to be a boolean value, Got {type(ascending)}")
+        if not isinstance(pct, bool):
+            raise TypeError(f"pct has to be a boolean value, Got {type(pct)}")
         output_dataframe = self._qc.rank(self, axis=axis, method=method, numeric_only=numeric_only, na_option=na_option,
                                          ascending=ascending, pct=pct)
         return output_dataframe
