@@ -23,6 +23,7 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   auto param = malloc(sizeof(OpParameter));  // TODO what is the parameter?
   expr()->SetSize(2);
   SetOpParam(param);
+  set_name("SoftmaxCrossEntropy");
   set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
   EXPR e(this);
   e.SetSize(0);

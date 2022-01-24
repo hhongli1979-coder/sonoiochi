@@ -34,8 +34,8 @@ class Net : public Node {
   virtual ~Net();
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
-    input_ = inputs;
     auto x = construct(inputs);
+    input_ = inputs;
     output_ = x;
     return x;
   }
@@ -63,33 +63,36 @@ class Net : public Node {
   }
   
   private:
+  std::unordered_set<Node *> visited_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
   std::vector<EXPR *> input_;                   // network input expression
-  schema::MetaGraph *meta_graph_;
-  std::unique_ptr<ExportSession> session_;
-  void TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack);
+  schema::MetaGraph *meta_graph_;               // imported meta_graph
+  std::unique_ptr<ExportSession> session_;      // export session
   std::unique_ptr<Node> optimizer_;
+  void TopoSortUtil(Node *v, std::stack<Node *> &stack);
+  void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> &outmap);
+  
 };
 
 
 class NetWithLoss: public Net {
   public:
-  NetWithLoss(Net *net, Node *loss): net_(net), loss_(loss) {
+  NetWithLoss(Net *net, Node *loss): net_(net), loss_fn_(loss) {
     REG(net_);
-    REG(loss_);
+    REG(loss_fn_);
    };
   std::vector <EXPR *> construct (const std::vector<EXPR *> &inputs) {
     auto input = inputs[0];
     auto label = inputs[1];
     auto x = (*net_)({input});
-    x = (*loss_)({x[0],label});
+    x = (*loss_fn_)({x[0],label});
     return x;
   }
   private:
   Net *net_;
-  Node *loss_;
+  Node *loss_fn_;
 };
 
 

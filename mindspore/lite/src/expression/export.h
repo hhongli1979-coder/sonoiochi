@@ -32,10 +32,10 @@ class ExportSession {
   ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap): outmap_(outmap) {}  
   int Init(const std::string model_name, std::string version);
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
-  int GetOutput(EXPR *expr) { return output_tensors_[expr]; }
+  int GetOutput(EXPR *expr) { return output_tensors_.at(expr); }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
   int InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs);
-  bool  IsToDependOnly(EXPR *expr);
+  bool IsToDependOnly(EXPR *expr);
  private:
   schema::MetaGraphT *meta_graph_;
   std::unordered_map<EXPR *, int> output_tensors_;  // output tensors per EXPR

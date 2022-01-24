@@ -44,27 +44,37 @@ std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
   return output_;
 }
 
-void Net::TopoSortUtil(EXPR *v, std::stack<EXPR *> &stack) {
-  v->visited = true;
-  for (auto e : outmap_[v])
-    if (!e->visited) TopoSortUtil(e, stack);
-  stack.push(v);
+void Net::TopoSortUtil(Node *node, std::stack<Node *> &stack) {
+  visited_.insert(node);
+  for (size_t i = 0; i < node->OutputsNum(); i++) {
+    auto expr = node->expr(i);
+    auto itr = outmap_.find(expr);
+    if (itr != outmap_.end()) {
+      for (auto &e : itr->second)
+        if (visited_.find(e->node()) == visited_.end()) {
+          TopoSortUtil(e->node(), stack);
+        }
+    }
+  }
+  stack.push(node);
 }
 
 std::vector<Node *> Net::Sort() {
-  std::stack<EXPR *> stack;
+  std::stack<Node *> stack;
   outmap_.clear();
   EXPR::CreateOutputMap(output_, outmap_);
   for (auto &itr : outmap_) {
     EXPR *e = itr.first;
-    if (!e->visited) TopoSortUtil(e, stack);
+    if (visited_.find(e->node()) == visited_.end()) {
+      TopoSortUtil(e->node(), stack);
+    }
   }
   std::vector<Node *> res;
   while (stack.empty() == false) {
-    res.push_back(stack.top()->node());
+    res.push_back(stack.top());
     stack.pop();
   }
-  EXPR::Clear(output_);
+  visited_.clear();
   return res;
 }
 
@@ -72,7 +82,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   auto nodes = Sort();
   auto s = new ExportSession(outmap_);
   session_.reset(s);
-  session_->Init(name(), "1.1.0");  // TODO take name from network
+  session_->Init(name(), "1.5.0");  // TODO take name from network
   for (auto node : nodes) {
     auto res = node->MakeEntry(session_.get());
     if (res != RET_OK) {
@@ -156,8 +166,8 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
 
 std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   auto _add = NN::Add();
-  _add->set_name(name() + "/" + _add->name()); 
-   ops_.push_back(_add);
+  _add->set_name(name() + "/" + _add->name());
+  ops_.push_back(_add);
   return (*_add)(input);
 }
 
@@ -173,13 +183,13 @@ int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
 }
 
 Net::~Net() {
-  #if 0
+#if 0
   for (auto e : input_) {
     if (e->node()->primitive() == schema::PrimitiveType_NONE) {
       delete e->node();
     }
   }
-  #endif
+#endif
   for (auto &itr : ops_) {
     delete itr;
   };

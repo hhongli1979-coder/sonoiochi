@@ -59,7 +59,7 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   op_param->use_nesterov_ = use_nesterov;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_Adam);
-
+  set_name("optimizer-Adam");
   // Adam Network
   expr()->SetSize(10);
   auto assign1 = new AssignM(0);
@@ -85,8 +85,6 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   CreateConstTensor(6, {1}, kNumberTypeFloat32, KHWC, "beta1", &beta1);
   CreateConstTensor(7, {1}, kNumberTypeFloat32, KHWC, "beta2", &beta2);
   CreateConstTensor(8, {1}, kNumberTypeFloat32, KHWC, "epsilon", &eps);
-  // grad 9
-  set_name("Adam");
 }
 
 int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {

@@ -180,12 +180,13 @@ int Node::MakeEntry(ExportSession *session) {
     if (session->IsToDependOnly(expr(i))) continue;
     output_idx.push_back(last_id + idx);
     session->UpdateOutput(expr(i), last_id + idx);
-    idx++;
     auto odims = dims(i);
     auto data_type = expr(i)->data_type();
     auto format = expr(i)->format();
     std::string footer = (i>0)?("-"+ std::to_string(i)):"";
     auto otensor = CreateTensor(name() + footer, type, data_type, odims, format, data);
+    std::cout << "tensor -" << last_id + idx << ": " << name() + footer << std::endl;
+    idx++;
     session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
   if (primitive() != schema::PrimitiveType_NONE) {
@@ -194,11 +195,13 @@ int Node::MakeEntry(ExportSession *session) {
       return RET_OK;
     }
     auto cnode = CreateCNode(input_idx, output_idx);
+    
     auto ret = UnPopulate(cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "failed to populate cnode";
       return RET_ERROR;
     }
+    std::cout << "node:" << cnode->name << " " << input_idx << " " << output_idx << std::endl;
     session->meta_graph()->nodes.emplace_back(std::move(cnode));
   }
 
@@ -239,6 +242,8 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
   }
   return tensorT;
 }
+
+
 
 Node::~Node() {
   for (auto &op: ops_) {
