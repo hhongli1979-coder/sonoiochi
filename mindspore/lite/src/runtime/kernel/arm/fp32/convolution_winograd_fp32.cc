@@ -77,7 +77,7 @@ int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
 }
 
 int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
-  std::cout << "ConfigInputOutput input_unit_ " << input_unit_ << std::endl;
+  std::cout << name_ << " ConfigInputOutput input_unit_ " << input_unit_ << std::endl;
   in_func_ = GetInputTransFunc(input_unit_);
   if (in_func_ == nullptr) {
     MS_LOG(ERROR) << "in_func_ is null.";
