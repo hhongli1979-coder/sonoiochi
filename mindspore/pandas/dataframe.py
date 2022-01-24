@@ -691,7 +691,6 @@ class DataFrame(LogicalOpMixin):
                                         col_levell=col_level,
                                         col_fill=col_fill)
 
-<<<<<<< HEAD
     def applymap(self, func, na_action=None, **kwargs):
         """Apply a function to a Dataframe element-wise.
 
@@ -757,7 +756,7 @@ class DataFrame(LogicalOpMixin):
             return self._qc.default_to_pandas(self, self.agg, func, *args, **kwargs)
 
         kwargs.pop("is_transform", None)
-        return self.apply(func, axis=axis, args=args, **kwargs)
+        return self.apply(func, axis=_axis, args=args, **kwargs)
 
     def _string_function(self, func, *args, **kwargs):
         f = self._qc._validate_string_func(func)
