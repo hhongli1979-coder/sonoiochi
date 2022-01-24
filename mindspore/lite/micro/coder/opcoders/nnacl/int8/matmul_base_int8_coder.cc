@@ -52,6 +52,10 @@ int MatMulBaseInt8Coder::InitTmpBuffer() {
       reinterpret_cast<int *>(allocator_->Malloc(kNumberTypeInt32, weight_bias_sums_size_, kWorkspace));
   }
   MS_CHECK_PTR(weight_bias_sums_);
+  if (param_->b_const_) {
+    *reinterpret_cast<int32_t *>(pack_b_ptr_) = b_pack_ptr_size_;
+    *reinterpret_cast<int32_t *>(weight_bias_sums_) = weight_bias_sums_size_;
+  }
   return RET_OK;
 }
 
@@ -154,6 +158,7 @@ int MatMulBaseInt8Coder::InitBias() {
     bias_ptr_size_ = static_cast<size_t>(max_bias_data_elements * sizeof(int));
     bias_ptr_ = reinterpret_cast<int *>(allocator_->Malloc(kNumberTypeInt32, kOnlineSize, kOnlinePackWeight));
     MS_CHECK_PTR(bias_ptr_);
+    *bias_ptr_ = bias_ptr_size_;
   }
   return RET_OK;
 }
@@ -195,15 +200,15 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
   NNaclInt8Serializer init_code;
   NNaclInt8Serializer code;
   if (bias_ptr_) {
-    init_code.CodeMallocExpression(bias_ptr_, bias_ptr_size_);
-    init_code.CodeFunction("memset", bias_ptr_, 0, bias_ptr_size_);
+    init_code.CodeBufferOffsetExpression(bias_ptr_, context->weight_name(),
+                                         context->weight_offset_name(), bias_ptr_size_);
     init_code.CodeFunction("memcpy", bias_ptr_, bias_tensor_, bias_tensor_->Size());
   }
   if (param_->b_const_) {
-    init_code.CodeMallocExpression(weight_bias_sums_, weight_bias_sums_size_);
-    init_code.CodeFunction("memset", weight_bias_sums_, 0, weight_bias_sums_size_);
-    init_code.CodeMallocExpression(pack_b_ptr_, b_pack_ptr_size_);
-    init_code.CodeFunction("memset", pack_b_ptr_, 0, b_pack_ptr_size_);
+    init_code.CodeBufferOffsetExpression(weight_bias_sums_, context->weight_name(),
+                                         context->weight_offset_name(), weight_bias_sums_size_);
+    init_code.CodeBufferOffsetExpression(pack_b_ptr_, context->weight_name(),
+                                         context->weight_offset_name(), b_pack_ptr_size_);
     init_code.CodeArray("init_filter_zp", quant_.filter_zp_, weight_quant_num_, false);
     init_code.CodeFunction("InitInt8MatrixB", filter_tensor_, weight_bias_sums_, pack_b_ptr_, param_->batch,
                            param_->deep_, param_->col_, param_->col_align_, param_->deep_16_, quant_.input_.zp_,

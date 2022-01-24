@@ -30,7 +30,8 @@ void CodeWeightFileHeader(std::ofstream &ofs, const std::unique_ptr<CoderContext
   }
   ofs << "#include <stdlib.h>\n"
       << "#include <string.h>\n"
-      << "extern unsigned char *" << ctx->buffer_name() << ";\n";
+      << "extern unsigned char *" << ctx->buffer_name() << ";\n"
+      << "extern unsigned char *" << ctx->weight_name() << ";\n";
   ofs << "enum STATUS {\n"
          "  RET_OK = 0,\n"
          "  RET_ERROR = 1,\n"
@@ -131,7 +132,6 @@ void CodeWeightInitFunc(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   }
   ofs << params << "\n";
   ofs << "  struct ModelParameter model_params[] = {\n" << origins << "  };\n";
-
   ofs << "\n";
   ofs << "  for(int i = 0; i < " << params_num << "; ++i) {\n"
       << "    if (model_params[i].offset + model_params[i].size > weight_size) {\n"
@@ -139,6 +139,30 @@ void CodeWeightInitFunc(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
          "    }\n"
       << "    memcpy(model_params[i].addr, (weight_buffer + model_params[i].offset), model_params[i].size);\n"
       << "  }\n";
+
+  size_t pack_weight_size = 0;
+  std::map<std::string, Tensor *> address_map;
+  for (const auto &item : ctx->tensors_map()) {
+    address_map.insert(std::make_pair(item.second, item.first));
+  }
+  for (auto &item : address_map) {
+    std::string name = item.first;
+    Tensor *tensor = item.second;
+    if (tensor->data() == nullptr) {
+      continue;
+    }
+    if (tensor->category() == lite::Category::VAR) {
+      size_t cur_tensor_size =  static_cast<int>(*(reinterpret_cast<int*>(tensor->data())));
+      pack_weight_size += cur_tensor_size;
+    }
+  }
+  if (pack_weight_size > 0) {
+    ofs << "  " << ctx->weight_name() << " = malloc(" << pack_weight_size << ");\n";
+    ofs << "  if (" << ctx->weight_name()  << " == NULL) {\n    return RET_ERROR;\n  }\n";
+    ofs << "  memset(" << ctx->weight_name() << ", 0, " << pack_weight_size <<  ");\n";
+    ofs << "  size_t "<< ctx->weight_offset_name() << " = 0;\n";
+    ofs << "\n";
+  }
   for (const auto &block : ctx->init_contents()) {
     ofs << "{\n" << block << "}\n";
   }

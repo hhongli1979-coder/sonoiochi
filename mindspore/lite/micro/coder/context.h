@@ -72,6 +72,7 @@ class CoderContext {
   std::string output_name() { return output_name_; }
   std::string buffer_name() { return buffer_name_; }
   std::string weight_name() { return weight_name_; }
+  std::string weight_offset_name() { return weight_offset_name_; }
 
   void AppendCode(const std::string &codeBlock);
 
@@ -103,6 +104,8 @@ class CoderContext {
   std::string buffer_name_;
   // model's weight tensors' address.
   std::string weight_name_;
+  // model's weight tensor offset name
+  std::string weight_offset_name_;
   // code blocks store the tensor will be packed runtime
   std::vector<std::string> initialContent_;
   // operator C Lang files list, depended by the net.c. it will be add to CMakeLists.txt

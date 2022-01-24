@@ -23,6 +23,7 @@ CoderContext::CoderContext() {
   this->output_name_ = kOutputPrefixName;
   this->buffer_name_ = kBufferPrefixName;
   this->weight_name_ = kWeightPrefixName;
+  this->weight_offset_name_ = kWeightOffsetName;
 }
 
 void CoderContext::AppendCode(const std::string &codeBlock) { this->code_blocks_.emplace_back(codeBlock); }
