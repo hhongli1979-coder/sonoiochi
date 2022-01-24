@@ -58,21 +58,41 @@ def test_properties():
     def test_values(df):
         return df.values
 
+    def create_df_0_index(module):
+        df = module.DataFrame({'id': []})
+        return df
+
+    def create_df_0_column(module):
+        df = module.DataFrame({}, index=[0, 1])
+        return df
+
+    def create_df_single_value(module):
+        df = module.DataFrame({0: [1]}, index=[0])
+        return df
+
+    def create_df_empty(module):
+        df = module.DataFrame([])
+        return df
+
+    def create_series_empty(module):
+        s = module.Series([])
+        return s
+
     TESTUTIL.compare(test_index, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_columns, TESTUTIL.create_df_duplicates)
-    TESTUTIL.compare(test_empty, TESTUTIL.create_df_0_index)
-    TESTUTIL.compare(test_empty, TESTUTIL.create_df_empty)
-    TESTUTIL.compare(test_empty, TESTUTIL.create_df_single_value)
+    TESTUTIL.compare(test_empty, create_df_0_index)
+    TESTUTIL.compare(test_empty, create_df_empty)
+    TESTUTIL.compare(test_empty, create_df_single_value)
     TESTUTIL.compare(test_shape, TESTUTIL.create_df_duplicates)
     # Need to find a way to compare 2 ndarrays
     # TESTUTIL.compare(test_values, TESTUTIL.create_df_applymap)
     TESTUTIL.compare(test_index, TESTUTIL.create_df_range_float)
-    TESTUTIL.compare(test_empty, TESTUTIL.create_series_empty)
+    TESTUTIL.compare(test_empty, create_series_empty)
     TESTUTIL.compare(test_empty, TESTUTIL.create_series_unique)
     TESTUTIL.compare(test_shape, TESTUTIL.create_series_range)
     TESTUTIL.compare(test_values, TESTUTIL.create_series_unique)
     # Need to find a way to compare 2 ndarrays
-    # TESTUTIL.compare(test_values, TESTUTIL.create_series_empty)
+    # TESTUTIL.compare(test_values, create_series_empty)
     """
     With 0-column mindspore.pandas.DataFrame, it runs into the following error:
       File "/home/nsyca/anaconda3/envs/py37/lib/python3.7/site-packages/mindspore/pandas/dataframe.py", line 141, in __repr__
@@ -83,7 +103,7 @@ def test_properties():
         if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
     IndexError: index 0 is out of bounds for axis 1 with size 0
     """
-    # TESTUTIL.compare(test_empty, TESTUTIL.create_df_0_column)
+    # TESTUTIL.compare(test_empty, create_df_0_column)
 
 def test_fillna():
     """

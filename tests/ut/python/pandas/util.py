@@ -252,26 +252,6 @@ class TestUtil:
         df = module.DataFrame([[1, 2.12], [3.356, 4.567]])
         return df
 
-    def create_df_0_index(self, module):
-        df = module.DataFrame({'id': []})
-        return df
-
-    def create_df_0_column(self, module):
-        df = module.DataFrame({}, index=[0, 1])
-        return df
-
-    def create_df_single_value(self, module):
-        df = module.DataFrame({0: [1]}, index=[0])
-        return df
-
-    def create_df_empty(self, module):
-        df = module.DataFrame([])
-        return df
-
-    def create_series_empty(self, module):
-        s = module.Series([])
-        return s
-
     ##built in function and performance compare functions
     def run_compare(self, function, create_fn=None, prep_fn=None):
         if create_fn == None:
