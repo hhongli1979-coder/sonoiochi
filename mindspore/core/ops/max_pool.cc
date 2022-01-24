@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -79,52 +79,111 @@ void MaxPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto in_shape = shape_map[kShape];
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   if (format == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
   }
+
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
 
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  auto pad_mode_value = (primitive->GetAttr(kPadMode));
-  auto pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  int64_t pad_mode;
+  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
+  auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+
+  const int64_t attr_size = 4;
+  (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);
+  if (std::any_of(strides.begin(), strides.end(), [](int64_t stride) { return stride <= 0; })) {
+    MS_LOG(EXCEPTION) << "Strides is not valid, strides must be positive.";
+  }
+  if (std::any_of(kernel_size.begin(), kernel_size.end(), [](int64_t size) { return size <= 0; })) {
+    MS_LOG(EXCEPTION) << "Kernel size is not valid, kernel size must be positive.";
+  }
+
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
   auto in_w = in_shape[3];
-  auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
   auto kernel_h = kernel_size[2];
   auto kernel_w = kernel_size[3];
   auto stride_h = strides[2];
   auto stride_w = strides[3];
+
   int64_t out_h = abstract::Shape::SHP_ANY;
   int64_t out_w = abstract::Shape::SHP_ANY;
+
   if (pad_mode == VALID) {
-    out_h = static_cast<int64_t>(ceil((in_h - (kernel_h - 1)) + static_cast<float>(stride_h) - 1) /
-                                 static_cast<float>(stride_h));
-    out_w = static_cast<int64_t>(ceil((in_w - (kernel_w - 1)) + static_cast<float>(stride_w) - 1) /
-                                 static_cast<float>(stride_w));
+    out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
+    out_w = static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
   } else if (pad_mode == SAME) {
-    out_h = static_cast<int64_t>(ceil(in_h / static_cast<float>(stride_h)));
-    out_w = static_cast<int64_t>(ceil(in_w / static_cast<float>(stride_w)));
+    out_h = static_cast<int64_t>(std::ceil(in_h / static_cast<float>(stride_h)));
+    out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
+
   if (format == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
   }
-  if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t a) { return a <= 0; })) {
-    MS_LOG(EXCEPTION) << "Kernel size is not valid.";
+
+  if (min_shape.empty() || max_shape.empty()) {
+    return std::make_shared<abstract::Shape>(out_shape);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+
+  auto max_batch = max_shape[0];
+  auto max_channel = max_shape[1];
+  auto max_in_h = max_shape[2];
+  auto max_in_w = max_shape[3];
+  auto min_batch = min_shape[0];
+  auto min_channel = min_shape[1];
+  auto min_in_h = min_shape[2];
+  auto min_in_w = min_shape[3];
+
+  int64_t max_out_h = abstract::Shape::SHP_ANY;
+  int64_t max_out_w = abstract::Shape::SHP_ANY;
+  int64_t min_out_h = abstract::Shape::SHP_ANY;
+  int64_t min_out_w = abstract::Shape::SHP_ANY;
+
+  if (pad_mode == VALID) {
+    max_out_h = static_cast<int64_t>(std::ceil((max_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
+    max_out_w = static_cast<int64_t>(std::ceil((max_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
+    min_out_h = static_cast<int64_t>(std::ceil((min_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
+    min_out_w = static_cast<int64_t>(std::ceil((min_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
+  } else if (pad_mode == SAME) {
+    max_out_h = static_cast<int64_t>(std::ceil(max_in_h / static_cast<float>(stride_h)));
+    max_out_w = static_cast<int64_t>(std::ceil(max_in_w / static_cast<float>(stride_w)));
+    min_out_h = static_cast<int64_t>(std::ceil(min_in_h / static_cast<float>(stride_h)));
+    min_out_w = static_cast<int64_t>(std::ceil(min_in_w / static_cast<float>(stride_w)));
+  }
+
+  std::vector<int64_t> max_out_shape = {max_batch, max_channel, max_out_h, max_out_w};
+  std::vector<int64_t> min_out_shape = {min_batch, min_channel, min_out_h, min_out_w};
+
+  if (format == NHWC) {
+    max_out_shape = {max_batch, max_out_h, max_out_w, max_channel};
+    min_out_shape = {min_batch, min_out_h, min_out_w, min_channel};
+  }
+
+  auto var_shape = input_args[kInputIndex0]->BuildShape();
+  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
+  if (!var_shape_ptr->IsDynamic()) {
+    if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t a) { return a <= 0; })) {
+      MS_LOG(EXCEPTION) << "Out_Shape size is not valid.";
+    }
+  }
+  return std::make_shared<abstract::Shape>(out_shape, min_out_shape, max_out_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MaxPoolInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
@@ -142,9 +201,13 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 
 AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = MaxPoolInferType(primitive, input_args);
+  auto infer_shape = MaxPoolInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_C(kNameMaxPool, MaxPool);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
