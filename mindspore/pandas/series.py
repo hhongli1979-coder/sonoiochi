@@ -61,6 +61,14 @@ class Series(LogicalOpMixin):
         return self.backend_frame.index
 
     @property
+    def shape(self):
+        return len(self.index),
+
+    @property
+    def empty(self):
+        return len(self.index) == 0
+
+    @property
     def values(self):
         return self.to_numpy()
 

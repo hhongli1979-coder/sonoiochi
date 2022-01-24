@@ -273,7 +273,14 @@ class TestUtil:
         #print("df pandas ---- ",df)
         #print(df.compare(df_ms.to_pandas()))
         if hasattr(df, 'equals'):
-            assert df.equals(df_ms.to_pandas())
+            if hasattr(df_ms, 'to_pandas'):
+                assert df.equals(df_ms.to_pandas())
+            elif type(df) == type(df_ms):
+                # print(type(df))
+                assert df.equals(df_ms)
+            else:
+                # Need to add logic to handle this case
+                assert False
         else:
             ## compare scalar
             assert df == df_ms
