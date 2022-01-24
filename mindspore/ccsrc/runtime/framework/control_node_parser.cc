@@ -1527,7 +1527,8 @@ FuncGraphPtr GetFuncGraph(const abstract::AbstractBasePtr &abs, const AnfNodePtr
     auto abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
     if (!abs_func_graph->specialized()) {
       MS_LOG(INFO) << "Unspecilized func graph abstract: " << abs_func_graph->ToString()
-                        << ", node: " << anf_node->DebugString();
+                   << ", node: " << anf_node->DebugString();
+      return nullptr;
     }
     return abs_func_graph->func_graph();
   }
@@ -1541,11 +1542,10 @@ FuncGraphPtr GetFuncGraph(const abstract::AbstractBasePtr &abs, const AnfNodePtr
 }
 
 std::vector<FuncGraphPtr> GetFuncGraphs(const AnfNodePtr &anf_node) {
-  if (IsValueNode<FuncGraph>(anf_node)) {
-    return {GetValueNode<FuncGraphPtr>(anf_node)};
-  }
   auto abs = anf_node->abstract();
-  MS_EXCEPTION_IF_CHECK_FAIL(abs != nullptr, "Null abstract of node: " + anf_node->DebugString());
+  if (abs == nullptr) {
+    return {};
+  }
   if (!abs->isa<abstract::AbstractFunction>()) {
     MS_LOG(EXCEPTION) << "Unexpected abs: " << abs->ToString() << ", anf_node: " << anf_node->DebugString();
   }
@@ -1558,6 +1558,10 @@ std::vector<FuncGraphPtr> GetFuncGraphs(const AnfNodePtr &anf_node) {
     abs_func->Visit(visit_func);
   } else {
     ret.emplace_back(GetFuncGraph(abs_func, anf_node));
+  }
+  // If get nullptr of func graph, it's a mind ir importing situation.
+  if (std::any_of(ret.begin(), ret.end(), [](const auto &func_graph) { return func_graph == nullptr; })) {
+    return {};
   }
   return ret;
 }
@@ -1574,15 +1578,15 @@ void ControlNodeParser::ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &
     std::vector<FuncGraphPtr> func_graphs;
     if (common::GetEnv("MS_DEV_ENABLE_DDE") == "1") {
       func_graphs = GetFuncGraphs(control_node->cast<CNodePtr>()->input(0));
-    } else {
+    }
+    if (func_graphs.empty()) {
       func_graphs = func_graph_analyzer->GetCallerFuncGraphs(control_node);
     }
-
     for (auto func_graph : func_graphs) {
       (void)call_node_to_func_graphs_[control_node].emplace(func_graph);
     }
   }
-}
+}  // namespace runtime
 
 const std::set<FuncGraphPtr> &ControlNodeParser::FetchFuncGraphbyCallNode(const AnfNodePtr &control_node) {
   const auto &iter = call_node_to_func_graphs_.find(control_node);
