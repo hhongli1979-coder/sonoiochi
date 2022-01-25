@@ -19,6 +19,17 @@
 #include "nnacl/fp32/common_func_fp32.h"
 #include "nnacl/fp32/winograd_transform.h"
 #include "nnacl/fp32/matmul_fp32.h"
+#include <time.h>
+
+uint64_t GetTimeUs1() {
+  struct timespec ts = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+    return 0;
+  }
+  // USECS_IN_SEC *NSECS_IN_USEC;
+  auto ret_val = static_cast<uint64_t>((ts.tv_sec * 1000000) + (ts.tv_nsec / 1000));
+  return ret_val;
+}
 
 // fp32 conv winograd
 void ConvWinogardFp32(const float *input_data, const float *trans_weight, const float *bias_data, float *output_data,
@@ -46,7 +57,7 @@ void ConvWinogardFp32(const float *input_data, const float *trans_weight, const 
   if (input_unit_square < conv_param->input_unit_) {
     return;
   }
-
+uint64_t posttime = 0;
   float *trans_input = buffer_list[0];
   float *gemm_out = buffer_list[1];
   float *tmp_data = buffer_list[2];
@@ -86,6 +97,8 @@ void ConvWinogardFp32(const float *input_data, const float *trans_weight, const 
                   in_channel, cal_num, oc8 * C8NUM, input_unit_square, 2);
       }
 
+uint64_t s_t = GetTimeUs1();
+
       // step 4 : output transform
       float *output_ptr = output_data + out_batch_offset;
       if (conv_param->out_format_ != NNACL_NC4HW4) {  // nc4hw4
@@ -100,6 +113,10 @@ void ConvWinogardFp32(const float *input_data, const float *trans_weight, const 
                                     out_func);
 #endif
       }
+
+      posttime =GetTimeUs1() - s_t + posttime;
     }
   }
+
+  printf("posttime---------- %ld\n",posttime);
 }
