@@ -494,10 +494,6 @@ void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int sr
   MS_STQ_F32(dst_data + (39 + l) * dst_step, src[offset - 3]);
   MS_STQ_F32(dst_data + (47 + l) * dst_step, src[offset - 2]);
   MS_STQ_F32(dst_data + (55 + l) * dst_step, src[offset - 1]);
-
-  for (int i = 0; i < 64; i++) {
-    MS_STQ_F32(dst_data + i * dst_step, m[i]);
-  }
 }
 #endif
 
