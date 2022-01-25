@@ -227,7 +227,7 @@ def test_agg():
     Test cummax
     """
     def test_agg(df):
-        df = df.agg()
+        df = df.agg(['sum', 'min'])
         return df
     TESTUTIL.compare(test_agg)
 
