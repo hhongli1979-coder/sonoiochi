@@ -35,7 +35,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   bn_param->momentum_ = momentum;
   bn_param->epsilon_ = epsilon;
   SetOpParam(op_param);
-  set_primitive(schema::PrimitiveType_BatchNorm);
+  set_primitive(schema::PrimitiveType_FusedBatchNorm);
   std::vector<int> dims = {outp};
   auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
   scale->data()->Fill(Param::Mode::ONES);
@@ -47,6 +47,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   var->data()->Fill(Param::Mode::ONES);
   SetLearn();
   EXPR e(this);
+  e.SetSize(0);
   // gamma
   expr_.emplace_back(e);
   // offset
@@ -63,7 +64,7 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
     return;
   }
   expr()->SetSize(6);
-  set_name(bn_node.name() + "/bnGrad");
+  set_name(bn_node.name() + "/" + kGradName + "/bnGrad");
   auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
   auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node.OpParam());
   bn_grad_param->epsilon_ = bn_param->epsilon_;
@@ -96,7 +97,13 @@ void BatchNorm2dM::SetLearn() {
   AddLearn(input(2)->node());
 }
 
-
+int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+  auto param = reinterpret_cast<const BNGradParameter *>(OpParam());
+  auto prim = new schema::BatchNormGradT;
+  prim->epsilon = param->epsilon_;
+  cnode->primitive->value.value = prim;
+  return RET_OK;
+}
 
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {

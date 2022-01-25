@@ -65,8 +65,8 @@ class Node {
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
-  void set_name(std::string name) { name_ = name; }
-  virtual void update_name(std::string name) { name_ = name + "/" + name_; }
+  void set_name(std::string name) { name_ = name;}
+  virtual void update_name(std::string name) { set_name(name + "/" + name_);}
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
   virtual void Add(Node *node){};

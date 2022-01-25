@@ -36,6 +36,7 @@ class BatchNorm2dM : public Node {
 class BatchNorm2dGradM : public Node {
  public:
   explicit BatchNorm2dGradM(BatchNorm2dM &bn_node);
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite

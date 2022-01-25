@@ -56,19 +56,19 @@ int main(int argc, char *argv[]) {
 }
 #else
 int main(int argc, char *argv[]) {
-  auto inputM = std::unique_ptr<Node>(NN::Input({16, 224, 224, 3}));
-  auto labelM = std::unique_ptr<Node>(NN::Input({100}));
+  const int batch=8;
+  auto inputM = std::unique_ptr<Node>(NN::Input({batch, 224, 224, 3}));
+  auto labelM = std::unique_ptr<Node>(NN::Input({batch,10}));
   EXPR *label = labelM->create("label");
   EXPR *input = inputM->create("input");
   auto optimizer = NN::Adam(0.2);
   auto loss = NN::SoftmaxCrossEntropy();
   Net *mnv2 = MobileNetV2();
-  auto x = (*mnv2)({input});
+  // auto x = (*mnv2)({input});
   // mnv2->PrintDot();
-  // auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
-  mnv2->PrintDot();
-  auto graph = mnv2->MakeMs("mnv2.ms");
+  auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
+  trained->MakeMs("mnv2_train.ms");
   // auto res = mnv2->Save(*graph,"mnv2.ms");
-  delete mnv2;
+  delete trained;
 }
 #endif

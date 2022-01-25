@@ -149,11 +149,11 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone(inGrad, input);
-        auto opt_op = opt.at(0)->node();
-        if (opt_op == nullptr) {
-          MS_LOG(ERROR) << optimizer->name() << " is not an optimizer";
+        if (opt.size() == 0) {
+          MS_LOG(ERROR) << "optimizer" << name() << "failure";
           return RET_ERROR;
         }
+        auto opt_op = opt.at(0)->node();
         opt_op->update_name(node->name());
         output_.push_back(opt.at(0));
       }

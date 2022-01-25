@@ -99,6 +99,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
     }
   }
   convBNReLU = new ConvBNReLU(input_channel, out_channels, 1);
+  out_channels_ = out_channels;
   features_->Add(convBNReLU);
   REG(features_);
 }
@@ -145,7 +146,7 @@ std::vector<EXPR *> MobileNetV2Combine::construct(const std::vector<EXPR *> &inp
 
 Net *MobileNetV2() {
   auto backbone = new MobileNetV2Backbone();
-  auto head = new MobileNetV2Head();
+  auto head = new MobileNetV2Head(backbone->out_channels_, 10);
   auto mnv2 = new MobileNetV2Combine(backbone, head);
   return mnv2;
 }

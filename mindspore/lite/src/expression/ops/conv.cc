@@ -72,7 +72,6 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
     in = TransposeM::TransposeCHW2HWC(yt);
     PushOp(in->node());
   }
-  in->node()->set_name(name() + in->node()->name());
   auto inGrad = new ConvInputGradM(*this);
   PushOp(inGrad);
   auto ig = (*inGrad)({in, input(1), inGrad->input(2)});
