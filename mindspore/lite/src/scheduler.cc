@@ -1219,7 +1219,8 @@ kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel, con
 }
 }  // namespace
 
-kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *src_node) {
+kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *src_node,
+                                                       std::vector<int> *partial_lists) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(src_node != nullptr);
   auto *primitive = src_node->primitive_;
@@ -1228,13 +1229,20 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
     return nullptr;
   }
   auto subgraph_index = GetPartialGraphIndex(src_node->primitive_, schema_version_);
-  auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
-  if (subgraph_kernel == nullptr) {
-    MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
-    return {};
+  if (IsContain(*partial_lists, subgraph_index)) {
+    MS_LOG(ERROR) << "Invalid model. The mode contains non-control flow subgraghs that are referenced cyclically.";
+    return nullptr;
+  } else {
+    std::vector<int> partials(*partial_lists);
+    partials.push_back(subgraph_index);
+    auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index, &partials);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
+      return {};
+    }
+    subgraph_kernel->set_name("subgraph_" + std::to_string(subgraph_index));
+    return subgraph_kernel;
   }
-  subgraph_kernel->set_name("subgraph_" + std::to_string(subgraph_index));
-  return subgraph_kernel;
 }
 
 #ifdef ENABLE_FP16
@@ -1281,11 +1289,11 @@ int Scheduler::SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_
 }
 #endif
 
-std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels() {
+std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels(std::vector<int> *partial_lists) {
   std::vector<kernel::LiteKernel *> kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, &kernels, &in_tensors, &out_tensors);
+  auto ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, &kernels, &in_tensors, &out_tensors, partial_lists);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << kMainSubGraphIndex;
     for (auto *kernel : kernels) {
@@ -1297,7 +1305,8 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels() {
   return kernels;
 }
 
-kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgraph_index) {
+kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgraph_index,
+                                                               std::vector<int> *partial_lists) {
   TypeId prefer_data_type = kTypeUnknown;
 #ifdef ENABLE_FP16
   if (SubGraphPreferDataType(subgraph_index, &prefer_data_type) != RET_OK) {
@@ -1308,7 +1317,8 @@ kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
   std::vector<kernel::LiteKernel *> kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(subgraph_index, &kernels, &in_tensors, &out_tensors, prefer_data_type);
+  auto ret =
+    ScheduleSubGraphToKernels(subgraph_index, &kernels, &in_tensors, &out_tensors, partial_lists, prefer_data_type);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << subgraph_index;
     for (auto *kernel : kernels) {
@@ -1332,11 +1342,12 @@ kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
   return subgraph_kernel;
 }
 
-std::vector<kernel::LiteKernel *> Scheduler::ScheduleSubGraphToSubGraphKernels(const int &subgraph_index) {
+std::vector<kernel::LiteKernel *> Scheduler::ScheduleSubGraphToSubGraphKernels(const int &subgraph_index,
+                                                                               std::vector<int> *partial_lists) {
   if (subgraph_index == kMainSubGraphIndex) {
-    return ScheduleMainSubGraphToKernels();
+    return ScheduleMainSubGraphToKernels(partial_lists);
   }
-  auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
+  auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index, partial_lists);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
     return {};
@@ -1384,10 +1395,11 @@ bool Scheduler::IsControlFlowPattern(const lite::Model::Node &partial_node) {
 
 int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type) {
   subgraphs_to_schedule_.push_back(kMainSubGraphIndex);
+  std::vector<int> partial_lists{kMainSubGraphIndex};
   while (!subgraphs_to_schedule_.empty()) {
     auto cur_subgraph_index = subgraphs_to_schedule_.front();
     subgraphs_to_schedule_.pop_front();
-    auto kernels = ScheduleSubGraphToSubGraphKernels(cur_subgraph_index);
+    auto kernels = ScheduleSubGraphToSubGraphKernels(cur_subgraph_index, &partial_lists);
     if (kernels.empty()) {
       MS_LOG(ERROR) << "ScheduleSubGraphToSubGraphKernel failed";
       return RET_ERROR;
@@ -1399,7 +1411,8 @@ int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_ker
 
 int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                          std::vector<lite::Tensor *> *in_tensors,
-                                         std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type) {
+                                         std::vector<lite::Tensor *> *out_tensors, std::vector<int> *partial_lists,
+                                         TypeId prefer_data_type) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->sub_graphs_.empty());
   MS_ASSERT(src_model_->sub_graphs_.size() > subgraph_index);
@@ -1432,7 +1445,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
         return RET_ERROR;
 #endif
       } else {
-        kernel = SchedulePartialToKernel(node);
+        kernel = SchedulePartialToKernel(node, partial_lists);
       }
     } else {
       kernel = ScheduleNodeToKernel(node, prefer_data_type);

@@ -30,7 +30,7 @@ using mindspore::schema::PrimitiveType_SparseToDense;
 
 namespace mindspore::kernel {
 int SparseToDenseCPUKernel::Init() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize2, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize3, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(in_tensors_[DIMENSION_2D]);
