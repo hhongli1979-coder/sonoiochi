@@ -44,6 +44,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool LoadData(const session::KernelGraph &graph) override;
   bool GenTask(const session::KernelGraph &graph);
   void GenKernelEvents(const session::KernelGraph &graph) override;
+  void GenKernelEventsForMindRT(const session::KernelGraph &graph);
   std::pair<vector<std::function<void()>>, vector<std::function<void()>>> GetKernelEventFuncs(
     const CNodePtr &kernel) const;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
