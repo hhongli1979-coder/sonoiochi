@@ -341,3 +341,16 @@ class Transpose:
 
     def __call__(self, df):
         return df.transpose(**self.kwargs)
+
+
+class AsType:
+    def __init__(self, **kwargs):
+        self.dtype = kwargs.get('dtype')
+        self.copy = kwargs.get('copy')
+        self.errors = kwargs.get('errors')
+
+    def __call__(self, df):
+        if isinstance(self.dtype, dict):
+            return df.astype({k: v for k, v in self.dtype.items() if k in df}, self.copy, self.errors)
+        else:
+            return df.astype(self.dtype, self.copy, self.errors)

@@ -589,6 +589,17 @@ class QueryCompiler:
         frame.transpose()
         return mpd.DataFrame(frame)
 
+    @classmethod
+    def astype(cls, df, dtype, copy, errors):
+        func = ff.astype(dtype=dtype, copy=copy, errors=errors)
+        if dtype == 'category':
+            shape = df.shape
+            frame = df.backend_frame.fold(func, axis=0)
+            frame = frame.repartition(shape)
+        else:
+            frame = df.backend_frame.map(func)
+        return mpd.DataFrame(frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
