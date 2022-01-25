@@ -32,6 +32,17 @@ int ReduceProdFp16(int outer_size, int inner_size, int axis_size, const float16_
                    int tid, int thread_num);
 int ReduceSumFp16(int outer_size, int inner_size, int axis_size, const float16_t *src_data, float16_t *dst_data,
                   int tid, int thread_num);
+
+int ReduceMeanCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                       int count);
+int ReduceMaxCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                      int count);
+int ReduceMinCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                      int count);
+int ReduceProdCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                       int count);
+int ReduceSumCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                      int count);
 #ifdef __cplusplus
 }
 #endif

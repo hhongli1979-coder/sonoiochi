@@ -23,8 +23,8 @@
 
 namespace mindspore::kernel {
 class ReduceFp16CPUKernel : public ReduceCPUKernel {
-  typedef int (*Fp16Reducer)(const int outer_size, const int inner_size, const int axis_size, const float16_t *src_data,
-                             float16_t *dst_data, const int tid, const int thread_num);
+  typedef int (*Fp16Reducer)(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                             int count);
 
  public:
   ReduceFp16CPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,

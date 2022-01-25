@@ -58,27 +58,39 @@ int ReduceCPUKernel::Prepare() {
 int ReduceCPUKernel::CallReduceUnit(int task_id) {
   CHECK_NULL_RETURN(src_data_);
   CHECK_NULL_RETURN(dst_data_);
+  int64_t element_num = inner_size_;
+  int stride = UP_DIV(element_num, reduce_param_->op_parameter_.thread_num_);
+  int count = MSMIN(stride, element_num - stride * task_id);
   if (data_type_ == kNumberTypeFloat32) {
     if (reducer_ == nullptr) {
       MS_LOG(ERROR) << "function reducer_ is null.";
       return RET_NULL_PTR;
     }
-    reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
-             static_cast<float *>(dst_data_), task_id, op_parameter_->thread_num_);
+    for (int i = 0; i < outer_size_; ++i) {
+      float *in_ptr = static_cast<float *>(src_data_) + i * axis_size_ * inner_size_ + task_id * stride;
+      float *out_ptr = static_cast<float *>(dst_data_) + i * inner_size_ + task_id * stride;
+      reducer_(inner_size_, axis_size_, in_ptr, out_ptr, count);
+    }
   } else if (data_type_ == kNumberTypeBool) {
     if (bool_reducer_ == nullptr) {
       MS_LOG(ERROR) << "function bool_reducer_ is null.";
       return RET_NULL_PTR;
     }
-    bool_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const bool *>(src_data_),
-                  static_cast<bool *>(dst_data_), task_id, op_parameter_->thread_num_);
+    for (int i = 0; i < outer_size_; ++i) {
+      bool *in_ptr = static_cast<bool *>(src_data_) + i * axis_size_ * inner_size_ + task_id * stride;
+      bool *out_ptr = static_cast<bool *>(dst_data_) + i * inner_size_ + task_id * stride;
+      bool_reducer_(inner_size_, axis_size_, in_ptr, out_ptr, count);
+    }
   } else {
     if (int_reducer_ == nullptr) {
       MS_LOG(ERROR) << "function int_reducer_ is null.";
       return RET_NULL_PTR;
     }
-    int_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const int *>(src_data_),
-                 static_cast<int *>(dst_data_), task_id, op_parameter_->thread_num_);
+    for (int i = 0; i < outer_size_; ++i) {
+      int *in_ptr = static_cast<int *>(src_data_) + i * axis_size_ * inner_size_ + task_id * stride;
+      int *out_ptr = static_cast<int *>(dst_data_) + i * inner_size_ + task_id * stride;
+      int_reducer_(inner_size_, axis_size_, in_ptr, out_ptr, count);
+    }
   }
   return RET_OK;
 }
@@ -209,14 +221,14 @@ void ReduceCPUKernel::FreeTmpBuffer() {
 }
 
 void ReduceCPUKernel::InitialKernelList() {
-  ReduceKernelList func_list[] = {{ReduceMode_ReduceSum, ReduceSum, IntReduceSum, nullptr},
-                                  {ReduceMode_ReduceMean, ReduceMean, IntReduceMean, nullptr},
-                                  {ReduceMode_ReduceMax, ReduceMax, IntReduceMax, nullptr},
-                                  {ReduceMode_ReduceMin, ReduceMin, IntReduceMin, nullptr},
-                                  {ReduceMode_ReduceProd, ReduceProd, IntReduceProd, nullptr},
-                                  {ReduceMode_ReduceSumSquare, ReduceSum, IntReduceSum, nullptr},
-                                  {ReduceMode_ReduceASum, ReduceSum, IntReduceSum, nullptr},
-                                  {ReduceMode_ReduceAll, nullptr, nullptr, ReduceAll}};
+  ReduceKernelList func_list[] = {{ReduceMode_ReduceSum, ReduceSumCalcFp32, ReduceSumCalcInt32, nullptr},
+                                  {ReduceMode_ReduceMean, ReduceMeanCalcFp32, ReduceMeanCalcInt32, nullptr},
+                                  {ReduceMode_ReduceMax, ReduceMaxCalcFp32, ReduceMaxCalcInt32, nullptr},
+                                  {ReduceMode_ReduceMin, ReduceMinCalcFp32, ReduceMinCalcInt32, nullptr},
+                                  {ReduceMode_ReduceProd, ReduceProdCalcFp32, ReduceProdCalcInt32, nullptr},
+                                  {ReduceMode_ReduceSumSquare, ReduceSumCalcFp32, ReduceSumCalcInt32, nullptr},
+                                  {ReduceMode_ReduceASum, ReduceSumCalcFp32, ReduceSumCalcInt32, nullptr},
+                                  {ReduceMode_ReduceAll, nullptr, nullptr, ReduceAllCalcBool}};
   int list_len = sizeof(func_list) / sizeof(ReduceKernelList);
   for (int i = 0; i < list_len; ++i) {
     if (mode_ == func_list[i].type_) {
