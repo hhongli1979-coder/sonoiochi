@@ -55,7 +55,7 @@ static OutputTransFunc OutputTransFuncList[] = {
 
 InputTransFunc GetInputTransFunc(int input_unit) { return InputTransFuncList[input_unit]; }
 
-void InputTransform4x4Unit_old_(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
+void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
   if (real_c == 4) {
     MS_FLOAT32X4 src[16];
@@ -141,7 +141,7 @@ void InputTransform4x4Unit_old_(const float *src_data, float *dst_data, int src_
 #endif
 }
 
-void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
+void InputTransform4x4Unit_old_(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
   if (real_c == 4) {
     MS_FLOAT32X4 src[16];
