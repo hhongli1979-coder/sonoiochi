@@ -18,8 +18,8 @@
 
 #include <string>
 #include <memory>
-
 #include "debug/rdr/base_recorder.h"
+
 namespace mindspore {
 class StringRecorder : public BaseRecorder {
  public:

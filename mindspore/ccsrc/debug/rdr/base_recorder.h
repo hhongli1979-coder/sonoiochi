@@ -17,9 +17,7 @@
 #define MINDSPORE_CCSRC_DEBUG_RDR_BASE_RECORDER_H_
 #include <memory>
 #include <string>
-#include <sstream>
-#include <chrono>
-#include <iomanip>
+#include <optional>
 #include "debug/common.h"
 #include "debug/env_config_parser.h"
 #include "mindspore/core/utils/log_adapter.h"
@@ -60,7 +58,6 @@ class BaseRecorder {
   std::optional<std::string> GetFileRealPath(const std::string &suffix = "") const;
 
   virtual void Export() {}
-  virtual void UpdateInfo(const BaseRecorder &recorder) {}
 
  protected:
   std::string module_;
@@ -71,5 +68,10 @@ class BaseRecorder {
   std::string delimiter_{"."};
 };
 using BaseRecorderPtr = std::shared_ptr<BaseRecorder>;
+
+class CNode;
+using CNodePtr = std::shared_ptr<CNode>;
+class FuncGraph;
+using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_BASE_RECORDER_H_

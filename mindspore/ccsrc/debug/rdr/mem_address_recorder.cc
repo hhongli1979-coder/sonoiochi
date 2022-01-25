@@ -16,12 +16,11 @@
 #include "debug/rdr/mem_address_recorder.h"
 #include <fstream>
 #include <sstream>
-#include <utility>
 #include "backend/kernel_compiler/kernel.h"
 
 namespace mindspore {
 namespace {
-std::string MemInfo2String(const std::string &label, const AddressPtrList &info) {
+std::string MemInfo2String(const std::string &label, const kernel::AddressPtrList &info) {
   std::ostringstream ss;
   ss << label << " " << info.size() << std::endl;
   for (size_t i = 0; i < info.size(); i++) {
