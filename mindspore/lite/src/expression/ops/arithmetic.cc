@@ -87,7 +87,6 @@ std::vector<EXPR *> DivM::Grad(EXPR *yt) {
   auto div_op = NN::Div();
   auto neg_op = NN::Neg();
   auto mul_op = NN::Mul();
-  
   auto bc_x = (*div_op)({yt, y}).front();
   auto bc_y = (*neg_op)((*mul_op)({bc_x, o})).front();
   return binop_grad_common(x, y, bc_x, bc_y);

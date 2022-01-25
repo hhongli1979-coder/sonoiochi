@@ -32,8 +32,10 @@
 namespace mindspore {
 namespace lite {
 
+
 class Node {
  public:
+  const std::string kGradName = "Gradients";
   Node(const std::string name) : opParam_(nullptr), name_(name) { expr_.emplace_back(this); }
   virtual ~Node();
   Node() : Node("") {}

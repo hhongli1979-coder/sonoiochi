@@ -61,7 +61,7 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
   dxGradParam->a_transpose_ = (ta && tb);
   dxGradParam->b_transpose_ = (ta || !tb);
-  dxGrad->set_name(name() + "/dxGrad");
+  dxGrad->set_name(name() + kGradName+"/dxGrad");
   EXPR *dx = nullptr;
   if (ta) {
     dx = (*dxGrad)({input(1), yt}).front();
@@ -82,7 +82,7 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
   dwGradParam->a_transpose_ = (!ta || tb);
   dwGradParam->b_transpose_ = ta && tb;
-  dwGrad->set_name(name() + "/dwGrad");
+  dwGrad->set_name(name() + kGradName+"/dwGrad");
   EXPR *dw = nullptr;
   if (tb) {
     dw = (*dwGrad)({yt, input(0), de}).front();

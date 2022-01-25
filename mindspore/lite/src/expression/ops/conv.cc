@@ -112,7 +112,7 @@ int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node(){
   CloneOpParam<ConvParameter>(conv_node.OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
-  set_name("Gradient/conv2DBackpropInput");
+  set_name(kGradName + "/conv2DBackpropInput");
   expr()->SetSize(3);
   auto x = conv_node.input(0);
   CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
@@ -141,7 +141,7 @@ int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) :Node() {
   CloneOpParam<ConvParameter>(conv_node.OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
-  set_name("Gradient/conv2DBackpropFilter");
+  set_name(kGradName + "/conv2DBackpropFilter");
   expr()->SetSize(4);
   auto w = conv_node.input(1);
   CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());

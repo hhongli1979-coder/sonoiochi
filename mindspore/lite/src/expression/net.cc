@@ -82,7 +82,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   auto nodes = Sort();
   auto s = new ExportSession(outmap_);
   session_.reset(s);
-  session_->Init(name(), "1.5.0");  // TODO take name from network
+  session_->Init(name(), Version());
   for (auto node : nodes) {
     auto res = node->MakeEntry(session_.get());
     if (res != RET_OK) {
@@ -90,7 +90,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
       return nullptr;
     }
   }
-  session_->InOut(input_, output_);
+  session_->InOut(input_, real_output_);
   auto res = session_->meta_graph();
   session_.release();
   return std::unique_ptr<schema::MetaGraphT>(res);
@@ -175,6 +175,7 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
   auto x = (*net)(inputs);
   net->BuildGrad(optimizer);
+  net->real_output_ = {loss_fn->output(0)};
   return net;
 }
 

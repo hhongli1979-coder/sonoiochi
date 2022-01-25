@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace lite {
 
-#define REG(_name)  Register(_name,#_name)                                                            \
+#define REG(_name) Register(_name, #_name)
 
 class ExportSession;
 
@@ -37,12 +37,13 @@ class Net : public Node {
     auto x = construct(inputs);
     input_ = inputs;
     output_ = x;
+    real_output_ = x;
     return x;
   }
   void update_name(std::string name) override;
   Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
-  
+
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
   std::set<Node *> FindLearnable() override;
@@ -52,49 +53,50 @@ class Net : public Node {
   std::unique_ptr<schema::MetaGraphT> MakeMs();
   std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
-  int Save(const schema::MetaGraphT& graph, std::string filename);
-  protected:
+  int Save(const schema::MetaGraphT &graph, std::string filename);
+
+ protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
     if (node != nullptr) {
-     PushOp(node);
-     node->update_name(name);
+      PushOp(node);
+      node->update_name(name);
+    }
   }
-  }
-  
-  private:
+
+ private:
   std::unordered_set<Node *> visited_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
-  std::vector<EXPR *> input_;                   // network input expression
-  schema::MetaGraph *meta_graph_;               // imported meta_graph
-  std::unique_ptr<ExportSession> session_;      // export session
+  std::vector<EXPR *> real_output_;
+  std::vector<EXPR *> input_;               // network input expression
+  schema::MetaGraph *meta_graph_;           // imported meta_graph
+  std::unique_ptr<ExportSession> session_;  // export session
   std::unique_ptr<Node> optimizer_;
   void TopoSortUtil(Node *v, std::stack<Node *> &stack);
   void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> &outmap);
-  
 };
 
-
-class NetWithLoss: public Net {
-  public:
-  NetWithLoss(Net *net, Node *loss): net_(net), loss_fn_(loss) {
+class NetWithLoss : public Net {
+ public:
+  NetWithLoss(Net *net, Node *loss) : net_(net), loss_fn_(loss) {
     REG(net_);
     REG(loss_fn_);
-   };
-  std::vector <EXPR *> construct (const std::vector<EXPR *> &inputs) {
+    loss_fn_->set_name("_loss_fn");
+  };
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) {
     auto input = inputs[0];
     auto label = inputs[1];
     auto x = (*net_)({input});
-    x = (*loss_fn_)({x[0],label});
+    x = (*loss_fn_)({x[0], label});
     return x;
   }
-  private:
+
+ private:
   Net *net_;
   Node *loss_fn_;
 };
-
 
 }  // namespace lite
 }  // namespace mindspore

@@ -6,6 +6,7 @@ epoch_num=1
 threads=2
 in_folder=${base}/trc/system_test/train_io
 model_name=mobilenetv2
+debug="gdb --args"
 
 LD_LIBRARY_PATH=${base}/mindspore/lite/build/src:${base}/mindspore/lite/build/minddata:${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build  \
    ${debug} ${app_path} \
