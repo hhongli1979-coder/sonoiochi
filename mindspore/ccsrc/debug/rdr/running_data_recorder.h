@@ -23,18 +23,9 @@
 #include "debug/rdr/graph_recorder.h"
 
 namespace mindspore {
-class FuncGraph;
-class CNode;
-using FuncGraphPtr = std::shared_ptr<FuncGraph>;
-using CNodePtr = std::shared_ptr<CNode>;
-
 namespace kernel {
-class Address;
 struct KernelLaunchInfo;
-using AddressPtr = std::shared_ptr<Address>;
 }  // namespace kernel
-using AddressPtrList = std::vector<kernel::AddressPtr>;
-struct MemInfo;
 #ifdef ENABLE_D
 namespace device {
 namespace ascend {

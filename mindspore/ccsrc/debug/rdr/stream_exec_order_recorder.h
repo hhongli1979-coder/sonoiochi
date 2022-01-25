@@ -39,19 +39,17 @@ class ExecNode {
   json ExecNode2Json() const;
 
  private:
-  size_t index_;
-  std::string node_name_;
-  uint32_t logic_id_;
-  uint32_t stream_id_;
-  std::string node_info_;
+  size_t index_{0};
+  std::string node_name_{""};
+  uint32_t logic_id_{0};
+  uint32_t stream_id_{0};
+  std::string node_info_{""};
   uint32_t event_id_{0};
   std::vector<uint32_t> label_ids_;
   std::vector<uint32_t> active_stream_ids_;
 };
 using ExecNodePtr = std::shared_ptr<ExecNode>;
 
-class CNode;
-using CNodePtr = std::shared_ptr<CNode>;
 class StreamExecOrderRecorder : public BaseRecorder {
  public:
   StreamExecOrderRecorder() : BaseRecorder() {}
