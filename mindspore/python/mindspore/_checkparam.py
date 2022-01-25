@@ -859,6 +859,25 @@ class Validator:
     def check_type_support(dtype, device, supported_dtypes):
         return dtype in supported_dtypes or not context.get_context('device_target') == device
 
+    @staticmethod
+    def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
+        if len(csr_shp) != len(values_shp) + 1:
+            raise ValueError("Values' dimension should equal to csr_tensor's dimension - 1.")
+        if len(indices_shp) != 1:
+            raise ValueError(f"Indices must be a 1-dimension tensor, but got a {len(indices_shp)} dimension tensor.")
+        if len(indptr_shp) != 1:
+            raise ValueError(f"Indptr must be a 1-dimension tensor, but got a {len(indptr_shp)} dimension tensor.")
+        if csr_shp[0] + 1 != indptr_shp[0]:
+            raise ValueError(f"Indptr must have length (1 + shape[0]), but got: {indptr_shp[0]}")
+        if values_shp[1:] != csr_shp[2:]:
+            raise ValueError("csr_tensor's shape should match with values' shape.")
+    
+    @staticmethod
+    def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
+        if indptr_dtype not in (mstype.int16, mstype.int32, mstype.int64):
+            raise TypeError("Indptr must have integer data type.")
+        if indices_dtype not in (mstype.int16, mstype.int32, mstype.int64):
+            raise TypeError("Indices must have integer data type.")
 
 def check_input_format(input_param):
     """Judge input format."""

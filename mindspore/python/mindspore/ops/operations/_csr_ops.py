@@ -113,7 +113,7 @@ class CSRMV(PrimitiveWithInfer):
 
 class CSRMul(PrimitiveWithInfer):
     """
-    Elemwise multiplication on a CSRTensor and a dense tensor.
+    Elemwise multiplication of a CSRTensor and a dense tensor.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.

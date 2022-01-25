@@ -215,6 +215,35 @@ ShapeVector BroadcastShape(ShapeVector shpx, ShapeVector shpy) {
   return shp;
 }
 
+void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp) {
+  constexpr auto kCSRMulBatchPos = 2;
+  int dlen = SizeToInt(sparse_shp.size()) - SizeToInt(dense_shp.size());
+  if (dlen < 0) {
+    MS_EXCEPTION(ValueError) << "Currently, only support dense tensor broadcast to sparse tensor, "
+                             << "but sparse tensor has " << sparse_shp.size() << " dimensions, "
+                             << "and dense tensor has " << dense_shp.size() << " dimensions, ";
+  }
+  for (int i = 0; i < dlen; i++) {
+      (void)dense_shp.insert(dense_shp.begin(), 1);
+  }
+  if (sparse_shp.size() != dense_shp.size()) {
+    MS_LOG(EXCEPTION) << "Failure: sparse_shp.size() != dense_shp.size().";
+  }
+  for (size_t i = 0; i < sparse_shp.size(); i++) {
+    auto s = sparse_shp[i];
+    auto d = dense_shp[i];
+    if (i < kCSRMulBatchPos) {
+      if (d != s && d != 1) {
+        MS_EXCEPTION(ValueError) << "Dense shape cannot broadcast to sparse shape.";
+      }
+    } else {
+      if (d != s) {
+        MS_EXCEPTION(ValueError) << "Currently, sparse shape and dense shape must equal in feature dimensions.";
+      }
+    }
+  }
+}
+
 size_t TypeIdSize(const TypeId data_type) {
   const size_t unsupported_type_error = 0;
   auto iter = type_map.find(data_type);
