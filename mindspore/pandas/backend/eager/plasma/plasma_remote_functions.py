@@ -53,6 +53,22 @@ def _remote_set_index(client, data_id, labels):
     return data, meta_data
 
 
+def _remote_squeeze(client, data_id, axis):
+    values = client.get([data_id])
+    data = pickle.loads(values[0])
+    if axis == None or axis == 1 and len(data.columns) == 1:
+        output = data.squeeze(axis=1)
+    elif axis == None or axis == 0 and len(data.index) == 1:
+        output = data.squeeze(axis=0)
+    else:
+        output = data
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
 #-------------------------------
 # Multiple data remote functions
 #-------------------------------

@@ -71,41 +71,113 @@ def reduce(partitions, reduce_func, axis=0):
     return output_partitions
 
 
-def repartition(partitions, output_shape, min_block_size):
-    input_shape = partitions.shape
+def repartition(parts, output_shape, mblock_size):
+    """Perform repartition on partitions, experimental.
 
-    def slice_task(df, i, j, part_row_size, part_col_size, p, q):
-        return Partition.put(
-            df.iloc[i: i + part_row_size, j: j + part_col_size].copy(),
-            (p, q),
-            part_row_size,
-            part_col_size)
+    Args:
+        parts (np.ndarray): numpy array of Partition objects.
+        output_shape (tuple(int, int)): the expected output partition shape.
+        mblock_size (int): the minimum block size.
 
-    if input_shape == (1, 1):
-        df = partitions[0, 0].get()
+    Returns:
+        result (np.ndarray): numpy array of Partition objects.
+    """
+    row_size, col_size = output_shape
+    if parts.shape == (1, 1):
+        df = parts[0, 0].get()
+        is_series = type(df) is pandas.Series
+        if is_series:
+            row_len = df.shape[0]
+            col_len = None
+        else:
+            row_len, col_len = df.shape
+        if row_len == 0:
+            # If dataframe is empty, there is no need to repartition it
+            return parts
+        row_quot = row_len // row_size
+        row_remain = row_len % row_size
+        row_block_size = row_quot if row_remain == 0 else row_quot + 1
+        part_row_size = max(row_block_size, mblock_size)
+        row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+        row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+
+        if not is_series:
+            col_quot = col_len // col_size
+            col_remain = col_len % col_size
+            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            part_col_size = max(col_block_size, mblock_size)
+            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+
+        def slice_task(df, i, j, row_slice, col_slice, is_series=False):
+            if is_series:
+                return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
+            else:
+                return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
+
+        output_parts = np.ndarray((row_size, col_size), dtype=object)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {}
+            if is_series:
+                for rs, i in zip(row_slices, range(row_size)):
+                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, True)] = (i, 0)
+            else:
+                for rs, i in zip(row_slices, range(row_size)):
+                    for cs, j in zip(col_slices, range(col_size)):
+                        future_parts[executor.submit(slice_task, df, i, j, rs, cs)] = (i, j)
+
+            for future in concurrent.futures.as_completed(future_parts):
+                coord = future_parts[future]
+                output_parts[coord] = future.result()
+        return output_parts
     else:
-        df = to_pandas(partitions)
-    part_row_size = max(1, math.ceil(len(df) / output_shape[0]))
-    part_col_size = max(1, math.ceil(len(df.columns) / output_shape[1]))
-    n_rows = len(df) // part_row_size if len(df) % part_row_size == 0 else len(df) // part_row_size + 1
-    n_cols = len(df.columns) // part_col_size if len(df.columns) % part_col_size == 0 \
-        else len(df.columns) // part_col_size + 1
-    if n_rows == 0:
-        # No need to repartition an empty dataframe
-        return partitions
-    output_partitions = np.ndarray((n_rows, n_cols), dtype=object)
+        cur_rp, cur_cp = parts.shape
+        if cur_rp != row_size:
+            parts = axis_repartition(parts, output_shape[0], axis=0, mblock_size=mblock_size)
+        if cur_cp != col_size:
+            parts = axis_repartition(parts, output_shape[1], axis=1, mblock_size=mblock_size)
+        return parts
+
+
+def axis_repartition(parts, size, axis=0, mblock_size=32):
+    def task(p_array, t_size, tid):
+        t_res = np.ndarray(t_size, dtype=object)
+        if axis == 0:
+            for i, d in repart_range_dict.items():
+                segments = []
+                for m, s in d.items():
+                    segments.append(p_array[m].data.iloc[s])
+                data = pandas.concat(segments, axis=axis)
+                t_res[i] = Partition(data, (i, tid), *data.shape)
+        else:
+            for j, d in repart_range_dict.items():
+                segments = []
+                for m, s in d.items():
+                    segments.append(p_array[m].data.iloc[:, s])
+                data = pandas.concat(segments, axis=axis)
+                t_res[j] = Partition(data, (tid, j), *data.shape)
+        return t_res
+
+    repart_range_dict, axis_size = get_axis_repart_range(parts, size, axis=axis, mblock_size=mblock_size)
+    if axis == 0:
+        new_shape_row = axis_size
+        new_shape_col = len(parts[0])
+    else:
+        new_shape_row = len(parts)
+        new_shape_col = axis_size
+    result = np.ndarray((new_shape_row, new_shape_col), dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
-        future_parts = {}
-        for i, p in zip(range(0, len(df), part_row_size), range(output_shape[0])):
-            for j, q in zip(range(0, len(df.columns), part_col_size), range(output_shape[1])):
-                future_parts[executor.submit(slice_task, df, i, j, part_row_size, part_col_size, p, q)] = (p, q)
-
-        for future in concurrent.futures.as_completed(future_parts):
-            input_coord = future_parts[future]
-            output_part = future.result()
-            output_partitions[output_part.coord] = output_part
-
-    return output_partitions
+        if axis == 0:
+            future_parts = {executor.submit(task, parts[:, j], new_shape_row, j): j for j in range(new_shape_col)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                result[:, idx] = future.result()
+        else:
+            future_parts = {executor.submit(task, parts[i, :], new_shape_col, i): i for i in range(new_shape_row)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                result[idx, :] = future.result()
+    return result
 
 
 def axis_partition(partitions, axis):
@@ -275,3 +347,18 @@ def set_index(partitions, labels):
             if fid in input_futures:
                 input_row, _ = input_futures[fid].coord
                 input_futures[fid].set_index(sub_labels[input_row])
+
+
+def squeeze(partitions, axis):
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                output_part = input_futures[fid].squeeze(axis)
+                output_partitions[output_part.coord] = output_part
+
+    return output_partitions

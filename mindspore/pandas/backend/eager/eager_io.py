@@ -94,7 +94,10 @@ def read_csv(filepath, **kwargs):
 def _partition_numpy(input_array, index, columns, output_shape):
 
     def slice_task(input_array, index, columns, i, j, part_row_size, part_col_size, p, q):
-        input_rows, input_cols = input_array.shape
+        input_rows = input_array.shape[0]
+        input_cols = 1
+        if input_array.ndim == 2:
+            input_cols = input_array.shape[1]
         i_end = min(i + part_row_size, input_rows)
         j_end = min(j + part_col_size, input_cols)
         if index is None:
@@ -105,14 +108,20 @@ def _partition_numpy(input_array, index, columns, output_shape):
             column_slice = range(j, j_end)
         else:
             column_slice = columns[j : j_end].copy()
-        input_slice = input_array[i : i_end, j : j_end].copy()
+        if input_array.ndim == 2:
+            input_slice = input_array[i : i_end, j : j_end].copy()
+        else:
+            input_slice = input_array[i : i_end].copy()
         return Partition.put(
                     pandas.DataFrame(input_slice, index=index_slice, columns=column_slice),
                     (p, q),
                     i_end - i,
                     j_end - j)
 
-    input_rows, input_cols = input_array.shape
+    input_rows = input_array.shape[0]
+    input_cols = 1
+    if input_array.ndim == 2:
+        input_cols = input_array.shape[1]
     part_row_size = max(1, math.ceil(input_rows / output_shape[0]))
     part_col_size = max(1, math.ceil(input_cols / output_shape[1]))
     n_rows = input_rows // part_row_size if input_rows % part_row_size == 0 else input_rows // part_row_size + 1
