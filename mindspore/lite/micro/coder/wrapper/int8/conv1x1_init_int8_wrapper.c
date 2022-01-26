@@ -43,16 +43,19 @@ int Conv1x1Init(int8_t *src_weight, int32_t *src_bias, int32_t *filter_zps, int3
   /* InitWeightBiasArm32 */
   /* weight */
   size_t size = UP_ROUND(input_channel, C16NUM) * UP_ROUND(output_channel, C2NUM) * sizeof(int8_t);
-  int8_t *packed_weight_ = ((*offset + size) <= buf_size) ? (int8_t *)(buf + *offset) : NULL;
-  if (packed_weight_ == NULL) {
+  if ((*offset + size) > buf_size) {
     return NNACL_ERR;
   }
+  int8_t *packed_weight_ = (int8_t *)(buf + *offset);
   *offset += size;
   memset(packed_weight_, 0, size);
   RowMajor2Row2x16MajorInt8(src_weight, packed_weight_, output_channel, input_channel);
   /* bias */
   size = (size_t)UP_ROUND(output_channel, C2NUM);
-  int32_t *bias_data_ = ((*offset + size * sizeof(int32_t)) <= buf_size) ? (int32_t *)(buf + *offset) : NULL;
+  if ((*offset + size * (int32_t)) > buf_size) {
+    return NNACL_ERR;
+  }
+  int32_t *bias_data_ = (int32_t *)(buf + *offset);
   *offset += size * sizeof(int32_t);
   if (bias_data_ == NULL) {
     free(packed_weight_);

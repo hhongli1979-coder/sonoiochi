@@ -197,9 +197,7 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
             "matmul_int8_wrapper.c",
           });
   std::string value_str_end = ";\n";
-  NNaclInt8Serializer init_code;
-  NNaclInt8Serializer code;
-  NNaclInt8Serializer w_init_size_code;
+  NNaclInt8Serializer init_code, code, w_init_size_code;
   size_t w_buf_size = 0;
   if (bias_ptr_) {
     init_code.CodeBufferOffsetExpression(bias_ptr_, context->weight_name(), context->weight_offset_name(),
@@ -213,7 +211,6 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
     init_code.CodeBufferOffsetExpression(pack_b_ptr_, context->weight_name(), context->weight_offset_name(),
                                          context->weight_size_name(), b_pack_ptr_size_);
     w_buf_size += weight_bias_sums_size_ + b_pack_ptr_size_;
-
     init_code.CodeArray("init_filter_zp", quant_.filter_zp_, weight_quant_num_, false);
     init_code.CodeFunction("InitInt8MatrixB", filter_tensor_, weight_bias_sums_, pack_b_ptr_, param_->batch,
                            param_->deep_, param_->col_, param_->col_align_, param_->deep_16_, quant_.input_.zp_,
@@ -246,14 +243,11 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
     }
     std::string batch_b_ptr_str = pack_b_ptr_str + "+" + std::to_string(i * param_->col_align_ * param_->deep_16_);
     std::string batch_c_ptr_str = c_ptr_str + "+" + std::to_string(i * param_->row_ * param_->col_);
-
     int stride = thread_stride_ * col_tile_;
     int cur_stride = kDefaultTaskId * stride;
     int res_stride = param_->col_ - cur_stride;
     int cur_oc = MSMIN(stride, res_stride);
-    if (cur_oc <= 0) {
-      return RET_OK;
-    }
+    if (cur_oc <= 0) return RET_OK;
     code.CodeStruct("matmul_quant_parameter", quant_, weight_quant_num_);
     std::string cur_left = "int32_t *cur_left = matmul_quant_parameter.left_shift_";
     std::string cur_right = "int32_t *cur_right = matmul_quant_parameter.right_shift_";

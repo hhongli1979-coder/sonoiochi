@@ -16,7 +16,7 @@ clang-format --verbose -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$\|**/*\.h$\|**
 echo "=====CPPCHECK=========="
 cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep '**/*\.cc$\|**/*\.cpp$') 
 echo "=====LIZARD=========="
-lizard -L 100 -C 50 -w ${list}
+lizard -L 100 -C 19 -w ${list}
 echo "=====CPPLINT========="
 cpplint --linelength=120 --extensions=h,cc,c --filter=-build/header_guards,-build/c++11 --quiet \
 --exclude="mindspore/lite/src/ops/ops_def.cc" ${list}
