@@ -199,16 +199,21 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
   std::string value_str_end = ";\n";
   NNaclInt8Serializer init_code;
   NNaclInt8Serializer code;
+  NNaclInt8Serializer w_init_size_code;
+  size_t w_buf_size = 0;
   if (bias_ptr_) {
-    init_code.CodeBufferOffsetExpression(bias_ptr_, context->weight_name(),
-                                         context->weight_offset_name(), bias_ptr_size_);
+    init_code.CodeBufferOffsetExpression(bias_ptr_, context->weight_name(), context->weight_offset_name(),
+                                         context->weight_size_name(), bias_ptr_size_);
     init_code.CodeFunction("memcpy", bias_ptr_, bias_tensor_, bias_tensor_->Size());
+    w_buf_size += bias_ptr_size_;
   }
   if (param_->b_const_) {
-    init_code.CodeBufferOffsetExpression(weight_bias_sums_, context->weight_name(),
-                                         context->weight_offset_name(), weight_bias_sums_size_);
-    init_code.CodeBufferOffsetExpression(pack_b_ptr_, context->weight_name(),
-                                         context->weight_offset_name(), b_pack_ptr_size_);
+    init_code.CodeBufferOffsetExpression(weight_bias_sums_, context->weight_name(), context->weight_offset_name(),
+                                         context->weight_size_name(), weight_bias_sums_size_);
+    init_code.CodeBufferOffsetExpression(pack_b_ptr_, context->weight_name(), context->weight_offset_name(),
+                                         context->weight_size_name(), b_pack_ptr_size_);
+    w_buf_size += weight_bias_sums_size_ + b_pack_ptr_size_;
+
     init_code.CodeArray("init_filter_zp", quant_.filter_zp_, weight_quant_num_, false);
     init_code.CodeFunction("InitInt8MatrixB", filter_tensor_, weight_bias_sums_, pack_b_ptr_, param_->batch,
                            param_->deep_, param_->col_, param_->col_align_, param_->deep_16_, quant_.input_.zp_,
@@ -219,6 +224,7 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
                       param_->col_, param_->col_align_, param_->deep_16_, quant_.input_.zp_, "init_filter_zp",
                       bias_ptr_, param_->b_transpose_, filter_per_channel_);
   }
+  w_init_size_code.CodeAddAssignExpression(context->weight_size_name(), w_buf_size);
   std::string a_ptr_str = allocator_->GetRuntimeAddr(input_tensor_);
   std::string c_ptr_str = allocator_->GetRuntimeAddr(output_tensor_);
   std::string pack_b_ptr_str = allocator_->GetRuntimeAddr(pack_b_ptr_);
@@ -275,6 +281,7 @@ int MatMulBaseInt8Coder::DoCode(CoderContext *const context) {
   MS_LOG(DEBUG) << "FullConnectionInt8Coder has been called";
   context->AppendInitCode(init_code.str());
   context->AppendCode(code.str());
+  context->AppendInitWeightSizeCode(w_init_size_code.str());
   return RET_OK;
 }
 }  // namespace mindspore::lite::micro::nnacl

@@ -279,7 +279,7 @@ void CodeFreeResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderCo
   ofs << "  for (int i = 0; i < " << num << "; ++i) {\n"
       << "    *(allocated[i]) = NULL;\n"
       << "  }\n";
-  ofs << "  if (" << ctx->weight_name() << " != NULL) {\n" 
+  ofs << "  if (" << ctx->weight_name() << " != NULL) {\n";
   ofs << "    free(" << ctx->weight_name() << ");\n";
   ofs << "    " << ctx->weight_name() << " = NULL;\n  }\n";
   ofs << "}\n";

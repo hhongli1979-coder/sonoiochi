@@ -135,14 +135,25 @@ class Serializer {
   }
 
   template <typename T>
-  void CodeBufferOffsetExpression(T t, const std::string &ptr_name, const std::string &off_name, size_t size) {
+  void CodeBufferOffsetExpression(T t, const std::string &buf_name, const std::string &buf_off_name,
+                                  const std::string &buf_size_name, size_t size) {
     if (size == 0) {
       MS_LOG(ERROR) << "CodeBufferOffsetExpression size is zero";
       exit(1);
     }
     GenCode(t);
-    code << " = (void*)(" << ptr_name <<  " + " << off_name << ");\n";
-    code << off_name << " += " << size << ";\n";
+    code << " = ( (" << buf_off_name << " + " << size << ") <= " << buf_size_name << ") ? "
+         << "(void*)(" << buf_name <<  " + " << buf_off_name << ") : NULL;\n";
+    code << "if (";
+    GenCode(t);
+    code << " == NULL) {\n";
+    code << "  return RET_ERROR;\n";
+    code << "}\n";
+    code << buf_off_name << " += " << size << ";\n";
+  }
+
+  void CodeAddAssignExpression(const std::string &dst, size_t src) {
+    code << dst << " += " << src << ";\n";
   }
 
   std::streamsize precision(std::streamsize size) {
