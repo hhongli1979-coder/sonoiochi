@@ -1797,9 +1797,10 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   py::object elt_obj = python_adapter::GetPyObjAttr(node, "elt");
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
-  auto list_append_op = prim::kPrimListAppend;
   MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
-  auto new_list = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(list_append_op), list_param, elt_node});
+  auto attr = list_body_block->func_graph()->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimGetAttr), list_param, NewValueNode("append")});
+  auto new_list = list_body_block->func_graph()->NewCNodeInOrder({attr, elt_node});
   // Return new list in true branch graph.
   if_true_block->func_graph()->set_output(new_list);
 

@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <deque>
 #include "debug/trace.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -492,47 +493,120 @@ AnfNodePtr ConvertSparseGetAttrToTupleGetItem(const CNodePtr &node, const int64_
   return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, cons_node});
 }
 
+AnfNodePtr ConvertListAppendToMakeTuple(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  const auto &inputs = node->inputs();
+  // Inputs should be [list_append, list, value]
+  const size_t expect_inputs_size = 3;
+  CheckInputsSize(inputs.size(), expect_inputs_size, GetCNodeFuncName(node));
+
+  const size_t origin_list_idx = 1;
+  const size_t new_value_idx = 2;
+
+  if (IsPrimitiveCNode(inputs[origin_list_idx], prim::kPrimListAppend)) {
+    // Recursively replace ListAppend with MakeTuple
+    auto new_node = ConvertListAppendToMakeTuple(inputs[origin_list_idx]->cast<CNodePtr>());
+    if (new_node != nullptr) {
+      node->set_input(origin_list_idx, new_node);
+    } else {
+      return nullptr;
+    }
+  }
+
+  if (IsPrimitiveCNode(inputs[origin_list_idx], prim::kPrimMakeTuple) ||
+      IsPrimitiveCNode(inputs[origin_list_idx], prim::kPrimMakeList)) {
+    std::vector<AnfNodePtr> make_tuple_inputs;
+    make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    auto make_list_input = inputs[origin_list_idx]->cast<CNodePtr>()->inputs();
+    make_tuple_inputs.insert(make_tuple_inputs.end(), make_list_input.begin() + 1, make_list_input.end());
+    make_tuple_inputs.push_back(inputs[new_value_idx]);
+    return node->func_graph()->NewCNode(make_tuple_inputs);
+  }
+
+  if (IsValueNode<ValueSequence>(inputs[origin_list_idx])) {
+    // Convert value list/tuple to make tuple
+    ValuePtr value = inputs[origin_list_idx]->cast<ValueNodePtr>()->value();
+    auto value_seq = value->cast<ValueSequencePtr>();
+    std::vector<AnfNodePtr> make_tuple_inputs;
+    make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+    std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(make_tuple_inputs),
+                   [](const ValuePtr &val) -> ValueNodePtr { return NewValueNode(val); });
+    make_tuple_inputs.push_back(inputs[new_value_idx]);
+    return node->func_graph()->NewCNode(make_tuple_inputs);
+  }
+  MS_LOG(WARNING) << "Backend unsupported primitive ListAppend can't be replaced by make_tuple, "
+                     "that may cause compile failed. Node Info:"
+                  << node->ToString();
+  return nullptr;
+}
+
+AnfNodePtr GenNewNode(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimMakeList)) {
+    return ConvertMakeListToMakeTuple(node->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimListGetItem)) {
+    return ConvertListGetItemToTupleGetItem(node->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimListSetItem)) {
+    return ConvertListSetItemToTupleSetItem(node->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimListAppend)) {
+    return ConvertListAppendToMakeTuple(node->cast<CNodePtr>());
+  }
+  if (IsValueNode<ValueList>(node)) {
+    return ConvertValueListNodeToValueTupleNode(node->cast<ValueNodePtr>());
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMakeSparseTensor) || IsPrimitiveCNode(node, prim::kPrimMakeRowTensor)) {
+    return ConvertMakeSparseToMakeTuple(node->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetIndices) ||
+      IsPrimitiveCNode(node, prim::kPrimRowTensorGetIndices)) {
+    constexpr int64_t indices_index = 0;
+    return ConvertSparseGetAttrToTupleGetItem(node->cast<CNodePtr>(), indices_index);
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetValues) ||
+      IsPrimitiveCNode(node, prim::kPrimRowTensorGetValues)) {
+    constexpr int64_t value_index = 1;
+    return ConvertSparseGetAttrToTupleGetItem(node->cast<CNodePtr>(), value_index);
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetDenseShape) ||
+      IsPrimitiveCNode(node, prim::kPrimRowTensorGetDenseShape)) {
+    constexpr int64_t shape_index = 2;
+    return ConvertSparseGetAttrToTupleGetItem(node->cast<CNodePtr>(), shape_index);
+  }
+  return nullptr;
+}
+
 bool CleanAfterOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
 
   bool changed = false;
-  // Since `manager->Replace(...);` will modify member `all_nodes_`, so `all_node` can't be a ref var
-  auto all_node = manager->all_nodes();
-  for (auto &node : all_node) {
+  auto seen = NewSeenGeneration();
+  std::deque<AnfNodePtr> todo;
+  todo.emplace_back(root->output());
+  while (!todo.empty()) {
+    AnfNodePtr node = todo.front();
+    todo.pop_front();
     MS_EXCEPTION_IF_NULL(node);
-    auto cnode = node->cast<CNodePtr>();
-    AnfNodePtr new_node = nullptr;
-    if (IsPrimitiveCNode(node, prim::kPrimMakeList)) {
-      new_node = ConvertMakeListToMakeTuple(cnode);
-    } else if (IsPrimitiveCNode(node, prim::kPrimListGetItem)) {
-      new_node = ConvertListGetItemToTupleGetItem(cnode);
-    } else if (IsPrimitiveCNode(node, prim::kPrimListSetItem)) {
-      new_node = ConvertListSetItemToTupleSetItem(cnode);
-    } else if (IsValueNode<ValueList>(node)) {
-      new_node = ConvertValueListNodeToValueTupleNode(node->cast<ValueNodePtr>());
-    } else if (IsPrimitiveCNode(node, prim::kPrimMakeSparseTensor) ||
-               IsPrimitiveCNode(node, prim::kPrimMakeRowTensor)) {
-      new_node = ConvertMakeSparseToMakeTuple(cnode);
-    } else if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetIndices) ||
-               IsPrimitiveCNode(node, prim::kPrimRowTensorGetIndices)) {
-      constexpr int64_t indices_index = 0;
-      new_node = ConvertSparseGetAttrToTupleGetItem(cnode, indices_index);
-    } else if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetValues) ||
-               IsPrimitiveCNode(node, prim::kPrimRowTensorGetValues)) {
-      constexpr int64_t value_index = 1;
-      new_node = ConvertSparseGetAttrToTupleGetItem(cnode, value_index);
-    } else if (IsPrimitiveCNode(node, prim::kPrimSparseTensorGetDenseShape) ||
-               IsPrimitiveCNode(node, prim::kPrimRowTensorGetDenseShape)) {
-      constexpr int64_t shape_index = 2;
-      new_node = ConvertSparseGetAttrToTupleGetItem(cnode, shape_index);
+    if (node->seen_ == seen) {
+      continue;
     }
-
+    node->seen_ = seen;
+    AnfNodePtr new_node = GenNewNode(node);
     if (new_node != nullptr) {
       new_node->set_abstract(node->abstract());
       MS_LOG(DEBUG) << "Replace node: " << node->DebugString() << " with new_node: " << new_node->DebugString();
       (void)manager->Replace(node, new_node);
       changed = true;
+      node = new_node;
+    }
+
+    if (IsValueNode<FuncGraph>(node)) {
+      todo.emplace_back(GetValueNode<FuncGraphPtr>(node)->output());
+    } else if (node->isa<CNode>()) {
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(todo));
     }
   }
 
