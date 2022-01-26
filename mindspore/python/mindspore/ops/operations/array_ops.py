@@ -782,6 +782,7 @@ class Transpose(Primitive):
     def __init__(self):
         """Initialize Transpose"""
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Unique(Primitive):
