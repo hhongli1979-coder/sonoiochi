@@ -16,28 +16,35 @@ import copy
 import pandas
 from pandas._libs.lib import no_default
 
+import mindspore.pandas as mpd
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager.eager_frame import EagerFrame
 from . import config
-from .compiler.graph import LogicalOpMixin
+from .compiler.query_plan import PlanOpMixin
 
 
-class Series(LogicalOpMixin):
+class Series(PlanOpMixin):
     def __init__(self, backend_frame=None, index=None):
+        if backend_frame is not None:
+            if type(backend_frame) in [BaseFrame, EagerFrame]:
+                self.backend_frame = backend_frame
+            else:
+                from .compiler.query_compiler import QueryCompiler as qc
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None,
+                                                             container_type=pandas.Series)
+
         if config.mode == 'lazy':
-            # In lazy mode, these attributes are not yet set
-            self.backend_frame = None
-            from .compiler.logical_plan import LogicalPlan as qc
+            from .compiler.query_plan import LogicalPlanBuilder as qc
             self._qc = qc
+
+            if backend_frame is not None:
+                # Build a leaf node for this DataFrame object
+                self = self._qc.leaf_series(self, self._index)
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
             if backend_frame is None:
                 self.backend_frame = BaseFrame.create()
-            elif type(backend_frame) in [BaseFrame, EagerFrame]:
-                self.backend_frame = backend_frame
-            else:
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, container_type=pandas.Series)
 
     def __repr__(self):
         #print partitions for debugging
@@ -57,8 +64,14 @@ class Series(LogicalOpMixin):
         return self.backend_frame.to_pandas()
 
     @property
-    def index(self):
+    def _index(self):
         return self.backend_frame.index
+
+    @property
+    def index(self):
+        if config.mode == 'lazy':
+            self = mpd.run(self)
+        return self._index
 
     @property
     def shape(self):

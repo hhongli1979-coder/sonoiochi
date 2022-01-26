@@ -12,67 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from . import config
-from .compiler.logical_plan import LogicalPlan as lp
-from .compiler.graph import DirectedGraph
+from .compiler.query_plan import Plan as plan
 
 
 def explain(node):
-    print(lp.explain(node.node_id))
+    print(plan.explain(node.node_id))
 
 
 def explain_detail(node):
-    print(lp.explain(node.node_id, concise=False))
+    print(plan.explain(node.node_id, concise=False))
 
 
 def run(node):
-    """
-    pandas script
-        |
-     +-------+
-     | Parse | -> Pre-validated plan
-     +-------+       |
-               +----------+
-               | Semantic |
-               |  check   | -> Validated logical plan
-               +----------+       |
-                            +-----------+
-                            | Normalize | -> Normalized logical plan
-                            +-----------+      |
-                                          +---------+
-                                          | Rewrite | -> Optimal logical plan
-                                          +---------+       |
-                                                      +----------+
-                                                      | Optimize | -> Physical plan
-                                                      +----------+       |
-                                                                   +-------+
-                                                                   | Build | -> Byte code
-                                                                   +-------+     |
-                                                                             +-----+
-                                                                             | Run |
-                                                                             +-----+
-                                                                                 |
-    Result <---------------------------------------------------------------------+
-
-    """
-    config.mode = 'eager'
-
-    node_id = node.node_id
-    # Perform semantic checking
-    # This phase does not modify the input plan. It only flags the first error, if any.
-    lp.check(node_id)
-    # Transform the input plan into a normalized form
-    graph1 = DirectedGraph()
-    normalized_plan = lp.normalize(graph1, node_id)
-    # Run the rule-based optimizer to rewrite the normalized plan into an optimal plan
-    graph2 = DirectedGraph()
-    optimal_plan = lp.rewrite(graph2, normalized_plan)
-    # Run the cost-based optimizer to pick the lowest cost physical plan
-    graph3 = DirectedGraph()
-    physical_plan = lp.optimize(graph3, optimal_plan)
-    # No "Build" phase yet.
-    # We run the plan by processing each operator in the plan in post-order
-    result = lp.run(physical_plan)
-
-    config.mode = 'lazy'
+    result = plan.run(node.node_id)
     return result

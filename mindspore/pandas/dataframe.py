@@ -23,35 +23,49 @@ from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
 from . import config
-from .compiler.graph import LogicalOpMixin
+from .compiler.query_plan import PlanOpMixin
 
 
-class DataFrame(LogicalOpMixin):
+class DataFrame(PlanOpMixin):
     def __init__(self, backend_frame=None, index=None, columns=None):
-        if config.mode == 'lazy':
-            # In lazy mode, these attributes are not yet set
-            self.backend_frame = None
-            from .compiler.logical_plan import LogicalPlan as qc
-            self._qc = qc
-        else:
-            from .compiler.query_compiler import QueryCompiler as qc
-            self._qc = qc
+        if backend_frame is not None:
+            # Materialize the input data into a DataFrame
             if isinstance(backend_frame, BaseFrame):
                 self.backend_frame = backend_frame
             else:
-                self.backend_frame = self._qc.create_backend_frame(backend_frame, index=index, columns=columns)
+                from .compiler.query_compiler import QueryCompiler as qc
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
+
+        if config.mode == 'lazy':
+            from .compiler.query_plan import LogicalPlanBuilder as qc
+            self._qc = qc
+
+            if backend_frame is not None:
+                # Build a leaf node for this DataFrame object
+                self = self._qc.leaf_dataframe(self, self._index, self._columns)
+        else:
+            from .compiler.query_compiler import QueryCompiler as qc
+            self._qc = qc
+
+    @property
+    def _index(self):
+        return self.backend_frame.index_from_partitions()
 
     @property
     def index(self):
         if config.mode == 'lazy':
-            self = mindspore.pandas.run(self)
-        return self.backend_frame.index_from_partitions()
+            self = mpd.run(self)
+        return self._index
+
+    @property
+    def _columns(self):
+        return self.backend_frame.columns_from_partitions()
 
     @property
     def columns(self):
         if config.mode == 'lazy':
-            self = mindspore.pandas.run(self)
-        return self.backend_frame.columns_from_partitions()
+            self = mpd.run(self)
+        return self._columns
 
     @property
     def values(self):

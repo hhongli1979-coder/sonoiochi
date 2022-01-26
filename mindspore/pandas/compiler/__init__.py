@@ -14,8 +14,8 @@
 # ============================================================================
 
 
+from .graph import (DirectedGraph)
 from .query_compiler import (QueryCompiler)
-from .logical_plan import (LogicalPlan)
-from .graph import (DirectedGraph, LogicalOpMixin)
+from .query_plan import (LogicalPlanBuilder, PlanOpMixin)
 
-__all__ = ["QueryCompiler", "LogicalPlan", "DirectedGraph", "LogicalOpMixin"]
+__all__ = ["DirectedGraph", "LogicalPlanBuilder", "PlanOpMixin", "QueryCompiler"]

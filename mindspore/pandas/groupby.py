@@ -15,13 +15,15 @@
 import time
 import numpy as np
 # from pandas._libs import lib
+
+import mindspore.pandas as mpd
 from mindspore.pandas.dataframe import *
 from mindspore.pandas.series import *
 from . import config
-from .compiler.graph import LogicalOpMixin
+from .compiler.query_plan import PlanOpMixin
 
 
-class DataFrameGroupBy(LogicalOpMixin):
+class DataFrameGroupBy(PlanOpMixin):
     def __init__(
         self,
         obj,
@@ -44,7 +46,7 @@ class DataFrameGroupBy(LogicalOpMixin):
         self._by = by
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set
-            from .compiler.logical_plan import LogicalPlan as qc
+            from .compiler.query_plan import LogicalPlanBuilder as qc
             self._qc = qc
             self._backend_frame = self._index = self._columns = None
             self._by_names = None
@@ -89,7 +91,7 @@ class DataFrameGroupBy(LogicalOpMixin):
     def _index_grouped(self):
         if self._index_grouped_cache is None:
             if config.mode == 'lazy':
-                self = mindspore.pandas.run(self)
+                self = mpd.run(self)
 
             by_values = self._backend_frame[self._by]
             if hashable(self._by):
@@ -132,7 +134,7 @@ class DataFrameGroupBy(LogicalOpMixin):
             "by_dataframe": self._by_dataframe,
         }
         if config.mode == 'lazy':
-            self = mindspore.pandas.run(self)
+            self = mpd.run(self)
 
         # NOTE: currently support single or multi column in the DataFrameGroupBy results
         if isinstance(key, list) and isinstance(self._by, list):
