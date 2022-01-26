@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_LITE_SRC_PACK_WEIGHT_MANAGER_H_
 #define MINDSPORE_LITE_SRC_PACK_WEIGHT_MANAGER_H_
-#ifdef USING_SERVING
 #include <map>
 #include <string>
 #include <algorithm>
@@ -35,7 +34,7 @@ struct ModelConstWeight {
   OriginWeight origin_weight;
   std::vector<const Model *> lite_models;
   std::map<const void *, size_t> origin_data_index;
-  std::set<const void *> packed_data;
+  std::set<void *> packed_data;
 };
 
 enum PackStatus : int8_t { NOTPACK = 1, PACKED = 2, MALLOC = 3 };
@@ -61,5 +60,4 @@ class PackWeightManager {
   std::mutex mtx_weight_;
 };
 }  // namespace mindspore::lite
-#endif
 #endif  // MINDSPORE_LITE_SRC_PACK_WEIGHT_MANAGER_H_

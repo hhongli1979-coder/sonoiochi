@@ -191,9 +191,6 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
     return args_spec_list[0];
   }
 
-  // For F.depend(x, MakeTuple()) or F.depend(x, tuple), set all used flags of tuple as true.
-  SetSequenceElementsUseFlags(dependant_abstract, true);
-
   auto depends = args_spec_list[0]->Broaden();  // Avoid eliminating the dependent node.
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
     // For scalar, need to set value to kAnyValue, because broaden scalar will not change the value.
@@ -210,12 +207,6 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-
-  // For UpdateState(x, MakeTuple()) or UpdateState(x, tuple), set all used flags of tuple as true.
-  for (size_t i = 1; i < args_spec_list.size(); i++) {
-    SetSequenceElementsUseFlags(args_spec_list[i], true);
-  }
-
   return args_spec_list[0]->Broaden();
 }
 
@@ -279,7 +270,6 @@ AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const Primitiv
   ret->set_indices(indices);
   ret->set_values(values);
   ret->set_dense_shape(dense_shape);
-  SetSequenceElementsUseFlags(dense_shape, true);
   return ret;
 }
 
@@ -326,8 +316,8 @@ AbstractBasePtr InferImplRowTensorAdd(const AnalysisEnginePtr &, const Primitive
   return args_spec_list[0];
 }
 
-AbstractBasePtr InferImplMakeSparseTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplMakeCOOTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors and a tuple.
   constexpr auto kMakeSparseInputNum = 3;
   const std::string op_name = primitive->name();
@@ -379,40 +369,39 @@ AbstractBasePtr InferImplMakeSparseTensor(const AnalysisEnginePtr &, const Primi
                               << dense_shape_value->ToString();
     }
   }
-  auto ret = std::make_shared<AbstractSparseTensor>(values->element()->BuildType(), dense_shape_vec);
+  auto ret = std::make_shared<AbstractCOOTensor>(values->element()->BuildType(), dense_shape_vec);
   ret->set_indices(indices);
   ret->set_values(values);
   ret->set_dense_shape(dense_shape);
-  SetSequenceElementsUseFlags(dense_shape, true);
   return ret;
 }
 
-AbstractBasePtr InferImplSparseTensorGetValues(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                               const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplCOOTensorGetValues(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors and a tuple.
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
-  auto sparse_tensor = CheckArg<AbstractSparseTensor>(op_name, args_spec_list, 0);
+  auto sparse_tensor = CheckArg<AbstractCOOTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(sparse_tensor->values());
   return sparse_tensor->values();
 }
 
-AbstractBasePtr InferImplSparseTensorGetIndices(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplCOOTensorGetIndices(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors and a tuple.
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
-  auto sparse_tensor = CheckArg<AbstractSparseTensor>(op_name, args_spec_list, 0);
+  auto sparse_tensor = CheckArg<AbstractCOOTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(sparse_tensor->indices());
   return sparse_tensor->indices();
 }
 
-AbstractBasePtr InferImplSparseTensorGetDenseShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                   const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplCOOTensorGetDenseShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors and a tuple.
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
-  auto sparse_tensor = CheckArg<AbstractSparseTensor>(op_name, args_spec_list, 0);
+  auto sparse_tensor = CheckArg<AbstractCOOTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(sparse_tensor->dense_shape());
   return sparse_tensor->dense_shape();
 }
@@ -597,7 +586,6 @@ AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const Primitiv
   ret->set_indices(indices);
   ret->set_values(values);
   ret->set_dense_shape(shape);
-  SetSequenceElementsUseFlags(shape, true);
   return ret;
 }
 

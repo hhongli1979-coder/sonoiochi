@@ -29,13 +29,9 @@ mindspore.nn.AdamOffload
     - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、和"order_params"：
 
       .. include:: mindspore.nn.optim_group_param.rst
-
       .. include:: mindspore.nn.optim_group_lr.rst
-
       .. include:: mindspore.nn.optim_group_weight_decay.rst
-
       .. include:: mindspore.nn.optim_group_order.rst
-
 
     - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]): 默认值：1e-3。
 
@@ -48,7 +44,7 @@ mindspore.nn.AdamOffload
     - **use_nesterov** (bool) - 是否使用Nesterov Accelerated Gradient (NAG)算法更新梯度。如果为True，使用NAG更新梯度。如果为False，则在不使用NAG的情况下更新梯度。默认值：False。
     - **weight_decay** (float) - 权重衰减（L2 penalty）。必须大于等于0。默认值：0.0。
 
-      .. include:: mindspore.nn.optim_arg_loss_scale.rst
+    .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
     **输入：**
 

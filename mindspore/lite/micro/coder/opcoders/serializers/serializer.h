@@ -143,7 +143,7 @@ class Serializer {
     }
     GenCode(t);
     code << " = ( (" << buf_off_name << " + " << size << ") <= " << buf_size_name << ") ? "
-         << "(void*)(" << buf_name <<  " + " << buf_off_name << ") : NULL;\n";
+         << "(void*)(" << buf_name << " + " << buf_off_name << ") : NULL;\n";
     code << "if (";
     GenCode(t);
     code << " == NULL) {\n";
@@ -152,9 +152,7 @@ class Serializer {
     code << buf_off_name << " += " << size << ";\n";
   }
 
-  void CodeAddAssignExpression(const std::string &dst, size_t src) {
-    code << dst << " += " << src << ";\n";
-  }
+  void CodeAddAssignExpression(const std::string &dst, size_t src) { code << dst << " += " << src << ";\n"; }
 
   std::streamsize precision(std::streamsize size) {
     std::streamsize old = code.precision(size);

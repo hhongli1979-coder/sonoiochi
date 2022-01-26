@@ -108,6 +108,8 @@ KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
+  ControlNodeParser() : is_inited_(false), root_func_graph_(nullptr) {}
+
   // Parse the control node and put the results of the parsing into member variables.
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
@@ -123,7 +125,9 @@ class ControlNodeParser {
   // 1. In control flow, the parameter input needs to be connected to the entrance actor of the funcgraph.
   // 2. In the kernel graph with call node input, the data arrow needs to be connected to the stack actor.
   bool IsControlFlowDataArrow(const KernelGraphPtr &graph, const AnfNodePtr &backend_node);
-  bool IsRootGraphParameter(const AnfNodePtr &node);
+  // Only the parameters of root graph are persistent and fetched from the store, the parameters of sub graphs are not
+  // persistent and real parameters passed.
+  bool IsRootGraphPersistentDeviceTensor(const AnfNodePtr &node);
   bool IsRecursionCallNode(const AnfNodePtr &node);
   // If there is a recursive call node in the input of the kernel graph, the graph is recursive.
   bool IsRecursionKernelGraph(const KernelGraphPtr &graph);
@@ -198,7 +202,7 @@ class ControlNodeParser {
   // the entrance actor so that it can process next parameters. This is used to obtain the nodes corresponding to all
   // actors in the funcgraph that need to send control messages to the entrance.
   // These node are control nodes without control node input in the topological sort of the funcgraph.
-  void ParseFirstControlNodeForFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
+  void ParseFirstControlNodeAndKernelGraphForFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
   // Parse all funcgraphs that call nodes may call.
   void ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
@@ -273,6 +277,11 @@ class ControlNodeParser {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
   // Control nodes without a control node input in the topological sorting of funcgraph.
   mindspore::HashMap<FuncGraphPtr, std::set<AnfNodePtr>> func_graph_to_first_control_nodes_;
+  // Kernel graphs need to link a control arrow to its entrance actor.
+  // In the recursive scene, some kernel graph needs to be completed before the next set of data is sent by the
+  // entrance actor. At this time, it is necessary to connect a control arrow from the exit actor of the graph
+  // to the entrance actor.
+  mindspore::HashMap<FuncGraphPtr, std::set<KernelGraphGroupInfoPtr>> func_graph_to_first_kernel_graphs_;
   // Call nodes without recursive call. The funcgraphs of the call will not call the funcgraph where the call node
   // belong.
   std::set<AnfNodePtr> unrecursion_call_nodes_;
@@ -291,7 +300,7 @@ class ControlNodeParser {
   mindspore::HashMap<KernelGraphPtr, KernelGraphGroupInfoPtr> kernel_graphs_to_group_info_;
 
   // Is control flow enable.
-  bool is_inited_{false};
+  bool is_inited_;
 
   // Root funcgraph and its parameters.
   FuncGraphPtr root_func_graph_;

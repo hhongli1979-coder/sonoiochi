@@ -22,7 +22,6 @@
 #include <algorithm>
 
 #include "utils/hash_map.h"
-#include "utils/symbolic.h"
 #include "utils/ms_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
@@ -361,8 +360,7 @@ void SynchronizeSequenceNodesElementsUseFlagsInner(const AnfNodeWeakPtrList &seq
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
   AnfNodeWeakPtrList sequence_nodes;
-  static const auto eliminate_unused_element = common::GetEnv("MS_DEV_ENABLE_DDE");
-  static const auto enable_eliminate_unused_element = (eliminate_unused_element == "1");
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element) {
     return sequence_nodes;
   }
@@ -378,7 +376,8 @@ AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &ot
   CollectSequenceNodes(sequence_nodes_, &sequence_nodes);
   CollectSequenceNodes(other_sequence->sequence_nodes_, &sequence_nodes);
   if (sequence_nodes.empty()) {
-    MS_LOG(EXCEPTION) << "Sequence nodes size should not be empty.";
+    MS_LOG(INFO) << "Sequence nodes size should not be empty.";
+    return AnfNodeWeakPtrList();
   }
   // Synchronize the elements use flags for all sequence nodes.
   SynchronizeSequenceNodesElementsUseFlagsInner(sequence_nodes);
@@ -439,12 +438,12 @@ void AbstractSequence::PurifyElements() {
   }
   // Purify the elements.
   if (elements_use_flags_ptr == nullptr) {
-    MS_LOG(ERROR) << "Check if all sequence nodes are released, or none elements use flags in them. " << ToString();
+    MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. " << ToString();
     return;
   }
   auto &elements_use_flags = *elements_use_flags_ptr;
   if (elements_use_flags.size() != elements_.size()) {
-    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size.";
+    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size. " << ToString();
   }
   for (size_t i = 0; i < elements_use_flags.size(); ++i) {
     MS_EXCEPTION_IF_NULL(elements_[i]);
@@ -1461,16 +1460,16 @@ std::string AbstractRowTensor::ToString() const {
   return buffer.str();
 }
 
-// SparseTensor
-TypePtr AbstractSparseTensor::BuildType() const {
+// COOTensor
+TypePtr AbstractCOOTensor::BuildType() const {
   MS_EXCEPTION_IF_NULL(element());
   TypePtr element_type = element()->BuildType();
-  return std::make_shared<SparseTensorType>(element_type);
+  return std::make_shared<COOTensorType>(element_type);
 }
 
-AbstractBasePtr AbstractSparseTensor::Clone() const {
+AbstractBasePtr AbstractCOOTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto clone = std::make_shared<AbstractSparseTensor>(element()->Clone());
+  auto clone = std::make_shared<AbstractCOOTensor>(element()->Clone());
   ShapePtr shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   clone->set_shape(shp->Clone());
@@ -1490,9 +1489,9 @@ AbstractBasePtr AbstractSparseTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractSparseTensor::Broaden() const {
+AbstractBasePtr AbstractCOOTensor::Broaden() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto broaden = std::make_shared<AbstractSparseTensor>(element()->Broaden());
+  auto broaden = std::make_shared<AbstractCOOTensor>(element()->Broaden());
   auto shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   MS_EXCEPTION_IF_NULL(indices_);
@@ -1512,9 +1511,9 @@ AbstractBasePtr AbstractSparseTensor::Broaden() const {
   return broaden;
 }
 
-AbstractBasePtr AbstractSparseTensor::BroadenWithShape() const {
+AbstractBasePtr AbstractCOOTensor::BroadenWithShape() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto broaden = std::make_shared<AbstractSparseTensor>(element()->Broaden());
+  auto broaden = std::make_shared<AbstractCOOTensor>(element()->Broaden());
   auto this_shape = shape();
   MS_EXCEPTION_IF_NULL(this_shape);
   auto shp = this_shape->Clone();
@@ -1537,7 +1536,7 @@ AbstractBasePtr AbstractSparseTensor::BroadenWithShape() const {
   return broaden;
 }
 
-std::string AbstractSparseTensor::ToString() const {
+std::string AbstractCOOTensor::ToString() const {
   std::ostringstream buffer;
   BaseShapePtr shape_track = GetShapeTrack();
   MS_EXCEPTION_IF_NULL(shape_track);

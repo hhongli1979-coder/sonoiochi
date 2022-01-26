@@ -349,8 +349,8 @@ class _DynamicLSTMAscend(Cell):
         outputs, h, c, _, _, _, _, _ = self.lstm(self.cast(x, self.dtype), \
                                                  self.cast(self.transpose(weight, (1, 0)), self.dtype), \
                                                  self.cast(bias, self.dtype), None, \
-                                                 self.cast(h_0[0].view(1, *h_0[0].shape), self.dtype), \
-                                                 self.cast(h_0[1].view(1, *h_0[1].shape), self.dtype))
+                                                 self.cast(P.ExpandDims()(h_0[0], 0), self.dtype), \
+                                                 self.cast(P.ExpandDims()(h_0[1], 0), self.dtype))
         if seq_length is not None:
             h = get_hidden(h, seq_length)
             c = get_hidden(c, seq_length)
@@ -781,7 +781,7 @@ class LSTM(_RNNBase):
             num_directions=2 if bidirectional=True otherwise 1. Default: False.
 
     Inputs:
-        - **x** (Tensor) - (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and
+        - **x** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and
           shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
         - **hx** (tuple) - A tuple of two Tensors (h_0, c_0) both of data type mindspore.float32
           or mindspore.float16 and shape (num_directions * `num_layers`, batch_size, `hidden_size`).
@@ -803,7 +803,7 @@ class LSTM(_RNNBase):
         TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.
         TypeError: If `has_bias`, `batch_first` or `bidirectional` is not a bool.
         TypeError: If `dropout` is not a float.
-        ValueError: If `dropout` is not in range [0.0, 1.0].
+        ValueError: If `dropout` is not in range [0.0, 1.0).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

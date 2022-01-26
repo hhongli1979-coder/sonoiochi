@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ namespace mindspore {
 namespace fl {
 namespace server {
 namespace kernel {
-constexpr uint32_t kPrintPullWeightForEveryRetryTime = 500;
+constexpr uint32_t kPrintPullWeightForEveryRetryTime = 3000;
 class PullWeightKernel : public RoundKernel {
  public:
   PullWeightKernel() : executor_(nullptr), retry_count_(0) {}

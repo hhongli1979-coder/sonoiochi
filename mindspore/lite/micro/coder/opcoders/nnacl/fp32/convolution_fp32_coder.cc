@@ -36,7 +36,7 @@ int ConvolutionFP32Coder::InitTmpBuffer() {
   MS_CHECK_PTR(packed_input_);
   col_major_input_size_ = uint_size * sizeof(float);
   col_major_input_ =
-  reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, col_major_input_size_, kWorkspace));
+    reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, col_major_input_size_, kWorkspace));
   MS_CHECK_PTR(col_major_input_);
   return RET_OK;
 }
@@ -86,8 +86,8 @@ int ConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   }
   size_t w_buf_size = 0;
   w_buf_size += pack_weight_size_;
-  init_code.CodeBufferOffsetExpression(packed_weight_, context->weight_name(),
-                                       context->weight_offset_name(), context->weight_size_name(), pack_weight_size_);
+  init_code.CodeBufferOffsetExpression(packed_weight_, context->weight_name(), context->weight_offset_name(),
+                                       context->weight_size_name(), pack_weight_size_);
   if (target_ == kARM32A) {
     init_code.CodeFunction("RowMajor2Col4Major", init_weight_str, packed_weight_, out_channel_size,
                            in_channel * kernel_plane);

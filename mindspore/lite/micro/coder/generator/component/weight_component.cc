@@ -116,7 +116,7 @@ void CodeWeightInitFunc(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
       << "    size_t size;\n"
       << "    size_t offset;\n"
       << "  };\n";
-  ofs << "  size_t "<< ctx->weight_size_name() << " = PackWeightSize();\n";
+  ofs << "  size_t " << ctx->weight_size_name() << " = PackWeightSize();\n";
   size_t params_num = 0;
   size_t offset = 0;
   std::string params;
@@ -150,8 +150,8 @@ void CodeWeightInitFunc(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
       << "  }\n";
   ofs << "  if (" << ctx->weight_size_name() << " > 0) {\n";
   ofs << "    " << ctx->weight_name() << " = malloc(" << ctx->weight_size_name() << ");\n";
-  ofs << "    if (" << ctx->weight_name()  << " == NULL) {\n      return RET_ERROR;\n    }\n";
-  ofs << "    memset(" << ctx->weight_name() << ", 0, " << ctx->weight_size_name() <<  ");\n";
+  ofs << "    if (" << ctx->weight_name() << " == NULL) {\n      return RET_ERROR;\n    }\n";
+  ofs << "    memset(" << ctx->weight_name() << ", 0, " << ctx->weight_size_name() << ");\n";
   ofs << "  }\n";
   ofs << "  size_t " << ctx->weight_offset_name() << " = 0;\n";
   for (const auto &block : ctx->init_contents()) {
@@ -167,7 +167,6 @@ void SaveDataToNet(const std::map<std::string, Tensor *> &saved_weights, const s
   std::ofstream net(net_file, std::ios::out | std::ios::trunc | std::ios::binary);
   MS_CHECK_TRUE_WITHOUT_RET(net.is_open(), "net file open failed!");
   for (auto &item : saved_weights) {
-    std::string name = item.first;
     Tensor *tensor = item.second;
     if ((CheckConstantTensor(tensor)) && tensor->data() != nullptr) {
       net.write(reinterpret_cast<const char *>(tensor->data()), tensor->Size());

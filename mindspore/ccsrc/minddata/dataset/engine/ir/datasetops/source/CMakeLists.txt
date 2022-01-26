@@ -12,6 +12,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         cifar10_node.cc
         cityscapes_node.cc
         clue_node.cc
+        cmu_arctic_node.cc
         coco_node.cc
         conll2000_node.cc
         csv_node.cc
@@ -28,6 +29,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         iwslt2016_node.cc
         iwslt2017_node.cc
         kmnist_node.cc
+        libri_tts_node.cc
         lj_speech_node.cc
         manifest_node.cc
         minddata_node.cc

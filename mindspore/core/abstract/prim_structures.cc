@@ -60,8 +60,6 @@ AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr 
     auto key_string = GetValue<std::string>(keyPtr);
     (void)key_value.emplace_back(key_string, value_list[index]);
   }
-  SetSequenceElementsUseFlags(keys, true);
-  SetSequenceElementsUseFlags(values, true);
   return std::make_shared<AbstractDictionary>(key_value);
 }
 
@@ -167,7 +165,6 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
   constexpr int target_value_index = 2;
   elements[index_unsigned_value] = args_spec_list[target_value_index];
   MS_LOG(DEBUG) << "SetItem use flags, index: " << index_unsigned_value << ", for " << queue->ToString();
-  SetSequenceElementsUseFlags(queue, index_unsigned_value, true);
   return std::make_shared<T>(elements, queue->sequence_nodes());
 }
 
@@ -301,6 +298,19 @@ AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePt
   auto new_list = AbstractBasePtrList(list->elements());
   new_list.emplace_back(item);
   MS_LOG(DEBUG) << "ListAppend, new size: " << new_list.size() << ", for " << list->ToString();
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  if (enable_eliminate_unused_element) {
+    for (auto &weak_node : list->sequence_nodes()) {
+      auto node = weak_node.lock();
+      if (node == nullptr) {
+        MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
+        continue;
+      }
+      // Add one element in flag list.
+      auto flags = GetSequenceNodeElementsUseFlags(node);
+      flags->emplace_back(false);
+    }
+  }
   return std::make_shared<AbstractList>(new_list, list->sequence_nodes());
 }
 

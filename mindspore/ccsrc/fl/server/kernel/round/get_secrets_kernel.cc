@@ -36,7 +36,9 @@ void GetSecretsKernel::InitKernel(size_t) {
 bool GetSecretsKernel::CountForGetSecrets(const std::shared_ptr<FBBuilder> &fbb,
                                           const schema::GetShareSecrets *get_secrets_req, const size_t iter_num) {
   MS_ERROR_IF_NULL_W_RET_VAL(get_secrets_req, false);
-  if (!DistributedCountService::GetInstance().Count(name_, get_secrets_req->fl_id()->str())) {
+  auto fbs_fl_id = get_secrets_req->fl_id();
+  MS_EXCEPTION_IF_NULL(fbs_fl_id);
+  if (!DistributedCountService::GetInstance().Count(name_, fbs_fl_id->str())) {
     std::string reason = "Counting for get secrets kernel request failed. Please retry later.";
     cipher_share_->BuildGetSecretsRsp(fbb, schema::ResponseCode_OutOfTime, iter_num,
                                       std::to_string(CURRENT_TIME_MILLI.count()), nullptr);
@@ -78,7 +80,7 @@ sigVerifyResult GetSecretsKernel::VerifySignature(const schema::GetShareSecrets 
   std::vector<unsigned char> src_data;
   (void)src_data.insert(src_data.end(), timestamp.begin(), timestamp.end());
   (void)src_data.insert(src_data.end(), iter_str.begin(), iter_str.end());
-  mindspore::ps::server::CertVerify certVerify;
+  auto certVerify = mindspore::ps::server::CertVerify::GetInstance();
   unsigned char srcDataHash[SHA256_DIGEST_LENGTH];
   certVerify.sha256Hash(src_data.data(), SizeToInt(src_data.size()), srcDataHash, SHA256_DIGEST_LENGTH);
   if (!certVerify.verifyRSAKey(key_attestations[fl_id], srcDataHash, signature.data(), SHA256_DIGEST_LENGTH)) {

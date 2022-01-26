@@ -45,9 +45,11 @@
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mel_scale_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phase_vocoder_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
@@ -373,6 +375,19 @@ PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
                       }));
                 }));
 
+PYBIND_REGISTER(MelScaleOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::MelScaleOperation, TensorOperation, std::shared_ptr<audio::MelScaleOperation>>(
+                      *m, "MelScaleOperation")
+                      .def(py::init([](int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t n_stft,
+                                       NormType norm, MelType mel_type) {
+                        auto mel_scale = std::make_shared<audio::MelScaleOperation>(n_mels, sample_rate, f_min, f_max,
+                                                                                    n_stft, norm, mel_type);
+                        THROW_IF_ERROR(mel_scale->ValidateParams());
+                        return mel_scale;
+                      }));
+                }));
+
 PYBIND_REGISTER(
   MuLawDecodingOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::MuLawDecodingOperation, TensorOperation, std::shared_ptr<audio::MuLawDecodingOperation>>(
@@ -417,6 +432,17 @@ PYBIND_REGISTER(PhaserOperation, 1, ([](const py::module *m) {
                       return phaser;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  PhaseVocoderOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::PhaseVocoderOperation, TensorOperation, std::shared_ptr<audio::PhaseVocoderOperation>>(
+      *m, "PhaseVocoderOperation")
+      .def(py::init([](float rate, const std::shared_ptr<Tensor> &phase_advance) {
+        auto phase_vocoder = std::make_shared<audio::PhaseVocoderOperation>(rate, phase_advance);
+        THROW_IF_ERROR(phase_vocoder->ValidateParams());
+        return phase_vocoder;
+      }));
+  }));
 
 PYBIND_REGISTER(
   RiaaBiquadOperation, 1, ([](const py::module *m) {

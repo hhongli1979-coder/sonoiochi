@@ -509,7 +509,7 @@ class Reshape(PrimitiveWithInfer):
             if len(min_shape) != shape_rank or len(max_shape) != shape_rank:
                 raise RuntimeError("The primitive[Reshape]'s input[shape] min or max value not math the shape rank.")
             for i in range(shape_rank):
-                if min_shape[i] == max_shape[i]:
+                if min_shape[i] == max_shape[i] and min_shape[i] != 1:
                     out_shape[i] = min_shape[i]
         elif is_shape_unknown(x_shp) and "max_shape" in x:
             # when dynamic memory allocation is supported, max_shape can be left out
@@ -849,7 +849,7 @@ class Gather(Primitive):
 
     The following figure shows the calculation process of Gather commonly:
 
-    .. image:: api_img/Gather.png
+    .. image:: Gather.png
 
     where params represents the input `input_params`, and indices represents the index to be sliced `input_indices`.
 
@@ -1294,8 +1294,8 @@ class Fill(PrimitiveWithInfer):
 
     Inputs:
         - **type** (mindspore.dtype) - The specified type of output tensor. The data type only supports
-        `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ and
-        `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ and
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
         - **shape** (tuple[int]) - The specified shape of output tensor.
         - **value** (Union(number.Number, bool)) - Value to fill the returned tensor.
 
@@ -2087,7 +2087,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
 
     The following figure shows the calculation process of UnsortedSegmentSum:
 
-    .. image:: api_img/UnsortedSegmentSum.png
+    .. image:: UnsortedSegmentSum.png
 
     Note:
         - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
@@ -2195,7 +2195,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
 
     The following figure shows the calculation process of UnsortedSegmentMin:
 
-    .. image:: api_img/UnsortedSegmentMin.png
+    .. image:: UnsortedSegmentMin.png
 
     .. math::
 
@@ -2265,7 +2265,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
 
     The following figure shows the calculation process of UnsortedSegmentMax:
 
-    .. image:: api_img/UnsortedSegmentMax.png
+    .. image:: UnsortedSegmentMax.png
 
     .. math::
 
@@ -2395,7 +2395,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
 
     The following figure shows the calculation process of UnsortedSegmentProd:
 
-    .. image:: api_img/UnsortedSegmentProd.png
+    .. image:: UnsortedSegmentProd.png
 
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
@@ -3723,7 +3723,7 @@ class ScatterNd(PrimitiveWithInfer):
     The following figure shows the calculation process of inserting two slices in the first dimension of a rank-3
     with two matrices of new values:
 
-    .. image:: api_img/ScatterNd.png
+    .. image:: ScatterNd.png
 
     Inputs:
         - **indices** (Tensor) - The index of scattering in the new tensor with int32 or int64 data type.

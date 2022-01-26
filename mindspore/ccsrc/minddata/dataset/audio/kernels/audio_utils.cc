@@ -16,7 +16,6 @@
 
 #include "minddata/dataset/audio/kernels/audio_utils.h"
 
-#include <Eigen/Dense>
 #include <fstream>
 
 #include "mindspore/core/base/float16.h"
@@ -26,30 +25,6 @@
 
 namespace mindspore {
 namespace dataset {
-/// \brief Generate linearly spaced vector.
-/// \param[in] start - Value of the startpoint.
-/// \param[in] end - Value of the endpoint.
-/// \param[in] n - N points in the output tensor.
-/// \param[out] output - Tensor has n points with linearly space. The spacing between the points is (end-start)/(n-1).
-/// \return Status return code.
-template <typename T>
-Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int n) {
-  RETURN_IF_NOT_OK(ValidateNoGreaterThan("Linspace", "start", start, "end", end));
-  n = std::isnan(n) ? 100 : n;
-  TensorShape out_shape({n});
-  std::vector<T> linear_vect(n);
-  T interval = (n == 1) ? 0 : ((end - start) / (n - 1));
-  for (auto i = 0; i < linear_vect.size(); ++i) {
-    linear_vect[i] = start + i * interval;
-  }
-  std::shared_ptr<Tensor> out_t;
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(linear_vect, out_shape, &out_t));
-  linear_vect.clear();
-  linear_vect.shrink_to_fit();
-  *output = out_t;
-  return Status::OK();
-}
-
 /// \brief Calculate complex tensor angle.
 /// \param[in] input - Input tensor, must be complex, <channel, freq, time, complex=2>.
 /// \param[out] output - Complex tensor angle.
@@ -496,6 +471,29 @@ Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
       break;
     default:
       RETURN_IF_NOT_OK(ValidateTensorFloat("TimeStretch", input));
+  }
+  return Status::OK();
+}
+
+Status PhaseVocoder(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate,
+                    const std::shared_ptr<Tensor> &phase_advance) {
+  const int32_t kFrequencePosInComplex = -3;
+  RETURN_IF_NOT_OK(ValidateTensorShape("PhaseVocoder", input->shape().Size() > kDefaultAudioDim && input->IsComplex(),
+                                       "<..., freq, num_frame, complex=2>"));
+  RETURN_IF_NOT_OK(ValidateTensorNumeric("PhaseVocoder", input));
+  RETURN_IF_NOT_OK(ValidateEqual("PhaseVocoder", "first dimension of 'phase_advance'", phase_advance->shape()[0],
+                                 "freq dimension length of input tensor", input->shape()[kFrequencePosInComplex]));
+  CHECK_FAIL_RETURN_UNEXPECTED(phase_advance->type() == input->type(),
+                               "PhaseVocoder: invalid parameter, data type of phase_advance should be equal to data "
+                               "type of input tensor, but got: data type of phase_advance " +
+                                 phase_advance->type().ToString() + " while data type of input tensor " +
+                                 input->type().ToString() + ".");
+  std::shared_ptr<Tensor> input_tensor;
+  if (input->type().value() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+    RETURN_IF_NOT_OK(TimeStretch<float>(input_tensor, output, rate, phase_advance));
+  } else {
+    RETURN_IF_NOT_OK(TimeStretch<double>(input, output, rate, phase_advance));
   }
   return Status::OK();
 }
@@ -1011,7 +1009,7 @@ Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, 
 Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate) {
   RETURN_UNEXPECTED_IF_NULL(waveform_vec);
   RETURN_UNEXPECTED_IF_NULL(sample_rate);
-  auto wav_realpath = FileUtils::GetRealPath(wav_file_dir.data());
+  auto wav_realpath = FileUtils::GetRealPath(wav_file_dir.c_str());
   if (!wav_realpath.has_value()) {
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR("Invalid file path, get real path failed: " + wav_file_dir);
   }

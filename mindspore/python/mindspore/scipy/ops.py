@@ -112,8 +112,8 @@ class Cholesky(PrimitiveWithInfer):
     def __init__(self, lower=False, clean=True, split_dim=0):
         super().__init__("Cholesky")
         self.init_prim_io_names(inputs=['a'], outputs=['l'])
-        self.lower = validator.check_value_type("lower", lower, [bool], self.lower)
-        self.clean = validator.check_value_type("clean", clean, [bool], self.clean)
+        self.lower = validator.check_value_type("lower", lower, [bool], self.name)
+        self.clean = validator.check_value_type("clean", clean, [bool], self.name)
         self.lower = lower
         self.add_prim_attr('lower', self.lower)
         self.clean = clean
@@ -181,7 +181,7 @@ class CholeskySolver(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, lower=False):
         super().__init__(name="CholeskySolver")
-        self.lower = validator.check_value_type("lower", lower, [bool], self.lower)
+        self.lower = validator.check_value_type("lower", lower, [bool], self.name)
         self.init_prim_io_names(inputs=['A', 'b'], outputs=['y'])
 
     def __infer__(self, A, b):
@@ -211,6 +211,9 @@ class Eigh(PrimitiveWithInfer):
         self.add_prim_attr('compute_eigenvectors', self.compute_eigenvectors)
 
     def __infer__(self, A):
+        validator.check_scalar_or_tensor_types_same({"A_dtype": A['dtype']},
+                                                    [mstype.float32, mstype.float64, mstype.complex64,
+                                                     mstype.complex128], self.name, True)
         shape = {
             'shape': ((A['shape'][0],), (A['shape'][0], A['shape'][0])),
             'dtype': (A['dtype'], A['dtype']),
@@ -231,10 +234,8 @@ class EighNet(nn.Cell):
         self.eigh = Eigh(bv, lower)
 
     def construct(self, A):
-        if F.dtype(A) in (mstype.int8, mstype.int32, mstype.int16):
+        if F.dtype(A) in (mstype.int8, mstype.int16, mstype.int32, mstype.int64):
             A = F.cast(A, mstype.float32)
-        elif F.dtype(A) == mstype.int64:
-            A = F.cast(A, mstype.float64)
         r = self.eigh(A)
         if self.bv:
             return (r[0], r[1])
@@ -388,3 +389,36 @@ class MatrixBandPartNet(nn.Cell):
 
     def construct(self, a, num_lower, num_upper):
         return self.matrix_band_part(a, num_lower, num_upper)
+
+
+class MatrixDiagPart(PrimitiveWithInfer):
+    """
+    MatrixDiagPart()
+    """
+
+    @prim_attr_register
+    def __init__(self, align="RIGHT_LEFT"):
+        super().__init__(name="MatrixDiagPart")
+        self.add_prim_attr('alignment', align)
+        self.init_prim_io_names(inputs=['A', 'k', 'padding_value'], outputs=['output'])
+
+
+class MatrixDiagPartNet(nn.Cell):
+    """
+     Returns:
+          batched diagonal part of a batched tensor, the part between, k[0] to k[1], the shape is dynamic
+
+     Raises:
+       k[1] should not less then k[0]
+     """
+
+    def __init__(self, align="RIGHT_LEFT"):
+        super(MatrixDiagPartNet, self).__init__()
+        self.matrix_diag_part = MatrixDiagPart(align)
+
+    def construct(self, a, k, padding_value):
+        return self.matrix_diag_part(a, k, padding_value)
+
+
+# pylint: disable=C0413,W0611
+from .ops_grad import get_bprop_cholesky, get_bprpo_eigh, get_bprpo_trsm

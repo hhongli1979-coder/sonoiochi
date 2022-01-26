@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,8 +97,6 @@ void Server::Run() {
   MS_EXCEPTION_IF_NULL(communicator_with_server_);
   communicator_with_server_->Join();
   MsException::Instance().CheckException();
-  func_graph_ = nullptr;
-  return;
 }
 
 void Server::InitPkiCertificate() {
@@ -219,8 +217,8 @@ void Server::InitIteration() {
     cipher_get_clientlist_cnt_ = cipher_config_.client_list_threshold;
     cipher_push_list_sign_cnt_ = cipher_config_.push_list_sign_threshold;
     cipher_get_list_sign_cnt_ = cipher_config_.get_list_sign_threshold;
-    cipher_reconstruct_secrets_up_cnt_ = cipher_config_.reconstruct_secrets_threshold;
-    cipher_reconstruct_secrets_down_cnt_ = cipher_config_.reconstruct_secrets_threshold - 1;
+    minimum_clients_for_reconstruct = cipher_config_.minimum_clients_for_reconstruct;
+    minimum_secret_shares_for_reconstruct = cipher_config_.minimum_clients_for_reconstruct - 1;
     cipher_time_window_ = cipher_config_.cipher_time_window;
 
     MS_LOG(INFO) << "Initializing cipher:";
@@ -231,8 +229,8 @@ void Server::InitIteration() {
                  << " cipher_get_clientlist_cnt_: " << cipher_get_clientlist_cnt_
                  << " cipher_push_list_sign_cnt_: " << cipher_push_list_sign_cnt_
                  << " cipher_get_list_sign_cnt_: " << cipher_get_list_sign_cnt_
-                 << " cipher_reconstruct_secrets_up_cnt_: " << cipher_reconstruct_secrets_up_cnt_
-                 << " cipher_reconstruct_secrets_down_cnt_: " << cipher_reconstruct_secrets_down_cnt_
+                 << " minimum_clients_for_reconstruct: " << minimum_clients_for_reconstruct
+                 << " minimum_secret_shares_for_reconstruct: " << minimum_secret_shares_for_reconstruct
                  << " cipher_time_window_: " << cipher_time_window_;
   }
 #endif
@@ -251,7 +249,7 @@ void Server::InitCipher() {
 #ifdef ENABLE_ARMOUR
   cipher_init_ = &armour::CipherInit::GetInstance();
 
-  int cipher_t = SizeToInt(cipher_reconstruct_secrets_down_cnt_);
+  int cipher_t = SizeToInt(minimum_secret_shares_for_reconstruct);
   unsigned char cipher_p[SECRET_MAX_LEN] = {0};
   const int cipher_g = 1;
   float dp_eps = ps::PSContext::instance()->dp_eps();
@@ -286,9 +284,11 @@ void Server::InitCipher() {
   if (prim != NULL) {
     BN_clear_free(prim);
   }
-  cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,
-                     cipher_get_secrets_cnt_, cipher_get_clientlist_cnt_, cipher_push_list_sign_cnt_,
-                     cipher_get_list_sign_cnt_, cipher_reconstruct_secrets_up_cnt_);
+  if (!cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,
+                          cipher_get_secrets_cnt_, cipher_get_clientlist_cnt_, cipher_push_list_sign_cnt_,
+                          cipher_get_list_sign_cnt_, minimum_clients_for_reconstruct)) {
+    MS_LOG(EXCEPTION) << "cipher init fail.";
+  }
 #endif
 }
 
@@ -375,16 +375,16 @@ void Server::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunic
 }
 
 void Server::InitExecutor() {
-  MS_EXCEPTION_IF_NULL(func_graph_);
   if (executor_threshold_ == 0) {
     MS_LOG(EXCEPTION) << "The executor's threshold should greater than 0.";
     return;
   }
+  auto func_graph = func_graph_.lock();
+  MS_EXCEPTION_IF_NULL(func_graph);
   // The train engine instance is used in both push-type and pull-type kernels,
   // so the required_cnt of these kernels must be the same as executor_threshold_.
   MS_LOG(INFO) << "Required count for push-type and pull-type kernels is " << executor_threshold_;
-  Executor::GetInstance().Initialize(func_graph_, executor_threshold_);
-  func_graph_ = nullptr;
+  Executor::GetInstance().Initialize(func_graph, executor_threshold_);
   ModelStore::GetInstance().Initialize();
   return;
 }
@@ -507,7 +507,7 @@ void Server::ProcessAfterScalingOut() {
   if (!DistributedCountService::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "DistributedCountService reinitializing failed.";
   }
-  if (!iteration_->ReInitForScaling(IntToUint(server_node_->server_num()), server_node_->rank_id())) {
+  if (!iteration_->ReInitForScaling(server_node_->server_num(), server_node_->rank_id())) {
     MS_LOG(WARNING) << "Iteration reinitializing failed.";
   }
   if (!Executor::GetInstance().ReInitForScaling()) {
@@ -535,7 +535,7 @@ void Server::ProcessAfterScalingIn() {
   if (!DistributedCountService::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "DistributedCountService reinitializing failed.";
   }
-  if (!iteration_->ReInitForScaling(IntToUint(server_node_->server_num()), server_node_->rank_id())) {
+  if (!iteration_->ReInitForScaling(server_node_->server_num(), server_node_->rank_id())) {
     MS_LOG(WARNING) << "Iteration reinitializing failed.";
   }
   if (!Executor::GetInstance().ReInitForScaling()) {

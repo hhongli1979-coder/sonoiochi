@@ -16,7 +16,7 @@
 
 #include "src/lite_session.h"
 #include <set>
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 #endif
 #ifndef RUNTIME_PASS_CLIP
@@ -271,6 +271,47 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   return dst_tensor;
 }
 
+#ifdef ENABLE_V0
+void LiteSession::TensorNameCompatibleWithV0(const lite::Model *model) {
+  if (reinterpret_cast<const LiteModel *>(model)->GetSchemaVersion() != SCHEMA_VERSION::SCHEMA_V0) {
+    return;
+  }
+  auto model_output_indices = model->output_indices_;
+  std::set<uint32_t> to_name_tensor_indices;
+  for (uint32_t &model_output_index : model_output_indices) {
+    auto *dst_tensor = this->tensors_[model_output_index];
+    MS_ASSERT(dst_tensor != nullptr);
+    if (!dst_tensor->tensor_name().empty()) {
+      continue;
+    }
+    to_name_tensor_indices.insert(model_output_index);
+  }
+  if (model_output_indices.empty()) {
+    return;
+  }
+  for (int i = static_cast<int>(model->all_nodes_.size()) - 1; i >= 0; i--) {
+    const auto &node = model->all_nodes_.at(i);
+    MS_ASSERT(node != nullptr);
+    for (size_t j = 0; j < node->output_indices_.size(); j++) {
+      const auto &output_index = node->output_indices_.at(j);
+      if (to_name_tensor_indices.count(output_index) > 0) {
+        auto *dst_tensor = this->tensors_[output_index];
+        MS_ASSERT(dst_tensor != nullptr);
+        if (node->output_indices_.size() == 1) {
+          dst_tensor->set_tensor_name(node->name_);
+        } else {
+          dst_tensor->set_tensor_name(node->name_ + "_o:" + std::to_string(j));
+        }
+        to_name_tensor_indices.erase(output_index);
+      }
+    }
+    if (to_name_tensor_indices.empty()) {
+      break;
+    }
+  }
+}
+#endif
+
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   auto lite_model = reinterpret_cast<const lite::LiteModel *>(model);
@@ -308,6 +349,9 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
 
     this->tensors_.emplace_back(dst_tensor);
   }
+#ifdef ENABLE_V0
+  TensorNameCompatibleWithV0(model);
+#endif
   return RET_OK;
 }
 
@@ -552,7 +596,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     }
   }
 }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 int LiteSession::IniPackWeightData(Model *model) {
   auto lite_model = reinterpret_cast<LiteModel *>(model);
   auto kernel_num = model->all_nodes_.size();
@@ -595,7 +639,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   ret = IniPackWeightData(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "IniPackWeightData failed.";
@@ -1279,7 +1323,7 @@ int LiteSession::PreCheck(Model *model) {
 }
 
 int LiteSession::InitExecutor() {
-  int ret = RET_OK;
+  int ret;
 #ifdef ENABLE_MINDRT
   ret = IsolateOutputTensor();
   if (ret != RET_OK) {
@@ -1681,7 +1725,7 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;
@@ -1705,7 +1749,7 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;
@@ -1805,6 +1849,7 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   auto *model = lite::ImportFromBuffer(model_buf, model_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
+    delete[] model_buf;
     return RET_ERROR;
   }
 

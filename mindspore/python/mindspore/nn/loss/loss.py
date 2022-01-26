@@ -452,13 +452,13 @@ class SmoothL1Loss(LossBase):
 
     .. note::
         SmoothL1Loss can be regarded as modified version of L1Loss or a combination of L1Loss and L2Loss.
-    L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
-    squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
-    robust to outliers, and the loss function has better robustness.
+        L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
+        squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
+        robust to outliers, and the loss function has better robustness.
 
     Args:
         beta (float): The loss function calculates the threshold of the transformation between L1Loss and L2Loss.
-                      Default: 1.0.
+            Default: 1.0.
 
     Inputs:
         - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be float16 or float32.
@@ -471,7 +471,7 @@ class SmoothL1Loss(LossBase):
         TypeError: If `beta` is not a float.
         TypeError: If `logits` or `labels` are not Tensor.
         TypeError: If dtype of `logits` or `labels` is neither float16 not float32.
-        TypeError: If dtype of `logits` or `labels` are not the same.
+        TypeError: If dtype of `logits` is not the same as `labels`.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `logits` is not the same as `labels`.
 
@@ -1348,7 +1348,8 @@ class FocalLoss(LossBase):
           The value of :math:`C` is 1 or it needs to be the same as predict's :math:`C`. If :math:`C` is not 1,
           the shape of target should be the same as that of predict, where :math:`C` is the number of classes.
           If the shape is :math:`(B, C, H, W)` or :math:`(B, C, H)`, the :math:`H` or product of :math:`H`
-          and :math:`W` should be the same as logits.
+          and :math:`W` should be the same as logits. The value of `labels` is should be in the
+          range [-:math:`C`, :math:`C`). Where :math:`C` is the number of classes in logits.
 
     Outputs:
         Tensor or Scalar, if `reduction` is "none", its shape is the same as `logits`.

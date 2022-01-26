@@ -43,7 +43,6 @@ int ConvInit(int8_t *origin_weight, const int32_t *ori_bias, const int32_t *filt
              int kernel_w, int input_channel, int output_channel, int32_t input_zp, bool filter_peroc,
              bool support_optimize, int8_t **packed_weight, int32_t **bias_data, unsigned char *buf, size_t *offset,
              size_t buf_size) {
-  int8_t *packed_weight_ = NULL;
   int32_t *bias_data_ = NULL;
   int kernel_plane = kernel_h * kernel_w;
   int up_round_deep;
@@ -64,7 +63,7 @@ int ConvInit(int8_t *origin_weight, const int32_t *ori_bias, const int32_t *filt
   size_t bias_size = up_round_oc * sizeof(int32_t);
 
   // init weight
-  packed_weight_ = ((*offset + pack_weight_size) <= buf_size) ? (int8_t *)(buf + *offset) : NULL;
+  int8_t *packed_weight_ = ((*offset + pack_weight_size) <= buf_size) ? (int8_t *)(buf + *offset) : NULL;
   if (packed_weight_ == NULL) {
     return NNACL_ERR;
   }
@@ -81,7 +80,7 @@ int ConvInit(int8_t *origin_weight, const int32_t *ori_bias, const int32_t *filt
 #endif
 
   // init bias
-  bias_data_ = ((*offset + bias_size) <= buf_size) ? (int32_t *)(buf + *offset)  : NULL;
+  bias_data_ = ((*offset + bias_size) <= buf_size) ? (int32_t *)(buf + *offset) : NULL;
   if (bias_data_ == NULL) {
     free(packed_weight_);
     return NNACL_ERR;

@@ -21,6 +21,7 @@ SET(DE_UT_SRCS
         c_api_dataset_cifar_test.cc
         c_api_dataset_cityscapes_test.cc
         c_api_dataset_clue_test.cc
+        c_api_dataset_cmu_arctic_test.cc
         c_api_dataset_coco_test.cc
         c_api_dataset_conll2000_test.cc
         c_api_dataset_config_test.cc
@@ -37,6 +38,7 @@ SET(DE_UT_SRCS
         c_api_dataset_iterator_test.cc
         c_api_dataset_iwslt_test.cc
         c_api_dataset_kmnist_test.cc
+        c_api_dataset_libri_tts.cc
         c_api_dataset_lj_speech_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc

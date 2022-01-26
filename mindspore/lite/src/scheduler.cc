@@ -104,7 +104,7 @@ int CastConstTensorData(Tensor *tensor, TypeId dst_data_type, bool support_fp16)
 }
 
 // support_fp16: current device and package support float16
-int CastKernelWeight(const kernel::SubGraphType belong_subgraph_type, const kernel::LiteKernel *kernel,
+int CastKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const kernel::LiteKernel *kernel,
                      bool support_fp16) {
   MS_ASSERT(kernel != nullptr);
   MS_ASSERT(kernel->subgraph_type() == kernel::kNotSubGraph);
@@ -177,7 +177,7 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
 }  // namespace
 
 // support_fp16: current device and package support float16
-int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType belong_subgraph_type,
+int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_subgraph_type,
                                             const kernel::LiteKernel *kernel) {
   MS_ASSERT(kernel != nullptr);
   MS_ASSERT(kernel->subgraph_type() == kernel::kNotSubGraph);
@@ -220,6 +220,12 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
     }
     auto subgraph_nodes = reinterpret_cast<kernel::SubGraphKernel *>(kernel)->nodes();
     for (auto node : subgraph_nodes) {
+      for (auto *tensor : node->out_tensors()) {
+        if (tensor->IsConst()) {
+          MS_LOG(ERROR) << "Illegitimate kernel output tensor : " << tensor->tensor_name();
+          continue;
+        }
+      }
       auto ret = HandleBuildinCpuKernelWeight(subgraph_type, node);
       if (ret != RET_OK) {
         return ret;
@@ -1160,14 +1166,8 @@ kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel, con
       return kernel::kCpuFP16SubGraph;
     } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
                desc.data_type == kNumberTypeInt64 || desc.data_type == kNumberTypeUInt8 ||
-               desc.data_type == kNumberTypeBool) {
+               desc.data_type == kNumberTypeBool || desc.data_type == kNumberTypeInt32) {
       return kernel::kCpuFP32SubGraph;
-    } else if (desc.data_type == kNumberTypeInt32) {
-      if (context.IsCpuFloat16Enabled() && !is_controlflow) {
-        return kernel::kCpuFP16SubGraph;
-      } else {
-        return kernel::kCpuFP32SubGraph;
-      }
     }
   } else if (desc.arch == kernel::KERNEL_ARCH::kCustom) {
     return kernel::kCustomSubGraph;

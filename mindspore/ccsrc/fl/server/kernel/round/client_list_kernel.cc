@@ -34,8 +34,12 @@ void ClientListKernel::InitKernel(size_t) {
 }
 
 sigVerifyResult ClientListKernel::VerifySignature(const schema::GetClientList *get_clients_req) {
-  std::string fl_id = get_clients_req->fl_id()->str();
-  std::string timestamp = get_clients_req->timestamp()->str();
+  auto fbs_fl_id = get_clients_req->fl_id();
+  MS_EXCEPTION_IF_NULL(fbs_fl_id);
+  std::string fl_id = fbs_fl_id->str();
+  auto fbs_timestamp = get_clients_req->fl_id();
+  MS_EXCEPTION_IF_NULL(fbs_timestamp);
+  std::string timestamp = fbs_timestamp->str();
   int iteration = get_clients_req->iteration();
   std::string iter_str = std::to_string(iteration);
   auto fbs_signature = get_clients_req->signature();
@@ -61,7 +65,7 @@ sigVerifyResult ClientListKernel::VerifySignature(const schema::GetClientList *g
   std::vector<unsigned char> src_data;
   (void)src_data.insert(src_data.end(), timestamp.begin(), timestamp.end());
   (void)src_data.insert(src_data.end(), iter_str.begin(), iter_str.end());
-  mindspore::ps::server::CertVerify certVerify;
+  auto certVerify = mindspore::ps::server::CertVerify::GetInstance();
   unsigned char srcDataHash[SHA256_DIGEST_LENGTH];
   certVerify.sha256Hash(src_data.data(), SizeToInt(src_data.size()), srcDataHash, SHA256_DIGEST_LENGTH);
   if (!certVerify.verifyRSAKey(key_attestations[fl_id], srcDataHash, signature.data(), SHA256_DIGEST_LENGTH)) {
@@ -180,9 +184,7 @@ bool ClientListKernel::Launch(const uint8_t *req_data, size_t len,
       GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
-    if (verify_result == sigVerifyResult::PASSED) {
-      MS_LOG(INFO) << "verify signature passed!";
-    }
+    MS_LOG(INFO) << "verify signature passed!";
   }
 
   size_t iter_client = IntToSize(get_clients_req->iteration());

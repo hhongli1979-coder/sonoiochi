@@ -107,6 +107,9 @@ class LiteSession : public session::LiteSession {
   int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
+#ifdef ENABLE_V0
+  void TensorNameCompatibleWithV0(const lite::Model *model);
+#endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::LiteKernel *> &non_tail_call_kernels);
 #endif
@@ -114,7 +117,7 @@ class LiteSession : public session::LiteSession {
     const std::vector<kernel::LiteKernel *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   int IniPackWeightData(Model *model);
 #endif
 

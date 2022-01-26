@@ -1,4 +1,6 @@
-/* copyright 2021 Huawei Technologies Co., Ltd
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -96,7 +98,6 @@ AbstractBasePtr AccumulateNV2Infer(const abstract::AnalysisEnginePtr &, const Pr
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  SetSequenceElementsUseFlags(input_args[0], true);
   auto infer_type = AccumulateNV2InferType(primitive, input_args);
   auto infer_shape = AccumulateNV2InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

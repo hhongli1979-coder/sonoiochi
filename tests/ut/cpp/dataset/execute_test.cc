@@ -702,6 +702,29 @@ TEST_F(MindDataTestExecute, TestAngleEager) {
   ASSERT_TRUE(s.IsOk());
 }
 
+/// Feature: MelScale
+/// Description: test basic usage of MelScale
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestExecute, TestMelScale) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMelScale.";
+  // Original waveform
+  std::vector<float> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 2, 2, 3}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mel_scale_op = std::make_shared<audio::MelScale>(2, 10, -50, 100, 2);
+  // apply melscale
+  mindspore::dataset::Execute trans({mel_scale_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
 TEST_F(MindDataTestExecute, TestRGB2BGREager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestRGB2BGREager.";
 
@@ -2138,6 +2161,32 @@ TEST_F(MindDataTestExecute, TestDBToAmplitudeWithEager) {
   EXPECT_TRUE(s01.IsOk());
 }
 
+/// Feature: PhaseVocoder
+/// Description: test PhaseVocoder in eager mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestExecute, TestPhaseVocoderEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestPhaseVocoderEager.";
+  // testing
+  std::shared_ptr<Tensor> input_tensor, input_phase_advance_tensor;
+  Tensor::CreateFromVector(
+    std::vector<float>({0.1468,  -1.1094, 0.0525,  -0.3742, -0.7729, -0.7138, 0.3253,  0.0419,  0.8433,  -0.5313,
+                        -0.0988, -0.0927, -0.7071, -0.7740, -1.1087, -1.1925, -1.2749, -0.0862, 0.0693,  0.2937,
+                        0.1676,  0.2356,  2.7333,  2.5171,  0.8055,  0.7380,  -0.4437, -0.7257, -0.7154, 0.1801,
+                        -1.9323, 1.8184,  0.8196,  0.1371,  -0.0677, -2.2315, 0.0662,  -0.0071, -0.8639, 0.6215,
+                        -0.5144, 0.8373,  -0.1072, 0.6184,  0.1985,  -0.7692, -0.5879, -0.0029, 0.0676,  -0.5520}),
+    TensorShape({1, 5, 5, 2}), &input_tensor);
+  auto input_tensor_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor));
+  float rate = 2;
+  std::vector<float> phase_advance{0.0000, 1.5708, 3.1416, 4.7124, 6.2832};
+  Tensor::CreateFromVector(phase_advance, TensorShape({5, 1}), &input_phase_advance_tensor);
+  auto phase_advance_ms =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_phase_advance_tensor));
+  std::shared_ptr<TensorTransform> pv = std::make_shared<audio::PhaseVocoder>(rate, phase_advance_ms);
+  mindspore::dataset::Execute transform({pv});
+  Status status = transform(input_tensor_ms, &input_tensor_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
 /// Feature: SlidingWindowCmn
 /// Description: test basic function of SlidingWindowCmn
 /// Expectation: get correct number of data
@@ -2265,4 +2314,100 @@ TEST_F(MindDataTestExecute, TestSpectralCentroidWithWrongArg) {
   auto transform = Execute({spectral_centroid});
   Status rc = transform({input_tensor}, &input_tensor);
   EXPECT_FALSE(rc.IsOk());
+}
+
+/// Feature: Execute Construct Demo1
+/// Description: demonstrate how to construct a Execute
+/// Expectation: Construct Execute object and run
+TEST_F(MindDataTestExecute, TestConstructorDemo1) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo1.";
+  // Read images
+  mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
+  mindspore::MSTensor aug_image;
+
+  // Pass Transformation object
+  auto decode = vision::Decode();
+  auto resize = vision::Resize({66, 77});
+  auto transform = Execute({decode, resize});
+
+  Status rc = transform(image, &aug_image);
+  EXPECT_EQ(rc, Status::OK());
+
+  EXPECT_EQ(aug_image.Shape()[0], 66);
+  EXPECT_EQ(aug_image.Shape()[1], 77);
+}
+
+/// Feature: Execute Construct Demo2
+/// Description: demonstrate how to construct a Execute
+/// Expectation: Construct Execute object and run
+TEST_F(MindDataTestExecute, TestConstructorDemo2) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo2.";
+  // Read images
+  mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
+  mindspore::MSTensor aug_image;
+
+  // Pass address of Transformation object
+  auto decode = vision::Decode();
+  auto resize = vision::Resize({66, 77});
+  std::vector<TensorTransform *> ops = {&decode};
+  bool use_resize = true;
+  if (use_resize) {
+    ops.push_back(&resize);
+  }
+
+  auto transform = Execute(ops);
+  Status rc = transform(image, &aug_image);
+  EXPECT_EQ(rc, Status::OK());
+
+  EXPECT_EQ(aug_image.Shape()[0], 66);
+  EXPECT_EQ(aug_image.Shape()[1], 77);
+}
+
+/// Feature: Execute Construct Demo3
+/// Description: demonstrate how to construct a Execute
+/// Expectation: Construct Execute object and run
+TEST_F(MindDataTestExecute, TestConstructorDemo3) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo3.";
+  // Read images
+  mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
+  std::vector<mindspore::MSTensor> images = {image};
+  std::vector<mindspore::MSTensor> aug_images;
+
+  // Pass smart pointers of Transformation object
+  std::shared_ptr<TensorTransform> decode(new vision::Decode());
+  std::shared_ptr<TensorTransform> resize(new vision::Resize({66, 77}));
+  std::vector<std::shared_ptr<TensorTransform>> ops = {decode, resize};
+
+  auto transform = Execute(ops);
+  Status rc = transform(images, &aug_images);
+  EXPECT_EQ(rc, Status::OK());
+
+  EXPECT_EQ(aug_images[0].Shape()[0], 66);
+  EXPECT_EQ(aug_images[0].Shape()[1], 77);
+}
+
+/// Feature: Execute Construct Demo4
+/// Description: demonstrate how to construct a Execute
+/// Expectation: Construct Execute object and run
+TEST_F(MindDataTestExecute, TestConstructorDemo4) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo4.";
+  // Read images
+  mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
+  std::vector<mindspore::MSTensor> images = {image};
+  std::vector<mindspore::MSTensor> aug_images;
+
+  // Pass raw pointers of Transformation object
+  auto decode = new vision::Decode();
+  auto resize = new vision::Resize({66, 77});
+  std::vector<TensorTransform *> ops = {decode, resize};
+
+  auto transform = Execute(ops);
+  Status rc = transform(images, &aug_images);
+  EXPECT_EQ(rc, Status::OK());
+
+  EXPECT_EQ(aug_images[0].Shape()[0], 66);
+  EXPECT_EQ(aug_images[0].Shape()[1], 77);
+
+  delete decode;
+  delete resize;
 }

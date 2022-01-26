@@ -11,6 +11,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     cifar_op.cc
     cityscapes_op.cc
     clue_op.cc
+    cmu_arctic_op.cc
     coco_op.cc
     conll2000_op.cc
     csv_op.cc
@@ -27,6 +28,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     iwslt_op.cc
     io_block.cc
     kmnist_op.cc
+    libri_tts_op.cc
     lj_speech_op.cc
     mappable_leaf_op.cc
     mnist_op.cc

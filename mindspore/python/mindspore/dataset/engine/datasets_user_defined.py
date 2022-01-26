@@ -297,6 +297,14 @@ def _subprocess_handle(eof, signum, frame):
     threading.Thread(target=eof.set()).start()
 
 
+def _ignore_sigint(is_multiprocessing):
+    """
+    We need to ignore sigint signal here so subprocesses can exit normally and clear.
+    """
+    if is_multiprocessing:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
 def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing):
     """
     Multithread or multiprocess generator worker process loop.
@@ -304,6 +312,8 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
     if is_multiprocessing:
         signal.signal(signal.SIGTERM, partial(_subprocess_handle, eof))
     while True:
+        _ignore_sigint(is_multiprocessing=is_multiprocessing)
+
         # Fetch index, block
         try:
             idx = idx_queue.get(timeout=1)
@@ -820,11 +830,11 @@ class NumpySlicesDataset(GeneratorDataset):
 
     Raises:
         RuntimeError: If len of column_names does not match output len of data.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If sampler and shuffle are specified at the same time.
+        ValueError: If sampler and sharding are specified at the same time.
+        ValueError: If num_shards is specified but shard_id is None.
+        ValueError: If shard_id is specified but num_shards is None.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
