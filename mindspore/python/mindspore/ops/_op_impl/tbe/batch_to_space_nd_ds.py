@@ -19,17 +19,19 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 batch_to_space_nd_ds_op_info = TBERegOp("BatchToSpaceND") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("batch_to_space_nd_d.so") \
+    .binfile_name("batch_to_space_nd.so") \
     .compute_cost(10) \
-    .kernel_name("batch_to_space_nd_d") \
+    .kernel_name("batch_to_space_nd") \
     .partial_flag(True) \
-    .dynamic_shape(True)\
-    .attr("block_shape", "required", "listInt", "all") \
-    .attr("crops", "required", "listListInt", "all") \
+    .dynamic_shape(True) \
     .input(0, "x", False, "required", "all", reshape_type="NH") \
+    .input(1, "block_shape", False, "required", "all") \
+    .input(2, "crops", False, "required", "all") \
     .output(0, "y", False, "required", "all", reshape_type="NH") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F32_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F32_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F32_5HD) \
     .get_op_info()
 
 
