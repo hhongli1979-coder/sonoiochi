@@ -116,11 +116,12 @@ void CheckIfValidType(const TypePtr &type) {
     MS_LOG(WARNING) << "The type: " << type->type_name();
     return;
   }
-  if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
-        type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
-        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<RowTensorType>() ||
-        type->isa<CSRTensorType>() || type->isa<UndeterminedType>() || type->isa<SparseTensorType>() ||
-        type->isa<SymbolicKeyType>() || type->isa<MonadType>())) {
+  bool is_valid_type = type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
+                       type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() ||
+                       type->isa<RefType>() || type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() ||
+                       type->isa<RowTensorType>() || type->isa<CSRTensorType>() || type->isa<UndeterminedType>() ||
+                       type->isa<SparseTensorType>() || type->isa<SymbolicKeyType>() || type->isa<MonadType>();
+  if (!is_valid_type) {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
 }
@@ -179,6 +180,8 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     type_proto->set_data_type(irpb::DT_NONE);
   } else if (type->isa<String>()) {
     type_proto->set_data_type(irpb::DT_STRING);
+  } else if (type->isa<EnvType>()) {
+    type_proto->set_data_type(irpb::DT_ENV);
   }
 }
 

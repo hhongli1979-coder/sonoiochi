@@ -92,6 +92,7 @@ enum DataType {
   DT_COMPLEX64 = 43;   // list of complex64
   DT_COMPLEX128 = 44;   // list of complex128
   DT_BASE_COMPLEX = 45;   // type generate complex
+  DT_ENV = 46;     // type env
 }
 
 // Value definition for attribute value or parameter default value
