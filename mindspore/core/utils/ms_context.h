@@ -37,12 +37,9 @@ using mindspore::dataset::TdtHandle;
 
 namespace mindspore {
 enum MsBackendPolicy {
-  kMsBackendGeOnly = 0,
-  kMsBackendVmOnly = 1,
-  kMsBackendGePrior = 2,
-  kMsBackendVmPrior = 3,
-  kMsBackendMsPrior = 4,
-  kMsBackendUnknown = 5,
+  kMsBackendVmOnly = 0,
+  kMsBackendGeOnly = 1,
+  kMsBackendUnknown = 2,
 };
 
 const int kGraphMode = 0;

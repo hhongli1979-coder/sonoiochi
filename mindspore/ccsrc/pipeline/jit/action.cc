@@ -124,42 +124,6 @@ void DisableMindRT(const ResourcePtr &res) {
   }
 }
 
-void TaskEmitActionForMindRT(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  // Get the mindRT backend.
-  auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
-  auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
-  MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
-
-  // The output of graph compiler is actor.
-  auto actor_info = mindrt_bc_ptr->CompileGraphs(res->func_graph());
-  res->SetResult(kOutput, actor_info);
-}
-
-void ExecuteActionForMindRT(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res);
-  const auto actor_info = res->GetResult(kOutput).cast<compile::ActorInfo>();
-  // Get the mindRT backend.
-  std::shared_ptr<compile::Backend> bc_ptr = res->GetResult(kBackend).cast<std::shared_ptr<compile::Backend>>();
-  auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr)).get();
-  MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
-
-  // Construct the graph run function ptr.
-  compile::VmEvalFuncPtr run =
-    std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
-      VectorRef outputs;
-      mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
-      MS_LOG(DEBUG) << "out size " << outputs.size();
-      if (outputs.empty()) {
-        return VectorRef();
-      } else {
-        return outputs[0];
-      }
-    });
-  res->SetResult(kOutput, run);
-}
-
 // Modify the output node of func_graph to add forward nodes used in bprop graph.
 void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -669,27 +633,6 @@ bool PynativeElimOpt(const ResourcePtr &res) {
   return PynativeOptPass(res);
 }
 
-static bool IsCtrlSink() {
-  auto ms_ctx = MsContext::GetInstance();
-  if (ms_ctx->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
-    return false;
-  }
-
-  std::string device_target = ms_ctx->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice) {
-    return false;
-  }
-
-  if (!ms_ctx->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
-    return false;
-  }
-
-  if (!ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
-    return false;
-  }
-  return true;
-}
-
 bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
   if (func_graph != nullptr) {
     AnfNodePtr output = func_graph->output();
@@ -954,26 +897,7 @@ bool TaskEmitAction(const ResourcePtr &res) {
 
   auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   MS_EXCEPTION_IF_NULL(bc_ptr);
-  std::string backend = context_ptr->backend_policy();
-  // The graph compiling of mindRT.
-  if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    TaskEmitActionForMindRT(res);
-    if (pynative_switch_to_graph_mode) {
-      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
-    }
-    return true;
-  }
-
-  // The graph compiling of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
-    auto graph_id = bc_ptr->CompileGraph(NOT_NULL(func_graph));
-    res->SetResult(kOutput, graph_id);
-    return true;
-  }
   std::vector<PrimitivePtr> cut_list = compile::nonlinear_ops;
-  if (bc_ptr->name() == kMsConvert) {
-    cut_list = compile::GetMsNonlinearOps();
-  }
   std::shared_ptr<CompileGraphs> compile = std::make_shared<CompileGraphs>(bc_ptr, cut_list);
   auto vm = compile->CompileAndLink(func_graph);
   res->SetResult(kOutput, vm);
@@ -989,30 +913,6 @@ bool ExecuteAction(const ResourcePtr &res) {
   if (!res->HasResult(kOutput)) {
     MS_LOG(EXCEPTION) << "Execute args error";
   }
-  std::string backend = MsContext::GetInstance()->backend_policy();
-  // The graph running of mindRT.
-  if ((backend == kMsConvert) && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    ExecuteActionForMindRT(res);
-    return true;
-  }
-
-  // The graph running of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
-    auto graph_id = res->GetResult(kOutput).cast<GraphId>();
-    std::shared_ptr<compile::Backend> bc_ptr = res->GetResult(kBackend).cast<std::shared_ptr<compile::Backend>>();
-    compile::MsBackend *msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr).get();
-    MS_EXCEPTION_IF_NULL(msbc_ptr);
-    compile::VmEvalFuncPtr run =
-      std::make_shared<compile::VmEvalFunc>([msbc_ptr, graph_id](const VectorRef &args) -> BaseRef {
-        MS_LOG(INFO) << "Execute args size " << args.size();
-        auto outs = msbc_ptr->RunGraph(graph_id, args);
-        MS_LOG(DEBUG) << "out size " << outs.size();
-        return outs[0];
-      });
-    res->SetResult(kOutput, run);
-    return true;
-  }
-
   compile::FinalVMPtr vm = res->GetResult(kOutput).cast<compile::FinalVMPtr>();
   if (vm == nullptr) {
     MS_LOG(INFO) << "Call GE to Run the func_graph instead of VM";

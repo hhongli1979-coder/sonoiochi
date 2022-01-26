@@ -27,7 +27,6 @@
 namespace mindspore {
 extern const char kMsVm[];
 extern const char kGeVm[];
-extern const char kMsConvert[];
 
 namespace compile {
 class GraphPartition {

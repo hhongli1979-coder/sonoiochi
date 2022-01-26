@@ -384,10 +384,10 @@ struct DeviceTypeSetRegister {
       if (enable_ge == "1") {
         device_type_seter.reset(new (std::nothrow) MsContext("ge", kAscendDevice));
       } else {
-        device_type_seter.reset(new (std::nothrow) MsContext("ms", kAscendDevice));
+        device_type_seter.reset(new (std::nothrow) MsContext("vm", kAscendDevice));
       }
 #elif defined(ENABLE_GPU)
-      device_type_seter.reset(new (std::nothrow) MsContext("ms", kGPUDevice));
+      device_type_seter.reset(new (std::nothrow) MsContext("vm", kGPUDevice));
 #else
       device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
 #endif
