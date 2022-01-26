@@ -218,3 +218,14 @@ def test_mae_loss():
     input_data = Tensor(np.array([[1, 2, 3], [2, 3, 2]]).astype(np.float32))
     target_data = Tensor(np.array([[0, 0, 5], [1, 2, 3]]).astype(np.float32))
     loss(input_data, target_data)
+
+def test_iou_loss():
+    """
+    Feature: test_IoULoss
+    Description: same box and different box
+    Expectation: result == 0.2150374
+    """
+    loss = nn.IoULoss()
+    input_data = Tensor(np.array([[0.5, 0.9, 0.8, 1.4], [1.5, 2.6, 11.8, 7.2]]).astype(np.float32))
+    target_data = Tensor(np.array([[0.5, 0.9, 0.8, 1.4], [2.0, 3.0, 15.2, 8.0]]).astype(np.float32))
+    loss(input_data, target_data)
