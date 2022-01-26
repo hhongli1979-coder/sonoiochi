@@ -210,9 +210,16 @@ class Parameter(Tensor_):
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
-        new_obj.name = self.name
         new_obj._inited_param = self._inited_param  # pylint: disable=W0212
+        new_obj = self._copy_attr(new_obj)
         return new_obj
+
+    def _copy_attr(self, obj):
+        obj.name = self.name
+        obj.requires_grad = self.requires_grad
+        obj.layerwise_parallel = self.layerwise_parallel
+        obj.parallel_optimizer = self.parallel_optimizer
+        return obj
 
     @staticmethod
     def _get_base_class(input_class):

@@ -109,6 +109,7 @@ def _update_param(param, new_param, strict_load):
             if _type_convert(param, new_param, strict_load):
                 new_tensor = Tensor(new_param.data.asnumpy(), param.data.dtype)
                 param.set_data(new_tensor)
+                param.requires_grad = new_param.requires_grad
                 return
 
             logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
@@ -119,6 +120,7 @@ def _update_param(param, new_param, strict_load):
             raise RuntimeError(msg)
 
         param.set_data(new_param.data, param.sliced)
+        param.requires_grad = new_param.requires_grad
         return
 
     if isinstance(param.data, Tensor) and not isinstance(new_param.data, Tensor):
@@ -182,6 +184,8 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         param_tensor = param_value.tensor
                         param_tensor.dims.extend(value[0])
                         param_tensor.tensor_type = value[1]
+                        if len(value) > 3:
+                            param_tensor.grad = value[3]
                         param_tensor.tensor_content = param_slice.tobytes()
 
                         if enc_key is None:
@@ -270,6 +274,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 param_data = _get_merged_param_data(save_obj, key, param_data, integrated_save)
 
             each_param["data"] = param_data
+            each_param["grad"] = value.requires_grad
             param_list.append(each_param)
         save_obj = param_list
 
@@ -297,6 +302,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             data_list[key].append(tensor_type)
             data = param["data"].asnumpy().reshape(-1)
             data_list[key].append(data)
+            if "grad" in param:
+                data_list[key].append(param["grad"])
 
     ckpt_file_name = os.path.realpath(ckpt_file_name)
     if async_save:
@@ -464,6 +471,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 continue
             data = element.tensor.tensor_content
             data_type = element.tensor.tensor_type
+            requires_grad = element.tensor.grad if hasattr(element.tensor, 'grad') else True
             np_type = tensor_to_np_type[data_type]
             ms_type = tensor_to_ms_type[data_type]
             element_data = np.frombuffer(data, np_type)
@@ -478,15 +486,18 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                         param_data = float(param_data[0])
                     elif 'Int' in data_type:
                         param_data = int(param_data[0])
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type),
+                                                            name=element.tag, requires_grad=requires_grad)
                 elif dims == [1]:
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type),
+                                                            name=element.tag, requires_grad=requires_grad)
                 else:
                     param_dim = []
                     for dim in dims:
                         param_dim.append(dim)
                     param_value = param_data.reshape(param_dim)
-                    parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
+                    parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type),
+                                                            name=element.tag, requires_grad=requires_grad)
 
         logger.info("Loading checkpoint files process is finished.")
 
