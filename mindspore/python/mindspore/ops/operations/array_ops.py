@@ -2890,6 +2890,7 @@ class Slice(PrimitiveWithInfer):
     def __init__(self):
         """Initialize slice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'size'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def __infer__(self, x, begin, size):
         x_shape = x['shape']
