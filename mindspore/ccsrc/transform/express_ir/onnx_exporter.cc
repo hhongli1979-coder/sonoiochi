@@ -289,15 +289,15 @@ OPERATOR_ONNX_CONVERT_DEFINE(Softplus, Softplus, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Tanh, Tanh, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Abs, Abs, OpNameInfo())
 
-// MindSpore Softmax axis(int, Tuple)
-OPERATOR_ONNX_CONVERT_DEFINE(Softmax, Softmax,
-                             OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
-                                               SetAttrTupleValueToProto<0>))
-
 // MindSpore LogSoftmax axis(int)
 OPERATOR_ONNX_CONVERT_DEFINE(LogSoftmax, LogSoftmax,
                              OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
                                                SetAttrValueToProto<Int64Imm>))
+
+// MindSpore Softmax axis(int, Tuple)
+OPERATOR_ONNX_CONVERT_DEFINE(Softmax, Softmax,
+                             OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
+                                               SetAttrTupleValueToProto<0>))
 
 OPERATOR_ONNX_CONVERT_DEFINE(Softsign, Softsign, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Sqrt, Sqrt, OpNameInfo())
