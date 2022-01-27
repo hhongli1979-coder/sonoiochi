@@ -51,11 +51,11 @@ bool ExportSession::IsToDependOnly(EXPR *expr) {
 }
 
 int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
-  for (auto &in: inputs) {
+  for (auto &in : inputs) {
     auto id = GetOutput(in);
     meta_graph_->inputIndex.push_back(id);
   }
-  for (auto &out:outputs) {
+  for (auto &out : outputs) {
     auto id = GetOutput(out);
     meta_graph_->outputIndex.push_back(id);
   }
@@ -68,15 +68,11 @@ int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EX
   sub_graph->name = model_name + "_subgraph";
   sub_graph->inputIndices = meta_graph_->inputIndex;
   sub_graph->outputIndices = meta_graph_->outputIndex;
-  for (size_t i=0; i< meta_graph_->nodes.size(); i++)
-    sub_graph->nodeIndices.push_back(i);
-  for (size_t  i=0; i< meta_graph_->allTensors.size(); i++ )
-    sub_graph->tensorIndices.push_back(i);
+  for (size_t i = 0; i < meta_graph_->nodes.size(); i++) sub_graph->nodeIndices.push_back(i);
+  for (size_t i = 0; i < meta_graph_->allTensors.size(); i++) sub_graph->tensorIndices.push_back(i);
   meta_graph_->subGraph.emplace_back(std::move(sub_graph));
   return RET_OK;
 }
-
-
 
 }  // namespace lite
 }  // namespace mindspore

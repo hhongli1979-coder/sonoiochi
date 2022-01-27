@@ -32,14 +32,10 @@ std::vector<EXPR *> AdamM::Clone(EXPR* grad, EXPR* weight) {
   // setup weight and momentum
   adam->expr()->set_params(0, weight);
   auto dims = grad->dims();
-  auto m = adam->CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "m");
-  auto m_data = m->data();
-  m_data->Fill(Param::ZEROS);
-
-  auto v = adam->CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "v");
-  auto v_data = v->data();
-  v_data->Fill(Param::ZEROS);
-
+  auto m = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::ZEROS, "m");
+  adam->expr()->set_params(1, m);
+  auto v = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::ZEROS,"v");
+  adam->expr()->set_params(2, v);
   // copy parameters
   for (int i = 3; i < 9; i++) {
     adam->expr()->set_params(i, this->input(i));
@@ -48,15 +44,15 @@ std::vector<EXPR *> AdamM::Clone(EXPR* grad, EXPR* weight) {
   return (*adam)(adam->inputs());
 }
 
-AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
-             bool use_nesterov, float weight_decay, float loss_scale) {
+AdamM::AdamM(std::set<Node *> && learn, AdamConfig &cfg) {
   auto op_param = reinterpret_cast<AdamParameter*>(malloc(sizeof(AdamParameter)));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ActivationParameter";
     return;
   }
+  AssignLearn(std::move(learn));
   memset(op_param, 0, sizeof(AdamParameter));
-  op_param->use_nesterov_ = use_nesterov;
+  op_param->use_nesterov_ = cfg.use_nesterov_;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_Adam);
   set_name("optimizer-Adam");
@@ -72,19 +68,19 @@ AdamM::AdamM(float learning_rate, float beta1, float beta2, float eps,
   PushOp(mul2);
   auto tmp = 1.0f;
   mul1->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
-  mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta1);
+  mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta1_);
   auto o1 = (*mul1)({});
   assign1_ = (*assign1)({mul1->input(0), o1.front()}).front();
   mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
-  mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &beta2);
+  mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta2_);
   auto o2 = (*mul2)({});
   assign2_ = (*assign2)({mul2->input(0),o2.front()}).front();
   expr()->set_params(3, o1.front());
   expr()->set_params(4, o2.front());
-  CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &learning_rate);
-  CreateConstTensor(6, {1}, kNumberTypeFloat32, KHWC, "beta1", &beta1);
-  CreateConstTensor(7, {1}, kNumberTypeFloat32, KHWC, "beta2", &beta2);
-  CreateConstTensor(8, {1}, kNumberTypeFloat32, KHWC, "epsilon", &eps);
+  CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &cfg.learning_rate_);
+  CreateConstTensor(6, {1}, kNumberTypeFloat32, KHWC, "beta1", &cfg.beta1_);
+  CreateConstTensor(7, {1}, kNumberTypeFloat32, KHWC, "beta2", &cfg.beta2_);
+  CreateConstTensor(8, {1}, kNumberTypeFloat32, KHWC, "epsilon", &cfg.eps_);
 }
 
 int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -97,19 +93,8 @@ int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 namespace NN {
-Node *Adam(float learning_rate, float beta1, float beta2, float eps,
-           bool use_nesterov, float weight_decay, float loss_scale) {
-  if (!(weight_decay >= 0.0f && weight_decay <= 0.0f)) {
-    MS_LOG_ERROR << "Weight decay is not supported";
-    return nullptr;
-  }
-
-  if (!(loss_scale >= 1.0f && loss_scale <= 1.0f)) {
-    MS_LOG_ERROR << "Loss scale is not supported";
-    return nullptr;
-  }
-
-  auto a = new AdamM(learning_rate, beta1, beta2, eps, use_nesterov, weight_decay, loss_scale);
+Node *Adam(std::set<Node *> && learn, AdamConfig &cfg) {
+  auto a = new AdamM(std::move(learn), cfg);
   return a;
 }
 }  // namespace NN

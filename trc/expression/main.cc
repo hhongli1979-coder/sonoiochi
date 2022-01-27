@@ -10,7 +10,8 @@ std::vector<EXPR *> ForwardExpression(Net *net, std::vector<EXPR *> input) {
 
 std::unique_ptr<Net> CreateTrainNet(Net *net, std::vector<EXPR *> inputs) {
   auto loss_fn = NN::SoftmaxCrossEntropy();
-  auto optimizer = NN::Adam(0.2);
+  AdamConfig cfg;
+  auto optimizer = NN::Adam(net->trainable_params(),cfg);
   auto netTrain = net->TrainNet(optimizer, loss_fn, inputs);
   return std::unique_ptr<Net>(netTrain);
 }
@@ -61,11 +62,12 @@ int main(int argc, char *argv[]) {
   auto labelM = std::unique_ptr<Node>(NN::Input({batch,10}));
   EXPR *label = labelM->create("label");
   EXPR *input = inputM->create("input");
-  auto optimizer = NN::Adam(0.2);
   auto loss = NN::SoftmaxCrossEntropy();
   Net *mnv2 = MobileNetV2();
   // auto x = (*mnv2)({input});
   // mnv2->PrintDot();
+  AdamConfig cfg;
+  auto optimizer = NN::Adam(mnv2->trainable_params(), cfg);
   auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
   trained->MakeMs("mnv2_train.ms");
   // auto res = mnv2->Save(*graph,"mnv2.ms");

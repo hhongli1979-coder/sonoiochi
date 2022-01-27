@@ -30,19 +30,15 @@ class ConvM : public Node {
  public:
   ConvM() = default;
   explicit ConvM(const ConvConfig &cfg);
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   Param *weight() override { return input(1)->node()->data(); }
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn() override;
 
  private:
-  void Init() {
-    expr()->SetSize(2);
-    set_primitive(schema::PrimitiveType_Conv2DFusion);
-    set_name(UniqueName("Conv"));
-    CreateWeight();
-  }
-  void CreateWeight();
+  Node *bias_ = nullptr;
+  EXPR *wbias_ = nullptr;
 };
 
 class ConvInputGradM : public Node {

@@ -15,6 +15,8 @@
  */
 
 #include "src/expression/ops/dense.h"
+#include "src/expression/cfg.h"
+#include "src/expression/ops/biasadd.h"
 #include "src/expression/ops/depend.h"
 #include "src/expression/ops.h"
 #include "nnacl/matmul_parameter.h"
@@ -22,7 +24,7 @@
 
 namespace mindspore {
 namespace lite {
-DenseM::DenseM(int in, int out, bool has_bias) : Node() {
+DenseM::DenseM(DenseConfig &cfg) : Node() {
   auto op_param = malloc(sizeof(MatMulParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate MatMulParameter";
@@ -30,23 +32,33 @@ DenseM::DenseM(int in, int out, bool has_bias) : Node() {
   }
   set_name(UniqueName("Dense"));
   SetOpParam(op_param);
+  expr()->SetSize(2);
+  set_primitive(schema::PrimitiveType_MatMul);
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
-  param->row_ = out;
-  param->col_ = in;
+  param->row_ = cfg.out_channels_;
+  param->col_ = cfg.in_channels_;
   param->a_transpose_ = false;
   param->b_transpose_ = true;
-  Init();
-  auto weights_data = input(1)->node()->data();
-  Param::Mode mode = Param::UNIFORM;
-  weights_data->Fill(mode);
+  std::vector<int> dims = {param->row_, param->col_};
+  auto w = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC,  Param::Mode::NORMAL,"weights");
+  expr()->set_params(1,w);
+  if (cfg.has_bias_) {
+    wbias_ = CreateWeights({cfg.out_channels_}, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "bias_weights");
+    bias_ = new BiasAddM(KHWC);
+    bias_->update_name(name());
+    AddLearn(wbias_->node());
+    PushOp(bias_);
+  }
   SetLearn();
 }
-void DenseM::CreateWeights() {
-  auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
-  std::vector<int> dims = {param->row_, param->col_};
-  Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
-}
 
+std::vector <EXPR *> DenseM::construct(const std::vector<EXPR *> &inputs) {
+   auto x = Node::construct(inputs);
+   if (bias_ != nullptr) {
+    x = (*bias_)({x.front(),wbias_});
+   }
+   return x;
+}
 
 std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto src_param = reinterpret_cast<MatMulParameter *>(opParam_.get());
@@ -68,7 +80,6 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   } else {
     dx = (*dxGrad)({yt, input(1)}).front();
   }
-
   // Control execution flow
   auto depend = NN::Depend();
   PushOp(depend);
@@ -109,7 +120,11 @@ static ImportReg reg(schema::PrimitiveType_MatMul,ReturnNode<DenseM>);
 
 namespace NN {
  Node *Dense(int in, int out, bool has_bias) {
-  auto l = new DenseM(in, out, has_bias);
+  DenseConfig cfg;
+  cfg.in_channels_ = in;
+  cfg.out_channels_ = out;
+  cfg.has_bias_ = has_bias;
+  auto l = new DenseM(cfg);
   return l;
 }
 }

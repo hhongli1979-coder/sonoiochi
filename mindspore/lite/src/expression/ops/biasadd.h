@@ -25,9 +25,18 @@ namespace mindspore {
 namespace lite {
 class BiasAddM : public Node {
  public:
-  BiasAddM() {
-    set_primitive(schema::PrimitiveType_BiasAdd);
-  }
+  BiasAddM()=default;
+  BiasAddM(Format data_format);
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
+  std::vector<EXPR *> Grad(EXPR *yt) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+  void SetLearn() override;
+};
+
+class BiasAddGradM: public Node {
+  public:
+  explicit BiasAddGradM(const BiasAddM &bias);
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 

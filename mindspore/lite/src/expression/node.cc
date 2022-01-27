@@ -38,11 +38,11 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
     return {};
   }
   std::vector<EXPR *> res(expr_.size());
-  std::transform(expr_.begin(),expr_.end(),res.begin(),[](const EXPR &e) {return const_cast<EXPR *>(&e);});
+  std::transform(expr_.begin(), expr_.end(), res.begin(), [](const EXPR &e) { return const_cast<EXPR *>(&e); });
   return res;
 }
 
-int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor*> *tensors) {
+int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors) {
   MS_ASSERT(tensors != nullptr);
   int ret = RET_OK;
   for (auto e : expr) {
@@ -57,8 +57,8 @@ int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tens
     if (type == Category::CONST_TENSOR) {
       void *dst = t->MutableData();
       if (dst == nullptr) {
-      ret = RET_NULL_PTR;
-      break;
+        ret = RET_NULL_PTR;
+        break;
       }
       if (e->node()->data() && e->node()->data()->data().size()) {
         uint8_t *src = e->node()->data()->data().data();
@@ -73,17 +73,16 @@ int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tens
 void Node::FreeAllTensors(std::vector<Tensor *> *tensors) {
   MS_ASSERT(tensors != nullptr);
   for (auto &t : *tensors) {
-      delete t;
+    delete t;
   }
   tensors->clear();
 }
 // TODO remove
 static void debug_tensors(std::vector<Tensor *> &tensors) {
-  for (size_t i=0; i< tensors.size(); i++) {
+  for (size_t i = 0; i < tensors.size(); i++) {
     std::cout << i << ": " << tensors[i]->shape() << std::endl;
   }
 }
-
 
 int Node::InferShape() {
   auto ret = RET_OK;
@@ -123,8 +122,8 @@ int Node::InferShape() {
     e->set_format((o->format()));
     e->set_data_type(o->data_type());
     e->SetDims(o->shape());
-   // std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() << 
-   // " format=" << e->format() << std::endl;
+    // std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() <<
+    // " format=" << e->format() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);
@@ -133,14 +132,14 @@ int Node::InferShape() {
   return ret;
 }
 
-Node *Node::CreateWeights(int index, std::vector<int> dims, TypeId data_type, int format, std::string name) {
+EXPR *Node::CreateWeights(std::vector<int> dims, TypeId data_type, int format, Param::Mode mode, std::string name) {
   auto weights = NN::Input(dims);
   weights->set_name(this->name() + "/" + name);
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
   weights->data()->SetSize(size);
-  expr()->set_params(index, weights->expr());
+  weights->data()->Fill(mode);
   PushOp(weights);
-  return weights;
+  return weights->expr();
 }
 
 Node *Node::CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name,
@@ -155,7 +154,6 @@ Node *Node::CreateConstTensor(int index, std::vector<int> dims, TypeId data_type
   PushOp(tensor);
   return tensor;
 }
-
 
 int Node::MakeEntry(ExportSession *session) {
   std::vector<uint32_t> input_idx;
@@ -174,7 +172,7 @@ int Node::MakeEntry(ExportSession *session) {
   size_t last_id = session->meta_graph()->allTensors.size();
   int type = (primitive() == schema::PrimitiveType_NONE) ? NodeType_ValueNode : NodeType_CNode;
   auto data = (type == NodeType_ValueNode) ? this->data()->data() : empty;
-  if (data.empty()) type =NodeType_CNode;  // input is Cnode !!?
+  if (data.empty()) type = NodeType_CNode;  // input is Cnode !!?
   int idx = 0;
   for (size_t i = 0; i < outputs; i++) {
     if (session->IsToDependOnly(expr(i))) continue;
@@ -183,7 +181,7 @@ int Node::MakeEntry(ExportSession *session) {
     auto odims = dims(i);
     auto data_type = expr(i)->data_type();
     auto format = expr(i)->format();
-    std::string footer = (i>0)?("-"+ std::to_string(i)):"";
+    std::string footer = (i > 0) ? ("-" + std::to_string(i)) : "";
     auto otensor = CreateTensor(name() + footer, type, data_type, odims, format, data);
     std::cout << "tensor -" << last_id + idx << ": " << name() + footer << std::endl;
     idx++;
@@ -195,7 +193,7 @@ int Node::MakeEntry(ExportSession *session) {
       return RET_OK;
     }
     auto cnode = CreateCNode(input_idx, output_idx);
-    
+
     auto ret = UnPopulate(cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "failed to populate cnode";
@@ -208,8 +206,7 @@ int Node::MakeEntry(ExportSession *session) {
   return RET_OK;
 }
 
-std::unique_ptr<schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex,
-                                                              std::vector<uint32_t> outputIndex) {
+std::unique_ptr<schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex) {
   auto cnode = std::make_unique<schema::CNodeT>();
   cnode->primitive = std::make_unique<schema::PrimitiveT>();
   cnode->primitive->value.type = primitive();
@@ -219,14 +216,14 @@ std::unique_ptr<schema::CNodeT> Node::CreateCNode(std::vector<uint32_t> inputInd
   return cnode;
 }
 
- int Node::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
+int Node::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   MS_LOG(ERROR) << "Node " << schema::EnumNamePrimitiveType(primitive()) << " cannot be exported";
   return RET_ERROR;
 }
 
 std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name, int type, int data_type,
-                                                                 const std::vector<int32_t> dims, int format,
-                                                                 const std::vector<uint8_t> &data) {
+                                                               const std::vector<int32_t> dims, int format,
+                                                               const std::vector<uint8_t> &data) {
   auto tensorT = std::make_unique<mindspore::schema::TensorT>();
   tensorT->nodeType = type;
   tensorT->dims = dims;
@@ -243,12 +240,10 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
   return tensorT;
 }
 
-
-
 Node::~Node() {
-  for (auto &op: ops_) {
+  for (auto &op : ops_) {
     delete op;
-}
+  }
   ops_.clear();
 }
 }  // namespace lite

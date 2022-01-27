@@ -44,5 +44,5 @@ Param::Mode Param::String2Enum(std::string mode) {
   return NOT_SUPPORTED;
 }
 
-}  // namespace expression
+}  // namespace lite
 }  // namespace mindspore

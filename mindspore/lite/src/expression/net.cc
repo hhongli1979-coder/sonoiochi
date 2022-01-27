@@ -102,20 +102,16 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs(std::string file_name) {
   return graph;
 }
 
-std::set<Node *> Net::FindLearnable() {
+std::set<Node *> Net::trainable_params() {
   std::set<Node *> res;
   for (auto &node : ops_) {
-    res.merge(node->FindLearnable());
+    res.merge(node->trainable_params());
   }
   return res;
 }
 
 int Net::BuildGrad(Node *optimizer) {
-  auto learn = FindLearnable();
-  return BuildGrad(optimizer, learn);
-}
-
-int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
+  std::set<Node *> learn = std::move(optimizer->trainable_params());
   auto NetOrder = Sort();
   optimizer_.reset(optimizer);
   optimizer->AddNetOutput(output_);
@@ -150,7 +146,7 @@ int Net::BuildGrad(Node *optimizer, std::set<Node *> learn) {
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone(inGrad, input);
         if (opt.size() == 0) {
-          MS_LOG(ERROR) << "optimizer" << name() << "failure";
+          MS_LOG(ERROR) << "optimizer for " << input->node()->name() << " failure";
           return RET_ERROR;
         }
         auto opt_op = opt.at(0)->node();

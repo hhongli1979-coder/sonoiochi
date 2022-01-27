@@ -23,23 +23,19 @@
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
-
-
 
 class InputM : public Node {
  public:
   InputM(const schema::Tensor *tensor);
   InputM(const std::vector<int> &dims, TypeId data_type, int fmt);
-  Param *data() override {return &data_;}
-  
+  Param *data() override { return &data_; }
+
  private:
   void SetUp(const std::vector<int> &dims, TypeId data_type, int fmt);
   Param data_;
 };
-
 
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg);
@@ -53,9 +49,7 @@ Node *Mul();
 Node *Neg();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
-Node *Adam(float learning_rate = 1e-3, float beta1 = 0.9, float beta2 = 0.999, float eps = 1e-8,
-           bool use_nesterov = false, float weight_decay = 0.0, float loss_scale = 1.0);
-
+Node *Adam(std::set<Node *> &&learn, AdamConfig &cfg);
 
 // TODO
 Node *Softmax();

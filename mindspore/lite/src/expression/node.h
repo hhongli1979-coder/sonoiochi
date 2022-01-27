@@ -32,7 +32,6 @@
 namespace mindspore {
 namespace lite {
 
-
 class Node {
  public:
   const std::string kGradName = "Gradients";
@@ -65,8 +64,8 @@ class Node {
   schema::PrimitiveType primitive() { return primitive_; }
   virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
   std::string name() { return name_; }
-  void set_name(std::string name) { name_ = name;}
-  virtual void update_name(std::string name) { set_name(name + "/" + name_);}
+  void set_name(std::string name) { name_ = name; }
+  virtual void update_name(std::string name) { set_name(name + "/" + name_); }
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() { return opParam_.get(); }
   virtual void Add(Node *node){};
@@ -95,14 +94,14 @@ class Node {
   size_t OutputsNum() { return expr_.size(); }
   EXPR *input(int idx) { return expr()[0].params().at(idx); }
   EXPR *output(int idx) { return expr(idx); }
-  Node *CreateWeights(int index, std::vector<int> dims, TypeId data_type, int format, std::string name);
+  EXPR *CreateWeights(std::vector<int> dims, TypeId data_type, int format, Param::Mode mode, std::string name);
   Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name,
                           const void *data);
   virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
   virtual Param *data() { return nullptr; }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
   virtual void SetLearn() {}
-  virtual std::set<Node *> FindLearnable() { return learnable_; }
+  virtual std::set<Node *> trainable_params() { return learnable_; }
   std::vector<int> &dims() { return expr()->dims(); }
   std::vector<int> &dims(int i) { return expr(i)->dims(); }
   // export
@@ -111,11 +110,13 @@ class Node {
   virtual void AddNetOutput(std::vector<EXPR *> &output) {}
 
   std::shared_ptr<OpParameter> opParam_;
+
  protected:
   std::vector<EXPR> expr_;   // hold outputs
   std::vector<Node *> ops_;  // all nodes or subnets
   int InferShape();
   void AddLearn(Node *node) { learnable_.insert(node); }
+  void AssignLearn(std::set<Node *> &&learn) { learnable_ = learn; }
 
   std::unique_ptr<schema::CNodeT> CreateCNode(std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
   virtual int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode);

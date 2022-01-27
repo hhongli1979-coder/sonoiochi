@@ -16,6 +16,7 @@
 
 #include "src/expression/ops/conv.h"
 #include <memory>
+#include "src/expression/ops/biasadd.h"
 #include "src/expression/ops/depend.h"
 #include "src/expression/ops/transpose.h"
 #include "nnacl/conv_parameter.h"
@@ -47,22 +48,35 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   conv_param->group_ = cfg.group_;
   conv_param->out_format_ = NHWC;
   conv_param->act_type_ = ActType_No;
-  Init();
+  expr()->SetSize(2);
+  set_primitive(schema::PrimitiveType_Conv2DFusion);
+  set_name(UniqueName("Conv"));
   Param::Mode mode = Param::String2Enum(cfg.weight_init_);
-  auto weight_data = input(1)->node()->data();
-  weight_data->Fill(mode);
+  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
+                           conv_param->input_channel_};
+  auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
+  expr()->set_params(1,w);
+  if (cfg.has_bias) {
+    bias_ = new BiasAddM(KHWC);
+    bias_->update_name(name());
+    std::vector<int> dim_bias = {conv_param->output_channel_};
+    wbias_=CreateWeights(dim_bias,kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "weights");
+    AddLearn(wbias_->node());
+    PushOp(bias_);
+  }
   SetLearn();
 }
 
-void ConvM::CreateWeight() {
-  ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(OpParam());
-  std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
-                           conv_param->input_channel_};
-  Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "weights");
+std::vector <EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
+   auto x = Node::construct(inputs);
+   if (bias_ != nullptr) {
+    x = (*bias_)({x.front(),wbias_});
+   }
+   return x;
 }
 
 void ConvM::SetLearn() { 
-  AddLearn(input(1)->node()); 
+  AddLearn(input(1)->node());
 }
 
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {

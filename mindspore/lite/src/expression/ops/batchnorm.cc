@@ -37,15 +37,14 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_FusedBatchNorm);
   std::vector<int> dims = {outp};
-  auto scale = Node::CreateWeights(1, dims, kNumberTypeFloat32, KHWC, "scale");
-  scale->data()->Fill(Param::Mode::ONES);
-  auto offset = Node::CreateWeights(2, dims, kNumberTypeFloat32, KHWC, "offset");
-  offset->data()->Fill(Param::Mode::ZEROS);
-  auto mean = Node::CreateWeights(3, dims, kNumberTypeFloat32, KHWC, "mean");
-  mean->data()->Fill(Param::Mode::ZEROS);
-  auto var = Node::CreateWeights(4, dims, kNumberTypeFloat32, KHWC, "var");
-  var->data()->Fill(Param::Mode::ONES);
-  SetLearn();
+  auto scale = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::Mode::ONES,"scale");
+  expr()->set_params(1,scale);
+  auto offset = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS,"offset");
+  expr()->set_params(2,offset);
+  auto mean = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS,"mean");
+  expr()->set_params(3,mean);
+  auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES,"var");
+  expr()->set_params(4,var);
   EXPR e(this);
   e.SetSize(0);
   // gamma
@@ -57,6 +56,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   // current variance
   expr_.emplace_back(e);
 }
+
 BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
   auto op_param = malloc(sizeof(BNGradParameter));
   if (op_param == nullptr) {

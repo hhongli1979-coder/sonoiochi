@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_BATCHNORM_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_BATCHNORM_H_
 
-#include "src/expression/cfg.h"
+
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 #include <vector>

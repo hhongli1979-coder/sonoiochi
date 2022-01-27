@@ -46,7 +46,7 @@ class Net : public Node {
 
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
-  std::set<Node *> FindLearnable() override;
+  std::set<Node *> trainable_params() override;
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
   int BuildGrad(Node *optimizer, std::set<Node *> learnable);

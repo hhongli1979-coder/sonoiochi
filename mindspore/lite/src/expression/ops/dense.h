@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 
-#include "src/expression/cfg.h"
+
 #include "src/expression/net.h"
+#include "src/expression/cfg.h"
 #include "inner/model_generated.h"
 #include <vector>
 
@@ -27,18 +28,15 @@ namespace lite {
 class DenseM : public Node {
  public:
   DenseM() = default;
-  DenseM(int in, int out, bool has_bias);
+  DenseM(DenseConfig &cfg);
+  std::vector <EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
-  void SetLearn();
+  void SetLearn() override;
  private:
   Param *weight() override { return input(1)->node()->data(); }
-  void Init() {
-    expr()->SetSize(2);
-    set_primitive(schema::PrimitiveType_MatMul);
-    CreateWeights();
-  }
-  void CreateWeights();
+  Node *bias_;
+  EXPR *wbias_;
 };
 
 }  // namespace lite

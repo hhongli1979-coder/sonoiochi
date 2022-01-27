@@ -26,7 +26,7 @@ namespace lite {
 
 class ConvConfig {
  public:
-  ConvConfig() {Reset();}
+  ConvConfig() { Reset(); }
   void Reset();
   int in_channel_ = 3;
   int out_channel_ = 3;
@@ -36,8 +36,40 @@ class ConvConfig {
   std::vector<int64_t> padding_;
   std::vector<int64_t> dilation_;
   int group_;
+  bool has_bias;
   std::string weight_init_;
+
+ private:
+  std::string bias_init_ = "zeros";
+  std::string data_format;
+  bool transposed = false;
 };
-}  // namespace expression
+
+class AdamConfig {
+ public:
+  float learning_rate_ = 1e-3;
+  float beta1_ = 0.9;
+  float beta2_ = 0.999;
+  float eps_ = 1e-08;
+  bool use_nesterov_ = false;
+
+ private:
+  float weight_decay_ = 0.f;
+  float loss_scale_ = 1;
+};
+
+class DenseConfig {
+ public:
+  int in_channels_;
+  int out_channels_;
+  bool has_bias_ = false;
+
+ private:
+  std::string weight_init_ = "normal";
+  std::string bias_init_ = "zeros";
+  std::string activation_ = "none";
+};
+
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_CFG_H_

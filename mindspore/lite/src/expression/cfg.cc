@@ -29,6 +29,8 @@ void ConvConfig::Reset() {
   dilation_ = {1, 1};
   group_ = 1;
   weight_init_ = "normal";
+  bias_init_ = "zero";
+  has_bias = false;
 }
 }  // namespace lite
 }  // namespace mindspore

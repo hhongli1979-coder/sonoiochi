@@ -37,21 +37,21 @@ ArithmeticM::ArithmeticM(schema::PrimitiveType type) : Node() {
 }
 
 std::vector<EXPR *> ArithmeticM::binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, EXPR *dy) {
-  auto shpae_of_x = x->dims();
-  auto shpae_of_y = y->dims();
+  auto shape_of_x = x->dims();
+  auto shape_of_y = y->dims();
   auto reduce_dx = dx;
   auto reduce_dy = dy;
-  auto rx = (BroadcastGradientArgs(shpae_of_x, shpae_of_y))();
+  auto rx = (BroadcastGradientArgs(shape_of_x, shape_of_y))();
   if (rx[0].size()) {
     auto reduce_sum = NN::ReduceSum(false, rx[0]);
     reduce_dx = (*reduce_sum)({reduce_dx}).front();
-    auto reshape = NN::Reshape(shpae_of_x);
+    auto reshape = NN::Reshape(shape_of_x);
     reduce_dx = (*reshape)({reduce_dx}).front();
   }
   if (rx[1].size()) {
     auto reduce_sum = NN::ReduceSum(false, rx[1]);
     reduce_dy = (*reduce_sum)({reduce_dy}).front();
-    auto reshape = NN::Reshape(shpae_of_y);
+    auto reshape = NN::Reshape(shape_of_y);
     reduce_dy = (*reshape)({reduce_dy}).front();
   }
   std::vector<EXPR *> out = {reduce_dx, reduce_dy};

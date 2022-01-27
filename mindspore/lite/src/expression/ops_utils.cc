@@ -79,7 +79,7 @@ std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
   std::vector<std::vector<int>> input_dim(kInNum);
   input_dim[0] = dim0_;
   input_dim[1] = dim1_;
-  auto same_shape =  CompareShape(dim0_, dim1_);
+  auto same_shape = CompareShape(dim0_, dim1_);
   if (same_shape) {
     return {{}, {}};
   }
@@ -87,17 +87,14 @@ std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
   std::vector<int> reverse_x;
   std::vector<int> reverse_y;
 
-  (void)std::transform(dim0_.rbegin(), dim0_.rend(), std::back_inserter(reverse_x),
-                       [](const int &v) { return v; });
-  (void)std::transform(dim1_.rbegin(), dim1_.rend(), std::back_inserter(reverse_y),
-                       [](const int &v) { return v; });
+  (void)std::transform(dim0_.rbegin(), dim0_.rend(), std::back_inserter(reverse_x), [](const int &v) { return v; });
+  (void)std::transform(dim1_.rbegin(), dim1_.rend(), std::back_inserter(reverse_y), [](const int &v) { return v; });
 
   if (reverse_x.size() > reverse_y.size()) {
     reverse_y.resize(reverse_x.size(), 1);
   } else {
     reverse_x.resize(reverse_y.size(), 1);
   }
-
 
   std::vector<int> grad_x_reduce_idx;
   std::vector<int> grad_y_reduce_idy;
@@ -113,8 +110,8 @@ std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
 }
 
 void DynamicBroadcastGradientArgs::AddElementToGradReduceIdx(std::vector<std::vector<int>> *grad_reduce_idx,
-                                                      std::vector<bool> current_is_one, bool none_is_one,
-                                                      const size_t largest_rank, size_t j) {
+                                                             std::vector<bool> current_is_one, bool none_is_one,
+                                                             const size_t largest_rank, size_t j) {
   for (size_t i = 0; i < kInNum; ++i) {
     if (current_is_one[i] && !none_is_one) {
       (void)(*grad_reduce_idx)[i].emplace_back(largest_rank - 1 - j);
@@ -236,7 +233,6 @@ std::vector<std::vector<int>> DynamicBroadcastGradientArgs::operator()() {
   return output;
 }
 
-
 std::vector<int> VectorDiv::operator()(const std::vector<int> &x, const std::vector<int> &d) {
   if (d.size() != x.size()) {
     MS_LOG(ERROR) << "x and divider must have same size";
@@ -247,8 +243,8 @@ std::vector<int> VectorDiv::operator()(const std::vector<int> &x, const std::vec
     auto x_value = x.at(i);
     auto d_value = d.at(i);
     if (d_value == 0) {
-     MS_LOG(ERROR) << "Divisor is zero";
-     return {};
+      MS_LOG(ERROR) << "Divisor is zero";
+      return {};
     }
     if ((x_value % d_value) != 0) {
       MS_LOG(ERROR) << "x and d and not dividable";

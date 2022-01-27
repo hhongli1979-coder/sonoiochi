@@ -17,17 +17,18 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
 
-#include "src/expression/net.h"
-#include "inner/model_generated.h"
 #include <vector>
+#include "src/expression/net.h"
+#include "src/expression/cfg.h"
+#include "inner/model_generated.h"
+
 
 namespace mindspore {
 namespace lite {
 class AdamM: public Node {
   public:
   AdamM() = default;
-  AdamM(float learning_rate, float beta1, float beta2, float eps,
-        bool use_nesterov, float weight_decay, float loss_scale);
+  AdamM(std::set<Node *> && learn, AdamConfig &cfg);
   std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) override;
   void AddNetOutput(std::vector<EXPR *> &output) override { 
     output.push_back(assign1_);

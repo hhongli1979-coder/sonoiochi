@@ -22,12 +22,6 @@
 #include "src/expression/cfg.h"
 #include "src/expression/sequential.h"
 
-
-
-
-
-
-
 namespace mindspore {
 namespace lite {
 
@@ -39,33 +33,21 @@ void InputM::SetUp(const std::vector<int> &dims, TypeId data_type, int fmt) {
   set_primitive(schema::PrimitiveType_NONE);
 }
 
-InputM::InputM(const std::vector<int> &dims, TypeId data_type, int fmt) : Node() {
-     SetUp(dims,data_type,fmt);
-  }
+InputM::InputM(const std::vector<int> &dims, TypeId data_type, int fmt) : Node() { SetUp(dims, data_type, fmt); }
 
-InputM::InputM(const schema::Tensor *tensor): Node() {
+InputM::InputM(const schema::Tensor *tensor) : Node() {
   std::vector<int> dims(tensor->dims()->size());
-  std::transform(tensor->dims()->begin(), tensor->dims()->end(),dims.begin(),[](int32_t x) {return x;});
-  SetUp(dims,static_cast<TypeId>(tensor->dataType()), tensor->format());
-  if (tensor->name())
-    set_name(tensor->name()->str());
-  if (tensor->data() != nullptr)
-    data_.Copy(tensor->data()->data(), tensor->data()->size());
+  std::transform(tensor->dims()->begin(), tensor->dims()->end(), dims.begin(), [](int32_t x) { return x; });
+  SetUp(dims, static_cast<TypeId>(tensor->dataType()), tensor->format());
+  if (tensor->name()) set_name(tensor->name()->str());
+  if (tensor->data() != nullptr) data_.Copy(tensor->data()->data(), tensor->data()->size());
 }
-
-
-
 
 namespace NN {
 Node *Input(const std::vector<int> dims, TypeId data_type, int fmt) {
   auto i = new InputM(dims, data_type, fmt);
   return i;
 }
-
-
-
-
-
 
 Net *Sequential() {
   auto s = new mindspore::lite::Sequential();
@@ -83,12 +65,6 @@ Node *DropOut() {
   node->set_primitive(schema::PrimitiveType_Dropout);
   return node;
 }
-
-
-
-
-
-
 
 };  // namespace NN
 

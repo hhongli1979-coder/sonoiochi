@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_IMPORT_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_IMPORT_H_
 
-
 #include <string>
 #include <unordered_map>
 #include "nnacl/op_base.h"
@@ -28,19 +27,16 @@ namespace lite {
 
 using import_func = std::function<Node *()>;
 
-template<typename T>
+template <typename T>
 Node *ReturnNode() {
   return new T();
 }
 
 class ImportReg {
  public:
-  explicit ImportReg(mindspore::schema::PrimitiveType type,
-                     import_func func) {
-    import_map_[type] = func;
-   }
- static import_func GetImportFunc(mindspore::schema::PrimitiveType type);
- 
+  explicit ImportReg(mindspore::schema::PrimitiveType type, import_func func) { import_map_[type] = func; }
+  static import_func GetImportFunc(mindspore::schema::PrimitiveType type);
+
  private:
   static std::unordered_map<mindspore::schema::PrimitiveType, import_func> import_map_;
 };
