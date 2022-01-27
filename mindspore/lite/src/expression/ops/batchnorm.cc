@@ -24,12 +24,15 @@ namespace mindspore {
 namespace lite {
 
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
+  constexpr int bn_inputs = 5;
+  constexpr int bn_outputs = 5;
+  
   auto op_param = malloc(sizeof(BatchNormParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
     return;
   }
-  expr()->SetSize(5);
+  expr()->SetSize(bn_inputs);
   set_name(UniqueName("BatchNorm2D"));
   auto bn_param = reinterpret_cast<BatchNormParameter *>(op_param);
   bn_param->channel_ = outp;
@@ -46,16 +49,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   expr()->set_params(3,mean);
   auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES,"var");
   expr()->set_params(4,var);
-  EXPR e(this);
-  e.SetSize(0);
-  // gamma
-  expr_.emplace_back(e);
-  // offset
-  expr_.emplace_back(e);
-  // current mean
-  expr_.emplace_back(e);
-  // current variance
-  expr_.emplace_back(e);
+  SetOutputs(bn_outputs);
 }
 
 BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {

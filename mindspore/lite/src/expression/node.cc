@@ -240,6 +240,15 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
   return tensorT;
 }
 
+int Node::SetOutputs(int num) {
+  EXPR e(this);
+  e.SetSize(0);
+  for (auto i=expr_.size(); i < static_cast<size_t>(num); i++ ) {
+  expr_.emplace_back(e);
+  }
+  return RET_OK;
+}
+
 Node::~Node() {
   for (auto &op : ops_) {
     delete op;

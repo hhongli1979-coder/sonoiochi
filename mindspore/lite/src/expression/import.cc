@@ -142,11 +142,8 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     // create expression from node //
     auto node = CreateNode(Cnode);
     if (node != nullptr) {
+      node->SetOutputs(Cnode->outputIndex()->size());
       std::vector<EXPR *> e = (*node)(param_tensors);
-      if (e.size() < Cnode->outputIndex()->size()) {
-        MS_LOG(ERROR) << "output mismatch for node " << node->name();
-        return nullptr;
-      }
       for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
         int tensor_id = Cnode->outputIndex()->Get(j);
         outputs[tensor_id] = e.at(j);

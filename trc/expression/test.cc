@@ -7,6 +7,9 @@ using namespace mindspore::lite;
 int main(int argc, char **argv) {
     Import import;
     auto net = import.ImportMs(argv[1]);
+    if (net == nullptr) {
+        std::cout << " import failed " << std::endl;
+    }
  //   net->MakeMs("mobile_export.ms");
  // delete net
  #if 1   
