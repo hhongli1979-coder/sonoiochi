@@ -260,7 +260,7 @@ void ParallelLaunchInRange(size_t index_range, std::function<void(size_t)> func)
   }
   tasks.reserve(task_nums);
   for (size_t t_index = 0; t_index < task_nums; t_index++) {
-    (void)tasks.emplace_back([=, &func]() {
+    (void)tasks.emplace_back([&]() {
       for (size_t t = t_index; t < index_range; t += task_nums) {
         func(t);
       }
