@@ -17,7 +17,6 @@
 #include "coder/generator/component/const_blocks/calib_output.h"
 
 namespace mindspore::lite::micro {
-
 const char *calib_header = R"RAW(
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
@@ -241,5 +240,4 @@ int Calibrator::CompareOutputs(const Vector<tensor::MSTensor *> &outputs) const 
 }  // namespace lite
 }  // namespace mindspore
 )RAW";
-
 }  // namespace mindspore::lite::micro
