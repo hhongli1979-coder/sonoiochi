@@ -31,6 +31,7 @@
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
+#include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #include "thread/actor_threadpool.h"
 
 #ifdef ENABLE_RPC_ACTOR
@@ -222,6 +223,7 @@ class GraphScheduler {
   const AID *debug_aid_{nullptr};
 
   bool init_{false};
+  device::cpu::CPUDeviceContext *host_context_{nullptr};
 };
 }  // namespace runtime
 }  // namespace mindspore

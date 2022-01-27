@@ -216,6 +216,9 @@ void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, con
   MS_EXCEPTION_IF_NULL(graph);
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
+    if (AnfAlgo::GetKernelType(kernel) == KernelType::CPU_KERNEL) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(kernel);
     if (common::AnfAlgo::IsControlOpExecInBackend(kernel)) {
       continue;

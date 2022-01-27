@@ -271,6 +271,13 @@ void GraphScheduler::Initialize() {
   }
   init_ = true;
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  host_context_ = static_cast<device::cpu::CPUDeviceContext *>(
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kCPUDevice, device_id}));
+  host_context_->Initialize();
+
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kDeviceDataSourceActor,
                                       &GraphScheduler::LinkDataArrowForBaseActor);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kHostDataSourceActor,
@@ -819,6 +826,12 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         KernelActorPtr kernel_actor = nullptr;
         if (IsRpcActor(kernel)) {
           kernel_actor = GenerateRpcActor(kernel, device_context, strategy, ref_input_indexes, ref_output_indexes);
+        } else if(AnfAlgo::GetKernelType(kernel) == KernelType::CPU_KERNEL) {
+          host_context_->CreateKernel(std::vector<CNodePtr>{kernel});
+          host_context_->CreateKernelOutputDeviceAddress(kernel);
+          kernel_actor =
+            std::make_shared<KernelActor>(kernel->fullname_with_scope(), kernel, host_context_, memory_manager_aid_,
+                                          debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
         } else {
           kernel_actor =
             std::make_shared<KernelActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
@@ -1309,6 +1322,10 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
         AnfAlgo::GetPrevNodeMutableOutputAddr(to_kernel_with_input_idx.first, to_kernel_with_input_idx.second, false);
     }
     MS_EXCEPTION_IF_NULL(copy_actor->output_);
+    if (copy_actor->output_->DeviceType() != to_device_context->GetDeviceAddressType() &&
+        to_actor->type_ != KernelTransformType::kSuperKernelActor) {
+      copy_actor->output_ = AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false);
+    }
     if (copy_actor->output_->DeviceType() != to_device_context->GetDeviceAddressType()) {
       MS_LOG(EXCEPTION) << "The device type is not equal, output device type:" << copy_actor->output_->DeviceType()
                         << ", to device context type:" << to_device_context->GetDeviceAddressType();

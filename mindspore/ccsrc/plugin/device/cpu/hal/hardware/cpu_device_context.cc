@@ -232,6 +232,29 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 #endif
 }
 
+void CPUDeviceContext::CreateKernelOutputDeviceAddress(const CNodePtr &kernel, bool is_gradient_out) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (common::AnfAlgo::IsControlOpExecInBackend(kernel)) {
+    return;
+  }
+  auto output_size = AnfAlgo::GetOutputAddressNum(kernel);
+  for (size_t i = 0; i < output_size; ++i) {
+    if (AnfAlgo::OutputAddrExist(kernel, i)) {
+      continue;
+    }
+    auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
+    auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
+    auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
+    auto device_address = CreateDeviceAddress(nullptr, address_size, output_format, output_type);
+    device_address->set_host_shape(trans::GetRuntimePaddingShape(kernel, i));
+    if (is_gradient_out) {
+      device_address->set_from_persistent_mem(true);
+    }
+    MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel) << " addr:" << device_address;
+    AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
+  }
+}
+
 void CPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

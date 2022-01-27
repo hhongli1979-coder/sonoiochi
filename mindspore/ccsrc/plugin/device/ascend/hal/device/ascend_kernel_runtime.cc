@@ -754,6 +754,9 @@ void AscendKernelRuntime::SetKernelModStream(const std::vector<CNodePtr> &kernel
                                              std::vector<size_t> *last_stream_nodes) {
   std::map<void *, size_t> last_kernel;
   for (size_t i = 0; i < kernels.size(); ++i) {
+    if (AnfAlgo::GetKernelType(kernels[i]) == KernelType::CPU_KERNEL) {
+      continue;
+    }
     auto &node = kernels[i];
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
