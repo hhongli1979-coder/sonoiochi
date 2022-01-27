@@ -53,7 +53,7 @@ OpParameter *Import::GetAttr(const schema::Primitive *prim) {
   return parameter;
 }
 
-Node *Import::CreateNode(const schema::CNode *cnode) {
+std::unique_ptr<Node> Import::CreateNode(const schema::CNode *cnode) {
   auto param = GetAttr(cnode->primitive());
   auto type = cnode->primitive()->value_type();
   auto fn = ImportReg::GetImportFunc(type);
@@ -64,12 +64,12 @@ Node *Import::CreateNode(const schema::CNode *cnode) {
   auto node = fn();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node" << cnode->name()->str();
-    return node;
+    return nullptr;
   }
   node->SetOpParam(param);
   node->set_name(cnode->name()->str());
   node->set_primitive(type);
-  return node;
+  return std::unique_ptr<Node>(node);
 }
 
 Net *Import::ImportMs(std::string file_name) {
@@ -107,7 +107,6 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   std::string NetName = "Network";
   if (metaGraph->name() != nullptr) NetName = metaGraph->name()->str();
   auto net = std::make_unique<Net>(NetName);
-  Node *node;
   std::unordered_map<int, EXPR *> outputs;
   // save inputs
   for (size_t i = 0; i < metaGraph->inputIndex()->size(); i++) {
@@ -134,24 +133,31 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
           net->PushOp(valnode);
         } else {
           MS_LOG(ERROR) << "did not found input tensor " << tensor_id;
+          return nullptr;
         }
       } else {
         param_tensors.push_back(iter->second);
       }
     }
     // create expression from node //
-    node = CreateNode(Cnode);
+    auto node = CreateNode(Cnode);
     if (node != nullptr) {
-      net->PushOp(node);
       std::vector<EXPR *> e = (*node)(param_tensors);
-      node->SetLearn();
+      if (e.size() < Cnode->outputIndex()->size()) {
+        MS_LOG(ERROR) << "output mismatch for node " << node->name();
+        return nullptr;
+      }
       for (size_t j = 0; j < Cnode->outputIndex()->size(); j++) {
         int tensor_id = Cnode->outputIndex()->Get(j);
         outputs[tensor_id] = e.at(j);
       }
     } else {
       MS_LOG(ERROR) << "failed to create node " << Cnode->name();
+      return nullptr;
     }
+     auto node_ptr = node.release();
+     net->PushOp(node_ptr);
+     node_ptr->SetLearn();
   }
   std::vector<EXPR *> out;
   for (size_t i = 0; i < metaGraph->outputIndex()->size(); i++) {

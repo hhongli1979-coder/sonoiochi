@@ -45,7 +45,7 @@ class Import {
  private:
   char *buffer_ = nullptr;
   OpParameter *GetAttr(const schema::Primitive *prim);
-  Node *CreateNode(const schema::CNode *cnode);
+  std::unique_ptr<Node> CreateNode(const schema::CNode *cnode);
 
  public:
   Net *ImportMs(const schema::MetaGraph *meta_graph);

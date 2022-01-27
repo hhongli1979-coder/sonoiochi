@@ -18,13 +18,13 @@ INCLUDES += -I ${BASE_DIR}
 
 
 MSLIB:= #${BASE_DIR}/mindspore/lite/build/src
-RUNTIME:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/lib
-GLOGLIB:=${BASE_DIR}/build/output/tmp/mindspore-lite-1.5.0-linux-x64/runtime/third_party/glog
+RUNTIME:=$(BASE_DIR)/mindspore/lite/build/src
+OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
 CFLAGS:=-g -O0 -std=c++17 $(INCLUDES) $(DEFINES)
-LDFLAGS:= -L ${RUNTIME} \
-		  -L ${GLOGLIB} \
+LDFLAGS:= -L $(RUNTIME) \
 		  -l mindspore-lite \
-		  -pthread -Wl,-rpath,${RUNTIME} -Wl,-rpath,${GLOGLIB}
+		  -l mindspore-lite-train \
+		  -pthread -Wl,-rpath,$(RUNTIME) -Wl,-rpath,$(OPENCV)
 
 
 

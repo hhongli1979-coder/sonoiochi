@@ -96,7 +96,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   return std::unique_ptr<schema::MetaGraphT>(res);
 }
 
-std::unique_ptr<schema::MetaGraphT> Net::MakeMs(std::string file_name) {
+std::unique_ptr<schema::MetaGraphT> Net::MakeMs(const std::string file_name) {
   auto graph = MakeMs();
   Save(*graph, file_name);
   return graph;

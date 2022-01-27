@@ -18,6 +18,7 @@
 #include <memory>
 #include "nnacl/batchnorm_parameter.h"
 #include "nnacl/fp32_grad/batch_norm.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
@@ -105,6 +106,7 @@ int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
+static ImportReg reg(schema::PrimitiveType_FusedBatchNorm, ReturnNode<BatchNorm2dM>);
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {
   auto node = new BatchNorm2dM(outp, momentum, epsilon);

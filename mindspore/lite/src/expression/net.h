@@ -53,7 +53,7 @@ class Net : public Node {
   std::unique_ptr<schema::MetaGraphT> MakeMs();
   std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
-  int Save(const schema::MetaGraphT &graph, std::string filename);
+  int Save(const schema::MetaGraphT &graph, const std::string filename);
 
  protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);

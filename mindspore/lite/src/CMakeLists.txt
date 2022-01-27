@@ -255,9 +255,29 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
           ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
           )
 endif()
+
+file(GLOB EXPRESSION_OPS 
+  ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
+  )
+
+set(EXPRESSION_SRC 
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
+    ${EXPRESSION_OPS}
+  )
+
 set(TRAIN_SRC
         ${API_TRAIN_SRC}
         ${TRAIN_SRC_WITH_MD}
+        ${EXPRESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
@@ -280,29 +300,6 @@ set(TRAIN_SRC
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
         )
 
-
-file(GLOB EXPRESSION_OPS 
-  ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
-  )
-
-set(EXPRESSION_SRC 
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
-    ${EXPRESSION_OPS}
-  )
-
-set(LITE_SRC
-  ${LITE_SRC}
-  ${EXPRESSION_SRC}
-  )
 
 
 if(MSLITE_ENABLE_V0)

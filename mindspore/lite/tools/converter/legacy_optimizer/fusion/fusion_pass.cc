@@ -175,7 +175,6 @@ STATUS FusionPass::MatchOnePattern(const schema::MetaGraphT &graph, FusionPatter
 }
 
 bool FusionPass::CheckMatch(const schema::MetaGraphT &graph, const std::shared_ptr<PatternOp> &patternOp) {
-  MS_ASSERT(graph != nullptr);
   MS_ASSERT(patternOp != nullptr);
   // find included nodes
   std::queue<std::shared_ptr<PatternOp>> opQueue;
@@ -230,8 +229,7 @@ bool FusionPass::CheckMatch(const schema::MetaGraphT &graph, const std::shared_p
 
 bool FusionPass::MatchTree(const schema::MetaGraphT &graph, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
                            std::vector<size_t> *sinkIdes, std::vector<size_t> *pathSinkIdes) {
-  MS_ASSERT(graph != nullptr);
-  MS_ASSERT(nodeIdx < graph->nodes.size());
+  MS_ASSERT(nodeIdx < graph.nodes.size());
   // check the func params
   if (!CheckMatchParams(graph, nodeIdx, target, *sinkIdes, *pathSinkIdes)) {
     return false;
@@ -256,7 +254,7 @@ bool FusionPass::MatchTree(const schema::MetaGraphT &graph, size_t nodeIdx, cons
     return true;
   }
   for (auto preNodeIdx : preNodeIdxes) {
-    MS_ASSERT(graph->nodes.size() > preNodeIdx);
+    MS_ASSERT(graph.nodes.size() > preNodeIdx);
     // Case of multiple outputs is not supported.
     if (GetInputNodeIdx(graph, preNodeIdx).size() > 2 || GetOutputNodeIdx(graph, preNodeIdx).size() > 1) {
       sinkIdes->erase((sinkIdes->end() - 1));
@@ -275,7 +273,7 @@ bool FusionPass::MatchTree(const schema::MetaGraphT &graph, size_t nodeIdx, cons
       if (preNodeIdxInner == preNodeIdx) {
         continue;
       }
-      MS_ASSERT(graph->nodes.size() > preNodeIdxInner);
+      MS_ASSERT(graph.nodes.size() > preNodeIdxInner);
       if (MatchTree(graph, preNodeIdxInner, target->right, sinkIdes, pathSinkIdes)) {
         return true;  // ignore follow match, pick the first match
       }

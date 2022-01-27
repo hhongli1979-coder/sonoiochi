@@ -27,6 +27,7 @@ namespace lite {
 
 class BatchNorm2dM : public Node {
  public:
+  BatchNorm2dM()=default;
   BatchNorm2dM(int outp, float momentum, float epsilon);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;

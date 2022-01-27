@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     auto input = inputM->create("input");
     auto loss_fn = NN::SoftmaxCrossEntropy();
     AdamConfig cfg;
-    auto optimizer = NN::Adam(net->trainable_params());
+    auto optimizer = NN::Adam(net->trainable_params(), cfg);
     auto train = net->TrainNet(optimizer,loss_fn,{input,label});
     train->MakeMs("mobile_export_train.ms");
     delete train;

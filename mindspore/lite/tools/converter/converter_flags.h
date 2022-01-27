@@ -76,6 +76,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   TypeId outputDataType;
   std::string saveFP16Str = "off";
   bool saveFP16 = false;
+  bool NoFusion = false;
   std::string inputDataTypeStr;
   std::string outputDataTypeStr;
   ParallelSplitConfig parallel_split_config_{};
