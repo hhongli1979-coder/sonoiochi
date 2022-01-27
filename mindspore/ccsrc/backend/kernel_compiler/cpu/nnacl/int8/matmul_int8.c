@@ -16,6 +16,7 @@
 
 #include "nnacl/int8/matmul_int8.h"
 #include "nnacl/int8/fixed_point.h"
+#include <stdio.h>
 
 void RowMajor2Row2x16MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
   int col16 = UP_ROUND(col, C16NUM);
@@ -186,7 +187,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "st1 {v3.16b}, [x11], #16\n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "x10", "x11", "v0", "v1", "v2", "v3");
 #elif ENABLE_ARM32
       asm volatile(
@@ -206,7 +207,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "vst1.32 {d6, d7}, [r1], r3 \n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "r0", "r1", "r2", "r3", "q0", "q1", "q2", "q3");
 #else
       MatrixPack4x16UnitInt8(src_c, dst_c, C4NUM, C16NUM, col_offset);
@@ -547,8 +548,8 @@ void PackInput4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *pack_ic, in
     "st1 {v2.4s}, [x14], #16 \n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ pack_ic ] "r"(pack_ic), [ input_sum_r ] "r"(input_sum_r),
-      [ src_stride ] "r"(src_stride), [ ic_4div ] "r"(ic_4div), [ ic_4res ] "r"(ic_4res), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [pack_ic] "r"(pack_ic), [input_sum_r] "r"(input_sum_r), [src_stride] "r"(src_stride),
+      [ic_4div] "r"(ic_4div), [ic_4res] "r"(ic_4res), [filter_zp] "r"(filter_zp)
     : "x10", "x11", "x12", "x13", "x14", "x15", "v0", "v1", "v2", "v3");
   return;
 }
@@ -657,11 +658,111 @@ void PackInput4x4(const int8_t *src_input, int8_t *packed_input, size_t input_ch
   for (int hwi = 0; hwi < hw_4div; hwi += C4NUM) {
     const int8_t *src_ic = src_r;
     int8_t *pack_ic = pack_r;
-    //#ifdef ENABLE_ARM64
-    //    size_t src_stride = input_channel;
-    //    size_t ic_4res = input_channel - ic_4div;
+#ifdef ENABLE_ARM64
+    size_t src_stride = input_channel;
+    size_t ic_4res = input_channel - ic_4div;
     //    PackInput4x4AndInputSumPert_arm64(src_ic, pack_ic, input_sum_r, src_stride, ic_4div, ic_4res, filter_zp);
-    //#else
+    //    void PackInput4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *pack_ic, int32_t *input_sum_r,
+    //                                           size_t src_stride, size_t ic_4div, size_t ic_4res, int32_t filter_zp) {
+    asm volatile(
+      "dup v2.4s, wzr \n"
+      //      "mov x14, %[input_sum_r] \n"
+      //      "dup v3.4s, %w[filter_zp]  \n"
+
+      "mov x10, %[src_ic] \n"
+      "mov x11, %[pack_ic] \n"
+
+      "mov x15, #0 \n"
+      "1: \n"
+      "cmp x15, %[ic_4div] \n"
+      "add x15, x15, #4\n"
+      "mov x12, x10 \n"
+      "add x10, x10, #4\n"
+      "blt 2f \n"
+      "cmp %[ic_4res], #0\n"
+      "beq 6f \n"
+      "cmp %[ic_4res], #1\n"
+      "beq 3f \n"
+      "cmp %[ic_4res], #2\n"
+      "beq 4f \n"
+      "cmp %[ic_4res], #3\n"
+      "beq 5f \n"
+
+      "2: \n"
+      "ld1 {v0.s}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[1], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[3], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+
+      //      "saddlp v1.8h, v0.16b \n" // Signed Add Long Pairwise：向量的相邻有符号整数值对相加
+      //      "saddlp v0.4s, v1.8h \n"
+      //      "add v2.4s, v2.4s, v0.4s \n"
+      "b 1b \n"
+
+      "3: \n" /* ic res 1 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.b}[0],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[4],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[8],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[12], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+
+      //      "saddlp v1.8h, v0.16b \n"
+      //      "saddlp v0.4s, v1.8h \n"
+      //      "add v2.4s, v2.4s, v0.4s \n"
+      "b 6f \n"
+
+      "4: \n" /* ic res 2 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[4], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[6], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+
+      //      "saddlp v1.8h, v0.16b \n"
+      //      "saddlp v0.4s, v1.8h \n"
+      //      "add v2.4s, v2.4s, v0.4s \n"
+      "b 6f \n"
+
+      "5: \n" /* ic res 3 */
+      "dup v0.4s, wzr \n"
+      "add x13, x12, #2 \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[2], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[6], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[4], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[10], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[6], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[14], [x13], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+
+      //      "saddlp v1.8h, v0.16b \n"
+      //      "saddlp v0.4s, v1.8h \n"
+      //      "add v2.4s, v2.4s, v0.4s \n"
+      "b 6f \n"
+
+      "6: \n"
+      //      "mul v2.4s, v2.4s, v3.4s \n"
+
+      //      "st1 {v2.4s}, [x14], #16 \n"
+
+      :
+      : [src_ic] "r"(src_ic), [pack_ic] "r"(pack_ic), [src_stride] "r"(src_stride), [ic_4div] "r"(ic_4div),
+        [ic_4res] "r"(ic_4res)
+      : "x10", "x11", "x12", "x13", "x14", "x15", "v0", "v1", "v2", "v3");
+//      return;
+//    }
+#else
     for (int ici = 0; ici < ic_4div; ici += C4NUM) {
       for (size_t i = 0; i < C4NUM; i++) {
         pack_ic[0 + i * C4NUM] = src_ic[0 + i * input_channel];
@@ -686,7 +787,7 @@ void PackInput4x4(const int8_t *src_input, int8_t *packed_input, size_t input_ch
       }
       pack_ic += 1;
     }
-    //#endif
+#endif
     src_r += input_channel * C4NUM;
     pack_r += ic4 * C4NUM;
   }
@@ -749,8 +850,8 @@ void PackInput2Col4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *packed_
     "1:\n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ packed_ic ] "r"(packed_ic), [ input_sum ] "r"(input_sum), [ row ] "r"(row),
-      [ row_stride ] "r"(row_stride), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [packed_ic] "r"(packed_ic), [input_sum] "r"(input_sum), [row] "r"(row),
+      [row_stride] "r"(row_stride), [filter_zp] "r"(filter_zp)
     : "memory", "w10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12");
 
   return;
@@ -860,11 +961,50 @@ void PackInput2Col4x4(const int8_t *src_input, int8_t *packed_input, int row, in
     int r = 0;
     src_ic = src_input + c;
     packed_ic = packed_input + c * row_align;
-    //#ifdef ENABLE_ARM64
+#ifdef ENABLE_ARM64
     //    PackInput2Col4x4AndInputSumPert_arm64(src_ic, packed_ic, tmp_sum, row_div, row_stride, filter_zp);
-    //    packed_ic += C4NUM * row_div;
-    //    src_ic += row_div * row_stride;
-    //#else
+    size_t row_stride_int64 = row_stride;
+    asm volatile(
+      //      "ld1 {v12.s}[0], [%[input_sum]]\n"
+      "mov w10, %w[row]\n"  // mov通用寄存器，内联汇编不属于函数，由于row会被修改，如果不保存一份，內汇编对row修改，会导致程序运行错误
+                            // %w表示指示32位
+      "mov x11, %[src_ic]\n"  // 指针是64位的
+      "mov x12, %[packed_ic]\n"
+      //      "sxtl v6.8h, v12.8b\n"
+      //      "sxtl v12.4s, v6.4h\n"
+      "cmp w10, wzr\n"  // wzr "0"寄存器
+      "beq 1f\n"        // branch+equal f(forward)
+      "2:\n"
+      "subs w10, w10, #4\n"
+      "ld1 {v0.s}[0], [x11], %[row_stride]\n"
+      "ld1 {v1.s}[0], [x11], %[row_stride]\n"
+      "ld1 {v0.s}[1], [x11], %[row_stride]\n"
+      "ld1 {v1.s}[1], [x11], %[row_stride]\n"
+      "zip1 v2.8b, v0.8b, v1.8b\n"
+      "zip2 v3.8b, v0.8b, v1.8b\n"
+      "zip1 v4.4h, v2.4h, v3.4h\n"
+      "zip2 v5.4h, v2.4h, v3.4h\n"
+      "st1 {v4.4h, v5.4h}, [x12], #16\n"
+
+      //      "sxtl v6.8h, v0.8b\n"
+      //      "sxtl v7.4s, v6.4h\n"
+      //      "sxtl2 v8.4s, v6.8h\n"
+      //      "sxtl v9.8h, v1.8b\n"
+      //      "sxtl v10.4s, v9.4h\n"
+      //      "sxtl2 v11.4s, v9.8h\n"
+      //      "add v10.4s, v10.4s, v7.4s\n"
+      //      "add v10.4s, v10.4s, v8.4s\n"
+      //      "add v10.4s, v10.4s, v10.4s\n"
+      //      "add v10.4s, v10.4s, v11.4s\n"
+      "bgt 2b\n"  // b(backward)
+      "1:\n"
+
+      :  // [别名] (入参) "r"就是要把它放到向量寄存器
+      : [src_ic] "r"(src_ic), [packed_ic] "r"(packed_ic), [row] "r"(row_div), [row_stride] "r"(row_stride_int64)
+      : "memory", "w10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12");
+    packed_ic += C4NUM * row_div;
+    src_ic += row_div * row_stride;
+#else
     for (; r < row_div; r += C4NUM) {
       for (int i = 0; i < row_tile; i++) {
         packed_ic[0 * row_tile + i] = src_ic[i * row_stride + 0];
@@ -875,7 +1015,7 @@ void PackInput2Col4x4(const int8_t *src_input, int8_t *packed_input, int row, in
       packed_ic += C16NUM;
       src_ic += row_tile * row_stride;
     }
-    //#endif
+#endif
     for (r = 0; r < row_res; ++r) {
       for (int i = 0; i < C4NUM; ++i) {
         packed_ic[i * row_tile + r] = src_ic[r * row_stride + i];
