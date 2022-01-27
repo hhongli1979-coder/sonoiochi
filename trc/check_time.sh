@@ -8,7 +8,7 @@ model_name=mobilenetv2
 threads=1
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
-version=1.5.0
+version=1.6.0
 
 function run_arm() {
 if [ "${save_inference}" = "1" ]; then
