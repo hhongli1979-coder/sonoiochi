@@ -17,6 +17,7 @@
 #include "common/graph_kernel/graph_kernel_recompute.h"
 
 #include <algorithm>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <map>
@@ -200,6 +201,7 @@ void ElimRedundantInputsAndGraphParameters(const FuncGraphPtr &func_graph, AnfNo
 std::vector<Candidate> AutoRecompute::Run(const FuncGraphPtr &func_graph) {
   lifetime_threshold_ = GraphKernelFlags::GetInstance().recompute_increment_threshold;
   local_peak_threshold_ = GraphKernelFlags::GetInstance().recompute_peak_threshold;
+  enable_csr_recompute_ = GraphKernelFlags::GetInstance().enable_csr_recompute;
   FindCandidates(func_graph);
   return candidates_;
 }
@@ -421,7 +423,7 @@ void AutoRecompute::FindCandidates(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(mng);
 
   // Do nothing when threshold is default value.
-  if (IsThresholdDefaultValue()) {
+  if (!enable_csr_recompute_ && IsThresholdDefaultValue()) {
     return;
   }
 
@@ -455,6 +457,25 @@ void AutoRecompute::FindCandidates(const FuncGraphPtr &func_graph) {
   RecomputeCandidatesLog(candidates_);
 }
 
+bool CheckPrimitiveInput(AnfNodePtr base, PrimitivePtr prim_type) {
+  std::deque<AnfNodePtr> q{base};
+  std::set<AnfNodePtr> visited;
+  while (!q.empty()) {
+    auto node = q.front();
+    q.pop_front();
+    if (visited.count(node) > 0) continue;
+    visited.insert(node);
+    if (IsPrimitiveCNode(node, prim_type)) {
+      return true;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) continue;
+    auto inputs = cnode->inputs();
+    q.insert(q.begin(), inputs.begin(), inputs.end());
+  }
+  return false;
+}
+
 /**
  * @brief Find recompute candidates for node as source graph.
  *
@@ -469,6 +490,57 @@ AutoRecompute::NodeRecomputeCandidates AutoRecompute::FindNodeRecomputeCandidate
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mng);
   NodeRecomputeCandidates node_candidates;
+  if (enable_csr_recompute_) {
+    auto TargetTail = [](const AnfNodePtr n) {
+      return IsPrimitiveCNode(n, prim::kPrimUnsortedSegmentSum) || IsPrimitiveCNode(n, prim::kPrimCSRReduceSum);
+    };
+    auto TargetHead = [](const AnfNodePtr n) { return IsPrimitiveCNode(n, prim::kPrimCSRDiv); };
+    auto graph_node = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (graph_node == nullptr) return node_candidates;
+    auto nodes = graph_node->nodes();
+    auto return_node = graph_node->get_return();
+    MS_EXCEPTION_IF_NULL(return_node);
+    auto return_cnode = return_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(return_cnode);
+    auto return_inputs = return_cnode->inputs();
+    if (return_inputs.size() < 2 || !IsPrimitiveCNode(return_inputs[1], prim::kPrimMakeTuple)) return node_candidates;
+    auto return_tup = return_inputs[1]->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(return_tup);
+    auto tuple_inputs = return_tup->inputs();
+    std::set<size_t> candidate_idx;
+    if (std::any_of(tuple_inputs.cbegin(), tuple_inputs.cend(), TargetTail)) {
+      for (size_t i = 1; i < tuple_inputs.size(); ++i) {
+        if (!TargetTail(tuple_inputs[i])) {
+          candidate_idx.insert(i - 1);
+        }
+      }
+    } else if (std::any_of(tuple_inputs.cbegin(), tuple_inputs.cend(), TargetHead)) {
+      for (size_t i = 1; i < tuple_inputs.size(); ++i) {
+        if (CheckPrimitiveInput(tuple_inputs[i], prim::kPrimCSRDiv)) {
+          candidate_idx.insert(i - 1);
+        }
+      }
+    }
+    if (candidate_idx.empty()) return node_candidates;
+    for (size_t i = 0; i < target_graphs.size(); ++i) {
+      AnfNodePtr gt;
+      std::vector<int> gt_in_pos_vec;
+      std::tie(gt, gt_in_pos_vec, std::ignore) = target_graphs[i];
+      for (auto gt_in_pos : gt_in_pos_vec) {
+        auto gt_cnode = gt->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(gt_cnode);
+        auto edge = gt_cnode->input(IntToSize(gt_in_pos));
+        if (!IsPrimitiveCNode(edge, prim::kPrimTupleGetItem)) continue;
+        auto edge_cnode = edge->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(edge_cnode);
+        auto tuple_idx = common::AnfAlgo::GetTupleGetItemOutIndex(edge_cnode);
+        if (candidate_idx.count(tuple_idx) > 0) {
+          node_candidates[node][gt].second.push_back(edge);
+        }
+      }
+    }
+    return node_candidates;
+  }
   for (auto [gt, gt_in_pos_vec, edge_life_time_type] : target_graphs) {
     MemorySize threshold = SelectThreshold(edge_life_time_type);
     for (auto gt_in_pos : gt_in_pos_vec) {

@@ -109,6 +109,11 @@ class GraphKernelFlags {
   bool enable_trans_op_optimize{false};
 
   /**
+   * Enable recompute fusion for CSR operations.
+   */
+  bool enable_csr_recompute{false};
+
+  /**
    * Optimization level, value from 0 to 3.
    * 0: Disable GraphKernel
    * 1: Enable GraphKernel with basic features only.

@@ -560,7 +560,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
                                       const AbstractBasePtrList &args_spec_list) {
   // Inputs: a sparse tensor and an axis.
   constexpr auto kCSRReduceSumInputsNum = 2;
-  constexpr auto kCSRReduceSumShapeSize = 2;
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, kCSRReduceSumInputsNum);
   auto sparse = CheckArg<AbstractCSRTensor>(op_name, args_spec_list, 0);
@@ -578,10 +577,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
   CheckSparseIndicesDtypeInt32(indices->element()->BuildType(), "Indices");
 
   auto sparse_shape = sparse->shape()->shape();
-  if (sparse_shape.size() != kCSRReduceSumShapeSize) {
-    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRReduceSumShapeSize << "-D inputs!"
-                             << "but sparse tensor has " << sparse_shape.size() << " dimensions.";
-  }
   ShapeVector out_shape = sparse_shape;
   MS_EXCEPTION_IF_NULL(axis->BuildValue());
   if (axis->BuildValue()->isa<Int32Imm>() || axis->BuildValue()->isa<Int64Imm>()) {
@@ -615,7 +610,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: the indptr and indices of a sparse csr tensor, a dense tensor, and the shape of the sparse tensor.
-  constexpr auto kCSRShapeSize = 2;
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, kSizeFour);
   auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
@@ -630,11 +624,6 @@ AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr
   CheckSparseIndicesDtypeInt32(indptr->element()->BuildType(), "Indptr");
   CheckSparseIndicesDtypeInt32(indices->element()->BuildType(), "Indices");
 
-  if (sparse_shape->size() != kCSRShapeSize) {
-    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRShapeSize << "-D inputs!"
-                             << "But sparse tensor has " << sparse_shape->size() << " dimensions.";
-  }
-
   auto shape_value = sparse_shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
   auto nnz_vec = indices->shape()->shape();
@@ -644,6 +633,11 @@ AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr
 
   MS_EXCEPTION_IF_NULL(indices->shape());
   ShapeVector out_shape = indices->shape()->shape();
+  MS_EXCEPTION_IF_NULL(dense->shape());
+  ShapeVector dense_shape = dense->shape()->shape();
+  for (size_t i = 2; i < dense_shape.size();  ++i) {
+    out_shape.push_back(dense_shape[i]);
+  }
   MS_EXCEPTION_IF_NULL(dense->element());
   auto ret = std::make_shared<AbstractTensor>(dense->element()->BuildType(), out_shape);
   return ret;
@@ -729,7 +723,6 @@ AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const Primitiv
   CheckSparseShape(indices_shp.size(), kSizeOne, "Indices");
 
   auto values_shp = values->shape()->shape();
-  CheckSparseShape(values_shp.size(), kSizeOne, "Values");
 
   if (indices_shp[kIndexZero] != values_shp[kIndexZero]) {
     MS_EXCEPTION(ValueError) << "Indices and values must have same size, but got: values length: "
@@ -744,10 +737,6 @@ AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const Primitiv
     auto elem = GetValue<int64_t>(e);
     return elem;
   });
-  if (shape_vec.size() != kSizeTwo) {
-    MS_EXCEPTION(ValueError) << "Currently only supports 2-dimensional csr tensor, but got shape length = "
-                             << shape_vec.size() << ".";
-  }
   if (values_shp.size() + 1 != shape_vec.size()) {
     MS_EXCEPTION(ValueError) << "Values' dimension should equal to csr_tensor's dimension - 1, but got"
                              << "Values' dimension: " << values_shp.size()

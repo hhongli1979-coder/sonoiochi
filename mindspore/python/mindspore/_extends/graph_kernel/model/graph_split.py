@@ -104,8 +104,8 @@ class CommonPattern:
         if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.in_relations) != 1:
             return []
         a, r = list(dom.in_relations.items())[0]
-        if a.pattern > PrimLib.BROADCAST or len(a.out_relations) != 1 or r != PrimLib.ELEMWISE or \
-                a.dom_op().output.shape != dom.dom_op().output.shape:
+        if (a.pattern > PrimLib.BROADCAST and a.dom_op().prim != "CSRDiv") or len(a.out_relations) != 1 or \
+                r != PrimLib.ELEMWISE or a.dom_op().output.shape != dom.dom_op().output.shape:
             return []
         return [a], True
 
@@ -364,6 +364,7 @@ class GraphSplitByPattern:
         self.enable_recompute = self.flags.get("enable_recompute_fusion", False)
         self.enable_stitch_fusion = self.flags.get("enable_stitch_fusion", False)
         self.enable_horizontal_fusion = self.flags.get("enable_horizontal_fusion", False)
+        self.enable_csr_fusion = self.flags.get("enable_csr_fusion", False)
         self.reach_tab = self.ReachTable(len(graph.ops) + 1 if self.enable_recompute else len(graph.ops))
         self.area_map = {}
         _, outputs = graph.deduce_parameters()
@@ -720,8 +721,8 @@ class GraphSplitGpu(GraphSplitByPattern):
             return a.pattern > PrimLib.REDUCE or r > PrimLib.BROADCAST
 
         def _broadcast_depth(dom):
-            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.out_relations) != 1 or \
-                    dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH:
+            if (dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) and dom.dom_op().prim != "CSRDiv") or \
+                    len(dom.out_relations) != 1 or dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH:
                 return []
             a, r = list(dom.out_relations.items())[0]
             if _broadcast_pat_exclude(dom, a, r) or len(a.in_relations) != 1:
@@ -786,6 +787,8 @@ class GraphSplitGpu(GraphSplitByPattern):
             return True
 
         def _reduce_output(dom):
+            if self.enable_csr_fusion:
+                return []
             if dom.pattern != PrimLib.REDUCE:
                 return []
             if reduce_nums(dom.ops) > 1:
@@ -845,7 +848,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return fused, True
 
         def _gather_output(dom, reduce_fusion=False):
-            gather_prims = ("Gather", "GatherNd")
+            gather_prims = ("Gather", "GatherNd", "CSRGather")
             if not dom.dom_op().prim in gather_prims:
                 return []
 
@@ -937,7 +940,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                         return False
                 return True
 
-            appected_areas = {"ReduceSum"} if reduce_fusion else {"TensorScatterAdd", "UnsortedSegmentSum"}
+            appected_areas = {"ReduceSum", "CSRReduceSum"} if reduce_fusion else {"TensorScatterAdd", "UnsortedSegmentSum"}
 
             for a, _ in dom.out_relations.items():
                 if _shape_consistent(gather_prims, appected_areas, dom, a) and dom.check_acyclic(a):
@@ -1006,6 +1009,22 @@ class GraphSplitGpu(GraphSplitByPattern):
             return a.ops[0].prim == dom.ops[0].prim and dom.ops[0].output.shape == a.ops[0].output.shape and \
                 dom.ops[0].inputs[0].shape == a.ops[0].inputs[0].shape
 
+        def _link_csr(dom):
+            def _same_input(op1, op2):
+                return bool(set(op1.inputs.copy()) & set(op2.inputs.copy()))
+            fuse_arg = {"CSRReduceSum": slice(1, 3), "CSRGather": slice(2, 3)}
+            arg_idx = fuse_arg.get(dom.dom_op().prim, -1)
+            if arg_idx == -1:
+                return None
+            fuse_tensor = dom.dom_op().inputs[arg_idx]
+            for a, _ in dom.in_relations.items():
+                if a.dom_op().prim == dom.dom_op().prim and _same_input(dom.dom_op(), a.dom_op()):
+                    return [a], True
+                if (a.pattern <= PrimLib.BROADCAST or a.dom_op().prim == "CSRDiv") and dom.check_acyclic(a) and \
+                        any([op.output in fuse_tensor for op in a.ops]):
+                    return [a], True
+            return None
+
         def _fuse_loop():
             changed = True
             while changed:
@@ -1021,6 +1040,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 changed = self.fuse(partial(_broadcast_onehot, fwd=True)) or changed
                 changed = self.fuse(partial(_broadcast_onehot, fwd=False)) or changed
                 changed = self.fuse(_broadcast_tot) or changed
+                changed = self.fuse(_link_csr) or changed
                 changed = self.fuse(partial(_gather_output, reduce_fusion=False)) or changed
                 changed = self.fuse(partial(_gather_output, reduce_fusion=True)) or changed
                 changed = self.fuse(_reduce_output) or changed
